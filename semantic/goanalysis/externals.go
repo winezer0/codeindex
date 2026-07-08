@@ -3,7 +3,7 @@ package goanalysis
 import (
 	"go/types"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/tools/go/packages"
 )
@@ -18,7 +18,7 @@ const modulePathStdlib = "stdlib"
 // externalsAttribution 管理单次 Enrich() 过程中的外部符号物化。
 // 包含包索引、模块缓存、外部符号缓存和统计计数器。
 type externalsAttribution struct {
-	g            graph_store.Store
+	g            semtypes.Store
 	pkgByPath    map[string]*packages.Package
 	moduleByPath map[string]string
 	extByObj     map[types.Object]string
@@ -35,7 +35,7 @@ type externalsAttribution struct {
 
 // newExternalsAttribution 从加载的根包构建外部符号管理对象。
 // 递归遍历 pkg.Imports 收集所有依赖包，确保 resolveSymbol 能找到任意 types.Object 的归属。
-func newExternalsAttribution(g graph_store.Store, roots []*packages.Package, provider string) *externalsAttribution {
+func newExternalsAttribution(g semtypes.Store, roots []*packages.Package, provider string) *externalsAttribution {
 	pkgByPath := make(map[string]*packages.Package)
 	var visit func(p *packages.Package)
 	visit = func(p *packages.Package) {
@@ -64,7 +64,7 @@ func newExternalsAttribution(g graph_store.Store, roots []*packages.Package, pro
 }
 
 // deriveRepoPrefix 从图中第一个文件的节点上读取 RepoPrefix。
-func deriveRepoPrefix(g graph_store.Store, roots []*packages.Package) string {
+func deriveRepoPrefix(g semtypes.Store, roots []*packages.Package) string {
 	for _, r := range roots {
 		if r == nil {
 			continue

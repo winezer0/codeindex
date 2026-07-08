@@ -1,7 +1,6 @@
-﻿package lspprovider
+package lspprovider
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
 	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
@@ -19,7 +18,7 @@ type enrichMetrics struct {
 }
 
 // applyImplementationLocations 将实现查询结果写入图。
-func (p *Provider) applyImplementationLocations(g graph_store.Store, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyImplementationLocations(g semtypes.Store, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
 	if locator == nil || iface == nil || result == nil {
 		return
 	}
@@ -76,7 +75,7 @@ func (p *Provider) applyImplementationLocations(g graph_store.Store, absRoot str
 //	两个阶段独立处理，产生 calls + references 重复边。由于 calls 的语义精度高于
 //	references（调用?引用），若 (from, to) 之间已存在 EdgeCalls 边，则跳过
 //	冗余的 references 边。
-func (p *Provider) applyReferenceLocations(g graph_store.Store, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyReferenceLocations(g semtypes.Store, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
 	if caller == nil || edge == nil || target == nil || result == nil {
 		return
 	}
@@ -162,7 +161,7 @@ func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
 
 // addOverrideEdges 批量生成子类方法指向父类同名方法的 EdgeOverrides 重写边。
 // 通过 EdgeMemberOf 反向查找父类所有方法，仅匹配同名方法。
-func addOverrideEdges(g graph_store.Store, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
+func addOverrideEdges(g semtypes.Store, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
 	if child == nil || parent == nil || child.ID == parent.ID {
 		return
 	}

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/codeindex/semantic/symbolmap"
@@ -16,7 +15,7 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-func (p *Provider) Enrich(g graph_store.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	return p.EnrichRepo(g, "", repoRoot)
 }
 
@@ -25,7 +24,7 @@ func (p *Provider) Enrich(g graph_store.Store, repoRoot string) (*semtypes.Enric
 // 将图侧符号计数和 implements 边扫描限定到一个仓库，避免多仓库预热时
 // 每个仓库执行全图 AllNodes/AllEdges 遍历。实现此接口使 provider 成为
 // semantic.RepoScopedProvider，管理器按仓库前缀分发。
-func (p *Provider) EnrichRepo(g graph_store.Store, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichRepo(g semtypes.Store, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 
 	absRoot, err := filepath.Abs(repoRoot)
@@ -119,7 +118,7 @@ func (p *Provider) EnrichRepo(g graph_store.Store, repoPrefix, repoRoot string) 
 }
 
 // mapDefinitions 映射 go/types 定义到 Gortex 节点
-func (p *Provider) mapDefinitions(g graph_store.Store, pkgs []*packages.Package, fset *token.FileSet, absRoot string, symMap *symbolmap.SymbolMap, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
+func (p *Provider) mapDefinitions(g semtypes.Store, pkgs []*packages.Package, fset *token.FileSet, absRoot string, symMap *symbolmap.SymbolMap, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
 			continue
@@ -153,7 +152,7 @@ func (p *Provider) mapDefinitions(g graph_store.Store, pkgs []*packages.Package,
 }
 
 // processReferences 处理 go/types 引用，确认或添加边
-func (p *Provider) processReferences(g graph_store.Store, pkgs []*packages.Package, fset *token.FileSet, absRoot string, objToNode map[types.Object]string, externals *externalsAttribution, result *semtypes.EnrichResult) {
+func (p *Provider) processReferences(g semtypes.Store, pkgs []*packages.Package, fset *token.FileSet, absRoot string, objToNode map[types.Object]string, externals *externalsAttribution, result *semtypes.EnrichResult) {
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
 			continue
@@ -237,7 +236,7 @@ func (p *Provider) processReferences(g graph_store.Store, pkgs []*packages.Packa
 }
 
 // enrichNodeMetadata 使用类型信息丰富节点元数据
-func (p *Provider) enrichNodeMetadata(g graph_store.Store, pkgs []*packages.Package, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichNodeMetadata(g semtypes.Store, pkgs []*packages.Package, objToNode map[types.Object]string, result *semtypes.EnrichResult) {
 	var stampedNodes []*basetypes.Node
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
@@ -285,7 +284,7 @@ func (p *Provider) enrichNodeMetadata(g graph_store.Store, pkgs []*packages.Pack
 	}
 }
 
-func (p *Provider) EnrichFile(g graph_store.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(g semtypes.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	// go/types can do incremental loading per package, but for simplicity
 	// we re-enrich the whole graph. The manager's debounce prevents thrashing.
 	return nil, nil
@@ -339,7 +338,7 @@ func (p *Provider) loadPackages(dir string) ([]*packages.Package, *token.FileSet
 
 // repoGoNodes 通过索引的 GetRepoNodes 扫描返回仓库的 Go 语言节点，
 // 对嵌入的单仓库（""）路径回退到按语言过滤的 AllNodes 遍历（此时 GetRepoNodes 可能返回空）。
-func repoGoNodes(g graph_store.Store, repoPrefix string) []*basetypes.Node {
+func repoGoNodes(g semtypes.Store, repoPrefix string) []*basetypes.Node {
 	filter := func(nodes []*basetypes.Node) []*basetypes.Node {
 		out := make([]*basetypes.Node, 0, len(nodes))
 		for _, n := range nodes {

@@ -3,7 +3,6 @@ package tstypes
 import (
 	"sort"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
@@ -13,14 +12,14 @@ import (
 // applier 承载单次语义增强流程中所有对图存储的读写操作。
 // 单协程串行执行，避免原地修改关联边时产生数据竞争。
 type applier struct {
-	g            graph_store.Store
+	g            semtypes.Store
 	spec         *langspec.LangSpec
 	provider     string
 	stampedNodes map[string]*basetypes.Node // 缓存待批量写入的节点，统一执行AddBatch批量提交
 }
 
 // newApplier 创建applier实例，初始化待提交节点缓存
-func newApplier(g graph_store.Store, spec *langspec.LangSpec, provider string) *applier {
+func newApplier(g semtypes.Store, spec *langspec.LangSpec, provider string) *applier {
 	return &applier{g: g, spec: spec, provider: provider, stampedNodes: make(map[string]*basetypes.Node)}
 }
 

@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // findContainingFunc 查找包含指定位置的最内层函数/方法节点。
-func findContainingFunc(g graph_store.Store, absRoot string, pos token.Position) *basetypes.Node {
+func findContainingFunc(g semtypes.Store, absRoot string, pos token.Position) *basetypes.Node {
 	relPath := relativePath(pos.Filename, absRoot)
 	if relPath == "" {
 		return nil

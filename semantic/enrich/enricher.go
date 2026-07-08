@@ -1,7 +1,7 @@
 package enrich
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -21,13 +21,13 @@ func ConfirmEdge(e *basetypes.Edge, provider string) {
 
 // RefuteEdge 从代码关系图中移除一条误判的关联边
 // 若边成功移除则返回 true
-func RefuteEdge(g graph_store.Store, e *basetypes.Edge) bool {
+func RefuteEdge(g semtypes.Store, e *basetypes.Edge) bool {
 	return g.RemoveEdge(e.From, e.To, e.Kind)
 }
 
 // AddSemanticEdge 新增一条经语义分析识别出的代码关联边。
 // 来源标识统一标记为LSP可信等级（详情见 ConfirmEdge 函数）。
-func AddSemanticEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind, filePath string, line int, provider string) *basetypes.Edge {
+func AddSemanticEdge(g semtypes.Store, from, to string, kind basetypes.EdgeKind, filePath string, line int, provider string) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From:            from,
 		To:              to,
@@ -66,7 +66,7 @@ func EnrichNodeMeta(n *basetypes.Node, key string, value any, provider string) {
 }
 
 // FindMatchingEdge 查找两个节点之间指定关系类型的已存在关联边
-func FindMatchingEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+func FindMatchingEdge(g semtypes.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	edges := g.GetOutEdges(from)
 	for _, e := range edges {
 		if e.To == to && e.Kind == kind {
@@ -77,7 +77,7 @@ func FindMatchingEdge(g graph_store.Store, from, to string, kind basetypes.EdgeK
 }
 
 // FindEdgeByTarget 查找从指定起点指向目标节点的任意类型关联边（不区分关系类型）
-func FindEdgeByTarget(g graph_store.Store, from, to string) *basetypes.Edge {
+func FindEdgeByTarget(g semtypes.Store, from, to string) *basetypes.Edge {
 	edges := g.GetOutEdges(from)
 	for _, e := range edges {
 		if e.To == to {
@@ -88,7 +88,7 @@ func FindEdgeByTarget(g graph_store.Store, from, to string) *basetypes.Edge {
 }
 
 // NodesByLanguage 筛选并返回代码图中所有属于指定编程语言的节点
-func NodesByLanguage(g graph_store.Store, language string) []*basetypes.Node {
+func NodesByLanguage(g semtypes.Store, language string) []*basetypes.Node {
 	var result []*basetypes.Node
 	for _, n := range g.AllNodes() {
 		if n.Language == language {
@@ -99,7 +99,7 @@ func NodesByLanguage(g graph_store.Store, language string) []*basetypes.Node {
 }
 
 // EdgesByLanguage 返回所有起点节点属于指定编程语言的关联边
-func EdgesByLanguage(g graph_store.Store, language string) []*basetypes.Edge {
+func EdgesByLanguage(g semtypes.Store, language string) []*basetypes.Edge {
 	var result []*basetypes.Edge
 	for _, e := range g.AllEdges() {
 		fromNode := g.GetNode(e.From)

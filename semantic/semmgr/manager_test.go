@@ -6,7 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
@@ -17,7 +16,7 @@ type mockProvider struct {
 	name       string
 	languages  []string
 	available  bool
-	enrichFunc func(g graph_store.Store, root string) (*semtypes.EnrichResult, error)
+	enrichFunc func(g semtypes.Store, root string) (*semtypes.EnrichResult, error)
 	closed     bool
 }
 
@@ -27,7 +26,7 @@ func (m *mockProvider) Available() bool     { return m.available }
 func (m *mockProvider) HealthCheck() error  { return nil }
 func (m *mockProvider) Close() error        { m.closed = true; return nil }
 
-func (m *mockProvider) Enrich(g graph_store.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (m *mockProvider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	if m.enrichFunc != nil {
 		return m.enrichFunc(g, repoRoot)
 	}
@@ -40,7 +39,7 @@ func (m *mockProvider) Enrich(g graph_store.Store, repoRoot string) (*semtypes.E
 	}, nil
 }
 
-func (m *mockProvider) EnrichFile(g graph_store.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (m *mockProvider) EnrichFile(g semtypes.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	return nil, nil
 }
 
@@ -90,7 +89,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 		name:      "high-priority",
 		languages: []string{"go"},
 		available: true,
-		enrichFunc: func(g graph_store.Store, root string) (*semtypes.EnrichResult, error) {
+		enrichFunc: func(g semtypes.Store, root string) (*semtypes.EnrichResult, error) {
 			highCalled = true
 			return &semtypes.EnrichResult{Provider: "high-priority", Language: "go"}, nil
 		},
@@ -99,7 +98,7 @@ func TestManager_PrioritySelection(t *testing.T) {
 		name:      "low-priority",
 		languages: []string{"go"},
 		available: true,
-		enrichFunc: func(g graph_store.Store, root string) (*semtypes.EnrichResult, error) {
+		enrichFunc: func(g semtypes.Store, root string) (*semtypes.EnrichResult, error) {
 			lowCalled = true
 			return &semtypes.EnrichResult{Provider: "low-priority", Language: "go"}, nil
 		},

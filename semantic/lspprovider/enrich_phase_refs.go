@@ -1,13 +1,12 @@
 package lspprovider
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // enrichPhaseReferences 执行引用确认阶段：对低置信边做 references 查询，确认已有边或补充新的 references 边。
-func (p *Provider) enrichPhaseReferences(g graph_store.Store, loc *nodeLocator, absRoot string, targets []enrichTarget, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseReferences(g semtypes.Store, loc *nodeLocator, absRoot string, targets []enrichTarget, result *semtypes.EnrichResult) {
 	for _, t := range targets {
 		toNode := g.GetNode(t.edge.To)
 		if toNode == nil {
@@ -29,7 +28,7 @@ func (p *Provider) enrichPhaseReferences(g graph_store.Store, loc *nodeLocator, 
 }
 
 // findEdgeSourceNode 通过 locator 从边信息中定位源节点。
-func findEdgeSourceNode(g graph_store.Store, loc *nodeLocator, e *basetypes.Edge) *basetypes.Node {
+func findEdgeSourceNode(g semtypes.Store, loc *nodeLocator, e *basetypes.Edge) *basetypes.Node {
 	if loc == nil || e == nil {
 		return nil
 	}

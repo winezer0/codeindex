@@ -1,7 +1,6 @@
 package lspprovider
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
 	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
@@ -31,7 +30,7 @@ import (
 //     方案B：检测目标是否有同名方法在更精准的类中 → 追加 dispatched_via 元数据标记
 //     方案C：外部分析时按 origin 级别过滤边（lsp_resolved 优先于 lsp_dispatch）
 //     当前默认采用 OriginLSPResolved，待方案A/B/C落定后按需调整。
-func (p *Provider) enrichPhaseCallHierarchy(g graph_store.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseCallHierarchy(g semtypes.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
@@ -73,7 +72,7 @@ func (p *Provider) enrichPhaseCallHierarchy(g graph_store.Store, loc *nodeLocato
 //   - 跳过接口类型节点：LSP call hierarchy 可能将方法所属的接口类型声明作为目标返回，
 //     但接口类型本身不可被调用（被调用的是接口上的方法），应过滤 KindInterface 目标
 //     以避免产生形如 RunByInterface --calls--> VulnRunner 的无效边。
-func (p *Provider) recordHierarchyCall(g graph_store.Store, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) {
+func (p *Provider) recordHierarchyCall(g semtypes.Store, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) {
 	if loc == nil || n == nil || result == nil {
 		return
 	}

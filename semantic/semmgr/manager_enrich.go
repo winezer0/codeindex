@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 
@@ -18,7 +18,7 @@ import (
 // 补充服务层：不参与互斥竞争，所有满足条件的补充服务全部执行；
 // 执行顺序放在所有主服务之后；
 // 数据特性：AST 解析精度弱于编译器 / LSP，生成的边不会覆盖已有的 EXTRACTED 高可信关系，仅做补充兜底。
-func (m *Manager) EnrichAll(g graph_store.Store, roots map[string]string) ([]*semtypes.EnrichResult, error) {
+func (m *Manager) EnrichAll(g semtypes.Store, roots map[string]string) ([]*semtypes.EnrichResult, error) {
 	if !m.config.Enabled {
 		return nil, nil
 	}
@@ -58,10 +58,17 @@ func (m *Manager) EnrichAll(g graph_store.Store, roots map[string]string) ([]*se
 	return results, nil
 }
 
+// EnrichAllWithData 从节点与边切片创建 MemoryStore，并复用 EnrichAll 执行语义增强。
+// 供外部用户直接传入图数据而无需自行实现 Store。
+func (m *Manager) EnrichAllWithData(nodes []*basetypes.Node, edges []*basetypes.Edge, roots map[string]string) ([]*semtypes.EnrichResult, error) {
+	g := semtypes.NewMemoryStore(nodes, edges)
+	return m.EnrichAll(g, roots)
+}
+
 // runEnrichForProvider 针对单个语义服务，遍历所有代码仓库根目录执行语义解析，并收集执行结果。
 // 抽离为独立函数是为了让 EnrichAll 中两类服务（提前注册内置服务、LSP路由托管服务）
 // 复用同一套日志打印、lastResults 结果缓存逻辑，消除重复代码。
-func (m *Manager) runEnrichForProvider(g graph_store.Store, roots map[string]string, lang string, provider semtypes.Provider, results []*semtypes.EnrichResult) []*semtypes.EnrichResult {
+func (m *Manager) runEnrichForProvider(g semtypes.Store, roots map[string]string, lang string, provider semtypes.Provider, results []*semtypes.EnrichResult) []*semtypes.EnrichResult {
 	// 遍历全部待处理仓库
 	for repoName, repoRoot := range roots {
 		start := time.Now()
@@ -127,7 +134,7 @@ func (m *Manager) runEnrichForProvider(g graph_store.Store, roots map[string]str
 }
 
 // EnrichFile 针对单个文件变更执行增量语义增强（文件监听自动触发） TODO 可删除
-func (m *Manager) EnrichFile(g graph_store.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (m *Manager) EnrichFile(g semtypes.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	// 全局语义增强总开关关闭 | 未开启监听自动增强，则直接返回不处理
 	if !m.config.Enabled {
 		return nil, nil
@@ -182,7 +189,7 @@ func (m *Manager) EnrichFile(g graph_store.Store, repoRoot, filePath string) (*s
 // 通过 AllNodes 全量扫描，以语言匹配 + FilePath 路径拼接前缀判定归属。
 // 用于在语义增强前快速跳过不相关的仓库，避免无效拉起 SCIP/LSP 子进程。
 // 空图（零节点）不作过滤，由 Provider 自行判断。
-func (m *Manager) hasLanguageInRepo(g graph_store.Store, provider semtypes.Provider, repoRoot string) bool {
+func (m *Manager) hasLanguageInRepo(g semtypes.Store, provider semtypes.Provider, repoRoot string) bool {
 	providerLangs := provider.Languages()
 	if len(providerLangs) == 0 {
 		return false

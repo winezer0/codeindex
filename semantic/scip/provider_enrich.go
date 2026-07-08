@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/scip/strategy"
 	"github.com/winezer0/codeindex/semantic/scipclient"
@@ -19,7 +18,7 @@ import (
 )
 
 // Enrich 全量处理仓库：执行SCIP索引生成、解析索引文件、将语义数据写入代码图存储
-func (p *Provider) Enrich(g graph_store.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 
 	indexFile, err := p.runIndexer(repoRoot)
@@ -42,7 +41,7 @@ func (p *Provider) Enrich(g graph_store.Store, repoRoot string) (*semtypes.Enric
 }
 
 // EnrichFile 单文件增量语义增强（当前SCIP不支持高效增量索引）
-func (p *Provider) EnrichFile(g graph_store.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(g semtypes.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	return nil, nil
 }
 
@@ -93,7 +92,7 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 
 // enrichFromIndex 将 SCIP 数据映射到 Gortex 图。
 // 四阶段流水线：符号映射 → 引用边 → 接口实现 → 类型元数据。
-func (p *Provider) enrichFromIndex(g graph_store.Store, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
+func (p *Provider) enrichFromIndex(g semtypes.Store, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
 	result := &semtypes.EnrichResult{}
 	symMap := symbolmap.NewSymbolMap()
 	scipPathPrefix := computeSCIPPathPrefix(repoRoot)

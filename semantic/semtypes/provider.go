@@ -1,9 +1,5 @@
 package semtypes
 
-import (
-	"github.com/winezer0/codeindex/graph/graph_store"
-)
-
 // Provider 语义解析服务标准接口
 // 用于各类语言分析后端（SCIP、go/types、LSP服务等），为图数据库的节点、关联边补充高精度语义信息
 type Provider interface {
@@ -26,11 +22,11 @@ type Provider interface {
 	// Enrich 针对指定仓库根目录执行一次全量语义增强
 	// 功能：提升关联边可信度、补充缺失引用关系、填充节点元数据Meta
 	// 执行时机：tree-sitter语法树索引、基础解析流程完成之后
-	Enrich(g graph_store.Store, repoRoot string) (*EnrichResult, error)
+	Enrich(g Store, repoRoot string) (*EnrichResult, error)
 
 	// EnrichFile 针对单个变更文件及其直接依赖执行增量语义增强
 	// 文件监听模式下触发增量更新；若该服务不支持增量解析可返回nil结果
-	EnrichFile(g graph_store.Store, repoRoot string, filePath string) (*EnrichResult, error)
+	EnrichFile(g Store, repoRoot string, filePath string) (*EnrichResult, error)
 
 	// Close 释放服务持有的全部资源：后台常驻进程、临时文件、网络连接等
 	Close() error

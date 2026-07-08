@@ -3,7 +3,6 @@ package lspprovider
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
@@ -14,7 +13,7 @@ import (
 // 或者虽然支持但未能成功提取的边，
 // 遍历所有未决边（unresolved），通过 textDocument/definition 查询目标定义，
 // 从而提取 calls 和 extends 边。
-func (p *Provider) enrichPhaseDefinitionFallback(g graph_store.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseDefinitionFallback(g semtypes.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	if p.logger != nil {
 		p.logger.Sugar().Debugw("Definition fallback started", "provider", p.Name())
 	}
