@@ -21,7 +21,7 @@ func TestResolver_FunctionCallStaysIntraRepo(t *testing.T) {
 	// Only match for `Helper` lives in repoB.
 	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "repoB/b.go", Language: "go", RepoPrefix: "repoB"})
 
-	edge := &basetypes.Edge{From: "repoA/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 5}
+	edge := &basetypes.Edge{From: "repoA/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 5}
 	g.AddEdge(edge)
 
 	New(g).ResolveAll()
@@ -37,7 +37,7 @@ func TestResolver_FunctionCallResolvesSameRepo(t *testing.T) {
 	// Decoy in another repo — must be ignored.
 	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "repoB/b.go", Language: "go", RepoPrefix: "repoB"})
 
-	edge := &basetypes.Edge{From: "repoA/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 5}
+	edge := &basetypes.Edge{From: "repoA/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 5}
 	g.AddEdge(edge)
 
 	New(g).ResolveAll()
@@ -54,7 +54,7 @@ func TestResolver_ExtendsNeverMatchesFunction(t *testing.T) {
 	// A function whose name collides with the extends target.
 	g.AddNode(&basetypes.Node{ID: "repoA/a.go::string", Kind: basetypes.KindFunction, Name: "string", FilePath: "repoA/a.go", Language: "go", RepoPrefix: "repoA"})
 
-	edge := &basetypes.Edge{From: "repoA/a.go::EdgeKind", To: "unresolved::string", Kind: basetypes.EdgeExtends, FilePath: "repoA/a.go", Line: 1}
+	edge := &basetypes.Edge{From: "repoA/a.go::EdgeKind", To: "unresolved::string", Kind: basetypes.EdgeExtends, SourceFile: "repoA/a.go", Line: 1}
 	g.AddEdge(edge)
 
 	New(g).ResolveAll()
@@ -69,7 +69,7 @@ func TestResolver_ExtendsResolvesToSameRepoType(t *testing.T) {
 	// Cross-repo type of the same name — must be ignored by the per-repo Resolver.
 	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Base", Kind: basetypes.KindType, Name: "Base", FilePath: "repoB/b.go", Language: "go", RepoPrefix: "repoB"})
 
-	edge := &basetypes.Edge{From: "repoA/a.go::Child", To: "unresolved::Base", Kind: basetypes.EdgeExtends, FilePath: "repoA/a.go", Line: 1}
+	edge := &basetypes.Edge{From: "repoA/a.go::Child", To: "unresolved::Base", Kind: basetypes.EdgeExtends, SourceFile: "repoA/a.go", Line: 1}
 	g.AddEdge(edge)
 
 	New(g).ResolveAll()
@@ -86,7 +86,7 @@ func TestInferImplements_RepoGated(t *testing.T) {
 	// repoA type with method M.
 	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Impl", Kind: basetypes.KindType, Name: "Impl", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
 	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Impl.M", Kind: basetypes.KindMethod, Name: "M", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
-	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Impl.M", To: "repoA/a.go::Impl", Kind: basetypes.EdgeMemberOf, FilePath: "repoA/a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Impl.M", To: "repoA/a.go::Impl", Kind: basetypes.EdgeMemberOf, SourceFile: "repoA/a.go", Line: 1})
 
 	// Same-method-set interface in repoB — must NOT be paired.
 	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Iface", Kind: basetypes.KindInterface, Name: "Iface", FilePath: "repoB/b.go", RepoPrefix: "repoB", Meta: map[string]any{"methods": []string{"M"}}})

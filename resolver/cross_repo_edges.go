@@ -46,7 +46,7 @@ func DetectCrossRepoEdges(g graph_store.Store) int {
 			From:            e.From,
 			To:              e.To,
 			Kind:            crKind,
-			FilePath:        e.FilePath,
+			SourceFile:      e.SourceFile,
 			Line:            e.Line,
 			Confidence:      e.Confidence,
 			ConfidenceLabel: e.ConfidenceLabel,

@@ -4,10 +4,10 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/python"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func PythonSpec() *langspec.LangSpec {

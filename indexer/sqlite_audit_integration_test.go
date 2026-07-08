@@ -11,8 +11,8 @@ import (
 	"github.com/winezer0/codeindex/audit"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/codeindex/query"
+	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
 

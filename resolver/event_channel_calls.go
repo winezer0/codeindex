@@ -59,7 +59,7 @@ func ResolveEventChannelCalls(g graph_store.Store) int {
 		}
 		emittersByEvent[e.To] = append(emittersByEvent[e.To], emitSite{
 			from:      e.From,
-			filePath:  e.FilePath,
+			filePath:  e.SourceFile,
 			line:      e.Line,
 			transport: edgeTransport(e),
 		})
@@ -136,10 +136,10 @@ func ResolveEventChannelCalls(g graph_store.Store) int {
 				From:            k.from,
 				To:              k.to,
 				Kind:            basetypes.EdgeCalls,
-				FilePath:        em.filePath,
+				SourceFile:      em.filePath,
 				Line:            em.line,
 				Confidence:      0.5,
-				ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, 0.5),
+				ConfidenceLabel: "",
 				Origin:          basetypes.OriginASTInferred,
 				Meta: map[string]any{
 					"via":             eventChannelVia,

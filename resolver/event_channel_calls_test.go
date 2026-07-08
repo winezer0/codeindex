@@ -36,13 +36,13 @@ func (b *eventChannelTestGraph) eventNode(transport, topic string) string {
 func (b *eventChannelTestGraph) emit(fromID, transport, topic, filePath string, line int) {
 	b.fn(fromID, filePath)
 	to := b.eventNode(transport, topic)
-	b.g.AddEdge(&basetypes.Edge{From: fromID, To: to, Kind: basetypes.EdgeEmits, FilePath: filePath, Line: line, Meta: map[string]any{"transport": transport}})
+	b.g.AddEdge(&basetypes.Edge{From: fromID, To: to, Kind: basetypes.EdgeEmits, SourceFile: filePath, Line: line, Meta: map[string]any{"transport": transport}})
 }
 
 func (b *eventChannelTestGraph) listen(fromID, transport, topic, filePath string, line int) {
 	b.fn(fromID, filePath)
 	to := b.eventNode(transport, topic)
-	b.g.AddEdge(&basetypes.Edge{From: fromID, To: to, Kind: basetypes.EdgeListensOn, FilePath: filePath, Line: line, Meta: map[string]any{"transport": transport}})
+	b.g.AddEdge(&basetypes.Edge{From: fromID, To: to, Kind: basetypes.EdgeListensOn, SourceFile: filePath, Line: line, Meta: map[string]any{"transport": transport}})
 }
 
 // synthEventEdge returns the synthesized event-channel calls edge between

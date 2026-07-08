@@ -148,7 +148,7 @@ func (r *Resolver) edgeCallerFile(e *basetypes.Edge) string {
 	if n := r.cachedGetNode(e.From); n != nil && n.FilePath != "" {
 		return n.FilePath
 	}
-	return e.FilePath
+	return e.SourceFile
 }
 
 // targetImportReachable reports whether target sits in a package the
@@ -235,7 +235,7 @@ func (r *Resolver) buildImportClosure() map[string]map[string]struct{} {
 	}
 	nodes := r.graph.GetNodesByIDs(idList)
 	for _, e := range imports {
-		callerFile := e.FilePath
+		callerFile := e.SourceFile
 		if n := nodes[e.From]; n != nil && n.FilePath != "" {
 			callerFile = n.FilePath
 		}

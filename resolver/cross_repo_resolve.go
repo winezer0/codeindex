@@ -125,7 +125,7 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 	// so a JS/TS import of an alias key resolves cross-repo to a
 	// locally-vendored real package when the per-repo pass left it
 	// unresolved.
-	importPath, npmAliased := rewriteNpmAliasImport(cr.npmAlias, e.FilePath, importPath)
+	importPath, npmAliased := rewriteNpmAliasImport(cr.npmAlias, e.SourceFile, importPath)
 
 	// Look for a package node with matching qualified name.
 	if node := cr.cachedGetNodeByQualName(importPath); node != nil {
@@ -229,7 +229,7 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 	if sameRepo != nil {
 		// Name-collision tie-break: prefer the same-repo file in the
 		// importing file's own package-manager workspace.
-		if ws := cr.preferSameWorkspaceFile(e.FilePath, sameRepoAll); ws != nil {
+		if ws := cr.preferSameWorkspaceFile(e.SourceFile, sameRepoAll); ws != nil {
 			sameRepo = ws
 		}
 		e.To = sameRepo.ID

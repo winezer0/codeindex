@@ -129,7 +129,7 @@ func mkRepoNode(id, name, file, repo string, kind basetypes.NodeKind) *basetypes
 func mkEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	return &basetypes.Edge{
 		From: from, To: to, Kind: kind,
-		FilePath: "test.go", Line: 1,
+		SourceFile: "test.go", Line: 1,
 		Confidence: 1.0,
 		Origin:     basetypes.OriginASTResolved,
 	}
@@ -860,7 +860,7 @@ func testEdgesByKind(t *testing.T, factory Factory) {
 
 	// Unknown kind yields nothing.
 	count := 0
-	for range s.EdgesByKind(basetypes.EdgeKind("nonexistent")) {
+	for range s.EdgesByKind("nonexistent") {
 		count++
 	}
 	if count != 0 {
@@ -1914,7 +1914,7 @@ func testEdgesByKindsScanner(t *testing.T, factory Factory) {
 
 	// Zero-match: a kind nothing in the graph uses yields nothing.
 	zero := 0
-	for range es.EdgesByKinds([]basetypes.EdgeKind{basetypes.EdgeKind("nonexistent")}) {
+	for range es.EdgesByKinds([]basetypes.EdgeKind{"nonexistent"}) {
 		zero++
 	}
 	if zero != 0 {
@@ -2043,7 +2043,7 @@ func testNodesByKindsScanner(t *testing.T, factory Factory) {
 	}
 
 	// Unknown kind — no rows, but still nil/empty, never the full table.
-	if got := scan.NodesByKinds([]basetypes.NodeKind{basetypes.NodeKind("no_such_kind")}); len(got) != 0 {
+	if got := scan.NodesByKinds([]basetypes.NodeKind{"no_such_kind"}); len(got) != 0 {
 		t.Fatalf("NodesByKinds(unknown) = %v, want 0 rows", got)
 	}
 
@@ -2414,17 +2414,17 @@ func testThrowerErrorSurfacer(t *testing.T, factory Factory) {
 
 	// ThrowA throws ErrIO twice (dedup to one target) + ErrTimeout once.
 	e1 := mkEdge("ThrowA", "ErrIO", basetypes.EdgeThrows)
-	e1.FilePath = "pkg/keep/a.go"
+	e1.SourceFile = "pkg/keep/a.go"
 	e1.Line = 10
 	e2 := mkEdge("ThrowA", "ErrIO", basetypes.EdgeThrows)
-	e2.FilePath = "pkg/keep/a.go"
+	e2.SourceFile = "pkg/keep/a.go"
 	e2.Line = 12
 	e3 := mkEdge("ThrowA", "ErrTimeout", basetypes.EdgeThrows)
-	e3.FilePath = "pkg/keep/a.go"
+	e3.SourceFile = "pkg/keep/a.go"
 	e3.Line = 14
 	// ThrowB throws ErrIO once.
 	e4 := mkEdge("ThrowB", "ErrIO", basetypes.EdgeThrows)
-	e4.FilePath = "pkg/drop/b.go"
+	e4.SourceFile = "pkg/drop/b.go"
 	e4.Line = 4
 	// EdgeEmits attachments for ThrowA.
 	e5 := mkEdge("ThrowA", "msg1", basetypes.EdgeEmits)
@@ -2554,7 +2554,7 @@ func testEdgeAdjacencyForKinds(t *testing.T, factory Factory) {
 	}
 	// Zero-match: edge kind absent from graph yields nothing.
 	zero := 0
-	for range scan.EdgeAdjacencyForKinds([]basetypes.EdgeKind{basetypes.EdgeKind("nonexistent")}, nKinds) {
+	for range scan.EdgeAdjacencyForKinds([]basetypes.EdgeKind{"nonexistent"}, nKinds) {
 		zero++
 	}
 	if zero != 0 {
@@ -2668,7 +2668,7 @@ func testCommunityCrossingsByKind(t *testing.T, factory Factory) {
 		t.Fatalf("CommunityCrossingsByKind(nil comm) = %v, want nil", r)
 	}
 	// Kind absent from graph yields nil.
-	if r := scan.CommunityCrossingsByKind([]basetypes.EdgeKind{basetypes.EdgeKind("nonexistent")}, communities); r != nil {
+	if r := scan.CommunityCrossingsByKind([]basetypes.EdgeKind{"nonexistent"}, communities); r != nil {
 		t.Fatalf("CommunityCrossingsByKind(nonexistent) = %v, want nil", r)
 	}
 }
@@ -3688,12 +3688,12 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	})
 	s.AddEdge(&basetypes.Edge{
 		From: "bridge::http::GET::/v1/users", To: "http::GET::/v1/users",
-		Kind: basetypes.EdgeBridges, FilePath: bridgeFile,
+		Kind: basetypes.EdgeBridges, SourceFile: bridgeFile,
 		Meta: map[string]any{"side": "both"},
 	})
 	s.AddEdge(&basetypes.Edge{
 		From: "bridge::http::GET::/v1/users", To: "grpc::Users::GetUser",
-		Kind: basetypes.EdgeBridges, FilePath: bridgeFile,
+		Kind: basetypes.EdgeBridges, SourceFile: bridgeFile,
 		Meta: map[string]any{"side": "consumer"},
 	})
 

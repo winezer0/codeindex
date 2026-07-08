@@ -34,7 +34,7 @@ func TestScope_CStaticPreference(t *testing.T) {
 	})
 	e := &basetypes.Edge{
 		From: "pkg/a.c::caller", To: "unresolved::helper",
-		Kind: basetypes.EdgeCalls, FilePath: "pkg/a.c", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.c", Line: 5,
 	}
 	g.AddEdge(e)
 
@@ -68,7 +68,7 @@ func TestScope_CppSameNamespacePreference(t *testing.T) {
 	})
 	e := &basetypes.Edge{
 		From: "src/a.cpp::caller", To: "unresolved::helper",
-		Kind: basetypes.EdgeCalls, FilePath: "src/a.cpp", Line: 3,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/a.cpp", Line: 3,
 	}
 	g.AddEdge(e)
 
@@ -102,7 +102,7 @@ func TestScope_CppADLViaArgType(t *testing.T) {
 	})
 	e := &basetypes.Edge{
 		From: "src/a.cpp::caller", To: "unresolved::process",
-		Kind: basetypes.EdgeCalls, FilePath: "src/a.cpp", Line: 4,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/a.cpp", Line: 4,
 		Meta: map[string]any{MetaScopeArgTypes: "util::Widget"},
 	}
 	g.AddEdge(e)
@@ -142,7 +142,7 @@ func TestScope_JavaEnclosingClassPreference(t *testing.T) {
 	// User.save() calls validate() unqualified — must bind to User.validate.
 	e := &basetypes.Edge{
 		From: "app/User.java::User.save", To: "unresolved::*.validate",
-		Kind: basetypes.EdgeCalls, FilePath: "app/User.java", Line: 12,
+		Kind: basetypes.EdgeCalls, SourceFile: "app/User.java", Line: 12,
 	}
 	g.AddEdge(e)
 
@@ -188,7 +188,7 @@ func TestScope_JavaSuperChainWalk(t *testing.T) {
 	// Child.run() calls helper() — should walk to Base.helper.
 	e := &basetypes.Edge{
 		From: "app/Child.java::Child.run", To: "unresolved::*.helper",
-		Kind: basetypes.EdgeCalls, FilePath: "app/Child.java", Line: 4,
+		Kind: basetypes.EdgeCalls, SourceFile: "app/Child.java", Line: 4,
 	}
 	g.AddEdge(e)
 
@@ -232,7 +232,7 @@ func TestScope_PhpParentCall(t *testing.T) {
 	// Child.handle() calls parent::handle() — must bind to Base.handle.
 	e := &basetypes.Edge{
 		From: "src/Child.php::Child.handle", To: "unresolved::*.handle",
-		Kind: basetypes.EdgeCalls, FilePath: "src/Child.php", Line: 7,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/Child.php", Line: 7,
 		Meta: map[string]any{MetaScopeKind: ScopeKindParent},
 	}
 	g.AddEdge(e)
@@ -266,7 +266,7 @@ func TestScope_PhpSelfCall(t *testing.T) {
 	})
 	e := &basetypes.Edge{
 		From: "src/Service.php::Service.boot", To: "unresolved::*.init",
-		Kind: basetypes.EdgeCalls, FilePath: "src/Service.php", Line: 3,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/Service.php", Line: 3,
 		Meta: map[string]any{MetaScopeKind: ScopeKindSelf},
 	}
 	g.AddEdge(e)
@@ -299,7 +299,7 @@ func TestScope_StampedAsScopeResolution(t *testing.T) {
 	})
 	e := &basetypes.Edge{
 		From: "pkg/a.c::caller", To: "unresolved::helper",
-		Kind: basetypes.EdgeCalls, FilePath: "pkg/a.c", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.c", Line: 5,
 	}
 	g.AddEdge(e)
 
@@ -329,7 +329,7 @@ func TestScope_FallthroughWhenNoEvidence(t *testing.T) {
 	})
 	e := &basetypes.Edge{
 		From: "pkg/a.c::caller", To: "unresolved::helper",
-		Kind: basetypes.EdgeCalls, FilePath: "pkg/a.c", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.c", Line: 5,
 	}
 	g.AddEdge(e)
 

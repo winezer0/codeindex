@@ -60,11 +60,11 @@ func BindProviderSymbols(reg *Registry, g graph_store.Store) int {
 		// node so downstream tools see the link.
 		if g.GetNode(c.ID) != nil {
 			g.AddEdge(&basetypes.Edge{
-				From:     newID,
-				To:       c.ID,
-				Kind:     basetypes.EdgeProvides,
-				FilePath: c.FilePath,
-				Line:     c.Line,
+				From:       newID,
+				To:         c.ID,
+				Kind:       basetypes.EdgeProvides,
+				SourceFile: c.FilePath,
+				Line:       c.Line,
 			})
 		}
 		bound++

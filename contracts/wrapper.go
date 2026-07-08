@@ -229,10 +229,10 @@ func commitInlinedContractToGraph(g graph_store.Store, c Contract) {
 		}
 	}
 	g.AddEdge(&basetypes.Edge{
-		From:     c.SymbolID,
-		To:       c.ID,
-		Kind:     basetypes.EdgeConsumes,
-		FilePath: c.FilePath,
-		Line:     c.Line,
+		From:       c.SymbolID,
+		To:         c.ID,
+		Kind:       basetypes.EdgeConsumes,
+		SourceFile: c.FilePath,
+		Line:       c.Line,
 	})
 }

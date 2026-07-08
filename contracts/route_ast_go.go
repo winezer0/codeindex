@@ -253,7 +253,7 @@ func buildGoRouteContract(
 	fileNodes []*basetypes.Node,
 	lines []string,
 	lang string,
-	tree *basetypes.ParseTree,
+	tree basetypes.ParseTreeHandle,
 	_ string, // text: kept for signature symmetry with the regex caller
 	_ []byte, // src
 ) Contract {

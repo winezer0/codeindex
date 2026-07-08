@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/semantic/tstypes/lang/java"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"github.com/winezer0/codeindex/semantic/tstypes/lang/java"
 	"go.uber.org/zap"
 )
 
@@ -67,7 +67,7 @@ func prefixNodesEdges(prefix string, nodes []*basetypes.Node, edges []*basetypes
 		if !strings.HasPrefix(e.To, "unresolved::") {
 			e.To = p + e.To
 		}
-		e.FilePath = p + e.FilePath
+		e.SourceFile = p + e.SourceFile
 	}
 }
 

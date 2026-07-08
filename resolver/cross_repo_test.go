@@ -27,7 +27,7 @@ func wireImport(g graph_store.Store, callerFile, targetRepo, targetFile string) 
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: callerFile, To: targetFile,
-		Kind: basetypes.EdgeImports, FilePath: callerFile, Line: 1,
+		Kind: basetypes.EdgeImports, SourceFile: callerFile, Line: 1,
 	})
 }
 
@@ -41,7 +41,7 @@ func TestCrossRepoResolveAll_SameRepoPreferred(t *testing.T) {
 	// Repo B: same-named function.
 	g.AddNode(&basetypes.Node{ID: "repoB/lib/c.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "repoB/lib/c.go", Language: "go", RepoPrefix: "repoB"})
 
-	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, FilePath: "repoA/pkg/a.go", Line: 5}
+	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, SourceFile: "repoA/pkg/a.go", Line: 5}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)
@@ -67,7 +67,7 @@ func TestCrossRepoResolveAll_CrossRepoFallback(t *testing.T) {
 	// Evidence: repoA's caller file imports repoB.
 	wireImport(g, "repoA/pkg/a.go", "repoB", "repoB/lib/c.go")
 
-	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, FilePath: "repoA/pkg/a.go", Line: 5}
+	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, SourceFile: "repoA/pkg/a.go", Line: 5}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)
@@ -90,7 +90,7 @@ func TestCrossRepoResolveAll_RefusesUnreachableCrossRepo(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "repoA/pkg/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/pkg/a.go", Language: "go", RepoPrefix: "repoA"})
 	g.AddNode(&basetypes.Node{ID: "repoB/lib/c.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "repoB/lib/c.go", Language: "go", RepoPrefix: "repoB"})
 
-	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, FilePath: "repoA/pkg/a.go", Line: 5}
+	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper", Kind: basetypes.EdgeCalls, SourceFile: "repoA/pkg/a.go", Line: 5}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)
@@ -106,7 +106,7 @@ func TestCrossRepoResolveAll_Unresolvable(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "repoA/a.go", Language: "go", RepoPrefix: "repoA"})
 
-	edge := &basetypes.Edge{From: "repoA/a.go::Foo", To: "unresolved::NonExistent", Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 5}
+	edge := &basetypes.Edge{From: "repoA/a.go::Foo", To: "unresolved::NonExistent", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 5}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)
@@ -122,7 +122,7 @@ func TestCrossRepoResolveAll_ImportCrossRepo(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "repoA/main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "repoA/main.go", Language: "go", RepoPrefix: "repoA"})
 	g.AddNode(&basetypes.Node{ID: "repoB/utils/utils.go", Kind: basetypes.KindPackage, Name: "utils", QualName: "utils", FilePath: "repoB/utils/utils.go", Language: "go", RepoPrefix: "repoB"})
 
-	edge := &basetypes.Edge{From: "repoA/main.go", To: "unresolved::import::utils", Kind: basetypes.EdgeImports, FilePath: "repoA/main.go", Line: 3}
+	edge := &basetypes.Edge{From: "repoA/main.go", To: "unresolved::import::utils", Kind: basetypes.EdgeImports, SourceFile: "repoA/main.go", Line: 3}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)
@@ -143,7 +143,7 @@ func TestCrossRepoResolveAll_MethodCrossRepo(t *testing.T) {
 	// Evidence: repoA's caller file imports repoB.
 	wireImport(g, "repoA/pkg/a.go", "repoB", "repoB/lib/b.go")
 
-	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::*.Start", Kind: basetypes.EdgeCalls, FilePath: "repoA/pkg/a.go", Line: 10}
+	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::*.Start", Kind: basetypes.EdgeCalls, SourceFile: "repoA/pkg/a.go", Line: 10}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)
@@ -164,7 +164,7 @@ func TestCrossRepoResolveAll_RefusesUnreachableMethodCall(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "repoA/pkg/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/pkg/a.go", Language: "go", RepoPrefix: "repoA"})
 	g.AddNode(&basetypes.Node{ID: "repoB/lib/b.go::Server.Start", Kind: basetypes.KindMethod, Name: "Start", FilePath: "repoB/lib/b.go", Language: "go", RepoPrefix: "repoB"})
 
-	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::*.Start", Kind: basetypes.EdgeCalls, FilePath: "repoA/pkg/a.go", Line: 10}
+	edge := &basetypes.Edge{From: "repoA/pkg/a.go::Caller", To: "unresolved::*.Start", Kind: basetypes.EdgeCalls, SourceFile: "repoA/pkg/a.go", Line: 10}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)
@@ -187,8 +187,8 @@ func TestCrossRepoResolveForRepo(t *testing.T) {
 	// Evidence: repoA's file imports repoB.
 	wireImport(g, "repoA/a.go", "repoB", "repoB/b.go")
 
-	edgeA := &basetypes.Edge{From: "repoA/a.go::Foo", To: "unresolved::Baz", Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 5}
-	edgeB := &basetypes.Edge{From: "repoB/b.go::Bar", To: "unresolved::Foo", Kind: basetypes.EdgeCalls, FilePath: "repoB/b.go", Line: 5}
+	edgeA := &basetypes.Edge{From: "repoA/a.go::Foo", To: "unresolved::Baz", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 5}
+	edgeB := &basetypes.Edge{From: "repoB/b.go::Bar", To: "unresolved::Foo", Kind: basetypes.EdgeCalls, SourceFile: "repoB/b.go", Line: 5}
 	g.AddEdge(edgeA)
 	g.AddEdge(edgeB)
 
@@ -258,7 +258,7 @@ func TestPropertyCrossRepoResolutionSameRepoPreference(t *testing.T) {
 		// Add unresolved edge from caller.
 		edge := &basetypes.Edge{
 			From: callerID, To: "unresolved::" + funcName,
-			Kind: basetypes.EdgeCalls, FilePath: callerFile, Line: 10,
+			Kind: basetypes.EdgeCalls, SourceFile: callerFile, Line: 10,
 		}
 		g.AddEdge(edge)
 
@@ -306,7 +306,7 @@ func TestCrossRepoResolveAll_RefusesCrossWorkspaceNameCollision(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "rcd/models/bot.go::BotClass.string", Kind: basetypes.KindMethod, Name: "string", FilePath: "rcd/models/bot.go", Language: "go", RepoPrefix: "rcd", WorkspaceID: "rcd"})
 
 	// gortex calls something named `string` — no import into rcd.
-	edge := &basetypes.Edge{From: "gortex/edge.go::caller", To: "unresolved::string", Kind: basetypes.EdgeCalls, FilePath: "gortex/edge.go", Line: 3}
+	edge := &basetypes.Edge{From: "gortex/edge.go::caller", To: "unresolved::string", Kind: basetypes.EdgeCalls, SourceFile: "gortex/edge.go", Line: 3}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)

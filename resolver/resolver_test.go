@@ -17,7 +17,7 @@ func TestResolveAll_InternalCall(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "pkg/b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "pkg/b.go", Language: "go"})
 
 	// Foo calls Bar (unresolved).
-	callEdge := &basetypes.Edge{From: "pkg/a.go::Foo", To: "unresolved::Bar", Kind: basetypes.EdgeCalls, FilePath: "pkg/a.go", Line: 5}
+	callEdge := &basetypes.Edge{From: "pkg/a.go::Foo", To: "unresolved::Bar", Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.go", Line: 5}
 	g.AddEdge(callEdge)
 
 	r := New(g)
@@ -31,7 +31,7 @@ func TestResolveAll_ExternalImport(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: "go"})
 
-	importEdge := &basetypes.Edge{From: "main.go", To: "unresolved::import::fmt", Kind: basetypes.EdgeImports, FilePath: "main.go", Line: 3}
+	importEdge := &basetypes.Edge{From: "main.go", To: "unresolved::import::fmt", Kind: basetypes.EdgeImports, SourceFile: "main.go", Line: 3}
 	g.AddEdge(importEdge)
 
 	r := New(g)
@@ -47,7 +47,7 @@ func TestResolveAll_MethodCall(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "pkg/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/a.go", Language: "go"})
 	g.AddNode(&basetypes.Node{ID: "pkg/b.go::Server.Start", Kind: basetypes.KindMethod, Name: "Start", FilePath: "pkg/b.go", Language: "go"})
 
-	callEdge := &basetypes.Edge{From: "pkg/a.go::Caller", To: "unresolved::*.Start", Kind: basetypes.EdgeCalls, FilePath: "pkg/a.go", Line: 10}
+	callEdge := &basetypes.Edge{From: "pkg/a.go::Caller", To: "unresolved::*.Start", Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.go", Line: 10}
 	g.AddEdge(callEdge)
 
 	r := New(g)
@@ -61,7 +61,7 @@ func TestResolveAll_Unresolvable(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go", Language: "go"})
 
-	callEdge := &basetypes.Edge{From: "a.go::Foo", To: "unresolved::NonExistent", Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 5}
+	callEdge := &basetypes.Edge{From: "a.go::Foo", To: "unresolved::NonExistent", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 5}
 	g.AddEdge(callEdge)
 
 	r := New(g)
@@ -80,7 +80,7 @@ func TestResolveAll_ExternStdlib(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "a.go::Caller", To: "unresolved::extern::encoding/json::NewEncoder",
-		Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 5,
 	}
 	g.AddEdge(callEdge)
 
@@ -100,7 +100,7 @@ func TestResolveAll_ExternDep(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "a.go::Caller", To: "unresolved::extern::github.com/pkg/errors::Wrap",
-		Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 5,
 	}
 	g.AddEdge(callEdge)
 
@@ -122,7 +122,7 @@ func TestResolveAll_BuiltinFromTS(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "src/foo.ts::Caller", To: "unresolved::*.startsWith",
-		Kind: basetypes.EdgeCalls, FilePath: "src/foo.ts", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/foo.ts", Line: 5,
 	}
 	g.AddEdge(callEdge)
 
@@ -141,7 +141,7 @@ func TestResolveAll_BuiltinFromPython(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "a.py::caller", To: "unresolved::*.append",
-		Kind: basetypes.EdgeCalls, FilePath: "a.py", Line: 2,
+		Kind: basetypes.EdgeCalls, SourceFile: "a.py", Line: 2,
 	}
 	g.AddEdge(callEdge)
 
@@ -161,7 +161,7 @@ func TestResolveAll_UnknownBuiltinStaysUnresolved(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "src/foo.ts::caller", To: "unresolved::*.mySuperObscureThing",
-		Kind: basetypes.EdgeCalls, FilePath: "src/foo.ts", Line: 2,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/foo.ts", Line: 2,
 	}
 	g.AddEdge(callEdge)
 
@@ -182,7 +182,7 @@ func TestResolveAll_ExternResolvesToIndexedSymbol(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "consumer/main.go::Caller", To: "unresolved::extern::mylib/pkg::DoThing",
-		Kind: basetypes.EdgeCalls, FilePath: "consumer/main.go", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "consumer/main.go", Line: 5,
 	}
 	g.AddEdge(callEdge)
 
@@ -216,8 +216,8 @@ func TestInferImplements(t *testing.T) {
 		ID: "pkg/db.go::SQLRepo.Save", Kind: basetypes.KindMethod, Name: "Save",
 		FilePath: "pkg/db.go", Language: "go", StartLine: 10,
 	})
-	g.AddEdge(&basetypes.Edge{From: "pkg/db.go::SQLRepo.FindByID", To: "pkg/db.go::SQLRepo", Kind: basetypes.EdgeMemberOf, FilePath: "pkg/db.go", Line: 5})
-	g.AddEdge(&basetypes.Edge{From: "pkg/db.go::SQLRepo.Save", To: "pkg/db.go::SQLRepo", Kind: basetypes.EdgeMemberOf, FilePath: "pkg/db.go", Line: 10})
+	g.AddEdge(&basetypes.Edge{From: "pkg/db.go::SQLRepo.FindByID", To: "pkg/db.go::SQLRepo", Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/db.go", Line: 5})
+	g.AddEdge(&basetypes.Edge{From: "pkg/db.go::SQLRepo.Save", To: "pkg/db.go::SQLRepo", Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/db.go", Line: 10})
 
 	// Type that does NOT satisfy (missing Save).
 	g.AddNode(&basetypes.Node{
@@ -228,7 +228,7 @@ func TestInferImplements(t *testing.T) {
 		ID: "pkg/db.go::ReadOnly.FindByID", Kind: basetypes.KindMethod, Name: "FindByID",
 		FilePath: "pkg/db.go", Language: "go", StartLine: 22,
 	})
-	g.AddEdge(&basetypes.Edge{From: "pkg/db.go::ReadOnly.FindByID", To: "pkg/db.go::ReadOnly", Kind: basetypes.EdgeMemberOf, FilePath: "pkg/db.go", Line: 22})
+	g.AddEdge(&basetypes.Edge{From: "pkg/db.go::ReadOnly.FindByID", To: "pkg/db.go::ReadOnly", Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/db.go", Line: 22})
 
 	r := New(g)
 	added := r.InferImplements()
@@ -273,7 +273,7 @@ func TestResolveAll_PackageQualifiedFunctionCall(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "internal/parser/treesitter.go::ParseFile", Kind: basetypes.KindFunction, Name: "ParseFile", FilePath: "internal/parser/treesitter.go", Language: "go"})
 
 	// This is how the Go extractor encodes pkg.Func() calls: "unresolved::*.ParseFile"
-	callEdge := &basetypes.Edge{From: "internal/parser/languages/golang.go::GoExtractor.Extract", To: "unresolved::*.ParseFile", Kind: basetypes.EdgeCalls, FilePath: "internal/parser/languages/golang.go", Line: 94}
+	callEdge := &basetypes.Edge{From: "internal/parser/languages/golang.go::GoExtractor.Extract", To: "unresolved::*.ParseFile", Kind: basetypes.EdgeCalls, SourceFile: "internal/parser/languages/golang.go", Line: 94}
 	g.AddEdge(callEdge)
 
 	r := New(g)
@@ -302,7 +302,7 @@ func TestResolveMethodCall_TypeAware(t *testing.T) {
 	// Call edge with type hint → should resolve to Server.Start.
 	callEdge := &basetypes.Edge{
 		From: "pkg/a.go::Caller", To: "unresolved::*.Start",
-		Kind: basetypes.EdgeCalls, FilePath: "pkg/a.go", Line: 10,
+		Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.go", Line: 10,
 		Meta: map[string]any{"receiver_type": "Server"},
 	}
 	g.AddEdge(callEdge)
@@ -327,7 +327,7 @@ func TestResolveMethodCall_TypeAware_Fallback(t *testing.T) {
 	// Call edge with unknown type → falls back to name-only.
 	callEdge := &basetypes.Edge{
 		From: "pkg/a.go::Caller", To: "unresolved::*.Start",
-		Kind: basetypes.EdgeCalls, FilePath: "pkg/a.go", Line: 10,
+		Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.go", Line: 10,
 		Meta: map[string]any{"receiver_type": "UnknownType"},
 	}
 	g.AddEdge(callEdge)
@@ -351,7 +351,7 @@ func TestResolveMethodCall_NoMeta(t *testing.T) {
 	// Call edge with nil Meta → existing behavior.
 	callEdge := &basetypes.Edge{
 		From: "pkg/a.go::Caller", To: "unresolved::*.Start",
-		Kind: basetypes.EdgeCalls, FilePath: "pkg/a.go", Line: 10,
+		Kind: basetypes.EdgeCalls, SourceFile: "pkg/a.go", Line: 10,
 	}
 	g.AddEdge(callEdge)
 
@@ -384,7 +384,7 @@ func TestResolveAll_MethodValuePromotesReadToReferences(t *testing.T) {
 	// Mirror what the Go extractor emits for `h.HandleHealth` in arg position.
 	edge := &basetypes.Edge{
 		From: "pkg/routes.go::RegisterRoutes", To: "unresolved::*.HandleHealth",
-		Kind: basetypes.EdgeReads, FilePath: "pkg/routes.go", Line: 42,
+		Kind: basetypes.EdgeReads, SourceFile: "pkg/routes.go", Line: 42,
 		Meta: map[string]any{"receiver_type": "Handler"},
 	}
 	g.AddEdge(edge)
@@ -432,14 +432,14 @@ func TestResolveAll_ReturnsAndTypedAsResolveToType(t *testing.T) {
 	// `func GetLanguage() *tsitter.Language` → EdgeReturns
 	retEdge := &basetypes.Edge{
 		From: "pkg/ocaml/ocaml.go::GetLanguage", To: "unresolved::Language",
-		Kind: basetypes.EdgeReturns, FilePath: "pkg/ocaml/ocaml.go", Line: 10,
+		Kind: basetypes.EdgeReturns, SourceFile: "pkg/ocaml/ocaml.go", Line: 10,
 	}
 	g.AddEdge(retEdge)
 
 	// `func Run(lang *tsitter.Language)` → EdgeTypedAs on the param
 	typedAsEdge := &basetypes.Edge{
 		From: "pkg/ocaml/ocaml.go::Run#param:lang", To: "unresolved::Language",
-		Kind: basetypes.EdgeTypedAs, FilePath: "pkg/ocaml/ocaml.go", Line: 20,
+		Kind: basetypes.EdgeTypedAs, SourceFile: "pkg/ocaml/ocaml.go", Line: 20,
 	}
 	g.AddEdge(typedAsEdge)
 
@@ -474,7 +474,7 @@ func TestResolveAll_BareFunctionValuePromotesReadToReferences(t *testing.T) {
 
 	edge := &basetypes.Edge{
 		From: "cmd/x/main.go::registerClean", To: "unresolved::runClean",
-		Kind: basetypes.EdgeReads, FilePath: "cmd/x/main.go", Line: 7,
+		Kind: basetypes.EdgeReads, SourceFile: "cmd/x/main.go", Line: 7,
 	}
 	g.AddEdge(edge)
 
@@ -506,7 +506,7 @@ func TestResolveAll_FieldReadStaysAsReads(t *testing.T) {
 
 	edge := &basetypes.Edge{
 		From: "pkg/a.go::Caller", To: "unresolved::*.count",
-		Kind: basetypes.EdgeReads, FilePath: "pkg/a.go", Line: 7,
+		Kind: basetypes.EdgeReads, SourceFile: "pkg/a.go", Line: 7,
 		Meta: map[string]any{"receiver_type": "Counter"},
 	}
 	g.AddEdge(edge)
@@ -526,7 +526,7 @@ func TestResolveFile(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go", Language: "go"})
 	g.AddNode(&basetypes.Node{ID: "b.go::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b.go", Language: "go"})
 
-	callEdge := &basetypes.Edge{From: "a.go::Foo", To: "unresolved::Bar", Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 5}
+	callEdge := &basetypes.Edge{From: "a.go::Foo", To: "unresolved::Bar", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 5}
 	g.AddEdge(callEdge)
 
 	r := New(g)
@@ -567,21 +567,21 @@ func TestResolveMethodCall_ImportReachabilityFilter(t *testing.T) {
 
 	// Import edge: register.go → pkg/parser/registry.go (pre-resolved).
 	g.AddEdge(&basetypes.Edge{
-		From:     "pkg/parser/languages/register.go",
-		To:       "pkg/parser/registry.go",
-		Kind:     basetypes.EdgeImports,
-		FilePath: "pkg/parser/languages/register.go", Line: 3,
+		From:       "pkg/parser/languages/register.go",
+		To:         "pkg/parser/registry.go",
+		Kind:       basetypes.EdgeImports,
+		SourceFile: "pkg/parser/languages/register.go", Line: 3,
 	})
 
 	// Unresolved method call without receiver_type — exercises the
 	// fallback path. With Pass 0 in place, only Registry.Register
 	// survives the reachability filter.
 	callEdge := &basetypes.Edge{
-		From:     "pkg/parser/languages/register.go::RegisterAll",
-		To:       "unresolved::*.Register",
-		Kind:     basetypes.EdgeCalls,
-		FilePath: "pkg/parser/languages/register.go",
-		Line:     7,
+		From:       "pkg/parser/languages/register.go::RegisterAll",
+		To:         "unresolved::*.Register",
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "pkg/parser/languages/register.go",
+		Line:       7,
 	}
 	g.AddEdge(callEdge)
 
@@ -622,18 +622,18 @@ func TestResolveMethodCall_LocalityPrefersSamePackage(t *testing.T) {
 
 	// Caller's file imports pkg/aaa, so both packages are reachable.
 	g.AddEdge(&basetypes.Edge{
-		From:     "pkg/a/main.go",
-		To:       "pkg/aaa/util.go",
-		Kind:     basetypes.EdgeImports,
-		FilePath: "pkg/a/main.go", Line: 3,
+		From:       "pkg/a/main.go",
+		To:         "pkg/aaa/util.go",
+		Kind:       basetypes.EdgeImports,
+		SourceFile: "pkg/a/main.go", Line: 3,
 	})
 
 	callEdge := &basetypes.Edge{
-		From:     "pkg/a/main.go::Caller",
-		To:       "unresolved::*.Do",
-		Kind:     basetypes.EdgeCalls,
-		FilePath: "pkg/a/main.go",
-		Line:     10,
+		From:       "pkg/a/main.go::Caller",
+		To:         "unresolved::*.Do",
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "pkg/a/main.go",
+		Line:       10,
 	}
 	g.AddEdge(callEdge)
 
@@ -674,12 +674,12 @@ func TestResolveMethodCall_InterfaceDispatchFanOut(t *testing.T) {
 
 	// Receiver type is the interface itself — ambiguous dispatch.
 	callEdge := &basetypes.Edge{
-		From:     "pkg/main.go::Caller",
-		To:       "unresolved::*.Notify",
-		Kind:     basetypes.EdgeCalls,
-		FilePath: "pkg/main.go",
-		Line:     10,
-		Meta:     map[string]any{"receiver_type": "Notifier"},
+		From:       "pkg/main.go::Caller",
+		To:         "unresolved::*.Notify",
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "pkg/main.go",
+		Line:       10,
+		Meta:       map[string]any{"receiver_type": "Notifier"},
 	}
 	g.AddEdge(callEdge)
 

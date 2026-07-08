@@ -37,7 +37,7 @@ func TestRebindGoMethodReceivers_CollapsesCrossFileMethods(t *testing.T) {
 	phantomTarget := "internal/indexer/crash_isolation.go::Indexer"
 	memberEdge := &basetypes.Edge{
 		From: methodID, To: phantomTarget, Kind: basetypes.EdgeMemberOf,
-		FilePath: "internal/indexer/crash_isolation.go", Line: 23,
+		SourceFile: "internal/indexer/crash_isolation.go", Line: 23,
 	}
 	g.AddEdge(memberEdge)
 
@@ -64,7 +64,7 @@ func TestRebindGoMethodReceivers_CollapsesCrossFileMethods(t *testing.T) {
 	})
 	sameFileEdge := &basetypes.Edge{
 		From: "pkg/foo.go::Foo.Bar", To: "pkg/foo.go::Foo",
-		Kind: basetypes.EdgeMemberOf, FilePath: "pkg/foo.go", Line: 5,
+		Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/foo.go", Line: 5,
 	}
 	g2.AddEdge(sameFileEdge)
 
@@ -96,7 +96,7 @@ func TestRebindGoMethodReceivers_LanguageGated(t *testing.T) {
 	g.AddNode(tsMethod)
 	edge := &basetypes.Edge{
 		From: tsMethod.ID, To: "pkg/handler.ts::Server",
-		Kind: basetypes.EdgeMemberOf, FilePath: "pkg/handler.ts", Line: 1,
+		Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/handler.ts", Line: 1,
 	}
 	g.AddEdge(edge)
 
@@ -125,7 +125,7 @@ func TestRebindGoMethodReceivers_AmbiguousNameSkipped(t *testing.T) {
 	})
 	edge := &basetypes.Edge{
 		From: "pkg/c.go::Dup.M", To: "pkg/c.go::Dup",
-		Kind: basetypes.EdgeMemberOf, FilePath: "pkg/c.go", Line: 1,
+		Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/c.go", Line: 1,
 	}
 	g.AddEdge(edge)
 

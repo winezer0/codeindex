@@ -231,11 +231,11 @@ func VerifyTemporalEdges(ctx context.Context, g graph_store.Store, src TemporalS
 		switch r.verdict {
 		case TemporalVerdictConfirmed:
 			e.Confidence = temporalVerifyConfirmedConfidence
-			e.ConfidenceLabel = basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, e.Confidence)
+			e.ConfidenceLabel = ""
 			delete(e.Meta, basetypes.MetaSpeculative)
 		case TemporalVerdictRejected:
 			e.Confidence = temporalVerifyRejectedConfidence
-			e.ConfidenceLabel = basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, e.Confidence)
+			e.ConfidenceLabel = ""
 			e.Meta[basetypes.MetaSpeculative] = true
 		}
 		// To is unchanged — OldTo == e.To — but ReindexEdges still persists the

@@ -79,7 +79,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store, enabled bool) int {
 				continue
 			}
 			seen[k] = true
-			specs = append(specs, spec{from: e.From, to: c.ID, file: e.FilePath, line: e.Line, shape: shape, key: key, n: len(cands)})
+			specs = append(specs, spec{from: e.From, to: c.ID, file: e.SourceFile, line: e.Line, shape: shape, key: key, n: len(cands)})
 		}
 	}
 
@@ -97,10 +97,10 @@ func ResolveSpeculativeDispatch(g graph_store.Store, enabled bool) int {
 		}
 		g.AddEdge(&basetypes.Edge{
 			From: s.from, To: s.to, Kind: basetypes.EdgeCalls,
-			FilePath: s.file, Line: s.line,
+			SourceFile: s.file, Line: s.line,
 			Origin:          basetypes.OriginSpeculative,
 			Confidence:      conf,
-			ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, conf),
+			ConfidenceLabel: "",
 			Meta: map[string]any{
 				basetypes.MetaSpeculative: true,
 				MetaSynthesizedBy:         SynthSpeculative,

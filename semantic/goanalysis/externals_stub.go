@@ -4,8 +4,8 @@ import (
 	"go/types"
 	"strings"
 
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // claimAndUpgradeStub 查找从 callerID 到外部符号 stub 目标边的已有边，将其重写为指向真实外部节点。

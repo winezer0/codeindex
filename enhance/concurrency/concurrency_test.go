@@ -25,7 +25,7 @@ func shortName(id string) string {
 }
 
 func addCEdge(g *graph_memory.Graph, from, to string, kind basetypes.EdgeKind, meta map[string]any) {
-	g.AddEdge(&basetypes.Edge{From: from, To: to, Kind: kind, FilePath: "x.go", Origin: basetypes.OriginASTResolved, Meta: meta})
+	g.AddEdge(&basetypes.Edge{From: from, To: to, Kind: kind, SourceFile: "x.go", Origin: basetypes.OriginASTResolved, Meta: meta})
 }
 
 func TestIsLockTypeName(t *testing.T) {

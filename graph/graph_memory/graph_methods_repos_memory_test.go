@@ -25,7 +25,7 @@ func TestRepoMemoryEstimate_NodesAndEdges(t *testing.T) {
 		RepoPrefix: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
-	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", FilePath: "pkg/a.go"})
+	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "pkg/a.go"})
 
 	est := g.RepoMemoryEstimate("r")
 	if est.NodeCount != 2 {
@@ -70,7 +70,7 @@ func TestRepoMemoryEstimate_RemoveEdgeDecrements(t *testing.T) {
 	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", RepoPrefix: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
-	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", FilePath: "a"}
+	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a"}
 	g.AddEdge(e)
 	before := g.RepoMemoryEstimate("r")
 	if before.EdgeCount != 1 {
@@ -92,7 +92,7 @@ func TestRepoMemoryEstimate_IdempotentAddDoesNotDoubleCount(t *testing.T) {
 	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", RepoPrefix: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
-	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", FilePath: "a", Line: 10}
+	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a", Line: 10}
 	g.AddEdge(e)
 	g.AddEdge(e)  // same identity — must not double-count
 	g.AddNode(n1) // same identity — must not double-count nodes
@@ -112,7 +112,7 @@ func TestRepoMemoryEstimate_EvictFileDecrements(t *testing.T) {
 	n2 := &basetypes.Node{ID: "r/b::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b", RepoPrefix: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
-	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", FilePath: "a"})
+	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a"})
 
 	g.EvictFile("a")
 	est := g.RepoMemoryEstimate("r")
@@ -130,8 +130,8 @@ func TestRepoMemoryEstimate_EvictRepoZeroesCounter(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
 	g.AddNode(&basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", RepoPrefix: "r1"})
 	g.AddNode(&basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", RepoPrefix: "r2"})
-	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", FilePath: "a"})
-	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r2/x::X", Kind: "CALLS", FilePath: "a"})
+	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", SourceFile: "a"})
+	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r2/x::X", Kind: "CALLS", SourceFile: "a"})
 
 	g.EvictRepo("r1")
 
@@ -155,7 +155,7 @@ func TestAllRepoMemoryEstimates_AggregatesAcrossRepos(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
 	g.AddNode(&basetypes.Node{ID: "r2/b::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "b", RepoPrefix: "r2"})
 	g.AddNode(&basetypes.Node{ID: "r2/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r2"})
-	g.AddEdge(&basetypes.Edge{From: "r2/b::B", To: "r2/b::C", Kind: "CALLS", FilePath: "b"})
+	g.AddEdge(&basetypes.Edge{From: "r2/b::B", To: "r2/b::C", Kind: "CALLS", SourceFile: "b"})
 
 	all := g.AllRepoMemoryEstimates()
 	if got := all["r1"].NodeCount; got != 1 {
@@ -245,11 +245,11 @@ func TestRepoMemoryCounters_StayInSyncUnderMixedMutations(t *testing.T) {
 	assertCountersMatchWalk(t, g, "after AddNode")
 
 	edges := []*basetypes.Edge{
-		{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", FilePath: "a"},
-		{From: "r1/a::A", To: "r1/b::C", Kind: "CALLS", FilePath: "a"},
-		{From: "r1/b::C", To: "r2/x::X", Kind: "CALLS", FilePath: "b"}, // cross-repo
-		{From: "r2/x::X", To: "r2/x::Y", Kind: "CALLS", FilePath: "x"},
-		{From: "r2/x::Y", To: "r1/a::A", Kind: "CALLS", FilePath: "x"}, // cross-repo back
+		{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", SourceFile: "a"},
+		{From: "r1/a::A", To: "r1/b::C", Kind: "CALLS", SourceFile: "a"},
+		{From: "r1/b::C", To: "r2/x::X", Kind: "CALLS", SourceFile: "b"}, // cross-repo
+		{From: "r2/x::X", To: "r2/x::Y", Kind: "CALLS", SourceFile: "x"},
+		{From: "r2/x::Y", To: "r1/a::A", Kind: "CALLS", SourceFile: "x"}, // cross-repo back
 	}
 	for _, e := range edges {
 		g.AddEdge(e)

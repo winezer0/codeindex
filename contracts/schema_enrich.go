@@ -136,7 +136,7 @@ func EnrichHTTPContractWithTree(
 	lines []string,
 	fileNodes []*basetypes.Node,
 	lang string,
-	tree *basetypes.ParseTree,
+	tree basetypes.ParseTreeHandle,
 ) {
 	enrichHTTPContract(c, lines, fileNodes, lang)
 	if tree != nil {

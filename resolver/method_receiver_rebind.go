@@ -102,20 +102,21 @@ func (r *Resolver) rebindGoMethodReceivers() {
 		// Parse `<methodfile>::<typename>`. The split is on the LAST
 		// `::` so paths embedded in the ID (none in Go, but stay
 		// defensive) can't trip us up.
-		i := strings.LastIndex(e.To, "::")
+		toStr := e.To
+		i := strings.LastIndex(toStr, "::")
 		if i <= 0 {
 			continue
 		}
-		file := e.To[:i]
-		typeName := e.To[i+2:]
+		file := toStr[:i]
+		typeName := toStr[i+2:]
 		if file == "" || typeName == "" {
 			continue
 		}
 		canonicalID, ok := typesIdx[pkgKey{filepath.Dir(file), typeName}]
-		if !ok || canonicalID == "" || canonicalID == e.To {
+		if !ok || canonicalID == "" || canonicalID == toStr {
 			continue
 		}
-		oldTo := e.To
+		oldTo := toStr
 		e.To = canonicalID
 		batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 	}

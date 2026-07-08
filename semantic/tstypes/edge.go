@@ -31,7 +31,7 @@ func (a *applier) persistConfirmedAST(e *basetypes.Edge) {
 	if e.Confidence < astConfidence {
 		e.Confidence = astConfidence
 	}
-	e.ConfidenceLabel = basetypes.ConfidenceLabelFor(e.Kind, e.Confidence)
+	e.ConfidenceLabel = confidenceLabelFor(e.Kind, e.Confidence)
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
@@ -53,10 +53,10 @@ func (a *applier) addASTEdge(from, to string, kind basetypes.EdgeKind, file stri
 		From:            from,
 		To:              to,
 		Kind:            kind,
-		FilePath:        file,
+		SourceFile:      file,
 		Line:            line,
 		Confidence:      astConfidence,
-		ConfidenceLabel: basetypes.ConfidenceLabelFor(kind, astConfidence),
+		ConfidenceLabel: confidenceLabelFor(kind, astConfidence),
 		Origin:          basetypes.OriginASTResolved,
 		Meta: map[string]any{
 			"semantic_source": a.provider,
@@ -114,4 +114,34 @@ func trailingNameMatches(to, name string) bool {
 		s = s[i+1:]
 	}
 	return s == name
+}
+
+// confidenceLabelFor 根据关联边类型与置信分值返回置信度标签（新 parser 移除了原 basetypes.ConfidenceLabelFor）
+func confidenceLabelFor(kind basetypes.EdgeKind, confidence float64) string {
+	switch kind {
+	case basetypes.EdgeDefines, basetypes.EdgeImports, basetypes.EdgeContains, basetypes.EdgeExtends,
+		basetypes.EdgeMemberOf, basetypes.EdgeImplements, basetypes.EdgeProvides, basetypes.EdgeConsumes,
+		basetypes.EdgeMatches, basetypes.EdgeBridges, basetypes.EdgeParamOf, basetypes.EdgeAliases,
+		basetypes.EdgeComposes, basetypes.EdgeOverrides, basetypes.EdgeLicensedAs, basetypes.EdgeOwns,
+		basetypes.EdgeAuthored, basetypes.EdgeGeneratedBy, basetypes.EdgeDependsOnModule,
+		basetypes.EdgePackageWorkspaceMember, basetypes.EdgeCaptures,
+		basetypes.EdgeHandlesRoute, basetypes.EdgeProducesTopic, basetypes.EdgeConsumesTopic,
+		basetypes.EdgeModelsTable, basetypes.EdgeRendersChild,
+		basetypes.EdgeValueFlow, basetypes.EdgeArgOf, basetypes.EdgeReturnsTo,
+		basetypes.EdgeConfigures, basetypes.EdgeMounts, basetypes.EdgeExposes,
+		basetypes.EdgeDependsOn, basetypes.EdgeUsesEnv,
+		basetypes.EdgeReadsEnv, basetypes.EdgeAccessesField,
+		basetypes.EdgeCrossRepoImplements, basetypes.EdgeCrossRepoExtends:
+		return basetypes.ConfLabelExtracted
+	}
+	switch {
+	case confidence >= 0.9:
+		return basetypes.ConfLabelExtracted
+	case confidence >= 0.5:
+		return basetypes.ConfLabelInferred
+	case confidence > 0:
+		return basetypes.ConfLabelAmbiguous
+	default:
+		return basetypes.ConfLabelInferred
+	}
 }

@@ -25,7 +25,7 @@ func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats
 	// most cross-package name collisions before any later pass has to
 	// guess. The filter is conservative — when the index is missing or
 	// would empty the list, the original candidates pass through.
-	candidates := r.filterByReachability(e.FilePath, rawCandidates)
+	candidates := r.filterByReachability(e.SourceFile, rawCandidates)
 
 	// Per-language scope rule lands binding when its evidence is
 	// strong (C static / C++ namespace + ADL / Java enclosing class /
@@ -43,7 +43,7 @@ func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats
 		return
 	}
 
-	callerDir := filepath.Dir(e.FilePath)
+	callerDir := filepath.Dir(e.SourceFile)
 	receiverType := edgeReceiverType(e)
 
 	// If we have a type hint, try exact type match first.

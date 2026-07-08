@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/pkg/stdlib"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // attributeNonGoModuleImports runs as a serial post-pass at the
@@ -140,7 +140,7 @@ func (r *Resolver) attributeNonGoModuleImports() {
 			From:            p.edge.From,
 			To:              p.moduleID,
 			Kind:            basetypes.EdgeDependsOnModule,
-			FilePath:        p.edge.FilePath,
+			SourceFile:      p.edge.SourceFile,
 			Line:            p.edge.Line,
 			Confidence:      1.0,
 			ConfidenceLabel: "EXTRACTED",

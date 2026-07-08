@@ -23,7 +23,7 @@ func init() {
 //   - goCallBindRe / responseHelperCallRe / bindLiteralRegexes /
 //     bindLiteralTypeFromBody / traceVarTypeFromBody in indexer.go
 type goBodyFacts struct {
-	tree    *basetypes.ParseTree
+	tree    basetypes.ParseTreeHandle
 	src     []byte
 	handler *basetypes.Node
 	body    *sitter.Node // function_declaration / method_declaration body block
@@ -36,8 +36,8 @@ type goBodyFacts struct {
 }
 
 // newGoBodyFacts is the factory registered for language "go".
-func newGoBodyFacts(tree *basetypes.ParseTree, handler *basetypes.Node) BodyFacts {
-	if tree == nil || tree.Tree() == nil || handler == nil {
+func newGoBodyFacts(tree basetypes.ParseTreeHandle, handler *basetypes.Node) BodyFacts {
+	if tree == nil || handler == nil {
 		return nopBodyFacts{}
 	}
 	bf := &goBodyFacts{
@@ -64,7 +64,19 @@ func newGoBodyFacts(tree *basetypes.ParseTree, handler *basetypes.Node) BodyFact
 //     when the handler graph node was hand-built with a slightly
 //     off StartLine, e.g. test fixtures).
 func (bf *goBodyFacts) findHandlerBody() *sitter.Node {
-	root := bf.tree.Tree().RootNode()
+	// Type-assert to access tree-sitter internals not exposed by ParseTreeHandle
+	type treeRooter interface {
+		Tree() *sitter.Tree
+	}
+	pt, ok := bf.tree.(treeRooter)
+	if !ok || pt == nil {
+		return nil
+	}
+	t := pt.Tree()
+	if t == nil {
+		return nil
+	}
+	root := t.RootNode()
 	if root == nil {
 		return nil
 	}

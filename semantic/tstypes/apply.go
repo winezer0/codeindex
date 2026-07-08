@@ -4,10 +4,10 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // applier 承载单次语义增强流程中所有对图存储的读写操作。

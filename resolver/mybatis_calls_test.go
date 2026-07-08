@@ -34,7 +34,7 @@ func (b *myBatisTestGraph) addStatement(namespace, stmtID, filePath string) (*ba
 	b.g.AddNode(n)
 	e := &basetypes.Edge{
 		From: nodeID, To: myBatisStubPlaceholder(namespace, stmtID),
-		Kind: basetypes.EdgeCalls, FilePath: filePath, Line: 4,
+		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 4,
 		Meta: map[string]any{
 			"via":               "mybatis.mapper",
 			"mybatis_namespace": namespace,

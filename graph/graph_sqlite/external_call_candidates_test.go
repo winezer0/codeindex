@@ -15,7 +15,7 @@ func TestExternalCallCandidateEdges(t *testing.T) {
 	s := openTestStore(t)
 
 	add := func(from, to string, kind basetypes.EdgeKind) {
-		s.AddEdge(&basetypes.Edge{From: from, To: to, Kind: kind, FilePath: "a.go", Line: 1})
+		s.AddEdge(&basetypes.Edge{From: from, To: to, Kind: kind, SourceFile: "a.go", Line: 1})
 	}
 	// External terminals — should be selected.
 	add("a.go::f", "dep::github.com/x/y::Z", basetypes.EdgeCalls)

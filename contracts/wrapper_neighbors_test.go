@@ -6,7 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages"
+	"github.com/winezer0/parser/languages/typescript"
 )
 
 // TestInlineWrappers_NeighborTypeContamination guards the regression
@@ -38,7 +38,7 @@ export const api = {
 }
 `)
 
-	ext := languages.NewTypeScriptExtractor()
+	ext := typescript.NewTypeScriptExtractor()
 	r, err := ext.Extract("web/src/lib/api.ts", src)
 	if err != nil {
 		t.Fatal(err)

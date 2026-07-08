@@ -23,7 +23,7 @@ import (
 //   - Consumer: Marshal/MarshalIndent → request_type;
 //     Decode/Unmarshal → response_type (response from server is
 //     decoded into a typed variable)
-func applyBodyFactsToHTTPContract(c *Contract, fileNodes []*basetypes.Node, tree *basetypes.ParseTree) {
+func applyBodyFactsToHTTPContract(c *Contract, fileNodes []*basetypes.Node, tree basetypes.ParseTreeHandle) {
 	if c == nil || tree == nil {
 		return
 	}

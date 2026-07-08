@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // HTTPExtractor detects HTTP route provider and consumer patterns across
@@ -600,7 +601,7 @@ func (h *HTTPExtractor) ExtractWithTree(
 	src []byte,
 	nodes []*basetypes.Node,
 	edges []*basetypes.Edge,
-	tree *basetypes.ParseTree,
+	tree basetypes.ParseTreeHandle,
 ) []Contract {
 	return h.extract(filePath, src, nodes, edges, tree)
 }
@@ -610,7 +611,7 @@ func (h *HTTPExtractor) extract(
 	src []byte,
 	nodes []*basetypes.Node,
 	edges []*basetypes.Edge,
-	tree *basetypes.ParseTree,
+	tree basetypes.ParseTreeHandle,
 ) []Contract {
 	lang := detectLanguage(filePath)
 	if markers, ok := httpPrefilterMarkers[lang]; ok && !srcHasAnyMarker(src, markers) {
@@ -640,12 +641,23 @@ func (h *HTTPExtractor) extract(
 	// instead of running the Go entries in httpPatterns. Structurally
 	// distinguishes `[]byte(".GET(")` from `.GET("/users", h)` —
 	// eliminates the Fiber self-reflexive bug.
-	if lang == "go" && tree != nil && tree.Tree() != nil {
-		root := tree.Tree().RootNode()
-		matches := detectGoRoutesAST(root, src)
-		for _, rm := range matches {
-			c := buildGoRouteContract(rm, filePath, fileNodes, lines, lang, tree, text, src)
-			out = append(out, c)
+	if lang == "go" && tree != nil {
+		// Type-assert to access tree-sitter internals for AST route detection
+		type treeRooter interface {
+			Tree() *sitter.Tree
+		}
+		var root *sitter.Node
+		if pt, ok := tree.(treeRooter); ok && pt != nil {
+			if t := pt.Tree(); t != nil {
+				root = t.RootNode()
+			}
+		}
+		if root != nil {
+			matches := detectGoRoutesAST(root, src)
+			for _, rm := range matches {
+				c := buildGoRouteContract(rm, filePath, fileNodes, lines, lang, tree, text, src)
+				out = append(out, c)
+			}
 		}
 	}
 
@@ -660,7 +672,7 @@ func (h *HTTPExtractor) extract(
 		// HTTP client calls. The Go entries stay in httpPatterns
 		// for the no-tree code path (the indexer's incremental
 		// re-walk can't always get a tree).
-		if lang == "go" && tree != nil && tree.Tree() != nil && pat.role == RoleProvider {
+		if lang == "go" && tree != nil && pat.role == RoleProvider {
 			continue
 		}
 		for _, m := range pat.re.FindAllStringSubmatchIndex(text, -1) {

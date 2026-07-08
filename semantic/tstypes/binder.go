@@ -1,8 +1,8 @@
 package tstypes
 
 import (
-	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // binder 单个文件的AST遍历绑定器，负责遍历语法树、维护作用域、提取导入/调用/继承/元数据事实存入fileFacts

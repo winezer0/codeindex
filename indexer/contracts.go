@@ -12,7 +12,7 @@ func (idx *Indexer) extractContracts(
 	src []byte,
 	nodes []*basetypes.Node,
 	edges []*basetypes.Edge,
-	tree *basetypes.ParseTree,
+	tree basetypes.ParseTreeHandle,
 ) []contracts.Contract {
 	if idx.contractRegistry == nil {
 		return nil
@@ -117,11 +117,11 @@ func commitContractToGraph(g graphStore, c contracts.Contract) {
 	}
 
 	g.AddEdge(&basetypes.Edge{
-		From:     c.SymbolID,
-		To:       c.ID,
-		Kind:     edgeKind,
-		FilePath: c.FilePath,
-		Line:     c.Line,
+		From:       c.SymbolID,
+		To:         c.ID,
+		Kind:       edgeKind,
+		SourceFile: c.FilePath,
+		Line:       c.Line,
 	})
 }
 

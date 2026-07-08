@@ -2,8 +2,8 @@ package lspprovider
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // enrichPhaseImpl 执行实现关系查询阶段：遍历所有接口类型节点，查询 LSP implementations 并写入 implements 边。

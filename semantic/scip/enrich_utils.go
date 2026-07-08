@@ -6,10 +6,10 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/pkg/stdlib"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/scipclient"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // extractSymbolName 从 SCIP 完整符号标识字符串中提取简短符号名。

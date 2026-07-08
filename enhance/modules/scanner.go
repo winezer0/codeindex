@@ -82,12 +82,12 @@ func BuildGraphArtifacts(filePath string, specs []Spec) ([]*basetypes.Node, []*b
 			})
 		}
 		edges = append(edges, &basetypes.Edge{
-			From:     filePath,
-			To:       id,
-			Kind:     basetypes.EdgeDependsOnModule,
-			FilePath: filePath,
-			Line:     s.Line,
-			Origin:   basetypes.OriginASTResolved,
+			From:       filePath,
+			To:         id,
+			Kind:       basetypes.EdgeDependsOnModule,
+			SourceFile: filePath,
+			Line:       s.Line,
+			Origin:     basetypes.OriginASTResolved,
 		})
 	}
 	return nodes, edges
@@ -155,12 +155,12 @@ func LinkImportsIn(g graph_store.Store, importNodes []*basetypes.Node, specs []S
 		spec := specByPath[matched]
 		moduleID := moduleNodeID(spec.Ecosystem, spec.Path, spec.Version)
 		g.AddEdge(&basetypes.Edge{
-			From:     n.ID,
-			To:       moduleID,
-			Kind:     basetypes.EdgeDependsOnModule,
-			FilePath: n.FilePath,
-			Line:     n.StartLine,
-			Origin:   basetypes.OriginASTResolved,
+			From:       n.ID,
+			To:         moduleID,
+			Kind:       basetypes.EdgeDependsOnModule,
+			SourceFile: n.FilePath,
+			Line:       n.StartLine,
+			Origin:     basetypes.OriginASTResolved,
 		})
 		emitted++
 	}

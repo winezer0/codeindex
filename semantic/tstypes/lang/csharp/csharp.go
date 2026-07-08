@@ -3,10 +3,10 @@ package csharp
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/csharp"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func CSharpSpec() *langspec.LangSpec {

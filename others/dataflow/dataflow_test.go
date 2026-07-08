@@ -22,11 +22,11 @@ func newGraphWithNodes(ids ...string) *graph_memory.Graph {
 
 func addEdge(g *graph_memory.Graph, kind basetypes.EdgeKind, from, to string) {
 	g.AddEdge(&basetypes.Edge{
-		From:     from,
-		To:       to,
-		Kind:     kind,
-		FilePath: "test.go",
-		Origin:   basetypes.OriginASTResolved,
+		From:       from,
+		To:         to,
+		Kind:       kind,
+		SourceFile: "test.go",
+		Origin:     basetypes.OriginASTResolved,
 	})
 }
 

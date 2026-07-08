@@ -4,9 +4,9 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // enrichPhaseDefinitionFallback 执行定义降级阶段：
@@ -36,11 +36,11 @@ func (p *Provider) enrichPhaseDefinitionFallback(g graph_store.Store, loc *nodeL
 	}
 
 	for _, t := range targets {
-		handle, err := p.AcquireDoc(absRoot, t.edge.FilePath)
+		handle, err := p.AcquireDoc(absRoot, t.edge.SourceFile)
 		if err != nil {
 			continue
 		}
-		src := p.GetSource(absRoot, t.edge.FilePath)
+		src := p.GetSource(absRoot, t.edge.SourceFile)
 
 		// 提取符号名称
 		name := basetypes.UnresolvedName(t.edge.To)
@@ -51,11 +51,11 @@ func (p *Provider) enrichPhaseDefinitionFallback(g graph_store.Store, loc *nodeL
 		searchName := ExtractSymbolName(name)
 
 		col := identifierColumn(src, t.edge.Line, searchName)
-		defs, err := p.Definition(absRoot, t.edge.FilePath, t.edge.Line-1, col)
+		defs, err := p.Definition(absRoot, t.edge.SourceFile, t.edge.Line-1, col)
 		_ = p.ReleaseDoc(handle)
 
 		if p.logger != nil {
-			p.logger.Sugar().Debugw("Definition fallback", "file", t.edge.FilePath, "line", t.edge.Line, "name", name, "searchName", searchName, "col", col, "defs", len(defs), "err", err)
+			p.logger.Sugar().Debugw("Definition fallback", "file", t.edge.SourceFile, "line", t.edge.Line, "name", name, "searchName", searchName, "col", col, "defs", len(defs), "err", err)
 		}
 
 		if err != nil || len(defs) == 0 {
@@ -81,7 +81,7 @@ func (p *Provider) enrichPhaseDefinitionFallback(g graph_store.Store, loc *nodeL
 					result.EdgesConfirmed++
 				}
 			} else {
-				enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.FilePath, t.edge.Line, p.Name())
+				enrich.AddSemanticEdge(g, t.edge.From, defNode.ID, t.edge.Kind, t.edge.SourceFile, t.edge.Line, p.Name())
 				result.EdgesAdded++
 			}
 			break // 假设第一个定义就是准确的

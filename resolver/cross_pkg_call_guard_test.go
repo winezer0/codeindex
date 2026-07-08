@@ -7,7 +7,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages"
+	"github.com/winezer0/parser/languages/javascript"
+	"github.com/winezer0/parser/languages/typescript"
 )
 
 // buildGraphFromSources extracts every fixture file with the extractor
@@ -19,8 +20,8 @@ import (
 func buildGraphFromSources(t *testing.T, files map[string]string) graph_store.Store {
 	t.Helper()
 	g := graph_memory.New()
-	ts := languages.NewTypeScriptExtractor()
-	js := languages.NewJavaScriptExtractor()
+	ts := typescript.NewTypeScriptExtractor()
+	js := javascript.NewJavaScriptExtractor()
 	for path, src := range files {
 		if strings.HasSuffix(path, ".ts") || strings.HasSuffix(path, ".tsx") {
 			r, err := ts.Extract(path, []byte(src))
@@ -293,13 +294,13 @@ func TestCrossPackageGuard_RevertsUnreachableNameMatch(t *testing.T) {
 			if tc.importedDir != "" {
 				g.AddEdge(&basetypes.Edge{
 					From: "pkgA/a.go", To: "unresolved::import::" + tc.importedDir,
-					Kind: basetypes.EdgeImports, FilePath: "pkgA/a.go", Line: 1,
+					Kind: basetypes.EdgeImports, SourceFile: "pkgA/a.go", Line: 1,
 				})
 			}
 
 			call := &basetypes.Edge{
 				From: "pkgA/a.go::Caller", To: "unresolved::helper",
-				Kind: basetypes.EdgeCalls, FilePath: "pkgA/a.go", Line: 5,
+				Kind: basetypes.EdgeCalls, SourceFile: "pkgA/a.go", Line: 5,
 			}
 			g.AddEdge(call)
 
@@ -350,7 +351,7 @@ func TestCrossPackageGuard_RevertRoutedThroughProvenance(t *testing.T) {
 	// rejected) cross-package target with a weak resolution Origin.
 	call := &basetypes.Edge{
 		From: "pkgA/a.go::Caller", To: "pkgC/b.go::helper",
-		Kind: basetypes.EdgeCalls, FilePath: "pkgA/a.go", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "pkgA/a.go", Line: 5,
 		Origin: basetypes.OriginTextMatched,
 	}
 	g.AddEdge(call)
@@ -388,8 +389,8 @@ func TestCrossPackageGuard_KeepsImportedMethodCall(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "pkgB/b.go", Kind: basetypes.KindFile, FilePath: "pkgB/b.go", Language: "go", RepoPrefix: "r"})
 	g.AddNode(&basetypes.Node{ID: "pkgB/b.go::Worker.handle", Kind: basetypes.KindMethod, Name: "handle", FilePath: "pkgB/b.go", Language: "go", RepoPrefix: "r"})
 
-	g.AddEdge(&basetypes.Edge{From: "pkgA/a.go", To: "unresolved::import::pkgB", Kind: basetypes.EdgeImports, FilePath: "pkgA/a.go", Line: 1})
-	call := &basetypes.Edge{From: "pkgA/a.go::Caller", To: "unresolved::*.handle", Kind: basetypes.EdgeCalls, FilePath: "pkgA/a.go", Line: 5}
+	g.AddEdge(&basetypes.Edge{From: "pkgA/a.go", To: "unresolved::import::pkgB", Kind: basetypes.EdgeImports, SourceFile: "pkgA/a.go", Line: 1})
+	call := &basetypes.Edge{From: "pkgA/a.go::Caller", To: "unresolved::*.handle", Kind: basetypes.EdgeCalls, SourceFile: "pkgA/a.go", Line: 5}
 	g.AddEdge(call)
 
 	New(g).ResolveAll()
@@ -412,7 +413,7 @@ func TestCrossPackageGuard_LeavesExternEdges(t *testing.T) {
 
 	call := &basetypes.Edge{
 		From: "consumer/main.go::Caller", To: "unresolved::extern::lib/pkg::DoThing",
-		Kind: basetypes.EdgeCalls, FilePath: "consumer/main.go", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "consumer/main.go", Line: 5,
 	}
 	g.AddEdge(call)
 

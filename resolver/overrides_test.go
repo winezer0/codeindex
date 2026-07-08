@@ -25,12 +25,12 @@ func TestInferOverrides_MatchesByMethodName(t *testing.T) {
 		g.AddNode(n)
 	}
 	// Membership.
-	g.AddEdge(&basetypes.Edge{From: parentSpeak.ID, To: parent.ID, Kind: basetypes.EdgeMemberOf, FilePath: "p.ts", Line: 5})
-	g.AddEdge(&basetypes.Edge{From: parentEat.ID, To: parent.ID, Kind: basetypes.EdgeMemberOf, FilePath: "p.ts", Line: 8})
-	g.AddEdge(&basetypes.Edge{From: childSpeak.ID, To: child.ID, Kind: basetypes.EdgeMemberOf, FilePath: "p.ts", Line: 15})
-	g.AddEdge(&basetypes.Edge{From: childRun.ID, To: child.ID, Kind: basetypes.EdgeMemberOf, FilePath: "p.ts", Line: 18})
+	g.AddEdge(&basetypes.Edge{From: parentSpeak.ID, To: parent.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "p.ts", Line: 5})
+	g.AddEdge(&basetypes.Edge{From: parentEat.ID, To: parent.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "p.ts", Line: 8})
+	g.AddEdge(&basetypes.Edge{From: childSpeak.ID, To: child.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "p.ts", Line: 15})
+	g.AddEdge(&basetypes.Edge{From: childRun.ID, To: child.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "p.ts", Line: 18})
 	// Hierarchy edge.
-	g.AddEdge(&basetypes.Edge{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends, FilePath: "p.ts", Line: 10, Origin: basetypes.OriginASTResolved})
+	g.AddEdge(&basetypes.Edge{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends, SourceFile: "p.ts", Line: 10, Origin: basetypes.OriginASTResolved})
 
 	r := New(g)
 	added := r.InferOverrides()

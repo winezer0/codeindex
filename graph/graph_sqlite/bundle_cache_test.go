@@ -104,7 +104,7 @@ func seedBundleStore(t *testing.T, s *Store) {
 	t.Helper()
 	s.AddNode(mkFnNode("pkg/x.go::A", "AlphaWidget", "pkg/x.go"))
 	s.AddNode(mkFnNode("pkg/x.go::B", "BetaWidget", "pkg/x.go"))
-	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::B", Kind: basetypes.EdgeCalls, FilePath: "pkg/x.go"})
+	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::B", Kind: basetypes.EdgeCalls, SourceFile: "pkg/x.go"})
 
 	items := []graph_store.SymbolFTSItem{
 		{NodeID: "pkg/x.go::A", Tokens: "alpha widget"},
@@ -149,7 +149,7 @@ func TestSearchSymbolBundles_CacheHitOnUnchangedFingerprint(t *testing.T) {
 	// STALE (1-edge) bundle because the fingerprint is unchanged — proof
 	// the bundle came from cache, not a fresh fetch.
 	s.AddNode(mkFnNode("pkg/x.go::C", "GammaWidget", "pkg/x.go"))
-	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::C", Kind: basetypes.EdgeCalls, FilePath: "pkg/x.go"})
+	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::C", Kind: basetypes.EdgeCalls, SourceFile: "pkg/x.go"})
 
 	second, err := s.SearchSymbolBundles("widget", 10)
 	if err != nil {
@@ -175,7 +175,7 @@ func TestSearchSymbolBundles_MissAndRecomputeOnFingerprintChange(t *testing.T) {
 	// the content changed. The next query must recompute and surface the
 	// new edge.
 	s.AddNode(mkFnNode("pkg/x.go::C", "GammaWidget", "pkg/x.go"))
-	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::C", Kind: basetypes.EdgeCalls, FilePath: "pkg/x.go"})
+	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::C", Kind: basetypes.EdgeCalls, SourceFile: "pkg/x.go"})
 	s.SetBundleFingerprints(map[string]uint64{"pkg": 2})
 
 	after, err := s.SearchSymbolBundles("widget", 10)
@@ -203,7 +203,7 @@ func TestSearchSymbolBundles_UncachedWithoutFingerprints(t *testing.T) {
 	}
 
 	s.AddNode(mkFnNode("pkg/x.go::C", "GammaWidget", "pkg/x.go"))
-	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::C", Kind: basetypes.EdgeCalls, FilePath: "pkg/x.go"})
+	s.AddEdge(&basetypes.Edge{From: "pkg/x.go::A", To: "pkg/x.go::C", Kind: basetypes.EdgeCalls, SourceFile: "pkg/x.go"})
 
 	second, err := s.SearchSymbolBundles("widget", 10)
 	if err != nil {

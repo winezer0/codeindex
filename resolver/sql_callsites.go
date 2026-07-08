@@ -70,7 +70,7 @@ func ResolveSQLCallsites(g graph_store.Store) int {
 		if target != nil {
 			e.Origin = basetypes.OriginASTInferred
 			e.Confidence = 0.6
-			e.ConfidenceLabel = basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, 0.6)
+			e.ConfidenceLabel = ""
 			StampSynthesized(e, SynthSQLCallsite)
 			resolved++
 		} else {

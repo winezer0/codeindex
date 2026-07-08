@@ -87,10 +87,10 @@ func swiftObjCBridgeEdge(from, to *basetypes.Node, selector string) *basetypes.E
 		From:            from.ID,
 		To:              to.ID,
 		Kind:            basetypes.EdgeReferences,
-		FilePath:        from.FilePath,
+		SourceFile:      from.FilePath,
 		Line:            from.StartLine,
 		Confidence:      0.6,
-		ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeReferences, 0.6),
+		ConfidenceLabel: "",
 		Origin:          basetypes.OriginASTInferred,
 		Meta: map[string]any{
 			"via":              swiftObjCBridgeVia,

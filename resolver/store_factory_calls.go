@@ -81,7 +81,7 @@ func ResolveStoreFactoryCalls(g graph_store.Store) int {
 		if target != nil {
 			e.Origin = basetypes.OriginASTInferred
 			e.Confidence = 0.75
-			e.ConfidenceLabel = basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, 0.75)
+			e.ConfidenceLabel = ""
 			StampSynthesized(e, SynthStoreFactory)
 			resolved++
 		} else {

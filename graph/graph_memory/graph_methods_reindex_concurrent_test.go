@@ -33,11 +33,11 @@ func TestReindexEdge_ConcurrentAddEdge(t *testing.T) {
 		for round := range 50 {
 			for i := range n {
 				g.AddEdge(&basetypes.Edge{
-					From:     fmt.Sprintf("from%d::F", i),
-					To:       fmt.Sprintf("to%d::T", i),
-					Kind:     basetypes.EdgeCalls,
-					FilePath: "f",
-					Line:     round,
+					From:       fmt.Sprintf("from%d::F", i),
+					To:         fmt.Sprintf("to%d::T", i),
+					Kind:       basetypes.EdgeCalls,
+					SourceFile: "f",
+					Line:       round,
 				})
 			}
 		}
@@ -50,11 +50,11 @@ func TestReindexEdge_ConcurrentAddEdge(t *testing.T) {
 		for round := range 50 {
 			for i := range n {
 				e := &basetypes.Edge{
-					From:     fmt.Sprintf("from%d::F", i),
-					To:       fmt.Sprintf("to%d::T", i),
-					Kind:     basetypes.EdgeCalls,
-					FilePath: "f",
-					Line:     round + 1000,
+					From:       fmt.Sprintf("from%d::F", i),
+					To:         fmt.Sprintf("to%d::T", i),
+					Kind:       basetypes.EdgeCalls,
+					SourceFile: "f",
+					Line:       round + 1000,
 				}
 				g.AddEdge(e)
 				oldTo := e.To

@@ -3,9 +3,9 @@ package golang
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/golang"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func GoSpec() *langspec.LangSpec {

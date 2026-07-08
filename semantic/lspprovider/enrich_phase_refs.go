@@ -2,8 +2,8 @@ package lspprovider
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // enrichPhaseReferences 执行引用确认阶段：对低置信边做 references 查询，确认已有边或补充新的 references 边。
@@ -33,7 +33,7 @@ func findEdgeSourceNode(g graph_store.Store, loc *nodeLocator, e *basetypes.Edge
 	if loc == nil || e == nil {
 		return nil
 	}
-	n := loc.matchPathRangeName(e.FilePath, e.Line, e.Line, e.From)
+	n := loc.matchPathRangeName(e.SourceFile, e.Line, e.Line, e.From)
 	if n == nil {
 		n = g.GetNode(e.From)
 	}

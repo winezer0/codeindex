@@ -24,12 +24,12 @@ func (g *Graph) ThrowerErrorSurface(pathPrefix string) []graph_store.ThrowerErro
 		if e == nil {
 			continue
 		}
-		if pathPrefix != "" && !strings.HasPrefix(e.FilePath, pathPrefix) {
+		if pathPrefix != "" && !strings.HasPrefix(e.SourceFile, pathPrefix) {
 			continue
 		}
 		row, ok := byThrower[e.From]
 		if !ok {
-			file := e.FilePath
+			file := e.SourceFile
 			line := e.Line
 			n := g.GetNode(e.From)
 			if n != nil {

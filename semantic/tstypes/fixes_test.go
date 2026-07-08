@@ -3,9 +3,9 @@ package tstypes
 import (
 	"testing"
 
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/tstypes/lang/csharp"
 	"github.com/winezer0/codeindex/semantic/tstypes/lang/java"
+	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 
@@ -143,7 +143,7 @@ public class App {
 		From:            caller.ID,
 		To:              target.ID,
 		Kind:            basetypes.EdgeCalls,
-		FilePath:        "b/App.java",
+		SourceFile:      "b/App.java",
 		Line:            7,
 		Confidence:      1.0,
 		ConfidenceLabel: "EXTRACTED",

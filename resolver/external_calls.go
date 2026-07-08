@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/pkg/stdlib"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // External-call placeholder synthesis.
@@ -145,7 +145,7 @@ func synthesizeExternalCalls(g graph_store.Store, collect func() []*basetypes.Ed
 		if from := callerNodes[e.From]; from != nil && from.Language != "" {
 			callerLang = from.Language
 		} else {
-			callerLang = langFamilyFromExt(e.FilePath)
+			callerLang = langFamilyFromExt(e.SourceFile)
 		}
 		if isLanguageStdlib(callerLang, c.importPath) {
 			// Language built-in / standard library — noise. Leave the
@@ -168,7 +168,7 @@ func synthesizeExternalCalls(g graph_store.Store, collect func() []*basetypes.Ed
 		// tier.
 		e.Origin = basetypes.OriginTextMatched
 		e.Confidence = 0.5
-		e.ConfidenceLabel = basetypes.ConfidenceLabelFor(e.Kind, e.Confidence)
+		e.ConfidenceLabel = ""
 		if e.Meta == nil {
 			e.Meta = map[string]any{}
 		}

@@ -26,7 +26,7 @@ func TestDetectTemporalOrphans(t *testing.T) {
 		b.g.AddEdge(&basetypes.Edge{
 			From: "svc/main.go::setup",
 			To:   "unresolved::extern::go.temporal.io/sdk/worker::Register" + capitalise(kind),
-			Kind: basetypes.EdgeCalls, FilePath: "svc/main.go", Line: line,
+			Kind: basetypes.EdgeCalls, SourceFile: "svc/main.go", Line: line,
 			Meta: map[string]any{"via": "temporal.register", "temporal_kind": kind, "temporal_name": name},
 		})
 	}
@@ -36,7 +36,7 @@ func TestDetectTemporalOrphans(t *testing.T) {
 	// A signal sent with no handler.
 	b.g.AddEdge(&basetypes.Edge{
 		From: "svc/wf.go::OrderWorkflow", To: "unresolved::extern::workflow::SignalExternalWorkflow",
-		Kind: basetypes.EdgeCalls, FilePath: "svc/wf.go", Line: 9,
+		Kind: basetypes.EdgeCalls, SourceFile: "svc/wf.go", Line: 9,
 		Meta: map[string]any{"via": "temporal.signal-send", "temporal_kind": "signal", "temporal_name": "ghost-signal"},
 	})
 

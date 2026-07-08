@@ -49,8 +49,8 @@ func (idx *Indexer) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes.
 		if !strings.HasPrefix(e.To, prefix) && !strings.HasPrefix(e.To, "unresolved::") && !strings.HasPrefix(e.To, "external::") {
 			e.To = prefix + e.To
 		}
-		if e.FilePath != "" && !strings.HasPrefix(e.FilePath, prefix) {
-			e.FilePath = prefix + e.FilePath
+		if e.SourceFile != "" && !strings.HasPrefix(e.SourceFile, prefix) {
+			e.SourceFile = prefix + e.SourceFile
 		}
 	}
 }

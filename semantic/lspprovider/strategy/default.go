@@ -3,8 +3,8 @@
 import (
 	"strings"
 
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // DefaultStrategy 是全局默认策略，实现当前硬编码的通用逻辑。
@@ -37,10 +37,10 @@ func (s *DefaultStrategy) ClassifyReference(ctx ReferenceContext) basetypes.Edge
 	if ctx.FromNode != nil &&
 		ctx.FromNode.Kind == basetypes.KindMethod &&
 		(ctx.TargetNode.Kind == basetypes.KindType || ctx.TargetNode.Kind == basetypes.KindInterface) &&
-		(strings.HasPrefix(ctx.FromNode.ID, ctx.TargetNode.ID+".") || strings.HasPrefix(ctx.FromNode.ID, ctx.TargetNode.ID+"#")) {
+		(strings.HasPrefix(ctx.FromNode.ID, string(ctx.TargetNode.ID)+".") || strings.HasPrefix(ctx.FromNode.ID, string(ctx.TargetNode.ID)+"#")) {
 		return basetypes.EdgeMemberOf
 	}
-// 默认：通用符号引用
+	// 默认：通用符号引用
 	return basetypes.EdgeReferences
 }
 

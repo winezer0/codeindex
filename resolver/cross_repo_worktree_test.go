@@ -34,7 +34,7 @@ func worktreeImportGraph(callerWS string) (*graph_memory.Graph, *basetypes.Edge)
 	g.AddNode(&basetypes.Node{ID: "oas-orm@task/orm.go::orm", Kind: basetypes.KindPackage, Name: "orm", QualName: "oas-orm",
 		FilePath: "oas-orm@task/orm.go", Language: "go", RepoPrefix: "oas-orm@task", WorkspaceID: "task"})
 	edge := &basetypes.Edge{From: "sherlock/main.go", To: "unresolved::import::oas-orm",
-		Kind: basetypes.EdgeImports, FilePath: "sherlock/main.go", Line: 3}
+		Kind: basetypes.EdgeImports, SourceFile: "sherlock/main.go", Line: 3}
 	g.AddEdge(edge)
 	return g, edge
 }
@@ -102,7 +102,7 @@ func TestCrossRepoImport_DeclaredDepResolvesToCanonical(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "oas-orm/orm.go::orm", Kind: basetypes.KindPackage, Name: "orm", QualName: "oas-orm",
 		FilePath: "oas-orm/orm.go", Language: "go", RepoPrefix: "oas-orm", WorkspaceID: "base"})
 	edge := &basetypes.Edge{From: "sherlock/main.go", To: "unresolved::import::oas-orm",
-		Kind: basetypes.EdgeImports, FilePath: "sherlock/main.go", Line: 3}
+		Kind: basetypes.EdgeImports, SourceFile: "sherlock/main.go", Line: 3}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepo(g)

@@ -17,9 +17,9 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
+	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 

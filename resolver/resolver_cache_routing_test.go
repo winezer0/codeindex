@@ -13,8 +13,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // countingStore wraps the in-memory graph and counts the repo-scoped
@@ -38,8 +38,8 @@ func TestResolveAll_Cascade_ServedFromCache_NoPerEdgeLookup(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "r1/a.go::Caller", Name: "Caller", Kind: basetypes.KindFunction, FilePath: "r1/a.go", RepoPrefix: "r1"})
 	g.AddNode(&basetypes.Node{ID: "r1/b.go::doThing", Name: "doThing", Kind: basetypes.KindMethod, FilePath: "r1/b.go", RepoPrefix: "r1", Meta: map[string]any{"receiver": "T"}})
 	g.AddNode(&basetypes.Node{ID: "r1/c.go::helper", Name: "helper", Kind: basetypes.KindFunction, FilePath: "r1/c.go", RepoPrefix: "r1"})
-	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Caller", To: "unresolved::*.doThing", Kind: basetypes.EdgeCalls, FilePath: "r1/a.go", Line: 1})
-	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Caller", To: "unresolved::helper", Kind: basetypes.EdgeCalls, FilePath: "r1/a.go", Line: 2})
+	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Caller", To: "unresolved::*.doThing", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Caller", To: "unresolved::helper", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 2})
 
 	// graph_memory.Graph is not a BackendResolver, so ResolveAll runs the pure
 	// Go worker-pool path — exactly the cascade under test.

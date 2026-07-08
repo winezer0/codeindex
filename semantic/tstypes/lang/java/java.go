@@ -3,10 +3,10 @@ package java
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/java"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func JavaSpec() *langspec.LangSpec {

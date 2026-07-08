@@ -30,6 +30,6 @@ type TreeAwareExtractor interface {
 		src []byte,
 		nodes []*basetypes.Node,
 		edges []*basetypes.Edge,
-		tree *basetypes.ParseTree,
+		tree basetypes.ParseTreeHandle,
 	) []Contract
 }

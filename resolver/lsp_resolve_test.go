@@ -94,7 +94,7 @@ func TestLSPHotPath_BarrelReExport(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "src/caller.ts::callIt", To: "unresolved::doWork",
-		Kind: basetypes.EdgeCalls, FilePath: "src/caller.ts", Line: 4,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/caller.ts", Line: 4,
 	}
 	g.AddEdge(callEdge)
 
@@ -132,7 +132,7 @@ func TestLSPHotPath_FallthroughOnMiss(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "src/a.ts::caller", To: "unresolved::theTarget",
-		Kind: basetypes.EdgeCalls, FilePath: "src/a.ts", Line: 2,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/a.ts", Line: 2,
 	}
 	g.AddEdge(callEdge)
 
@@ -169,7 +169,7 @@ func TestLSPHotPath_ExtensionGate(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "a.go::caller", To: "unresolved::target",
-		Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 2,
+		Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 2,
 	}
 	g.AddEdge(callEdge)
 
@@ -202,7 +202,7 @@ func TestLSPHotPath_KindGate(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "src/caller.ts::callIt", To: "unresolved::reallyDoIt",
-		Kind: basetypes.EdgeCalls, FilePath: "src/caller.ts", Line: 2,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/caller.ts", Line: 2,
 	}
 	g.AddEdge(callEdge)
 
@@ -248,7 +248,7 @@ func TestLSPHotPath_MethodSelector(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "src/caller.ts::callIt", To: "unresolved::*.handle",
-		Kind: basetypes.EdgeCalls, FilePath: "src/caller.ts", Line: 9,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/caller.ts", Line: 9,
 	}
 	g.AddEdge(callEdge)
 
@@ -290,7 +290,7 @@ func TestLSPHotPath_MethodValueReadPromotesToReferences(t *testing.T) {
 
 	readEdge := &basetypes.Edge{
 		From: "src/routes.go::RegisterRoutes", To: "unresolved::*.HandleHealth",
-		Kind: basetypes.EdgeReads, FilePath: "src/routes.go", Line: 10,
+		Kind: basetypes.EdgeReads, SourceFile: "src/routes.go", Line: 10,
 	}
 	g.AddEdge(readEdge)
 
@@ -330,7 +330,7 @@ func TestLSPHotPath_FunctionValueReadPromotesToReferences(t *testing.T) {
 
 	readEdge := &basetypes.Edge{
 		From: "cmd/x/main.go::init", To: "unresolved::runClean",
-		Kind: basetypes.EdgeReads, FilePath: "cmd/x/main.go", Line: 13,
+		Kind: basetypes.EdgeReads, SourceFile: "cmd/x/main.go", Line: 13,
 	}
 	g.AddEdge(readEdge)
 
@@ -366,7 +366,7 @@ func TestLSPHotPath_NilHelper(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "a.ts::caller", To: "unresolved::tgt",
-		Kind: basetypes.EdgeCalls, FilePath: "a.ts", Line: 1,
+		Kind: basetypes.EdgeCalls, SourceFile: "a.ts", Line: 1,
 	}
 	g.AddEdge(callEdge)
 
@@ -438,8 +438,8 @@ func TestLSPHotPath_LSPIndexCaching(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "src/caller.ts::callerA", Kind: basetypes.KindFunction, Name: "callerA", FilePath: "src/caller.ts", Language: "typescript"})
 	g.AddNode(&basetypes.Node{ID: "src/caller.ts::callerB", Kind: basetypes.KindFunction, Name: "callerB", FilePath: "src/caller.ts", Language: "typescript"})
 
-	e1 := &basetypes.Edge{From: "src/caller.ts::callerA", To: "unresolved::theTarget", Kind: basetypes.EdgeCalls, FilePath: "src/caller.ts", Line: 3}
-	e2 := &basetypes.Edge{From: "src/caller.ts::callerB", To: "unresolved::theTarget", Kind: basetypes.EdgeCalls, FilePath: "src/caller.ts", Line: 7}
+	e1 := &basetypes.Edge{From: "src/caller.ts::callerA", To: "unresolved::theTarget", Kind: basetypes.EdgeCalls, SourceFile: "src/caller.ts", Line: 3}
+	e2 := &basetypes.Edge{From: "src/caller.ts::callerB", To: "unresolved::theTarget", Kind: basetypes.EdgeCalls, SourceFile: "src/caller.ts", Line: 7}
 	g.AddEdge(e1)
 	g.AddEdge(e2)
 
@@ -472,7 +472,7 @@ func TestLSPHotPath_NoOpAfterFileMiss(t *testing.T) {
 
 	callEdge := &basetypes.Edge{
 		From: "src/caller.ts::callIt", To: "unresolved::ghost",
-		Kind: basetypes.EdgeCalls, FilePath: "src/caller.ts", Line: 2,
+		Kind: basetypes.EdgeCalls, SourceFile: "src/caller.ts", Line: 2,
 	}
 	g.AddEdge(callEdge)
 

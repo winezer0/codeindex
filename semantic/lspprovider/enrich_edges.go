@@ -2,11 +2,11 @@
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
 	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // enrichMetrics 存储各增强阶段的统计信息。

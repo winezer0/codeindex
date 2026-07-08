@@ -356,7 +356,7 @@ ORDER BY e.id`
 			crossRepo        int64
 		)
 		if err := rows.Scan(
-			&e.From, &e.To, &e.Kind, &e.FilePath, &e.Line,
+			&e.From, &e.To, &e.Kind, &e.SourceFile, &e.Line,
 			&e.Confidence, &e.ConfidenceLabel, &e.Origin, &e.Tier,
 			&crossRepo, &metaBlob,
 			&fromRepo, &toRepo,

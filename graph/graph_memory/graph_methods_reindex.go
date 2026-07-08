@@ -38,7 +38,7 @@ func (g *Graph) ReindexEdge(e *basetypes.Edge, oldTo string) {
 
 	// Old identity uses oldTo; the current edge struct already has the
 	// new To set, so we reconstruct the key before mutation.
-	oldKey := basetypes.HashEdgeKey(basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.FilePath, Line: e.Line})
+	oldKey := basetypes.HashEdgeKey(basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line})
 	newKey := basetypes.HashEdgeKey(basetypes.KeyOf(e))
 
 	sFrom := g.shardFor(e.From)

@@ -15,8 +15,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/lspclient"
+	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 

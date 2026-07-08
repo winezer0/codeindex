@@ -3,10 +3,10 @@ package ruby
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/ruby"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func RubySpec() *langspec.LangSpec {

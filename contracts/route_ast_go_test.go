@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/prequery"
 	gosrc "github.com/winezer0/parser/tsitter/golang"
 )
@@ -124,7 +125,7 @@ var markers = [][]byte{
 	if err != nil {
 		t.Fatal(err)
 	}
-	pt := basetypes.NewParseTree(tree, src, "go")
+	pt := pipeline.NewParseTree(tree, src, "go")
 	defer pt.Release()
 
 	ext := &HTTPExtractor{}

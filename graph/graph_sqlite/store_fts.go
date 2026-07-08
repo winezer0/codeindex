@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/pkg/tokenize"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // This file implements graph_store.SymbolSearcher + graph_store.SymbolBundleSearcher

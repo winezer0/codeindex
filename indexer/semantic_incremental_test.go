@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
 

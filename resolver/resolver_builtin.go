@@ -1,8 +1,8 @@
 package resolver
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/resolver/core"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // globalRegistry 是包级全局插件注册表，供各插件在 init() 中注册。
@@ -38,7 +38,7 @@ func initBuiltinPlugins(r *Resolver) {
 // Returns true when the edge was rewritten; caller should skip its
 // Unresolved increment in that case.
 func (r *Resolver) applyBuiltinIfKnown(e *basetypes.Edge, methodName string, stats *ResolveStats) bool {
-	lang := langFromFilePath(e.FilePath)
+	lang := langFromFilePath(e.SourceFile)
 	if lang == "" {
 		return false
 	}

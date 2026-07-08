@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/lspclient"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // nodeLocator 维护图节点到文件的索引，用于将 LSP 返回的位置信息匹配到图节点。

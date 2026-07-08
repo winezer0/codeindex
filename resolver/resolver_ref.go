@@ -25,7 +25,7 @@ func (r *Resolver) resolveTypeRef(e *basetypes.Edge, name string, stats *Resolve
 		stats.Unresolved++
 		return
 	}
-	callerDir := filepath.Dir(e.FilePath)
+	callerDir := filepath.Dir(e.SourceFile)
 
 	// Prefer a same-directory type / interface (same package).
 	for _, c := range candidates {
@@ -58,7 +58,7 @@ func (r *Resolver) resolveFieldRef(e *basetypes.Edge, fieldName string, stats *R
 	if len(candidates) == 0 {
 		return false
 	}
-	callerDir := filepath.Dir(e.FilePath)
+	callerDir := filepath.Dir(e.SourceFile)
 
 	// Pass 1: same-directory + exact-receiver-type field.
 	if receiverType != "" {
@@ -127,7 +127,7 @@ func (r *Resolver) resolveTokenRef(e *basetypes.Edge, name string, stats *Resolv
 		stats.Unresolved++
 		return
 	}
-	callerDir := filepath.Dir(e.FilePath)
+	callerDir := filepath.Dir(e.SourceFile)
 	for _, c := range candidates {
 		if filepath.Dir(c.FilePath) == callerDir {
 			e.To = c.ID

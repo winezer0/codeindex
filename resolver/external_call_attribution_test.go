@@ -14,7 +14,7 @@ func TestAttributeGoExternalCalls_StdlibFunctionMaterialised(t *testing.T) {
 	owner := "pkg/foo.go::F"
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
 	// Post-resolveExtern shape: an edge directly to stdlib::fmt::Sprintf.
-	edge := &basetypes.Edge{From: owner, To: "stdlib::fmt::Sprintf", Kind: basetypes.EdgeCalls, FilePath: "pkg/foo.go", Line: 5}
+	edge := &basetypes.Edge{From: owner, To: "stdlib::fmt::Sprintf", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 5}
 	g.AddEdge(edge)
 
 	New(g).attributeGoExternalCalls()
@@ -51,7 +51,7 @@ func TestAttributeGoExternalCalls_DepUsesFullImportPath(t *testing.T) {
 	g := graph_memory.New()
 	owner := "pkg/foo.go::F"
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: owner, To: "dep::github.com/stretchr/testify/assert::True", Kind: basetypes.EdgeCalls, FilePath: "pkg/foo.go", Line: 7})
+	g.AddEdge(&basetypes.Edge{From: owner, To: "dep::github.com/stretchr/testify/assert::True", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 7})
 
 	New(g).attributeGoExternalCalls()
 
@@ -76,7 +76,7 @@ func TestAttributeGoExternalCalls_ModuleNodeSharedAcrossSymbols(t *testing.T) {
 	for _, sym := range []string{"Marshal", "Unmarshal", "RawMessage"} {
 		g.AddEdge(&basetypes.Edge{
 			From: owner, To: "stdlib::encoding/json::" + sym,
-			Kind: basetypes.EdgeCalls, FilePath: "pkg/foo.go", Line: 1,
+			Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 1,
 		})
 	}
 
@@ -95,7 +95,7 @@ func TestAttributeGoExternalCalls_IdempotentOnRerun(t *testing.T) {
 	g := graph_memory.New()
 	owner := "pkg/foo.go::F"
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: owner, To: "stdlib::os::Open", Kind: basetypes.EdgeCalls, FilePath: "pkg/foo.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: owner, To: "stdlib::os::Open", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 1})
 
 	r := New(g)
 	r.attributeGoExternalCalls()
@@ -124,9 +124,9 @@ func TestAttributeGoExternalCalls_NonExternEdgesIgnored(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
 	// Real intra-repo call — must not be touched.
 	g.AddNode(&basetypes.Node{ID: "pkg/bar.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "pkg/bar.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: owner, To: "pkg/bar.go::Helper", Kind: basetypes.EdgeCalls, FilePath: "pkg/foo.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: owner, To: "pkg/bar.go::Helper", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 1})
 	// And an unresolved bare name — also not in scope for this pass.
-	g.AddEdge(&basetypes.Edge{From: owner, To: "unresolved::doSomething", Kind: basetypes.EdgeCalls, FilePath: "pkg/foo.go", Line: 2})
+	g.AddEdge(&basetypes.Edge{From: owner, To: "unresolved::doSomething", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 2})
 
 	before := []string{}
 	for n := range g.NodesByKind(basetypes.KindModule) {

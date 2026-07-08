@@ -4,8 +4,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/resolver/core"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // resolveIncomingLocked is the core of the reverse pass. Caller holds
@@ -31,9 +31,9 @@ func (r *Resolver) resolveIncomingLocked(filePath string, stats *ResolveStats) {
 			continue
 		}
 		seen[n.Name] = struct{}{}
-		stubKeys = append(stubKeys, basetypes.UnresolvedMarker+n.Name)
+		stubKeys = append(stubKeys, basetypes.UnifiedUnresolvedMarker+n.Name)
 		if n.RepoPrefix != "" {
-			stubKeys = append(stubKeys, n.RepoPrefix+"::"+basetypes.UnresolvedMarker+n.Name)
+			stubKeys = append(stubKeys, n.RepoPrefix+"::"+basetypes.UnifiedUnresolvedMarker+n.Name)
 		}
 	}
 	if len(stubKeys) == 0 {

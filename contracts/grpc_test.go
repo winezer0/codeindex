@@ -236,7 +236,7 @@ func wire() {
 
 func RegisterHTTPServer(mux interface{}) {}
 `)
-	contracts := ext.Extract("app.go", []byte(src), nil, nil)
+	contracts := ext.Extract("app.go", src, nil, nil)
 	var providers, consumers []Contract
 	for _, c := range contracts {
 		switch c.Role {
@@ -276,7 +276,7 @@ func register(grpcServer interface{}) {
 	pb.RegisterUsersServer(grpcServer, &UsersServer{})
 }
 `)
-	contracts := ext.Extract("server.go", []byte(src), nil, nil)
+	contracts := ext.Extract("server.go", src, nil, nil)
 	var found bool
 	for _, c := range contracts {
 		if c.Role == RoleProvider && c.ID == "grpc::Users" {
@@ -304,7 +304,7 @@ func wire(s *grpc.Server, impl interface{}) {
 	RegisterUsersServer(s, impl)
 }
 `)
-	contracts := ext.Extract("wire.go", []byte(src), nil, nil)
+	contracts := ext.Extract("wire.go", src, nil, nil)
 	var found bool
 	for _, c := range contracts {
 		if c.Role == RoleProvider && c.ID == "grpc::Users" {

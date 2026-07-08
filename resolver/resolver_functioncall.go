@@ -38,7 +38,7 @@ func (r *Resolver) resolveFunctionCall(e *basetypes.Edge, funcName string, stats
 	}
 
 	// Prefer same-package (same directory) match.
-	callerDir := filepath.Dir(e.FilePath)
+	callerDir := filepath.Dir(e.SourceFile)
 	for _, c := range candidates {
 		if (c.Kind == basetypes.KindFunction || c.Kind == basetypes.KindMethod) &&
 			filepath.Dir(c.FilePath) == callerDir {

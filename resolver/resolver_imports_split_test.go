@@ -11,7 +11,7 @@ import (
 func TestResolveExtern_MalformedFallsBackToExternal(t *testing.T) {
 	g := graph_memory.New()
 	r := New(g)
-	e := &basetypes.Edge{To: "unresolved::extern::bad", FilePath: "a.go"}
+	e := &basetypes.Edge{To: "unresolved::extern::bad", SourceFile: "a.go"}
 	stats := &ResolveStats{}
 
 	r.resolveExtern(e, "bad", stats)
@@ -25,7 +25,7 @@ func TestResolveTypeOrFunc_PrefersSameDirType(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "pkg/a.go::Thing", Kind: basetypes.KindType, Name: "Thing", FilePath: "pkg/a.go"})
 	g.AddNode(&basetypes.Node{ID: "other/b.go::Thing", Kind: basetypes.KindType, Name: "Thing", FilePath: "other/b.go"})
 	r := New(g)
-	e := &basetypes.Edge{FilePath: "pkg/c.go"}
+	e := &basetypes.Edge{SourceFile: "pkg/c.go"}
 	stats := &ResolveStats{}
 
 	r.resolveTypeOrFunc(e, "Thing", stats)

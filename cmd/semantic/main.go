@@ -10,8 +10,8 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/codeindex/semantic/semmgr"
+	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
 

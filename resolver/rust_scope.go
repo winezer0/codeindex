@@ -104,7 +104,7 @@ func ResolveRustScopeCalls(g graph_store.Store) int {
 		e.To = targetID
 		e.Origin = idx.lastOrigin
 		e.Confidence = idx.lastConfidence
-		e.ConfidenceLabel = basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, idx.lastConfidence)
+		e.ConfidenceLabel = ""
 		if e.Meta == nil {
 			e.Meta = map[string]any{}
 		}

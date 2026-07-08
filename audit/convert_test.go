@@ -80,7 +80,7 @@ func TestEdgeToAudit_AccuracyTransmitted(t *testing.T) {
 		From:            "caller",
 		To:              "callee",
 		Kind:            basetypes.EdgeCalls,
-		FilePath:        "a.go",
+		SourceFile:      "a.go",
 		Line:            10,
 		Origin:          "ast_inferred",
 		Tier:            "heuristic",
@@ -96,7 +96,7 @@ func TestEdgeToAudit_AccuracyTransmitted(t *testing.T) {
 	assert.Equal(t, src.From, got.From)
 	assert.Equal(t, src.To, got.To)
 	assert.Equal(t, src.Kind, got.Kind)
-	assert.Equal(t, src.FilePath, got.FilePath)
+	assert.Equal(t, src.SourceFile, got.FilePath)
 	assert.Equal(t, src.Line, got.Line)
 	assert.Equal(t, "ast_inferred", got.Origin, "Origin 必须透传以承载准确度策略")
 	assert.Equal(t, "heuristic", got.Tier, "Tier 必须透传以承载准确度策略")
@@ -181,7 +181,7 @@ func TestAuditEdgeToBase_RoundTrip(t *testing.T) {
 	assert.Equal(t, orig.From, back.From)
 	assert.Equal(t, orig.To, back.To)
 	assert.Equal(t, orig.Kind, back.Kind)
-	assert.Equal(t, orig.FilePath, back.FilePath)
+	assert.Equal(t, orig.FilePath, back.SourceFile)
 	assert.Equal(t, orig.Line, back.Line)
 	assert.Equal(t, orig.Origin, back.Origin)
 	assert.Equal(t, orig.Tier, back.Tier)

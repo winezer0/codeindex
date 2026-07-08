@@ -74,7 +74,7 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *ResolveStats) {
 	callerRepo := r.callerRepoPrefix(e)
 
-	importPath, npmAliased := rewriteNpmAliasImport(r.npmAlias, e.FilePath, importPath)
+	importPath, npmAliased := rewriteNpmAliasImport(r.npmAlias, e.SourceFile, importPath)
 
 	node := r.cachedGetNodeByQualName(importPath)
 	if node != nil {
@@ -135,7 +135,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 	}
 
 	if sameRepo != nil {
-		if ws := r.preferSameWorkspaceFile(e.FilePath, sameRepoAll); ws != nil {
+		if ws := r.preferSameWorkspaceFile(e.SourceFile, sameRepoAll); ws != nil {
 			sameRepo = ws
 		}
 		e.To = sameRepo.ID
@@ -184,7 +184,7 @@ func (r *Resolver) resolveTypeOrFunc(e *basetypes.Edge, name string, stats *Reso
 		return
 	}
 
-	callerDir := filepath.ToSlash(filepath.Dir(e.FilePath))
+	callerDir := filepath.ToSlash(filepath.Dir(e.SourceFile))
 
 	for _, c := range candidates {
 		if (c.Kind == basetypes.KindType || c.Kind == basetypes.KindInterface) && filepath.ToSlash(filepath.Dir(c.FilePath)) == callerDir {

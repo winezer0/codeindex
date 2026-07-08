@@ -18,7 +18,7 @@ func sqlCaller(g graph_store.Store, callerID, fn string) *basetypes.Edge {
 	g.AddNode(&basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: lastSeg(callerID), FilePath: "app.ts", Language: "typescript"})
 	e := &basetypes.Edge{
 		From: callerID, To: "unresolved::sqlfn::" + fn, Kind: basetypes.EdgeCalls,
-		FilePath: "app.ts", Line: 2, Meta: map[string]any{"via": sqlCallsiteVia, "sql_function": fn},
+		SourceFile: "app.ts", Line: 2, Meta: map[string]any{"via": sqlCallsiteVia, "sql_function": fn},
 	}
 	g.AddEdge(e)
 	return e

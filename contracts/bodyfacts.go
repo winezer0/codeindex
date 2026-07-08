@@ -181,7 +181,7 @@ type BodyFacts interface {
 }
 
 // BodyFactsFactory builds a BodyFacts view for one handler.
-type BodyFactsFactory func(tree *basetypes.ParseTree, handler *basetypes.Node) BodyFacts
+type BodyFactsFactory func(tree basetypes.ParseTreeHandle, handler *basetypes.Node) BodyFacts
 
 // bodyFactsByLang maps a language code to the factory that produces
 // per-handler BodyFacts. Languages without a registered factory get
@@ -205,8 +205,8 @@ func FactoryForLang(lang string) BodyFactsFactory {
 
 // MakeBodyFacts is a convenience wrapper that handles the nil-tree
 // case and dispatches to the registered factory.
-func MakeBodyFacts(tree *basetypes.ParseTree, handler *basetypes.Node) BodyFacts {
-	if tree == nil || tree.Tree() == nil || handler == nil {
+func MakeBodyFacts(tree basetypes.ParseTreeHandle, handler *basetypes.Node) BodyFacts {
+	if tree == nil || handler == nil {
 		return nopBodyFacts{}
 	}
 	factory := FactoryForLang(tree.Lang())
@@ -249,7 +249,7 @@ func CurrentBindingResolver() BindingResolver { return activeBindingResolver }
 // which causes the legacy regex enricher to run in fallback mode.
 type nopBodyFacts struct{}
 
-func newNopBodyFacts(_ *basetypes.ParseTree, _ *basetypes.Node) BodyFacts {
+func newNopBodyFacts(_ basetypes.ParseTreeHandle, _ *basetypes.Node) BodyFacts {
 	return nopBodyFacts{}
 }
 

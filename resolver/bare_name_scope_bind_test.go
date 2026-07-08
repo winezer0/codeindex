@@ -22,11 +22,11 @@ func TestBindBareNameScopeRefs_LocalWins(t *testing.T) {
 		ID: localID, Kind: basetypes.KindLocal, Name: "key1",
 		FilePath: "pkg/foo.go", StartLine: 3, EndLine: 3, Language: "go",
 	})
-	g.AddEdge(&basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf, FilePath: "pkg/foo.go", Line: 3})
+	g.AddEdge(&basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/foo.go", Line: 3})
 
 	edge := &basetypes.Edge{
 		From: owner, To: "unresolved::key1",
-		Kind: basetypes.EdgeReads, FilePath: "pkg/foo.go", Line: 5,
+		Kind: basetypes.EdgeReads, SourceFile: "pkg/foo.go", Line: 5,
 	}
 	g.AddEdge(edge)
 

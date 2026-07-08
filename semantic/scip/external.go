@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/pkg/stdlib"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // parseSCIPExternalSymbol 解析 SCIP 外部符号标识，提取包路径和符号名称。
@@ -157,7 +157,7 @@ func ensureExternalNode(g graph_store.Store, symbol, lang, provider string) stri
 			From:            nodeID,
 			To:              moduleID,
 			Kind:            basetypes.EdgeDependsOnModule,
-			FilePath:        externalFilePath(lang, pkgPath),
+			SourceFile:      externalFilePath(lang, pkgPath),
 			Line:            0,
 			Confidence:      1.0,
 			ConfidenceLabel: "EXTRACTED",

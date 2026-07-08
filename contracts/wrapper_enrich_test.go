@@ -60,7 +60,7 @@ async function callTool(name: string, args: Record<string, unknown> = {}): Promi
 	g.AddNode(respTypeNode)
 	g.AddEdge(&basetypes.Edge{
 		From: callerNode.ID, To: wrapperNode.ID,
-		Kind: basetypes.EdgeCalls, FilePath: callerNode.FilePath, Line: 7,
+		Kind: basetypes.EdgeCalls, SourceFile: callerNode.FilePath, Line: 7,
 	})
 
 	// Seed the registry with the wrapper's parametric consumer

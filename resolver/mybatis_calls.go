@@ -107,7 +107,7 @@ func ResolveMyBatisCalls(g graph_store.Store) int {
 		if methodID != "" {
 			e.Origin = origin
 			e.Confidence = conf
-			e.ConfidenceLabel = basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, conf)
+			e.ConfidenceLabel = ""
 			e.Meta["synthesized_by"] = "mybatis"
 			e.Meta["provenance"] = "heuristic"
 			e.Meta["mybatis_resolution"] = origin

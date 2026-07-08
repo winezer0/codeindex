@@ -84,7 +84,7 @@ func (h *HTTPExtractor) detectClientAliasConsumers(
 	lines []string,
 	fileNodes []*basetypes.Node,
 	lang string,
-	tree *basetypes.ParseTree,
+	tree basetypes.ParseTreeHandle,
 ) []Contract {
 	var out []Contract
 	seen := make(map[string]bool) // de-dupe (contractID, line) within the file

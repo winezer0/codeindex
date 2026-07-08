@@ -247,11 +247,11 @@ func BuildWorkspaceArtifacts(m *WorkspaceManifest, members []WorkspaceMember) (*
 	edges := make([]*basetypes.Edge, 0, len(members))
 	for _, mem := range members {
 		edges = append(edges, &basetypes.Edge{
-			From:     rootID,
-			To:       mem.ManifestPath,
-			Kind:     basetypes.EdgePackageWorkspaceMember,
-			FilePath: filepath.ToSlash(m.ManifestPath),
-			Origin:   basetypes.OriginASTResolved,
+			From:       rootID,
+			To:         mem.ManifestPath,
+			Kind:       basetypes.EdgePackageWorkspaceMember,
+			SourceFile: filepath.ToSlash(m.ManifestPath),
+			Origin:     basetypes.OriginASTResolved,
 			Meta: map[string]any{
 				"ecosystem":  string(m.Ecosystem),
 				"member_dir": mem.Dir,

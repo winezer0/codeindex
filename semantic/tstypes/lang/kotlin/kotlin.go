@@ -3,10 +3,9 @@ package kotlin
 import (
 	"strings"
 
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/kotlin"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func KotlinSpec() *langspec.LangSpec {
@@ -53,7 +52,7 @@ func ktSupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
 			if t.Type() == "user_type" {
 				out = append(out, langspec.SuperRef{
 					Name: t.Content(src),
-					Kind: basetypes.EdgeKind(""),
+					Kind: "",
 					Line: langspec.NodeLine(t),
 				})
 				break

@@ -1,8 +1,8 @@
 ﻿package strategy
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ReferenceContext 为引用分类提供上下文。
@@ -40,7 +40,7 @@ type SemanticStrategy interface {
 	// Match 判断该策略是否适用于指定的 Provider 和语言。
 	Match(providerName string, language string) bool
 
-// ClassifyReference 决定一条 LSP reference 结果应解释成什么边类型。
+	// ClassifyReference 决定一条 LSP reference 结果应解释成什么边类型。
 	ClassifyReference(ctx ReferenceContext) basetypes.EdgeKind
 	// ClassifyTypeRelation 决定类型层级关系（extends/implements）的边类型。
 	ClassifyTypeRelation(ctx TypeRelationContext) basetypes.EdgeKind

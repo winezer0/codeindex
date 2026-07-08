@@ -419,7 +419,7 @@ func scanEdge(scanner interface {
 		crossRepo int64
 	)
 	err := scanner.Scan(
-		&e.From, &e.To, &e.Kind, &e.FilePath, &e.Line,
+		&e.From, &e.To, &e.Kind, &e.SourceFile, &e.Line,
 		&e.Confidence, &e.ConfidenceLabel, &e.Origin, &e.Tier,
 		&crossRepo, &metaBlob,
 	)
@@ -509,7 +509,7 @@ func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 		crossRepo = 1
 	}
 	_, err = stmt.Exec(
-		e.From, e.To, string(e.Kind), e.FilePath, e.Line,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
 		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier,
 		crossRepo, metaBlob,
 	)
@@ -591,7 +591,7 @@ func (s *Store) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	// detached copy whose Origin already matches newOrigin even though
 	// the row still has the old value.
 	var storedOrigin string
-	row := s.stmtSelectEdgeOrigin.QueryRow(e.From, e.To, string(e.Kind), e.FilePath, e.Line)
+	row := s.stmtSelectEdgeOrigin.QueryRow(e.From, e.To, string(e.Kind), e.SourceFile, e.Line)
 	if err := row.Scan(&storedOrigin); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false
@@ -606,7 +606,7 @@ func (s *Store) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	if newTier != "" {
 		newTier = basetypes.ResolvedBy(newOrigin)
 	}
-	if _, err := s.stmtUpdateEdgeOrigin.Exec(newOrigin, newTier, e.From, e.To, string(e.Kind), e.FilePath, e.Line); err != nil {
+	if _, err := s.stmtUpdateEdgeOrigin.Exec(newOrigin, newTier, e.From, e.To, string(e.Kind), e.SourceFile, e.Line); err != nil {
 		panicOnFatal(err)
 		return false
 	}
@@ -635,7 +635,7 @@ func (s *Store) PersistEdgeAttributes(e *basetypes.Edge) {
 	defer s.writeMu.Unlock()
 	if _, err := s.stmtUpdateEdgeAttrs.Exec(
 		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier, metaBlob,
-		e.From, e.To, string(e.Kind), e.FilePath, e.Line,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
 	); err != nil {
 		panicOnFatal(err)
 	}
@@ -649,7 +649,7 @@ func (s *Store) ReindexEdge(e *basetypes.Edge, oldTo string) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	if _, err := s.stmtDeleteEdgeByKey.Exec(e.From, oldTo, string(e.Kind), e.FilePath, e.Line); err != nil {
+	if _, err := s.stmtDeleteEdgeByKey.Exec(e.From, oldTo, string(e.Kind), e.SourceFile, e.Line); err != nil {
 		panicOnFatal(err)
 		return
 	}
@@ -687,7 +687,7 @@ func (s *Store) ReindexEdges(batch []graph_store.EdgeReindex) {
 			if r.Edge == nil || r.OldTo == r.Edge.To {
 				continue
 			}
-			if _, err := delStmt.Exec(r.Edge.From, r.OldTo, string(r.Edge.Kind), r.Edge.FilePath, r.Edge.Line); err != nil {
+			if _, err := delStmt.Exec(r.Edge.From, r.OldTo, string(r.Edge.Kind), r.Edge.SourceFile, r.Edge.Line); err != nil {
 				_ = tx.Rollback()
 				panicOnFatal(err)
 				return
@@ -729,7 +729,7 @@ func (s *Store) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 				continue
 			}
 			var storedOrigin string
-			row := selStmt.QueryRow(u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.FilePath, u.Edge.Line)
+			row := selStmt.QueryRow(u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line)
 			if err := row.Scan(&storedOrigin); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					continue
@@ -745,7 +745,7 @@ func (s *Store) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 			if newTier != "" {
 				newTier = basetypes.ResolvedBy(u.NewOrigin)
 			}
-			if _, err := updStmt.Exec(u.NewOrigin, newTier, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.FilePath, u.Edge.Line); err != nil {
+			if _, err := updStmt.Exec(u.NewOrigin, newTier, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line); err != nil {
 				_ = tx.Rollback()
 				panicOnFatal(err)
 				return totalChanged

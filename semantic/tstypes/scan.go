@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/prequery"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 // maxFileBytes 用于在语义增强阶段拦截异常超大生成源码文件；

@@ -27,10 +27,10 @@ import (
 // timeout. A nil helper or a helper that doesn't claim e.FilePath
 // short-circuits to a fast false.
 func (r *Resolver) tryResolveViaLSP(e *basetypes.Edge, target string, stats *ResolveStats) bool {
-	if r.lspHelper == nil || e == nil || e.FilePath == "" || e.Line <= 0 {
+	if r.lspHelper == nil || e == nil || e.SourceFile == "" || e.Line <= 0 {
 		return false
 	}
-	if !r.lspHelper.SupportsPath(e.FilePath) {
+	if !r.lspHelper.SupportsPath(e.SourceFile) {
 		return false
 	}
 
@@ -43,7 +43,7 @@ func (r *Resolver) tryResolveViaLSP(e *basetypes.Edge, target string, stats *Res
 		return false
 	}
 
-	defRelPath, defLine, ok := r.lspHelper.Definition(e.FilePath, e.Line, name)
+	defRelPath, defLine, ok := r.lspHelper.Definition(e.SourceFile, e.Line, name)
 	if !ok || defRelPath == "" || defLine <= 0 {
 		return false
 	}

@@ -71,10 +71,10 @@ func ResolveExpoModuleBridge(g graph_store.Store) int {
 				From:            e.From,
 				To:              native.ID,
 				Kind:            basetypes.EdgeCalls,
-				FilePath:        e.FilePath,
+				SourceFile:      e.SourceFile,
 				Line:            e.Line,
 				Confidence:      0.6,
-				ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeCalls, 0.6),
+				ConfidenceLabel: "",
 				Origin:          basetypes.OriginASTInferred,
 				Meta: map[string]any{
 					"via":             expoBridgeVia,

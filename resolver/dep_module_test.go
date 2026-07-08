@@ -35,11 +35,11 @@ func TestResolveAll_DepBridge_SubPackageImport(t *testing.T) {
 	addDepNode(t, g, "repo", "github.com/foo/bar")
 
 	importEdge := &basetypes.Edge{
-		From:     "repo/internal/x.go",
-		To:       "unresolved::import::github.com/foo/bar/sub/pkg",
-		Kind:     basetypes.EdgeImports,
-		FilePath: "repo/internal/x.go",
-		Line:     3,
+		From:       "repo/internal/x.go",
+		To:         "unresolved::import::github.com/foo/bar/sub/pkg",
+		Kind:       basetypes.EdgeImports,
+		SourceFile: "repo/internal/x.go",
+		Line:       3,
 	}
 	g.AddEdge(importEdge)
 
@@ -56,7 +56,7 @@ func TestResolveAll_DepBridge_BareModuleImport(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo"})
 	addDepNode(t, g, "repo", "github.com/foo/bar")
 
-	e := &basetypes.Edge{From: "repo/x.go", To: "unresolved::import::github.com/foo/bar", Kind: basetypes.EdgeImports, FilePath: "repo/x.go", Line: 3}
+	e := &basetypes.Edge{From: "repo/x.go", To: "unresolved::import::github.com/foo/bar", Kind: basetypes.EdgeImports, SourceFile: "repo/x.go", Line: 3}
 	g.AddEdge(e)
 
 	r := New(g)
@@ -76,7 +76,7 @@ func TestResolveAll_DepBridge_LongestPrefixWins(t *testing.T) {
 	addDepNode(t, g, "repo", "github.com/aws/aws-sdk-go-v2")
 	addDepNode(t, g, "repo", "github.com/aws/aws-sdk-go-v2/service/s3")
 
-	e := &basetypes.Edge{From: "repo/x.go", To: "unresolved::import::github.com/aws/aws-sdk-go-v2/service/s3/types", Kind: basetypes.EdgeImports, FilePath: "repo/x.go", Line: 3}
+	e := &basetypes.Edge{From: "repo/x.go", To: "unresolved::import::github.com/aws/aws-sdk-go-v2/service/s3/types", Kind: basetypes.EdgeImports, SourceFile: "repo/x.go", Line: 3}
 	g.AddEdge(e)
 
 	r := New(g)
@@ -93,7 +93,7 @@ func TestResolveAll_DepBridge_NoFalsePositivePathComponent(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo"})
 	addDepNode(t, g, "repo", "github.com/foo/bar")
 
-	e := &basetypes.Edge{From: "repo/x.go", To: "unresolved::import::github.com/foo/barbaz", Kind: basetypes.EdgeImports, FilePath: "repo/x.go", Line: 3}
+	e := &basetypes.Edge{From: "repo/x.go", To: "unresolved::import::github.com/foo/barbaz", Kind: basetypes.EdgeImports, SourceFile: "repo/x.go", Line: 3}
 	g.AddEdge(e)
 
 	r := New(g)
@@ -114,7 +114,7 @@ func TestResolveAll_DepBridge_RepoScoped(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "repoB/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repoB/x.go", Language: "go", RepoPrefix: "repoB"})
 	addDepNode(t, g, "repoA", "github.com/foo/bar")
 
-	e := &basetypes.Edge{From: "repoB/x.go", To: "unresolved::import::github.com/foo/bar", Kind: basetypes.EdgeImports, FilePath: "repoB/x.go", Line: 3}
+	e := &basetypes.Edge{From: "repoB/x.go", To: "unresolved::import::github.com/foo/bar", Kind: basetypes.EdgeImports, SourceFile: "repoB/x.go", Line: 3}
 	g.AddEdge(e)
 
 	r := New(g)
@@ -134,9 +134,9 @@ func TestCrossRepoResolveAll_DepBridge(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "repoB/y.go", Kind: basetypes.KindFile, Name: "y.go", FilePath: "repoB/y.go", Language: "go", RepoPrefix: "repoB"})
 	addDepNode(t, g, "repoA", "github.com/foo/bar")
 
-	bridged := &basetypes.Edge{From: "repoA/x.go", To: "unresolved::import::github.com/foo/bar/sub", Kind: basetypes.EdgeImports, FilePath: "repoA/x.go", Line: 3}
+	bridged := &basetypes.Edge{From: "repoA/x.go", To: "unresolved::import::github.com/foo/bar/sub", Kind: basetypes.EdgeImports, SourceFile: "repoA/x.go", Line: 3}
 	g.AddEdge(bridged)
-	stranded := &basetypes.Edge{From: "repoB/y.go", To: "unresolved::import::github.com/foo/bar/sub", Kind: basetypes.EdgeImports, FilePath: "repoB/y.go", Line: 3}
+	stranded := &basetypes.Edge{From: "repoB/y.go", To: "unresolved::import::github.com/foo/bar/sub", Kind: basetypes.EdgeImports, SourceFile: "repoB/y.go", Line: 3}
 	g.AddEdge(stranded)
 
 	cr := NewCrossRepo(g)

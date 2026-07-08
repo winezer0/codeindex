@@ -178,7 +178,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 
 	stubEdge := &basetypes.Edge{
 		From: "main.go::Greet", To: "stdlib::fmt::Println", Kind: basetypes.EdgeCalls,
-		FilePath: "main.go", Line: 10,
+		SourceFile: "main.go", Line: 10,
 		Confidence: 0.0, ConfidenceLabel: "INFERRED",
 		Origin: basetypes.OriginTextMatched,
 	}
@@ -235,7 +235,7 @@ func Write() {
 	})
 	stubEdge := &basetypes.Edge{
 		From: "main.go::Write", To: "unresolved::*.Write", Kind: basetypes.EdgeCalls,
-		FilePath: "main.go", Line: 6,
+		SourceFile: "main.go", Line: 6,
 		Confidence: 0.0, ConfidenceLabel: "INFERRED",
 		Origin: basetypes.OriginTextMatched,
 	}
@@ -292,7 +292,7 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 	})
 	wrongLineStub := &basetypes.Edge{
 		From: "main.go::Greet", To: "unresolved::*.Println", Kind: basetypes.EdgeCalls,
-		FilePath: "main.go", Line: 99,
+		SourceFile: "main.go", Line: 99,
 	}
 	g.AddEdge(wrongLineStub)
 

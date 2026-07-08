@@ -56,7 +56,7 @@ func TestAddEdge_Idempotent(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
 	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
 
-	e := &basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, FilePath: "b", Line: 7}
+	e := &basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 7}
 	for i := 0; i < 10; i++ {
 		g.AddEdge(e)
 	}
@@ -99,8 +99,8 @@ func TestAddEdge_LineDisambiguates(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
 	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
 
-	g.AddEdge(&basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, FilePath: "b", Line: 7})
-	g.AddEdge(&basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, FilePath: "b", Line: 11})
+	g.AddEdge(&basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 7})
+	g.AddEdge(&basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 11})
 
 	assert.Equal(t, 2, g.EdgeCount(), "different lines must produce distinct edges")
 }
@@ -267,9 +267,9 @@ func buildRepresentativeGraph() *Graph {
 		}
 	}
 	// Add a few call edges between files.
-	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Fn0", To: "r1/b.go::Fn1", Kind: basetypes.EdgeCalls, FilePath: "r1/a.go", Line: 10})
-	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Fn0", To: "r2/c.go::Fn2", Kind: basetypes.EdgeCalls, FilePath: "r1/a.go", Line: 12})
-	g.AddEdge(&basetypes.Edge{From: "r1/b.go::Fn3", To: "r2/c.go::Fn4", Kind: basetypes.EdgeCalls, FilePath: "r1/b.go", Line: 5})
+	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Fn0", To: "r1/b.go::Fn1", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 10})
+	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Fn0", To: "r2/c.go::Fn2", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 12})
+	g.AddEdge(&basetypes.Edge{From: "r1/b.go::Fn3", To: "r2/c.go::Fn4", Kind: basetypes.EdgeCalls, SourceFile: "r1/b.go", Line: 5})
 	return g
 }
 
@@ -284,7 +284,7 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
 	g.AddNode(&basetypes.Node{ID: "unresolved::real", Name: "real", Kind: basetypes.KindFunction, FilePath: "u"})
 
-	e := &basetypes.Edge{From: "a::A", To: "unresolved::real", Kind: basetypes.EdgeCalls, FilePath: "a", Line: 3}
+	e := &basetypes.Edge{From: "a::A", To: "unresolved::real", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 3}
 	g.AddEdge(e)
 
 	require.Len(t, g.GetInEdges("unresolved::real"), 1)
@@ -340,8 +340,8 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	// — a different key than the one eSwapped was indexed under —
 	// leaving a stale entry that pointed past the shrunk slice.
 	const target = "unresolved::shared"
-	eHead := &basetypes.Edge{From: "a::A", To: target, Kind: basetypes.EdgeCalls, FilePath: "a", Line: 1}
-	eSwapped := &basetypes.Edge{From: "b::B", To: target, Kind: basetypes.EdgeCalls, FilePath: "b", Line: 2}
+	eHead := &basetypes.Edge{From: "a::A", To: target, Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 1}
+	eSwapped := &basetypes.Edge{From: "b::B", To: target, Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 2}
 	g.AddEdge(eHead)
 	g.AddEdge(eSwapped)
 	require.Len(t, g.GetInEdges(target), 2)
@@ -368,7 +368,7 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	// eSwapped's original (From, To, Kind, FilePath, Line) tuple,
 	// which is what the resolver does when it pre-stages a duplicate
 	// pending edge from another file at the same line.
-	collision := &basetypes.Edge{From: "b::B", To: target, Kind: basetypes.EdgeCalls, FilePath: "b", Line: 2}
+	collision := &basetypes.Edge{From: "b::B", To: target, Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 2}
 	require.NotPanics(t, func() {
 		g.AddEdge(collision)
 	}, "addEdgeToBucket must not panic on a stale sidecar position")
@@ -410,9 +410,9 @@ func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 
 	// Three edges share the same From, populating one outEdges bucket
 	// with three slots. Distinct lines so the keys differ.
-	e1 := &basetypes.Edge{From: "a::A", To: "t1", Kind: basetypes.EdgeCalls, FilePath: "a", Line: 1}
-	e2 := &basetypes.Edge{From: "a::A", To: "t2", Kind: basetypes.EdgeCalls, FilePath: "a", Line: 2}
-	e3 := &basetypes.Edge{From: "a::A", To: "t3", Kind: basetypes.EdgeCalls, FilePath: "a", Line: 3}
+	e1 := &basetypes.Edge{From: "a::A", To: "t1", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 1}
+	e2 := &basetypes.Edge{From: "a::A", To: "t2", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 2}
+	e3 := &basetypes.Edge{From: "a::A", To: "t3", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 3}
 	g.AddEdge(e1)
 	g.AddEdge(e2)
 	g.AddEdge(e3)
@@ -474,9 +474,9 @@ func TestEvictFile_AfterReindex(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "t2p.go::T2P", Name: "T2P", Kind: basetypes.KindFunction, FilePath: "t2p.go"})
 
 	// Three outgoing edges from A — slot 1 is the one we'll reindex.
-	e1 := &basetypes.Edge{From: "src/a.go::A", To: "t1.go::T1", Kind: basetypes.EdgeCalls, FilePath: "src/a.go", Line: 1}
-	e2 := &basetypes.Edge{From: "src/a.go::A", To: "t2.go::T2", Kind: basetypes.EdgeCalls, FilePath: "src/a.go", Line: 2}
-	e3 := &basetypes.Edge{From: "src/a.go::A", To: "t3.go::T3", Kind: basetypes.EdgeCalls, FilePath: "src/a.go", Line: 3}
+	e1 := &basetypes.Edge{From: "src/a.go::A", To: "t1.go::T1", Kind: basetypes.EdgeCalls, SourceFile: "src/a.go", Line: 1}
+	e2 := &basetypes.Edge{From: "src/a.go::A", To: "t2.go::T2", Kind: basetypes.EdgeCalls, SourceFile: "src/a.go", Line: 2}
+	e3 := &basetypes.Edge{From: "src/a.go::A", To: "t3.go::T3", Kind: basetypes.EdgeCalls, SourceFile: "src/a.go", Line: 3}
 	g.AddEdge(e1)
 	g.AddEdge(e2)
 	g.AddEdge(e3)
@@ -525,7 +525,7 @@ func edgeIdentityGraph(t *testing.T, origin string) (*Graph, *basetypes.Edge) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "p/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "p/a.go"})
 	g.AddNode(&basetypes.Node{ID: "p/b.go::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "p/b.go"})
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, FilePath: "p/a.go", Line: 7, Origin: origin})
+	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: origin})
 	out := g.GetOutEdges("p/a.go::A")
 	require.Len(t, out, 1)
 	return g, out[0]
@@ -592,7 +592,7 @@ func TestAddEdge_ReaddWithUpgradedOriginCounts(t *testing.T) {
 	require.Equal(t, 0, g.EdgeIdentityRevisions())
 
 	// Re-add the same logical edge with a stronger Origin.
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, FilePath: "p/a.go", Line: 7, Origin: basetypes.OriginLSPResolved})
+	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginLSPResolved})
 
 	assert.Equal(t, 1, g.EdgeCount(), "re-add must not create a parallel edge")
 	assert.Len(t, g.GetOutEdges("p/a.go::A"), 1, "still one outEdge")
@@ -606,7 +606,7 @@ func TestAddEdge_ReaddWithUpgradedOriginCounts(t *testing.T) {
 func TestAddEdge_ReaddWithSameOriginDoesNotCount(t *testing.T) {
 	g, _ := edgeIdentityGraph(t, basetypes.OriginASTResolved)
 	for i := 0; i < 5; i++ {
-		g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, FilePath: "p/a.go", Line: 7, Origin: basetypes.OriginASTResolved})
+		g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginASTResolved})
 	}
 	assert.Equal(t, 1, g.EdgeCount(), "idempotent re-add must not grow the edge count")
 	assert.Equal(t, 0, g.EdgeIdentityRevisions(), "re-add with an unchanged Origin is not a revision")
@@ -621,9 +621,9 @@ func TestVerifyEdgeIdentities_PassesOnNormalGraph(t *testing.T) {
 	for _, id := range []string{"p/a.go::A", "p/b.go::B", "p/c.go::C"} {
 		g.AddNode(&basetypes.Node{ID: id, Name: id, Kind: basetypes.KindFunction, FilePath: id})
 	}
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, FilePath: "p/a.go", Line: 3, Origin: basetypes.OriginTextMatched})
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/c.go::C", Kind: basetypes.EdgeCalls, FilePath: "p/a.go", Line: 4, Origin: basetypes.OriginASTResolved})
-	g.AddEdge(&basetypes.Edge{From: "p/b.go::B", To: "p/c.go::C", Kind: basetypes.EdgeReferences, FilePath: "p/b.go", Line: 9})
+	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 3, Origin: basetypes.OriginTextMatched})
+	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/c.go::C", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 4, Origin: basetypes.OriginASTResolved})
+	g.AddEdge(&basetypes.Edge{From: "p/b.go::B", To: "p/c.go::C", Kind: basetypes.EdgeReferences, SourceFile: "p/b.go", Line: 9})
 
 	require.NoError(t, g.VerifyEdgeIdentities(), "freshly built graph must be identity-consistent")
 
@@ -643,7 +643,7 @@ func TestVerifyEdgeIdentities_CatchesDivergentOrigin(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "p/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "p/a.go"})
 	g.AddNode(&basetypes.Node{ID: "p/b.go::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "p/b.go"})
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, FilePath: "p/a.go", Line: 7, Origin: basetypes.OriginTextMatched})
+	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginTextMatched})
 	require.NoError(t, g.VerifyEdgeIdentities())
 
 	// Simulate the bug: the in-edge bucket gets a *different* edge
@@ -652,7 +652,7 @@ func TestVerifyEdgeIdentities_CatchesDivergentOrigin(t *testing.T) {
 	// with a copy rather than appending.
 	sTo := g.shardFor("p/b.go::B")
 	sTo.mu.Lock()
-	divergent := &basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, FilePath: "p/a.go", Line: 7, Origin: basetypes.OriginLSPResolved}
+	divergent := &basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginLSPResolved}
 	addEdgeToBucket(sTo.inEdges, sTo.inEdgeKeys, sTo.inEdgeIdx, "p/b.go::B", divergent)
 	sTo.mu.Unlock()
 

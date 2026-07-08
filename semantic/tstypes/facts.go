@@ -1,8 +1,8 @@
 package tstypes
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // fileFacts 单个文件经过绑定器AST遍历后产出的纯语法解析结果，不持有任何图存储对象引用；

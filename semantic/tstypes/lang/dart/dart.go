@@ -3,10 +3,10 @@ package dart
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/dart"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func DartSpec() *langspec.LangSpec {

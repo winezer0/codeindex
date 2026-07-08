@@ -2,11 +2,11 @@ package lspprovider
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
 	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // enrichPhaseCallHierarchy 执行调用层级查询阶段：遍历 function/method 节点，升级 stub calls 并补充缺失的 calls 边。

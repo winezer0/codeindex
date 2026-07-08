@@ -32,7 +32,7 @@ func AddSemanticEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKi
 		From:            from,
 		To:              to,
 		Kind:            kind,
-		FilePath:        filePath,
+		SourceFile:      filePath,
 		Line:            line,
 		Confidence:      1.0,                         // 置信度满分，代表完全可信
 		ConfidenceLabel: "EXTRACTED",                 // 置信标签：由语义工具精准提取

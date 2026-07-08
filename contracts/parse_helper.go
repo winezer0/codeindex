@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/prequery"
 	gosrc "github.com/winezer0/parser/tsitter/golang"
 )
@@ -13,7 +14,7 @@ import (
 // have a tree from the language extractor.
 //
 // The caller must Release() the returned tree when done.
-func ParseTreeForLang(lang string, src []byte) *basetypes.ParseTree {
+func ParseTreeForLang(lang string, src []byte) basetypes.ParseTreeHandle {
 	if lang != "go" || len(src) == 0 {
 		return nil
 	}
@@ -21,5 +22,5 @@ func ParseTreeForLang(lang string, src []byte) *basetypes.ParseTree {
 	if err != nil || tree == nil {
 		return nil
 	}
-	return basetypes.NewParseTree(tree, src, "go")
+	return pipeline.NewParseTree(tree, src, "go")
 }

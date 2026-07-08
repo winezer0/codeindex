@@ -170,5 +170,5 @@ func (cr *CrossRepoResolver) callerFileID(e *basetypes.Edge) string {
 			return from.FilePath
 		}
 	}
-	return e.FilePath
+	return e.SourceFile
 }

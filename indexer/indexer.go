@@ -13,12 +13,12 @@ import (
 	"github.com/winezer0/codeindex/contracts"
 	"github.com/winezer0/codeindex/enhance/tsaliasutil"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/crashpool"
-	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/semantic/semmgr"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/crashpool"
+	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
 

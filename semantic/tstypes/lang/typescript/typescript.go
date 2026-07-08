@@ -3,12 +3,12 @@ package typescript
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
 	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/parser/tsitter/javascript"
 	"github.com/winezer0/parser/tsitter/tsx"
 	"github.com/winezer0/parser/tsitter/typescript"
-	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 
 func TypeScriptSpec() *langspec.LangSpec {

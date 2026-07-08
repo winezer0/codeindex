@@ -3,8 +3,8 @@ package tstypes
 import (
 	"testing"
 
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/tstypes/lang/ruby"
+	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 

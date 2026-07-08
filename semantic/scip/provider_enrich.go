@@ -9,11 +9,12 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
+	"github.com/winezer0/codeindex/semantic/scip/strategy"
 	"github.com/winezer0/codeindex/semantic/scipclient"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/codeindex/semantic/symbolmap"
+	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 
@@ -96,6 +97,11 @@ func (p *Provider) enrichFromIndex(g graph_store.Store, index *scipclient.SCIPIn
 	result := &semtypes.EnrichResult{}
 	symMap := symbolmap.NewSymbolMap()
 	scipPathPrefix := computeSCIPPathPrefix(repoRoot)
+	// 解析策略层：根据索引器名和语言选择对应策略
+	// Provider.Name() 返回格式如 "scip-go"，可用作索引器名
+	indexerName := p.Name()
+	lang := p.languages[0]
+	st := strategy.Resolve(indexerName, lang)
 
 	// 阶段1：遍历所有定义符号（内部 + 外部），构建【SCIP符号标识 → 图节点ID】映射表
 	for _, doc := range index.Documents {
@@ -108,10 +114,10 @@ func (p *Provider) enrichFromIndex(g graph_store.Store, index *scipclient.SCIPIn
 				continue
 			}
 			line := occ.StartLine()
-			expectedKinds := expectedDefinitionKinds(occ.Symbol)
+			expectedKinds := st.ExpectedDefinitionKinds(occ.Symbol)
 			node := enrich.MatchNodeByFileLineAndKinds(g, relPath, line, expectedKinds)
 			if node == nil {
-				symName := extractSymbolName(occ.Symbol)
+				symName := st.ExtractSymbolName(occ.Symbol)
 				if symName != "" {
 					node = matchNodeByNameAndKinds(g, symName, relPath, expectedKinds)
 				}
@@ -196,14 +202,13 @@ func (p *Provider) enrichFromIndex(g graph_store.Store, index *scipclient.SCIPIn
 				result.EdgesConfirmed++
 				continue
 			}
-			// 无预存边时，根据 SCIP SymbolRoles 和目标节点类型推断边类型并新增
-			kind := inferEdgeKindFromRoles(refNode, g.GetNode(defNodeID), occ.SymbolRoles)
-			if kind == "" {
-				// 对于外部符号，即使没有明确的 Call 角色，也根据符号名特征推断为调用
-				if strings.HasSuffix(occ.Symbol, "().") {
-					kind = basetypes.EdgeCalls
-				}
+			// 通过策略层根据 SCIP SymbolRoles 和符号特征推断边类型
+			targetNode := g.GetNode(defNodeID)
+			targetKind := basetypes.KindFunction
+			if targetNode != nil {
+				targetKind = targetNode.Kind
 			}
+			kind := st.InferEdgeKind(occ.Symbol, occ.SymbolRoles, targetKind)
 			if kind == "" {
 				continue
 			}

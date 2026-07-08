@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/languages"
+	"github.com/winezer0/parser/languages/rust"
 )
 
 // buildRustGraph extracts each file via the real Rust extractor and
@@ -16,7 +16,7 @@ import (
 func buildRustGraph(t *testing.T, files map[string]string) graph_store.Store {
 	t.Helper()
 	g := graph_memory.New()
-	e := languages.NewRustExtractor()
+	e := rust.NewRustExtractor()
 	for path, src := range files {
 		r, err := e.Extract(path, []byte(src))
 		require.NoError(t, err, "rust extract %s", path)

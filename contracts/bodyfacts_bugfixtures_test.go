@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/prequery"
 	gosrc "github.com/winezer0/parser/tsitter/golang"
 )
@@ -28,7 +29,7 @@ func fixtureContract(t *testing.T, src string, handlerName string, handlerLine, 
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	pt := basetypes.NewParseTree(tree, []byte(src), "go")
+	pt := pipeline.NewParseTree(tree, []byte(src), "go")
 	t.Cleanup(func() { pt.Release() })
 
 	handlerNode := &basetypes.Node{

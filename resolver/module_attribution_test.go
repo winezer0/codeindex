@@ -24,11 +24,11 @@ func seedFile(g graph_store.Store, fileID, language string) {
 // to exercise.
 func seedExternalImport(g graph_store.Store, fileID, importPath string) *basetypes.Edge {
 	e := &basetypes.Edge{
-		From:     fileID,
-		To:       "external::" + importPath,
-		Kind:     basetypes.EdgeImports,
-		FilePath: fileID,
-		Line:     1,
+		From:       fileID,
+		To:         "external::" + importPath,
+		Kind:       basetypes.EdgeImports,
+		SourceFile: fileID,
+		Line:       1,
 	}
 	g.AddEdge(e)
 	return e

@@ -34,7 +34,7 @@ func (b *temporalTestGraph) addGoFunc(id, name, filePath, repo string) *basetype
 func (b *temporalTestGraph) addStubCall(callerID, kind, name, filePath string) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From: callerID, To: temporalStubPlaceholder(kind, name),
-		Kind: basetypes.EdgeCalls, FilePath: filePath, Line: 10,
+		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 10,
 		Meta: map[string]any{
 			"via":           "temporal.stub",
 			"temporal_kind": kind,
@@ -62,7 +62,7 @@ func (b *temporalTestGraph) addStubCallEnvDefault(callerID, kind, name, filePath
 func (b *temporalTestGraph) addGoRegister(callerID, kind, name, filePath string) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From: callerID, To: "unresolved::extern::go.temporal.io/sdk/worker::Register" + capitalise(kind),
-		Kind: basetypes.EdgeCalls, FilePath: filePath, Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 5,
 		Meta: map[string]any{
 			"via":           "temporal.register",
 			"temporal_kind": kind,
@@ -93,7 +93,7 @@ func (b *temporalTestGraph) addJavaInterface(ifaceID, name, filePath string, ann
 			Meta: map[string]any{"kind": "annotation", "synthetic": true},
 		})
 	}
-	b.g.AddEdge(&basetypes.Edge{From: ifaceID, To: annoID, Kind: basetypes.EdgeAnnotated, FilePath: filePath, Line: 9})
+	b.g.AddEdge(&basetypes.Edge{From: ifaceID, To: annoID, Kind: basetypes.EdgeAnnotated, SourceFile: filePath, Line: 9})
 
 	methodNodes = map[string]*basetypes.Node{}
 	for i, m := range methods {
@@ -117,7 +117,7 @@ func (b *temporalTestGraph) addJavaImpl(classID, name, filePath, ifaceID string,
 		FilePath: filePath, Language: "java",
 	}
 	b.g.AddNode(classNode)
-	b.g.AddEdge(&basetypes.Edge{From: classID, To: ifaceID, Kind: basetypes.EdgeImplements, FilePath: filePath, Line: 1})
+	b.g.AddEdge(&basetypes.Edge{From: classID, To: ifaceID, Kind: basetypes.EdgeImplements, SourceFile: filePath, Line: 1})
 
 	methodNodes = map[string]*basetypes.Node{}
 	for _, m := range methods {
@@ -145,7 +145,7 @@ func capitalise(s string) string {
 func (b *temporalTestGraph) addWrapperStubCall(wrapperID, kind, paramName, filePath string) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From: wrapperID, To: temporalStubPlaceholder(kind, paramName),
-		Kind: basetypes.EdgeCalls, FilePath: filePath, Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 5,
 		Meta: map[string]any{
 			"via":                 "temporal.stub",
 			"temporal_kind":       kind,
@@ -161,7 +161,7 @@ func (b *temporalTestGraph) addWrapperStubCall(wrapperID, kind, paramName, fileP
 func (b *temporalTestGraph) addCallerEdgeWithArgNames(callerID, calleeID string, argNames []string, line int) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From: callerID, To: calleeID,
-		Kind: basetypes.EdgeCalls, FilePath: "wf/caller.go", Line: line,
+		Kind: basetypes.EdgeCalls, SourceFile: "wf/caller.go", Line: line,
 		Meta: map[string]any{"arg_names": argNames},
 	}
 	b.g.AddEdge(e)
@@ -515,7 +515,7 @@ func TestResolveTemporalCalls_JavaSignalAndQueryMethods(t *testing.T) {
 		FilePath: "Workflow.java", Language: "java",
 		Meta: map[string]any{"kind": "annotation", "synthetic": true},
 	})
-	b.g.AddEdge(&basetypes.Edge{From: mid, To: javaSignalMethodID, Kind: basetypes.EdgeAnnotated, FilePath: "Workflow.java", Line: 19})
+	b.g.AddEdge(&basetypes.Edge{From: mid, To: javaSignalMethodID, Kind: basetypes.EdgeAnnotated, SourceFile: "Workflow.java", Line: 19})
 
 	qid := "Workflow.java::currentStatus"
 	qmethod := &basetypes.Node{
@@ -529,7 +529,7 @@ func TestResolveTemporalCalls_JavaSignalAndQueryMethods(t *testing.T) {
 		FilePath: "Workflow.java", Language: "java",
 		Meta: map[string]any{"kind": "annotation", "synthetic": true},
 	})
-	b.g.AddEdge(&basetypes.Edge{From: qid, To: javaQueryMethodID, Kind: basetypes.EdgeAnnotated, FilePath: "Workflow.java", Line: 24})
+	b.g.AddEdge(&basetypes.Edge{From: qid, To: javaQueryMethodID, Kind: basetypes.EdgeAnnotated, SourceFile: "Workflow.java", Line: 24})
 
 	ResolveTemporalCalls(b.g)
 
@@ -624,7 +624,7 @@ func TestResolveTemporalCalls_CrossLangJavaStartsGoWorkflow(t *testing.T) {
 	b.g.AddNode(javaCaller)
 	startEdge := &basetypes.Edge{
 		From: javaCaller.ID, To: temporalStubPlaceholder("workflow", "OrderWorkflow"),
-		Kind: basetypes.EdgeCalls, FilePath: "java/Svc.java", Line: 10,
+		Kind: basetypes.EdgeCalls, SourceFile: "java/Svc.java", Line: 10,
 		Meta: map[string]any{
 			"via": "temporal.start", "temporal_kind": "workflow", "temporal_name": "OrderWorkflow",
 		},
@@ -670,7 +670,7 @@ func TestResolveTemporalCalls_ExecutorFieldDispatch(t *testing.T) {
 	methodStub := &basetypes.Edge{
 		From: "wf/executor.go::ActivityExecutor.Run",
 		To:   temporalStubPlaceholder("activity", "ActivityName"),
-		Kind: basetypes.EdgeCalls, FilePath: "wf/executor.go", Line: 10,
+		Kind: basetypes.EdgeCalls, SourceFile: "wf/executor.go", Line: 10,
 		Meta: map[string]any{
 			"via":                 "temporal.stub",
 			"temporal_kind":       "activity",
@@ -686,7 +686,7 @@ func TestResolveTemporalCalls_ExecutorFieldDispatch(t *testing.T) {
 	markerEdge := &basetypes.Edge{
 		From: "wf/main.go::setup",
 		To:   "unresolved::temporal-executor::ActivityExecutor::ActivityName",
-		Kind: basetypes.EdgeCalls, FilePath: "wf/main.go", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "wf/main.go", Line: 5,
 		Meta: map[string]any{
 			"via":            "temporal.executor-field",
 			"executor_type":  "ActivityExecutor",

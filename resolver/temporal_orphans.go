@@ -71,11 +71,11 @@ func DetectTemporalOrphans(g graph_store.Store) TemporalOrphanReport {
 				// dominant false positive. Skip it — keyed on the edge's
 				// own FilePath (the dispatcher), so it's robust under both
 				// full and incremental reindex (no Node.Meta dependency).
-				if isTestFilePath(e.FilePath) {
+				if isTestFilePath(e.SourceFile) {
 					continue
 				}
 				rep.BrokenDispatch = append(rep.BrokenDispatch, TemporalOrphan{
-					From: e.From, Kind: kind, Name: name, File: e.FilePath, Line: e.Line,
+					From: e.From, Kind: kind, Name: name, File: e.SourceFile, Line: e.Line,
 				})
 			} else if e.To != "" {
 				consumed[e.To] = true
@@ -94,13 +94,13 @@ func DetectTemporalOrphans(g graph_store.Store) TemporalOrphanReport {
 		case "temporal.signal-send":
 			if name != "" && !signalHandled[name] {
 				rep.SignalNoHandler = append(rep.SignalNoHandler, TemporalOrphan{
-					From: e.From, Kind: "signal", Name: name, File: e.FilePath, Line: e.Line,
+					From: e.From, Kind: "signal", Name: name, File: e.SourceFile, Line: e.Line,
 				})
 			}
 		case "temporal.query-call":
 			if name != "" && !queryHandled[name] {
 				rep.QueryNoHandler = append(rep.QueryNoHandler, TemporalOrphan{
-					From: e.From, Kind: "query", Name: name, File: e.FilePath, Line: e.Line,
+					From: e.From, Kind: "query", Name: name, File: e.SourceFile, Line: e.Line,
 				})
 			}
 		}

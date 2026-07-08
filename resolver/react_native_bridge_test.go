@@ -25,7 +25,7 @@ func rnJSCall(g graph_store.Store, callerID, module, method string) {
 	g.AddNode(&basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: lastSeg(callerID), FilePath: "app.js", Language: "javascript"})
 	g.AddEdge(&basetypes.Edge{
 		From: callerID, To: "unresolved::rn::" + module + "::" + method,
-		Kind: basetypes.EdgeCalls, FilePath: "app.js", Line: 3,
+		Kind: basetypes.EdgeCalls, SourceFile: "app.js", Line: 3,
 		Meta: map[string]any{"via": rnNativeVia, "rn_module": module, "rn_method": method},
 	})
 }

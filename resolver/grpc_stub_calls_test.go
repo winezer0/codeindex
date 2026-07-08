@@ -29,7 +29,7 @@ func (b *grpcTestGraph) addCaller(id, filePath, repo string) {
 func (b *grpcTestGraph) addStubCall(callerID, service, method, filePath string) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From: callerID, To: grpcStubPlaceholder(service, method),
-		Kind: basetypes.EdgeCalls, FilePath: filePath, Line: 10,
+		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 10,
 		Meta: map[string]any{"via": "grpc.stub", "grpc_service": service, "grpc_method": method},
 	}
 	b.g.AddEdge(e)
@@ -48,7 +48,7 @@ func (b *grpcTestGraph) addServerImpl(typeName, dir, repo string, methods ...str
 			ID: mid, Kind: basetypes.KindMethod, Name: m, FilePath: dir + "/impl.go", RepoPrefix: repo,
 			Meta: map[string]any{"receiver": typeName},
 		})
-		b.g.AddEdge(&basetypes.Edge{From: mid, To: typeID, Kind: basetypes.EdgeMemberOf, FilePath: dir + "/impl.go", Line: 1})
+		b.g.AddEdge(&basetypes.Edge{From: mid, To: typeID, Kind: basetypes.EdgeMemberOf, SourceFile: dir + "/impl.go", Line: 1})
 		out[m] = mid
 	}
 	return out
@@ -60,7 +60,7 @@ func (b *grpcTestGraph) addRegistration(service, typeName, regFuncID, regFilePat
 	b.g.AddNode(&basetypes.Node{ID: regFuncID, Kind: basetypes.KindFunction, Name: lastSeg(regFuncID), FilePath: regFilePath, RepoPrefix: repo})
 	b.g.AddEdge(&basetypes.Edge{
 		From: regFuncID, To: "unresolved::extern::example.com/proto::Register" + service + "Server",
-		Kind: basetypes.EdgeCalls, FilePath: regFilePath, Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: regFilePath, Line: 5,
 		Meta: map[string]any{"grpc_register_service": service, "grpc_register_impl": typeName},
 	})
 }
@@ -70,7 +70,7 @@ func (b *grpcTestGraph) addRegistration(service, typeName, regFuncID, regFilePat
 func (b *grpcTestGraph) addServerInterface(service, implTypeID, ifaceDir, repo string) {
 	ifaceID := ifaceDir + "/grpc.pb.go::" + service + "Server"
 	b.g.AddNode(&basetypes.Node{ID: ifaceID, Kind: basetypes.KindInterface, Name: service + "Server", FilePath: ifaceDir + "/grpc.pb.go", RepoPrefix: repo})
-	b.g.AddEdge(&basetypes.Edge{From: implTypeID, To: ifaceID, Kind: basetypes.EdgeImplements, FilePath: ifaceDir + "/grpc.pb.go", Line: 1})
+	b.g.AddEdge(&basetypes.Edge{From: implTypeID, To: ifaceID, Kind: basetypes.EdgeImplements, SourceFile: ifaceDir + "/grpc.pb.go", Line: 1})
 }
 
 func lastSeg(id string) string {

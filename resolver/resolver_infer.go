@@ -168,11 +168,11 @@ func (r *Resolver) inferImplements(scopeTypes, scopeIfaces map[string]bool) int 
 	for _, chunkResults := range results {
 		for _, p := range chunkResults {
 			r.graph.AddEdge(&basetypes.Edge{
-				From:     p.typeID,
-				To:       p.ifaceID,
-				Kind:     basetypes.EdgeImplements,
-				FilePath: p.filePath,
-				Line:     p.line,
+				From:       p.typeID,
+				To:         p.ifaceID,
+				Kind:       basetypes.EdgeImplements,
+				SourceFile: p.filePath,
+				Line:       p.line,
 			})
 			added++
 		}
@@ -276,7 +276,7 @@ func (r *Resolver) inferOverrides(scope map[string]bool) int {
 			From:            p.from.ID,
 			To:              p.to.ID,
 			Kind:            basetypes.EdgeOverrides,
-			FilePath:        p.from.FilePath,
+			SourceFile:      p.from.FilePath,
 			Line:            p.from.StartLine,
 			Confidence:      1.0,
 			ConfidenceLabel: "EXTRACTED",

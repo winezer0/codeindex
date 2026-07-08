@@ -39,7 +39,7 @@ var (
 var flaskVerbMethods = []string{"get", "post", "put", "delete", "patch", "head", "options"}
 
 // extractFlaskRestfulRoutes handles api.add_resource(ResourceClass, '/p'...).
-func (h *HTTPExtractor) extractFlaskRestfulRoutes(filePath, text string, lines []string, fileNodes []*basetypes.Node, lang string, tree *basetypes.ParseTree) []Contract {
+func (h *HTTPExtractor) extractFlaskRestfulRoutes(filePath, text string, lines []string, fileNodes []*basetypes.Node, lang string, tree basetypes.ParseTreeHandle) []Contract {
 	var out []Contract
 	for _, m := range addResourceCallRE.FindAllStringIndex(text, -1) {
 		args := callTrailSlice(text, m[0])
@@ -94,7 +94,7 @@ func (h *HTTPExtractor) extractFlaskRestfulRoutes(filePath, text string, lines [
 }
 
 // extractFlaskAddURLRule handles app.add_url_rule('/p', view_func=fn, methods=[...]).
-func (h *HTTPExtractor) extractFlaskAddURLRule(filePath, text string, lines []string, fileNodes []*basetypes.Node, lang string, tree *basetypes.ParseTree) []Contract {
+func (h *HTTPExtractor) extractFlaskAddURLRule(filePath, text string, lines []string, fileNodes []*basetypes.Node, lang string, tree basetypes.ParseTreeHandle) []Contract {
 	var out []Contract
 	for _, m := range addURLRuleCallRE.FindAllStringIndex(text, -1) {
 		args := callTrailSlice(text, m[0])
@@ -143,7 +143,7 @@ func (h *HTTPExtractor) extractFlaskAddURLRule(filePath, text string, lines []st
 
 // buildFlaskContract builds a provider HTTP contract identical in shape to the
 // decorator path so the indexer materialises the same graph elements.
-func (h *HTTPExtractor) buildFlaskContract(filePath, method, path, symbolID string, lineNum int, lines []string, fileNodes []*basetypes.Node, lang string, tree *basetypes.ParseTree) Contract {
+func (h *HTTPExtractor) buildFlaskContract(filePath, method, path, symbolID string, lineNum int, lines []string, fileNodes []*basetypes.Node, lang string, tree basetypes.ParseTreeHandle) Contract {
 	normPath, origNames := NormalizeHTTPPathWithParams(path)
 	contractID := fmt.Sprintf("http::%s::%s", method, normPath)
 	meta := map[string]any{

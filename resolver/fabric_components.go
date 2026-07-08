@@ -92,10 +92,10 @@ func fabricBridgeEdge(from, to *basetypes.Node, component string) *basetypes.Edg
 		From:            from.ID,
 		To:              to.ID,
 		Kind:            basetypes.EdgeReferences,
-		FilePath:        from.FilePath,
+		SourceFile:      from.FilePath,
 		Line:            from.StartLine,
 		Confidence:      0.6,
-		ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeReferences, 0.6),
+		ConfidenceLabel: "",
 		Origin:          basetypes.OriginASTInferred,
 		Meta: map[string]any{
 			"via":              fabricBridgeVia,

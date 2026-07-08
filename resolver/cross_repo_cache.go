@@ -153,7 +153,7 @@ func (cr *CrossRepoResolver) scopedCandidates(e *basetypes.Edge, name string) []
 		return nil // pre-warmed, no node (authoritative negative)
 	}
 	caller := cr.cachedGetNode(e.From)
-	callerRepo, callerLang, callerFile := "", "", e.FilePath
+	callerRepo, callerLang, callerFile := "", "", e.SourceFile
 	if caller != nil {
 		callerRepo = caller.RepoPrefix
 		callerLang = caller.Language

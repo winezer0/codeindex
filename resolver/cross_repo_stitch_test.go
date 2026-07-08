@@ -40,7 +40,7 @@ func stitchFixture(withImport bool) (*graph_memory.Graph, *basetypes.Edge) {
 	}
 	edge := &basetypes.Edge{
 		From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper",
-		Kind: basetypes.EdgeCalls, FilePath: "repoA/pkg/a.go", Line: 5,
+		Kind: basetypes.EdgeCalls, SourceFile: "repoA/pkg/a.go", Line: 5,
 	}
 	g.AddEdge(edge)
 	return g, edge

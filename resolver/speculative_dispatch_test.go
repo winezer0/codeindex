@@ -14,7 +14,7 @@ func specGraph() *graph_memory.Graph {
 	g.AddNode(&basetypes.Node{ID: "b.go::B.run", Kind: basetypes.KindMethod, Name: "run", FilePath: "b.go", Language: "go"})
 	// computed-member call `obj["run"]()` left unresolved + tagged.
 	g.AddEdge(&basetypes.Edge{
-		From: "main.go::handler", To: "unresolved::*", Kind: basetypes.EdgeCalls, FilePath: "main.go",
+		From: "main.go::handler", To: "unresolved::*", Kind: basetypes.EdgeCalls, SourceFile: "main.go",
 		Meta: map[string]any{"dyn_shape": "computed_member", "dyn_key": "run"},
 	})
 	return g

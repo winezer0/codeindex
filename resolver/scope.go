@@ -1,8 +1,8 @@
 package resolver
 
 import (
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/pkg/lang"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // preferScopeCandidate returns the best per-language candidate for

@@ -46,10 +46,10 @@ func buildResolverGraph(files, symsPerFile int) (graph_store.Store, *Resolver) {
 			targetFile := (f + 1) % files
 			targetFunc := fmt.Sprintf("Func%d_%d", targetFile, s%symsPerFile)
 			g.AddEdge(&basetypes.Edge{
-				From:     nodeID,
-				To:       "unresolved::" + targetFunc,
-				Kind:     basetypes.EdgeCalls,
-				FilePath: filePath,
+				From:       nodeID,
+				To:         "unresolved::" + targetFunc,
+				Kind:       basetypes.EdgeCalls,
+				SourceFile: filePath,
 			})
 		}
 	}

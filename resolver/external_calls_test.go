@@ -9,8 +9,10 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-
-	"github.com/winezer0/parser/languages"
+	"github.com/winezer0/parser/languages/golang"
+	"github.com/winezer0/parser/languages/javascript"
+	"github.com/winezer0/parser/languages/python"
+	"github.com/winezer0/parser/languages/typescript"
 )
 
 // buildMultiLangGraph extracts each fixture file with the extractor
@@ -29,19 +31,19 @@ func buildMultiLangGraph(t *testing.T, files map[string]string) graph_store.Stor
 		)
 		switch {
 		case strings.HasSuffix(path, ".go"):
-			r, err := languages.NewGoExtractor().Extract(path, []byte(src))
+			r, err := golang.NewGoExtractor().Extract(path, []byte(src))
 			require.NoError(t, err, "go extract %s", path)
 			nodes, edges = r.Nodes, r.Edges
 		case strings.HasSuffix(path, ".py"):
-			r, err := languages.NewPythonExtractor().Extract(path, []byte(src))
+			r, err := python.NewPythonExtractor().Extract(path, []byte(src))
 			require.NoError(t, err, "py extract %s", path)
 			nodes, edges = r.Nodes, r.Edges
 		case strings.HasSuffix(path, ".ts"), strings.HasSuffix(path, ".tsx"):
-			r, err := languages.NewTypeScriptExtractor().Extract(path, []byte(src))
+			r, err := typescript.NewTypeScriptExtractor().Extract(path, []byte(src))
 			require.NoError(t, err, "ts extract %s", path)
 			nodes, edges = r.Nodes, r.Edges
 		default:
-			r, err := languages.NewJavaScriptExtractor().Extract(path, []byte(src))
+			r, err := javascript.NewJavaScriptExtractor().Extract(path, []byte(src))
 			require.NoError(t, err, "js extract %s", path)
 			nodes, edges = r.Nodes, r.Edges
 		}

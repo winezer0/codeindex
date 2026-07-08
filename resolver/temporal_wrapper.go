@@ -94,12 +94,12 @@ func resolveTemporalWrapperCalls(g graph_store.Store) int {
 		// callers. Otherwise the argument is a literal / const NAME the main
 		// resolver lands directly, and no further hop is needed.
 		fwd := ""
-		if pn := g.GetNode(ce.From + "#param:" + name); pn != nil && pn.Kind == basetypes.KindParam {
+		if pn := g.GetNode(string(ce.From) + "#param:" + name); pn != nil && pn.Kind == basetypes.KindParam {
 			if _, ok := metaIntValue(pn.Meta["position"]); ok {
 				fwd = name
 			}
 		}
-		out = append(out, pending{from: ce.From, file: ce.FilePath, line: ce.Line,
+		out = append(out, pending{from: ce.From, file: ce.SourceFile, line: ce.Line,
 			kind: w.kind, name: name, wrapperName: w.name, fwdParam: fwd})
 	}
 
@@ -142,7 +142,7 @@ func resolveTemporalWrapperCalls(g graph_store.Store) int {
 		}
 		g.AddEdge(&basetypes.Edge{
 			From: p.from, To: temporalStubPlaceholder(p.kind, p.name),
-			Kind: basetypes.EdgeCalls, FilePath: p.file, Line: p.line,
+			Kind: basetypes.EdgeCalls, SourceFile: p.file, Line: p.line,
 			Meta: meta,
 		})
 		added++

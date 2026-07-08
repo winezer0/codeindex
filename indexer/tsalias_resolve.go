@@ -113,11 +113,11 @@ func (idx *Indexer) createRefEdge(srcPath, tgtPath string, imp importInfo) {
 
 	// Create edge
 	edge := &basetypes.Edge{
-		From:     srcPath,
-		To:       tgtPath,
-		Kind:     basetypes.EdgeReferences,
-		FilePath: srcPath,
-		Line:     imp.Line,
+		From:       srcPath,
+		To:         tgtPath,
+		Kind:       basetypes.EdgeReferences,
+		SourceFile: srcPath,
+		Line:       imp.Line,
 		Meta: map[string]any{
 			"modulePath": imp.ModulePath,
 			"resolved":   true,

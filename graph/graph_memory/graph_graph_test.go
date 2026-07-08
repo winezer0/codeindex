@@ -42,7 +42,7 @@ func TestAddAndGetEdge(t *testing.T) {
 	g.AddNode(n1)
 	g.AddNode(n2)
 
-	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 5}
+	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 5}
 	g.AddEdge(e)
 
 	out := g.GetOutEdges(n1.ID)
@@ -63,8 +63,8 @@ func TestEvictFile(t *testing.T) {
 	g.AddNode(n2)
 	g.AddNode(n3)
 
-	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 1})
-	g.AddEdge(&basetypes.Edge{From: n3.ID, To: n2.ID, Kind: basetypes.EdgeCalls, FilePath: "b.go", Line: 2})
+	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: n3.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "b.go", Line: 2})
 
 	nodesRm, edgesRm := g.EvictFile("a.go")
 	assert.Equal(t, 2, nodesRm)
@@ -89,7 +89,7 @@ func TestNodeAndEdgeCount(t *testing.T) {
 	g := New()
 	g.AddNode(makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
 	g.AddNode(makeNode("b.go::B", "B", basetypes.KindType, "b.go", "go"))
-	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, FilePath: "a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
 
 	assert.Equal(t, 2, g.NodeCount())
 	assert.Equal(t, 1, g.EdgeCount())
@@ -100,7 +100,7 @@ func TestStats(t *testing.T) {
 	g.AddNode(makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
 	g.AddNode(makeNode("b.go::B", "B", basetypes.KindType, "b.go", "go"))
 	g.AddNode(makeNode("c.ts::C", "C", basetypes.KindFunction, "c.ts", "typescript"))
-	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, FilePath: "a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
 
 	s := g.Stats()
 	assert.Equal(t, 3, s.TotalNodes)
@@ -115,7 +115,7 @@ func TestAllNodesAndEdges(t *testing.T) {
 	g := New()
 	g.AddNode(makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
 	g.AddNode(makeNode("b.go::B", "B", basetypes.KindFunction, "b.go", "go"))
-	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeCalls, FilePath: "a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
 
 	assert.Len(t, g.AllNodes(), 2)
 	assert.Len(t, g.AllEdges(), 1)
@@ -171,7 +171,7 @@ func TestNodeBrief(t *testing.T) {
 func TestValidNodeKind(t *testing.T) {
 	assert.True(t, basetypes.ValidNodeKind(basetypes.KindFunction))
 	assert.True(t, basetypes.ValidNodeKind(basetypes.KindFile))
-	assert.False(t, basetypes.ValidNodeKind(basetypes.NodeKind("unknown")))
+	assert.False(t, basetypes.ValidNodeKind("unknown"))
 }
 
 func makeRepoNode(id, name string, kind basetypes.NodeKind, file, lang, repo string) *basetypes.Node {
@@ -239,9 +239,9 @@ func TestEvictRepo(t *testing.T) {
 	g.AddNode(nB1)
 
 	// Edges: intra-repoA, cross-repo A→B, intra-repoB self-ref
-	g.AddEdge(&basetypes.Edge{From: nA1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 1})
-	g.AddEdge(&basetypes.Edge{From: nA1.ID, To: nB1.ID, Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 2, CrossRepo: true})
-	g.AddEdge(&basetypes.Edge{From: nB1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, FilePath: "repoB/b.go", Line: 3, CrossRepo: true})
+	g.AddEdge(&basetypes.Edge{From: nA1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: nA1.ID, To: nB1.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
+	g.AddEdge(&basetypes.Edge{From: nB1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoB/b.go", Line: 3, CrossRepo: true})
 
 	nodesRm, edgesRm := g.EvictRepo("repoA")
 	assert.Equal(t, 2, nodesRm)
@@ -290,9 +290,9 @@ func TestRepoStats(t *testing.T) {
 	g.AddNode(makeRepoNode("repoB/c.ts::Baz", "Baz", basetypes.KindFunction, "repoB/c.ts", "typescript", "repoB"))
 
 	// Edge from repoA node.
-	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Foo", To: "repoA/b.go::Bar", Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Foo", To: "repoA/b.go::Bar", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
 	// Cross-repo edge from repoA to repoB.
-	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Foo", To: "repoB/c.ts::Baz", Kind: basetypes.EdgeCalls, FilePath: "repoA/a.go", Line: 2, CrossRepo: true})
+	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Foo", To: "repoB/c.ts::Baz", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
 
 	stats := g.RepoStats()
 	require.Len(t, stats, 2)
@@ -418,12 +418,12 @@ func genMultiRepoGraph(t *rapid.T) (*Graph, map[string][]string) {
 			toNode := g.GetNode(allNodeIDs[toIdx])
 			crossRepo := fromNode.RepoPrefix != toNode.RepoPrefix
 			g.AddEdge(&basetypes.Edge{
-				From:      allNodeIDs[fromIdx],
-				To:        allNodeIDs[toIdx],
-				Kind:      basetypes.EdgeCalls,
-				FilePath:  fromNode.FilePath,
-				Line:      i + 1,
-				CrossRepo: crossRepo,
+				From:       allNodeIDs[fromIdx],
+				To:         allNodeIDs[toIdx],
+				Kind:       basetypes.EdgeCalls,
+				SourceFile: fromNode.FilePath,
+				Line:       i + 1,
+				CrossRepo:  crossRepo,
 			})
 		}
 	}
