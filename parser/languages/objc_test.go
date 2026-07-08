@@ -1,0 +1,93 @@
+package languages
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/parser/basetypes"
+)
+
+func TestObjCExtractor_Basics(t *testing.T) {
+	src := []byte(`#import <Foundation/Foundation.h>
+#import "Helper.h"
+
+@interface Greeter : NSObject
+- (void)greet:(NSString *)name;
++ (instancetype)sharedInstance;
+@end
+
+@implementation Greeter
+- (void)greet:(NSString *)name {
+    NSLog(@"hi %@", name);
+}
++ (instancetype)sharedInstance {
+    return nil;
+}
+@end
+
+static int helper(int x) {
+    return x + 1;
+}
+`)
+	e := NewObjCExtractor()
+	require.Equal(t, "objc", e.Language())
+
+	res, err := e.Extract("greet.m", src)
+	require.NoError(t, err)
+
+	var gotGreeter, gotGreetSel, gotShared, gotHelper bool
+	for _, n := range res.Nodes {
+		switch n.Name {
+		case "Greeter":
+			gotGreeter = true
+		case "greet:":
+			gotGreetSel = true
+		case "sharedInstance":
+			gotShared = true
+		case "helper":
+			gotHelper = true
+		}
+	}
+	var gotImport bool
+	for _, ed := range res.Edges {
+		if ed.Kind == basetypes.EdgeImports && ed.To == "unresolved::import::Foundation/Foundation.h" {
+			gotImport = true
+		}
+	}
+	assert.True(t, gotGreeter)
+	assert.True(t, gotGreetSel)
+	assert.True(t, gotShared)
+	assert.True(t, gotHelper)
+	assert.True(t, gotImport)
+}
+
+func TestObjCExtractor_EmptyInput(t *testing.T) {
+	res, err := NewObjCExtractor().Extract("e.m", []byte(""))
+	require.NoError(t, err)
+	require.Len(t, res.Nodes, 1)
+	assert.Equal(t, basetypes.KindFile, res.Nodes[0].Kind)
+}
+
+// TestObjcPropertyTypeAndReceiver is part of the C11 set: an @property is a
+// fully-attributed field — carrying its declared type and owning class.
+func TestObjcPropertyTypeAndReceiver(t *testing.T) {
+	src := []byte("@interface Widget : NSObject\n" +
+		"@property (nonatomic, strong) NSString *title;\n" +
+		"@property NSInteger count;\n" +
+		"@end\n")
+	res, err := NewObjCExtractor().Extract("W.m", src)
+	require.NoError(t, err)
+	byName := map[string]*basetypes.Node{}
+	for _, n := range res.Nodes {
+		if n.Kind == basetypes.KindField {
+			byName[n.Name] = n
+		}
+	}
+	require.NotNil(t, byName["title"])
+	assert.Equal(t, "NSString", byName["title"].Meta["field_type"])
+	assert.Equal(t, "W.m::Widget", byName["title"].Meta["receiver"])
+	require.NotNil(t, byName["count"])
+	assert.Equal(t, "NSInteger", byName["count"].Meta["field_type"])
+}

@@ -1,0 +1,151 @@
+package languages
+
+import (
+	"github.com/winezer0/codeindex/parser/basetypes"
+	sitter "github.com/winezer0/codeindex/parser/tsitter"
+)
+
+// Function-as-value capture.
+//
+// When a function is passed as a *value* rather than called — registering a
+// handler (`router.Get("/x", handler)`), a callback (`list.forEach(process)`),
+// an observer (`signal.connect(onChange)`), `&fn` / `Class::method` /
+// `method(:sym)` special forms — no direct call edge exists, yet the function
+// is genuinely reachable through the registration. A per-language AST walk
+// collects each such value-position identifier as a FnValueCandidate; this file
+// is the shared capture table and placeholder emitter. The resolver's
+// ResolveFnValueCallbacks gate then binds each candidate to a real same-file
+// function and drops the unbound ones.
+//
+// Splitting capture (here) from the gate (resolver) keeps the two halves
+// independently testable and lets every language reuse one emitter instead of
+// hand-rolling placeholder edges. The per-language value-position walks land on
+// top of this skeleton.
+
+// fnValueUnresolvedPrefix is the synthetic-target namespace a captured
+// function value occupies until the gate binds it. Kept human-readable
+// (the bare name is appended) to match Gortex's navigable-ID convention.
+const fnValueUnresolvedPrefix = "unresolved::fnvalue::"
+
+// fnValueCandidateVia marks a placeholder edge as awaiting the callback gate.
+// It mirrors the resolver-side constant of the same value; the two packages
+// share the string convention, not a symbol, to avoid an import cycle.
+const fnValueCandidateVia = "callback_candidate"
+
+// FnValueCandidate is one captured function-as-value reference: the identifier
+// used in a value position (Name), the enclosing symbol or registration site it
+// was found in (FromID), and its source location. A per-language walk
+// accumulates these during extraction and flushes them with
+// EmitFnValueCandidates.
+type FnValueCandidate struct {
+	FromID   string
+	Name     string
+	FilePath string
+	Line     int
+}
+
+// captureFnValueCandidates records a function-as-value candidate for every
+// identifier in the parse tree that names a same-file function/method yet is
+// NOT in callee position — i.e. a function passed by bare name as a call
+// argument, assigned to a field/variable, or placed in an initializer, rather
+// than invoked. The resolver's ResolveFnValueCallbacks then binds each to its
+// definition as a tiered callback-registration edge, recovering a real
+// dependency that static call extraction misses (callers(handler) was empty).
+//
+// It is grammar-agnostic in two ways: it keys on `identifier` leaf nodes, and
+// it distinguishes a call from a value by a source-level check — an identifier
+// immediately followed (past whitespace) by '(' is the callee of a call (an
+// existing call edge), so only the non-called uses become candidates. That also
+// excludes a function's own `name(params)` declaration. Pre-filtering to names
+// the file actually declares means it never emits a candidate that cannot bind.
+// Call it once at the end of an extractor's Extract with the parse-tree root.
+func captureFnValueCandidates(result *basetypes.ExtractionResult, root *sitter.Node, filePath string, src []byte) {
+	if root == nil || result == nil {
+		return
+	}
+	funcs := map[string]bool{}
+	for _, n := range result.Nodes {
+		if n == nil || n.FilePath != filePath {
+			continue
+		}
+		if n.Kind == basetypes.KindFunction || n.Kind == basetypes.KindMethod {
+			funcs[n.Name] = true
+		}
+	}
+	if len(funcs) == 0 {
+		return
+	}
+	funcRanges := buildFuncRanges(result)
+	if len(funcRanges) == 0 {
+		return
+	}
+	var cands []FnValueCandidate
+	seen := map[string]bool{}
+	walkNodes(root, func(n *sitter.Node) {
+		if n.Type() != "identifier" {
+			return
+		}
+		name := n.Content(src)
+		if !funcs[name] {
+			return
+		}
+		if byteAfterIdentStartsCall(src, int(n.EndByte())) {
+			return // callee of a call (incl. tagged template), not a value use
+		}
+		line := int(n.StartPoint().Row) + 1
+		fromID := findEnclosingFunc(funcRanges, line)
+		if fromID == "" {
+			return
+		}
+		key := fromID + "\x00" + name
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		cands = append(cands, FnValueCandidate{FromID: fromID, Name: name, FilePath: filePath, Line: line})
+	})
+	EmitFnValueCandidates(result, cands)
+}
+
+// byteAfterIdentStartsCall reports whether the first non-whitespace byte at or
+// after i begins a call of the preceding identifier — '(' for an ordinary call
+// or '`' for a tagged-template call (`tag`...“). Either means the identifier is
+// a callee, not a function-as-value reference.
+func byteAfterIdentStartsCall(src []byte, i int) bool {
+	for i < len(src) {
+		switch src[i] {
+		case ' ', '\t', '\r', '\n':
+			i++
+		case '(', '`':
+			return true
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// EmitFnValueCandidates appends one placeholder reference edge per candidate to
+// result. Each edge targets the fn-value namespace and carries the captured
+// name in Meta so the resolver gate can bind it; the edge rides
+// OriginSpeculative until then. Candidates missing a source site or name are
+// skipped.
+func EmitFnValueCandidates(result *basetypes.ExtractionResult, cands []FnValueCandidate) {
+	for _, c := range cands {
+		if c.FromID == "" || c.Name == "" {
+			continue
+		}
+		result.Edges = append(result.Edges, &basetypes.Edge{
+			From:     c.FromID,
+			To:       fnValueUnresolvedPrefix + c.Name,
+			Kind:     basetypes.EdgeReferences,
+			FilePath: c.FilePath,
+			Line:     c.Line,
+			Origin:   basetypes.OriginSpeculative,
+			Meta: map[string]any{
+				"via":           fnValueCandidateVia,
+				"fn_value_name": c.Name,
+			},
+		})
+	}
+}
