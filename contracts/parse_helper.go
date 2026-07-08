@@ -1,9 +1,9 @@
 package contracts
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
-	"github.com/winezer0/codeindex/parser/prequery"
-	gosrc "github.com/winezer0/codeindex/parser/tsitter/golang"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/prequery"
+	gosrc "github.com/winezer0/parser/tsitter/golang"
 )
 
 // ParseTreeForLang produces a fresh ParseTree for src using the

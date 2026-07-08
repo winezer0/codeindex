@@ -3,7 +3,7 @@ package resolver
 import (
 	"iter"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // graphHasLanguage reports whether the backing store contains any node of

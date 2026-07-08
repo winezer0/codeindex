@@ -1,7 +1,7 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ReachableForwardByKinds 按指定边类型做正向可达性遍历（内存参考实现）

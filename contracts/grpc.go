@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // GRPCExtractor detects gRPC service definitions (providers) and client usage (consumers).

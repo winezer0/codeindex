@@ -3,9 +3,9 @@ package rust
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/rust"
+	"github.com/winezer0/parser/basetypes"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/rust"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 

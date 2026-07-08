@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 type fakeVerifier struct{ verdicts map[string]TemporalVerdict }

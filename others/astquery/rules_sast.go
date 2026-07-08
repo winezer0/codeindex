@@ -15,7 +15,7 @@ package astquery
 // returns — keeps the registration call tight.
 
 import (
-	"github.com/winezer0/codeindex/parser/prequery"
+	"github.com/winezer0/parser/prequery"
 )
 
 // sastRule is a compact form for the per-language rule tables. The

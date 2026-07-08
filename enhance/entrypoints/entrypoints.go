@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // MetaEntryPoint / MetaEntryKind 本包写入节点Meta字典的固定键名，对外导出

@@ -3,7 +3,7 @@ package resolver
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // In-engine C++ overload resolution. Picks which same-named function/method a

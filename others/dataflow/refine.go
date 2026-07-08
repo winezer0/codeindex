@@ -5,7 +5,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/cfg"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // EdgeStep.Refined 字段标注常量，用于CFG精细化分析结果标记

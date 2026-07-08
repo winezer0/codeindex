@@ -3,7 +3,7 @@ package graph_store
 import (
 	"iter"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // BackendResolver 是可选接口，后端服务可选择实现该接口。

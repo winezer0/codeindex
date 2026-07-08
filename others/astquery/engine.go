@@ -28,8 +28,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // Target points the engine at one indexed file. Both the on-disk path

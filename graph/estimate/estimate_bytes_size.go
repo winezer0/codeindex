@@ -1,7 +1,7 @@
 package estimate
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // edgeStructOverhead 单条关联边固定内存开销（单位：字节）
@@ -24,7 +24,7 @@ func EdgeBytes(e *basetypes.Edge) uint64 {
 	}
 	// 累加结构体基础开销 + 各字符串字段实际长度
 	b := uint64(edgeStructOverhead)
-	b += uint64(len(e.From) + len(e.To) + len(e.Kind) + len(e.FilePath))
+	b += uint64(len(e.From) + len(e.To) + len(e.Kind) + len(e.SourceFile))
 	return b
 }
 

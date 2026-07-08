@@ -2,7 +2,7 @@ package graph_memory
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // IfaceImplementsRows 内存实现：查询类型与接口的实现关系

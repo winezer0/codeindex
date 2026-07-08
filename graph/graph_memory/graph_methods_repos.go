@@ -3,7 +3,7 @@ package graph_memory
 import (
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // GetRepoNodes 获取指定仓库前缀下的所有节点

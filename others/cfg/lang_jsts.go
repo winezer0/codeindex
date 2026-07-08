@@ -1,10 +1,10 @@
 package cfg
 
 import (
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	jslang "github.com/winezer0/codeindex/parser/tsitter/javascript"
-	tsxlang "github.com/winezer0/codeindex/parser/tsitter/tsx"
-	tslang "github.com/winezer0/codeindex/parser/tsitter/typescript"
+	sitter "github.com/winezer0/parser/tsitter"
+	jslang "github.com/winezer0/parser/tsitter/javascript"
+	tsxlang "github.com/winezer0/parser/tsitter/tsx"
+	tslang "github.com/winezer0/parser/tsitter/typescript"
 )
 
 // ---------------------------------------------------------------------------

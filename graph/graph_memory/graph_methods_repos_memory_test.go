@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/estimate"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestRepoMemoryEstimate_Empty(t *testing.T) {

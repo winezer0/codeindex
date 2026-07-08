@@ -2,7 +2,7 @@ package graph_memory
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ClassHierarchyTraverse 类层级遍历（内存参考实现），对应 ClassHierarchyTraverser 存储接口

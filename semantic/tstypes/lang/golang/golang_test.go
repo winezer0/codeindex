@@ -3,9 +3,9 @@ package golang
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/golang"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/golang"
 )
 
 func TestGoSpec_ReturnsValidSpec(t *testing.T) {

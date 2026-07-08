@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // confirmAST 为经过本引擎解析确认的关联边打上 tree-sitter AST 来源标记：

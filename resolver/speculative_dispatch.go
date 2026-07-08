@@ -2,7 +2,7 @@ package resolver
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Speculative dynamic-dispatch synthesis. Some call shapes are genuine static

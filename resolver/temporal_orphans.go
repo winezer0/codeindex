@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TemporalOrphan 命名 Temporal 契约中在图内没有对应方的一侧。

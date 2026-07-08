@@ -3,7 +3,7 @@ package contracts
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func makeNodes(filePath string, fns []struct {

@@ -2,7 +2,7 @@ package graph_memory
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // MemberMethodsByType 按类型批量查询所属成员方法（内存参考实现）

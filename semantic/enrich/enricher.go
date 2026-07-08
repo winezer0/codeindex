@@ -2,7 +2,7 @@ package enrich
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ConfirmEdge 将一条关联边的置信度提升至已提取等级，并记录生成该边的语义数据源。

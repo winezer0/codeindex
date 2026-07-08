@@ -1,7 +1,7 @@
 package astquery
 
 import (
-	"github.com/winezer0/codeindex/parser/prequery"
+	"github.com/winezer0/parser/prequery"
 )
 
 // Bandit-parity Python SAST ruleset. Patterns target the tree-sitter

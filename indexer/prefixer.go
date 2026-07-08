@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // applyRepoPrefix 为 ExtractionResult 中所有节点 ID、边端点和文件路径添加仓库前缀。

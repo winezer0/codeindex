@@ -1,6 +1,6 @@
 package resolver
 
-import "github.com/winezer0/codeindex/parser/basetypes"
+import "github.com/winezer0/parser/basetypes"
 
 // WorkspaceMembership 将图文件路径映射到拥有它的包管理器工作区。一个 monorepo
 // 通常是包管理器工作区——一个根清单（npm/yarn package.json、

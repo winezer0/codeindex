@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // bindGenericParamRefs rewrites `unresolved::<name>` edges where the

@@ -4,7 +4,7 @@ import (
 	"strconv"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // argNameAt reads the positional arg name recorded on a call edge.

@@ -3,7 +3,7 @@ package indexer
 import (
 	"path/filepath"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // defaultTodoTags 已移除：TODOs coverage 域已裁剪

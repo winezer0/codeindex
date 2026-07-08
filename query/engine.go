@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Engine 查询引擎：持有存储后端 + 已探测的可选能力。

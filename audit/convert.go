@@ -1,6 +1,6 @@
 package audit
 
-import "github.com/winezer0/codeindex/parser/basetypes"
+import "github.com/winezer0/parser/basetypes"
 
 // NodeToAudit 把 basetypes.Node 转为 AuditNode（选取审计相关字段）。
 func NodeToAudit(n *basetypes.Node) AuditNode {

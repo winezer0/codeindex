@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Each test builds a minimal source file with a route and a handler,

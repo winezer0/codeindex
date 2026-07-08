@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/winezer0/codeindex/semantic/healthcheck"
+	"github.com/winezer0/codeindex/semantic/health"
 	"github.com/winezer0/codeindex/semantic/lspclient"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"go.uber.org/zap"
@@ -142,7 +142,7 @@ func (p *Provider) HealthCheck() error {
 	if _, err := exec.LookPath(p.command); err != nil {
 		return err
 	}
-	return healthcheck.Check(p.command, p.healthChecks)
+	return health.Check(p.command, p.healthChecks)
 }
 
 // Close 关闭当前 Provider 持有的客户端资源。

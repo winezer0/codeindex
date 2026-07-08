@@ -4,7 +4,7 @@ import (
 	"iter"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // EdgesByKind 按边类型迭代查询所有匹配的边

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/audit"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // AuditAdapter 将 query.Engine 适配为 audit 各接口的实现。

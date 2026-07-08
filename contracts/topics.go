@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TopicExtractor detects message-broker publish (provider) and

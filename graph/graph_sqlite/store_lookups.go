@@ -3,7 +3,7 @@ package graph_sqlite
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // These methods were added to graph_store.Store after the sqlite backend was

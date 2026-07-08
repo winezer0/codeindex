@@ -1,6 +1,6 @@
 package query
 
-import "github.com/winezer0/codeindex/parser/basetypes"
+import "github.com/winezer0/parser/basetypes"
 
 // SubGraph 预算受限遍历产出的子图。
 // 最小实现：Nodes/Edges/Truncated。后续可扩展 EpistemicBoundary（认知边界）等增强字段。

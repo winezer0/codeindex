@@ -167,7 +167,7 @@ var DefaultPyLSPServers = []semtypes.LSPProviderConfig{
 		// LSP 握手验证 — pyright 以 --stdio 启动后静默等待客户端请求，
 		// 文本匹配不可靠，使用 initialize/initialized 完整握手确认服务可用。
 		HealthCheck: []semtypes.HealthCheckSpec{{
-			Strategy: semtypes.HealthCheckStrategyLSP,
+			Strategy: semtypes.HealthCheckLSP,
 			CMD: &semtypes.CMDHealthCheckSpec{
 				Args: []string{"--stdio"},
 			},
@@ -362,7 +362,7 @@ var DefaultPhpLSPServers = []semtypes.LSPProviderConfig{
 		// 使用 LSP 握手验证：phpactor --version 在 Windows 上不会自动退出，
 		// 改用 initialize/initialized 完整握手，跨平台更可靠。
 		HealthCheck: []semtypes.HealthCheckSpec{{
-			Strategy: semtypes.HealthCheckStrategyLSP,
+			Strategy: semtypes.HealthCheckLSP,
 			CMD: &semtypes.CMDHealthCheckSpec{
 				Args: []string{"language-server"},
 			},
@@ -387,7 +387,7 @@ var DefaultPhpLSPServers = []semtypes.LSPProviderConfig{
 		AlternativeCommands: []semtypes.ServerAlt{},
 		// intelephense 是 Node.js 实现的 PHP LSP，通过 LSP 握手验证服务可用性
 		HealthCheck: []semtypes.HealthCheckSpec{{
-			Strategy: semtypes.HealthCheckStrategyLSP,
+			Strategy: semtypes.HealthCheckLSP,
 			CMD: &semtypes.CMDHealthCheckSpec{
 				Args: []string{"--stdio"},
 			},
@@ -418,7 +418,7 @@ var DefaultCsharpLSPServers = []semtypes.LSPProviderConfig{
 		MaxParallel: 6,
 		// OmniSharp 不支持 --version，通过 LSP 握手（initialize → initialized）验证服务可用性
 		HealthCheck: []semtypes.HealthCheckSpec{{
-			Strategy: semtypes.HealthCheckStrategyLSP,
+			Strategy: semtypes.HealthCheckLSP,
 			CMD: &semtypes.CMDHealthCheckSpec{
 				Args: []string{"-lsp", "--no-msbuild"},
 			},

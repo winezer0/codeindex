@@ -1,7 +1,7 @@
 package cfg
 
 import (
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // extractDefUse 遍历单条语句语法子树，按源码顺序提取该语句定义、读取的变量名并去重

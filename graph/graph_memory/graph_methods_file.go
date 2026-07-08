@@ -2,7 +2,7 @@ package graph_memory
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // FileEditingContext 获取文件编辑上下文（内存参考实现）

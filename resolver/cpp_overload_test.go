@@ -3,7 +3,7 @@ package resolver
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestCppConversionRank(t *testing.T) {

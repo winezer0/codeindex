@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ThrowerErrorSurface 异常抛出点表面分析（内存参考实现），对应存储层 ThrowerErrorSurfacer 接口

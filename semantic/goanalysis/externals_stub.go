@@ -4,7 +4,7 @@ import (
 	"go/types"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
 )
 

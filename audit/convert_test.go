@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestNodeToAudit_FieldsAligned 验证 AuditNode 12 字段从 basetypes.Node 正确映射。

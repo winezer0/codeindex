@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/winezer0/codeindex/parser/prequery"
+	"github.com/winezer0/parser/prequery"
 )
 
 // Categories carried by SAST + adjacent rules. Free-form strings — the

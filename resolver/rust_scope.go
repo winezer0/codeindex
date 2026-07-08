@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ResolveRustScopeCalls 是 Rust 专用 scope 层的图级物化 pass。它通过应用 Rust

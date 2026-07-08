@@ -3,7 +3,7 @@ package astquery
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/prequery"
+	"github.com/winezer0/parser/prequery"
 )
 
 // Bundled detectors. Each rule:

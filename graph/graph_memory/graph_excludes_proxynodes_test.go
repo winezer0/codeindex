@@ -3,7 +3,7 @@ package graph_memory
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestStats_ExcludesProxyNodes asserts cross-daemon federation proxy nodes

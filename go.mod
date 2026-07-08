@@ -359,6 +359,7 @@ require (
 	github.com/viant/afs v1.30.0 // indirect
 	github.com/viterin/partial v1.1.0 // indirect
 	github.com/viterin/vek v0.4.3 // indirect
+	github.com/winezer0/parser v0.0.0
 	github.com/x448/float16 v0.8.4 // indirect
 	github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
@@ -378,9 +379,12 @@ require (
 )
 
 replace github.com/tree-sitter/tree-sitter-elixir => github.com/elixir-lang/tree-sitter-elixir v0.3.5
+
 // 内置分片实现，可直接替换 github.com/mattn/go-pointer。
 // 原项目使用单张映射表搭配一把全局读写锁；
 // tree-sitter 的 Parser.ParseWithOptions 每次执行解析都会触发锁竞争，
 // 导致同一时间仅能有一个协程执行解析，限制了解析吞吐量。
 // 具体实现见 internal/repalce/go-pointer 目录。
 replace github.com/mattn/go-pointer => ./parser/go-pointer
+
+replace github.com/winezer0/parser => ../parser

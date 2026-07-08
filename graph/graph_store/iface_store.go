@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/estimate"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Store 统一持久化与查询后端接口

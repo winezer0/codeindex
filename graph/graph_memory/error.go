@@ -1,7 +1,7 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // edgeIdentityError 边身份一致性错误结构体

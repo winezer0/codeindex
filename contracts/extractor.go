@@ -1,7 +1,7 @@
 package contracts
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Extractor analyses source files and produces Contract values.

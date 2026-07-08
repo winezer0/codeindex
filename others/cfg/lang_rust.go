@@ -3,8 +3,8 @@ package cfg
 import (
 	"strings"
 
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	rustlang "github.com/winezer0/codeindex/parser/tsitter/rust"
+	sitter "github.com/winezer0/parser/tsitter"
+	rustlang "github.com/winezer0/parser/tsitter/rust"
 )
 
 // ---------------------------------------------------------------------------

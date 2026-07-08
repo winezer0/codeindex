@@ -10,7 +10,7 @@
 // 结构体字段对齐 basetypes.Node/Edge 的审计相关子集，由 convert.go 提供互转。
 package audit
 
-import "github.com/winezer0/codeindex/parser/basetypes"
+import "github.com/winezer0/parser/basetypes"
 
 // AuditNode 是审计视角的节点引用，字段对齐 basetypes.Node 的审计相关子集。
 // 排除代理节点字段（Origin/Stub/FetchedAt）与 MCP 填充字段（AbsoluteFilePath）。

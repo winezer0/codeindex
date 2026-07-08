@@ -5,7 +5,7 @@ import (
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // InferImplements 通过比较方法集检测结构化接口满足关系，并从类型向接口添加

@@ -3,7 +3,7 @@ package resolver
 import (
 	"sync"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // resolverClonePool recycles the *basetypes.Edge shells handed out by

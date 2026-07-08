@@ -1,7 +1,7 @@
 package graph_store
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Reader 图数据只读接口契约

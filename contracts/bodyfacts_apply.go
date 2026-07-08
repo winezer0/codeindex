@@ -3,7 +3,7 @@ package contracts
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // applyBodyFactsToHTTPContract overrides Meta keys with AST-derived

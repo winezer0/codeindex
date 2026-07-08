@@ -2,7 +2,7 @@ package resolver
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ResolveFile 解析源自指定文件的未解析边（unresolved edges）。

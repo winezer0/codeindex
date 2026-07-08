@@ -3,10 +3,10 @@ package php
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/php"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/php"
 )
 
 func TestPhpSpec_ReturnsValidSpec(t *testing.T) {

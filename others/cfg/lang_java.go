@@ -1,8 +1,8 @@
 package cfg
 
 import (
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	javalang "github.com/winezer0/codeindex/parser/tsitter/java"
+	sitter "github.com/winezer0/parser/tsitter"
+	javalang "github.com/winezer0/parser/tsitter/java"
 )
 
 // ---------------------------------------------------------------------------

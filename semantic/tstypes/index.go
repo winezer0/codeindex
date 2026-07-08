@@ -1,6 +1,6 @@
 package tstypes
 
-import "github.com/winezer0/codeindex/parser/basetypes"
+import "github.com/winezer0/parser/basetypes"
 
 // fileIndex 单文件视图索引，用于应用阶段将语法解析事实与图数据关联匹配
 type fileIndex struct {

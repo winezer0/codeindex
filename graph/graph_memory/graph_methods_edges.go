@@ -4,7 +4,7 @@ import (
 	"iter"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // EdgesWithUnresolvedTarget 迭代所有目标节点未解析的边

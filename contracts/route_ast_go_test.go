@@ -3,9 +3,9 @@ package contracts
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
-	"github.com/winezer0/codeindex/parser/prequery"
-	gosrc "github.com/winezer0/codeindex/parser/tsitter/golang"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/prequery"
+	gosrc "github.com/winezer0/parser/tsitter/golang"
 )
 
 func TestGoRouteAST_BasicRoutes(t *testing.T) {

@@ -3,7 +3,7 @@ package resolver
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // temporalIndex maps (kind, name) to candidate handler nodes plus the

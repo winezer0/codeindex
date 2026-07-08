@@ -1,31 +1,8 @@
 package lspprovider
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
-	"github.com/winezer0/codeindex/semantic/enrich"
+	"github.com/winezer0/parser/basetypes"
 )
-
-// claimByLineAndName 在图重写匹配的一条存根出边，升级目标为真实节点。
-// 需 caller、边类型、源行号和尾部名称均匹配；多匹配判定为歧义不认领。
-func claimByLineAndName(g graph_store.Store, fromID string, kind basetypes.EdgeKind, newTargetID string, line int) *basetypes.Edge {
-	return enrich.ClaimBestStubCandidate(g, enrich.ClaimSpec{
-		FromID:      fromID,
-		Kind:        kind,
-		NewTargetID: newTargetID,
-		Line:        line,
-	})
-}
-
-// claimByExactName 在图重写匹配的一条存根出边，升级目标为真实节点。
-// 只需 caller、边类型和尾部名称匹配；多匹配判定为歧义不认领。
-func claimByExactName(g graph_store.Store, fromID string, kind basetypes.EdgeKind, newTargetID string) *basetypes.Edge {
-	return enrich.ClaimBestStubCandidate(g, enrich.ClaimSpec{
-		FromID:      fromID,
-		Kind:        kind,
-		NewTargetID: newTargetID,
-	})
-}
 
 // isEnrichableNode 判断节点是否属于 Enrich 主流程会处理的符号节点。
 // 排除 file 和 import 类型，其余全部为可增强节点。

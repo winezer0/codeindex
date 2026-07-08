@@ -3,10 +3,10 @@ package csharp
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/csharp"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/csharp"
 )
 
 func TestCSharpSpec_ReturnsValidSpec(t *testing.T) {

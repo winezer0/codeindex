@@ -2,7 +2,7 @@ package zeroedge
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ZeroEdgeClass 空关联边分类枚举

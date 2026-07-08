@@ -4,7 +4,7 @@ import (
 	"iter"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // NodesByKinds 内存参考实现：多类型节点批量查询

@@ -4,7 +4,7 @@ import (
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // New 创建一个全新的空内存图谱实例

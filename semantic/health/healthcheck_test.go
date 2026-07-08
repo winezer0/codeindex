@@ -1,4 +1,4 @@
-package healthcheck
+package health
 
 import (
 	"testing"
@@ -113,60 +113,12 @@ func TestCheck_ExpectOutput_BadRegex(t *testing.T) {
 	}
 }
 
-// ── matchPattern 单元测试 ──
-
-func TestMatchPattern_DefaultSubstring(t *testing.T) {
-	ok, err := matchPattern("hello world", "world")
-	if err != nil || !ok {
-		t.Fatalf("matchPattern default: ok=%v err=%v", ok, err)
-	}
-}
-
-func TestMatchPattern_DefaultNotFound(t *testing.T) {
-	ok, err := matchPattern("hello world", "xyz")
-	if err != nil || ok {
-		t.Fatalf("matchPattern default not found: ok=%v err=%v", ok, err)
-	}
-}
-
-func TestMatchPattern_StringPrefix(t *testing.T) {
-	ok, err := matchPattern("hello world", "string:world")
-	if err != nil || !ok {
-		t.Fatalf("matchPattern string:: ok=%v err=%v", ok, err)
-	}
-}
-
-func TestMatchPattern_RegexPrefix(t *testing.T) {
-	ok, err := matchPattern("go version go1.22.0", `regex:go\d+\.\d+`)
-	if err != nil || !ok {
-		t.Fatalf("matchPattern regex:: ok=%v err=%v", ok, err)
-	}
-}
-
-func TestMatchPattern_RegexNotFound(t *testing.T) {
-	ok, err := matchPattern("go version go1.22.0", `regex:rustc`)
-	if err != nil || ok {
-		t.Fatalf("matchPattern regex not found: ok=%v err=%v", ok, err)
-	}
-}
-
-func TestMatchPattern_BadRegex(t *testing.T) {
-	ok, err := matchPattern("anything", `regex:[unclosed`)
-	if err == nil || ok {
-		t.Fatalf("matchPattern bad regex: ok=%v err=%v", ok, err)
-	}
-}
-
 // ── 策略分发测试 ──
 
 func TestCheck_CommandStrategyStillWorks(t *testing.T) {
-	specs := []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: "go"}, Strategy: semtypes.HealthCheckStrategyCommand}}
+	specs := []semtypes.HealthCheckSpec{{CMD: &semtypes.CMDHealthCheckSpec{Args: []string{"version"}, ExpectOutput: "go"}, Strategy: semtypes.HealthCheckCMD}}
 	err := Check("go", specs)
 	if err != nil {
 		t.Fatalf("command strategy health check failed: %v", err)
 	}
-}
-
-func TestCleanupCache(t *testing.T) {
-	CleanupCache()
 }

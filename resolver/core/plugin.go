@@ -1,7 +1,7 @@
 package core
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // EdgeResolver 定义了特定边解析器的接口。

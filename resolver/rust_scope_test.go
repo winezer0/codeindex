@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
-	"github.com/winezer0/codeindex/parser/languages"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/languages"
 )
 
 // buildRustGraph extracts each file via the real Rust extractor and

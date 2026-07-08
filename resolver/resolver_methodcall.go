@@ -3,7 +3,7 @@ package resolver
 import (
 	"path/filepath"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats *ResolveStats) {

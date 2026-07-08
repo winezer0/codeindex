@@ -2,7 +2,7 @@ package indexer
 
 import (
 	"github.com/winezer0/codeindex/contracts"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // extractContracts runs the HTTP and gRPC contract extractors over a single

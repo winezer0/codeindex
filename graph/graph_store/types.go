@@ -1,7 +1,7 @@
 package graph_store
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // GraphStats 图谱数据统计汇总结构体

@@ -1,10 +1,11 @@
-package lspprovider
+﻿package lspprovider
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
+	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 )
 
@@ -54,10 +55,21 @@ func (p *Provider) linkTypeHierarchy(g graph_store.Store, absRoot string, loc *n
 	if !asSupertype {
 		from, to = otherNode, cur
 	}
-	kind := hierarchyRelationKind(from, to)
 	if from.ID == to.ID {
 		return
 	}
+	// 通过策略层确定类型层级关系的边类型（extends/implements）
+	lang := cur.Language
+	if lang == "" && len(p.languages) > 0 {
+		lang = p.languages[0]
+	}
+	st := strategy.Resolve(p.Name(), lang)
+	kind := st.ClassifyTypeRelation(strategy.TypeRelationContext{
+		ProviderName: p.Name(),
+		Language:     lang,
+		FromNode:     from,
+		ToNode:       to,
+	})
 	existing := enrich.FindMatchingEdge(g, from.ID, to.ID, kind)
 	if existing != nil {
 		if basetypes.OriginRank(existing.Origin) < basetypes.OriginRank(basetypes.OriginLSPResolved) {
@@ -66,9 +78,16 @@ func (p *Provider) linkTypeHierarchy(g graph_store.Store, absRoot string, loc *n
 			result.EdgesConfirmed++
 		}
 	} else {
-		upgraded := claimByExactName(g, from.ID, kind, to.ID)
+		// 使用策略层构建带 hint 的认领参数（先精确名称，再按行号+名称）
+		spec := st.BuildClaimSpec(strategy.ClaimContext{
+			FromNode: from,
+			ToNode:   to,
+			Kind:     kind,
+		})
+		upgraded := enrich.ClaimBestStubCandidate(g, spec)
 		if upgraded == nil {
-			upgraded = claimByLineAndName(g, from.ID, kind, to.ID, from.StartLine)
+			spec.Line = from.StartLine
+			upgraded = enrich.ClaimBestStubCandidate(g, spec)
 		}
 		if upgraded != nil {
 			enrich.ConfirmEdge(upgraded, p.Name())
@@ -79,12 +98,4 @@ func (p *Provider) linkTypeHierarchy(g graph_store.Store, absRoot string, loc *n
 		}
 	}
 	addOverrideEdges(g, from, to, p.Name(), basetypes.OriginLSPDispatch, result)
-}
-
-// hierarchyRelationKind 根据源和目标节点类型确定适当的层级关系类型。
-func hierarchyRelationKind(from, to *basetypes.Node) basetypes.EdgeKind {
-	if from != nil && to != nil && from.Kind != basetypes.KindInterface && to.Kind == basetypes.KindInterface {
-		return basetypes.EdgeImplements
-	}
-	return basetypes.EdgeExtends
 }

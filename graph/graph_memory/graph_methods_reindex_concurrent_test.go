@@ -5,7 +5,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestReindexEdge_ConcurrentAddEdge reproduces the "concurrent map read

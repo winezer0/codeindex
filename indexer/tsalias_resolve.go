@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/enhance/tsalias"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 

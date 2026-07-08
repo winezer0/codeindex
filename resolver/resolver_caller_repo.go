@@ -1,6 +1,6 @@
 package resolver
 
-import "github.com/winezer0/codeindex/parser/basetypes"
+import "github.com/winezer0/parser/basetypes"
 
 // callerRepoPrefix returns the RepoPrefix of the node that owns the edge's From field.
 func (r *Resolver) callerRepoPrefix(e *basetypes.Edge) string {

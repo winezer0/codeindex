@@ -1,7 +1,7 @@
 package tstypes
 
 import (
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	sitter "github.com/winezer0/parser/tsitter"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 

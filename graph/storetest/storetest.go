@@ -17,7 +17,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Factory constructs a fresh, empty Store. RunConformance calls it

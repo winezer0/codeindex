@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Graph 线程安全的内存代码知识图谱

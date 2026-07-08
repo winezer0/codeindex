@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestPromotedColumns_RoundTrip verifies the promoted keys land in their

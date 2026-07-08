@@ -1,4 +1,4 @@
-package lsphealthcheck
+package lspcheck
 
 import (
 	"os"

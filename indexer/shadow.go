@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"go.uber.org/zap"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // shadowMaxFileCountDefault 是触发内存影子图交换的默认最大文件数量阈值。

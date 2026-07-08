@@ -2,7 +2,7 @@ package graph_memory
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // CommunityCrossingsByKind 内存实现：按边类型统计跨社区关联次数

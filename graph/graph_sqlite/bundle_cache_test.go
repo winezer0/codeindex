@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func mkFnNode(id, name, file string) *basetypes.Node {

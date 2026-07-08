@@ -3,7 +3,7 @@ package cfg
 import (
 	"strings"
 
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // assignMode 标记赋值结构在写入变量前是否会先读取该变量

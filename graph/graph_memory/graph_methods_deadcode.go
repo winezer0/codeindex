@@ -1,7 +1,7 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // DeadCodeCandidates 内存实现：筛选疑似死代码节点

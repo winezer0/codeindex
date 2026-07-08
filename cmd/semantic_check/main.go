@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/semantic/goanalysis"
-	"github.com/winezer0/codeindex/semantic/healthcheck"
+	"github.com/winezer0/codeindex/semantic/health"
 	"github.com/winezer0/codeindex/semantic/lspprovider"
 	"github.com/winezer0/codeindex/semantic/scip"
 	"github.com/winezer0/codeindex/semantic/semtypes"
@@ -114,7 +114,7 @@ func checkLSPProviders() []providerRow {
 			if path == "" {
 				return "SKIP", bin
 			}
-			err := healthcheck.CheckTimeout(bin, s.HealthCheck, checkTimeout, 500*time.Millisecond)
+			err := health.CheckTimeout(bin, s.HealthCheck, checkTimeout, 500*time.Millisecond)
 			if err == nil {
 				return "OK", path
 			}
@@ -142,7 +142,7 @@ func checkSCIPProviders() []providerRow {
 			if path == "" {
 				return "SKIP", bin
 			}
-			err := healthcheck.CheckTimeout(bin, c.HealthCheck, checkTimeout, 500*time.Millisecond)
+			err := health.CheckTimeout(bin, c.HealthCheck, checkTimeout, 500*time.Millisecond)
 			if err == nil {
 				return "OK", path
 			}
@@ -170,7 +170,7 @@ func checkGoAnalysisProviders() []providerRow {
 			if path == "" {
 				return "SKIP", bin
 			}
-			err := healthcheck.CheckTimeout(bin, c.HealthCheck, checkTimeout, 500*time.Millisecond)
+			err := health.CheckTimeout(bin, c.HealthCheck, checkTimeout, 500*time.Millisecond)
 			if err == nil {
 				return "OK", path
 			}

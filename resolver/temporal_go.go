@@ -5,7 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // pickGoTemporalTarget selects the Go function or method that a

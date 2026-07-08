@@ -22,7 +22,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // DefaultMaxDepth BFS遍历默认最大深度，单条数据流边计一跳

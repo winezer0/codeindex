@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // EnvVarExtractor detects environment variable reads (consumers) and definitions (providers).

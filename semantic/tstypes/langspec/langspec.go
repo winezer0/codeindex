@@ -1,8 +1,8 @@
 package langspec
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	"github.com/winezer0/parser/basetypes"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // Binding 单个带名称、可选带类型的绑定对象，用于参数或类字段

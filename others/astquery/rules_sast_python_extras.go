@@ -1,7 +1,7 @@
 package astquery
 
 import (
-	"github.com/winezer0/codeindex/parser/prequery"
+	"github.com/winezer0/parser/prequery"
 )
 
 // Additional Bandit-parity Python rules — split off from rules_sast_python.go

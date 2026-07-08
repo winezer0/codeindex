@@ -3,7 +3,7 @@ package contracts
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // flaskNode builds a graph node with an explicit kind for the Flask route tests

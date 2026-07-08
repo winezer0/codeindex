@@ -1,8 +1,8 @@
 package cfg
 
 import (
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	rubylang "github.com/winezer0/codeindex/parser/tsitter/ruby"
+	sitter "github.com/winezer0/parser/tsitter"
+	rubylang "github.com/winezer0/parser/tsitter/ruby"
 )
 
 // ---------------------------------------------------------------------------

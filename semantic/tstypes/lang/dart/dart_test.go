@@ -3,9 +3,9 @@ package dart
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/dart"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/dart"
 )
 
 func TestDartSpec_ReturnsValidSpec(t *testing.T) {

@@ -1,7 +1,7 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // GetFileSubGraph 获取指定文件对应的子图（节点 + 关联边）

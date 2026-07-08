@@ -1,7 +1,7 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // addNodeToBucket 将节点写入分组容器，保证幂等性

@@ -3,9 +3,9 @@ package swift
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/swift"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/swift"
 )
 
 func TestSwiftSpec_ReturnsValidSpec(t *testing.T) {

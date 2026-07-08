@@ -1,7 +1,7 @@
 package langspec
 
 import (
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // NodeLine 获取语法树节点起始行号，转换为从1开始计数的行号

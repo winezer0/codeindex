@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/winezer0/codeindex/semantic/healthcheck"
+	"github.com/winezer0/codeindex/semantic/health"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"go.uber.org/zap"
 	"golang.org/x/tools/go/packages"
@@ -76,7 +76,7 @@ func (p *Provider) HealthCheck() error {
 	if _, err := exec.LookPath("go"); err != nil {
 		return fmt.Errorf("go toolchain not found: %w", err)
 	}
-	return healthcheck.Check("go", p.healthCheck)
+	return health.Check("go", p.healthCheck)
 }
 
 // LookupTypeAtLine 返回文件 filePath 中第 line 行第一个短变量声明/变量声明/类型声明的

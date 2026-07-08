@@ -27,8 +27,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // EdgeLabel 区分两个基本块之间控制流边的类型

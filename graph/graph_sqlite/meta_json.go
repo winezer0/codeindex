@@ -6,7 +6,7 @@ import (
 	"encoding/gob"
 	"encoding/json"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // Node / edge Meta is a map[string]any persisted in the `meta` column.

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func BenchmarkGraph_AddNode(b *testing.B) {

@@ -1,4 +1,4 @@
-package lsphealthcheck
+package lspcheck
 
 import (
 	"context"
@@ -18,11 +18,6 @@ const DefaultMaxLSPTimeout = 10 * time.Second
 
 // TransportFactory 用于创建 LSP 传输。
 type TransportFactory func(command string, args, env []string, workspaceRoot string) (lspclient.Transport, error)
-
-// Check 使用 LSP 握手验证语言服务是否可用，默认超时 DefaultMaxLSPTimeout。
-func Check(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger) error {
-	return CheckTimeout(command, args, env, spec, logger, DefaultMaxLSPTimeout)
-}
 
 // CheckTimeout 使用超时控制执行 LSP 健康检查。
 func CheckTimeout(command string, args, env []string, spec *semtypes.LSPHealthCheckSpec, logger *zap.Logger, timeout time.Duration) error {

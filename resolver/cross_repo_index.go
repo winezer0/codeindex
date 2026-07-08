@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // buildDirIndexes walks the graph once and populates two lookup maps

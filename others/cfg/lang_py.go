@@ -1,8 +1,8 @@
 package cfg
 
 import (
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	pylang "github.com/winezer0/codeindex/parser/tsitter/python"
+	sitter "github.com/winezer0/parser/tsitter"
+	pylang "github.com/winezer0/parser/tsitter/python"
 )
 
 // ---------------------------------------------------------------------------

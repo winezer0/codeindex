@@ -5,7 +5,7 @@ import (
 	"go/types"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/tools/go/packages"
 )
 

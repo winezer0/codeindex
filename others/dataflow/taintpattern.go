@@ -3,7 +3,7 @@ package dataflow
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TaintPattern 用于在全图中解析污点源头/汇点匹配规则

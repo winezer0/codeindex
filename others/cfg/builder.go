@@ -3,7 +3,7 @@ package cfg
 import (
 	"strings"
 
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
+	sitter "github.com/winezer0/parser/tsitter"
 )
 
 // maxStmtText 限制存储的语句文本最大长度，避免超长单行代码膨胀接口返回数据

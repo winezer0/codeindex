@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // -----------------------------------------------------------------------------

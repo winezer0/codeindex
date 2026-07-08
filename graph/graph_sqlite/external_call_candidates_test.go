@@ -3,7 +3,7 @@ package graph_sqlite_test
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestExternalCallCandidateEdges asserts the pushdown selects exactly the

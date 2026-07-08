@@ -3,9 +3,9 @@ package kotlin
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/parser/prequery"
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/kotlin"
+	"github.com/winezer0/parser/prequery"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/kotlin"
 )
 
 func TestKotlinSpec_ReturnsValidSpec(t *testing.T) {

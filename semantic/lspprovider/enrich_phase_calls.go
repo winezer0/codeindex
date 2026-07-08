@@ -2,9 +2,10 @@ package lspprovider
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
+	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 )
 
@@ -80,8 +81,6 @@ func (p *Provider) recordHierarchyCall(g graph_store.Store, absRoot string, loc 
 	if otherNode == nil {
 		return
 	}
-	// 接口类型节点不可被调用：接口声明定义的是方法签名，而非可执行实体
-	// caller 实际调用的是具体类型实现的接口方法，该关系由 outgoingCalls 的其他条目覆盖
 	if otherNode.Kind == basetypes.KindInterface {
 		return
 	}
@@ -95,6 +94,12 @@ func (p *Provider) recordHierarchyCall(g graph_store.Store, absRoot string, loc 
 	if from.ID == to.ID {
 		return
 	}
+	// 解析策略层，为认领提供 ExpectedKinds 等 hint
+	lang := n.Language
+	if lang == "" && len(p.languages) > 0 {
+		lang = p.languages[0]
+	}
+	st := strategy.Resolve(p.Name(), lang)
 	edgeLine := hierarchyCallLine(callRanges, from.StartLine)
 	existing := enrich.FindMatchingEdge(g, from.ID, to.ID, basetypes.EdgeCalls)
 	if existing != nil {
@@ -105,9 +110,17 @@ func (p *Provider) recordHierarchyCall(g graph_store.Store, absRoot string, loc 
 		}
 		return
 	}
-	upgraded := claimByLineAndName(g, from.ID, basetypes.EdgeCalls, to.ID, edgeLine)
+	// 使用策略层构建带 hint 的认领参数（先按行号+名称，再按精确名称）
+	spec := st.BuildClaimSpec(strategy.ClaimContext{
+		FromNode: from,
+		ToNode:   to,
+		Kind:     basetypes.EdgeCalls,
+		Line:     edgeLine,
+	})
+	upgraded := enrich.ClaimBestStubCandidate(g, spec)
 	if upgraded == nil {
-		upgraded = claimByExactName(g, from.ID, basetypes.EdgeCalls, to.ID)
+		spec.Line = 0
+		upgraded = enrich.ClaimBestStubCandidate(g, spec)
 	}
 	if upgraded != nil {
 		enrich.ConfirmEdge(upgraded, p.Name())

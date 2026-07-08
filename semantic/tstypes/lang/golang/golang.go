@@ -3,8 +3,8 @@ package golang
 import (
 	"strings"
 
-	sitter "github.com/winezer0/codeindex/parser/tsitter"
-	"github.com/winezer0/codeindex/parser/tsitter/golang"
+	sitter "github.com/winezer0/parser/tsitter"
+	"github.com/winezer0/parser/tsitter/golang"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 )
 

@@ -2,7 +2,7 @@ package query
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // WalkBudgeted 从 start 出发按 direction 做预算受限 BFS，产出 SubGraph。

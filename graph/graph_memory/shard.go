@@ -4,7 +4,7 @@ import (
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/estimate"
-	"github.com/winezer0/codeindex/parser/basetypes"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // numShards 控制代码图谱的写入分片数量，用于分散写入压力
