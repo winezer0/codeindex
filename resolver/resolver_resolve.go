@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver/core"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -44,7 +45,7 @@ func (r *Resolver) resolveIncomingLocked(filePath string, stats *ResolveStats) {
 	var jobs []reindexJob
 	for _, key := range stubKeys {
 		for _, e := range r.graph.GetInEdges(key) {
-			if e == nil || !basetypes.IsUnresolvedTarget(e.To) {
+			if e == nil || !repoutils.IsUnresolvedTarget(e.To) {
 				continue
 			}
 			oldTo, changed := r.resolveEdge(e, stats)
@@ -95,7 +96,7 @@ func (r *Resolver) resolveEdge(e *basetypes.Edge, stats *ResolveStats) (oldTo st
 	// multi-repo edge with target=full-id and no downstream pattern
 	// match — that was the root cause of find_usages returning zero
 	// callers across the whole gortex repo.
-	target := basetypes.UnresolvedName(e.To)
+	target := repoutils.UnresolvedName(e.To)
 	if target == "" {
 		// Not an unresolved stub at all — fall through with the raw
 		// id so the pattern dispatch below sees the original value.

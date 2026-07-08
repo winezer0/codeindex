@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -69,7 +70,7 @@ func ResolveRustScopeCalls(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		if !basetypes.IsUnresolvedTarget(e.To) {
+		if !repoutils.IsUnresolvedTarget(e.To) {
 			continue
 		}
 		if !rustScopeEdgeCandidate(e) {
@@ -364,18 +365,27 @@ func (idx *rustScopeIndex) callerShadows(callerID, name string) bool {
 }
 
 // selectorCallName extracts the method name from a selector-call
-// placeholder target of the form `unresolved::*.<name>` (or the
-// per-repo `<repo>::unresolved::*.<name>` form).
+// placeholder target. Handles both legacy format (name in the Name
+// field of the encoded ToNode) and member-call format (name in the
+// Method field).
 func selectorCallName(to string) string {
-	name := basetypes.UnresolvedName(to)
-	if name == "" {
-		return ""
+	name := repoutils.UnresolvedName(to)
+	if name != "" {
+		name = strings.TrimPrefix(name, "*.")
+		if i := strings.LastIndex(name, "."); i >= 0 {
+			name = name[i+1:]
+		}
+		return name
 	}
-	name = strings.TrimPrefix(name, "*.")
-	if i := strings.LastIndex(name, "."); i >= 0 {
-		name = name[i+1:]
+	// For unresolved member calls, the method name lives in the
+	// ToNode's Method field (e.g. ...::[Method:bar]).
+	if idx := strings.Index(to, "[Method:"); idx >= 0 {
+		rest := to[idx+len("[Method:"):]
+		if end := strings.IndexByte(rest, ']'); end >= 0 {
+			return rest[:end]
+		}
 	}
-	return name
+	return ""
 }
 
 // isRustTypeName reports whether s looks like a Rust type path qualifier

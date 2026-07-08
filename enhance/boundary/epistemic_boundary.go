@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -60,7 +61,7 @@ const maxBoundaries = 50
 // 返回值：(边界原因, 是否为截断边界)
 // ok=false 代表目标是代码图内普通节点，可正常向下遍历
 func ClassifyDroppedTarget(targetID string, kind basetypes.EdgeKind) (BoundaryReason, bool) {
-	if basetypes.IsUnresolvedTarget(targetID) {
+	if repoutils.IsUnresolvedTarget(targetID) {
 		return BoundaryDynamicDispatch, true
 	}
 	if strings.HasPrefix(targetID, "external::") {
@@ -168,8 +169,8 @@ func LowerBoundCaveat(boundaries []EpistemicBoundary) bool {
 // boundaryTargetName 格式化边界目标展示名称
 // 若是未解析目标ID，只提取原始符号名；普通ID直接原样返回
 func boundaryTargetName(id string) string {
-	if basetypes.IsUnresolvedTarget(id) {
-		return basetypes.UnresolvedName(id)
+	if repoutils.IsUnresolvedTarget(id) {
+		return repoutils.UnresolvedName(id)
 	}
 	return id
 }

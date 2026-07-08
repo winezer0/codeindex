@@ -307,7 +307,7 @@ func ResolveTemporalCalls(g graph_store.Store) int {
 		if handlerID != "" {
 			e.Origin = origin
 			e.Confidence = conf
-			e.ConfidenceLabel = ""
+			e.ConfidenceLabel = "EXTRACTED"
 			e.Meta["temporal_resolution"] = origin
 			if envSpeculative || crossLang || exactSig {
 				e.Meta[basetypes.MetaSpeculative] = true

@@ -2,7 +2,7 @@ package resolver
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/codeindex/graph/repoutils"
 )
 
 // ResolveFile 解析源自指定文件的未解析边（unresolved edges）。
@@ -83,7 +83,7 @@ func (r *Resolver) resolveFileEdgesLocked(filePath string, stats *ResolveStats) 
 	for _, n := range nodes {
 		edges := r.graph.GetOutEdges(n.ID)
 		for _, e := range edges {
-			if !basetypes.IsUnresolvedTarget(e.To) {
+			if !repoutils.IsUnresolvedTarget(e.To) {
 				continue
 			}
 			oldTo, changed := r.resolveEdge(e, stats)

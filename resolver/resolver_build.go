@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -129,8 +130,8 @@ func (r *Resolver) buildReachabilityIndex() {
 	for e := range r.graph.EdgesByKind(basetypes.EdgeImports) {
 		var importedDir string
 		switch {
-		case basetypes.IsUnresolvedTarget(e.To) && strings.HasPrefix(basetypes.UnresolvedName(e.To), "import::"):
-			path := strings.TrimPrefix(basetypes.UnresolvedName(e.To), "import::")
+		case repoutils.IsUnresolvedTarget(e.To) && strings.HasPrefix(repoutils.UnresolvedName(e.To), "import::"):
+			path := strings.TrimPrefix(repoutils.UnresolvedName(e.To), "import::")
 			if files := r.dirIndex[path]; len(files) > 0 {
 				importedDir = filepath.Dir(files[0].FilePath)
 			} else if last := lastPathComponent(path); last != "" {
@@ -175,8 +176,8 @@ func (r *Resolver) buildProvidesForIndex() {
 		}
 		to := ed.To
 		var name string
-		if basetypes.IsUnresolvedTarget(to) {
-			name = basetypes.UnresolvedName(to)
+		if repoutils.IsUnresolvedTarget(to) {
+			name = repoutils.UnresolvedName(to)
 		} else if cut := strings.LastIndex(to, "::"); cut >= 0 {
 			name = to[cut+2:]
 		} else {

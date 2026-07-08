@@ -3,6 +3,7 @@ package resolver
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -35,7 +36,7 @@ func (r *Resolver) warmLookupCache(pending []*basetypes.Edge) {
 		// which matches no node — is what lets the worker's
 		// cachedFindNodesByName(InRepo) HIT instead of firing one
 		// FindNodesByName(InRepo) query per edge (the warmup storm).
-		if name := identifierFromTarget(basetypes.UnresolvedName(e.To)); name != "" {
+		if name := identifierFromTarget(repoutils.UnresolvedName(e.To)); name != "" {
 			nameSet[name] = struct{}{}
 		}
 		// Receiver types drive the method/field disambiguation passes
@@ -50,7 +51,7 @@ func (r *Resolver) warmLookupCache(pending []*basetypes.Edge) {
 		// lookup is GetNodeByQualName(importPath), an unindexed scan per
 		// import edge on a disk backend. Seed the import path so it hits the
 		// qual-name cache (or its authoritative negative) instead.
-		if t := basetypes.UnresolvedName(e.To); strings.HasPrefix(t, "import::") {
+		if t := repoutils.UnresolvedName(e.To); strings.HasPrefix(t, "import::") {
 			if qn := strings.TrimPrefix(t, "import::"); qn != "" {
 				qualNameSet[qn] = struct{}{}
 			}

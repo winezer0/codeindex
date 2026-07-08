@@ -1271,14 +1271,14 @@ func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 }
 
 // EdgesWithUnresolvedTarget 产出所有目标节点为未解析占位桩的关联边，兼容两种未解析ID格式：
-// 1. 纯占位格式 `unresolved::X`：利用to_id B树索引做半开区间范围扫描，直接定位连续的占位边分片，查询效率极高
-// 2. 多仓库复合格式 `<repo>::unresolved::X`：使用LIKE模糊匹配；由于整体未解析边数量很少，扫描开销可忽略
-// 该查询逻辑与 graph.IsUnresolvedTarget 工具函数两种判断格式完全对齐
-func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
-	return func(yield func(*basetypes.Edge) bool) {
-		out := s.queryEdgesSQL(`
-SELECT from_id, to_id, kind, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
-FROM edges WHERE (to_id >= 'unresolved::' AND to_id < 'unresolved:;') OR to_id LIKE '%::unresolved::%'`)
+	// 1. 纯占位格式 `UNRS::X`：利用to_id B树索引做半开区间范围扫描，直接定位连续的占位边分片，查询效率极高
+	// 2. 多仓库复合格式 `<repo>::UNRS::X`：使用LIKE模糊匹配；由于整体未解析边数量很少，扫描开销可忽略
+	// 该查询逻辑与 graph.IsUnresolvedTarget 工具函数两种判断格式完全对齐
+	func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
+		return func(yield func(*basetypes.Edge) bool) {
+			out := s.queryEdgesSQL(`
+	SELECT from_id, to_id, kind, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
+	FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
 		for _, e := range out {
 			if !yield(e) {
 				return

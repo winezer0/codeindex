@@ -96,9 +96,9 @@ function caller(): void {
 }
 `,
 			},
-			callerID: "svc/api.ts::caller",
+			callerID: "NODE::[function]::[caller]::[svc/api.ts]::[5]::[0]",
 			callLine: 6,
-			wantTo:   "svc/api.ts::api.process@3",
+			wantTo:   "NODE::[method]::[process]::[svc/api.ts]::[3]::[0]",
 		},
 		{
 			// Pattern 1, false positive: an unrelated free `process` in
@@ -114,10 +114,10 @@ function caller(): void {
 `,
 				"other/free.ts": `export function process(): number { return 99; }`,
 			},
-			callerID: "svc/api.ts::caller",
+			callerID: "NODE::[function]::[caller]::[svc/api.ts]::[4]::[0]",
 			callLine: 5,
-			wantTo:   "svc/api.ts::api.process@2",
-			forbidTo: "other/free.ts::process",
+			wantTo:   "NODE::[method]::[process]::[svc/api.ts]::[2]::[0]",
+			forbidTo: "NODE::[function]::[process]::[other/free.ts]::[1]::[0]",
 		},
 		{
 			// Pattern 2, true positive: a factory result whose handler
@@ -134,9 +134,9 @@ function caller(): void {
 }
 `,
 			},
-			callerID: "app/run.ts::run",
+			callerID: "NODE::[function]::[run]::[app/run.ts]::[1]::[0]",
 			callLine: 3,
-			wantTo:   "app/handlers.ts::AlphaHandler.handle",
+			wantTo:   "NODE::[method]::[handle]::[app/handlers.ts]::[2]::[0]",
 		},
 		{
 			// Pattern 2, false positive: a factory result whose only
@@ -154,9 +154,9 @@ function caller(): void {
 }
 `,
 			},
-			callerID:       "app/run.ts::run",
+			callerID:       "NODE::[function]::[run]::[app/run.ts]::[1]::[0]",
 			callLine:       3,
-			forbidTo:       "vendor/other.ts::OtherHandler.handle",
+			forbidTo:       "NODE::[method]::[handle]::[vendor/other.ts]::[2]::[0]",
 			wantUnresolved: true,
 		},
 		{
@@ -172,9 +172,9 @@ function caller(): void {
 `,
 				"lib/lookup.ts": `export function lookup(s: string): string { return s; }`,
 			},
-			callerID:       "app/main.ts::run",
+			callerID:       "NODE::[function]::[run]::[app/main.ts]::[1]::[0]",
 			callLine:       3,
-			forbidTo:       "lib/lookup.ts::lookup",
+			forbidTo:       "NODE::[function]::[lookup]::[lib/lookup.ts]::[1]::[0]",
 			wantUnresolved: true,
 		},
 		{
@@ -189,9 +189,9 @@ function run(): void {
 `,
 				"app/helpers/index.ts": `export function lookup(s: string): string { return s; }`,
 			},
-			callerID: "app/main.ts::run",
+			callerID: "NODE::[function]::[run]::[app/main.ts]::[2]::[0]",
 			callLine: 3,
-			wantTo:   "app/helpers/index.ts::lookup",
+			wantTo:   "NODE::[function]::[lookup]::[app/helpers/index.ts]::[1]::[0]",
 		},
 		{
 			// Pattern 1 in JavaScript: the shorthand method must resolve
@@ -207,10 +207,10 @@ function caller() {
 `,
 				"other/free.js": `export function process() { return 99; }`,
 			},
-			callerID: "svc/api.js::caller",
+			callerID: "NODE::[function]::[caller]::[svc/api.js]::[4]::[0]",
 			callLine: 5,
-			wantTo:   "svc/api.js::api.process@2",
-			forbidTo: "other/free.js::process",
+			wantTo:   "NODE::[method]::[process]::[svc/api.js]::[2]::[0]",
+			forbidTo: "NODE::[function]::[process]::[other/free.js]::[1]::[0]",
 		},
 	}
 

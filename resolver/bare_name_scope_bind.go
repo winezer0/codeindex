@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -107,10 +108,10 @@ func (r *Resolver) bindBareNameScopeRefs() {
 // value when a rewrite happened (caller batches it for ReindexEdges)
 // or "" when the edge was left alone.
 func (r *Resolver) tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNode) string {
-	if e == nil || !basetypes.IsUnresolvedTarget(e.To) {
+	if e == nil || !repoutils.IsUnresolvedTarget(e.To) {
 		return ""
 	}
-	name := basetypes.UnresolvedName(e.To)
+	name := repoutils.UnresolvedName(e.To)
 	if name == "" || strings.ContainsAny(name, ".*:#") {
 		// Not a bare identifier — leave to other passes (qualified
 		// names, *.method, etc.).
@@ -188,9 +189,16 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 // returned unchanged — the caller is already a function/method node
 // directly (the per-edge From is the function itself for things like
 // the `external::foo` import edge inside `func Foo()`).
+// Also handles the Rust extractor's param format which stores the
+// owner ID in the ToNode's OwnerID field.
 func enclosingFunctionForBinding(id string) string {
 	if i := strings.Index(id, "#"); i > 0 {
 		return id[:i]
+	}
+	// Rust params use MakeToNodePARAM which encodes the owner in OwnerID.
+	// When no # suffix exists, extract the owner from the ToNode encoding.
+	if tn := basetypes.ParseToNode(id); tn.OwnerID != "" {
+		return tn.OwnerID
 	}
 	return id
 }

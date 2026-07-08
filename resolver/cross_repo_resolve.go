@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,7 +24,7 @@ func (cr *CrossRepoResolver) resolveEdge(e *basetypes.Edge, stats *CrossRepoStat
 	// so the lookup key matched no node and missed the per-pass name cache,
 	// turning every prefixed stub into a futile per-edge FindNodesByName
 	// scan. Mirrors the master Resolver.resolveEdge.
-	target := basetypes.UnresolvedName(e.To)
+	target := repoutils.UnresolvedName(e.To)
 	if target == "" {
 		target = strings.TrimPrefix(e.To, unresolvedPrefix)
 	}

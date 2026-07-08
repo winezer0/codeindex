@@ -172,6 +172,9 @@ func (w *metaWire) toMap() map[string]any {
 	putNestedMap(m, "churn", w.Churn)
 	putNestedMap(m, "coverage", w.Coverage)
 	putNestedMap(m, "last_authored", w.LastAuthored)
+	if w.Shape != nil {
+		m["shape"] = w.Shape
+	}
 	putNestedMap(m, "contract_meta", w.ContractMeta)
 	for k, v := range w.Extra {
 		m[k] = v

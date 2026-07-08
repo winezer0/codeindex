@@ -4,11 +4,13 @@ import (
 	"iter"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // EdgesWithUnresolvedTarget 迭代所有目标节点未解析的边
-// 筛选目标地址带有 unresolved:: 前缀的边，是解析器用于筛选待处理边的核心方法
+// 筛选目标地址带有 UNRS:: 前缀的边，是解析器用于筛选待处理边的核心方法
+// 兼容两种编码格式：裸格式 UNRS::<name> 和多仓库复合格式 <repo>::UNRS::<name>
 // 内存实现：遍历全量边并做前缀匹配；磁盘后端会依托目标索引做区间扫描优化性能
 func (g *Graph) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
@@ -16,12 +18,7 @@ func (g *Graph) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 			if e == nil {
 				continue
 			}
-			// IsUnresolvedTarget matches both the bare `unresolved::<name>`
-			// form and the multi-repo `<repoPrefix>::unresolved::<name>`
-			// form that the disk backend's bulk-load rewrite produces. A bare
-			// HasPrefix check silently skipped every prefixed stub, so the
-			// Go resolver never got a second pass at multi-repo edges.
-			if !basetypes.IsUnresolvedTarget(e.To) {
+			if !repoutils.IsUnresolvedTarget(e.To) {
 				continue
 			}
 			if !yield(e) {

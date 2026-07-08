@@ -107,7 +107,7 @@ func ResolveGRPCStubCalls(g graph_store.Store) int {
 		if handlerID != "" {
 			e.Origin = origin
 			e.Confidence = conf
-			e.ConfidenceLabel = ""
+			e.ConfidenceLabel = "EXTRACTED"
 			e.Meta["grpc_resolution"] = origin
 			StampSynthesized(e, SynthGRPCStub)
 			resolved++

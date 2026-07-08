@@ -168,7 +168,7 @@ func synthesizeExternalCalls(g graph_store.Store, collect func() []*basetypes.Ed
 		// tier.
 		e.Origin = basetypes.OriginTextMatched
 		e.Confidence = 0.5
-		e.ConfidenceLabel = ""
+		e.ConfidenceLabel = "EXTRACTED"
 		if e.Meta == nil {
 			e.Meta = map[string]any{}
 		}

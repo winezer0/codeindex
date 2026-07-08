@@ -48,7 +48,7 @@ func TestSchemaParityAudit(t *testing.T) {
 		t.Fatalf("locate repo root: %v", err)
 	}
 
-	declared, err := extractKindDeclarations(filepath.Join(repoRoot, "internal", "parser", "basetypes"))
+	declared, err := extractKindDeclarations(filepath.Join(repoRoot, "..", "parser", "basetypes"))
 	if err != nil {
 		t.Fatalf("scan declarations: %v", err)
 	}
@@ -88,17 +88,7 @@ func TestSchemaParityAudit(t *testing.T) {
 // 每条记录都必须附带注释说明原因；不允许因疏漏而遗留在此。
 // 对应处理方案：要么补全生成逻辑，要么直接删除该常量定义。
 var reservedKinds = map[string]bool{
-	// 目前为空：当前所有已定义类型均已配套业务生成逻辑。
-	// 后续如需延后实现，需在此添加条目并写明原因。
-
-	// TODO 在代码中调用这些kind
-	// EdgeSimilarTo: 代码克隆检测关系边（MinHash + LSH 流程）。
-	// 节点元数据 clone_sig 已写入，但全局候选对生成与边合成作为独立
-	// pipeline 在后续 sprint 接入，当前仅声明常量与查询路径。
-	"EdgeSimilarTo": true,
-	// EdgeSemanticallyRelated: 克隆检测后的图谱扩散平滑关系边。
-	// 依赖 EdgeSimilarTo 的合成结果，emit 与其同一 pipeline，同步延迟。
-	"EdgeSemanticallyRelated": true,
+	// 以下6个EdgeKind在本项目之前的版本中已定义为孤立常量，保留在whitelist中以备后续业务对接
 	// EdgeCoChange: 基于 Git 提交历史的文件协同变更关系边。
 	// 需要 git log --name-only 的离线统计流程，非索引器主路径产物，
 	// emit site 将作为独立 enricher 在下一轮接入。
@@ -111,10 +101,108 @@ var reservedKinds = map[string]bool{
 	// 类型节点的 EdgeCalls 自动派生。当前进程节点 emit 尚未就绪，
 	// 派生边相应推迟。
 	"EdgeExecutesProcess": true,
+	// EdgeSemanticallyRelated: 克隆检测后的图谱扩散平滑关系边。
+	// 依赖 EdgeSimilarTo 的合成结果，emit 与其同一 pipeline，同步延迟。
+	"EdgeSemanticallyRelated": true,
+	// EdgeSimilarTo: 代码克隆检测关系边（MinHash + LSH 流程）。
+	// 节点元数据 clone_sig 已写入，但全局候选对生成与边合成作为独立
+	// pipeline 在后续 sprint 接入，当前仅声明常量与查询路径。
+	"EdgeSimilarTo": true,
 	// KindBuiltin: 语言内置对象节点。当前以存根 ID 前缀 "builtin::"
 	// 方式间接表达，尚未作为正式 NodeKind 由解析器直接 emit；
 	// 待多语言统一存根/内置符号模型后切换为真实节点类型。
 	"KindBuiltin": true,
+
+	// ===== 以下为新增孤立常量（2026-07 审计新增） =====
+
+	// EdgeQueries: HTTP/GraphQL/REST接口查询参数适配关联边。
+	// 当前查询参数通过节点元数据 query_params 存储，尚未独立为边类型；
+	// 待查询参数溯源增强时接入独立 emit。
+	"EdgeQueries": true,
+	// EdgeReExports: 模块重导出（re-export）关联边。
+	// TypeScript/JavaScript 的 export * from 场景尚未有独立边类型 emit，
+	// 当前通过转译为 EdgeImports + EdgeDefines 组合表达。
+	"EdgeReExports": true,
+	// EdgeReadsCol: 函数/方法读取数据库列的关联边。
+	// 列级字段溯源功能，与 EdgeWritesCol 配套；列节点 emit 未就绪，同步延迟。
+	"EdgeReadsCol": true,
+	// EdgeReadsConfig: 函数/方法读取配置项的关联边。
+	// 配置溯源功能，与 EdgeWritesConfig 配套；依赖配置提取器 emit，尚未开发。
+	"EdgeReadsConfig": true,
+	// EdgeTogglesFlag: 函数/方法切换特性开关的关联边。
+	// 功能标记（Feature Flag）跟踪，需特性开关解析器 emit 接入后启用。
+	"EdgeTogglesFlag": true,
+	// EdgeWritesCol: 函数/方法写入数据库列的关联边。
+	// 列级字段溯源功能，与 EdgeReadsCol 配套；列节点 emit 未就绪，同步延迟。
+	"EdgeWritesCol": true,
+	// EdgeWritesConfig: 函数/方法写入配置项的关联边。
+	// 配置溯源功能，与 EdgeReadsConfig 配套；依赖配置提取器 emit，尚未开发。
+	"EdgeWritesConfig": true,
+
+	// KindAgent: CI/CD Agent/Worker 节点类型。
+	// 后续用于 GitHub Actions/Jenkins/Argo Workflow 等 CI Agent 的代码建模，
+	// 当前 Agent 相关功能通过工作流节点间接表达，尚未独立 emit。
+	"KindAgent": true,
+	// KindArtifact: 构建产物/制品的节点类型。
+	// 用于跟踪 Docker 镜像、jar/war 包、npm 包等构建产物与源码的关联关系；
+	// 依赖 CI/CD 管道数据接入，目前无 emit site。
+	"KindArtifact": true,
+	// KindColumn: 数据库列/字段的节点类型。
+	// 用于列级字段溯源分析，与 EdgeReadsCol/EdgeWritesCol 配套；
+	// 需要数据库 Schema 解析器 emit，当前仅保留节点类型定义。
+	"KindColumn": true,
+	// KindConfigKey: 配置项的节点类型。
+	// 与 EdgeReadsConfig/EdgeWritesConfig 配套，实现配置溯源分析；
+	// 需要配置文件的统一解析器 emit，当前仅保留定义。
+	"KindConfigKey": true,
+	// KindDoc: 文档类节点类型。
+	// 用于 Markdown/AsciiDoc/JSDoc/TSDoc 等文档内容的符号建模；
+	// 后续文档提取器可生成独立文档节点并与代码节点建立引用边。
+	"KindDoc": true,
+	// KindFixture: 测试夹具/固定数据的节点类型。
+	// 用于标识测试用例的 fixture 函数或数据文件，辅助测试影响分析；
+	// 当前 fixture 无独立节点类型，待测试增强功能开发时接入。
+	"KindFixture": true,
+	// KindFlag: 特性开关/功能标记的节点类型。
+	// 与 EdgeTogglesFlag 配套使用，追踪开关定义与读取位置；
+	// 需要 Flag 配置解析器 emit，尚未开发。
+	"KindFlag": true,
+	// KindGRPC: gRPC Service 定义节点类型。
+	// 用于 gRPC protobuf service → 实现方法 → 调用链路的端到端建模；
+	// 当前 gRPC 调用解析实际以普通函数节点加 EdgeCalls 表达，未独立 emit。
+	"KindGRPC": true,
+	// KindImage: Docker/OCI 容器镜像节点类型。
+	// 用于镜像构建链路追踪，与 KindArtifact 配合覆盖容器化部署场景；
+	// 需要容器化部署配置（Dockerfile、K8s manifest）提取器 emit。
+	"KindImage": true,
+	// KindKustomization: K8s Kustomize 定制化配置节点类型。
+	// 用于 Kubernetes overlay/base 配置结构建模与变更影响分析；
+	// 依赖 Kustomize/Helm 配置提取器开发，当前无 emit。
+	"KindKustomization": true,
+	// KindLicense: 软件许可证节点类型。
+	// 跟踪开源许可证合规性，关联代码节点与 LICENSE 文件；
+	// 当前通过文件元数据间接表达，未独立 emit。
+	"KindLicense": true,
+	// KindMacro: 宏定义节点类型。
+	// C/C++ #define、Rust macro_rules!、Elixir defmacro 等宏定义建模；
+	// 各语言宏提取器实现进度不一，当前无统一 emit。
+	"KindMacro": true,
+	// KindMigration: 数据库迁移/变更脚本节点类型。
+	// 用于跟踪数据库 Schema 变更历史，与 KindColumn 关联实现字段级溯源；
+	// 依赖 SQL/迁移文件解析器 emit，尚未开发。
+	"KindMigration": true,
+	// KindRelease: 软件版本/发布节点类型。
+	// 用于版本发布与代码的关联分析，辅助版本回溯与发布影响评估；
+	// 无 emit site，计划作为独立 enricher 接入。
+	"KindRelease": true,
+	// KindResource: 基础设施资源/声明式配置节点类型。
+	// 覆盖 K8s CRD、Terraform 资源、AWS CloudFormation 等 IaC 资源建模；
+	// 需要多语言 IaC 解析器 emit，当前仅保留定义。
+	"KindResource": true,
+	// KindTeam: 团队/组织节点类型。
+	// 用于团队与代码仓库/服务所有权的关联映射，辅助组织架构分析；
+	// 依赖外部团队数据源（如 YAML 配置文件、LDAP）emit，尚未开发。
+	"KindTeam": true,
 }
 
 // kindDecl is a single NodeKind / EdgeKind constant declaration we

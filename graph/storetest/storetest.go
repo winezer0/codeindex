@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -929,20 +930,20 @@ func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 
 	e1 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e1.Line = 1
-	e2 := mkEdge("a", "unresolved::Foo", basetypes.EdgeCalls)
+	e2 := mkEdge("a", "UNRS::Foo", basetypes.EdgeCalls)
 	e2.Line = 2
-	e3 := mkEdge("a", "unresolved::Bar", basetypes.EdgeCalls)
+	e3 := mkEdge("a", "UNRS::Bar", basetypes.EdgeCalls)
 	e3.Line = 3
 	e4 := mkEdge("a", "resolved", basetypes.EdgeCalls)
 	e4.Line = 4
 	// Multi-repo COPY rewrite form: copyBulkLocked rewrites a bare
-	// `unresolved::<name>` stub to `<repoPrefix>::unresolved::<name>`
+	// `UNRS::<name>` stub to `<repoPrefix>::UNRS::<name>`
 	// so per-repo stubs can't collide on the COPY primary key. The
 	// pending-edge scan MUST yield this form too, or the Go resolver
 	// never gets a second pass at multi-repo stubs (the whole-repo
 	// "every function looks dead" bug). graph_store.IsUnresolvedTarget is
 	// the canonical matcher for both encodings.
-	e5 := mkEdge("a", "gortex::unresolved::Baz", basetypes.EdgeCalls)
+	e5 := mkEdge("a", "gortex::UNRS::Baz", basetypes.EdgeCalls)
 	e5.Line = 5
 	s.AddEdge(e1)
 	s.AddEdge(e2)
@@ -955,19 +956,19 @@ func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 		unres = append(unres, e)
 	}
 	if len(unres) != 3 {
-		t.Fatalf("EdgesWithUnresolvedTarget yielded %d, want 3 (unresolved::Foo, unresolved::Bar, gortex::unresolved::Baz)", len(unres))
+		t.Fatalf("EdgesWithUnresolvedTarget yielded %d, want 3 (UNRS::Foo, UNRS::Bar, gortex::UNRS::Baz)", len(unres))
 	}
 	gotPrefixed := false
 	for _, e := range unres {
-		if !basetypes.IsUnresolvedTarget(e.To) {
+		if !repoutils.IsUnresolvedTarget(e.To) {
 			t.Fatalf("yielded edge has non-unresolved To: %s", e.To)
 		}
-		if e.To == "gortex::unresolved::Baz" {
+		if e.To == "gortex::UNRS::Baz" {
 			gotPrefixed = true
 		}
 	}
 	if !gotPrefixed {
-		t.Fatalf("EdgesWithUnresolvedTarget did not yield the multi-repo prefixed stub gortex::unresolved::Baz")
+		t.Fatalf("EdgesWithUnresolvedTarget did not yield the multi-repo prefixed stub gortex::UNRS::Baz")
 	}
 }
 

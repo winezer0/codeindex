@@ -3,6 +3,7 @@ package resolver
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -26,7 +27,7 @@ func (cr *CrossRepoResolver) warmLookupCache(pending []*basetypes.Edge) {
 		if e.From != "" {
 			idSet[e.From] = struct{}{}
 		}
-		bare := basetypes.UnresolvedName(e.To)
+		bare := repoutils.UnresolvedName(e.To)
 		if name := identifierFromTarget(bare); name != "" {
 			nameSet[name] = struct{}{}
 		}

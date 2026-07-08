@@ -116,7 +116,7 @@ export function fetchUser(): void {
   axios.get("/user");
 }`,
 			},
-			callerID:        "web/api.ts::fetchUser",
+			callerID:        "NODE::[function]::[fetchUser]::[web/api.ts]::[2]::[0]",
 			wantSyntheticID: externalCallNodeID("stdlib", "axios"),
 			wantEcosystem:   "stdlib",
 			wantImportPath:  "axios",
@@ -132,7 +132,7 @@ export function charge(): void {
   billing.createInvoice();
 }`,
 			},
-			callerID:        "web/orders.ts::charge",
+			callerID:        "NODE::[function]::[charge]::[web/orders.ts]::[2]::[0]",
 			wantSyntheticID: externalCallNodeID("stdlib", "@acme/billing-service-client"),
 			wantEcosystem:   "stdlib",
 			wantImportPath:  "@acme/billing-service-client",
@@ -151,7 +151,7 @@ func Pay() {
 	stripe.New("key")
 }`,
 			},
-			callerID:        "svc/main.go::Pay",
+			callerID:        "NODE::[function]::[Pay]::[svc/main.go]::[5]::[0]",
 			wantSyntheticID: externalCallNodeID("dep", "github.com/acme/stripe"),
 			wantEcosystem:   "dep",
 			wantImportPath:  "github.com/acme/stripe",
@@ -167,7 +167,7 @@ def fetch():
     requests.get("/health")
 `,
 			},
-			callerID:        "app/client.py::fetch",
+			callerID:        "NODE::[function]::[fetch]::[app/client.py]::[3]::[0]",
 			wantSyntheticID: externalCallNodeID("stdlib", "requests"),
 			wantEcosystem:   "stdlib",
 			wantImportPath:  "requests",
@@ -186,7 +186,7 @@ func Log() {
 	fmt.Println("hello")
 }`,
 			},
-			callerID:  "svc/log.go::Log",
+			callerID:  "NODE::[function]::[Log]::[svc/log.go]::[5]::[0]",
 			noiseOnly: true,
 		},
 		{
@@ -200,7 +200,7 @@ def home():
     os.getenv("HOME")
 `,
 			},
-			callerID:  "app/env.py::home",
+			callerID:  "NODE::[function]::[home]::[app/env.py]::[3]::[0]",
 			noiseOnly: true,
 		},
 		{
@@ -213,7 +213,7 @@ export function read(): void {
   fs.readFileSync("/etc/hosts");
 }`,
 			},
-			callerID:  "web/disk.ts::read",
+			callerID:  "NODE::[function]::[read]::[web/disk.ts]::[2]::[0]",
 			noiseOnly: true,
 		},
 	}

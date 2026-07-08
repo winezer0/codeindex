@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -39,7 +40,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store, enabled bool) int {
 		if e == nil || e.IsSpeculative() {
 			continue
 		}
-		if !basetypes.IsUnresolvedTarget(e.To) {
+		if !repoutils.IsUnresolvedTarget(e.To) {
 			existing[e.From+"\x00"+e.To] = true
 		}
 	}
@@ -127,7 +128,7 @@ func speculativeCandidates(g graph_store.Store, key, callerLang string) []*baset
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
-		if basetypes.IsStub(n.ID) || basetypes.IsUnresolvedTarget(n.ID) {
+		if basetypes.IsStub(n.ID) || repoutils.IsUnresolvedTarget(n.ID) {
 			continue
 		}
 		if callerLang != "" && n.Language != "" && n.Language != callerLang {

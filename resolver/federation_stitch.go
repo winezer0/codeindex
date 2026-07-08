@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
@@ -127,7 +128,7 @@ func (cr *CrossRepoResolver) importHintFor(e *basetypes.Edge) string {
 // importHintName normalises an import edge's target into a module/path
 // hint, stripping the unresolved + import:: markers.
 func importHintName(to string) string {
-	n := basetypes.UnresolvedName(to)
+	n := repoutils.UnresolvedName(to)
 	if n == "" {
 		n = to
 	}

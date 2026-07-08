@@ -1,7 +1,7 @@
 package graph_sqlite
 
 import (
-	"path/filepath"
+	"path"
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -96,7 +96,7 @@ func bundlePackageKey(filePath string) string {
 	if filePath == "" {
 		return ""
 	}
-	dir := filepath.Dir(filepath.ToSlash(filePath))
+	dir := path.Dir(filePath)
 	if dir == "." {
 		return ""
 	}
