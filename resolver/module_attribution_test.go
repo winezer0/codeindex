@@ -20,7 +20,7 @@ func seedFile(g graph_store.Store, fileID, language string) {
 }
 
 // seedExternalImport drops in an EdgeImports edge that's already
-// landed at an `external::*` target — the post-pass inputs we want
+// landed at an `ext::*` target — the post-pass inputs we want
 // to exercise.
 func seedExternalImport(g graph_store.Store, fileID, importPath string) *basetypes.Edge {
 	e := &basetypes.Edge{
@@ -64,8 +64,8 @@ func TestAttributeNonGo_PythonStdlibCollapsesToTopLevel(t *testing.T) {
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "module::python:stdlib::os", e.To)
-	mod := g.GetNode("module::python:stdlib::os")
+	assert.Equal(t, "module::python:std::os", e.To)
+	mod := g.GetNode("module::python:std::os")
 	require.NotNil(t, mod)
 	assert.Equal(t, "python:stdlib", mod.Meta["ecosystem"])
 	assert.Equal(t, "stdlib", mod.Meta["role"])
@@ -77,7 +77,7 @@ func TestAttributeNonGo_PythonStdlibCollapsesToTopLevel(t *testing.T) {
 func TestAttributeNonGo_PythonRelativeImportsSkipped(t *testing.T) {
 	g := graph_memory.New()
 	seedFile(g, "app/main.py", "python")
-	// `from . import foo` lands as `external::.` — we can't
+	// `from . import foo` lands as `ext::.` — we can't
 	// attribute relative imports without package-layout context,
 	// so the pass leaves them alone.
 	e := seedExternalImport(g, "app/main.py", ".foo.bar")
@@ -112,8 +112,8 @@ func TestAttributeNonGo_DartCoreLibraryStdlib(t *testing.T) {
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "module::dart:stdlib::async", e.To)
-	mod := g.GetNode("module::dart:stdlib::async")
+	assert.Equal(t, "module::dart:std::async", e.To)
+	mod := g.GetNode("module::dart:std::async")
 	require.NotNil(t, mod)
 	assert.Equal(t, "stdlib", mod.Meta["role"])
 }

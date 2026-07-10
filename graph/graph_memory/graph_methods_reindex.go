@@ -1,4 +1,4 @@
-package graph_memory
+﻿package graph_memory
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -19,7 +19,7 @@ func (g *Graph) ReindexEdges(batch []graph_store.EdgeReindex) {
 }
 
 // ReindexEdge 边重索引：当边的目标节点 To 被修改后，更新入边索引
-// 典型场景：解析器将未解析标识 unresolved::X 修正为真实目标节点
+// 典型场景：解析器将未解析标识 UNRS::X 修正为真实目标节点
 // oldTo 为边修改前的原始目标节点ID
 //
 // 该操作会同步更新三处附属索引：
@@ -39,7 +39,7 @@ func (g *Graph) ReindexEdge(e *basetypes.Edge, oldTo string) {
 	// Old identity uses oldTo; the current edge struct already has the
 	// new To set, so we reconstruct the key before mutation.
 	oldKey := basetypes.HashEdgeKey(basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line})
-	newKey := basetypes.HashEdgeKey(basetypes.KeyOf(e))
+	newKey := basetypes.HashEdgeKey(basetypes.EdgeKeyOf(e))
 
 	sFrom := g.shardFor(e.From)
 	// outEdges slot position doesn't move — only the key under which

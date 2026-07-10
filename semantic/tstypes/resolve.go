@@ -46,7 +46,7 @@ func (a *applier) resolveNodeOfKinds(idx *fileIndex, name string, sameFile map[s
 	if hint, ok := idx.imports[name]; ok && hint != "" {
 		var matched []*basetypes.Node
 		for _, c := range candidates {
-			if importMatches(c.FilePath, c.RepoPrefix, hint, idx.facts.file) {
+			if importMatches(c.FilePath, c.PkgName, hint, idx.facts.file) {
 				matched = append(matched, c)
 			}
 		}
@@ -64,8 +64,8 @@ func (a *applier) resolveNodeOfKinds(idx *fileIndex, name string, sameFile map[s
 // typeCandidates 查找当前仓库内，名称匹配、节点类型匹配、语言匹配的全部候选节点
 func (a *applier) typeCandidates(idx *fileIndex, name string, kinds map[basetypes.NodeKind]bool) []*basetypes.Node {
 	var raw []*basetypes.Node
-	if idx.facts.repoPrefix != "" {
-		raw = a.g.FindNodesByNameInRepo(name, idx.facts.repoPrefix)
+	if idx.facts.pkgName != "" {
+		raw = a.g.FindNodesByNameInRepo(name, idx.facts.pkgName)
 	} else {
 		raw = a.g.FindNodesByName(name)
 	}
@@ -174,8 +174,8 @@ func (a *applier) callableReturnType(idx *fileIndex, callee string) string {
 	}
 	if match == nil {
 		var raw []*basetypes.Node
-		if idx.facts.repoPrefix != "" {
-			raw = a.g.FindNodesByNameInRepo(callee, idx.facts.repoPrefix)
+		if idx.facts.pkgName != "" {
+			raw = a.g.FindNodesByNameInRepo(callee, idx.facts.pkgName)
 		} else {
 			raw = a.g.FindNodesByName(callee)
 		}

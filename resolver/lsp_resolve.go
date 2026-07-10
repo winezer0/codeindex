@@ -96,7 +96,7 @@ func (r *Resolver) tryResolveViaLSP(e *basetypes.Edge, target string, stats *Res
 	// Multi-repo tracking: if the resolved node lives in a
 	// different repo than the caller, mark CrossRepo so the
 	// downstream cross-repo materialisation pass picks it up.
-	if callerRepo := r.callerRepoPrefix(e); callerRepo != "" && node.RepoPrefix != "" && node.RepoPrefix != callerRepo {
+	if callerRepo := r.callerPkgName(e); callerRepo != "" && node.PkgName != "" && node.PkgName != callerRepo {
 		e.CrossRepo = true
 	}
 

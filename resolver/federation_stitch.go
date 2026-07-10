@@ -23,7 +23,7 @@ type RemoteDecl struct {
 	Slug        string // owning remote roster slug
 	RemoteID    string // <prefix>/<file>::<sym> on the remote
 	Kind        basetypes.NodeKind
-	RepoPrefix  string
+	PkgName     string
 	WorkspaceID string
 	File        string
 	Line        int
@@ -72,7 +72,7 @@ func (cr *CrossRepoResolver) tryRemoteStitch(e *basetypes.Edge, name string, sta
 			Name:        name,
 			FilePath:    decl.File,
 			StartLine:   decl.Line,
-			RepoPrefix:  decl.RepoPrefix,
+			PkgName:     decl.PkgName,
 			WorkspaceID: decl.WorkspaceID,
 		})
 	}

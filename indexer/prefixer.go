@@ -1,4 +1,4 @@
-package indexer
+﻿package indexer
 
 import (
 	"strings"
@@ -6,16 +6,16 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// applyRepoPrefix 为 ExtractionResult 中所有节点 ID、边端点和文件路径添加仓库前缀。
-// 在单仓库模式（repoPrefix 为空）下是一个无操作函数。
+// applyPkgName 为 ExtractionResult 中所有节点 ID、边端点和文件路径添加仓库前缀。
+// 在单仓库模式（pkgName 为空）下是一个无操作函数。
 //
 // 多仓库模式下，所有节点 ID 都以 "<prefix>/" 开头，这样不同仓库的同名符号
 // 不会在共享图存储中发生 ID 冲突。
-func (idx *Indexer) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes.Edge) {
-	if idx.repoPrefix == "" {
+func (idx *Indexer) applyPkgName(nodes []*basetypes.Node, edges []*basetypes.Edge) {
+	if idx.pkgName == "" {
 		return
 	}
-	prefix := idx.repoPrefix + "/"
+	prefix := idx.pkgName + "/"
 
 	// 重写节点 ID 和文件路径
 	for _, n := range nodes {
@@ -39,7 +39,7 @@ func (idx *Indexer) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes.
 		if !strings.HasPrefix(e.From, prefix) {
 			e.From = prefix + e.From
 		}
-		if !strings.HasPrefix(e.To, prefix) && !strings.HasPrefix(e.To, "unresolved::") && !strings.HasPrefix(e.To, "external::") {
+		if !strings.HasPrefix(e.To, prefix) && !strings.HasPrefix(e.To, "UNRS::") && !strings.HasPrefix(e.To, "ext::") {
 			e.To = prefix + e.To
 		}
 		if e.SourceFile != "" && !strings.HasPrefix(e.SourceFile, prefix) {

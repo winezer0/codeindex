@@ -30,7 +30,7 @@ package graph_sqlite
 //     nodes_by_kind      -- Stats (group-by-kind)
 //     nodes_by_file      -- GetFileNodes, EvictFile
 //     nodes_by_repo      -- GetRepoNodes, RepoStats, EvictRepo
-//     (partial index -- empty repo_prefix is
+//     (partial index -- empty pkg_name is
 //     the common case and indexing it would
 //     be pure overhead)
 //     nodes_by_qual      -- GetNodeByQualName, unique so duplicate
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     start_line    INTEGER NOT NULL DEFAULT 0,
     end_line      INTEGER NOT NULL DEFAULT 0,
     language      TEXT NOT NULL DEFAULT '',
-    repo_prefix   TEXT NOT NULL DEFAULT '',
+    pkg_name   TEXT NOT NULL DEFAULT '',
     workspace_id  TEXT NOT NULL DEFAULT '',
     project_id    TEXT NOT NULL DEFAULT '',
     signature     TEXT,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS nodes (
 CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
 CREATE INDEX IF NOT EXISTS nodes_by_kind ON nodes(kind);
 CREATE INDEX IF NOT EXISTS nodes_by_file ON nodes(file_path);
-CREATE INDEX IF NOT EXISTS nodes_by_repo ON nodes(repo_prefix) WHERE repo_prefix <> '';
+CREATE INDEX IF NOT EXISTS nodes_by_repo ON nodes(pkg_name) WHERE pkg_name <> '';
 CREATE UNIQUE INDEX IF NOT EXISTS nodes_by_qual ON nodes(qual_name) WHERE qual_name <> '';
 
 CREATE TABLE IF NOT EXISTS edges (
@@ -91,10 +91,10 @@ CREATE INDEX IF NOT EXISTS edges_by_to   ON edges(to_id, kind);
 CREATE INDEX IF NOT EXISTS edges_by_kind ON edges(kind);
 
 CREATE TABLE IF NOT EXISTS file_mtimes (
-    repo_prefix TEXT NOT NULL,
+    pkg_name TEXT NOT NULL,
     file_path   TEXT NOT NULL,
     mtime_ns    INTEGER NOT NULL,
-    PRIMARY KEY (repo_prefix, file_path)
+    PRIMARY KEY (pkg_name, file_path)
 ) WITHOUT ROWID;
 
 -- repo_index_state records per-repo freshness provenance written at the
@@ -102,10 +102,10 @@ CREATE TABLE IF NOT EXISTS file_mtimes (
 -- the Merkle workspace fingerprint (Tree.Root) that gates global-pass
 -- short-circuiting, node/edge counts for the index-plausibility baseline,
 -- and the JSON per-language extractor versions that produced the graph.
--- One row per repo_prefix; WITHOUT ROWID — the PK index IS the table,
+-- One row per pkg_name; WITHOUT ROWID — the PK index IS the table,
 -- like file_mtimes / clone_shingles.
 CREATE TABLE IF NOT EXISTS repo_index_state (
-    repo_prefix        TEXT PRIMARY KEY,
+    pkg_name        TEXT PRIMARY KEY,
     indexed_sha        TEXT NOT NULL DEFAULT '',
     dirty              INTEGER NOT NULL DEFAULT 0,
     indexed_at         INTEGER NOT NULL DEFAULT 0,
@@ -119,14 +119,14 @@ CREATE TABLE IF NOT EXISTS repo_index_state (
 -- function/method node's []uint64 shingle set is stored as a little-
 -- endian BLOB (8 bytes/elem) keyed by node_id so the maintained clone-
 -- detection count-min sketch can be rebuilt after a warm restart from
--- the snapshot instead of re-parsing every body. repo_prefix carries
--- the owning repo so per-repo reseeds (SELECT … WHERE repo_prefix = ?)
+-- the snapshot instead of re-parsing every body. pkg_name carries
+-- the owning repo so per-repo reseeds (SELECT … WHERE pkg_name = ?)
 -- and per-repo wipes don't clobber other repos' shingle sets. node_id
 -- is the PK (the join key back to nodes.id); like file_mtimes this is a
 -- WITHOUT ROWID sidecar so the PK index IS the table.
 CREATE TABLE IF NOT EXISTS clone_shingles (
     node_id     TEXT PRIMARY KEY,
-    repo_prefix TEXT NOT NULL DEFAULT '',
+    pkg_name TEXT NOT NULL DEFAULT '',
     shingles    BLOB
 ) WITHOUT ROWID;
 
@@ -136,26 +136,26 @@ CREATE TABLE IF NOT EXISTS clone_shingles (
 -- blob keeps it queryable (and out of the every-node-load decode path) so
 -- the resolver can dereference a const-identifier dispatch name to its
 -- value across files. file_path scopes per-file eviction on reindex;
--- repo_prefix scopes per-repo wipes. WITHOUT ROWID — the PK index IS the
+-- pkg_name scopes per-repo wipes. WITHOUT ROWID — the PK index IS the
 -- table, like file_mtimes / clone_shingles.
 CREATE TABLE IF NOT EXISTS constant_values (
     node_id     TEXT PRIMARY KEY,
-    repo_prefix TEXT NOT NULL DEFAULT '',
+    pkg_name TEXT NOT NULL DEFAULT '',
     file_path   TEXT NOT NULL DEFAULT '',
     value       TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
-CREATE INDEX IF NOT EXISTS constant_values_by_file ON constant_values(repo_prefix, file_path);
+CREATE INDEX IF NOT EXISTS constant_values_by_file ON constant_values(pkg_name, file_path);
 
 -- ref_facts is the resolved-reference sidecar: one row per reference edge
 -- that resolved to a concrete target, recording the target + the provenance
 -- tier that resolved it. Denormalized file_path + lang make "all reference
 -- facts originating in file X" a single indexed query (the scope unit for
--- incremental re-resolution and the audit/diff surface). repo_prefix scopes
--- per-repo. PK is (repo_prefix, from_id, to_id, kind, line) so re-resolving a
+-- incremental re-resolution and the audit/diff surface). pkg_name scopes
+-- per-repo. PK is (pkg_name, from_id, to_id, kind, line) so re-resolving a
 -- file replaces its facts in place; WITHOUT ROWID — the PK index IS the table.
 CREATE TABLE IF NOT EXISTS ref_facts (
-    repo_prefix TEXT NOT NULL DEFAULT '',
+    pkg_name TEXT NOT NULL DEFAULT '',
     from_id     TEXT NOT NULL,
     to_id       TEXT NOT NULL,
     kind        TEXT NOT NULL,
@@ -166,14 +166,14 @@ CREATE TABLE IF NOT EXISTS ref_facts (
     candidates  TEXT NOT NULL DEFAULT '',
     file_path   TEXT NOT NULL DEFAULT '',
     lang        TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (repo_prefix, from_id, to_id, kind, line)
+    PRIMARY KEY (pkg_name, from_id, to_id, kind, line)
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS ref_facts_by_file ON ref_facts(repo_prefix, file_path);
+CREATE INDEX IF NOT EXISTS ref_facts_by_file ON ref_facts(pkg_name, file_path);
 -- ref_facts_by_target backs the reverse lookup ("which files hold a fact
 -- resolving TO these symbols") that affected-by re-resolution runs when a
 -- file's symbol signatures change. Without it that query is a full
 -- ref_facts scan — the PK leads with from_id, not to_id.
-CREATE INDEX IF NOT EXISTS ref_facts_by_target ON ref_facts(repo_prefix, to_id);
+CREATE INDEX IF NOT EXISTS ref_facts_by_target ON ref_facts(pkg_name, to_id);
 
 CREATE TABLE IF NOT EXISTS vectors (
     node_id TEXT PRIMARY KEY,
@@ -186,12 +186,12 @@ CREATE TABLE IF NOT EXISTS vectors (
 -- rarely-read data into the blob and get_churn_rate does an indexed read
 -- instead of an AllNodes+meta-decode scan). One typed row per enriched
 -- file/function/method node, keyed by node_id (join key back to
--- nodes.id); repo_prefix scopes
+-- nodes.id); pkg_name scopes
 -- per-repo reseeds/wipes. head_sha/branch/computed_at are file-level only
 -- (empty for symbols). WITHOUT ROWID: the PK index IS the table.
 CREATE TABLE IF NOT EXISTS churn_enrichment (
     node_id        TEXT PRIMARY KEY,
-    repo_prefix    TEXT NOT NULL DEFAULT '',
+    pkg_name    TEXT NOT NULL DEFAULT '',
     commit_count   INTEGER NOT NULL DEFAULT 0,
     age_days       INTEGER NOT NULL DEFAULT 0,
     churn_rate     REAL NOT NULL DEFAULT 0,
@@ -201,47 +201,47 @@ CREATE TABLE IF NOT EXISTS churn_enrichment (
     branch         TEXT NOT NULL DEFAULT '',
     computed_at    TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS churn_by_repo ON churn_enrichment(repo_prefix) WHERE repo_prefix <> '';
+CREATE INDEX IF NOT EXISTS churn_by_repo ON churn_enrichment(pkg_name) WHERE pkg_name <> '';
 
 -- coverage_enrichment: per-symbol coverage sidecar (change A). Typed
--- columns keyed by node_id; repo_prefix scopes per-repo wipes.
+-- columns keyed by node_id; pkg_name scopes per-repo wipes.
 CREATE TABLE IF NOT EXISTS coverage_enrichment (
     node_id      TEXT PRIMARY KEY,
-    repo_prefix  TEXT NOT NULL DEFAULT '',
+    pkg_name  TEXT NOT NULL DEFAULT '',
     coverage_pct REAL NOT NULL DEFAULT 0,
     num_stmt     INTEGER NOT NULL DEFAULT 0,
     hit          INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS coverage_by_repo ON coverage_enrichment(repo_prefix) WHERE repo_prefix <> '';
+CREATE INDEX IF NOT EXISTS coverage_by_repo ON coverage_enrichment(pkg_name) WHERE pkg_name <> '';
 
 -- release_enrichment: per-file "added_in <tag>" sidecar (change A).
 CREATE TABLE IF NOT EXISTS release_enrichment (
     node_id     TEXT PRIMARY KEY,
-    repo_prefix TEXT NOT NULL DEFAULT '',
+    pkg_name TEXT NOT NULL DEFAULT '',
     added_in    TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS release_by_repo ON release_enrichment(repo_prefix) WHERE repo_prefix <> '';
+CREATE INDEX IF NOT EXISTS release_by_repo ON release_enrichment(pkg_name) WHERE pkg_name <> '';
 
 -- blame_enrichment: per-symbol latest-author sidecar (change A).
 CREATE TABLE IF NOT EXISTS blame_enrichment (
     node_id     TEXT PRIMARY KEY,
-    repo_prefix TEXT NOT NULL DEFAULT '',
+    pkg_name TEXT NOT NULL DEFAULT '',
     commit_sha  TEXT NOT NULL DEFAULT '',
     email       TEXT NOT NULL DEFAULT '',
     ts          INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS blame_by_repo ON blame_enrichment(repo_prefix) WHERE repo_prefix <> '';
+CREATE INDEX IF NOT EXISTS blame_by_repo ON blame_enrichment(pkg_name) WHERE pkg_name <> '';
 
 -- symbol_fts is the FTS5 full-text index over pre-tokenised symbol
 -- names. It replaces the multi-GB in-heap Bleve/BM25 index with an
 -- on-disk inverted index the SymbolSearcher / SymbolBundleSearcher
 -- query through. A standard (NOT contentless) FTS5 table so we can
 -- DELETE individual rows by node_id without an external content
--- shadow. node_id is the join key back to nodes.id; repo_prefix is
+-- shadow. node_id is the join key back to nodes.id; pkg_name is
 -- carried UNINDEXED so per-repo staleness wipes (DELETE … WHERE
--- repo_prefix = ?) hit a literal column without a separate b-tree.
+-- pkg_name = ?) hit a literal column without a separate b-tree.
 -- Only "tokens" is indexed for matching. IF NOT EXISTS makes this
 -- idempotent on every Open, so an existing .sqlite gains the vtable
 -- on its next open + reindex.
-CREATE VIRTUAL TABLE IF NOT EXISTS symbol_fts USING fts5(node_id UNINDEXED, repo_prefix UNINDEXED, tokens);
+CREATE VIRTUAL TABLE IF NOT EXISTS symbol_fts USING fts5(node_id UNINDEXED, pkg_name UNINDEXED, tokens);
 `

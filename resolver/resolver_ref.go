@@ -19,7 +19,7 @@ func (r *Resolver) resolveTypeRef(e *basetypes.Edge, name string, stats *Resolve
 	// carries no usable package qualifier once it reaches here — strip
 	// the `*.` and resolve on the bare type name.
 	name = strings.TrimPrefix(name, "*.")
-	callerRepo := r.callerRepoPrefix(e)
+	callerRepo := r.callerPkgName(e)
 	candidates := r.cachedFindNodesByNameInRepo(name, callerRepo)
 	if len(candidates) == 0 {
 		stats.Unresolved++
@@ -54,7 +54,7 @@ func (r *Resolver) resolveTypeRef(e *basetypes.Edge, name string, stats *Resolve
 // write but the runtime target is actually a method/property).
 func (r *Resolver) resolveFieldRef(e *basetypes.Edge, fieldName string, stats *ResolveStats) bool {
 	receiverType := edgeReceiverType(e)
-	candidates := r.cachedFindNodesByNameInRepo(fieldName, r.callerRepoPrefix(e))
+	candidates := r.cachedFindNodesByNameInRepo(fieldName, r.callerPkgName(e))
 	if len(candidates) == 0 {
 		return false
 	}
@@ -122,7 +122,7 @@ func (r *Resolver) resolveTokenRef(e *basetypes.Edge, name string, stats *Resolv
 	// repos ("TOKEN", "CONFIG", …); a cross-repo first-candidate pick
 	// is a name-only guess. CrossRepoResolver handles genuine cross-repo
 	// token references.
-	candidates := r.cachedFindNodesByNameInRepo(name, r.callerRepoPrefix(e))
+	candidates := r.cachedFindNodesByNameInRepo(name, r.callerPkgName(e))
 	if len(candidates) == 0 {
 		stats.Unresolved++
 		return

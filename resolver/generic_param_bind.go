@@ -7,13 +7,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// bindGenericParamRefs rewrites `unresolved::<name>` edges where the
+// bindGenericParamRefs rewrites `UNRS::<name>` edges where the
 // name is a generic type parameter declared by the source's
 // enclosing function. The Go extractor already materialises
 // KindGenericParam nodes with IDs `<func>#tparam:<name>` and an
 // EdgeMemberOf back to the owner — the resolver just hasn't been
 // consulting them when an in-body reference (`var x T`, return type
-// `T`, etc.) lands as `unresolved::T`.
+// `T`, etc.) lands as `UNRS::T`.
 //
 // Side benefit beyond stub reduction: `find_usages` on a generic
 // type parameter starts working — *"where in this generic function
@@ -75,10 +75,10 @@ func (r *Resolver) bindGenericParamRefs() {
 // tryBindGenericParam returns the old To value (for batched reindex)
 // when the edge was rewritten, or "" when left alone.
 func (r *Resolver) tryBindGenericParam(e *basetypes.Edge, owned map[string]map[string]string) string {
-	if e == nil || !strings.HasPrefix(e.To, "unresolved::") {
+	if e == nil || !strings.HasPrefix(e.To, "UNRS::") {
 		return ""
 	}
-	name := strings.TrimPrefix(e.To, "unresolved::")
+	name := strings.TrimPrefix(e.To, "UNRS::")
 	if name == "" || strings.ContainsAny(name, ".*:#") {
 		return ""
 	}

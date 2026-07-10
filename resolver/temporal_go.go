@@ -37,7 +37,7 @@ func pickGoTemporalTarget(candidates []*basetypes.Node, caller *basetypes.Node) 
 			continue
 		}
 		all = append(all, n)
-		if caller.RepoPrefix != "" && n.RepoPrefix == caller.RepoPrefix {
+		if caller.PkgName != "" && n.PkgName == caller.PkgName {
 			sameRepo = append(sameRepo, n)
 		}
 		if n.FilePath == caller.FilePath {
@@ -73,7 +73,7 @@ func pickGoTypeNode(candidates []*basetypes.Node, caller *basetypes.Node) *baset
 			continue
 		}
 		all = append(all, n)
-		if caller.RepoPrefix != "" && n.RepoPrefix == caller.RepoPrefix {
+		if caller.PkgName != "" && n.PkgName == caller.PkgName {
 			sameRepo = append(sameRepo, n)
 		}
 		if n.FilePath == caller.FilePath {

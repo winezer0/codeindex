@@ -6,23 +6,23 @@ import (
 )
 
 // LoadRegistryFromGraph rebuilds a Registry by scanning every
-// KindContract node under repoPrefix and reconstructing the Contract
+// KindContract node under pkgName and reconstructing the Contract
 // struct from Node.Meta. The reverse of the AddNode stamping the
 // indexer's commitContracts (and contracts/wrapper.go's
 // commitInlinedContractToGraph) do — both write the full record onto
 // Meta so a daemon restart can rehydrate without replaying the gob
 // snapshot.
 //
-// Empty repoPrefix loads every contract — useful for ad-hoc probes,
+// Empty pkgName loads every contract — useful for ad-hoc probes,
 // not a path the daemon normally takes (the warmup rehydrates the
 // per-repo registries one prefix at a time so a stale repo's
 // contracts don't bleed into a fresh sibling). Returns nil when no
 // contracts are recorded for the prefix.
-func LoadRegistryFromGraph(g graph_store.Store, repoPrefix string) *Registry {
+func LoadRegistryFromGraph(g graph_store.Store, pkgName string) *Registry {
 	if g == nil {
 		return nil
 	}
-	all := g.GetRepoNodes(repoPrefix)
+	all := g.GetRepoNodes(pkgName)
 	if len(all) == 0 {
 		return nil
 	}
@@ -50,9 +50,9 @@ func LoadRegistryFromGraph(g graph_store.Store, repoPrefix string) *Registry {
 // learns about them.
 func contractFromNode(n *basetypes.Node) Contract {
 	c := Contract{
-		ID:         n.ID,
-		FilePath:   n.FilePath,
-		RepoPrefix: n.RepoPrefix,
+		ID:       n.ID,
+		FilePath: n.FilePath,
+		PkgName:  n.PkgName,
 	}
 	if n.Meta == nil {
 		return c

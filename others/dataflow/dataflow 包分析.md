@@ -206,7 +206,7 @@ entryFor(ownerID)
 ### 5.1 EdgeArgOf 提升
 
 ```
-解析时: arg_of(caller, "unresolved::callee", arg_position=2)
+解析时: arg_of(caller, "UNRS::callee", arg_position=2)
                 ↓
 提升后: arg_of(caller#local:x, callee#param:arg2)
 ```
@@ -216,7 +216,7 @@ entryFor(ownerID)
 ### 5.2 EdgeReturnsTo 提升
 
 ```
-解析时: returns_to("unresolved::caller", callee_ret, call_line=10)
+解析时: returns_to("UNRS::caller", callee_ret, call_line=10)
                 ↓
 提升后: returns_to(callee#local:ret, callee_ret)
 ```

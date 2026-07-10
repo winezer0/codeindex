@@ -114,7 +114,7 @@ MultiIndexer.disambiguateBareTypesViaImports()
 #### 1. tsalias 缓存机制
 
 ```go
-// 全局缓存：按 repoPrefix 缓存 Collection
+// 全局缓存：按 pkgName 缓存 Collection
 var (
     tsAliasCache   = map[string]*tsalias.Collection{}
     tsAliasCacheMu sync.Mutex
@@ -146,7 +146,7 @@ func (mi *MultiIndexer) tsAliasMapFor(srcFile string) (*tsalias.Map, string) {
     
     // 遍历所有仓库元数据
     for _, m := range mi.AllMetadata() {
-        prefix := m.RepoPrefix
+        prefix := m.PkgName
         if prefix == "" || !strings.HasPrefix(srcFile, prefix+"/") {
             continue
         }
@@ -168,7 +168,7 @@ func (mi *MultiIndexer) tsAliasMapFor(srcFile string) (*tsalias.Map, string) {
 #### 3. 解析 TypeScript 导入
 
 ```go
-func parseTSImports(src, srcFile string, aliasMap *tsalias.Map, repoPrefix string) map[string]string {
+func parseTSImports(src, srcFile string, aliasMap *tsalias.Map, pkgName string) map[string]string {
     matches := tsImportRe.FindAllStringSubmatch(src, -1)
     if len(matches) == 0 {
         return nil
@@ -181,7 +181,7 @@ func parseTSImports(src, srcFile string, aliasMap *tsalias.Map, repoPrefix strin
         modulePath := m[4]  // 模块路径（如 '@/lib/api'）
         
         // 解析模块路径（相对路径 or 别名）
-        resolved := resolveTSModulePath(modulePath, srcDir, aliasMap, repoPrefix)
+        resolved := resolveTSModulePath(modulePath, srcDir, aliasMap, pkgName)
         if resolved == "" {
             continue
         }
@@ -198,7 +198,7 @@ func parseTSImports(src, srcFile string, aliasMap *tsalias.Map, repoPrefix strin
 #### 4. 模块路径解析（核心）
 
 ```go
-func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoPrefix string) string {
+func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, pkgName string) string {
     if modulePath == "" {
         return ""
     }
@@ -223,10 +223,10 @@ func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoP
         return ""
     }
     
-    // 添加 repoPrefix
+    // 添加 pkgName
     full := repoRel
-    if repoPrefix != "" {
-        full = repoPrefix + "/" + repoRel
+    if pkgName != "" {
+        full = pkgName + "/" + repoRel
     }
     
     // 补扩展名
@@ -288,7 +288,7 @@ func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoP
 | **别名缓存** | ✅ 全局缓存 | ❌ 无缓存 | 重复扫描 tsconfig |
 | **类型消歧** | ✅ disambiguateBareTypesViaImports | ❌ 未实现 | 同名类型无法区分 |
 | **Re-export 跟踪** | ✅ followReExportChain | ❌ 未实现 | 无法解析 barrel export |
-| **多仓库支持** | ✅ 按 repoPrefix 隔离 | ⚠️ 支持（通过 roots） | 需适配 |
+| **多仓库支持** | ✅ 按 pkgName 隔离 | ⚠️ 支持（通过 roots） | 需适配 |
 
 ### 3.2 影响场景
 
@@ -403,7 +403,7 @@ import (
 )
 
 // tsAliasCache caches the per-repo Collection of tsconfig/jsconfig
-// alias maps. Loaded lazily on first lookup for a repoPrefix and
+// alias maps. Loaded lazily on first lookup for a pkgName and
 // reused across all import resolutions in the same session.
 var (
     tsAliasCache   = map[string]*tsalias.Collection{}
@@ -420,7 +420,7 @@ func (idx *Indexer) loadTSAliasCollection(prefix, rootPath string) *tsalias.Coll
     }
     
     idx.logger.Info("loading TypeScript alias collection",
-        zap.String("repoPrefix", prefix),
+        zap.String("pkgName", prefix),
         zap.String("rootPath", rootPath))
     
     c := tsalias.Load(rootPath)
@@ -428,7 +428,7 @@ func (idx *Indexer) loadTSAliasCollection(prefix, rootPath string) *tsalias.Coll
     
     if c != nil {
         idx.logger.Info("TypeScript alias collection loaded",
-            zap.String("repoPrefix", prefix),
+            zap.String("pkgName", prefix),
             zap.Int("scopeCount", len(c.Maps())))
     }
     
@@ -442,26 +442,26 @@ func (idx *Indexer) tsAliasMapFor(srcFile string) (*tsalias.Map, string) {
     }
     
     // 单仓库模式
-    if idx.repoPrefix == "" {
+    if idx.pkgName == "" {
         coll := idx.loadTSAliasCollection("", idx.rootPath)
         if coll == nil {
             return nil, ""
         }
-        return coll.FindForFile(srcFile), idx.repoPrefix
+        return coll.FindForFile(srcFile), idx.pkgName
     }
     
     // 多仓库模式
-    if !strings.HasPrefix(srcFile, idx.repoPrefix+"/") {
-        return nil, idx.repoPrefix
+    if !strings.HasPrefix(srcFile, idx.pkgName+"/") {
+        return nil, idx.pkgName
     }
     
-    coll := idx.loadTSAliasCollection(idx.repoPrefix, idx.rootPath)
+    coll := idx.loadTSAliasCollection(idx.pkgName, idx.rootPath)
     if coll == nil {
-        return nil, idx.repoPrefix
+        return nil, idx.pkgName
     }
     
-    rel := strings.TrimPrefix(srcFile, idx.repoPrefix+"/")
-    return coll.FindForFile(path.Dir(rel)), idx.repoPrefix
+    rel := strings.TrimPrefix(srcFile, idx.pkgName+"/")
+    return coll.FindForFile(path.Dir(rel)), idx.pkgName
 }
 
 // resolveTypeScriptAliases resolves bare type references in TypeScript/JavaScript
@@ -626,7 +626,7 @@ func (idx *Indexer) readSource(file string, srcCache map[string][]byte) []byte {
         return src
     }
     
-    fullPath := path.Join(idx.rootPath, strings.TrimPrefix(file, idx.repoPrefix+"/"))
+    fullPath := path.Join(idx.rootPath, strings.TrimPrefix(file, idx.pkgName+"/"))
     data, err := os.ReadFile(fullPath)
     if err != nil {
         srcCache[file] = nil
@@ -726,7 +726,7 @@ var tsImportRe = regexp.MustCompile(
 )
 
 // parseTSImports parses import statements and returns name → file path.
-func parseTSImports(src, srcFile string, aliasMap *tsalias.Map, repoPrefix string) map[string]string {
+func parseTSImports(src, srcFile string, aliasMap *tsalias.Map, pkgName string) map[string]string {
     matches := tsImportRe.FindAllStringSubmatch(src, -1)
     if len(matches) == 0 {
         return nil
@@ -741,7 +741,7 @@ func parseTSImports(src, srcFile string, aliasMap *tsalias.Map, repoPrefix strin
         extraNamed := m[3]
         modulePath := m[4]
         
-        resolved := resolveTSModulePath(modulePath, srcDir, aliasMap, repoPrefix)
+        resolved := resolveTSModulePath(modulePath, srcDir, aliasMap, pkgName)
         if resolved == "" {
             continue
         }
@@ -797,7 +797,7 @@ func splitTSImportClause(body string) []string {
 }
 
 // resolveTSModulePath resolves a module specifier to a repo-prefixed file path.
-func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoPrefix string) string {
+func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, pkgName string) string {
     if modulePath == "" {
         return ""
     }
@@ -823,8 +823,8 @@ func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoP
     }
     
     full := repoRel
-    if repoPrefix != "" {
-        full = repoPrefix + "/" + repoRel
+    if pkgName != "" {
+        full = pkgName + "/" + repoRel
     }
     
     switch path.Ext(full) {
@@ -846,7 +846,7 @@ type tsReExport struct {
 }
 
 // parseTSReExports parses re-export statements from a TS/JS source file.
-func parseTSReExports(src, srcFile string, aliasMap *tsalias.Map, repoPrefix string) []tsReExport {
+func parseTSReExports(src, srcFile string, aliasMap *tsalias.Map, pkgName string) []tsReExport {
     matches := tsReExportRe.FindAllStringSubmatch(src, -1)
     if len(matches) == 0 {
         return nil
@@ -856,7 +856,7 @@ func parseTSReExports(src, srcFile string, aliasMap *tsalias.Map, repoPrefix str
     var out []tsReExport
     
     for _, m := range matches {
-        resolved := resolveTSModulePath(m[3], srcDir, aliasMap, repoPrefix)
+        resolved := resolveTSModulePath(m[3], srcDir, aliasMap, pkgName)
         if resolved == "" {
             continue
         }
@@ -951,7 +951,7 @@ func (idx *Indexer) runPostParsePasses() {
 
     // Semantic enrichment.
     if idx.semanticMgr != nil {
-        roots := map[string]string{idx.config.RepoPrefix: idx.rootPath}
+        roots := map[string]string{idx.config.PkgName: idx.rootPath}
         if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
             idx.logger.Warn("semantic enrichment failed", zap.Error(err))
         } else if len(results) > 0 {
@@ -1137,7 +1137,7 @@ func (idx *Indexer) lazyLoadTSAlias() {
         if !idx.config.EnableTypeScriptAlias {
             return
         }
-        idx.loadTSAliasCollection(idx.repoPrefix, idx.rootPath)
+        idx.loadTSAliasCollection(idx.pkgName, idx.rootPath)
     })
 }
 ```
@@ -1217,7 +1217,7 @@ func (idx *Indexer) resolveTypeScriptAliasesParallel() {
 1. **缓存优先**：全局缓存 Collection，避免重复扫描 tsconfig
 2. **最长前缀匹配**：`@components/*` 优先于 `@/*`
 3. **懒加载**：仅在需要时加载别名映射
-4. **多仓库隔离**：按 `repoPrefix` 独立缓存
+4. **多仓库隔离**：按 `pkgName` 独立缓存
 5. **Re-export 链**：BFS 跟踪，最大深度 8 层
 
 ### 8.3 风险点

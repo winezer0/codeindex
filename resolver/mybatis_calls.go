@@ -10,14 +10,14 @@ import (
 // myBatisStubPrefix is the placeholder namespace the MyBatis mapper-XML
 // extractor emits for the call edge that runs from a SQL statement node
 // back to the Java DAO method that executes it
-// (`unresolved::mybatis::<namespace>::<id>`).
+// (`UNRS::mybatis::<namespace>::<id>`).
 const myBatisStubPrefix = unresolvedPrefix + "mybatis::"
 
 // ResolveMyBatisCalls 是 MyBatis mapper 层的图级物化 pass。mapper-XML 抽取器
 // 为每条 `<select>/<insert>/<update>/<delete>` 语句发出一个节点（ID
 // `<namespace>::<id>`），外加一条从该语句节点到
-// `unresolved::mybatis::<namespace>::<id>` 占位符的 EdgeCalls 边，携带
-// `Meta["via"]="mybatis.mapper"` 以及 `mybatis_namespace` /
+// `UNRS::mybatis::<namespace>::<id>` 占位符的 EdgeCalls 边，携带
+// `Meta[basetypes.MetaVia]="mybatis.mapper"` 以及 `mybatis_namespace` /
 // `mybatis_statement`。本 pass 把每条这样的边连接到该语句所实现的 Java DAO /
 // Mapper 接口方法上。
 //
@@ -49,7 +49,7 @@ func ResolveMyBatisCalls(g graph_store.Store) int {
 	var reindexBatch []graph_store.EdgeReindex
 
 	// First sweep: collect every mybatis.mapper edge plus the From IDs we
-	// need to read RepoPrefix off, so the per-edge GetNode below collapses
+	// need to read PkgName off, so the per-edge GetNode below collapses
 	// to a single GetNodesByIDs batch on disk backends.
 	type stubEdge struct {
 		edge                 *basetypes.Edge
@@ -61,7 +61,7 @@ func ResolveMyBatisCalls(g graph_store.Store) int {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != "mybatis.mapper" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "mybatis.mapper" {
 			continue
 		}
 		ns, _ := e.Meta["mybatis_namespace"].(string)
@@ -84,7 +84,7 @@ func ResolveMyBatisCalls(g graph_store.Store) int {
 		e := s.edge
 		callerRepo := ""
 		if from := fromNodes[e.From]; from != nil {
-			callerRepo = from.RepoPrefix
+			callerRepo = from.PkgName
 		}
 		methodID, origin, conf := idx.lookup(s.namespace, s.statement, callerRepo)
 
@@ -159,7 +159,7 @@ func (idx *myBatisMethodIndex) lookup(namespace, statement, callerRepo string) (
 	}
 	var sameRepo []*basetypes.Node
 	for _, n := range cands {
-		if callerRepo != "" && n.RepoPrefix == callerRepo {
+		if callerRepo != "" && n.PkgName == callerRepo {
 			sameRepo = append(sameRepo, n)
 		}
 	}

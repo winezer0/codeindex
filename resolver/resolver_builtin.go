@@ -46,7 +46,9 @@ func (r *Resolver) applyBuiltinIfKnown(e *basetypes.Edge, methodName string, sta
 	if !ok {
 		return false
 	}
-	e.To = basetypes.StubID(r.callerRepoPrefix(e), basetypes.StubKindBuiltin, lang, category, methodName)
+	tn := basetypes.MakeToNodeBUILTIN(lang, methodName)
+	tn.PkgName = category
+	e.To = tn.ToString()
 	stats.External++
 	return true
 }

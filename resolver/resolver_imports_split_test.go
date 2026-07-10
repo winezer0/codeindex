@@ -11,7 +11,7 @@ import (
 func TestResolveExtern_MalformedFallsBackToExternal(t *testing.T) {
 	g := graph_memory.New()
 	r := New(g)
-	e := &basetypes.Edge{To: "unresolved::extern::bad", SourceFile: "a.go"}
+	e := &basetypes.Edge{To: "UNRS::extern::bad", SourceFile: "a.go"}
 	stats := &ResolveStats{}
 
 	r.resolveExtern(e, "bad", stats)

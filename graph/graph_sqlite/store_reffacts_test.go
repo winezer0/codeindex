@@ -21,8 +21,8 @@ func openRefFactStore(t *testing.T) *graph_sqlite.Store {
 func TestRefFacts_Roundtrip(t *testing.T) {
 	s := openRefFactStore(t)
 	facts := []graph_store.RefFact{
-		{RepoPrefix: "", FromID: "a.go::A", ToID: "b.go::B", Kind: "calls", RefName: "B", Line: 7, Origin: "ast_resolved", Tier: "ast", FilePath: "a.go", Lang: "go", Candidates: []string{"b.go::B", "c.go::B"}},
-		{RepoPrefix: "", FromID: "a.go::A", ToID: "d.go::D", Kind: "references", RefName: "D", Line: 9, Origin: "lsp_resolved", Tier: "lsp", FilePath: "a.go", Lang: "go"},
+		{PkgName: "", FromID: "a.go::A", ToID: "b.go::B", Kind: "calls", RefName: "B", Line: 7, Origin: "ast_resolved", Tier: "ast", FilePath: "a.go", Lang: "go", Candidates: []string{"b.go::B", "c.go::B"}},
+		{PkgName: "", FromID: "a.go::A", ToID: "d.go::D", Kind: "references", RefName: "D", Line: 9, Origin: "lsp_resolved", Tier: "lsp", FilePath: "a.go", Lang: "go"},
 	}
 	require.NoError(t, s.BulkSetRefFacts("", facts))
 
@@ -145,7 +145,7 @@ func TestRefFacts_LoadByTargets_RepoScoping(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, a, 1)
 	require.Len(t, a["fa.go"], 1)
-	require.Equal(t, "repoA", a["fa.go"][0].RepoPrefix, "loaded facts must carry the queried repo prefix")
+	require.Equal(t, "repoA", a["fa.go"][0].PkgName, "loaded facts must carry the queried repo prefix")
 	require.NotContains(t, a, "fb.go", "another repo's facts must not leak into the result")
 }
 

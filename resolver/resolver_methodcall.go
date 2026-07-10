@@ -11,7 +11,7 @@ func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats
 	// method call across a repo boundary by name. A cross-repo method
 	// call is left unresolved for CrossRepoResolver, which carries the
 	// import-reachability + workspace-boundary evidence.
-	rawCandidates := r.cachedFindNodesByNameInRepo(methodName, r.callerRepoPrefix(e))
+	rawCandidates := r.cachedFindNodesByNameInRepo(methodName, r.callerPkgName(e))
 	if len(rawCandidates) == 0 {
 		if r.applyBuiltinIfKnown(e, methodName, stats) {
 			return

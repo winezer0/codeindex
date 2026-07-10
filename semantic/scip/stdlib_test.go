@@ -149,7 +149,7 @@ func TestEnsureExternalNode_GoStdlibRoutesToSharedModule(t *testing.T) {
 	require.NotNil(t, moduleNode, "stdlib module node must exist")
 	assert.Equal(t, basetypes.KindModule, moduleNode.Kind)
 	assert.Equal(t, "stdlib", moduleNode.Name)
-	assert.Equal(t, "external::go::fmt", moduleNode.FilePath)
+	assert.Equal(t, "ext::go::fmt", moduleNode.FilePath)
 	require.NotNil(t, moduleNode.Meta)
 	assert.Equal(t, "fmt", moduleNode.Meta["path"])
 

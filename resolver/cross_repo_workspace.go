@@ -14,7 +14,7 @@ func candidateWorkspaceID(n *basetypes.Node) string {
 	if n.WorkspaceID != "" {
 		return n.WorkspaceID
 	}
-	return n.RepoPrefix
+	return n.PkgName
 }
 
 // crossWorkspaceEligible reports whether sourceWS is permitted to

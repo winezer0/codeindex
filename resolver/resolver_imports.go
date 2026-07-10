@@ -20,12 +20,12 @@ import (
 //     in first segment, for Go) vs a module path (dotted or vendored).
 //
 // Nothing is created as a graph node — these are bookkeeping strings,
-// same as the existing "external::<path>" stubs for unresolved imports.
+// same as the existing "ext::<path>" stubs for unresolved imports.
 func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveStats) {
 	sep := strings.LastIndex(spec, "::")
 	if sep < 0 {
 		// Malformed — treat as unresolved so we don't leak the
-		// "unresolved::extern::" prefix into the graph.
+		// "UNRS::extern::" prefix into the graph.
 		e.To = basetypes.ToNode{
 			NodeKind:   basetypes.KindImport,
 			Name:       spec,
@@ -43,14 +43,14 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 	// cachedFindNodesByName lands in the per-pass batch cache for
 	// the common worker hot path; falls through to the store when
 	// called outside ResolveAll.
-	callerRepo := r.callerRepoPrefix(e)
+	callerRepo := r.callerPkgName(e)
 	candidates := r.cachedFindNodesByName(symbol)
 	for _, c := range candidates {
 		if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod && c.Kind != basetypes.KindType && c.Kind != basetypes.KindInterface {
 			continue
 		}
 		dir := filepath.ToSlash(filepath.Dir(c.FilePath))
-		crossRepo := callerRepo != "" && c.RepoPrefix != "" && c.RepoPrefix != callerRepo
+		crossRepo := callerRepo != "" && c.PkgName != "" && c.PkgName != callerRepo
 		var matches bool
 		if crossRepo {
 			matches = dirMatchesImport(dir, importPath)
@@ -68,13 +68,12 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 	}
 
 	if isStdlibLike(importPath) {
-		e.To = basetypes.StubID(callerRepo, basetypes.StubKindStdlib, importPath, symbol)
+		e.To = basetypes.MakeToNodeBASE("go", symbol, importPath).ToString()
 	} else {
 		e.To = basetypes.ToNode{
 			NodeKind:   basetypes.KindFunction,
 			Name:       symbol,
-			Package:    importPath,
-			RepoPrefix: callerRepo,
+			PkgName:    importPath,
 			Origin:     basetypes.OriginExt,
 			IsResolved: true,
 		}.ToString()
@@ -84,14 +83,14 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 
 // resolveImport resolves import edges to package, file, or dependency targets.
 func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *ResolveStats) {
-	callerRepo := r.callerRepoPrefix(e)
+	callerRepo := r.callerPkgName(e)
 
 	importPath, npmAliased := rewriteNpmAliasImport(r.npmAlias, e.SourceFile, importPath)
 
 	node := r.cachedGetNodeByQualName(importPath)
 	if node != nil {
 		e.To = node.ID
-		if callerRepo != "" && node.RepoPrefix != "" && node.RepoPrefix != callerRepo {
+		if callerRepo != "" && node.PkgName != "" && node.PkgName != callerRepo {
 			e.CrossRepo = true
 		}
 		stats.Resolved++
@@ -105,7 +104,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 		if n.Kind != basetypes.KindFile {
 			return
 		}
-		if callerRepo == "" || n.RepoPrefix == callerRepo {
+		if callerRepo == "" || n.PkgName == callerRepo {
 			if sameRepo == nil {
 				sameRepo = n
 			}
@@ -156,7 +155,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 	}
 	if crossRepoNode != nil {
 		e.To = crossRepoNode.ID
-		if callerRepo != "" && crossRepoNode.RepoPrefix != "" && crossRepoNode.RepoPrefix != callerRepo {
+		if callerRepo != "" && crossRepoNode.PkgName != "" && crossRepoNode.PkgName != callerRepo {
 			e.CrossRepo = true
 		}
 		stats.Resolved++
@@ -173,7 +172,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 		if pkg := npmPackagePrefix(importPath); pkg != "" {
 			if node := r.cachedGetNodeByQualName(pkg); node != nil {
 				e.To = node.ID
-				if callerRepo != "" && node.RepoPrefix != "" && node.RepoPrefix != callerRepo {
+				if callerRepo != "" && node.PkgName != "" && node.PkgName != callerRepo {
 					e.CrossRepo = true
 				}
 				stats.Resolved++
@@ -185,7 +184,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 	e.To = basetypes.ToNode{
 		NodeKind:   basetypes.KindImport,
 		Name:       importPath,
-		Package:    importPath,
+		PkgName:    importPath,
 		Origin:     basetypes.OriginExt,
 		IsResolved: true,
 	}.ToString()
@@ -195,7 +194,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 // resolveTypeOrFunc resolves unresolved edges that could be either a type
 // reference or a function reference.
 func (r *Resolver) resolveTypeOrFunc(e *basetypes.Edge, name string, stats *ResolveStats) {
-	callerRepo := r.callerRepoPrefix(e)
+	callerRepo := r.callerPkgName(e)
 	candidates := r.cachedFindNodesByNameInRepo(name, callerRepo)
 	if len(candidates) == 0 {
 		stats.Unresolved++

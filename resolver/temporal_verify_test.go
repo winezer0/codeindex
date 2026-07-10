@@ -36,7 +36,7 @@ func TestVerifyTemporalEdges_PromotesSuppressesKeeps(t *testing.T) {
 		e := &basetypes.Edge{
 			From: "wf/w.go::CoreWF", To: target, Kind: basetypes.EdgeCalls,
 			Confidence: conf,
-			Meta:       map[string]any{"via": "temporal.stub", "temporal_kind": "activity", "temporal_name": name},
+			Meta:       map[string]any{basetypes.MetaVia: "temporal.stub", "temporal_kind": "activity", "temporal_name": name},
 		}
 		b.g.AddEdge(e)
 		return e
@@ -88,7 +88,7 @@ func TestVerifyTemporalEdges_ErrorLeavesEdgeUntouched(t *testing.T) {
 	b.addGoFunc("a.go::A", "A", "a.go", "svc")
 	e := &basetypes.Edge{
 		From: "w.go::WF", To: "a.go::A", Kind: basetypes.EdgeCalls, Confidence: 0.4,
-		Meta: map[string]any{"via": "temporal.stub", "temporal_kind": "activity", "temporal_name": "A"},
+		Meta: map[string]any{basetypes.MetaVia: "temporal.stub", "temporal_kind": "activity", "temporal_name": "A"},
 	}
 	b.g.AddEdge(e)
 
@@ -107,7 +107,7 @@ func TestVerifyTemporalEdges_SkipsUnresolvedPlaceholders(t *testing.T) {
 	e := &basetypes.Edge{
 		From: "w.go::WF", To: temporalStubPlaceholder("activity", "Ghost"),
 		Kind: basetypes.EdgeCalls, Confidence: 0,
-		Meta: map[string]any{"via": "temporal.stub", "temporal_kind": "activity", "temporal_name": "Ghost"},
+		Meta: map[string]any{basetypes.MetaVia: "temporal.stub", "temporal_kind": "activity", "temporal_name": "Ghost"},
 	}
 	b.g.AddEdge(e)
 
@@ -123,7 +123,7 @@ func TestVerifyTemporalEdges_PersistsViaReindex(t *testing.T) {
 		From: "wf/w.go::CoreWF", To: "wf/a.go::ChargeActivity", Kind: basetypes.EdgeCalls,
 		Confidence: 0.4,
 		Meta: map[string]any{
-			"via": "temporal.stub", "temporal_kind": "activity",
+			basetypes.MetaVia: "temporal.stub", "temporal_kind": "activity",
 			"temporal_name": "ChargeActivity", basetypes.MetaSpeculative: true,
 		},
 	}

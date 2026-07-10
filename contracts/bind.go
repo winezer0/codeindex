@@ -23,7 +23,7 @@ import (
 // Algorithm:
 //  1. For each unbound provider contract, derive a candidate short
 //     method name from the contract's Meta.
-//  2. Restrict the search to nodes in the same RepoPrefix (binding
+//  2. Restrict the search to nodes in the same PkgName (binding
 //     across repos is semantically wrong — a proto file in auth-proto
 //     shouldn't bind to a method in an unrelated repo even if names
 //     collide).
@@ -90,7 +90,7 @@ func bindGRPCProvider(c Contract, g graph_store.Store) string {
 	if method == "" || service == "" {
 		return ""
 	}
-	candidates := filterSameRepoMethods(g.FindNodesByName(method), c.RepoPrefix)
+	candidates := filterSameRepoMethods(g.FindNodesByName(method), c.PkgName)
 	if len(candidates) == 0 {
 		return ""
 	}
@@ -136,24 +136,24 @@ func bindOpenAPIProvider(c Contract, g graph_store.Store) string {
 	if op == "" {
 		return ""
 	}
-	candidates := filterSameRepoMethods(g.FindNodesByName(op), c.RepoPrefix)
+	candidates := filterSameRepoMethods(g.FindNodesByName(op), c.PkgName)
 	if len(candidates) == 1 {
 		return candidates[0].ID
 	}
 	return ""
 }
 
-// filterSameRepoMethods retains only nodes in the given RepoPrefix
+// filterSameRepoMethods retains only nodes in the given PkgName
 // that are Functions or Methods. Cross-repo binding is wrong — a
 // spec-file provider in repo A should not bind to an unrelated
 // same-named method in repo B.
-func filterSameRepoMethods(nodes []*basetypes.Node, repoPrefix string) []*basetypes.Node {
+func filterSameRepoMethods(nodes []*basetypes.Node, pkgName string) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0, len(nodes))
 	for _, n := range nodes {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
-		if repoPrefix != "" && n.RepoPrefix != repoPrefix {
+		if pkgName != "" && n.PkgName != pkgName {
 			continue
 		}
 		out = append(out, n)

@@ -33,13 +33,13 @@ func stitchFixture(withImport bool) (*graph_memory.Graph, *basetypes.Edge) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{
 		ID: "repoA/pkg/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller",
-		FilePath: "repoA/pkg/a.go", Language: "go", RepoPrefix: "repoA",
+		FilePath: "repoA/pkg/a.go", Language: "go", PkgName: "repoA",
 	})
 	if withImport {
 		wireImport(g, "repoA/pkg/a.go", "extmod", "extmod/mod.go")
 	}
 	edge := &basetypes.Edge{
-		From: "repoA/pkg/a.go::Caller", To: "unresolved::Helper",
+		From: "repoA/pkg/a.go::Caller", To: "UNRS::Helper",
 		Kind: basetypes.EdgeCalls, SourceFile: "repoA/pkg/a.go", Line: 5,
 	}
 	g.AddEdge(edge)
@@ -49,7 +49,7 @@ func stitchFixture(withImport bool) (*graph_memory.Graph, *basetypes.Edge) {
 func hitDecl() RemoteDecl {
 	return RemoteDecl{
 		Slug: "remoteB", RemoteID: "rb/lib/c.go::Helper", Kind: basetypes.KindFunction,
-		RepoPrefix: "rb", WorkspaceID: "wsB", File: "rb/lib/c.go", Line: 12,
+		PkgName: "rb", WorkspaceID: "wsB", File: "rb/lib/c.go", Line: 12,
 	}
 }
 
@@ -64,7 +64,7 @@ func TestStitch_NoImportHint_NeverProbes(t *testing.T) {
 	if p.calls != 0 {
 		t.Errorf("with no import hint the prober must NOT be called; calls=%d", p.calls)
 	}
-	if edge.To != "unresolved::Helper" {
+	if edge.To != "UNRS::Helper" {
 		t.Errorf("edge must stay unresolved; got %q", edge.To)
 	}
 }
@@ -83,7 +83,7 @@ func TestStitch_ImportHint_RemoteMiss_NoMint(t *testing.T) {
 	if p.lastHint == "" {
 		t.Error("the prober must receive a non-empty import hint")
 	}
-	if edge.To != "unresolved::Helper" {
+	if edge.To != "UNRS::Helper" {
 		t.Errorf("a remote miss must not mint; edge.To=%q", edge.To)
 	}
 }
@@ -127,7 +127,7 @@ func TestStitch_BudgetExceeded_Refuses(t *testing.T) {
 	cr.EnableRemoteStitch(p, 1)
 	cr.ResolveAll()
 
-	if edge.To != "unresolved::Helper" {
+	if edge.To != "UNRS::Helper" {
 		t.Errorf("over budget, the mint must be refused; edge.To=%q", edge.To)
 	}
 	if g.GetNode(basetypes.ProxyNodeID("remoteB", "rb/lib/c.go::Helper")) != nil {

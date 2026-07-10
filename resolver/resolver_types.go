@@ -10,7 +10,7 @@ import (
 	"go.uber.org/zap"
 )
 
-const unresolvedPrefix = "unresolved::"
+const unresolvedPrefix = "UNRS::"
 
 // ResolveStats 记录一次解析会话的统计信息。
 // 直接复用 core.ResolveStats，消除与 core 包的重复定义。
@@ -51,7 +51,7 @@ type Resolver struct {
 	// because "OverlayManager" sorts before "Registry".
 	reachableDirsByFile map[string]map[string]struct{}
 	// depModuleIndex bridges Go imports to dep::<module> contract
-	// nodes emitted from go.mod. Keyed by RepoPrefix (the dep node's
+	// nodes emitted from go.mod. Keyed by PkgName (the dep node's
 	// owning repo) so we never link an import in repo A to a dep
 	// declared by repo B's go.mod. Each entry list is sorted by
 	// modulePath length descending so longest-prefix wins when

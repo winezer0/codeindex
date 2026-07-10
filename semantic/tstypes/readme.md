@@ -130,7 +130,7 @@ mgr.RegisterProvider(p)
 
 ```go
 // 全仓库富化
-result, err := provider.EnrichRepo(graph, repoPrefix, repoRoot)
+result, err := provider.EnrichRepo(graph, pkgName, repoRoot)
 
 // 增量单文件富化
 result, err := provider.EnrichFile(graph, repoRoot, filePath)

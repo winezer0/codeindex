@@ -270,12 +270,12 @@ func (s *Store) InDegreeForNodes(ids []string) map[string]int {
 // graph_store.BaseKindForCrossRepo recognises; the count is reported under
 // the base kind.
 func (s *Store) CrossRepoEdgeCounts() []graph_store.CrossRepoEdgeRow {
-	q := `SELECT e.kind, nf.repo_prefix, nt.repo_prefix, COUNT(*)
+	q := `SELECT e.kind, nf.pkg_name, nt.pkg_name, COUNT(*)
 		FROM edges e
 		JOIN nodes nf ON e.from_id = nf.id
 		JOIN nodes nt ON e.to_id = nt.id
-		WHERE nf.repo_prefix <> nt.repo_prefix
-		GROUP BY e.kind, nf.repo_prefix, nt.repo_prefix`
+		WHERE nf.pkg_name <> nt.pkg_name
+		GROUP BY e.kind, nf.pkg_name, nt.pkg_name`
 	rows, err := s.db.Query(q)
 	panicOnFatal(err)
 	defer func() { _ = rows.Close() }()
@@ -393,12 +393,12 @@ func (s *Store) EdgesByKinds(kinds []basetypes.EdgeKind) iter.Seq[*basetypes.Edg
 }
 
 // externalCallTargetPredicate selects edges whose target is an
-// external-package terminal (dep:: / stdlib:: / external::, including the
+// external-package terminal (dep:: / std:: / ext::, including the
 // per-repo-prefixed stdlib form) or an already-materialised
 // external-call:: node. Shared verbatim by ExternalCallCandidateEdges and
 // the edges_external partial index (schema.go) so SQLite matches the
 // partial index for the query — keep the two identical.
-const externalCallTargetPredicate = `(to_id GLOB 'dep::*' OR to_id GLOB 'external::*' OR to_id GLOB 'stdlib::*' OR to_id GLOB '*::stdlib::*' OR to_id GLOB 'external-call::*')`
+const externalCallTargetPredicate = `(to_id GLOB 'dep::*' OR to_id GLOB 'ext::*' OR to_id GLOB 'std::*' OR to_id GLOB '*::std::*' OR to_id GLOB 'external-call::*')`
 
 // ExternalCallCandidateEdges implements graph_store.ExternalCallCandidates: it
 // returns only the call / reference edges the external-call synthesizer

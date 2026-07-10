@@ -21,7 +21,7 @@ func TestDebugNewFormat(t *testing.T) {
 	nodes := g.FindNodesByName("ParseFile")
 	t.Logf("FindNodesByName(ParseFile) = %d nodes", len(nodes))
 	for _, n := range nodes {
-		t.Logf("  node: %s (Name: %s, Kind: %s, RepoPrefix: %q)", n.ID, n.Name, n.Kind, n.RepoPrefix)
+		t.Logf("  node: %s (Name: %s, Kind: %s, PkgName: %q)", n.ID, n.Name, n.Kind, n.PkgName)
 	}
 
 	callEdge := &basetypes.Edge{

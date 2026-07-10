@@ -45,10 +45,10 @@ func TestSynthesizeExternalCallsForFiles(t *testing.T) {
 func TestSynthesizeExternalCallsForFiles_StdlibFiltered(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "app.go::run", Kind: basetypes.KindFunction, Name: "run", FilePath: "app.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: "stdlib::fmt::Sprintf", Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 3})
+	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: "std::fmt::Sprintf", Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 3})
 	// A stdlib hop is noise — not synthesized.
 	assert.Equal(t, 0, SynthesizeExternalCallsForFiles(g, true, []string{"app.go"}))
-	assert.Equal(t, "stdlib::fmt::Sprintf", outCallTarget(g, "app.go::run"))
+	assert.Equal(t, "std::fmt::Sprintf", outCallTarget(g, "app.go::run"))
 }
 
 func TestSynthesizeExternalCallsForFiles_GatedAndEmpty(t *testing.T) {
@@ -71,7 +71,7 @@ func TestSynthesizeExternalCalls_Equivalence(t *testing.T) {
 		g.AddNode(&basetypes.Node{ID: "a.go::f", Kind: basetypes.KindFunction, Name: "f", FilePath: "a.go", Language: "go"})
 		g.AddEdge(&basetypes.Edge{From: "a.go::f", To: "dep::github.com/x/y::Z", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
 		g.AddNode(&basetypes.Node{ID: "b.go::g", Kind: basetypes.KindFunction, Name: "g", FilePath: "b.go", Language: "go"})
-		g.AddEdge(&basetypes.Edge{From: "b.go::g", To: "external::svc.internal/api", Kind: basetypes.EdgeReferences, SourceFile: "b.go", Line: 2})
+		g.AddEdge(&basetypes.Edge{From: "b.go::g", To: "ext::svc.internal/api", Kind: basetypes.EdgeReferences, SourceFile: "b.go", Line: 2})
 		return g
 	}
 	full := build()

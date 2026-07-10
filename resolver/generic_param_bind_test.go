@@ -21,7 +21,7 @@ func TestBindGenericParamRefs_RewritesTRefToTParam(t *testing.T) {
 	// source to the unresolved-T target.
 	from := owner + "#local:x@+3"
 	g.AddNode(&basetypes.Node{ID: from, Kind: basetypes.KindLocal, Name: "x", FilePath: "pkg/foo.go", StartLine: 3, Language: "go"})
-	edge := &basetypes.Edge{From: from, To: "unresolved::T", Kind: basetypes.EdgeTypedAs, Line: 3}
+	edge := &basetypes.Edge{From: from, To: "UNRS::T", Kind: basetypes.EdgeTypedAs, Line: 3}
 	g.AddEdge(edge)
 
 	New(g).bindGenericParamRefs()
@@ -40,11 +40,11 @@ func TestBindGenericParamRefs_OtherFunctionsLeftAlone(t *testing.T) {
 	// declare it. Pass must NOT bind to A's tparam.
 	b := "pkg/b.go::B"
 	g.AddNode(&basetypes.Node{ID: b, Kind: basetypes.KindFunction, Name: "B", FilePath: "pkg/b.go", Language: "go"})
-	edge := &basetypes.Edge{From: b, To: "unresolved::T", Kind: basetypes.EdgeReferences, Line: 1}
+	edge := &basetypes.Edge{From: b, To: "UNRS::T", Kind: basetypes.EdgeReferences, Line: 1}
 	g.AddEdge(edge)
 
 	New(g).bindGenericParamRefs()
-	assert.Equal(t, "unresolved::T", edge.To, "must not cross-bind to another function's tparam")
+	assert.Equal(t, "UNRS::T", edge.To, "must not cross-bind to another function's tparam")
 }
 
 func TestBindGenericParamRefs_QualifiedShapesIgnored(t *testing.T) {
@@ -55,8 +55,8 @@ func TestBindGenericParamRefs_QualifiedShapesIgnored(t *testing.T) {
 	g.AddEdge(&basetypes.Edge{From: owner + "#tparam:T", To: owner, Kind: basetypes.EdgeMemberOf})
 
 	keep := []*basetypes.Edge{
-		{From: owner, To: "unresolved::*.T", Kind: basetypes.EdgeReferences, Line: 1},
-		{From: owner, To: "unresolved::pkg.T", Kind: basetypes.EdgeReferences, Line: 2},
+		{From: owner, To: "UNRS::*.T", Kind: basetypes.EdgeReferences, Line: 1},
+		{From: owner, To: "UNRS::pkg.T", Kind: basetypes.EdgeReferences, Line: 2},
 	}
 	for _, e := range keep {
 		g.AddEdge(e)
@@ -64,7 +64,7 @@ func TestBindGenericParamRefs_QualifiedShapesIgnored(t *testing.T) {
 	New(g).bindGenericParamRefs()
 	for _, e := range keep {
 		assert.True(t,
-			e.To == "unresolved::*.T" || e.To == "unresolved::pkg.T",
+			e.To == "UNRS::*.T" || e.To == "UNRS::pkg.T",
 			"qualified shape %q must be left alone", e.To,
 		)
 	}

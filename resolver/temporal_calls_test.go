@@ -24,7 +24,7 @@ func newTemporalTestGraph() *temporalTestGraph { return &temporalTestGraph{g: gr
 func (b *temporalTestGraph) addGoFunc(id, name, filePath, repo string) *basetypes.Node {
 	n := &basetypes.Node{
 		ID: id, Kind: basetypes.KindFunction, Name: name,
-		FilePath: filePath, RepoPrefix: repo, Language: "go",
+		FilePath: filePath, PkgName: repo, Language: "go",
 	}
 	b.g.AddNode(n)
 	return n
@@ -36,9 +36,9 @@ func (b *temporalTestGraph) addStubCall(callerID, kind, name, filePath string) *
 		From: callerID, To: temporalStubPlaceholder(kind, name),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 10,
 		Meta: map[string]any{
-			"via":           "temporal.stub",
-			"temporal_kind": kind,
-			"temporal_name": name,
+			basetypes.MetaVia: "temporal.stub",
+			"temporal_kind":   kind,
+			"temporal_name":   name,
 		},
 	}
 	b.g.AddEdge(e)
@@ -61,12 +61,12 @@ func (b *temporalTestGraph) addStubCallEnvDefault(callerID, kind, name, filePath
 // carrying the temporal.register meta the resolver consumes.
 func (b *temporalTestGraph) addGoRegister(callerID, kind, name, filePath string) *basetypes.Edge {
 	e := &basetypes.Edge{
-		From: callerID, To: "unresolved::extern::go.temporal.io/sdk/worker::Register" + capitalise(kind),
+		From: callerID, To: "UNRS::extern::go.temporal.io/sdk/worker::Register" + capitalise(kind),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 5,
 		Meta: map[string]any{
-			"via":           "temporal.register",
-			"temporal_kind": kind,
-			"temporal_name": name,
+			basetypes.MetaVia: "temporal.register",
+			"temporal_kind":   kind,
+			"temporal_name":   name,
 		},
 	}
 	b.g.AddEdge(e)
@@ -147,7 +147,7 @@ func (b *temporalTestGraph) addWrapperStubCall(wrapperID, kind, paramName, fileP
 		From: wrapperID, To: temporalStubPlaceholder(kind, paramName),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 5,
 		Meta: map[string]any{
-			"via":                 "temporal.stub",
+			basetypes.MetaVia:     "temporal.stub",
 			"temporal_kind":       kind,
 			"temporal_name":       paramName,
 			"temporal_name_param": paramName,
@@ -206,7 +206,7 @@ func TestResolveTemporalCalls_WrapperFollowing(t *testing.T) {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if e.Meta["via"] == "temporal.stub" && e.Meta["temporal_name"] == "ChargeCard" {
+		if e.Meta[basetypes.MetaVia] == "temporal.stub" && e.Meta["temporal_name"] == "ChargeCard" {
 			wrapperStub = e
 			break
 		}
@@ -580,8 +580,8 @@ func TestResolveTemporalCalls_RoleStampingIsIdempotent(t *testing.T) {
 }
 
 func TestTemporalIndexLookup_LanguageGate(t *testing.T) {
-	goNode := &basetypes.Node{ID: "go/a.go::ChargeCard", Name: "ChargeCard", Language: "go", RepoPrefix: "svc"}
-	javaNode := &basetypes.Node{ID: "java/A.java::chargeCard", Name: "ChargeCard", Language: "java", RepoPrefix: "jsvc"}
+	goNode := &basetypes.Node{ID: "go/a.go::ChargeCard", Name: "ChargeCard", Language: "go", PkgName: "svc"}
+	javaNode := &basetypes.Node{ID: "java/A.java::chargeCard", Name: "ChargeCard", Language: "java", PkgName: "jsvc"}
 
 	idx := &temporalIndex{byKindName: map[string][]*basetypes.Node{
 		"activity::ChargeCard": {javaNode}, // only a Java candidate
@@ -619,14 +619,14 @@ func TestResolveTemporalCalls_CrossLangJavaStartsGoWorkflow(t *testing.T) {
 	// its canonical type name via a via=temporal.start consumer edge.
 	javaCaller := &basetypes.Node{
 		ID: "java/Svc.java::startOrder", Kind: basetypes.KindMethod, Name: "startOrder",
-		FilePath: "java/Svc.java", RepoPrefix: "jsvc", Language: "java",
+		FilePath: "java/Svc.java", PkgName: "jsvc", Language: "java",
 	}
 	b.g.AddNode(javaCaller)
 	startEdge := &basetypes.Edge{
 		From: javaCaller.ID, To: temporalStubPlaceholder("workflow", "OrderWorkflow"),
 		Kind: basetypes.EdgeCalls, SourceFile: "java/Svc.java", Line: 10,
 		Meta: map[string]any{
-			"via": "temporal.start", "temporal_kind": "workflow", "temporal_name": "OrderWorkflow",
+			basetypes.MetaVia: "temporal.start", "temporal_kind": "workflow", "temporal_name": "OrderWorkflow",
 		},
 	}
 	b.g.AddEdge(startEdge)
@@ -672,7 +672,7 @@ func TestResolveTemporalCalls_ExecutorFieldDispatch(t *testing.T) {
 		To:   temporalStubPlaceholder("activity", "ActivityName"),
 		Kind: basetypes.EdgeCalls, SourceFile: "wf/executor.go", Line: 10,
 		Meta: map[string]any{
-			"via":                 "temporal.stub",
+			basetypes.MetaVia:     "temporal.stub",
 			"temporal_kind":       "activity",
 			"temporal_name":       "ActivityName",
 			"temporal_name_field": "ActivityName",
@@ -685,13 +685,13 @@ func TestResolveTemporalCalls_ExecutorFieldDispatch(t *testing.T) {
 	b.addGoFunc("wf/main.go::setup", "setup", "wf/main.go", "svc")
 	markerEdge := &basetypes.Edge{
 		From: "wf/main.go::setup",
-		To:   "unresolved::temporal-executor::ActivityExecutor::ActivityName",
+		To:   "UNRS::temporal-executor::ActivityExecutor::ActivityName",
 		Kind: basetypes.EdgeCalls, SourceFile: "wf/main.go", Line: 5,
 		Meta: map[string]any{
-			"via":            "temporal.executor-field",
-			"executor_type":  "ActivityExecutor",
-			"executor_field": "ActivityName",
-			"executor_value": "ChargeCard",
+			basetypes.MetaVia: "temporal.executor-field",
+			"executor_type":   "ActivityExecutor",
+			"executor_field":  "ActivityName",
+			"executor_value":  "ChargeCard",
 		},
 	}
 	b.g.AddEdge(markerEdge)

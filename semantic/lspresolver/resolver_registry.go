@@ -25,19 +25,19 @@ func NewResolverHelperRegistry() *ResolverHelperRegistry {
 }
 
 // Register 注册指定仓库前缀的辅助器。
-func (r *ResolverHelperRegistry) Register(repoPrefix string, helper semtypes.LSPHelper) {
+func (r *ResolverHelperRegistry) Register(pkgName string, helper semtypes.LSPHelper) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	repoPrefix = strings.Trim(repoPrefix, "/")
+	pkgName = strings.Trim(pkgName, "/")
 	kept := r.entries[:0]
 	for _, entry := range r.entries {
-		if entry.prefix != repoPrefix {
+		if entry.prefix != pkgName {
 			kept = append(kept, entry)
 		}
 	}
 	r.entries = kept
 	if helper != nil {
-		r.entries = append(r.entries, registryEntry{prefix: repoPrefix, helper: helper})
+		r.entries = append(r.entries, registryEntry{prefix: pkgName, helper: helper})
 	}
 	for index := 1; index < len(r.entries); index++ {
 		for current := index; current > 0 && len(r.entries[current].prefix) > len(r.entries[current-1].prefix); current-- {
@@ -47,8 +47,8 @@ func (r *ResolverHelperRegistry) Register(repoPrefix string, helper semtypes.LSP
 }
 
 // Unregister 注销指定仓库前缀。
-func (r *ResolverHelperRegistry) Unregister(repoPrefix string) {
-	r.Register(repoPrefix, nil)
+func (r *ResolverHelperRegistry) Unregister(pkgName string) {
+	r.Register(pkgName, nil)
 }
 
 // Helpers 返回当前所有辅助器快照。

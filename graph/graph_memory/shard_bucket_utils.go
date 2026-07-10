@@ -90,7 +90,7 @@ func addEdgeToBucket(
 	e *basetypes.Edge,
 ) (inserted, originChanged bool) {
 	// 计算当前边的逻辑哈希（edgeKey → edgeHash）
-	h := basetypes.HashEdgeKey(basetypes.KeyOf(e))
+	h := basetypes.HashEdgeKey(basetypes.EdgeKeyOf(e))
 
 	// 1. 索引已存在 → 检查是否命中
 	if inner, ok := idx[key]; ok {

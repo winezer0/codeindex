@@ -16,7 +16,7 @@ import (
 //
 // 该对象属于**遍历过程的附加属性**，不会新增节点类型、关系边类型。
 // 标记范围：
-// 1. 遍历过程中被静默丢弃的边（指向 unresolved::* 未解析目标的出边）
+// 1. 遍历过程中被静默丢弃的边（指向 UNRS::* 未解析目标的出边）
 // 2. 结构上存在动态派发的场景（实现接口的节点，可能通过接口间接调用）
 type EpistemicBoundary struct {
 	SeedID    string         `json:"seed_id"`             // 起始分析节点 ID
@@ -35,7 +35,7 @@ type BoundaryReason string
 const (
 
 	// BoundaryDynamicDispatch 动态派发边界
-	// 节点存在向外的调用/引用边，且目标被解析器标记为 `unresolved::*` 未解析占位；
+	// 节点存在向外的调用/引用边，且目标被解析器标记为 `UNRS::*` 未解析占位；
 	// 实际被调用的对象集合可能比当前统计结果更多
 	BoundaryDynamicDispatch BoundaryReason = "dynamic_dispatch"
 
@@ -44,7 +44,7 @@ const (
 	// 这类通过接口转发的调用不会直接关联到当前节点，因此实际调用方集合可能更大
 	BoundaryInterfaceDispatch BoundaryReason = "interface_dispatch"
 	// BoundaryExternal 外部代码边界
-	// 关联边指向 `external::` 外部命名空间，代码调用链路已离开当前索引的代码库。
+	// 关联边指向 `ext::` 外部命名空间，代码调用链路已离开当前索引的代码库。
 	// 仅做透明展示，**不会让统计结果变为下限值**
 	BoundaryExternal BoundaryReason = "external_boundary"
 	// BoundaryStub 存根节点边界
@@ -64,10 +64,10 @@ func ClassifyDroppedTarget(targetID string, kind basetypes.EdgeKind) (BoundaryRe
 	if repoutils.IsUnresolvedTarget(targetID) {
 		return BoundaryDynamicDispatch, true
 	}
-	if strings.HasPrefix(targetID, "external::") {
+	if strings.HasPrefix(targetID, "ext::") {
 		return BoundaryExternal, true
 	}
-	if basetypes.IsStub(targetID) {
+	if basetypes.IsExternalOrigin(targetID) {
 		return BoundaryStub, true
 	}
 	return "", false

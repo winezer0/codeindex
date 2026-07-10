@@ -344,7 +344,7 @@ def fetch():
 // TestParseExternalCallTarget unit-tests the terminal classifier: the
 // external bookkeeping-string shapes that survive the unified-ID migration
 // yield the right ecosystem + import path, while the legacy `dep::` /
-// `stdlib::` / `external::` prefixes are no longer recognised (they were
+// `std::` / `ext::` prefixes are no longer recognised (they were
 // replaced by the `ext::` prefix and ParseUnifiedNodeID-based checks in
 // splitGoExternalTarget / isStdlibLike). Real node IDs, bare
 // placeholders, `builtin::` terminals, and already-synthesised nodes
@@ -365,20 +365,20 @@ func TestParseExternalCallTarget(t *testing.T) {
 		// requires at least one :: after the prefix, so a bare path is rejected.
 		{"ext::lodash", false, "", ""},
 		// Legacy prefixes are no longer recognised — the migration to
-		// unified IDs dropped `dep::`, `stdlib::`, and `external::`.
+		// unified IDs dropped `dep::`, `std::`, and `ext::`.
 		{"dep::github.com/foo/bar::Baz", false, "", ""},
-		{"stdlib::axios::get", false, "", ""},
-		{"stdlib::@acme/svc-client::call", false, "", ""},
-		{"external::lodash", false, "", ""},
+		{"std::axios::get", false, "", ""},
+		{"std::@acme/svc-client::call", false, "", ""},
+		{"ext::lodash", false, "", ""},
 		// Rejected: real node IDs and non-external placeholders.
 		{"pkg/foo.go::Bar", false, "", ""},
-		{"unresolved::Foo", false, "", ""},
-		{"unresolved::*.foo", false, "", ""},
+		{"UNRS::Foo", false, "", ""},
+		{"UNRS::*.foo", false, "", ""},
 		{"builtin::js::array::push", false, "", ""},
 		{"ext::dep::x", true, "dep", "dep"},
 		// Malformed: bare `ext::` with no path component.
 		{basetypes.OriginExt + "::", false, "", ""},
-		{"stdlib::axios", false, "", ""},
+		{"std::axios", false, "", ""},
 		{basetypes.OriginExt + "::", false, "", ""},
 	}
 	for _, tc := range cases {

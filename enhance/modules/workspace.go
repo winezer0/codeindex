@@ -209,7 +209,7 @@ func expandMemberPattern(repoRoot, pattern string) []string {
 }
 
 // WorkspaceRootNodeID 生成工作区根节点的标准唯一标识
-// 统一使用 pkgws:: 作为虚拟命名空间前缀，与现有 module::、external:: 规范保持一致。
+// 统一使用 pkgws:: 作为虚拟命名空间前缀，与现有 module::、ext:: 规范保持一致。
 // 组合包管理器类型+仓库相对根目录，可区分同一仓库内多个嵌套工作区（如 npm 内部嵌套 Cargo 工作区）。
 func WorkspaceRootNodeID(eco WorkspaceEcosystem, rootDir string) string {
 	rootDir = filepath.ToSlash(strings.TrimSpace(rootDir))

@@ -135,7 +135,7 @@ func (cr *CrossRepoResolver) SetCrossWorkspaceDepLookup(lookup CrossWorkspaceDep
 }
 
 // callerWorkspaceID returns the workspace slug for the From-side of
-// an edge. Falls back to RepoPrefix to match Contract.Effective-
+// an edge. Falls back to PkgName to match Contract.Effective-
 // Workspace's "missing → repo-name" rule.
 func (cr *CrossRepoResolver) callerWorkspaceID(e *basetypes.Edge) string {
 	from := cr.cachedGetNode(e.From)
@@ -145,7 +145,7 @@ func (cr *CrossRepoResolver) callerWorkspaceID(e *basetypes.Edge) string {
 	if from.WorkspaceID != "" {
 		return from.WorkspaceID
 	}
-	return from.RepoPrefix
+	return from.PkgName
 }
 
 // ResolveAll 解析图中所有未解析的边：先尝试同仓库匹配，再进行跨仓库搜索。
@@ -164,7 +164,7 @@ func (cr *CrossRepoResolver) ResolveAll() *CrossRepoStats {
 	stats := &CrossRepoStats{ByRepo: make(map[string]int)}
 
 	// Predicate-shaped read: disk backends only enumerate the
-	// "unresolved::*" slice (the only one this pass mutates). Batch
+	// "UNRS::*" slice (the only one this pass mutates). Batch
 	// mutations to commit in chunks at the end.
 	// Materialise the pending slice once so warmLookupCache can batch
 	// the per-edge GetNode / FindNodesByName the cascade would otherwise
@@ -277,7 +277,7 @@ func (cr *CrossRepoResolver) ResolveAll() *CrossRepoStats {
 }
 
 // ResolveForRepo 仅解析源自指定仓库内节点的未解析边。
-func (cr *CrossRepoResolver) ResolveForRepo(repoPrefix string) *CrossRepoStats {
+func (cr *CrossRepoResolver) ResolveForRepo(pkgName string) *CrossRepoStats {
 	cr.mu.Lock()
 	defer cr.mu.Unlock()
 	// One backend query for every out-edge from this repo's nodes,
@@ -286,7 +286,7 @@ func (cr *CrossRepoResolver) ResolveForRepo(repoPrefix string) *CrossRepoStats {
 	// was O(repo_nodes) round-trips per pass — single-digit minutes
 	// of warmup on a multi-repo workspace where this method runs
 	// once per tracked repo.
-	return cr.resolveScopedLocked(cr.graph.GetRepoEdges(repoPrefix))
+	return cr.resolveScopedLocked(cr.graph.GetRepoEdges(pkgName))
 }
 
 // ResolveForFile 是 watcher 的快速路径：它只重新解析变更文件的出向边，而非整个
@@ -303,7 +303,7 @@ func (cr *CrossRepoResolver) ResolveForRepo(repoPrefix string) *CrossRepoStats {
 // 待处理的未解析边（入向解析），此处不会重新检查——该情形罕见，在引用文件下次被
 // 触碰时自愈，并会被周期性的全量 ResolveAll 清理。warmup / 全局重算仍使用
 // ResolveForRepo。
-func (cr *CrossRepoResolver) ResolveForFile(repoPrefix, relPath string) *CrossRepoStats {
+func (cr *CrossRepoResolver) ResolveForFile(pkgName, relPath string) *CrossRepoStats {
 	cr.mu.Lock()
 	defer cr.mu.Unlock()
 	nodes := cr.graph.GetFileNodes(relPath)
@@ -347,9 +347,9 @@ func (cr *CrossRepoResolver) resolveScopedLocked(edges []*basetypes.Edge) *Cross
 		cr.graph.ReindexEdges(reindexBatch)
 	}
 	// Materialise the cross_repo_* edge layer. The pass is graph-wide
-	// (cheap relative to a resolve pass) so an edge into repoPrefix
+	// (cheap relative to a resolve pass) so an edge into pkgName
 	// from another repo — lifted when that other repo was resolved —
-	// also picks up its parallel edge once repoPrefix's nodes exist.
+	// also picks up its parallel edge once pkgName's nodes exist.
 	DetectCrossRepoEdges(cr.graph)
 	return stats
 }

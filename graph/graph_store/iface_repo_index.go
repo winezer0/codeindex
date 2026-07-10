@@ -7,7 +7,7 @@ package graph_store
 //
 // 该结构体是新鲜度校验层的仓库侧存储载体；单文件侧的新鲜度信息保存在Merkle叶子哈希（加盐文件内容哈希）与文件修改时间账本中。
 type RepoIndexState struct {
-	RepoPrefix        string // 仓库隔离前缀，区分多仓库
+	PkgName           string // 仓库隔离前缀，区分多仓库
 	IndexedSHA        string // 索引时对应的Git Commit SHA
 	Dirty             bool   // 索引执行时工作区是否存在未提交修改
 	IndexedAt         int64  // 索引完成时间戳，Unix秒级时间
@@ -26,7 +26,7 @@ type RepoIndexStateWriter interface {
 // RepoIndexStateReader 仓库索引状态读取接口，读取指定仓库的索引新鲜度记录
 // 返回布尔值标识是否存在历史记录：false代表该仓库从未执行索引或在该功能上线前完成索引，调用方将其视为“新鲜度未知”，不会阻塞索引流程。
 type RepoIndexStateReader interface {
-	GetRepoIndexState(repoPrefix string) (RepoIndexState, bool, error)
+	GetRepoIndexState(pkgName string) (RepoIndexState, bool, error)
 }
 
 // DBStatReporter 可选扩展能力接口，用于查询底层数据库文件与预写日志(WAL)的磁盘占用字节大小

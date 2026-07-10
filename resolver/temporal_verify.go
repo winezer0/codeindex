@@ -111,11 +111,11 @@ func temporalVerifiable(e *basetypes.Edge) bool {
 	if e == nil || e.Meta == nil {
 		return false
 	}
-	via, _ := e.Meta["via"].(string)
+	via, _ := e.Meta[basetypes.MetaVia].(string)
 	if !strings.HasPrefix(via, "temporal.") {
 		return false
 	}
-	if e.To == "" || strings.HasPrefix(e.To, "unresolved::") {
+	if e.To == "" || strings.HasPrefix(e.To, "UNRS::") {
 		return false // unresolved placeholder — nothing to verify
 	}
 	return e.Confidence > 0 && e.Confidence <= temporalVerifyMaxConfidence

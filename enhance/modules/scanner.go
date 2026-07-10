@@ -40,7 +40,7 @@ type Spec struct {
 // 标识中会包含版本信息，例如不同仓库分别依赖 lodash@3 与 lodash@4 时，
 // 会生成两个独立节点，便于后续开展版本差异相关查询分析。
 func moduleNodeID(ecosystem, path, version string) string {
-	return basetypes.ModuleNodeID(ecosystem, path, version)
+	return basetypes.MakeEcoModuleNodeID(ecosystem, path, version)
 }
 
 // BuildGraphArtifacts 将解析完成的依赖列表转换为图结构对应的节点与关联边集合
@@ -48,9 +48,9 @@ func moduleNodeID(ecosystem, path, version string) string {
 // 因此即便合并多个配置文件的数据，也能保证每一组（生态、路径、版本）组合仅生成一个节点。
 //
 // filePath：未添加前缀的配置文件路径，常见如 go.mod、pom.xml 等清单文件。
-// 跨仓库命名空间由后续 applyRepoPrefix 统一处理文件与模块之间的关联边，
+// 跨仓库命名空间由后续 applyPkgName 统一处理文件与模块之间的关联边，
 // 模块自身唯一标识不追加仓库前缀。模块统一使用 module:: 虚拟前缀，
-// 与导出器现有的 external::、annotation:: 前缀规范保持一致。
+// 与导出器现有的 ext::、annotation:: 前缀规范保持一致。
 func BuildGraphArtifacts(filePath string, specs []Spec) ([]*basetypes.Node, []*basetypes.Edge) {
 	if len(specs) == 0 {
 		return nil, nil

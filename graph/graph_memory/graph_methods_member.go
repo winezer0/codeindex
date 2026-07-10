@@ -34,11 +34,11 @@ func (g *Graph) MemberMethodsByType() map[string][]graph_store.MemberMethodInfo 
 		}
 		dedup[m.ID] = struct{}{}
 		out[typeID] = append(out[typeID], graph_store.MemberMethodInfo{
-			MethodID:   m.ID,
-			Name:       m.Name,
-			FilePath:   m.FilePath,
-			StartLine:  m.StartLine,
-			RepoPrefix: m.RepoPrefix,
+			MethodID:  m.ID,
+			Name:      m.Name,
+			FilePath:  m.FilePath,
+			StartLine: m.StartLine,
+			PkgName:   m.PkgName,
 		})
 	}
 	if len(out) == 0 {

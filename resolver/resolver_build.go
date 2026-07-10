@@ -68,7 +68,7 @@ func (r *Resolver) buildDepModuleIndex() {
 		if mp == "" || strings.Contains(mp, "::") {
 			continue
 		}
-		by[n.RepoPrefix] = append(by[n.RepoPrefix], depModuleEntry{
+		by[n.PkgName] = append(by[n.PkgName], depModuleEntry{
 			modulePath: mp,
 			node:       n,
 		})
@@ -84,8 +84,8 @@ func (r *Resolver) buildDepModuleIndex() {
 
 // extractModulePath 从节点ID中提取模块路径，兼容新旧两种格式
 func extractModulePath(id string) string {
-	if tn := basetypes.ParseUnifiedNodeID(id); tn.Package != "" && tn.Origin == basetypes.OriginExt {
-		return tn.Package
+	if tn := basetypes.ParseUnifiedNodeID(id); tn.PkgName != "" && tn.Origin == basetypes.OriginExt {
+		return tn.PkgName
 	}
 	if strings.HasPrefix(id, "dep::") {
 		return strings.TrimPrefix(id, "dep::")
@@ -108,7 +108,7 @@ func (r *Resolver) boundImplsFor(abstractName string) map[string]struct{} {
 // buildReachabilityIndex walks all EdgeImports edges once and records,
 // for each caller file, the set of directories of imported (indexed)
 // packages. Resolved import edges point at a file node directly;
-// unresolved ones still carry `unresolved::import::<importPath>`,
+// unresolved ones still carry `UNRS::import::<importPath>`,
 // which we look up via the same dirIndex resolveImport uses, so the
 // reachability index is correct even before import resolution races
 // to completion in the parallel pass.
@@ -147,7 +147,7 @@ func (r *Resolver) buildReachabilityIndex() {
 					importedDir = filepath.Dir(files[0].FilePath)
 				}
 			}
-		case strings.HasPrefix(e.To, "external::"):
+		case strings.HasPrefix(e.To, "ext::"):
 			// External / unindexed package — nothing to add.
 		default:
 			if n := r.graph.GetNode(e.To); n != nil && n.Kind == basetypes.KindFile {

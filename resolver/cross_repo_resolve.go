@@ -17,8 +17,8 @@ import (
 // the commit cost.
 func (cr *CrossRepoResolver) resolveEdge(e *basetypes.Edge, stats *CrossRepoStats, batch *[]graph_store.EdgeReindex) {
 	oldTo := e.To
-	// UnresolvedName handles BOTH the bare `unresolved::X` and the
-	// multi-repo `<repo>::unresolved::X` forms; a plain TrimPrefix only
+	// UnresolvedName handles BOTH the bare `UNRS::X` and the
+	// multi-repo `<repo>::UNRS::X` forms; a plain TrimPrefix only
 	// strips the bare form, leaving prefixed stubs (which fix-1's widened
 	// EdgesWithUnresolvedTarget now feeds this pass) with target=full-id —
 	// so the lookup key matched no node and missed the per-pass name cache,
@@ -59,11 +59,11 @@ func (cr *CrossRepoResolver) resolveEdge(e *basetypes.Edge, stats *CrossRepoStat
 	}
 }
 
-// callerRepoPrefix returns the RepoPrefix of the node that owns the edge's From field.
-func (cr *CrossRepoResolver) callerRepoPrefix(e *basetypes.Edge) string {
+// callerPkgName returns the PkgName of the node that owns the edge's From field.
+func (cr *CrossRepoResolver) callerPkgName(e *basetypes.Edge) string {
 	fromNode := cr.cachedGetNode(e.From)
 	if fromNode != nil {
-		return fromNode.RepoPrefix
+		return fromNode.PkgName
 	}
 	return ""
 }
@@ -75,14 +75,14 @@ func (cr *CrossRepoResolver) resolveFunctionCall(e *basetypes.Edge, funcName str
 		return
 	}
 
-	callerRepo := cr.callerRepoPrefix(e)
+	callerRepo := cr.callerPkgName(e)
 	callerWS := cr.callerWorkspaceID(e)
 	reachable := cr.reachabilityChecker(e)
 
 	// 1. Prefer same-repo match.
 	for _, c := range candidates {
 		if (c.Kind == basetypes.KindFunction || c.Kind == basetypes.KindMethod) &&
-			c.RepoPrefix == callerRepo {
+			c.PkgName == callerRepo {
 			e.To = c.ID
 			stats.Resolved++
 			return
@@ -101,7 +101,7 @@ func (cr *CrossRepoResolver) resolveFunctionCall(e *basetypes.Edge, funcName str
 		if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod {
 			continue
 		}
-		if !reachable(c.RepoPrefix) {
+		if !reachable(c.PkgName) {
 			continue
 		}
 		if !cr.crossWorkspaceEligible(callerWS, candidateWorkspaceID(c), "") {
@@ -111,7 +111,7 @@ func (cr *CrossRepoResolver) resolveFunctionCall(e *basetypes.Edge, funcName str
 		e.CrossRepo = true
 		stats.Resolved++
 		stats.CrossRepoEdges++
-		stats.ByRepo[c.RepoPrefix]++
+		stats.ByRepo[c.PkgName]++
 		return
 	}
 
@@ -119,7 +119,7 @@ func (cr *CrossRepoResolver) resolveFunctionCall(e *basetypes.Edge, funcName str
 }
 
 func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string, stats *CrossRepoStats) {
-	callerRepo := cr.callerRepoPrefix(e)
+	callerRepo := cr.callerPkgName(e)
 	callerWS := cr.callerWorkspaceID(e)
 
 	// npm-alias rewrite: see Resolver.resolveImport. Applied here too
@@ -142,10 +142,10 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 		}
 		if picked != nil {
 			e.To = picked.ID
-			if picked.RepoPrefix != callerRepo {
+			if picked.PkgName != callerRepo {
 				e.CrossRepo = true
 				stats.CrossRepoEdges++
-				stats.ByRepo[picked.RepoPrefix]++
+				stats.ByRepo[picked.PkgName]++
 			}
 			stats.Resolved++
 			return
@@ -179,7 +179,7 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 		if n.Kind != basetypes.KindFile {
 			return
 		}
-		if n.RepoPrefix == callerRepo {
+		if n.PkgName == callerRepo {
 			if sameRepo == nil {
 				sameRepo = n
 			}
@@ -247,7 +247,7 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 		e.CrossRepo = true
 		stats.Resolved++
 		stats.CrossRepoEdges++
-		stats.ByRepo[picked.RepoPrefix]++
+		stats.ByRepo[picked.PkgName]++
 		return
 	}
 
@@ -268,10 +268,10 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 			if node := cr.cachedGetNodeByQualName(pkg); node != nil &&
 				cr.crossWorkspaceEligible(callerWS, candidateWorkspaceID(node), pkg) {
 				e.To = node.ID
-				if node.RepoPrefix != callerRepo {
+				if node.PkgName != callerRepo {
 					e.CrossRepo = true
 					stats.CrossRepoEdges++
-					stats.ByRepo[node.RepoPrefix]++
+					stats.ByRepo[node.PkgName]++
 				}
 				stats.Resolved++
 				return
@@ -283,7 +283,7 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 	e.To = basetypes.ToNode{
 		NodeKind:   basetypes.KindImport,
 		Name:       importPath,
-		Package:    importPath,
+		PkgName:    importPath,
 		Origin:     basetypes.OriginExt,
 		IsResolved: true,
 	}.ToString()
@@ -297,7 +297,7 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 		return
 	}
 
-	callerRepo := cr.callerRepoPrefix(e)
+	callerRepo := cr.callerPkgName(e)
 	callerWS := cr.callerWorkspaceID(e)
 	receiverType := edgeReceiverType(e)
 	reachable := cr.reachabilityChecker(e)
@@ -307,7 +307,7 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 		// Same-repo + exact type.
 		for _, c := range candidates {
 			if c.Kind == basetypes.KindMethod &&
-				c.RepoPrefix == callerRepo &&
+				c.PkgName == callerRepo &&
 				nodeReceiverType(c) == receiverType {
 				e.To = c.ID
 				e.Confidence = 0.95
@@ -321,7 +321,7 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 			if c.Kind != basetypes.KindMethod || nodeReceiverType(c) != receiverType {
 				continue
 			}
-			if !reachable(c.RepoPrefix) {
+			if !reachable(c.PkgName) {
 				continue
 			}
 			if !cr.crossWorkspaceEligible(callerWS, candidateWorkspaceID(c), "") {
@@ -332,14 +332,14 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 			e.Confidence = 0.85
 			stats.Resolved++
 			stats.CrossRepoEdges++
-			stats.ByRepo[c.RepoPrefix]++
+			stats.ByRepo[c.PkgName]++
 			return
 		}
 	}
 
 	// Fallback: name-only matching (methods first, then functions for pkg.Func() calls).
 	for _, c := range candidates {
-		if c.Kind == basetypes.KindMethod && c.RepoPrefix == callerRepo {
+		if c.Kind == basetypes.KindMethod && c.PkgName == callerRepo {
 			e.To = c.ID
 			stats.Resolved++
 			return
@@ -349,7 +349,7 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 		if c.Kind != basetypes.KindMethod {
 			continue
 		}
-		if !reachable(c.RepoPrefix) {
+		if !reachable(c.PkgName) {
 			continue
 		}
 		if !cr.crossWorkspaceEligible(callerWS, candidateWorkspaceID(c), "") {
@@ -359,11 +359,11 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 		e.CrossRepo = true
 		stats.Resolved++
 		stats.CrossRepoEdges++
-		stats.ByRepo[c.RepoPrefix]++
+		stats.ByRepo[c.PkgName]++
 		return
 	}
 	for _, c := range candidates {
-		if c.Kind == basetypes.KindFunction && c.RepoPrefix == callerRepo {
+		if c.Kind == basetypes.KindFunction && c.PkgName == callerRepo {
 			e.To = c.ID
 			stats.Resolved++
 			return
@@ -373,7 +373,7 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 		if c.Kind != basetypes.KindFunction {
 			continue
 		}
-		if !reachable(c.RepoPrefix) {
+		if !reachable(c.PkgName) {
 			continue
 		}
 		if !cr.crossWorkspaceEligible(callerWS, candidateWorkspaceID(c), "") {
@@ -383,7 +383,7 @@ func (cr *CrossRepoResolver) resolveMethodCall(e *basetypes.Edge, methodName str
 		e.CrossRepo = true
 		stats.Resolved++
 		stats.CrossRepoEdges++
-		stats.ByRepo[c.RepoPrefix]++
+		stats.ByRepo[c.PkgName]++
 		return
 	}
 

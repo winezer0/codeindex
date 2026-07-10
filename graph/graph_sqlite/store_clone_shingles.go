@@ -16,7 +16,7 @@ var (
 	_ graph_store.CloneShingleReader = (*Store)(nil)
 )
 
-// shingleChunk bounds how many (node_id, repo_prefix, shingles) tuples
+// shingleChunk bounds how many (node_id, pkg_name, shingles) tuples
 // ride in a single multi-row INSERT. SQLite's default compiled-in host
 // parameter limit is 999; at 3 params per row that caps a statement at
 // 333 rows, so 300 leaves headroom. Mirrors mtimeChunk.
@@ -51,7 +51,7 @@ func decodeShingles(b []byte) []uint64 {
 // exceeds SQLite's host-parameter limit. Idempotent on node_id:
 // re-running with overlapping keys replaces in place. Empty input is a
 // no-op.
-func (s *Store) BulkSetCloneShingles(repoPrefix string, rows map[string][]uint64) error {
+func (s *Store) BulkSetCloneShingles(pkgName string, rows map[string][]uint64) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -86,13 +86,13 @@ func (s *Store) BulkSetCloneShingles(repoPrefix string, rows map[string][]uint64
 		// Build a multi-row INSERT OR REPLACE: (?, ?, ?), (?, ?, ?), ...
 		args := make([]any, 0, len(batch)*3)
 		stmt := make([]byte, 0, 64+len(batch)*16)
-		stmt = append(stmt, "INSERT OR REPLACE INTO clone_shingles (node_id, repo_prefix, shingles) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO clone_shingles (node_id, pkg_name, shingles) VALUES "...)
 		for i, e := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?, ?, ?)"...)
-			args = append(args, e.id, repoPrefix, e.blob)
+			args = append(args, e.id, pkgName, e.blob)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -166,10 +166,10 @@ func (s *Store) DeleteCloneShingles(nodeIDs []string) error {
 // prefix as a fresh map. It always returns a non-nil (possibly empty)
 // map and surfaces any query error. An empty/absent prefix yields an
 // empty map, not an error.
-func (s *Store) LoadCloneShingles(repoPrefix string) (map[string][]uint64, error) {
+func (s *Store) LoadCloneShingles(pkgName string) (map[string][]uint64, error) {
 	rows, err := s.db.Query(
-		`SELECT node_id, shingles FROM clone_shingles WHERE repo_prefix = ?`,
-		repoPrefix,
+		`SELECT node_id, shingles FROM clone_shingles WHERE pkg_name = ?`,
+		pkgName,
 	)
 	if err != nil {
 		return nil, err

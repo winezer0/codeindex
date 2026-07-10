@@ -9,13 +9,13 @@ import (
 
 // grpcStubPrefix is the placeholder namespace the Go extractor emits
 // for a gRPC client-stub call it can't land locally
-// (`unresolved::grpc::<Service>::<Method>`).
+// (`UNRS::grpc::<Service>::<Method>`).
 const grpcStubPrefix = unresolvedPrefix + "grpc::"
 
 // ResolveGRPCStubCalls 是 gRPC stub-call 层（M4）的图级物化 pass。它把每条
 // gRPC 客户端 stub 方法调用——由 Go 抽取器作为一条 EdgeCalls 边发出，指向
-// `unresolved::grpc::<Service>::<Method>` 占位符，携带
-// `Meta["via"]="grpc.stub"` 以及 `grpc_service` / `grpc_method`——落到实现该
+// `UNRS::grpc::<Service>::<Method>` 占位符，携带
+// `Meta[basetypes.MetaVia]="grpc.stub"` 以及 `grpc_service` / `grpc_method`——落到实现该
 // RPC 的服务端 handler 方法上。
 //
 // Handler 发现按优先级使用两个信号：
@@ -52,7 +52,7 @@ func ResolveGRPCStubCalls(g graph_store.Store) int {
 	resolved := 0
 	var reindexBatch []graph_store.EdgeReindex
 	// First pass: collect every grpc.stub edge plus the From IDs we'll
-	// need to read RepoPrefix off, so the per-edge GetNode below
+	// need to read PkgName off, so the per-edge GetNode below
 	// collapses to a single GetNodesByIDs batch on disk backends.
 	type stubEdge struct {
 		edge            *basetypes.Edge
@@ -64,7 +64,7 @@ func ResolveGRPCStubCalls(g graph_store.Store) int {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != "grpc.stub" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "grpc.stub" {
 			continue
 		}
 		service, _ := e.Meta["grpc_service"].(string)
@@ -87,7 +87,7 @@ func ResolveGRPCStubCalls(g graph_store.Store) int {
 		e := s.edge
 		callerRepo := ""
 		if from := callerNodes[e.From]; from != nil {
-			callerRepo = from.RepoPrefix
+			callerRepo = from.PkgName
 		}
 		handlerID, origin, conf := idx.lookup(s.service, s.method, callerRepo)
 
@@ -180,12 +180,12 @@ func buildGRPCHandlerIndex(g graph_store.Store) *grpcHandlerIndex {
 		nodes := make([]*basetypes.Node, 0, len(infos))
 		for _, m := range infos {
 			nodes = append(nodes, &basetypes.Node{
-				ID:         m.MethodID,
-				Kind:       basetypes.KindMethod,
-				Name:       m.Name,
-				FilePath:   m.FilePath,
-				StartLine:  m.StartLine,
-				RepoPrefix: m.RepoPrefix,
+				ID:        m.MethodID,
+				Kind:      basetypes.KindMethod,
+				Name:      m.Name,
+				FilePath:  m.FilePath,
+				StartLine: m.StartLine,
+				PkgName:   m.PkgName,
 			})
 		}
 		methodsByType[typeID] = nodes
@@ -237,7 +237,7 @@ func buildGRPCHandlerIndex(g graph_store.Store) *grpcHandlerIndex {
 		}
 		regRepo, regDir := "", ""
 		if from := regFromNodes[e.From]; from != nil {
-			regRepo = from.RepoPrefix
+			regRepo = from.PkgName
 			regDir = grpcParentDir(from.FilePath)
 		}
 		typeNode := pickGRPCType(typesByName[implType], regRepo, regDir)
@@ -309,7 +309,7 @@ func pickGRPCType(candidates []*basetypes.Node, repo, dir string) *basetypes.Nod
 		if dir != "" && grpcParentDir(n.FilePath) == dir {
 			return n
 		}
-		if repo != "" && n.RepoPrefix == repo {
+		if repo != "" && n.PkgName == repo {
 			sameRepo = append(sameRepo, n)
 		}
 	}
@@ -332,7 +332,7 @@ func pickGRPCHandler(methods []*basetypes.Node, name, callerRepo string) *basety
 		}
 		seen[m.ID] = true
 		all = append(all, m)
-		if callerRepo != "" && m.RepoPrefix == callerRepo {
+		if callerRepo != "" && m.PkgName == callerRepo {
 			sameRepo = append(sameRepo, m)
 		}
 	}

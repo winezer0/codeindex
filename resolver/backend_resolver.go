@@ -9,7 +9,7 @@ import (
 // graph.BackendResolver before running its Go-side worker pool.
 // Default on for the disk-backed daemon: the backend resolver runs
 // one query per rule rather than one round-trip per unresolved edge.
-// With the multi-repo encoding exposing 100k+ `unresolved::*` edges
+// With the multi-repo encoding exposing 100k+ `UNRS::*` edges
 // at warmup, the per-edge Go path is the difference between a sub-
 // 10-minute warmup and a hang / OOM. Set GORTEX_BACKEND_RESOLVER=0
 // to opt back out for the edge case where a small in-memory corpus

@@ -31,7 +31,7 @@ func (r *Registry) Add(c Contract) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.byID[c.ID] = append(r.byID[c.ID], c)
-	r.byRepo[c.RepoPrefix] = append(r.byRepo[c.RepoPrefix], c)
+	r.byRepo[c.PkgName] = append(r.byRepo[c.PkgName], c)
 	if c.SymbolID != "" {
 		r.bySymbol[c.SymbolID] = append(r.bySymbol[c.SymbolID], c)
 	}
@@ -41,18 +41,18 @@ func (r *Registry) Add(c Contract) {
 
 // AddAll 批量新增一批契约，统一设置这批契约的仓库前缀；
 // 契约自身已有的 WorkspaceID 会保留不覆盖，如需批量填充空间标识使用 AddAllScoped
-func (r *Registry) AddAll(contracts []Contract, repoPrefix string) {
+func (r *Registry) AddAll(contracts []Contract, pkgName string) {
 	for i := range contracts {
-		contracts[i].RepoPrefix = repoPrefix
+		contracts[i].PkgName = pkgName
 		r.Add(contracts[i])
 	}
 }
 
 // AddAllScoped 批量插入多条契约，赋值仓库前缀；传入非空 workspaceID 时同步赋值。
-// 逻辑与索引器通过 Indexer.applyRepoPrefix 给图节点赋值的逻辑保持一致。
-func (r *Registry) AddAllScoped(contracts []Contract, repoPrefix, workspaceID string) {
+// 逻辑与索引器通过 Indexer.applyPkgName 给图节点赋值的逻辑保持一致。
+func (r *Registry) AddAllScoped(contracts []Contract, pkgName, workspaceID string) {
 	for i := range contracts {
-		contracts[i].RepoPrefix = repoPrefix
+		contracts[i].PkgName = pkgName
 		if workspaceID != "" && contracts[i].WorkspaceID == "" {
 			contracts[i].WorkspaceID = workspaceID
 		}
@@ -69,7 +69,7 @@ func (r *Registry) ReplaceByID(id string, list []Contract) {
 
 	// 从所有辅助索引中移除该ID对应的全部旧条目
 	for _, old := range r.byID[id] {
-		r.byRepo[old.RepoPrefix] = removeContract(r.byRepo[old.RepoPrefix], old)
+		r.byRepo[old.PkgName] = removeContract(r.byRepo[old.PkgName], old)
 		if old.SymbolID != "" {
 			r.bySymbol[old.SymbolID] = removeContract(r.bySymbol[old.SymbolID], old)
 		}
@@ -81,7 +81,7 @@ func (r *Registry) ReplaceByID(id string, list []Contract) {
 	// Re-insert.
 	for _, c := range list {
 		r.byID[id] = append(r.byID[id], c)
-		r.byRepo[c.RepoPrefix] = append(r.byRepo[c.RepoPrefix], c)
+		r.byRepo[c.PkgName] = append(r.byRepo[c.PkgName], c)
 		if c.SymbolID != "" {
 			r.bySymbol[c.SymbolID] = append(r.bySymbol[c.SymbolID], c)
 		}
@@ -117,8 +117,8 @@ func (r *Registry) UpgradeBareTypeRefs(lookup TypeLookup) {
 			if list[i].Meta == nil {
 				continue
 			}
-			upgrade(list[i].Meta, "request_type", list[i].RepoPrefix)
-			upgrade(list[i].Meta, "response_type", list[i].RepoPrefix)
+			upgrade(list[i].Meta, "request_type", list[i].PkgName)
+			upgrade(list[i].Meta, "response_type", list[i].PkgName)
 		}
 		r.byID[id] = list
 	}
@@ -130,8 +130,8 @@ func (r *Registry) UpgradeBareTypeRefs(lookup TypeLookup) {
 				if list[i].Meta == nil {
 					continue
 				}
-				upgrade(list[i].Meta, "request_type", list[i].RepoPrefix)
-				upgrade(list[i].Meta, "response_type", list[i].RepoPrefix)
+				upgrade(list[i].Meta, "request_type", list[i].PkgName)
+				upgrade(list[i].Meta, "response_type", list[i].PkgName)
 			}
 			m[k] = list
 		}
@@ -152,10 +152,10 @@ func (r *Registry) ByID(id string) []Contract {
 }
 
 // ByRepo 返回归属指定仓库前缀的全部契约
-func (r *Registry) ByRepo(repoPrefix string) []Contract {
+func (r *Registry) ByRepo(pkgName string) []Contract {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	src := r.byRepo[repoPrefix]
+	src := r.byRepo[pkgName]
 	out := make([]Contract, len(src))
 	copy(out, src)
 	return out
@@ -245,11 +245,11 @@ func (r *Registry) Clear() {
 }
 
 // EvictRepo 驱逐归属指定仓库前缀的全部契约，返回删除契约总条数
-func (r *Registry) EvictRepo(repoPrefix string) int {
+func (r *Registry) EvictRepo(pkgName string) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	contracts := r.byRepo[repoPrefix]
+	contracts := r.byRepo[pkgName]
 	if len(contracts) == 0 {
 		return 0
 	}
@@ -293,7 +293,7 @@ func (r *Registry) EvictRepo(repoPrefix string) int {
 	}
 
 	removed := len(contracts)
-	delete(r.byRepo, repoPrefix)
+	delete(r.byRepo, pkgName)
 	return removed
 }
 
@@ -303,7 +303,7 @@ func removeContract(contracts []Contract, target Contract) []Contract {
 	out := contracts[:0]
 	for _, c := range contracts {
 		if c.FilePath == target.FilePath && c.SymbolID == target.SymbolID &&
-			c.Role == target.Role && c.ID == target.ID && c.RepoPrefix == target.RepoPrefix {
+			c.Role == target.Role && c.ID == target.ID && c.PkgName == target.PkgName {
 			continue
 		}
 		out = append(out, c)

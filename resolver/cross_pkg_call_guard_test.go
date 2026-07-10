@@ -78,7 +78,7 @@ func TestJSTSCallEdges_FalsePositivesAndNegatives(t *testing.T) {
 		wantTo string
 		// forbidTo, when set, is a node the call must NOT resolve to.
 		forbidTo string
-		// wantUnresolved requires the edge to stay an `unresolved::`
+		// wantUnresolved requires the edge to stay an `UNRS::`
 		// placeholder (the false positive was suppressed, with no
 		// reachable genuine target to fall back to).
 		wantUnresolved bool
@@ -277,30 +277,30 @@ func TestCrossPackageGuard_RevertsUnreachableNameMatch(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			g := graph_memory.New()
-			g.AddNode(&basetypes.Node{ID: "pkgA/a.go", Kind: basetypes.KindFile, FilePath: "pkgA/a.go", Language: "go", RepoPrefix: "r"})
-			g.AddNode(&basetypes.Node{ID: "pkgA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkgA/a.go", Language: "go", RepoPrefix: "r"})
+			g.AddNode(&basetypes.Node{ID: "pkgA/a.go", Kind: basetypes.KindFile, FilePath: "pkgA/a.go", Language: "go", PkgName: "r"})
+			g.AddNode(&basetypes.Node{ID: "pkgA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkgA/a.go", Language: "go", PkgName: "r"})
 
 			// The only `helper` candidate lives in targetDir.
 			targetFile := tc.targetDir + "/b.go"
 			targetID := targetFile + "::helper"
-			g.AddNode(&basetypes.Node{ID: targetFile, Kind: basetypes.KindFile, FilePath: targetFile, Language: "go", RepoPrefix: "r"})
-			g.AddNode(&basetypes.Node{ID: targetID, Kind: basetypes.KindFunction, Name: "helper", FilePath: targetFile, Language: "go", RepoPrefix: "r"})
+			g.AddNode(&basetypes.Node{ID: targetFile, Kind: basetypes.KindFile, FilePath: targetFile, Language: "go", PkgName: "r"})
+			g.AddNode(&basetypes.Node{ID: targetID, Kind: basetypes.KindFunction, Name: "helper", FilePath: targetFile, Language: "go", PkgName: "r"})
 
 			// A decoy file in the imported package so the import resolves
 			// to a real directory even when the candidate lives elsewhere.
 			if tc.importedDir != "" && tc.importedDir != tc.targetDir {
 				decoy := tc.importedDir + "/x.go"
-				g.AddNode(&basetypes.Node{ID: decoy, Kind: basetypes.KindFile, FilePath: decoy, Language: "go", RepoPrefix: "r"})
+				g.AddNode(&basetypes.Node{ID: decoy, Kind: basetypes.KindFile, FilePath: decoy, Language: "go", PkgName: "r"})
 			}
 			if tc.importedDir != "" {
 				g.AddEdge(&basetypes.Edge{
-					From: "pkgA/a.go", To: "unresolved::import::" + tc.importedDir,
+					From: "pkgA/a.go", To: "UNRS::import::" + tc.importedDir,
 					Kind: basetypes.EdgeImports, SourceFile: "pkgA/a.go", Line: 1,
 				})
 			}
 
 			call := &basetypes.Edge{
-				From: "pkgA/a.go::Caller", To: "unresolved::helper",
+				From: "pkgA/a.go::Caller", To: "UNRS::helper",
 				Kind: basetypes.EdgeCalls, SourceFile: "pkgA/a.go", Line: 5,
 			}
 			g.AddEdge(call)
@@ -316,8 +316,8 @@ func TestCrossPackageGuard_RevertsUnreachableNameMatch(t *testing.T) {
 			}
 
 			if tc.wantResolved == "" {
-				if call.To != "unresolved::helper" {
-					t.Errorf("guard should have reverted the edge; To = %q, want unresolved::helper", call.To)
+				if call.To != "UNRS::helper" {
+					t.Errorf("guard should have reverted the edge; To = %q, want UNRS::helper", call.To)
 				}
 				// A reverted edge must carry no resolution provenance.
 				if call.Origin != "" {
@@ -345,8 +345,8 @@ func TestCrossPackageGuard_RevertsUnreachableNameMatch(t *testing.T) {
 // that path records the churn.
 func TestCrossPackageGuard_RevertRoutedThroughProvenance(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "pkgA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkgA/a.go", Language: "go", RepoPrefix: "r"})
-	g.AddNode(&basetypes.Node{ID: "pkgC/b.go::helper", Kind: basetypes.KindFunction, Name: "helper", FilePath: "pkgC/b.go", Language: "go", RepoPrefix: "r"})
+	g.AddNode(&basetypes.Node{ID: "pkgA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkgA/a.go", Language: "go", PkgName: "r"})
+	g.AddNode(&basetypes.Node{ID: "pkgC/b.go::helper", Kind: basetypes.KindFunction, Name: "helper", FilePath: "pkgC/b.go", Language: "go", PkgName: "r"})
 
 	// A call edge as it sits post-resolution: pointed at a (to be
 	// rejected) cross-package target with a weak resolution Origin.
@@ -364,7 +364,7 @@ func TestCrossPackageGuard_RevertRoutedThroughProvenance(t *testing.T) {
 	if !g.SetEdgeProvenance(call, "") {
 		t.Fatal("clearing a non-empty resolution Origin must change identity")
 	}
-	call.To = "unresolved::helper"
+	call.To = "UNRS::helper"
 	call.Confidence = 0
 	g.ReindexEdge(call, oldResolved)
 
@@ -375,7 +375,7 @@ func TestCrossPackageGuard_RevertRoutedThroughProvenance(t *testing.T) {
 	if err := g.VerifyEdgeIdentities(); err != nil {
 		t.Fatalf("edge identities inconsistent after guarded revert: %v", err)
 	}
-	if got := g.GetOutEdges("pkgA/a.go::Caller"); len(got) != 1 || got[0].To != "unresolved::helper" || got[0].Origin != "" {
+	if got := g.GetOutEdges("pkgA/a.go::Caller"); len(got) != 1 || got[0].To != "UNRS::helper" || got[0].Origin != "" {
 		t.Errorf("reverted edge has wrong state: %+v", got)
 	}
 }
@@ -385,13 +385,13 @@ func TestCrossPackageGuard_RevertRoutedThroughProvenance(t *testing.T) {
 // call resolving to a method whose package the caller imports survives.
 func TestCrossPackageGuard_KeepsImportedMethodCall(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "pkgA/a.go", Kind: basetypes.KindFile, FilePath: "pkgA/a.go", Language: "go", RepoPrefix: "r"})
-	g.AddNode(&basetypes.Node{ID: "pkgA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkgA/a.go", Language: "go", RepoPrefix: "r"})
-	g.AddNode(&basetypes.Node{ID: "pkgB/b.go", Kind: basetypes.KindFile, FilePath: "pkgB/b.go", Language: "go", RepoPrefix: "r"})
-	g.AddNode(&basetypes.Node{ID: "pkgB/b.go::Worker.handle", Kind: basetypes.KindMethod, Name: "handle", FilePath: "pkgB/b.go", Language: "go", RepoPrefix: "r"})
+	g.AddNode(&basetypes.Node{ID: "pkgA/a.go", Kind: basetypes.KindFile, FilePath: "pkgA/a.go", Language: "go", PkgName: "r"})
+	g.AddNode(&basetypes.Node{ID: "pkgA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkgA/a.go", Language: "go", PkgName: "r"})
+	g.AddNode(&basetypes.Node{ID: "pkgB/b.go", Kind: basetypes.KindFile, FilePath: "pkgB/b.go", Language: "go", PkgName: "r"})
+	g.AddNode(&basetypes.Node{ID: "pkgB/b.go::Worker.handle", Kind: basetypes.KindMethod, Name: "handle", FilePath: "pkgB/b.go", Language: "go", PkgName: "r"})
 
-	g.AddEdge(&basetypes.Edge{From: "pkgA/a.go", To: "unresolved::import::pkgB", Kind: basetypes.EdgeImports, SourceFile: "pkgA/a.go", Line: 1})
-	call := &basetypes.Edge{From: "pkgA/a.go::Caller", To: "unresolved::*.handle", Kind: basetypes.EdgeCalls, SourceFile: "pkgA/a.go", Line: 5}
+	g.AddEdge(&basetypes.Edge{From: "pkgA/a.go", To: "UNRS::import::pkgB", Kind: basetypes.EdgeImports, SourceFile: "pkgA/a.go", Line: 1})
+	call := &basetypes.Edge{From: "pkgA/a.go::Caller", To: "UNRS::*.handle", Kind: basetypes.EdgeCalls, SourceFile: "pkgA/a.go", Line: 5}
 	g.AddEdge(call)
 
 	New(g).ResolveAll()
@@ -413,7 +413,7 @@ func TestCrossPackageGuard_LeavesExternEdges(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "lib/pkg/pkg.go::DoThing", Kind: basetypes.KindFunction, Name: "DoThing", FilePath: "lib/pkg/pkg.go", Language: "go"})
 
 	call := &basetypes.Edge{
-		From: "consumer/main.go::Caller", To: "unresolved::extern::lib/pkg::DoThing",
+		From: "consumer/main.go::Caller", To: "UNRS::extern::lib/pkg::DoThing",
 		Kind: basetypes.EdgeCalls, SourceFile: "consumer/main.go", Line: 5,
 	}
 	g.AddEdge(call)

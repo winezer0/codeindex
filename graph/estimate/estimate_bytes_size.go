@@ -34,7 +34,7 @@ func NodeBytes(n *basetypes.Node) uint64 {
 		return 0
 	}
 	b := uint64(nodeStructOverhead)
-	b += uint64(len(n.ID) + len(n.Name) + len(n.QualName) + len(n.FilePath) + len(n.Language) + len(n.RepoPrefix))
+	b += uint64(len(n.ID) + len(n.Name) + len(n.QualName) + len(n.FilePath) + len(n.Language) + len(n.PkgName))
 	b += MetaBytes(n.Meta)
 	return b
 }

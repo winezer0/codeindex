@@ -26,14 +26,14 @@ func strictBoundary() CrossWorkspaceDepLookup {
 func worktreeImportGraph(callerWS string) (*graph_memory.Graph, *basetypes.Edge) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "sherlock/main.go", Kind: basetypes.KindFile, Name: "main.go",
-		FilePath: "sherlock/main.go", Language: "go", RepoPrefix: "sherlock", WorkspaceID: callerWS})
+		FilePath: "sherlock/main.go", Language: "go", PkgName: "sherlock", WorkspaceID: callerWS})
 	// Canonical checkout (workspace "base").
 	g.AddNode(&basetypes.Node{ID: "oas-orm/orm.go::orm", Kind: basetypes.KindPackage, Name: "orm", QualName: "oas-orm",
-		FilePath: "oas-orm/orm.go", Language: "go", RepoPrefix: "oas-orm", WorkspaceID: "base"})
+		FilePath: "oas-orm/orm.go", Language: "go", PkgName: "oas-orm", WorkspaceID: "base"})
 	// Worktree instance of the SAME module (workspace "task").
 	g.AddNode(&basetypes.Node{ID: "oas-orm@task/orm.go::orm", Kind: basetypes.KindPackage, Name: "orm", QualName: "oas-orm",
-		FilePath: "oas-orm@task/orm.go", Language: "go", RepoPrefix: "oas-orm@task", WorkspaceID: "task"})
-	edge := &basetypes.Edge{From: "sherlock/main.go", To: "unresolved::import::oas-orm",
+		FilePath: "oas-orm@task/orm.go", Language: "go", PkgName: "oas-orm@task", WorkspaceID: "task"})
+	edge := &basetypes.Edge{From: "sherlock/main.go", To: "UNRS::import::oas-orm",
 		Kind: basetypes.EdgeImports, SourceFile: "sherlock/main.go", Line: 3}
 	g.AddEdge(edge)
 	return g, edge
@@ -98,10 +98,10 @@ func TestCrossRepoImport_UnrelatedWorkspaceStaysExternal(t *testing.T) {
 func TestCrossRepoImport_DeclaredDepResolvesToCanonical(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "sherlock/main.go", Kind: basetypes.KindFile, Name: "main.go",
-		FilePath: "sherlock/main.go", Language: "go", RepoPrefix: "sherlock", WorkspaceID: "task"})
+		FilePath: "sherlock/main.go", Language: "go", PkgName: "sherlock", WorkspaceID: "task"})
 	g.AddNode(&basetypes.Node{ID: "oas-orm/orm.go::orm", Kind: basetypes.KindPackage, Name: "orm", QualName: "oas-orm",
-		FilePath: "oas-orm/orm.go", Language: "go", RepoPrefix: "oas-orm", WorkspaceID: "base"})
-	edge := &basetypes.Edge{From: "sherlock/main.go", To: "unresolved::import::oas-orm",
+		FilePath: "oas-orm/orm.go", Language: "go", PkgName: "oas-orm", WorkspaceID: "base"})
+	edge := &basetypes.Edge{From: "sherlock/main.go", To: "UNRS::import::oas-orm",
 		Kind: basetypes.EdgeImports, SourceFile: "sherlock/main.go", Line: 3}
 	g.AddEdge(edge)
 

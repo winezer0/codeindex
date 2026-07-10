@@ -1,7 +1,7 @@
 # `internal/resolver`
 
 Resolves unresolved edges in the graph — symbol references and
-imports recorded as `unresolved::...` placeholders by the per-language
+imports recorded as `UNRS::...` placeholders by the per-language
 extractors get rewritten to point at real graph nodes once those
 nodes exist.
 

@@ -52,7 +52,7 @@ func synthEventEdge(g graph_store.Store, from, to string) *basetypes.Edge {
 		if e == nil || e.From != from || e.To != to || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v == eventChannelVia {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v == eventChannelVia {
 			return e
 		}
 	}
@@ -134,7 +134,7 @@ func TestResolveEventChannelCalls_Idempotent(t *testing.T) {
 	count := 0
 	for e := range b.g.EdgesByKind(basetypes.EdgeCalls) {
 		if e != nil && e.Meta != nil {
-			if v, _ := e.Meta["via"].(string); v == eventChannelVia {
+			if v, _ := e.Meta[basetypes.MetaVia].(string); v == eventChannelVia {
 				count++
 			}
 		}

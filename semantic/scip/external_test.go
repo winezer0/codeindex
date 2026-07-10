@@ -161,9 +161,9 @@ func TestExternalFilePath(t *testing.T) {
 		pkgPath string
 		want    string
 	}{
-		{name: "Go package", lang: "go", pkgPath: "github.com/foo/bar", want: "external::go::github.com/foo/bar"},
-		{name: "Python package", lang: "python", pkgPath: "requests", want: "external::python::requests"},
-		{name: "npm package", lang: "typescript", pkgPath: "lodash", want: "external::typescript::lodash"},
+		{name: "Go package", lang: "go", pkgPath: "github.com/foo/bar", want: "ext::go::github.com/foo/bar"},
+		{name: "Python package", lang: "python", pkgPath: "requests", want: "ext::python::requests"},
+		{name: "npm package", lang: "typescript", pkgPath: "lodash", want: "ext::typescript::lodash"},
 		{name: "empty pkgPath", lang: "go", pkgPath: "", want: ""},
 	}
 	for _, tt := range tests {
@@ -188,7 +188,7 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	assert.Equal(t, basetypes.KindFunction, node.Kind)
 	assert.Equal(t, "Foo", node.Name)
 	assert.Equal(t, "go", node.Language)
-	assert.Equal(t, "external::go::github.com/foo/bar", node.FilePath)
+	assert.Equal(t, "ext::go::github.com/foo/bar", node.FilePath)
 	require.NotNil(t, node.Meta)
 	assert.Equal(t, true, node.Meta["external"])
 	assert.Equal(t, "scip", node.Meta["origin"])
@@ -281,7 +281,7 @@ func TestEnsureModuleNode(t *testing.T) {
 	assert.Equal(t, basetypes.KindModule, node.Kind)
 	assert.Equal(t, "github.com/foo/bar", node.Name)
 	assert.Equal(t, "go", node.Language)
-	assert.Equal(t, "external::go::github.com/foo/bar", node.FilePath)
+	assert.Equal(t, "ext::go::github.com/foo/bar", node.FilePath)
 	require.NotNil(t, node.Meta)
 	assert.Equal(t, "go", node.Meta["ecosystem"])
 	assert.Equal(t, "github.com/foo/bar", node.Meta["path"])

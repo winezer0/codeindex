@@ -15,9 +15,9 @@ func boundaryGraph() *graph_memory.Graph {
 	// A implements an interface method → caller-side dispatch boundary.
 	g.AddEdge(&basetypes.Edge{From: "A", To: "iface::I.M", Kind: basetypes.EdgeImplements, Origin: basetypes.OriginASTResolved})
 	// B calls an unresolved (dynamic-dispatch) target → callee-side floor.
-	g.AddEdge(&basetypes.Edge{From: "B", To: "unresolved::handler", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
+	g.AddEdge(&basetypes.Edge{From: "B", To: "UNRS::handler", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
 	// C calls a stdlib stub → listed but not floor-making.
-	g.AddEdge(&basetypes.Edge{From: "C", To: "stdlib::fmt.Println", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
+	g.AddEdge(&basetypes.Edge{From: "C", To: "std::fmt.Println", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	return g
 }
 
@@ -87,9 +87,9 @@ func TestClassifyDroppedTarget(t *testing.T) {
 		reason BoundaryReason
 		ok     bool
 	}{
-		{"unresolved::Foo", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
-		{"external::lodash.map", basetypes.EdgeCalls, BoundaryExternal, true},
-		{"stdlib::fmt.Println", basetypes.EdgeCalls, BoundaryStub, true},
+		{"UNRS::Foo", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
+		{"ext::lodash.map", basetypes.EdgeCalls, BoundaryExternal, true},
+		{"std::fmt.Println", basetypes.EdgeCalls, BoundaryStub, true},
 		{"pkg/x.go::Real", basetypes.EdgeCalls, "", false},
 	}
 	for _, tc := range cases {

@@ -52,7 +52,7 @@ func DetectTemporalOrphans(g graph_store.Store) TemporalOrphanReport {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		via, _ := e.Meta["via"].(string)
+		via, _ := e.Meta[basetypes.MetaVia].(string)
 		kind, _ := e.Meta["temporal_kind"].(string)
 		name, _ := e.Meta["temporal_name"].(string)
 		switch via {
@@ -88,7 +88,7 @@ func DetectTemporalOrphans(g graph_store.Store) TemporalOrphanReport {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		via, _ := e.Meta["via"].(string)
+		via, _ := e.Meta[basetypes.MetaVia].(string)
 		name, _ := e.Meta["temporal_name"].(string)
 		switch via {
 		case "temporal.signal-send":

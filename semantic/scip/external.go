@@ -75,15 +75,15 @@ func externalNodeID(lang, pkgPath, symName string) string {
 }
 
 // moduleNodeID 构造模块节点的标准化图节点 ID。
-// 委托到 basetypes.ModuleNodeID，使用 ToNode 统一编码格式
+// 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
 func moduleNodeID(lang, modulePath string) string {
-	return basetypes.ModuleNodeID(lang, modulePath, "")
+	return basetypes.MakeEcoModuleNodeID(lang, modulePath, "")
 }
 
 // sharedStdlibModuleID 返回标准库共享模块节点的标准化 ID。
-// 委托到 basetypes.ModuleNodeID，使用 ToNode 统一编码格式
+// 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
 func sharedStdlibModuleID(lang string) string {
-	return basetypes.ModuleNodeID(lang, "stdlib", "")
+	return basetypes.MakeEcoModuleNodeID(lang, "stdlib", "")
 }
 
 // kindForExternalSymbol 从 SCIP 外部符号的 path 部分推断其图节点类型。
@@ -211,10 +211,10 @@ func ensureModuleNode(g semtypes.Store, modulePath, lang, provider string) strin
 }
 
 // externalFilePath 为外部符号/模块构建虚拟文件路径。
-// 格式：external::<lang>::<pkgPath>
+// 格式：ext::<lang>::<pkgPath>
 func externalFilePath(lang, pkgPath string) string {
 	if pkgPath == "" {
 		return ""
 	}
-	return fmt.Sprintf("external::%s::%s", lang, pkgPath)
+	return fmt.Sprintf("ext::%s::%s", lang, pkgPath)
 }

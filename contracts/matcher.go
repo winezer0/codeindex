@@ -29,13 +29,13 @@ type MatchResult struct {
 //     an explicit inter-project import to wire up. Iteration 1 keeps
 //     it simple: orphan rather than pair.
 //
-// "Effective" means: WorkspaceID if set, else RepoPrefix —
+// "Effective" means: WorkspaceID if set, else PkgName —
 // the "missing → repo-name" default. So the previous behaviour (one
 // repo = one workspace = one project) still drops out for callers
 // that haven't started populating the slugs yet.
 //
 // The CrossRepo flag stays on a CrossLink whose provider and consumer
-// have different RepoPrefixes (legitimately so — two repos belonging
+// have different PkgNames (legitimately so — two repos belonging
 // to one workspace, e.g. `tuck-api` provider matched with `tuck-app`
 // consumer when both declare WorkspaceID = "tuck").
 //
@@ -93,7 +93,7 @@ func Match(reg *Registry) MatchResult {
 					ContractID: key.id,
 					Provider:   provider,
 					Consumer:   consumer,
-					CrossRepo:  provider.RepoPrefix != consumer.RepoPrefix,
+					CrossRepo:  provider.PkgName != consumer.PkgName,
 				})
 			}
 		}
@@ -169,7 +169,7 @@ func rpcGroupID(provider, consumer Contract) string {
 // bookkeeping uses. Mirrors removeContract's field set so two registry
 // entries that the Registry treats as distinct stay distinct here.
 func matcherIdentity(c Contract) string {
-	return c.ID + "|" + c.FilePath + "|" + c.SymbolID + "|" + string(c.Role) + "|" + c.RepoPrefix
+	return c.ID + "|" + c.FilePath + "|" + c.SymbolID + "|" + string(c.Role) + "|" + c.PkgName
 }
 
 // joinRPCCanonical pairs the RPC-family orphans left over from exact-
@@ -268,7 +268,7 @@ func joinRPCCanonical(result *MatchResult) {
 			ContractID: rpcGroupID(p, c),
 			Provider:   p,
 			Consumer:   c,
-			CrossRepo:  p.RepoPrefix != c.RepoPrefix,
+			CrossRepo:  p.PkgName != c.PkgName,
 		})
 		joinedProv[matcherIdentity(p)] = struct{}{}
 		joinedCons[matcherIdentity(c)] = struct{}{}

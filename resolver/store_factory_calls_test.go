@@ -17,8 +17,8 @@ func storeAction(g *graph_memory.Graph, id, file, binding, member string) {
 func storeCall(g *graph_memory.Graph, callerID, callerFile, binding, action string) {
 	g.AddNode(&basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: callerID, FilePath: callerFile})
 	g.AddEdge(&basetypes.Edge{
-		From: callerID, To: "unresolved::*." + action, Kind: basetypes.EdgeCalls, SourceFile: callerFile,
-		Meta: map[string]any{"via": "store-factory", "store_binding": binding, "store_action": action},
+		From: callerID, To: "UNRS::*." + action, Kind: basetypes.EdgeCalls, SourceFile: callerFile,
+		Meta: map[string]any{basetypes.MetaVia: "store-factory", "store_binding": binding, "store_action": action},
 	})
 }
 

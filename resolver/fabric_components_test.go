@@ -27,7 +27,7 @@ func fabricNativeNode(g graph_store.Store, id, lang, component string) {
 func fabricBridge(g graph_store.Store, from, to string) *basetypes.Edge {
 	for _, e := range g.GetOutEdges(from) {
 		if e.To == to && e.Kind == basetypes.EdgeReferences && e.Meta != nil {
-			if v, _ := e.Meta["via"].(string); v == fabricBridgeVia {
+			if v, _ := e.Meta[basetypes.MetaVia].(string); v == fabricBridgeVia {
 				return e
 			}
 		}

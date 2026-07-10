@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// eventChannelVia is the Edge.Meta["via"] marker on a synthesized
+// eventChannelVia is the Edge.Meta[basetypes.MetaVia] marker on a synthesized
 // event-channel call edge.
 const eventChannelVia = "event.channel"
 
@@ -142,7 +142,7 @@ func ResolveEventChannelCalls(g graph_store.Store) int {
 				ConfidenceLabel: "",
 				Origin:          basetypes.OriginASTInferred,
 				Meta: map[string]any{
-					"via":             eventChannelVia,
+					basetypes.MetaVia: eventChannelVia,
 					"event_topic":     topic,
 					"event_transport": transport,
 					MetaSynthesizedBy: SynthEventChannel,

@@ -3,7 +3,7 @@ package resolver
 // temporalStubPrefix is the placeholder namespace the Go extractor
 // emits for a Temporal workflow → activity (or workflow → child
 // workflow) dispatch it can't land locally
-// (`unresolved::temporal::<kind>::<name>`).
+// (`UNRS::temporal::<kind>::<name>`).
 const temporalStubPrefix = unresolvedPrefix + "temporal::"
 
 // temporalEnvDefaultConfidence is stamped on a stub edge whose name was

@@ -290,7 +290,7 @@ func nodeKindFromID(g semtypes.Store, nodeID string) basetypes.NodeKind {
 	if strings.HasPrefix(nodeID, "ext::") {
 		return basetypes.KindFunction
 	}
-	if strings.HasPrefix(nodeID, "unresolved::") {
+	if strings.HasPrefix(nodeID, "UNRS::") {
 		if strings.Contains(nodeID, "extern::") || strings.HasSuffix(nodeID, "()") || strings.HasSuffix(nodeID, ".") {
 			return basetypes.KindFunction
 		}
@@ -304,13 +304,13 @@ func isCallableKind(kind basetypes.NodeKind) bool {
 }
 
 // 例如：
-//   - unresolved::extern::fmt::Println → Println
+//   - UNRS::extern::fmt::Println → Println
 //   - ext::go:github.com/foo::Bar → Bar
 //   - main.go::Greeter → Greeter
 //   - main.go::HelloGreeter#local:h@+2 → h
 func extractNodeIDSymbol(nodeID string) string {
 	// 移除常见前缀
-	nodeID = strings.TrimPrefix(nodeID, "unresolved::")
+	nodeID = strings.TrimPrefix(nodeID, "UNRS::")
 	nodeID = strings.TrimPrefix(nodeID, "ext::")
 	nodeID = strings.TrimPrefix(nodeID, "main.go::")
 	nodeID = strings.TrimPrefix(nodeID, "module::")
@@ -329,7 +329,7 @@ func extractNodeIDSymbol(nodeID string) string {
 
 // isUnresolvedNodeID 判断节点 ID 是否仍为 unresolved 形式。
 func isUnresolvedNodeID(nodeID string) bool {
-	return strings.HasPrefix(nodeID, "unresolved::")
+	return strings.HasPrefix(nodeID, "UNRS::")
 }
 
 // classifyNodeID 基于节点 ID 粗略分类节点类别，用于二次过滤。
@@ -380,8 +380,8 @@ func extractModuleHint(nodeID string) string {
 		}
 		return trimmed
 	}
-	if strings.HasPrefix(nodeID, "unresolved::extern::") {
-		return strings.TrimPrefix(nodeID, "unresolved::extern::")
+	if strings.HasPrefix(nodeID, "UNRS::extern::") {
+		return strings.TrimPrefix(nodeID, "UNRS::extern::")
 	}
 	return ""
 }

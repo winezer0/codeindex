@@ -12,10 +12,10 @@ func TestMatch_RPCCanonicalJoin_MethodCasing(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "proto/user.proto",
-		RepoPrefix:  "svc-users",
+		PkgName:     "svc-users",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "GetUser", "package": "billing.v1"},
+
+		Meta: map[string]any{"service": "UserService", "method": "GetUser", "package": "billing.v1"},
 	})
 	reg.Add(Contract{
 		ID:          "grpc::UserService::getUser",
@@ -23,10 +23,10 @@ func TestMatch_RPCCanonicalJoin_MethodCasing(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "web/api.ts::loadUser",
 		FilePath:    "web/api.ts",
-		RepoPrefix:  "webapp",
+		PkgName:     "webapp",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "getUser", "lang": "typescript"},
+
+		Meta: map[string]any{"service": "UserService", "method": "getUser", "lang": "typescript"},
 	})
 
 	result := Match(reg)
@@ -57,10 +57,10 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "proto/user.proto",
-		RepoPrefix:  "svc-users",
+		PkgName:     "svc-users",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
+
+		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
 	}
 	registration := Contract{
 		ID:          "grpc::UserService",
@@ -68,10 +68,10 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "cmd/server/main.go::main",
 		FilePath:    "cmd/server/main.go",
-		RepoPrefix:  "svc-users",
+		PkgName:     "svc-users",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "registration": true},
+
+		Meta: map[string]any{"service": "UserService", "registration": true},
 	}
 	stubCall := Contract{
 		ID:          "grpc::UserService::GetUser",
@@ -79,10 +79,10 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "client/users.go::fetchUser",
 		FilePath:    "client/users.go",
-		RepoPrefix:  "gateway",
+		PkgName:     "gateway",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "GetUser", "lang": "go"},
+
+		Meta: map[string]any{"service": "UserService", "method": "GetUser", "lang": "go"},
 	}
 
 	reg := NewRegistry()
@@ -130,10 +130,10 @@ func TestMatch_RPCCanonicalJoin_ServiceLevelConsumer(t *testing.T) {
 			Type:        ContractGRPC,
 			Role:        RoleProvider,
 			FilePath:    "proto/user.proto",
-			RepoPrefix:  "svc-users",
+			PkgName:     "svc-users",
 			WorkspaceID: "acme",
-			
-			Meta:        map[string]any{"service": "UserService", "method": method},
+
+			Meta: map[string]any{"service": "UserService", "method": method},
 		})
 	}
 	reg.Add(Contract{
@@ -142,10 +142,10 @@ func TestMatch_RPCCanonicalJoin_ServiceLevelConsumer(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "app/client.py::build_stub",
 		FilePath:    "app/client.py",
-		RepoPrefix:  "py-app",
+		PkgName:     "py-app",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "lang": "python"},
+
+		Meta: map[string]any{"service": "UserService", "lang": "python"},
 	})
 
 	result := Match(reg)
@@ -167,10 +167,10 @@ func TestMatch_RPCCanonicalJoin_ThriftFamily(t *testing.T) {
 		Type:        ContractThrift,
 		Role:        RoleProvider,
 		FilePath:    "idl/calc.thrift",
-		RepoPrefix:  "calc-svc",
+		PkgName:     "calc-svc",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "Calculator", "method": "add"},
+
+		Meta: map[string]any{"service": "Calculator", "method": "add"},
 	})
 	reg.Add(Contract{
 		ID:          "grpc::Calculator::add",
@@ -178,10 +178,10 @@ func TestMatch_RPCCanonicalJoin_ThriftFamily(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "main.go::compute",
 		FilePath:    "main.go",
-		RepoPrefix:  "calc-cli",
+		PkgName:     "calc-cli",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "Calculator", "method": "add", "lang": "go"},
+
+		Meta: map[string]any{"service": "Calculator", "method": "add", "lang": "go"},
 	})
 
 	result := Match(reg)
@@ -202,20 +202,20 @@ func TestMatch_RPCCanonicalJoin_RespectsBoundary(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "user.proto",
-		RepoPrefix:  "svc-users",
+		PkgName:     "svc-users",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
+
+		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
 	})
 	reg.Add(Contract{
 		ID:          "grpc::UserService::getUser",
 		Type:        ContractGRPC,
 		Role:        RoleConsumer,
 		FilePath:    "api.ts",
-		RepoPrefix:  "other-app",
+		PkgName:     "other-app",
 		WorkspaceID: "globex", // different workspace — must NOT join
-		
-		Meta:        map[string]any{"service": "UserService", "method": "getUser"},
+
+		Meta: map[string]any{"service": "UserService", "method": "getUser"},
 	})
 
 	result := Match(reg)
@@ -238,20 +238,20 @@ func TestMatch_RPCCanonicalJoin_NoWrongMethodJoin(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "user.proto",
-		RepoPrefix:  "svc-users",
+		PkgName:     "svc-users",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "DeleteUser"},
+
+		Meta: map[string]any{"service": "UserService", "method": "DeleteUser"},
 	})
 	reg.Add(Contract{
 		ID:          "grpc::UserService::GetUser",
 		Type:        ContractGRPC,
 		Role:        RoleConsumer,
 		FilePath:    "client.go",
-		RepoPrefix:  "gateway",
+		PkgName:     "gateway",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
+
+		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
 	})
 
 	result := Match(reg)
@@ -270,20 +270,20 @@ func TestMatch_RPCCanonicalJoin_PackageQualifiedService(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "user.proto",
-		RepoPrefix:  "svc-users",
+		PkgName:     "svc-users",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "billing.v1.UserService", "method": "GetUser"},
+
+		Meta: map[string]any{"service": "billing.v1.UserService", "method": "GetUser"},
 	})
 	reg.Add(Contract{
 		ID:          "grpc::UserService::GetUser",
 		Type:        ContractGRPC,
 		Role:        RoleConsumer,
 		FilePath:    "client.go",
-		RepoPrefix:  "gateway",
+		PkgName:     "gateway",
 		WorkspaceID: "acme",
-		
-		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
+
+		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
 	})
 
 	result := Match(reg)

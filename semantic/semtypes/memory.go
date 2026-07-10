@@ -70,8 +70,8 @@ func (m *MemoryStore) addNodeLocked(n *basetypes.Node) {
 	m.nodes[n.ID] = n
 	m.nodesByFile[n.FilePath] = append(m.nodesByFile[n.FilePath], n)
 	m.nodesByName[n.Name] = append(m.nodesByName[n.Name], n)
-	if n.RepoPrefix != "" {
-		m.nodesByRepo[n.RepoPrefix] = append(m.nodesByRepo[n.RepoPrefix], n)
+	if n.PkgName != "" {
+		m.nodesByRepo[n.PkgName] = append(m.nodesByRepo[n.PkgName], n)
 	}
 	if n.QualName != "" {
 		m.nodesByQual[n.QualName] = n
@@ -82,8 +82,8 @@ func (m *MemoryStore) addNodeLocked(n *basetypes.Node) {
 func (m *MemoryStore) removeNodeIndexesLocked(n *basetypes.Node) {
 	m.nodesByFile[n.FilePath] = removeNodeFromSlice(m.nodesByFile[n.FilePath], n.ID)
 	m.nodesByName[n.Name] = removeNodeFromSlice(m.nodesByName[n.Name], n.ID)
-	if n.RepoPrefix != "" {
-		m.nodesByRepo[n.RepoPrefix] = removeNodeFromSlice(m.nodesByRepo[n.RepoPrefix], n.ID)
+	if n.PkgName != "" {
+		m.nodesByRepo[n.PkgName] = removeNodeFromSlice(m.nodesByRepo[n.PkgName], n.ID)
 	}
 	if n.QualName != "" {
 		if cur, ok := m.nodesByQual[n.QualName]; ok && cur.ID == n.ID {
@@ -218,10 +218,10 @@ func (m *MemoryStore) GetFileNodes(filePath string) []*basetypes.Node {
 }
 
 // GetRepoNodes 获取指定仓库前缀下的所有节点。
-func (m *MemoryStore) GetRepoNodes(repoPrefix string) []*basetypes.Node {
+func (m *MemoryStore) GetRepoNodes(pkgName string) []*basetypes.Node {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return copyNodes(m.nodesByRepo[repoPrefix])
+	return copyNodes(m.nodesByRepo[pkgName])
 }
 
 // FindNodesByName 根据短名称查找所有同名节点。
@@ -232,17 +232,17 @@ func (m *MemoryStore) FindNodesByName(name string) []*basetypes.Node {
 }
 
 // FindNodesByNameInRepo 在指定仓库内根据名称查找节点。
-// 若 repoPrefix 为空则等同于 FindNodesByName。
-func (m *MemoryStore) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
+// 若 pkgName 为空则等同于 FindNodesByName。
+func (m *MemoryStore) FindNodesByNameInRepo(name, pkgName string) []*basetypes.Node {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	all := m.nodesByName[name]
-	if repoPrefix == "" {
+	if pkgName == "" {
 		return copyNodes(all)
 	}
 	out := make([]*basetypes.Node, 0, len(all))
 	for _, n := range all {
-		if n.RepoPrefix == "" || n.RepoPrefix == repoPrefix {
+		if n.PkgName == "" || n.PkgName == pkgName {
 			out = append(out, n)
 		}
 	}

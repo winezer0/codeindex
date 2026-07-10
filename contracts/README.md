@@ -7,13 +7,13 @@ references, OpenAPI specs, and dependency-injection bindings.
 ## Workspace boundary
 
 Every `Contract` carries `WorkspaceID` along
-with `RepoPrefix`. The matcher (`Match`) buckets contracts by the
+with `PkgName`. The matcher (`Match`) buckets contracts by the
 tuple `(EffectiveWorkspace, ID, Role)` before
 pairing — providers and consumers in different workspaces
 never pair, no matter how identical their IDs
 look.
 
-`EffectiveWorkspace`/`EffectiveProject` fall back to `RepoPrefix` when
+`EffectiveWorkspace`/`EffectiveProject` fall back to `PkgName` when
 the explicit slug is empty. The "missing → repo-name" default
 preserves backwards compatibility for callers that haven't started
 populating slugs yet — single-repo single-project setups still pair

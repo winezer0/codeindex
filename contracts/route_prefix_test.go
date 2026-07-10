@@ -38,7 +38,7 @@ func extractInto(t *testing.T, reg *Registry, files srcMap, repo, ws string) {
 	ext := &HTTPExtractor{}
 	for path, src := range files {
 		for _, c := range ext.Extract(path, []byte(src), nil, nil) {
-			c.RepoPrefix = repo
+			c.PkgName = repo
 			c.WorkspaceID = ws
 			reg.Add(c)
 		}
@@ -223,7 +223,7 @@ def get_user(id): return id
 `
 	ext := &HTTPExtractor{}
 	for _, c := range ext.Extract("api.ts", []byte(consumerSrc), nil, nil) {
-		c.RepoPrefix = "web"
+		c.PkgName = "web"
 		c.WorkspaceID = "shop"
 		reg.Add(c)
 	}
@@ -245,9 +245,9 @@ def get_user(id): return id
 	if !paired.CrossRepo {
 		t.Errorf("expected CrossRepo=true (provider api, consumer web)")
 	}
-	if paired.Provider.RepoPrefix != "api" || paired.Consumer.RepoPrefix != "web" {
+	if paired.Provider.PkgName != "api" || paired.Consumer.PkgName != "web" {
 		t.Errorf("wrong wiring: provider=%s consumer=%s",
-			paired.Provider.RepoPrefix, paired.Consumer.RepoPrefix)
+			paired.Provider.PkgName, paired.Consumer.PkgName)
 	}
 }
 

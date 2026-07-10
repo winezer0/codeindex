@@ -55,7 +55,7 @@ export const api = {
 		t.Fatal("no serverFetch node")
 	}
 	for _, e := range r.Edges {
-		if e.Kind == basetypes.EdgeCalls && e.To == "unresolved::serverFetch" {
+		if e.Kind == basetypes.EdgeCalls && e.To == "UNRS::serverFetch" {
 			e.To = wrapper.ID
 		}
 	}

@@ -94,13 +94,13 @@ func (e *Engine) ReachableForwardByKinds() graph_store.ReachableForwardByKinds {
 // ResolveStub 按完整导入路径 + 符号短名精确解析外部包存根节点 ID（结构化入口）。
 //
 // 匹配规则：存根节点 ID 的 StubRest == packagePath + "::" + symbolName。
-// 例：ResolveStub("os/exec", "Command") 匹配 "stdlib::os/exec::Command"
+// 例：ResolveStub("os/exec", "Command") 匹配 "std::os/exec::Command"
 //
 //	（StubRest 截取后恰好为 "os/exec::Command"）。
 //
 // 这是消解同名歧义的关键：DangerousFunc 提供完整 Package（os/exec）+ Name（Command），
 // 可精确定位唯一存根，不受项目内同名函数干扰，也不在多个同名存根间随机取首。
-// 第三方包存根（dep::<path>::<sym>）当前不被 basetypes.IsStub 识别，仅匹配
+// 第三方包存根（dep::<path>::<sym>）当前不被 basetypes.IsExternalOrigin 识别，仅匹配
 // stdlib/builtin/external_call/module 四类合法存根；dangerous 清单全为 stdlib，覆盖无虞。
 //
 // 找不到返回 NodeNotFoundError；调用方据此降级为字符串解析。
@@ -110,10 +110,10 @@ func (e *Engine) ResolveStub(packagePath, symbolName string) (string, error) {
 	}
 	want := packagePath + "::" + symbolName
 	for _, n := range e.store.FindNodesByName(symbolName) {
-		if n == nil || !basetypes.IsStub(n.ID) {
+		if n == nil || !basetypes.IsExternalOrigin(n.ID) {
 			continue
 		}
-		if basetypes.StubRest(n.ID) == want {
+		if basetypes.GetPkgName(n.ID) == want {
 			return n.ID, nil
 		}
 	}
@@ -136,10 +136,10 @@ func (e *Engine) resolveStubByAlias(pkgAlias, symbolName string) (string, error)
 	}
 	suffix := pkgAlias + "::" + symbolName
 	for _, n := range e.store.FindNodesByName(symbolName) {
-		if n == nil || !basetypes.IsStub(n.ID) {
+		if n == nil || !basetypes.IsExternalOrigin(n.ID) {
 			continue
 		}
-		if rest := basetypes.StubRest(n.ID); rest != "" && strings.HasSuffix(rest, suffix) {
+		if rest := basetypes.GetPkgName(n.ID); rest != "" && strings.HasSuffix(rest, suffix) {
 			return n.ID, nil
 		}
 	}
@@ -173,7 +173,7 @@ func (e *Engine) resolveNodeID(nameOrID string) (string, error) {
 	}
 	// package.Func 或 pkg.Type.Method 形式：按最后一段切出 短别名+符号名，
 	// 后缀匹配存根节点（仅外部包/标准库），避免关联到项目内同名函数导致误报。
-	// 例：exec.Command → alias="exec", symbol="Command" → 命中 stdlib::os/exec::Command
+	// 例：exec.Command → alias="exec", symbol="Command" → 命中 std::os/exec::Command
 	//   （StubRest "os/exec::Command" 以 "exec::Command" 结尾）。
 	if idx := strings.LastIndex(nameOrID, "."); idx >= 0 && idx < len(nameOrID)-1 {
 		if id, err := e.resolveStubByAlias(nameOrID[:idx], nameOrID[idx+1:]); err == nil {

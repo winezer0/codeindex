@@ -122,11 +122,11 @@ func (r *Resolver) resolveFileEdgesLocked(filePath string, stats *ResolveStats) 
 
 // runFileAttributionPassesLocked re-runs the attribution passes that
 // ResolveAll runs. The per-file resolve paths handle incremental
-// updates — a re-parse of one file emits fresh `unresolved::<name>`
+// updates — a re-parse of one file emits fresh `UNRS::<name>`
 // edges that haven't been seen by these passes yet, so without
 // re-running them the incremental graph diverges from a cold re-index
 // (caught by TestIncrementalReindex_ConvergesToFullIndex). Each pass is
-// idempotent on already-rewritten edges (the `unresolved::` prefix
+// idempotent on already-rewritten edges (the `UNRS::` prefix
 // check makes a second sweep a no-op). Caller holds r.mu.
 func (r *Resolver) runFileAttributionPassesLocked() {
 	r.rebindGoMethodReceivers()
@@ -137,7 +137,7 @@ func (r *Resolver) runFileAttributionPassesLocked() {
 }
 
 // ResolveIncomingForFile 是 ResolveFile 的反向操作：它不解析本文件自身的出向引用，
-// 而是绑定其他文件中引用了本文件内（重新）定义符号的待处理 `unresolved::<Name>`
+// 而是绑定其他文件中引用了本文件内（重新）定义符号的待处理 `UNRS::<Name>`
 // 边。当一个定义被新增或重新索引后，别处的调用方仍指向未解析桩——要么是其自身
 // 提取时发出的，要么是本文件先前具体节点被驱逐后由 restubIncomingRefs 重建的。
 // 本方法以本文件的符号名为范围重新绑定这些边，因此开销是 O(对这些名字的引用数)，

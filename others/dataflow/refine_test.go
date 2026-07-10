@@ -306,7 +306,7 @@ func TestSplitBindingID(t *testing.T) {
 		{"a.py::f#param:limit@0", "a.py::f", "limit", true},
 		{"a.ts::f#param:limit@2", "a.ts::f", "limit", true},
 		{"f.go::F", "", "", false},
-		{"unresolved::X", "", "", false},
+		{"UNRS::X", "", "", false},
 		{"", "", "", false},
 	}
 	for _, c := range cases {

@@ -133,18 +133,16 @@ func (g *Graph) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	unlock := g.lockTwoWrite(e.From, e.To)
 	defer unlock()
 	oldIdentity := e.IdentityHash()
-	newIdentity := basetypes.HashEdgeIdentity(basetypes.KeyOf(e), newOrigin)
+	newIdentity := basetypes.HashEdgeIdentity(basetypes.EdgeKeyOf(e), newOrigin)
 	if oldIdentity == newIdentity {
 		return false
 	}
 	e.Origin = newOrigin
-	// Tier is a pure projection of Origin (graph.ResolvedBy). Re-derive
-	// it only when it was already populated — an empty Tier is the
-	// in-memory default and re-deriving would silently start stamping
-	// it. The same *Edge pointer lives in both the out- and in-edge
-	// buckets, so this write is visible from every adjacency view.
+	// Tier 是 Origin（graph.ResolvedBy）的纯粹投影。
+	// 仅在已填充时重新推导它——空的 Tier 是内存中的默认值，重新推导会静默地开始为其打上时间戳。
+	//同一个 *Edge 指针同时存在于出边和入边桶中，因此此写操作对每个邻接视图都是可见的。
 	if e.Tier != "" {
-		e.Tier = basetypes.ResolvedBy(newOrigin)
+		e.Tier = basetypes.OriginToTier(newOrigin)
 	}
 	g.edgeIdentityRevisions.Add(1)
 	return true
@@ -176,7 +174,7 @@ func (g *Graph) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
 	removed := outList[targetIdx]
 	var srcRepo string
 	if src, ok := sFrom.nodes[from]; ok && src != nil {
-		srcRepo = src.RepoPrefix
+		srcRepo = src.PkgName
 	}
 
 	// Use the stored insertion-time key rather than keyOf(target) so

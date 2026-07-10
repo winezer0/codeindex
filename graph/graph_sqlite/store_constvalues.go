@@ -21,7 +21,7 @@ const constValueChunk = 80
 // BulkSetConstantValues persists constant values for one repo prefix in a
 // single transaction, chunked under the host-parameter limit. Idempotent
 // on the node_id primary key. Empty input is a no-op.
-func (s *Store) BulkSetConstantValues(repoPrefix string, rows []graph_store.ConstantValueRow) error {
+func (s *Store) BulkSetConstantValues(pkgName string, rows []graph_store.ConstantValueRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -42,13 +42,13 @@ func (s *Store) BulkSetConstantValues(repoPrefix string, rows []graph_store.Cons
 		batch := rows[start:end]
 		args := make([]any, 0, len(batch)*4)
 		stmt := make([]byte, 0, 96+len(batch)*16)
-		stmt = append(stmt, "INSERT OR REPLACE INTO constant_values (node_id, repo_prefix, file_path, value) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO constant_values (node_id, pkg_name, file_path, value) VALUES "...)
 		for i, r := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?, ?, ?, ?)"...)
-			args = append(args, r.NodeID, repoPrefix, r.FilePath, r.Value)
+			args = append(args, r.NodeID, pkgName, r.FilePath, r.Value)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -60,7 +60,7 @@ func (s *Store) BulkSetConstantValues(repoPrefix string, rows []graph_store.Cons
 // DeleteConstantValuesByFiles drops all constant values sourced in the
 // supplied files for one repo prefix, chunked into `file_path IN (…)`
 // DELETEs. Empty input is a no-op.
-func (s *Store) DeleteConstantValuesByFiles(repoPrefix string, files []string) error {
+func (s *Store) DeleteConstantValuesByFiles(pkgName string, files []string) error {
 	if len(files) == 0 {
 		return nil
 	}
@@ -80,9 +80,9 @@ func (s *Store) DeleteConstantValuesByFiles(repoPrefix string, files []string) e
 		}
 		chunk := files[start:end]
 		args := make([]any, 0, len(chunk)+1)
-		args = append(args, repoPrefix)
+		args = append(args, pkgName)
 		stmt := make([]byte, 0, 64+len(chunk)*2)
-		stmt = append(stmt, "DELETE FROM constant_values WHERE repo_prefix = ? AND file_path IN ("...)
+		stmt = append(stmt, "DELETE FROM constant_values WHERE pkg_name = ? AND file_path IN ("...)
 		for i, f := range chunk {
 			if i > 0 {
 				stmt = append(stmt, ',')

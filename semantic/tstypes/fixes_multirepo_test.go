@@ -16,7 +16,7 @@ import (
 // indexRepoInto extracts every file under one repo root and adds the
 // nodes/edges to g under the given repo prefix — the same prefixing the
 // MultiIndexer applies (node ID / FilePath / edge endpoints gain a
-// `prefix/` and RepoPrefix is stamped). Returns the on-disk root.
+// `prefix/` and PkgName is stamped). Returns the on-disk root.
 func indexRepoInto(t *testing.T, g *graph_memory.Graph, prefix string, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -60,11 +60,11 @@ func prefixNodesEdges(prefix string, nodes []*basetypes.Node, edges []*basetypes
 	for _, n := range nodes {
 		n.ID = p + n.ID
 		n.FilePath = p + n.FilePath
-		n.RepoPrefix = prefix
+		n.PkgName = prefix
 	}
 	for _, e := range edges {
 		e.From = p + e.From
-		if !strings.HasPrefix(e.To, "unresolved::") {
+		if !strings.HasPrefix(e.To, "UNRS::") {
 			e.To = p + e.To
 		}
 		e.SourceFile = p + e.SourceFile

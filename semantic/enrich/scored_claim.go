@@ -1,4 +1,4 @@
-package enrich
+﻿package enrich
 
 import (
 	"strings"
@@ -128,14 +128,14 @@ func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	return basetypes.IsStub(to)
+	return basetypes.IsExternalOrigin(to)
 }
 
 func trailingSymbolName(id string) string {
 	if basetypes.IsUnresolvedTarget(id) {
 		id = basetypes.UnresolvedName(id)
 	}
-	if rest := basetypes.StubRest(id); rest != "" {
+	if rest := basetypes.GetPkgName(id); rest != "" {
 		id = rest
 	}
 	if i := strings.LastIndex(id, "::"); i >= 0 {

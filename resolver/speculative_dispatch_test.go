@@ -14,7 +14,7 @@ func specGraph() *graph_memory.Graph {
 	g.AddNode(&basetypes.Node{ID: "b.go::B.run", Kind: basetypes.KindMethod, Name: "run", FilePath: "b.go", Language: "go"})
 	// computed-member call `obj["run"]()` left unresolved + tagged.
 	g.AddEdge(&basetypes.Edge{
-		From: "main.go::handler", To: "unresolved::*", Kind: basetypes.EdgeCalls, SourceFile: "main.go",
+		From: "main.go::handler", To: "UNRS::*", Kind: basetypes.EdgeCalls, SourceFile: "main.go",
 		Meta: map[string]any{"dyn_shape": "computed_member", "dyn_key": "run"},
 	})
 	return g
@@ -68,7 +68,7 @@ func TestResolveSpeculativeDispatch_NoLiteralKey(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "main.go::h", Kind: basetypes.KindFunction, Name: "h", FilePath: "main.go", Language: "go"})
 	g.AddNode(&basetypes.Node{ID: "a.go::A.run", Kind: basetypes.KindMethod, Name: "run", FilePath: "a.go", Language: "go"})
 	// variable-key obj[name]() — no dyn_key → unbounded → no guess in v1.
-	g.AddEdge(&basetypes.Edge{From: "main.go::h", To: "unresolved::*", Kind: basetypes.EdgeCalls, Meta: map[string]any{"dyn_shape": "computed_member"}})
+	g.AddEdge(&basetypes.Edge{From: "main.go::h", To: "UNRS::*", Kind: basetypes.EdgeCalls, Meta: map[string]any{"dyn_shape": "computed_member"}})
 	if n := ResolveSpeculativeDispatch(g, true); n != 0 {
 		t.Errorf("variable-key (no literal) must not guess, got %d", n)
 	}
@@ -81,7 +81,7 @@ func TestResolveSpeculativeDispatch_HardCap(t *testing.T) {
 		id := "f" + string(rune('a'+i%26)) + string(rune('0'+i/26)) + ".go::T.run"
 		g.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindMethod, Name: "run", FilePath: id, Language: "go"})
 	}
-	g.AddEdge(&basetypes.Edge{From: "main.go::h", To: "unresolved::*", Kind: basetypes.EdgeCalls, Meta: map[string]any{"dyn_shape": "computed_member", "dyn_key": "run"}})
+	g.AddEdge(&basetypes.Edge{From: "main.go::h", To: "UNRS::*", Kind: basetypes.EdgeCalls, Meta: map[string]any{"dyn_shape": "computed_member", "dyn_key": "run"}})
 	if n := ResolveSpeculativeDispatch(g, true); n != 0 {
 		t.Errorf("candidate set above hard cap must be dropped as noise, got %d", n)
 	}

@@ -8,12 +8,12 @@ import (
 // fileFacts 单个文件经过绑定器AST遍历后产出的纯语法解析结果，不持有任何图存储对象引用；
 // 因此语法解析遍历阶段可并发多工作协程执行，图数据落地阶段统一独占读写图存储。
 type fileFacts struct {
-	file       string            // 当前分析文件在图中存储的文件路径FileID
-	repoPrefix string            // 当前文件所属仓库前缀，用于多仓库数据隔离
-	imports    []langspec.Import // 文件全部导入语句解析结果
-	calls      []callFact        // 文件内所有方法调用位点信息
-	supers     []superFact       // 文件内所有类/接口继承、实现关系
-	metas      []metaFact        // 待填充到图节点的语义元数据记录
+	file    string            // 当前分析文件在图中存储的文件路径FileID
+	pkgName string            // 当前文件所属仓库前缀，用于多仓库数据隔离
+	imports []langspec.Import // 文件全部导入语句解析结果
+	calls   []callFact        // 文件内所有方法调用位点信息
+	supers  []superFact       // 文件内所有类/接口继承、实现关系
+	metas   []metaFact        // 待填充到图节点的语义元数据记录
 }
 
 // callFact 一条带接收者限定的函数调用位点，存储绑定器可推导到的接收者类型线索；

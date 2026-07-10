@@ -5,7 +5,7 @@ import (
 )
 
 // BulkSetBlame 内存实现：代码责任人信息批量写入接口
-func (g *Graph) BulkSetBlame(repoPrefix string, rows []graph_store.BlameEnrichment) error {
+func (g *Graph) BulkSetBlame(pkgName string, rows []graph_store.BlameEnrichment) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -15,7 +15,7 @@ func (g *Graph) BulkSetBlame(repoPrefix string, rows []graph_store.BlameEnrichme
 		g.blameEnrich = make(map[string]graph_store.BlameEnrichment, len(rows))
 	}
 	for _, r := range rows {
-		r.RepoPrefix = repoPrefix
+		r.PkgName = pkgName
 		g.blameEnrich[r.NodeID] = r
 	}
 	return nil
@@ -37,12 +37,12 @@ func (g *Graph) DeleteBlame(nodeIDs []string) error {
 }
 
 // BlameRows 查询代码责任人信息；传入空仓库前缀将返回全仓库数据
-func (g *Graph) BlameRows(repoPrefix string) []graph_store.BlameEnrichment {
+func (g *Graph) BlameRows(pkgName string) []graph_store.BlameEnrichment {
 	g.blameEnrichMu.Lock()
 	defer g.blameEnrichMu.Unlock()
 	out := make([]graph_store.BlameEnrichment, 0, len(g.blameEnrich))
 	for _, r := range g.blameEnrich {
-		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
+		if pkgName != "" && r.PkgName != pkgName {
 			continue
 		}
 		out = append(out, r)

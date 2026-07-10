@@ -24,7 +24,7 @@ import (
 // resolved target import-reachable from the call site? Reachable means
 // the target sits in the caller's own directory (same package) or in a
 // directory the caller's file imports. When it is not, the edge is
-// reverted to its pre-resolution `unresolved::` target so a
+// reverted to its pre-resolution `UNRS::` target so a
 // higher-evidence resolver (CrossRepoResolver, or a later LSP-backed
 // pass) can have a clean attempt instead of inheriting a wrong binding.
 //
@@ -62,17 +62,17 @@ func (r *Resolver) guardCrossPackageCallEdges(jobs []reindexJob, closure map[str
 		// resolver left unset (the heuristic fallbacks never stamp it).
 		origin := j.origin
 		if origin == "" {
-			origin = basetypes.DefaultOriginFor(j.kind, j.confidence, "")
+			origin = basetypes.OriginTierByEdge(j.kind, j.confidence, "")
 		}
 		if origin != basetypes.OriginTextMatched && origin != basetypes.OriginASTInferred {
 			continue
 		}
 		// The pre-resolution target must be a bare-name placeholder —
-		// `unresolved::Foo` (function call) or `unresolved::*.foo`
+		// `UNRS::Foo` (function call) or `UNRS::*.foo`
 		// (member call). Anything else carries evidence the name-only
 		// fallback never had and is out of scope: `extern::` pins an
 		// import path, `grpc::` / `pyrel::` / `import::` are owned by
-		// dedicated passes, and a non-`unresolved::` target was never a
+		// dedicated passes, and a non-`UNRS::` target was never a
 		// guess to begin with.
 		if !isBareNameCallTarget(j.oldTo) {
 			continue
@@ -108,10 +108,10 @@ func (r *Resolver) guardCrossPackageCallEdges(jobs []reindexJob, closure map[str
 }
 
 // isBareNameCallTarget reports whether an unresolved edge target is a
-// bare-name call placeholder — `unresolved::Foo` for a free-function
-// call or `unresolved::*.foo` for a member call. These are the only
+// bare-name call placeholder — `UNRS::Foo` for a free-function
+// call or `UNRS::*.foo` for a member call. These are the only
 // shapes the name-only resolution fallback acts on. Targets that embed
-// further structure (`unresolved::extern::path::sym`, `grpc::`,
+// further structure (`UNRS::extern::path::sym`, `grpc::`,
 // `pyrel::`, `import::`) carry evidence the fallback never had and are
 // resolved by other code paths, so the guard leaves them alone.
 func isBareNameCallTarget(target string) bool {
@@ -213,8 +213,8 @@ func (r *Resolver) buildImportClosure() map[string]map[string]struct{} {
 		// out-of-repo stub — neither names an in-repo directory that a
 		// name-only call candidate could legitimately live in.
 		if strings.HasPrefix(e.To, unresolvedPrefix) ||
-			strings.HasPrefix(e.To, "external::") ||
-			basetypes.IsStdlibStub(e.To) ||
+			strings.HasPrefix(e.To, "ext::") ||
+			basetypes.IsStdlibOrigin(e.To) ||
 			strings.HasPrefix(e.To, "dep::") {
 			continue
 		}

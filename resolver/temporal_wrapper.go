@@ -33,7 +33,7 @@ func resolveTemporalWrapperCalls(g graph_store.Store) int {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != "temporal.stub" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "temporal.stub" {
 			continue
 		}
 		param, _ := e.Meta["temporal_name_param"].(string)
@@ -129,7 +129,7 @@ func resolveTemporalWrapperCalls(g graph_store.Store) int {
 			continue
 		}
 		meta := map[string]any{
-			"via":                  "temporal.stub",
+			basetypes.MetaVia:      "temporal.stub",
 			"temporal_kind":        p.kind,
 			"temporal_name":        p.name,
 			"temporal_via_wrapper": p.wrapperName,

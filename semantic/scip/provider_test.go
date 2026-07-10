@@ -366,11 +366,11 @@ func TestClaimSCIPEdge_LineMismatch(t *testing.T) {
 func TestClaimSCIPEdge_AmbiguousTopScore(t *testing.T) {
 	g := graph_memory.New()
 	g.AddEdge(&basetypes.Edge{
-		From: "from", To: "unresolved::pkg1::Foo", Kind: basetypes.EdgeCalls,
+		From: "from", To: "UNRS::pkg1::Foo", Kind: basetypes.EdgeCalls,
 		Line: 8, Confidence: 0.7,
 	})
 	g.AddEdge(&basetypes.Edge{
-		From: "from", To: "unresolved::pkg2::Foo", Kind: basetypes.EdgeCalls,
+		From: "from", To: "UNRS::pkg2::Foo", Kind: basetypes.EdgeCalls,
 		Line: 8, Confidence: 0.7,
 	})
 

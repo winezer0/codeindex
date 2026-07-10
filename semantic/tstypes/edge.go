@@ -84,7 +84,7 @@ func effectiveOrigin(e *basetypes.Edge) string {
 	if e.Meta != nil {
 		sem, _ = e.Meta["semantic_source"].(string)
 	}
-	return basetypes.DefaultOriginFor(e.Kind, e.Confidence, sem)
+	return basetypes.OriginTierByEdge(e.Kind, e.Confidence, sem)
 }
 
 // isStubTarget 判断目标ID是否为占位节点：包含未解析标记、外部/标准库/第三方依赖前缀的均视为占位。
@@ -92,7 +92,7 @@ func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	for _, p := range []string{"external::", "stdlib::", "dep::"} {
+	for _, p := range []string{"ext::", "std::", "dep::"} {
 		if strings.HasPrefix(to, p) || strings.Contains(to, "::"+p) {
 			return true
 		}
@@ -101,7 +101,7 @@ func isStubTarget(to string) bool {
 }
 
 // trailingNameMatches 检查目标 ID 的最后一个名称部分是否与 name 相等，
-// 无论其 ID 形状是未解析、占位符还是已解析（如 `unresolved::*.m`、`unresolved::m`、`a/b.go::T.m`）。
+// 无论其 ID 形状是未解析、占位符还是已解析（如 `UNRS::*.m`、`UNRS::m`、`a/b.go::T.m`）。
 func trailingNameMatches(to, name string) bool {
 	if name == "" {
 		return false

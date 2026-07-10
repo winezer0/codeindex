@@ -18,7 +18,7 @@ import (
 //
 // Semantics:
 //
-//   - BulkUpsertSymbolFTS wipes only the rows owned by repoPrefix
+//   - BulkUpsertSymbolFTS wipes only the rows owned by pkgName
 //     before re-inserting, so sibling repos sharing one store don't
 //     clobber each other's corpus. Empty prefix wipes the whole table
 //     (single-repo / conformance behaviour).
@@ -46,7 +46,7 @@ var (
 )
 
 // ftsInsertChunkRows bounds the rows per multi-row INSERT. Each row
-// binds 3 host params (node_id, repo_prefix, tokens); 300 rows is 900
+// binds 3 host params (node_id, pkg_name, tokens); 300 rows is 900
 // params, comfortably under SQLite's default 999-variable limit so the
 // statement stays portable across builds.
 const ftsInsertChunkRows = 300
@@ -54,8 +54,8 @@ const ftsInsertChunkRows = 300
 // UpsertSymbolFTS records (or replaces) the pre-tokenised text for
 // nodeID. FTS5 offers no UPSERT on a table with UNINDEXED columns, so
 // the write is delete-then-insert: drop any prior row for nodeID, then
-// insert the new tokens. The repo_prefix is derived from the owning
-// node (nodes.repo_prefix) so the per-repo staleness wipe in
+// insert the new tokens. The pkg_name is derived from the owning
+// node (nodes.pkg_name) so the per-repo staleness wipe in
 // BulkUpsertSymbolFTS can scope by prefix; if the node is absent the
 // prefix defaults to "".
 func (s *Store) UpsertSymbolFTS(nodeID, tokens string) error {
@@ -65,20 +65,20 @@ func (s *Store) UpsertSymbolFTS(nodeID, tokens string) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	var repoPrefix string
-	row := s.db.QueryRow(`SELECT repo_prefix FROM nodes WHERE id = ?`, nodeID)
-	// A missing node (or a scan error) leaves repoPrefix == "" — the
+	var pkgName string
+	row := s.db.QueryRow(`SELECT pkg_name FROM nodes WHERE id = ?`, nodeID)
+	// A missing node (or a scan error) leaves pkgName == "" — the
 	// row is still indexable, it just won't be reachable by a per-repo
 	// prefix wipe. The graph_store.Store contract has no error channel for
 	// the indexer's incremental writes, so we don't surface this.
-	_ = row.Scan(&repoPrefix)
+	_ = row.Scan(&pkgName)
 
 	if _, err := s.db.Exec(`DELETE FROM symbol_fts WHERE node_id = ?`, nodeID); err != nil {
 		return err
 	}
 	if _, err := s.db.Exec(
-		`INSERT INTO symbol_fts (node_id, repo_prefix, tokens) VALUES (?, ?, ?)`,
-		nodeID, repoPrefix, tokens,
+		`INSERT INTO symbol_fts (node_id, pkg_name, tokens) VALUES (?, ?, ?)`,
+		nodeID, pkgName, tokens,
 	); err != nil {
 		return err
 	}
@@ -90,13 +90,13 @@ func (s *Store) UpsertSymbolFTS(nodeID, tokens string) error {
 // whole thing runs in one transaction under writeMu so a concurrent
 // reader never observes the table mid-wipe.
 //
-// repoPrefix scopes the pre-insert wipe: a non-empty prefix deletes
+// pkgName scopes the pre-insert wipe: a non-empty prefix deletes
 // only rows owned by that repo,
 // leaving siblings untouched; an empty prefix wipes the whole table
 // (single-repo / conformance behaviour — the conformance suite calls
 // this with ""). Items are deduped by NodeID with last-write-wins,
 // matching UpsertSymbolFTS's replace semantics.
-func (s *Store) BulkUpsertSymbolFTS(repoPrefix string, items []graph_store.SymbolFTSItem) error {
+func (s *Store) BulkUpsertSymbolFTS(pkgName string, items []graph_store.SymbolFTSItem) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -137,10 +137,10 @@ func (s *Store) BulkUpsertSymbolFTS(repoPrefix string, items []graph_store.Symbo
 
 	// Wipe this repo's prior rows so a clean rebuild of repo A doesn't
 	// leave phantom hits, while sibling repo B's corpus survives. The
-	// repo_prefix column is UNINDEXED but still stored, so the equality
-	// filter is a literal compare over the row set. Empty repoPrefix
+	// pkg_name column is UNINDEXED but still stored, so the equality
+	// filter is a literal compare over the row set. Empty pkgName
 	// clears the whole table — the legacy single-repo wipe.
-	if _, err := tx.Exec(`DELETE FROM symbol_fts WHERE repo_prefix = ?`, repoPrefix); err != nil {
+	if _, err := tx.Exec(`DELETE FROM symbol_fts WHERE pkg_name = ?`, pkgName); err != nil {
 		return err
 	}
 
@@ -149,14 +149,14 @@ func (s *Store) BulkUpsertSymbolFTS(repoPrefix string, items []graph_store.Symbo
 		chunk := items[start:end]
 
 		var b strings.Builder
-		b.WriteString(`INSERT INTO symbol_fts (node_id, repo_prefix, tokens) VALUES `)
+		b.WriteString(`INSERT INTO symbol_fts (node_id, pkg_name, tokens) VALUES `)
 		args := make([]any, 0, len(chunk)*3)
 		for i, it := range chunk {
 			if i > 0 {
 				b.WriteByte(',')
 			}
 			b.WriteString(`(?,?,?)`)
-			args = append(args, it.NodeID, repoPrefix, it.Tokens)
+			args = append(args, it.NodeID, pkgName, it.Tokens)
 		}
 		if _, err := tx.Exec(b.String(), args...); err != nil {
 			return err

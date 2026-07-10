@@ -42,7 +42,7 @@ func TestResolveImport_PrefersSameWorkspaceCandidate(t *testing.T) {
 	})
 
 	edge := &basetypes.Edge{
-		From: "packages/app/src/main.ts::main", To: "unresolved::import::logger",
+		From: "packages/app/src/main.ts::main", To: "UNRS::import::logger",
 		Kind: basetypes.EdgeImports, SourceFile: "packages/app/src/main.ts", Line: 1,
 	}
 	g.AddEdge(edge)
@@ -70,7 +70,7 @@ func TestResolveImport_NoWorkspaceLookupKeepsBaseline(t *testing.T) {
 	})
 
 	edge := &basetypes.Edge{
-		From: "src/main.ts::main", To: "unresolved::import::logger",
+		From: "src/main.ts::main", To: "UNRS::import::logger",
 		Kind: basetypes.EdgeImports, SourceFile: "src/main.ts", Line: 1,
 	}
 	g.AddEdge(edge)
@@ -99,7 +99,7 @@ func TestResolveImport_WorkspaceLookupNoMatchKeepsFirstHit(t *testing.T) {
 	})
 
 	edge := &basetypes.Edge{
-		From: "tools/cli/main.ts::main", To: "unresolved::import::logger",
+		From: "tools/cli/main.ts::main", To: "UNRS::import::logger",
 		Kind: basetypes.EdgeImports, SourceFile: "tools/cli/main.ts", Line: 1,
 	}
 	g.AddEdge(edge)

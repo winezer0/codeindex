@@ -11,8 +11,8 @@ import (
 // claimAndUpgradeStub 查找从 callerID 到外部符号 stub 目标边的已有边，将其重写为指向真实外部节点。
 //
 // 两轮匹配：
-//  1. 精确 stub 字符串查找（如 stdlib::fmt::Println → ext::go:fmt::Println）
-//  2. 模糊行号和名称匹配（如 unresolved::*.Write → ext::go:os::File.Write）
+//  1. 精确 stub 字符串查找（如 std::fmt::Println → ext::go:fmt::Println）
+//  2. 模糊行号和名称匹配（如 UNRS::*.Write → ext::go:os::File.Write）
 //
 // 返回被重写的边，未找到则返回 nil。
 func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath string, obj types.Object, newTarget string, line int) *basetypes.Edge {
@@ -27,7 +27,7 @@ func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath s
 
 // claimByExactStub 处理标准的 resolver 格式 stub 目标。
 func (e *externalsAttribution) claimByExactStub(callerID string, importPath string, obj types.Object, newTarget string) *basetypes.Edge {
-	candidates := stubEdgeTargets(e.repoPrefix, importPath, obj)
+	candidates := stubEdgeTargets(e.pkgName, importPath, obj)
 	for _, target := range candidates {
 		edge := enrich.FindEdgeByTarget(e.g, callerID, target)
 		if edge == nil {
@@ -90,12 +90,12 @@ func wantedEdgeKind(obj types.Object) basetypes.EdgeKind {
 	return ""
 }
 
-// isStubTarget 判断目标ID是否为 resolver 写入的 stub 字符串。
+// isStubTarget 判断目标ID是否为 resolver 写入的 stub 字符串。 //TODO 移除旧的格式支持
 func isStubTarget(to string) bool {
 	switch {
 	case basetypes.IsUnresolvedTarget(to),
-		strings.HasPrefix(to, "external::"),
-		basetypes.IsStdlibStub(to),
+		strings.HasPrefix(to, "ext::"),
+		basetypes.IsStdlibOrigin(to),
 		strings.HasPrefix(to, "dep::"):
 		return true
 	}
@@ -103,7 +103,7 @@ func isStubTarget(to string) bool {
 }
 
 // stubTargetTrailingNameMatches 判断 stub 目标的尾部名称是否等于 name。
-// 支持多种编码格式：unresolved::FooBar、unresolved::*.Method、stdlib::pkg::Sym 等。
+// 支持多种编码格式：UNRS::FooBar、UNRS::*.Method、std::pkg::Sym 等。
 func stubTargetTrailingNameMatches(to, name string) bool {
 	trailing := to
 	if idx := strings.LastIndex(trailing, "::"); idx >= 0 {
@@ -114,7 +114,7 @@ func stubTargetTrailingNameMatches(to, name string) bool {
 }
 
 // stubEdgeTargets 枚举 resolver 可能为外部对象写入的所有 stub 字符串。
-func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
+func stubEdgeTargets(pkgName, importPath string, obj types.Object) []string {
 	if obj == nil {
 		return nil
 	}
@@ -123,8 +123,8 @@ func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 		return nil
 	}
 	return []string{
-		basetypes.StubID(repoPrefix, basetypes.StubKindStdlib, importPath, name),
+		basetypes.MakeToNodeBASE("go", name, importPath).ToString(),
 		"dep::" + importPath + "::" + name,
-		"unresolved::extern::" + importPath + "::" + name,
+		"UNRS::extern::" + importPath + "::" + name,
 	}
 }

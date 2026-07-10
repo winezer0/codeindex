@@ -36,11 +36,11 @@ func New() *Resolver {
 
 // LoadCollection loads and caches the tsalias collection for a repo.
 // Returns nil if no tsconfig.json/jsconfig.json is found.
-func (r *Resolver) LoadCollection(repoPrefix, rootPath string) *tsalias.Collection {
+func (r *Resolver) LoadCollection(pkgName, rootPath string) *tsalias.Collection {
 	r.cacheMu.Lock()
 	defer r.cacheMu.Unlock()
 
-	cacheKey := repoPrefix
+	cacheKey := pkgName
 	if cacheKey == "" {
 		cacheKey = rootPath
 	}
@@ -56,37 +56,37 @@ func (r *Resolver) LoadCollection(repoPrefix, rootPath string) *tsalias.Collecti
 
 // FindForFile finds the alias map for a source file.
 // Returns the map and the repo prefix.
-func (r *Resolver) FindForFile(srcFile, repoPrefix, rootPath string) (*tsalias.Map, string) {
+func (r *Resolver) FindForFile(srcFile, pkgName, rootPath string) (*tsalias.Map, string) {
 	if srcFile == "" || rootPath == "" {
 		return nil, ""
 	}
 
 	// Single repo mode
-	if repoPrefix == "" {
+	if pkgName == "" {
 		coll := r.LoadCollection("", rootPath)
 		if coll == nil {
 			return nil, ""
 		}
-		return coll.FindForFile(srcFile), repoPrefix
+		return coll.FindForFile(srcFile), pkgName
 	}
 
 	// Multi-repo mode: check if file belongs to this repo
-	if !strings.HasPrefix(srcFile, repoPrefix+"/") {
-		return nil, repoPrefix
+	if !strings.HasPrefix(srcFile, pkgName+"/") {
+		return nil, pkgName
 	}
 
-	coll := r.LoadCollection(repoPrefix, rootPath)
+	coll := r.LoadCollection(pkgName, rootPath)
 	if coll == nil {
-		return nil, repoPrefix
+		return nil, pkgName
 	}
 
-	rel := strings.TrimPrefix(srcFile, repoPrefix+"/")
-	return coll.FindForFile(path.Dir(rel)), repoPrefix
+	rel := strings.TrimPrefix(srcFile, pkgName+"/")
+	return coll.FindForFile(path.Dir(rel)), pkgName
 }
 
 // ResolveModulePath resolves a TypeScript module path to a file path.
 // Returns empty string if resolution fails.
-func (r *Resolver) ResolveModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoPrefix string) string {
+func (r *Resolver) ResolveModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, pkgName string) string {
 	if modulePath == "" {
 		return ""
 	}
@@ -94,8 +94,8 @@ func (r *Resolver) ResolveModulePath(modulePath, srcDir string, aliasMap *tsalia
 	// Relative paths
 	if strings.HasPrefix(modulePath, "./") || strings.HasPrefix(modulePath, "../") {
 		joined := path.Clean(path.Join(srcDir, modulePath))
-		if repoPrefix != "" {
-			joined = path.Join(repoPrefix, joined)
+		if pkgName != "" {
+			joined = path.Join(pkgName, joined)
 		}
 		return joined
 	}
@@ -111,8 +111,8 @@ func (r *Resolver) ResolveModulePath(modulePath, srcDir string, aliasMap *tsalia
 	}
 
 	nodePath := repoRel
-	if repoPrefix != "" {
-		nodePath = path.Join(repoPrefix, repoRel)
+	if pkgName != "" {
+		nodePath = path.Join(pkgName, repoRel)
 	}
 	return nodePath
 }

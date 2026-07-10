@@ -38,7 +38,7 @@ var goBuiltinConsts = map[string]struct{}{
 	"true": {}, "false": {}, "iota": {}, "nil": {},
 }
 
-// attributeGoBuiltins rewrites `unresolved::<name>` edges whose name
+// attributeGoBuiltins rewrites `UNRS::<name>` edges whose name
 // is a Go language intrinsic onto the canonical `builtin::go::*` ID,
 // and materialises a single KindBuiltin node per unique builtin so
 // the rewritten edges land at a real graph node instead of a
@@ -94,17 +94,17 @@ func (r *Resolver) attributeGoBuiltins() {
 	}
 }
 
-// tryAttributeGoBuiltin checks if e.To is `unresolved::<bareName>`
+// tryAttributeGoBuiltin checks if e.To is `UNRS::<bareName>`
 // where bareName is a Go builtin and the source language is Go (the
 // source is inside a Go function / file). On a match it materialises
 // the target node (once per unique ID), rewrites e.To, and returns
 // the old To value for the batched reindex. Returns "" when the edge
 // is left alone.
 func (r *Resolver) tryAttributeGoBuiltin(e *basetypes.Edge, materialised map[string]struct{}) string {
-	if e == nil || !strings.HasPrefix(e.To, "unresolved::") {
+	if e == nil || !strings.HasPrefix(e.To, "UNRS::") {
 		return ""
 	}
-	name := strings.TrimPrefix(e.To, "unresolved::")
+	name := strings.TrimPrefix(e.To, "UNRS::")
 	if name == "" || strings.ContainsAny(name, ".*:#") {
 		return ""
 	}
@@ -114,7 +114,7 @@ func (r *Resolver) tryAttributeGoBuiltin(e *basetypes.Edge, materialised map[str
 	if !r.fromIsGo(e.From) {
 		return ""
 	}
-	newID, kind, builtinKind := goBuiltinTarget(r.callerRepoPrefix(e), name)
+	newID, kind, builtinKind := goBuiltinTarget(r.callerPkgName(e), name)
 	if newID == "" {
 		return ""
 	}
@@ -145,17 +145,21 @@ func (r *Resolver) tryAttributeGoBuiltin(e *basetypes.Edge, materialised map[str
 // materialise it under (always KindBuiltin), and a meta tag
 // recording which subspace (func / type / const) it belongs to.
 // Returns ("", "", "") when the name is not a Go builtin.
-// repoPrefix is the owning repo's RepoPrefix (empty in
+// pkgName is the owning repo's PkgName (empty in
 // single-repo / legacy callers).
-func goBuiltinTarget(repoPrefix, name string) (id string, kind basetypes.NodeKind, builtinKind string) {
+func goBuiltinTarget(pkgName, name string) (id string, kind basetypes.NodeKind, builtinKind string) {
 	if _, ok := goBuiltinFuncs[name]; ok {
-		return basetypes.StubID(repoPrefix, basetypes.StubKindBuiltin, "go", name), basetypes.KindBuiltin, "func"
+		return basetypes.MakeToNodeBUILTIN("go", name).ToString(), basetypes.KindBuiltin, "func"
 	}
 	if _, ok := goBuiltinTypes[name]; ok {
-		return basetypes.StubID(repoPrefix, basetypes.StubKindBuiltin, "go", "type", name), basetypes.KindBuiltin, "type"
+		tn := basetypes.MakeToNodeBUILTIN("go", name)
+		tn.PkgName = "type"
+		return tn.ToString(), basetypes.KindBuiltin, "type"
 	}
 	if _, ok := goBuiltinConsts[name]; ok {
-		return basetypes.StubID(repoPrefix, basetypes.StubKindBuiltin, "go", "const", name), basetypes.KindBuiltin, "const"
+		tn := basetypes.MakeToNodeBUILTIN("go", name)
+		tn.PkgName = "const"
+		return tn.ToString(), basetypes.KindBuiltin, "const"
 	}
 	return "", "", ""
 }

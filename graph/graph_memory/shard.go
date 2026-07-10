@@ -60,7 +60,7 @@ type shard struct {
 	// 辅助位置索引：读逻辑不变（仍遍历切片），仅写逻辑依赖这些 map
 	byFileIdx  map[string]map[string]int             // filePath → id → 索引位置
 	byNameIdx  map[string]map[string]int             // name → id → 索引位置
-	byRepoIdx  map[string]map[string]int             // repoPrefix → id → 索引位置
+	byRepoIdx  map[string]map[string]int             // pkgName → id → 索引位置
 	outEdgeIdx map[string]map[basetypes.EdgeHash]int // fromID → 边哈希 → 索引位置
 	inEdgeIdx  map[string]map[basetypes.EdgeHash]int // toID → 边哈希 → 索引位置
 
@@ -106,70 +106,70 @@ func newShard() *shard {
 // 调用方必须先持有当前分片读写锁
 // 无仓库前缀的节点（单仓库模式、虚拟合成节点）不执行统计，直接返回
 func (s *shard) repoNodeAdd(n *basetypes.Node) {
-	if n == nil || n.RepoPrefix == "" {
+	if n == nil || n.PkgName == "" {
 		return
 	}
 	// 累加节点占用字节数与节点总数
-	s.repoNodeBytes[n.RepoPrefix] += estimate.NodeBytes(n)
-	s.repoNodeCount[n.RepoPrefix]++
+	s.repoNodeBytes[n.PkgName] += estimate.NodeBytes(n)
+	s.repoNodeCount[n.PkgName]++
 }
 
 // repoNodeRemove 撤销节点的仓库统计信息，与 repoNodeAdd 成对使用
 // 数值下溢时强制置零，避免无符号整型 uint64 出现数值回绕溢出
 func (s *shard) repoNodeRemove(n *basetypes.Node) {
-	if n == nil || n.RepoPrefix == "" {
+	if n == nil || n.PkgName == "" {
 		return
 	}
 	b := estimate.NodeBytes(n)
-	if cur := s.repoNodeBytes[n.RepoPrefix]; cur >= b {
-		s.repoNodeBytes[n.RepoPrefix] = cur - b
+	if cur := s.repoNodeBytes[n.PkgName]; cur >= b {
+		s.repoNodeBytes[n.PkgName] = cur - b
 	} else {
-		s.repoNodeBytes[n.RepoPrefix] = 0
+		s.repoNodeBytes[n.PkgName] = 0
 	}
-	if s.repoNodeCount[n.RepoPrefix] > 0 {
-		s.repoNodeCount[n.RepoPrefix]--
+	if s.repoNodeCount[n.PkgName] > 0 {
+		s.repoNodeCount[n.PkgName]--
 	}
-	if s.repoNodeBytes[n.RepoPrefix] == 0 && s.repoNodeCount[n.RepoPrefix] == 0 {
-		delete(s.repoNodeBytes, n.RepoPrefix)
-		delete(s.repoNodeCount, n.RepoPrefix)
+	if s.repoNodeBytes[n.PkgName] == 0 && s.repoNodeCount[n.PkgName] == 0 {
+		delete(s.repoNodeBytes, n.PkgName)
+		delete(s.repoNodeCount, n.PkgName)
 	}
 }
 
 // repoEdgeAdd 按边的源节点所属仓库前缀，统计边占用内存与数量
 // 直接使用插入时解析得到的源仓库前缀存储，后续修改目标节点、重新索引时
 // 无需再次查询源节点信息，提升执行效率
-func (s *shard) repoEdgeAdd(repoPrefix string, e *basetypes.Edge) {
-	if repoPrefix == "" || e == nil {
+func (s *shard) repoEdgeAdd(pkgName string, e *basetypes.Edge) {
+	if pkgName == "" || e == nil {
 		return
 	}
 	// 累加当前仓库的边占用字节数与边总数
-	s.repoEdgeBytes[repoPrefix] += estimate.EdgeBytes(e)
-	s.repoEdgeCount[repoPrefix]++
+	s.repoEdgeBytes[pkgName] += estimate.EdgeBytes(e)
+	s.repoEdgeCount[pkgName]++
 }
 
 // repoEdgeRemove 撤销 repoEdgeAdd 的统计操作，成对使用
 // 遵循与节点删除一致的归零保护规则，防止无符号整型数值下溢溢出
-func (s *shard) repoEdgeRemove(repoPrefix string, e *basetypes.Edge) {
-	if repoPrefix == "" || e == nil {
+func (s *shard) repoEdgeRemove(pkgName string, e *basetypes.Edge) {
+	if pkgName == "" || e == nil {
 		return
 	}
 
 	b := estimate.EdgeBytes(e)
 	// 扣除边占用字节，不足时强制置零，避免 uint64 溢出
-	if cur := s.repoEdgeBytes[repoPrefix]; cur >= b {
-		s.repoEdgeBytes[repoPrefix] = cur - b
+	if cur := s.repoEdgeBytes[pkgName]; cur >= b {
+		s.repoEdgeBytes[pkgName] = cur - b
 	} else {
-		s.repoEdgeBytes[repoPrefix] = 0
+		s.repoEdgeBytes[pkgName] = 0
 	}
 
 	// 边计数递减，保证数值合法
-	if s.repoEdgeCount[repoPrefix] > 0 {
-		s.repoEdgeCount[repoPrefix]--
+	if s.repoEdgeCount[pkgName] > 0 {
+		s.repoEdgeCount[pkgName]--
 	}
 
 	// 当前仓库边统计数据已清空，删除对应键释放内存
-	if s.repoEdgeBytes[repoPrefix] == 0 && s.repoEdgeCount[repoPrefix] == 0 {
-		delete(s.repoEdgeBytes, repoPrefix)
-		delete(s.repoEdgeCount, repoPrefix)
+	if s.repoEdgeBytes[pkgName] == 0 && s.repoEdgeCount[pkgName] == 0 {
+		delete(s.repoEdgeBytes, pkgName)
+		delete(s.repoEdgeCount, pkgName)
 	}
 }

@@ -40,7 +40,7 @@ type Reader interface {
 	// 查询单个文件内所有节点
 	GetFileNodes(filePath string) []*basetypes.Node
 	// 查询指定仓库下所有节点
-	GetRepoNodes(repoPrefix string) []*basetypes.Node
+	GetRepoNodes(pkgName string) []*basetypes.Node
 
 	// ------------- 单节点出入边查询 -------------
 	// 查询指定节点的所有出边

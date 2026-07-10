@@ -93,7 +93,7 @@ func swiftObjCBridgeEdge(from, to *basetypes.Node, selector string) *basetypes.E
 		ConfidenceLabel: "",
 		Origin:          basetypes.OriginASTInferred,
 		Meta: map[string]any{
-			"via":              swiftObjCBridgeVia,
+			basetypes.MetaVia:  swiftObjCBridgeVia,
 			"objc_selector":    selector,
 			MetaSynthesizedBy:  SynthSwiftObjC,
 			MetaProvenance:     ProvenanceHeuristic,

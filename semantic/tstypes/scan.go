@@ -29,15 +29,15 @@ type fileRef struct {
 }
 
 // languageFiles 根据语言配置筛选符合条件的图文件节点：
-// 仅匹配指定仓库前缀repoPrefix、归属repoRoot本地仓库目录、且语言在spec语言列表内的文件，同时文件必须真实存在于磁盘。
-func languageFiles(g semtypes.Store, spec *langspec.LangSpec, repoPrefix, repoRoot string) []fileRef {
+// 仅匹配指定仓库前缀pkgName、归属repoRoot本地仓库目录、且语言在spec语言列表内的文件，同时文件必须真实存在于磁盘。
+func languageFiles(g semtypes.Store, spec *langspec.LangSpec, pkgName, repoRoot string) []fileRef {
 	langs := make(map[string]bool, len(spec.Languages))
 	for _, l := range spec.Languages {
 		langs[l] = true
 	}
 	var out []fileRef
 	for n := range g.NodesByKind(basetypes.KindFile) {
-		if !langs[n.Language] || n.RepoPrefix != repoPrefix {
+		if !langs[n.Language] || n.PkgName != pkgName {
 			continue
 		}
 		ref, ok := fileRefFor(n, repoRoot)
@@ -50,11 +50,11 @@ func languageFiles(g semtypes.Store, spec *langspec.LangSpec, repoPrefix, repoRo
 }
 
 // fileRefFor 将图中的文件节点映射为repoRoot下的本地绝对路径：
-// 自动剔除节点路径中携带的仓库前缀RepoPrefix，同时校验文件是否存在、是否为普通文件、大小是否未超限。
+// 自动剔除节点路径中携带的仓库前缀PkgName，同时校验文件是否存在、是否为普通文件、大小是否未超限。
 func fileRefFor(n *basetypes.Node, repoRoot string) (fileRef, bool) {
 	rel := n.FilePath
-	if n.RepoPrefix != "" {
-		rel = strings.TrimPrefix(rel, n.RepoPrefix+"/")
+	if n.PkgName != "" {
+		rel = strings.TrimPrefix(rel, n.PkgName+"/")
 	}
 	abs := filepath.Join(repoRoot, filepath.FromSlash(rel))
 	if fi, err := os.Stat(abs); err != nil || fi.IsDir() || fi.Size() > maxFileBytes {
@@ -80,7 +80,7 @@ func analyzeFile(spec *langspec.LangSpec, ref fileRef) (*fileFacts, error) {
 	}
 	defer tree.Close()
 
-	facts := &fileFacts{file: ref.node.FilePath, repoPrefix: ref.node.RepoPrefix}
+	facts := &fileFacts{file: ref.node.FilePath, pkgName: ref.node.PkgName}
 	newBinder(spec, src, facts).run(tree.RootNode())
 	return facts, nil
 }

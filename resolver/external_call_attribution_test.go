@@ -16,32 +16,32 @@ var (
 	// stdlib symbol for fmt.Sprintf — produced by ToString() in the
 	// OriginStd branch of attributeGoExternalCalls.
 	_stdlibSprintfID = basetypes.ToNode{
-		NodeKind: basetypes.KindFunction, Name: "Sprintf", Package: "fmt",
+		NodeKind: basetypes.KindFunction, Name: "Sprintf", PkgName: "fmt",
 		Origin: basetypes.OriginStd, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// KindModule for stdlib `fmt` — ToString() output from the module
 	// materialisation block.
 	_stdlibFmtModuleID = basetypes.ToNode{
-		NodeKind: basetypes.KindModule, Name: "fmt", Package: "fmt",
+		NodeKind: basetypes.KindModule, Name: "fmt", PkgName: "fmt",
 		Origin: basetypes.OriginExt, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// KindModule for stdlib `encoding/json`.
 	_stdlibJSONModuleID = basetypes.ToNode{
-		NodeKind: basetypes.KindModule, Name: "encoding/json", Package: "encoding/json",
+		NodeKind: basetypes.KindModule, Name: "encoding/json", PkgName: "encoding/json",
 		Origin: basetypes.OriginExt, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// stdlib symbol for os::Open.
 	_stdlibOSOpenID = basetypes.ToNode{
-		NodeKind: basetypes.KindFunction, Name: "Open", Package: "os",
+		NodeKind: basetypes.KindFunction, Name: "Open", PkgName: "os",
 		Origin: basetypes.OriginStd, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// KindModule for stdlib `os`.
 	_stdlibOSModuleID = basetypes.ToNode{
-		NodeKind: basetypes.KindModule, Name: "os", Package: "os",
+		NodeKind: basetypes.KindModule, Name: "os", PkgName: "os",
 		Origin: basetypes.OriginExt, Language: "go", IsResolved: true,
 	}.ToString()
 
@@ -52,7 +52,7 @@ var (
 	// KindModule for dep `github.com/stretchr/testify/assert` — ToString().
 	_depAssertModuleID = basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "github.com/stretchr/testify/assert",
-		Package: "github.com/stretchr/testify/assert",
+		PkgName: "github.com/stretchr/testify/assert",
 		Origin:  basetypes.OriginExt, Language: "go", IsResolved: true,
 	}.ToString()
 )
@@ -79,7 +79,7 @@ func TestAttributeGoExternalCalls_StdlibFunctionMaterialised(t *testing.T) {
 
 	// And a KindModule parent. Note: the module's "role" meta is
 	// "external" (not "stdlib") because the production switch still
-	// uses old-format prefix strings ("stdlib::") while splitGoExternalTarget
+	// uses old-format prefix strings ("std::") while splitGoExternalTarget
 	// now returns new-format prefixes ("std::"). This is a known
 	// dissonance during the unified-ID migration.
 	mod := g.GetNode(_stdlibFmtModuleID)
@@ -106,7 +106,7 @@ func TestAttributeGoExternalCalls_DepUsesFullImportPath(t *testing.T) {
 	// Edge target uses unified format for dep functions (Origin=ext).
 	depTrueToNode := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "True",
-		Package: "github.com/stretchr/testify/assert",
+		PkgName: "github.com/stretchr/testify/assert",
 		Origin:  basetypes.OriginExt, Language: "go", IsResolved: true,
 	}
 	g.AddEdge(&basetypes.Edge{From: owner, To: depTrueToNode.ToString(), Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 7})
@@ -136,7 +136,7 @@ func TestAttributeGoExternalCalls_ModuleNodeSharedAcrossSymbols(t *testing.T) {
 	// should attach to ONE module node, not three.
 	for _, sym := range []string{"Marshal", "Unmarshal", "RawMessage"} {
 		targetID := basetypes.ToNode{
-			NodeKind: basetypes.KindFunction, Name: sym, Package: "encoding/json",
+			NodeKind: basetypes.KindFunction, Name: sym, PkgName: "encoding/json",
 			Origin: basetypes.OriginStd, Language: "go", IsResolved: true,
 		}.ToString()
 		g.AddEdge(&basetypes.Edge{
@@ -191,7 +191,7 @@ func TestAttributeGoExternalCalls_NonExternEdgesIgnored(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "pkg/bar.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "pkg/bar.go", Language: "go"})
 	g.AddEdge(&basetypes.Edge{From: owner, To: "pkg/bar.go::Helper", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 1})
 	// And an unresolved bare name — also not in scope for this pass.
-	g.AddEdge(&basetypes.Edge{From: owner, To: "unresolved::doSomething", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 2})
+	g.AddEdge(&basetypes.Edge{From: owner, To: "UNRS::doSomething", Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 2})
 
 	before := []string{}
 	for n := range g.NodesByKind(basetypes.KindModule) {

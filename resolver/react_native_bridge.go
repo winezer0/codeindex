@@ -17,7 +17,7 @@ const (
 // ResolveReactNativeBridge 是 React Native 桥的 framework-dispatch 合成器。
 // JS/TS 抽取器为每条 `NativeModules.<module>.<method>()` /
 // `requireNativeModule(...)` / `TurboModuleRegistry.get(...)` 调用发出一条
-// 占位调用边（Meta["via"]="rn.native"，携带 rn_module + rn_method）。Objective-C
+// 占位调用边（Meta[basetypes.MetaVia]="rn.native"，携带 rn_module + rn_method）。Objective-C
 // 和 Java 抽取器在实现这些模块的原生方法节点上打上 rn_module + rn_method
 // （iOS 上为 RCT_EXPORT_METHOD / RCT_REMAP_METHOD，Android 上为 @ReactMethod）。
 // 本 pass 将二者连接：对每条 JS 调用，它为该 (module, method) 的每个原生实现
@@ -62,7 +62,7 @@ func ResolveReactNativeBridge(g graph_store.Store) int {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != rnNativeVia {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != rnNativeVia {
 			continue
 		}
 		mod, _ := e.Meta["rn_module"].(string)
@@ -89,7 +89,7 @@ func ResolveReactNativeBridge(g graph_store.Store) int {
 				ConfidenceLabel: "",
 				Origin:          basetypes.OriginASTInferred,
 				Meta: map[string]any{
-					"via":             rnBridgeVia,
+					basetypes.MetaVia: rnBridgeVia,
 					"rn_module":       mod,
 					"rn_method":       meth,
 					"native_language": native.Language,

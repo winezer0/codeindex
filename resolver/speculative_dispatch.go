@@ -106,7 +106,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store, enabled bool) int {
 				basetypes.MetaSpeculative: true,
 				MetaSynthesizedBy:         SynthSpeculative,
 				MetaProvenance:            ProvenanceHeuristic,
-				"via":                     "speculative." + s.shape,
+				basetypes.MetaVia:         "speculative." + s.shape,
 				"candidate_count":         s.n,
 				"dyn_key":                 s.key,
 			},
@@ -128,7 +128,7 @@ func speculativeCandidates(g graph_store.Store, key, callerLang string) []*baset
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
-		if basetypes.IsStub(n.ID) || repoutils.IsUnresolvedTarget(n.ID) {
+		if basetypes.IsExternalOrigin(n.ID) || repoutils.IsUnresolvedTarget(n.ID) {
 			continue
 		}
 		if callerLang != "" && n.Language != "" && n.Language != callerLang {

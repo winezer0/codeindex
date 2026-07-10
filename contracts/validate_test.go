@@ -8,11 +8,11 @@ import (
 
 func makeContract(role Role, repo, contractID string, meta map[string]any) Contract {
 	return Contract{
-		ID:         contractID,
-		Type:       ContractHTTP,
-		Role:       role,
-		RepoPrefix: repo,
-		Meta:       meta,
+		ID:      contractID,
+		Type:    ContractHTTP,
+		Role:    role,
+		PkgName: repo,
+		Meta:    meta,
 	}
 }
 

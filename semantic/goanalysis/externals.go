@@ -10,7 +10,7 @@ import (
 
 // stdlibModuleID 虚拟模块节点唯一ID，用于归属标注Go标准库符号。
 // Go标准库不存在go.mod条目，因此统一创建一个全局共享的模块节点。
-var stdlibModuleID = basetypes.ModuleNodeID("go", "stdlib", "")
+var stdlibModuleID = basetypes.MakeEcoModuleNodeID("go", "stdlib", "")
 
 // modulePathStdlib 标准库模块节点统一规范path标识。
 const modulePathStdlib = "stdlib"
@@ -24,7 +24,7 @@ type externalsAttribution struct {
 	extByObj     map[types.Object]string
 	provider     string
 
-	repoPrefix     string
+	pkgName        string
 	nodesAdded     int
 	edgesAdded     int
 	edgesUpgraded  int
@@ -59,12 +59,12 @@ func newExternalsAttribution(g semtypes.Store, roots []*packages.Package, provid
 		moduleByPath: make(map[string]string),
 		extByObj:     make(map[types.Object]string),
 		provider:     provider,
-		repoPrefix:   deriveRepoPrefix(g, roots),
+		pkgName:      derivePkgName(g, roots),
 	}
 }
 
-// deriveRepoPrefix 从图中第一个文件的节点上读取 RepoPrefix。
-func deriveRepoPrefix(g semtypes.Store, roots []*packages.Package) string {
+// derivePkgName 从图中第一个文件的节点上读取 PkgName。
+func derivePkgName(g semtypes.Store, roots []*packages.Package) string {
 	for _, r := range roots {
 		if r == nil {
 			continue
@@ -72,8 +72,8 @@ func deriveRepoPrefix(g semtypes.Store, roots []*packages.Package) string {
 		for _, f := range r.GoFiles {
 			if nodes := g.GetFileNodes(f); len(nodes) > 0 {
 				for _, n := range nodes {
-					if n != nil && n.RepoPrefix != "" {
-						return n.RepoPrefix
+					if n != nil && n.PkgName != "" {
+						return n.PkgName
 					}
 				}
 			}

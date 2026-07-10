@@ -105,23 +105,23 @@ func buildSmallGraph(t *testing.T) graph_store.Store {
 	g := graph_memory.New()
 	for _, fp := range []string{"repo-a/lib/a.go", "repo-a/lib/b.go", "repo-b/main.go"} {
 		g.AddNode(&basetypes.Node{
-			ID:         fp,
-			Kind:       basetypes.KindFile,
-			Name:       fp,
-			FilePath:   fp,
-			RepoPrefix: firstSegment(fp),
+			ID:       fp,
+			Kind:     basetypes.KindFile,
+			Name:     fp,
+			FilePath: fp,
+			PkgName:  firstSegment(fp),
 		})
 	}
 	g.AddNode(&basetypes.Node{
-		ID:         "a.go",
-		Kind:       basetypes.KindFunction,
-		Name:       "Foo",
-		FilePath:   "a.go",
-		RepoPrefix: "repo-a",
+		ID:       "a.go",
+		Kind:     basetypes.KindFunction,
+		Name:     "Foo",
+		FilePath: "a.go",
+		PkgName:  "repo-a",
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "a.go",
-		To:   "unresolved::Bar",
+		To:   "UNRS::Bar",
 		Kind: basetypes.EdgeCalls,
 	})
 	return g

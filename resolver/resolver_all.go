@@ -64,7 +64,7 @@ func (r *Resolver) ResolveAll() *ResolveStats {
 	}
 
 	// Use the predicate-shaped Store method so disk backends scan
-	// only the contiguous "unresolved::*" slice instead of pulling
+	// only the contiguous "UNRS::*" slice instead of pulling
 	// the whole edges table back to the client and filtering in Go.
 	// In-memory keeps the same cost as the old AllEdges()+prefix-check
 	// loop.
@@ -234,12 +234,12 @@ func (r *Resolver) ResolveAll() *ResolveStats {
 	// + class_hierarchy correctness all ride on this).
 	r.rebindGoMethodReceivers()
 
-	// Scope-aware bare-name binding. Walks `unresolved::<name>` edges
+	// Scope-aware bare-name binding. Walks `UNRS::<name>` edges
 	// whose source is inside a function and rewrites them onto the
 	// matching KindLocal / KindParam node when exactly one in-scope
 	// binding wins under the Go shadowing rules. Without this pass
 	// the worker-pool fallback would scan FindNodesByName(name)
-	// across the whole graph and fall through to `unresolved::*` for
+	// across the whole graph and fall through to `UNRS::*` for
 	// every common identifier (err / data / src / ...). The bind
 	// uses #77's KindLocal nodes — pre-#77 there was nothing to
 	// bind to.
@@ -248,14 +248,14 @@ func (r *Resolver) ResolveAll() *ResolveStats {
 	// Bind in-body references to a function's own generic type
 	// parameters (`var x T`, `func F[T any]() T { ... }`) onto the
 	// pre-existing KindGenericParam nodes — without this pass they
-	// stayed as `unresolved::T` even though the parser had already
+	// stayed as `UNRS::T` even though the parser had already
 	// materialised the tparam node.
 	r.bindGenericParamRefs()
 
 	// Attribute Go language intrinsics (append / len / make / string
 	// / int / ...) to canonical `builtin::go::*` IDs and materialise
 	// one KindBuiltin node per unique builtin. Eliminates ~50k of
-	// the bare-name `unresolved::*` population on a Go-heavy
+	// the bare-name `UNRS::*` population on a Go-heavy
 	// codebase and turns the analytics queries that need these
 	// targets (`find_usages(builtin::go::type::float64)` for
 	// type-drift other) into one-hop lookups.
@@ -263,11 +263,11 @@ func (r *Resolver) ResolveAll() *ResolveStats {
 
 	// Materialise stdlib / dep / external call targets as
 	// KindFunction nodes with KindModule parents so cross-package
-	// queries (`find_usages(stdlib::fmt::Sprintf)`,
+	// queries (`find_usages(std::fmt::Sprintf)`,
 	// `get_callers(dep::github.com/stretchr/testify/assert::True)`,
 	// "what's our usage surface on encoding/json") become one-hop
 	// lookups. Must run AFTER resolveExtern (which classifies
-	// `unresolved::extern::*` into the stdlib/dep/external buckets)
+	// `UNRS::extern::*` into the stdlib/dep/external buckets)
 	// so we materialise the post-classification state, not the
 	// pre-classification shape.
 	r.attributeGoExternalCalls()
@@ -279,7 +279,7 @@ func (r *Resolver) ResolveAll() *ResolveStats {
 
 	// Module attribution for ecosystems without a CGO type-checker
 	// path (Python, Dart, …). Runs serially on the post-resolution
-	// graph so it sees the final `external::*` set after the
+	// graph so it sees the final `ext::*` set after the
 	// dep-module bridge has had its chance.
 	r.attributeNonGoModuleImports()
 

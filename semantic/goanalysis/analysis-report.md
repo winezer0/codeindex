@@ -63,7 +63,7 @@ GoAnalysis Provider 是基于 Go 原生工具链（`go/packages`, `go/types`）�
 - **主模块**: `pkg.Module.Main` → 不物化，使用内部符号
 
 **Stub 升级机制**:
-1. 精确匹配: 查找 `stdlib::`, `dep::`, `unresolved::extern::` 前缀的 stub 边
+1. 精确匹配: 查找 `std::`, `dep::`, `UNRS::extern::` 前缀的 stub 边
 2. 模糊匹配: 按行号和尾部名称匹配 stub 边
 3. 将 stub 边的目标重定向到新创建的外部符号节点
 
@@ -141,7 +141,7 @@ GoAnalysis Provider 是基于 Go 原生工具链（`go/packages`, `go/types`）�
 
 **机制**:
 - 实现 `semtypes.RepoScopedProvider` 接口
-- 使用 `repoPrefix` 限定图扫描范围
+- 使用 `pkgName` 限定图扫描范围
 - 每个仓库独立缓存加载状态（`stashes` map）
 - 图修改操作通过 `ResolveMutex` 串行化
 

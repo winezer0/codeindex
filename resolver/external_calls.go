@@ -15,8 +15,8 @@ import (
 // package not in the index) or a sibling microservice's client SDK, the
 // call target can't be resolved to a real graph node. The main resolver
 // lands such a call on a bookkeeping-string terminal — `dep::<path>::<sym>`,
-// `stdlib::<path>::<sym>`, or `external::<path>` — that names no node. A
-// call-chain walk treats those exactly like an `unresolved::` placeholder:
+// `std::<path>::<sym>`, or `ext::<path>` — that names no node. A
+// call-chain walk treats those exactly like an `UNRS::` placeholder:
 // graph.Engine.bfs drops any edge whose target node is missing, so
 // `get_call_chain` / `get_callers` silently lose the fact that the
 // function reaches out to an external system at all.
@@ -46,7 +46,7 @@ import (
 // and graph.AddNode dedupes. Runs after the main resolution pass and the
 // cross-package guard — by then every edge that was going to land on a
 // real node already has, and the cross_pkg_guard has reverted its weak
-// name-only guesses back to bare `unresolved::` placeholders. Those bare
+// name-only guesses back to bare `UNRS::` placeholders. Those bare
 // placeholders carry no import path and are deliberately left alone here:
 // without import evidence we cannot tell a genuine external from an
 // un-indexed in-repo symbol.
@@ -56,8 +56,8 @@ import (
 // externalCallPrefix is the placeholder namespace for a synthesised
 // external-call node. Deliberately distinct from the `ext::` namespace
 // the goanalysis externals pass uses (those are type-checker-grounded
-// symbols with a module attribution) and from `external::` / `dep::` /
-// `stdlib::` (bookkeeping strings that name no node) — so the
+// symbols with a module attribution) and from `ext::` / `dep::` /
+// `std::` (bookkeeping strings that name no node) — so the
 // `analyze kind=external_calls` surface, which keys on `ext::` + the
 // `external` Meta flag, never mistakes a synthetic node for one of its
 // own attributed symbols.
@@ -183,8 +183,8 @@ func synthesizeExternalCalls(g graph_store.Store, collect func() []*basetypes.Ed
 }
 
 // externalCallCandidateEdges returns the call / reference edges whose
-// target is an un-indexed external-package terminal (dep:: / stdlib:: /
-// external::, including the per-repo-prefixed stdlib form) or an
+// target is an un-indexed external-package terminal (dep:: / std:: /
+// ext::, including the per-repo-prefixed stdlib form) or an
 // already-synthesised external-call:: node. It uses the
 // ExternalCallCandidates pushdown capability when the backend implements
 // it — the disk backend then selects exactly these rows instead of
@@ -257,15 +257,15 @@ func isExternalCandidateTarget(to string) bool {
 // parseExternalCallTarget recognises the three bookkeeping-string
 // terminals the main resolver lands an un-indexed external call on and
 // extracts (ecosystem, importPath) from each. Returns ok=false for
-// anything else — a real node ID, a bare `unresolved::` placeholder, a
+// anything else — a real node ID, a bare `UNRS::` placeholder, a
 // `builtin::` terminal, or an already-synthesised `external-call::`
 // node.
 //
 //	dep::<importPath>::<symbol>       — resolveExtern, dotted import path
-//	stdlib::<importPath>::<symbol>    — resolveExtern, stdlib-shaped path
-//	external::<importPath>            — resolveImport (no symbol component)
+//	std::<importPath>::<symbol>    — resolveExtern, stdlib-shaped path
+//	ext::<importPath>            — resolveImport (no symbol component)
 //
-// The `dep::` / `stdlib::` forms carry a trailing `::<symbol>`; it is
+// The `dep::` / `std::` forms carry a trailing `::<symbol>`; it is
 // dropped — the synthetic node is per-package, so the specific callee
 // symbol is not retained. `dep` / `stdlib` here are the resolver's
 // Go-centric labels; the real stdlib-vs-third-party decision is re-made
@@ -279,8 +279,8 @@ func parseExternalCallTarget(target string) (ecosystem, importPath string, ok bo
 			return "", "", false
 		}
 		return "dep", path, true
-	case basetypes.IsStdlibStub(target):
-		path := importPathOfExtern(basetypes.StubRest(target))
+	case basetypes.IsStdlibOrigin(target):
+		path := importPathOfExtern(basetypes.GetPkgName(target))
 		if path == "" {
 			return "", "", false
 		}
@@ -324,7 +324,7 @@ func newExternalCallNode(nodeID, ecosystem, importPath, callerLang string) *base
 		QualName: importPath,
 		// A synthetic FilePath that can never collide with a real
 		// source file, mirroring the goanalysis externals pass's
-		// `external::go:<path>` convention. Keeps byFile buckets clean.
+		// `ext::go:<path>` convention. Keeps byFile buckets clean.
 		FilePath: externalCallPrefix + ecosystem + ":" + importPath,
 		Language: callerLang,
 		Meta: map[string]any{
@@ -374,7 +374,7 @@ func isLanguageStdlib(lang, importPath string) bool {
 }
 
 // isStdlibLike 判断 importPath 是否具有 Go 标准库的形状（第一段不含点号）。
-// 用于 resolveExtern 中将路径分类为 stdlib:: 或 dep:: 前缀。
+// 用于 resolveExtern 中将路径分类为 std:: 或 dep:: 前缀。
 func isStdlibLike(importPath string) bool {
 	return stdlib.IsStdLib("go", importPath)
 }

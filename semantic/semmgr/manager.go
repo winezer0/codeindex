@@ -375,7 +375,7 @@ func (m *Manager) LSPProvider() *lspprovider.Provider {
 
 // BuildLSPHelper 为 resolver 构建 LSPHelper 实例。
 // 使用已注册的 LSP Provider，避免重复初始化。
-func (m *Manager) BuildLSPHelper(workspaceRoot, repoPrefix string) semtypes.LSPHelper {
+func (m *Manager) BuildLSPHelper(workspaceRoot, pkgName string) semtypes.LSPHelper {
 	lp := m.LSPProvider()
 	if lp == nil {
 		m.logger.Debug("no available LSP provider for resolver helper")
@@ -388,10 +388,10 @@ func (m *Manager) BuildLSPHelper(workspaceRoot, repoPrefix string) semtypes.LSPH
 	}
 
 	registry := lspresolver.NewResolverHelperRegistry()
-	registry.Register(repoPrefix, helper)
+	registry.Register(pkgName, helper)
 
 	m.logger.Info("LSP-assisted resolution enabled via semmgr",
-		zap.String("repo_prefix", repoPrefix),
+		zap.String("pkg_name", pkgName),
 		zap.String("workspace_root", workspaceRoot))
 
 	return registry

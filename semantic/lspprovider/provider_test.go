@@ -190,8 +190,8 @@ func TestLSPProvider_EnrichesNodeMetaFromHover(t *testing.T) {
 	}
 	node := g.GetNode("main.go::F")
 	require.NotNil(t, node.Meta)
-	require.Equal(t, "func F() string", node.Meta["semantic_type"])
-	require.Equal(t, "lsp-fake-lsp", node.Meta["semantic_source"])
+	require.Equal(t, "func F() string", node.Meta["semantic_type"]) //TODO 理解 semantic_type 并新增常量替换
+	require.Equal(t, "lsp-fake-lsp", node.Meta["semantic_source"])  //TODO 理解 semantic_source 并进行常量替换
 	require.Contains(t, server.notifications(), "textDocument/didOpen")
 }
 

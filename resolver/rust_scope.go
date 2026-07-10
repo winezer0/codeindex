@@ -32,7 +32,7 @@ import (
 // 会检查调用方是否有同名参数（一个在 Rust 中会遮蔽同名已导入项的本地绑定）。若有，
 // 该调用保持未解析，而非绑定到（被遮蔽的）导入目标。
 //
-// 本 pass 只会重写目标仍为 `unresolved::` 占位符的边，故它从不与通用 resolver
+// 本 pass 只会重写目标仍为 `UNRS::` 占位符的边，故它从不与通用 resolver
 // 已落地的绑定冲突或覆盖；它严格只填补通用 pass 遗漏的残余。它是全量重算且幂等
 // 的——每条候选边的目标在每次运行时都从其自身 Meta 重新计算，故对任一端点文件
 // 重建索引后该边的解析保持稳定。graph.ReindexEdges 保持 out/in 桶一致。
@@ -185,16 +185,16 @@ func buildRustScopeIndex(g graph_store.Store) *rustScopeIndex {
 		if owner == "" {
 			continue
 		}
-		idx.methodsByOwner[rustOwnerKey{repo: n.RepoPrefix, owner: owner}] = append(
-			idx.methodsByOwner[rustOwnerKey{repo: n.RepoPrefix, owner: owner}], n)
+		idx.methodsByOwner[rustOwnerKey{repo: n.PkgName, owner: owner}] = append(
+			idx.methodsByOwner[rustOwnerKey{repo: n.PkgName, owner: owner}], n)
 		any = true
 	}
 	for n := range g.NodesByKind(basetypes.KindFunction) {
 		if n == nil || n.Language != "rust" {
 			continue
 		}
-		idx.freeFuncsByName[rustNameKey{repo: n.RepoPrefix, name: n.Name}] = append(
-			idx.freeFuncsByName[rustNameKey{repo: n.RepoPrefix, name: n.Name}], n)
+		idx.freeFuncsByName[rustNameKey{repo: n.PkgName, name: n.Name}] = append(
+			idx.freeFuncsByName[rustNameKey{repo: n.PkgName, name: n.Name}], n)
 		any = true
 	}
 	if !any {
@@ -225,7 +225,7 @@ func buildRustScopeIndex(g graph_store.Store) *rustScopeIndex {
 // records the provenance (origin / confidence / reason) of a successful
 // binding on the index for the caller to stamp.
 func (idx *rustScopeIndex) resolve(e *basetypes.Edge, caller *basetypes.Node) string {
-	repo := caller.RepoPrefix
+	repo := caller.PkgName
 
 	// Selector self/Self call: bind to a method of the caller's owner
 	// type. The caller is the enclosing impl method, so its receiver is

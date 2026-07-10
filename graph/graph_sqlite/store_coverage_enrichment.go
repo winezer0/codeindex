@@ -15,11 +15,11 @@ var (
 // 999/5 ≈ 199 max, 180 leaves headroom).
 const coverageChunk = 180
 
-const coverageCols = `node_id, repo_prefix, coverage_pct, num_stmt, hit`
+const coverageCols = `node_id, pkg_name, coverage_pct, num_stmt, hit`
 
 // BulkSetCoverage persists coverage rows for one repo prefix in a single
 // chunked transaction. Idempotent on node_id. Empty input is a no-op.
-func (s *Store) BulkSetCoverage(repoPrefix string, rows []graph_store.CoverageEnrichment) error {
+func (s *Store) BulkSetCoverage(pkgName string, rows []graph_store.CoverageEnrichment) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -48,7 +48,7 @@ func (s *Store) BulkSetCoverage(repoPrefix string, rows []graph_store.CoverageEn
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?,?,?,?,?)"...)
-			args = append(args, e.NodeID, repoPrefix, e.CoveragePct, e.NumStmt, e.Hit)
+			args = append(args, e.NodeID, pkgName, e.CoveragePct, e.NumStmt, e.Hit)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -111,17 +111,17 @@ func (s *Store) DeleteCoverage(nodeIDs []string) error {
 	return tx.Commit()
 }
 
-// CoverageRows returns coverage rows for repoPrefix; empty repoPrefix
+// CoverageRows returns coverage rows for pkgName; empty pkgName
 // returns ALL rows across repos. Index-only read over the enriched set.
-func (s *Store) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment {
+func (s *Store) CoverageRows(pkgName string) []graph_store.CoverageEnrichment {
 	var (
 		rows *sql.Rows
 		err  error
 	)
-	if repoPrefix == "" {
+	if pkgName == "" {
 		rows, err = s.db.Query(`SELECT ` + coverageCols + ` FROM coverage_enrichment`)
 	} else {
-		rows, err = s.db.Query(`SELECT `+coverageCols+` FROM coverage_enrichment WHERE repo_prefix = ?`, repoPrefix)
+		rows, err = s.db.Query(`SELECT `+coverageCols+` FROM coverage_enrichment WHERE pkg_name = ?`, pkgName)
 	}
 	if err != nil {
 		return nil
@@ -131,7 +131,7 @@ func (s *Store) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment
 	var out []graph_store.CoverageEnrichment
 	for rows.Next() {
 		var e graph_store.CoverageEnrichment
-		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.CoveragePct, &e.NumStmt, &e.Hit); err != nil {
+		if err := rows.Scan(&e.NodeID, &e.PkgName, &e.CoveragePct, &e.NumStmt, &e.Hit); err != nil {
 			return out
 		}
 		out = append(out, e)

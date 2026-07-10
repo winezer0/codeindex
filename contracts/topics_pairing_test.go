@@ -26,10 +26,10 @@ func TestTopicMatch_BasicPair(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "producer/pub.go::publish",
 		FilePath:    "pub.go",
-		RepoPrefix:  "producer",
+		PkgName:     "producer",
 		WorkspaceID: "shared",
-		
-		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
+
+		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 	reg.Add(Contract{
 		ID:          id,
@@ -37,10 +37,10 @@ func TestTopicMatch_BasicPair(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "consumer/sub.go::consume",
 		FilePath:    "sub.go",
-		RepoPrefix:  "consumer",
+		PkgName:     "consumer",
 		WorkspaceID: "shared",
-		
-		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
+
+		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 
 	res := Match(reg)
@@ -73,20 +73,20 @@ func TestTopicMatch_CrossBrokerIsolation(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleProvider,
 		SymbolID:    "svc-a/pub.go::publish",
-		RepoPrefix:  "svc-a",
+		PkgName:     "svc-a",
 		WorkspaceID: "shared",
-		
-		Meta:        map[string]any{"broker": "kafka", "topic": "foo"},
+
+		Meta: map[string]any{"broker": "kafka", "topic": "foo"},
 	})
 	reg.Add(Contract{
 		ID:          "topic::nats::foo",
 		Type:        ContractTopic,
 		Role:        RoleConsumer,
 		SymbolID:    "svc-b/sub.go::consume",
-		RepoPrefix:  "svc-b",
+		PkgName:     "svc-b",
 		WorkspaceID: "shared",
-		
-		Meta:        map[string]any{"broker": "nats", "topic": "foo"},
+
+		Meta: map[string]any{"broker": "nats", "topic": "foo"},
 	})
 
 	res := Match(reg)
@@ -110,10 +110,10 @@ func TestTopicMatch_MultiConsumerFanout(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleProvider,
 		SymbolID:    "producer/pub.go::publish",
-		RepoPrefix:  "producer",
+		PkgName:     "producer",
 		WorkspaceID: "shared",
-		
-		Meta:        map[string]any{"broker": "kafka", "topic": "orders.created"},
+
+		Meta: map[string]any{"broker": "kafka", "topic": "orders.created"},
 	})
 	for i, name := range []string{"a", "b", "c"} {
 		_ = i
@@ -122,10 +122,10 @@ func TestTopicMatch_MultiConsumerFanout(t *testing.T) {
 			Type:        ContractTopic,
 			Role:        RoleConsumer,
 			SymbolID:    "consumer-" + name + "/sub.go::consume",
-			RepoPrefix:  "consumer-" + name,
+			PkgName:     "consumer-" + name,
 			WorkspaceID: "shared",
-			
-			Meta:        map[string]any{"broker": "kafka", "topic": "orders.created"},
+
+			Meta: map[string]any{"broker": "kafka", "topic": "orders.created"},
 		})
 	}
 
@@ -165,20 +165,20 @@ func TestTopicMatch_CrossWorkspaceIsolation(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleProvider,
 		SymbolID:    "ws-a/pub.go::publish",
-		RepoPrefix:  "ws-a",
+		PkgName:     "ws-a",
 		WorkspaceID: "workspace-a",
-		
-		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
+
+		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 	reg.Add(Contract{
 		ID:          id,
 		Type:        ContractTopic,
 		Role:        RoleConsumer,
 		SymbolID:    "ws-b/sub.go::consume",
-		RepoPrefix:  "ws-b",
+		PkgName:     "ws-b",
 		WorkspaceID: "workspace-b",
-		
-		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
+
+		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 
 	res := Match(reg)

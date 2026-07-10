@@ -57,7 +57,7 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) shadowSwapResult {
 	belowMax := fileCount <= shadowMaxFileCount()
 
 	idx.logger.Info("indexer: shadow-swap decision",
-		zap.String("repo", idx.repoPrefix),
+		zap.String("repo", idx.pkgName),
 		zap.Bool("bulk_loader", blOK),
 		zap.Bool("first_index", firstIndex),
 		zap.Int("files", fileCount),
@@ -72,9 +72,9 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) shadowSwapResult {
 
 	// 热重启安全：驱逐该 repo 的旧数据，确保 BulkLoad INSERT-only 路径不会冲突。
 	if idx.graph.NodeCount() > 0 {
-		if n, e := idx.graph.EvictRepo(idx.repoPrefix); n > 0 || e > 0 {
+		if n, e := idx.graph.EvictRepo(idx.pkgName); n > 0 || e > 0 {
 			idx.logger.Info("indexer: evicted stale repo rows before bulk reload (warm restart)",
-				zap.String("repo", idx.repoPrefix),
+				zap.String("repo", idx.pkgName),
 				zap.Int("nodes", n), zap.Int("edges", e))
 		}
 	}
@@ -126,7 +126,7 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 	const chunkSize = 100_000
 
 	idx.logger.Info("indexer: drain start (shadow → disk)",
-		zap.String("repo", idx.repoPrefix),
+		zap.String("repo", idx.pkgName),
 		zap.Int("shadow_nodes", res.shadow.NodeCount()),
 		zap.Int("shadow_edges", res.shadow.EdgeCount()),
 	)
@@ -172,7 +172,7 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 	}
 
 	idx.logger.Info("indexer: drain complete",
-		zap.String("repo", idx.repoPrefix),
+		zap.String("repo", idx.pkgName),
 	)
 
 	// 恢复 idx.graph 到磁盘存储

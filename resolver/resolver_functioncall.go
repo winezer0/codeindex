@@ -7,7 +7,7 @@ import (
 )
 
 func (r *Resolver) resolveFunctionCall(e *basetypes.Edge, funcName string, stats *ResolveStats) {
-	callerRepo := r.callerRepoPrefix(e)
+	callerRepo := r.callerPkgName(e)
 	candidates := r.cachedFindNodesByNameInRepo(funcName, callerRepo)
 	if len(candidates) == 0 {
 		// No same-repo candidate. A genuine cross-repo callee is left

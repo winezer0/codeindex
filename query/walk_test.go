@@ -11,10 +11,10 @@ import (
 
 // new-format stub node IDs generated via ToNode for stdlib symbols.
 var (
-	stubOSExecCommand   = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", Package: "os/exec", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
-	stubNetHTTPGet      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", Package: "net/http", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
-	stubFmtPrintln      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", Package: "fmt", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
-	stubOtherPkgCommand = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", Package: "other/pkg", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+	stubOSExecCommand   = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+	stubNetHTTPGet      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", PkgName: "net/http", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+	stubFmtPrintln      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+	stubOtherPkgCommand = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "other/pkg", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
 )
 
 // newChainGraph 构造 A→B→C→D 线性链。

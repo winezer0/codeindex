@@ -90,7 +90,7 @@ func (m *Manager) runEnrichForProvider(g semtypes.Store, roots map[string]string
 		)
 
 		// repoName 是 roots 映射的键；多仓库模式下该值携带仓库前缀标识
-		// MultiIndexer 使用仓库前缀作为 roots 的索引；单仓库索引器会传入自身 RepoPrefix()
+		// MultiIndexer 使用仓库前缀作为 roots 的索引；单仓库索引器会传入自身 PkgName()
 		// 实现 RepoScopedProvider 接口的服务会依靠该前缀限定文件范围，仅处理当前仓库源码
 		var result *semtypes.EnrichResult
 		var err error

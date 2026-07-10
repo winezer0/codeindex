@@ -68,13 +68,13 @@ export const api = {
 		t.Fatal("serverFetch wrapper missing from graph")
 	}
 
-	// The TS resolver normally rewrites unresolved::serverFetch edges
+	// The TS resolver normally rewrites UNRS::serverFetch edges
 	// to point at the actual function node. In this isolated test we
 	// don't run the resolver, so manually retarget those edges
 	// in-place — InlineWrappers reads g.GetInEdges by To-id, not
 	// EdgeKind specifics.
 	for _, e := range r.Edges {
-		if e.Kind == basetypes.EdgeCalls && e.To == "unresolved::serverFetch" {
+		if e.Kind == basetypes.EdgeCalls && e.To == "UNRS::serverFetch" {
 			e.To = wrapper.ID
 		}
 	}

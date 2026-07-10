@@ -177,7 +177,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	})
 
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Greet", To: "stdlib::fmt::Println", Kind: basetypes.EdgeCalls,
+		From: "main.go::Greet", To: "std::fmt::Println", Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 10,
 		Confidence: 0.0, ConfidenceLabel: "INFERRED",
 		Origin: basetypes.OriginTextMatched,
@@ -190,11 +190,11 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 
 	// 原始 stub bucket 必须清空；新 bucket 应持有该边。
 	stubInBucket := false
-	for _, e := range g.GetInEdges("stdlib::fmt::Println") {
+	for _, e := range g.GetInEdges("std::fmt::Println") {
 		_ = e
 		stubInBucket = true
 	}
-	assert.False(t, stubInBucket, "stub bucket stdlib::fmt::Println must be empty after externals upgrade")
+	assert.False(t, stubInBucket, "stub bucket std::fmt::Println must be empty after externals upgrade")
 
 	var realEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Greet") {
@@ -215,7 +215,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 
 func TestExternals_ClaimsFuzzyStubByLineAndName(t *testing.T) {
 	// 解析器对无法分类的外部接收者方法调用（如 os.Stdout.Write）
-	// 会发出 unresolved::*.Method 格式的存根。模糊认领路径通过
+	// 会发出 UNRS::*.Method 格式的存根。模糊认领路径通过
 	// (行号, 尾部名称) 匹配，确保存根不会与真实 ext::go: 节点共存。
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/methodcall")
@@ -234,7 +234,7 @@ func Write() {
 		FilePath: "main.go", StartLine: 5, EndLine: 7, Language: "go",
 	})
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Write", To: "unresolved::*.Write", Kind: basetypes.EdgeCalls,
+		From: "main.go::Write", To: "UNRS::*.Write", Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 6,
 		Confidence: 0.0, ConfidenceLabel: "INFERRED",
 		Origin: basetypes.OriginTextMatched,
@@ -247,11 +247,11 @@ func Write() {
 
 	// stub bucket 必须清空——模糊认领应已重写该边。
 	stubInBucket := false
-	for _, e := range g.GetInEdges("unresolved::*.Write") {
+	for _, e := range g.GetInEdges("UNRS::*.Write") {
 		_ = e
 		stubInBucket = true
 	}
-	assert.False(t, stubInBucket, "fuzzy claim must drain the unresolved::*.Write bucket")
+	assert.False(t, stubInBucket, "fuzzy claim must drain the UNRS::*.Write bucket")
 
 	// 真实 ext::go:os::File.Write 节点应持有该调用。
 	realNode := g.GetNode("ext::go:os::File.Write")
@@ -291,7 +291,7 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 		FilePath: "main.go", StartLine: 7, EndLine: 7, Language: "go",
 	})
 	wrongLineStub := &basetypes.Edge{
-		From: "main.go::Greet", To: "unresolved::*.Println", Kind: basetypes.EdgeCalls,
+		From: "main.go::Greet", To: "UNRS::*.Println", Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 99,
 	}
 	g.AddEdge(wrongLineStub)
@@ -301,7 +301,7 @@ func TestExternals_FuzzyClaimDoesNotMatchAcrossLines(t *testing.T) {
 	require.NoError(t, err)
 
 	stillThere := false
-	for _, e := range g.GetInEdges("unresolved::*.Println") {
+	for _, e := range g.GetInEdges("UNRS::*.Println") {
 		_ = e
 		stillThere = true
 	}

@@ -97,7 +97,7 @@ Stage 5  drainShadow           影子图回写磁盘（冷启动收尾）
    └ CrashIsolation=false: 进程内解析（extractFile → registry.GetByLanguage → ext.Extract）
 ⑤ applyCoverageDomains  按配置过滤 Coverage 域节点/边
 ⑥ extractContracts      HTTP/gRPC 契约提取（EnableContracts 时）
-⑦ applyRepoPrefix       多仓库前缀加到所有节点/边 ID
+⑦ applyPkgName       多仓库前缀加到所有节点/边 ID
 ⑧ graph.AddBatch        批量写入图
 ```
 
@@ -110,8 +110,8 @@ Stage 5  drainShadow           影子图回写磁盘（冷启动收尾）
 ### 5.3 parser 层职责边界
 
 parser 层（`internal/parser/languages`）**只做 AST → 节点/边提取**，跨文件引用一律发占位符：
-- `unresolved::Name` / `unresolved::*.method` / `unresolved::extern::path::sym`（[unresolved.go](file:///internal/parser/basetypes/unresolved.go)）
-- `stdlib::` / `builtin::` / `external_call::` / `module::`（[stub.go](file:///internal/parser/basetypes/stub.go)）
+- `UNRS::Name` / `UNRS::*.method` / `UNRS::extern::path::sym`（[unresolved.go](file:///internal/parser/basetypes/unresolved.go)）
+- `std::` / `builtin::` / `external_call::` / `module::`（[stub.go](file:///internal/parser/basetypes/stub.go)）
 
 占位符由 Stage 4 的 resolver 绑定到真实节点。
 
@@ -125,7 +125,7 @@ parser 层（`internal/parser/languages`）**只做 AST → 节点/边提取**�
 
 ```
 if EnableLSP && semanticMgr != nil:
-    lspHelper := semanticMgr.BuildLSPHelper(rootPath, repoPrefix)
+    lspHelper := semanticMgr.BuildLSPHelper(rootPath, pkgName)
     resolver.SetLSPHelper(lspHelper)
 ```
 
@@ -142,7 +142,7 @@ if EnableLSP && semanticMgr != nil:
 | `*.` | `resolveMethodCall` | 方法调用接收者绑定 |
 | 类型前缀 | `resolveTypeRef` | 类型引用绑定 |
 
-resolver 还做：跨包守卫、Go 方法接收者重绑、裸名作用域绑定、泛型参数绑定、Go 内建归因、外部调用物化（`stdlib::`/`dep::` 存根节点直接 AddNode 进图）、相对导入解析、非 Go 模块归因。
+resolver 还做：跨包守卫、Go 方法接收者重绑、裸名作用域绑定、泛型参数绑定、Go 内建归因、外部调用物化（`std::`/`dep::` 存根节点直接 AddNode 进图）、相对导入解析、非 Go 模块归因。
 
 **LSP 热路径**：`resolveEdge` 优先走 [`tryResolveViaLSP`](file:///internal/resolver/lsp_resolve.go#L29-L105)（查 `textDocument/definition`），命中则直接绑定并打 `OriginLSPResolved` 标记；未命中才走 AST 启发式级联。
 
@@ -170,7 +170,7 @@ resolver.InferOverrides()    // 方法覆盖推导
 
 ```
 if semanticMgr != nil:
-    roots := map[repoPrefix -> rootPath]
+    roots := map[pkgName -> rootPath]
     semanticMgr.EnrichAll(graph, roots)
 ```
 
@@ -223,7 +223,7 @@ if semanticMgr != nil:
 | `EnableSCIP` | true | SCIP 语义索引辅助 |
 | `EnableContracts` | true | HTTP/gRPC 契约提取 |
 | `EnableFuncShape/TypeShape/Constants/Concurrency/PubSub` | 全 true | Coverage 域开关 |
-| `RepoPrefix` | "" | 多仓库前缀 |
+| `PkgName` | "" | 多仓库前缀 |
 | `TransformRules` | nil | 外部命令变换规则（proto→go 等） |
 
 `DefaultConfig()` 返回开箱即用配置（[config.go:85-98](file:///internal/indexer/config.go#L85-L98)）。

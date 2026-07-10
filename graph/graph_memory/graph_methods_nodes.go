@@ -167,8 +167,8 @@ func (g *Graph) FindNodesByName(name string) []*basetypes.Node {
 //
 // 功能等价于先全量查同名节点再按仓库过滤，但本实现省去中间临时切片，减少内存开销
 // 若仓库前缀为空（单仓库图谱场景），行为与 FindNodesByName 完全一致
-func (g *Graph) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
-	if repoPrefix == "" {
+func (g *Graph) FindNodesByNameInRepo(name, pkgName string) []*basetypes.Node {
+	if pkgName == "" {
 		return g.FindNodesByName(name)
 	}
 	// First pass: count matches that pass the repo filter. Counting in
@@ -178,7 +178,7 @@ func (g *Graph) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node
 	for _, s := range g.shards {
 		s.mu.RLock()
 		for _, n := range s.byName[name] {
-			if n.RepoPrefix == "" || n.RepoPrefix == repoPrefix {
+			if n.PkgName == "" || n.PkgName == pkgName {
 				total++
 			}
 		}
@@ -191,7 +191,7 @@ func (g *Graph) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node
 	for _, s := range g.shards {
 		s.mu.RLock()
 		for _, n := range s.byName[name] {
-			if n.RepoPrefix == "" || n.RepoPrefix == repoPrefix {
+			if n.PkgName == "" || n.PkgName == pkgName {
 				out = append(out, n)
 			}
 		}

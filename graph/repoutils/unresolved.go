@@ -9,21 +9,21 @@ import (
 )
 
 // legacyUnresolvedPrefix 是旧版未解析目标前缀，提取器和存量数据仍可能使用该格式
-const legacyUnresolvedPrefix = "unresolved::"
+const legacyUnresolvedPrefix = "UNRS::"
 
 // IsUnresolvedTarget 判断节点ID是否为未解析占位标识
 // 兼容三种格式：
 //   - 新裸格式 `UNRS::<name>`：解析器直接生成
-//   - 旧裸格式 `unresolved::<name>`：存量数据/旧版提取器产生
-//   - 多仓库复合格式 `<repoPrefix>::UNRS::<name>`：磁盘后端批量加载时重写的形式
+//   - 旧裸格式 `UNRS::<name>`：存量数据/旧版提取器产生
+//   - 多仓库复合格式 `<pkgName>::UNRS::<name>`：磁盘后端批量加载时重写的形式
 func IsUnresolvedTarget(id string) bool {
-	if strings.HasPrefix(id, string(basetypes.UnifiedUnresolvedMarker)) {
+	if strings.HasPrefix(id, string(basetypes.UnresolvedNodePrefix)) {
 		return true
 	}
 	if strings.HasPrefix(id, legacyUnresolvedPrefix) {
 		return true
 	}
-	return strings.Contains(id, "::"+string(basetypes.UnifiedUnresolvedMarker))
+	return strings.Contains(id, "::"+string(basetypes.UnresolvedNodePrefix))
 }
 
 // UnresolvedName 从未解析目标ID中提取原始符号名称
@@ -36,10 +36,10 @@ func IsUnresolvedTarget(id string) bool {
 //	UNRS::[function]::[doWork]::[]::[-1]::[-1]::[Language:typescript] → "doWork"
 //	UNRS::[import]::[]::[]::[-1]::[-1]::[ImportPath:./helpers]          → "import::./helpers"
 func UnresolvedName(id string) string {
-	if idx := strings.Index(id, "::"+string(basetypes.UnifiedUnresolvedMarker)); idx >= 0 {
-		return effectiveUnresolvedName(id[idx+len("::"+string(basetypes.UnifiedUnresolvedMarker)):])
+	if idx := strings.Index(id, "::"+string(basetypes.UnresolvedNodePrefix)); idx >= 0 {
+		return effectiveUnresolvedName(id[idx+len("::"+string(basetypes.UnresolvedNodePrefix)):])
 	}
-	if strings.HasPrefix(id, string(basetypes.UnifiedUnresolvedMarker)) {
+	if strings.HasPrefix(id, string(basetypes.UnresolvedNodePrefix)) {
 		return effectiveUnresolvedName(id)
 	}
 	if strings.HasPrefix(id, legacyUnresolvedPrefix) {
@@ -53,8 +53,13 @@ func UnresolvedName(id string) string {
 func effectiveUnresolvedName(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
 
-	// 方法/字段调用：产生 "*.methodName" 或 "extern::TypeName::method"
-	if tn.NodeKind == "method" || tn.NodeKind == "field" {
+	// 字段访问：直接返回字段名
+	if tn.NodeKind == "field" {
+		return tn.Name
+	}
+
+	// 方法调用：产生 "*.methodName" 或 "extern::TypeName::method"
+	if tn.NodeKind == "method" {
 		name := tn.Method
 		if name == "" {
 			name = tn.Name
@@ -68,16 +73,16 @@ func effectiveUnresolvedName(id string) string {
 	}
 
 	// 函数调用，带外部包标识
-	if tn.NodeKind == "function" && tn.Package != "" {
+	if tn.NodeKind == "function" && tn.PkgName != "" {
 		if tn.Name != "" {
-			return "extern::" + tn.Package + "::" + tn.Name
+			return "extern::" + tn.PkgName + "::" + tn.Name
 		}
-		return "extern::" + tn.Package
+		return "extern::" + tn.PkgName
 	}
 
 	// 导入引用
-	if tn.NodeKind == "import" && tn.Package != "" {
-		return "import::" + tn.Package
+	if tn.NodeKind == "import" && tn.PkgName != "" {
+		return "import::" + tn.PkgName
 	}
 
 	// 默认：使用符号名
@@ -87,10 +92,10 @@ func effectiveUnresolvedName(id string) string {
 	return ""
 }
 
-// UnresolvedRepoPrefix 从未解析目标ID中提取仓库前缀
+// UnresolvedPkgName 从未解析目标ID中提取仓库前缀
 // 裸格式（新旧）均返回空字符串，多仓库复合格式返回前缀部分
-func UnresolvedRepoPrefix(id string) string {
-	if idx := strings.Index(id, "::"+string(basetypes.UnifiedUnresolvedMarker)); idx >= 0 {
+func UnresolvedPkgName(id string) string {
+	if idx := strings.Index(id, "::"+string(basetypes.UnresolvedNodePrefix)); idx >= 0 {
 		return id[:idx]
 	}
 	return ""

@@ -49,7 +49,7 @@ func resolveTemporalCrossLanguage(g graph_store.Store) {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != "temporal.handler" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "temporal.handler" {
 			continue
 		}
 		from := g.GetNode(e.From)
@@ -116,8 +116,8 @@ func resolveTemporalCrossLanguage(g graph_store.Store) {
 			Kind:   basetypes.EdgeCalls,
 			Origin: basetypes.OriginASTInferred,
 			Meta: map[string]any{
-				"via":            l.via,
-				"cross_language": true,
+				basetypes.MetaVia: l.via,
+				"cross_language":  true,
 			},
 		})
 	}
@@ -157,7 +157,7 @@ func resolveTemporalExecutorFields(g graph_store.Store) {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != "temporal.stub" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "temporal.stub" {
 			continue
 		}
 		field, _ := e.Meta["temporal_name_field"].(string)
@@ -187,7 +187,7 @@ func resolveTemporalExecutorFields(g graph_store.Store) {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != "temporal.executor-field" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "temporal.executor-field" {
 			continue
 		}
 		rtype, _ := e.Meta["executor_type"].(string)

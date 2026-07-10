@@ -98,7 +98,7 @@ func fabricBridgeEdge(from, to *basetypes.Node, component string) *basetypes.Edg
 		ConfidenceLabel: "",
 		Origin:          basetypes.OriginASTInferred,
 		Meta: map[string]any{
-			"via":              fabricBridgeVia,
+			basetypes.MetaVia:  fabricBridgeVia,
 			"fabric_component": component,
 			"to_language":      to.Language,
 			MetaSynthesizedBy:  SynthFabric,

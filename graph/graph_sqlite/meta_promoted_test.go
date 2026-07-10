@@ -98,7 +98,7 @@ func TestPromotedColumns_Migration(t *testing.T) {
 		id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL,
 		qual_name TEXT NOT NULL DEFAULT '', file_path TEXT NOT NULL,
 		start_line INTEGER NOT NULL DEFAULT 0, end_line INTEGER NOT NULL DEFAULT 0,
-		language TEXT NOT NULL DEFAULT '', repo_prefix TEXT NOT NULL DEFAULT '',
+		language TEXT NOT NULL DEFAULT '', pkg_name TEXT NOT NULL DEFAULT '',
 		workspace_id TEXT NOT NULL DEFAULT '', project_id TEXT NOT NULL DEFAULT '',
 		meta BLOB
 	) WITHOUT ROWID`)

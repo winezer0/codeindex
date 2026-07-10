@@ -12,7 +12,7 @@ import (
 //     （取值为 "workflow" / "activity" / "activity_interface" /
 //     "workflow_interface" / "signal" / "query" / "update" 之一）。发现使用两个
 //     信号：(a) Go 的 `worker.RegisterActivity(F)` / `RegisterWorkflow(F)` 调用，
-//     由 Go 抽取器作为携带 `Meta["via"]="temporal.register"` 与
+//     由 Go 抽取器作为携带 `Meta[basetypes.MetaVia]="temporal.register"` 与
 //     `Meta["temporal_name"]=<F>` 的 EdgeCalls 边发出；(b) Java 的
 //     `@ActivityInterface` / `@WorkflowInterface` / `@SignalMethod` /
 //     `@QueryMethod` / `@UpdateMethod` 注解，由 Java 抽取器作为指向一个已知合成
@@ -21,8 +21,8 @@ import (
 //     的每个 activity 方法"，而无需重新遍历接口链。
 //
 //  2. stub 调用解析。每个 Go `workflow.ExecuteActivity(ctx, F, ...)` 调用都被发出
-//     为一条指向 `unresolved::temporal::<kind>::<name>` 占位符的 EdgeCalls 边，携带
-//     `Meta["via"]="temporal.stub"`。本 pass 把每条这样的边改写为指向 worker 以该名
+//     为一条指向 `UNRS::temporal::<kind>::<name>` 占位符的 EdgeCalls 边，携带
+//     `Meta[basetypes.MetaVia]="temporal.stub"`。本 pass 把每条这样的边改写为指向 worker 以该名
 //     注册的函数。Java 侧已由常规接口分派解析（`stub.someMethod()` 是对
 //     `@ActivityInterface` 类型的调用；既有 AST resolver 将其落到接口方法上，而
 //     EdgeImplements 连接到 impl）；步骤 1 中的角色标签是 Java 仅需的额外信息面。
@@ -89,7 +89,7 @@ func ResolveTemporalCalls(g graph_store.Store) int {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		switch v, _ := e.Meta["via"].(string); v {
+		switch v, _ := e.Meta[basetypes.MetaVia].(string); v {
 		case "temporal.register":
 			registerEdges = append(registerEdges, e)
 		case "temporal.stub", "temporal.start":
@@ -162,7 +162,7 @@ func ResolveTemporalCalls(g graph_store.Store) int {
 		callerRepo := ""
 		callerLang := ""
 		if from := callerNodes[e.From]; from != nil {
-			callerRepo = from.RepoPrefix
+			callerRepo = from.PkgName
 			callerLang = from.Language
 		}
 		handlerID, origin, conf := idx.lookup(s.kind, s.name, callerRepo, callerLang)

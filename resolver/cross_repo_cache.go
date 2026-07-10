@@ -45,7 +45,7 @@ func (cr *CrossRepoResolver) warmLookupCache(pending []*basetypes.Edge) {
 			nameSet[bare] = struct{}{}
 		}
 		// Import targets: mirror resolveEdge's dispatch (TrimPrefix of the
-		// bare unresolved:: form) so the seeded qual-name matches what
+		// bare UNRS:: form) so the seeded qual-name matches what
 		// resolveImport looks up via GetNodeByQualName.
 		if t := strings.TrimPrefix(e.To, unresolvedPrefix); strings.HasPrefix(t, "import::") {
 			if qn := strings.TrimPrefix(t, "import::"); qn != "" {
@@ -104,7 +104,7 @@ func (cr *CrossRepoResolver) warmLookupCache(pending []*basetypes.Edge) {
 			if n == nil {
 				continue
 			}
-			byRepo[n.RepoPrefix] = append(byRepo[n.RepoPrefix], n)
+			byRepo[n.PkgName] = append(byRepo[n.PkgName], n)
 		}
 		cr.nodesByNameRepo[name] = byRepo
 	}
@@ -156,7 +156,7 @@ func (cr *CrossRepoResolver) scopedCandidates(e *basetypes.Edge, name string) []
 	caller := cr.cachedGetNode(e.From)
 	callerRepo, callerLang, callerFile := "", "", e.SourceFile
 	if caller != nil {
-		callerRepo = caller.RepoPrefix
+		callerRepo = caller.PkgName
 		callerLang = caller.Language
 		if caller.Kind == basetypes.KindFile {
 			callerFile = caller.ID

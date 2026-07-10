@@ -8,19 +8,19 @@ import (
 )
 
 // attributeGoExternalCalls materialises a KindFunction node for every
-// unique `stdlib::<importPath>::<symbol>` / `dep::<importPath>::<symbol>`
-// / `external::<importPath>::<symbol>` edge target, plus a KindModule
+// unique `std::<importPath>::<symbol>` / `dep::<importPath>::<symbol>`
+// / `ext::<importPath>::<symbol>` edge target, plus a KindModule
 // parent for each owning import path. Without this pass the targets
 // are stubs in storage backends that enforce rel-table FK (the on-disk backend)
 // and invisible nodes in the in-memory backend, so a query like
-// `find_usages(stdlib::encoding/json::Marshal)`
+// `find_usages(std::encoding/json::Marshal)`
 // can't surface "every function in this codebase that calls
 // json.Marshal" — the destination doesn't exist as a graph node.
 //
 // Mirrors the Python / Dart attributeNonGoModuleImports pass for Go.
 // Runs after resolveExtern (which classifies extern targets into the
 // three prefix buckets) so we materialise the post-classification
-// state rather than the pre-classification `unresolved::extern::*`
+// state rather than the pre-classification `UNRS::extern::*`
 // shape.
 //
 // ID conventions:
@@ -28,8 +28,8 @@ import (
 //     repo that imports the same path. Carries
 //     Meta["ecosystem"]="go" and Meta["import_path"]=<path>.
 //     Meta["role"]="stdlib" for stdlib paths.
-//   - Symbol node:    the original `stdlib::*` / `dep::*` /
-//     `external::*` ID stays the symbol's ID so existing edges land
+//   - Symbol node:    the original `std::*` / `dep::*` /
+//     `ext::*` ID stays the symbol's ID so existing edges land
 //     on it without rewriting. Carries Meta["external"]=true and
 //     Meta["module_path"]=<importPath>.
 //   - EdgeMemberOf:   symbol → module so `get_callers` on the module
@@ -44,16 +44,16 @@ func (r *Resolver) attributeGoExternalCalls() {
 		return
 	}
 	// Scan every edge whose target sits in one of the three external
-	// prefixes. Collect unique (repoPrefix, prefix, importPath, symbol)
+	// prefixes. Collect unique (pkgName, prefix, importPath, symbol)
 	// tuples so we materialise each one once even when many edges
-	// reference the same target. repoPrefix is included because
+	// reference the same target. pkgName is included because
 	// stdlib stubs are per-repo (see internal/graph/stub.go) — two
 	// repos on different Go SDK versions emit semantically distinct
-	// `<repoA>::stdlib::fmt::Errorf` and `<repoB>::stdlib::fmt::Errorf`
+	// `<repoA>::std::fmt::Errorf` and `<repoB>::std::fmt::Errorf`
 	// stubs that MUST round-trip through this attribution pass as
 	// distinct nodes, not collide into one.
 	type extKey struct {
-		repoPrefix, prefix, importPath, symbol string
+		pkgName, prefix, importPath, symbol string
 	}
 	seen := map[extKey]struct{}{}
 	depEdgesScan := func(kind basetypes.EdgeKind) {
@@ -65,7 +65,7 @@ func (r *Resolver) attributeGoExternalCalls() {
 			if prefix == "" {
 				continue
 			}
-			seen[extKey{basetypes.StubRepoPrefix(e.To), prefix, importPath, symbol}] = struct{}{}
+			seen[extKey{basetypes.GetPkgName(e.To), prefix, importPath, symbol}] = struct{}{}
 		}
 	}
 	// Same edge-kind set as attributeGoBuiltins — anywhere an
@@ -97,11 +97,11 @@ func (r *Resolver) attributeGoExternalCalls() {
 	// same SDK-version sensitivity its symbols do. Key includes the
 	// repo prefix so two repos importing the same path get distinct
 	// module nodes.
-	type modKey struct{ repoPrefix, importPath string }
+	type modKey struct{ pkgName, importPath string }
 	modules := map[modKey]string{}
 	for k := range seen {
-		modKey := modKey{repoPrefix: k.repoPrefix, importPath: k.importPath}
-		moduleID, ok := modules[modKey]
+		key := modKey{pkgName: k.pkgName, importPath: k.importPath}
+		moduleID, ok := modules[key]
 		if !ok {
 			// Ecosystem + path are ONE stub segment joined by a single
 			// colon (`go:<importPath>`), matching the npm convention
@@ -109,11 +109,11 @@ func (r *Resolver) attributeGoExternalCalls() {
 			// (tools_analyze_external_calls). Passing them as two
 			// StubID parts would emit `module::go::<path>` (double
 			// colon) — the form that broke the attribution tests.
-			moduleID = basetypes.StubID(k.repoPrefix, basetypes.StubKindModule, "go:"+k.importPath)
-			modules[modKey] = moduleID
+			moduleID = basetypes.MakeToNodeMODULE("go", lastImportSegment(k.importPath), k.importPath, "").ToString()
+			modules[key] = moduleID
 			role := "external"
 			switch k.prefix {
-			case "stdlib::":
+			case "std::":
 				role = "stdlib"
 			case "dep::":
 				role = "dep"
@@ -132,10 +132,10 @@ func (r *Resolver) attributeGoExternalCalls() {
 		}
 		var symbolID string
 		switch k.prefix {
-		case "stdlib::":
-			symbolID = basetypes.StubID(k.repoPrefix, basetypes.StubKindStdlib, k.importPath, k.symbol)
+		case "std::":
+			symbolID = basetypes.MakeToNodeBASE("go", k.symbol, k.importPath).ToString()
 		default:
-			// dep:: / external:: keep their legacy unprefixed form for
+			// dep:: / ext:: keep their legacy unprefixed form for
 			// now — they aren't covered by the stub-prefix migration
 			// (different module paths already provide repo-level
 			// distinction; same version pinning is enforced by go.mod
@@ -151,9 +151,9 @@ func (r *Resolver) attributeGoExternalCalls() {
 				"external":    true,
 				"module_path": k.importPath,
 				"module_role": map[string]string{
-					"stdlib::":   "stdlib",
-					"dep::":      "dep",
-					"external::": "external",
+					"std::": "stdlib",
+					"dep::": "dep",
+					"ext::": "external",
 				}[k.prefix],
 			},
 		})
@@ -170,26 +170,27 @@ func (r *Resolver) attributeGoExternalCalls() {
 
 // splitGoExternalTarget recognises the three external-target prefixes
 // the resolver emits after resolveExtern. Returns the prefix
-// (`stdlib::` / `dep::` / `external::`), the import path, and the
+// (`std::` / `dep::` / `ext::`), the import path, and the
 // symbol name. Returns ("", "", "") for any other shape so the pass
 // can skip it cleanly.
 //
-// The stdlib case is matched via graph.IsStdlibStub so both the
-// legacy `stdlib::fmt::Errorf` shape and the per-repo-prefixed
-// `<repo>::stdlib::fmt::Errorf` shape (see internal/graph/stub.go)
-// route the same way. The returned bucket label stays `stdlib::` for
-// downstream `k.prefix == "stdlib::"` comparisons.
+// The stdlib case is matched via graph.IsStdlibOrigin so both the
+// legacy `std::fmt::Errorf` shape and the per-repo-prefixed
+// `<repo>::std::fmt::Errorf` shape (see internal/graph/stub.go)
+// route the same way. The returned bucket label stays `std::` for
+// downstream `k.prefix == "std::"` comparisons.
+// TODO 优化硬编码前缀支持 改为使用固定的解析方案
 func splitGoExternalTarget(target string) (prefix, importPath, symbol string) {
 	var body string
 	switch {
-	case basetypes.IsStdlibStub(target):
-		prefix = "stdlib::"
-		body = basetypes.StubRest(target)
+	case basetypes.IsStdlibOrigin(target):
+		prefix = "std::"
+		body = basetypes.GetPkgName(target)
 	case strings.HasPrefix(target, "dep::"):
 		prefix = "dep::"
 		body = strings.TrimPrefix(target, prefix)
-	case strings.HasPrefix(target, "external::"):
-		prefix = "external::"
+	case strings.HasPrefix(target, "ext::"):
+		prefix = "ext::"
 		body = strings.TrimPrefix(target, prefix)
 	default:
 		return "", "", ""
@@ -200,7 +201,7 @@ func splitGoExternalTarget(target string) (prefix, importPath, symbol string) {
 	// separator is always between path and symbol.
 	sep := strings.LastIndex(body, "::")
 	if sep < 0 {
-		// `external::os` style (just the package, no symbol —
+		// `ext::os` style (just the package, no symbol —
 		// the resolveImport path). Treat the whole body as the path
 		// and leave symbol empty so we still materialise the module
 		// node but skip the symbol.

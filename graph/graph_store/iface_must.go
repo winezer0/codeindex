@@ -7,12 +7,12 @@ package graph_store
 // 该能力与文件修改时间写入接口 FileMtimeWriter 配套使用。
 //
 // 参数说明：
-// repoPrefix：仓库前缀标识，单仓库部署场景允许为空；空数据输入不执行任何操作。
+// pkgName：仓库前缀标识，单仓库部署场景允许为空；空数据输入不执行任何操作。
 // DeleteCloneShingles：批量删除指定节点ID的指纹数据，用于节点驱逐、重建索引场景，
 // 确保持久化数据与内存图谱实时状态保持一致，空节点列表则直接返回。
 type CloneShingleWriter interface {
 	// 批量写入符号分片指纹数据
-	BulkSetCloneShingles(repoPrefix string, rows map[string][]uint64) error
+	BulkSetCloneShingles(pkgName string, rows map[string][]uint64) error
 	// 批量删除指定节点的分片指纹数据
 	DeleteCloneShingles(nodeIDs []string) error
 }
@@ -23,7 +23,7 @@ type CloneShingleWriter interface {
 // 无需重新解析代码、计算特征指纹，大幅缩短启动预热耗时
 type CloneShingleReader interface {
 	// 加载指定仓库前缀下的全部符号分片指纹数据
-	LoadCloneShingles(repoPrefix string) (map[string][]uint64, error)
+	LoadCloneShingles(pkgName string) (map[string][]uint64, error)
 }
 
 // ChurnEnrichmentWriter 代码变动增强数据写入接口（可选扩展能力）
@@ -31,7 +31,7 @@ type CloneShingleReader interface {
 // 若存储后端未实现此接口，系统会降级使用旧方案，将数据写入 Node.Meta 兼容兜底。
 type ChurnEnrichmentWriter interface {
 	// 批量写入指定仓库的代码变动增强数据
-	BulkSetChurn(repoPrefix string, rows []ChurnEnrichment) error
+	BulkSetChurn(pkgName string, rows []ChurnEnrichment) error
 	// 按节点ID批量删除对应代码变动数据
 	DeleteChurn(nodeIDs []string) error
 }
@@ -40,7 +40,7 @@ type ChurnEnrichmentWriter interface {
 // ChurnRows：查询指定仓库前缀下全部代码变动数据
 // 仓库前缀传空字符串时，返回全仓库所有数据，用于跨仓库全局统计，由上层业务再做节点过滤
 type ChurnEnrichmentReader interface {
-	ChurnRows(repoPrefix string) []ChurnEnrichment
+	ChurnRows(pkgName string) []ChurnEnrichment
 }
 
 // CoverageEnrichmentWriter 代码覆盖率增强数据写入接口
@@ -48,7 +48,7 @@ type ChurnEnrichmentReader interface {
 // 存储后端未实现该接口时，自动降级将数据写入节点原生元数据 Meta
 type CoverageEnrichmentWriter interface {
 	// 批量写入指定仓库的覆盖率数据
-	BulkSetCoverage(repoPrefix string, rows []CoverageEnrichment) error
+	BulkSetCoverage(pkgName string, rows []CoverageEnrichment) error
 	// 按节点ID批量删除对应覆盖率数据
 	DeleteCoverage(nodeIDs []string) error
 }
@@ -56,14 +56,14 @@ type CoverageEnrichmentWriter interface {
 // CoverageEnrichmentReader 代码覆盖率增强数据读取接口
 // 查询指定仓库的覆盖率数据；仓库前缀传空时，返回全仓库所有数据
 type CoverageEnrichmentReader interface {
-	CoverageRows(repoPrefix string) []CoverageEnrichment
+	CoverageRows(pkgName string) []CoverageEnrichment
 }
 
 // ReleaseEnrichmentWriter 版本发布增强数据写入接口
 // 使用独立强类型附属存储管理版本发布相关数据
 type ReleaseEnrichmentWriter interface {
 	// 批量写入指定仓库的版本发布数据
-	BulkSetReleases(repoPrefix string, rows []ReleaseEnrichment) error
+	BulkSetReleases(pkgName string, rows []ReleaseEnrichment) error
 	// 按节点ID批量删除版本发布数据
 	DeleteReleases(nodeIDs []string) error
 }
@@ -71,14 +71,14 @@ type ReleaseEnrichmentWriter interface {
 // ReleaseEnrichmentReader 版本发布增强数据读取接口
 // 查询对应仓库的版本发布数据；仓库前缀传空则返回全仓库所有数据
 type ReleaseEnrichmentReader interface {
-	ReleaseRows(repoPrefix string) []ReleaseEnrichment
+	ReleaseRows(pkgName string) []ReleaseEnrichment
 }
 
 // BlameEnrichmentWriter 代码行归属/责任人增强数据写入接口
 // 将代码行提交归属信息存储至独立强类型附属结构体，脱离原生节点元数据
 type BlameEnrichmentWriter interface {
 	// 批量写入指定仓库的代码行归属数据
-	BulkSetBlame(repoPrefix string, rows []BlameEnrichment) error
+	BulkSetBlame(pkgName string, rows []BlameEnrichment) error
 	// 根据节点ID批量删除对应归属数据
 	DeleteBlame(nodeIDs []string) error
 }
@@ -86,7 +86,7 @@ type BlameEnrichmentWriter interface {
 // BlameEnrichmentReader 代码行归属信息读取接口
 // 读取指定仓库的行归属数据；仓库前缀传空字符串时，返回全仓库所有数据
 type BlameEnrichmentReader interface {
-	BlameRows(repoPrefix string) []BlameEnrichment
+	BlameRows(pkgName string) []BlameEnrichment
 }
 
 // ConstantValueWriter 常量值数据写入接口（可选扩展能力）
@@ -100,9 +100,9 @@ type BlameEnrichmentReader interface {
 // 确保持久化数据与内存图谱实时状态同步。
 type ConstantValueWriter interface {
 	// 批量写入指定仓库的常量数据
-	BulkSetConstantValues(repoPrefix string, rows []ConstantValueRow) error
+	BulkSetConstantValues(pkgName string, rows []ConstantValueRow) error
 	// 按文件路径批量删除对应常量数据
-	DeleteConstantValuesByFiles(repoPrefix string, files []string) error
+	DeleteConstantValuesByFiles(pkgName string, files []string) error
 }
 
 // ConstantValueReader 常量值数据读取接口，对应 ConstantValueWriter 读能力

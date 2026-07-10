@@ -51,8 +51,8 @@ func TestCSharp_SupertypeKindFlipLeavesNoStaleAdjacency(t *testing.T) {
 	// The original stub target's inEdges bucket must hold no leftover
 	// reference to the (now-retargeted) edge. The in-place kind flip left
 	// one behind because removeEdgeFromBucket was handed the post-flip key.
-	if stale := g.GetInEdges("unresolved::Greeter"); len(stale) != 0 {
-		t.Fatalf("stub unresolved::Greeter retains %d stale in-edge(s): %v", len(stale), stale)
+	if stale := g.GetInEdges("UNRS::Greeter"); len(stale) != 0 {
+		t.Fatalf("stub UNRS::Greeter retains %d stale in-edge(s): %v", len(stale), stale)
 	}
 
 	// The resolved interface must carry exactly the one implements in-edge.

@@ -54,13 +54,13 @@ type Store interface {
 	ReindexEdge(e *basetypes.Edge, oldTo string)
 
 	// GetRepoNodes 查询指定仓库下的所有节点。
-	GetRepoNodes(repoPrefix string) []*basetypes.Node
+	GetRepoNodes(pkgName string) []*basetypes.Node
 
 	// FindNodesByName 根据短名称查找所有同名节点。
 	FindNodesByName(name string) []*basetypes.Node
 
 	// FindNodesByNameInRepo 在指定仓库内根据名称查找节点。
-	FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node
+	FindNodesByNameInRepo(name, pkgName string) []*basetypes.Node
 
 	// GetNodeByQualName 根据完整限定名查询唯一节点。
 	GetNodeByQualName(qualName string) *basetypes.Node

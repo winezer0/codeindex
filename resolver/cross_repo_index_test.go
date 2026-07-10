@@ -22,12 +22,12 @@ func depIndexFixture(t *testing.T) *CrossRepoResolver {
 	mk := func(id string) *basetypes.Node { return &basetypes.Node{ID: id} }
 	cr.depModuleIndex = map[string][]depModuleEntry{
 		"task": {
-			{modulePath: "oas-orm/v2", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm/v2", Package: "oas-orm/v2", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
-			{modulePath: "oas-orm", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", Package: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
-			{modulePath: "shared/lib", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "shared/lib", Package: "shared/lib", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
+			{modulePath: "oas-orm/v2", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm/v2", PkgName: "oas-orm/v2", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
+			{modulePath: "oas-orm", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", PkgName: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
+			{modulePath: "shared/lib", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "shared/lib", PkgName: "shared/lib", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
 		},
 		"base": {
-			{modulePath: "shared/lib", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "shared/lib", Package: "shared/lib", RepoPrefix: "base", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
+			{modulePath: "shared/lib", node: mk(basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "shared/lib", PkgName: "shared/lib", Origin: basetypes.OriginExt, IsResolved: true}.ToString())},
 		},
 	}
 	return cr
@@ -39,7 +39,7 @@ func TestLookupDepModule_ExactMatch(t *testing.T) {
 	cr := depIndexFixture(t)
 	n := cr.lookupDepModule("task", "oas-orm")
 	if assert.NotNil(t, n, "exact module match must resolve") {
-		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", Package: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
+		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", PkgName: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
 			"exact match must return the matching module's dep node")
 	}
 }
@@ -51,7 +51,7 @@ func TestLookupDepModule_PrefixMatch(t *testing.T) {
 	cr := depIndexFixture(t)
 	n := cr.lookupDepModule("task", "oas-orm/sub/pkg")
 	if assert.NotNil(t, n, "sub-path of a declared module must resolve") {
-		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", Package: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
+		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", PkgName: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
 			"prefix match must return the declared module's dep node")
 	}
 }
@@ -66,7 +66,7 @@ func TestLookupDepModule_LongestPrefixWins(t *testing.T) {
 	cr := depIndexFixture(t)
 	n := cr.lookupDepModule("task", "oas-orm/v2/thing")
 	if assert.NotNil(t, n, "longest-prefix candidate must resolve") {
-		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm/v2", Package: "oas-orm/v2", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
+		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm/v2", PkgName: "oas-orm/v2", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
 			"longest declared module must win over a shorter prefix")
 	}
 }
@@ -80,11 +80,11 @@ func TestLookupDepModule_PrefixGuard(t *testing.T) {
 	// Add a short module "oas" that would spuriously prefix "oas-orm"
 	// without the trailing-slash guard.
 	cr.depModuleIndex["task"] = append([]depModuleEntry{
-		{modulePath: "oas", node: &basetypes.Node{ID: basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas", Package: "oas", Origin: basetypes.OriginExt, IsResolved: true}.ToString()}},
+		{modulePath: "oas", node: &basetypes.Node{ID: basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas", PkgName: "oas", Origin: basetypes.OriginExt, IsResolved: true}.ToString()}},
 	}, cr.depModuleIndex["task"]...)
 	n := cr.lookupDepModule("task", "oas-orm")
 	if assert.NotNil(t, n, "'oas-orm' must still resolve to the real module") {
-		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", Package: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
+		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "oas-orm", PkgName: "oas-orm", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
 			"prefix guard: 'oas' must not match import 'oas-orm' (no trailing slash)")
 	}
 }
@@ -98,7 +98,7 @@ func TestLookupDepModule_WrongRepoScoping(t *testing.T) {
 	// "shared/lib" is declared in BOTH repos but with different nodes.
 	n := cr.lookupDepModule("base", "shared/lib")
 	if assert.NotNil(t, n, "declared module in the queried repo must resolve") {
-		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "shared/lib", Package: "shared/lib", RepoPrefix: "base", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
+		assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "shared/lib", PkgName: "shared/lib", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), n.ID,
 			"must return the dep node scoped to the queried repo, not another repo's")
 	}
 	assert.Nil(t, cr.lookupDepModule("other", "shared/lib"),

@@ -146,7 +146,7 @@ func (e *Engine) FlowBetweenWithTier(sourceID, sinkID string, maxDepth, maxPaths
 				To:     ed.To,
 				Kind:   string(ed.Kind),
 				Origin: origin,
-				Tier:   basetypes.ResolvedBy(origin),
+				Tier:   basetypes.OriginToTier(origin),
 			}
 			if ed.To == sinkID {
 				ids := append([]string(nil), stack...)
@@ -194,7 +194,7 @@ func edgeOrigin(e *basetypes.Edge) string {
 		return e.Origin
 	}
 	src, _ := e.Meta["semantic_source"].(string)
-	return basetypes.DefaultOriginFor(e.Kind, e.Confidence, src)
+	return basetypes.OriginTierByEdge(e.Kind, e.Confidence, src)
 }
 
 // rankPaths 原地排序路径，优先级规则：

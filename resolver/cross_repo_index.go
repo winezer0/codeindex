@@ -47,7 +47,7 @@ func (cr *CrossRepoResolver) buildDepModuleIndex() {
 		if mp == "" || strings.Contains(mp, "::") {
 			continue
 		}
-		by[n.RepoPrefix] = append(by[n.RepoPrefix], depModuleEntry{
+		by[n.PkgName] = append(by[n.PkgName], depModuleEntry{
 			modulePath: mp,
 			node:       n,
 		})
@@ -117,7 +117,7 @@ func (cr *CrossRepoResolver) buildReachableReposIndex() {
 		// Only resolved imports carry evidence — an unresolved import
 		// target tells us nothing about which repo the caller reaches.
 		to := nodes[e.To]
-		if to == nil || to.RepoPrefix == "" {
+		if to == nil || to.PkgName == "" {
 			continue
 		}
 		set := idx[e.From]
@@ -125,7 +125,7 @@ func (cr *CrossRepoResolver) buildReachableReposIndex() {
 			set = make(map[string]struct{})
 			idx[e.From] = set
 		}
-		set[to.RepoPrefix] = struct{}{}
+		set[to.PkgName] = struct{}{}
 	}
 	cr.reachableReposByFile = idx
 }
@@ -142,7 +142,7 @@ func (cr *CrossRepoResolver) clearReachableReposIndex() {
 // per edge — the bulk of cr's compute wall time. Same semantics as
 // repoReachable; only the per-candidate cost differs.
 func (cr *CrossRepoResolver) reachabilityChecker(e *basetypes.Edge) func(targetRepo string) bool {
-	callerRepo := cr.callerRepoPrefix(e)
+	callerRepo := cr.callerPkgName(e)
 	reachableRepos := cr.reachableReposByFile[cr.callerFileID(e)]
 	return func(targetRepo string) bool {
 		if targetRepo == "" || targetRepo == callerRepo {

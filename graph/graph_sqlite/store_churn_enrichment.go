@@ -21,12 +21,12 @@ var (
 // at 99 rows; 90 leaves headroom. Mirrors shingleChunk / mtimeChunk.
 const churnChunk = 90
 
-const churnCols = `node_id, repo_prefix, commit_count, age_days, churn_rate, last_author, last_commit_at, head_sha, branch, computed_at`
+const churnCols = `node_id, pkg_name, commit_count, age_days, churn_rate, last_author, last_commit_at, head_sha, branch, computed_at`
 
 // BulkSetChurn persists every churn row for one repo prefix in a single
 // transaction, chunked under the host-parameter limit. Idempotent on
 // node_id (INSERT OR REPLACE). Empty input is a no-op.
-func (s *Store) BulkSetChurn(repoPrefix string, rows []graph_store.ChurnEnrichment) error {
+func (s *Store) BulkSetChurn(pkgName string, rows []graph_store.ChurnEnrichment) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -55,7 +55,7 @@ func (s *Store) BulkSetChurn(repoPrefix string, rows []graph_store.ChurnEnrichme
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?,?,?,?,?,?,?,?,?,?)"...)
-			args = append(args, e.NodeID, repoPrefix, e.CommitCount, e.AgeDays,
+			args = append(args, e.NodeID, pkgName, e.CommitCount, e.AgeDays,
 				e.ChurnRate, e.LastAuthor, e.LastCommitAt, e.HeadSHA, e.Branch, e.ComputedAt)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
@@ -120,19 +120,19 @@ func (s *Store) DeleteChurn(nodeIDs []string) error {
 	return tx.Commit()
 }
 
-// ChurnRows returns every churn row for repoPrefix; an EMPTY repoPrefix
+// ChurnRows returns every churn row for pkgName; an EMPTY pkgName
 // returns ALL rows across repos. This is an index-only read over the
 // (small) enriched set — the whole point of the sidecar, replacing the
 // AllNodes()+meta-decode scan get_churn_rate used to do.
-func (s *Store) ChurnRows(repoPrefix string) []graph_store.ChurnEnrichment {
+func (s *Store) ChurnRows(pkgName string) []graph_store.ChurnEnrichment {
 	var (
 		rows *sql.Rows
 		err  error
 	)
-	if repoPrefix == "" {
+	if pkgName == "" {
 		rows, err = s.db.Query(`SELECT ` + churnCols + ` FROM churn_enrichment`)
 	} else {
-		rows, err = s.db.Query(`SELECT `+churnCols+` FROM churn_enrichment WHERE repo_prefix = ?`, repoPrefix)
+		rows, err = s.db.Query(`SELECT `+churnCols+` FROM churn_enrichment WHERE pkg_name = ?`, pkgName)
 	}
 	if err != nil {
 		return nil
@@ -142,7 +142,7 @@ func (s *Store) ChurnRows(repoPrefix string) []graph_store.ChurnEnrichment {
 	var out []graph_store.ChurnEnrichment
 	for rows.Next() {
 		var e graph_store.ChurnEnrichment
-		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.CommitCount, &e.AgeDays,
+		if err := rows.Scan(&e.NodeID, &e.PkgName, &e.CommitCount, &e.AgeDays,
 			&e.ChurnRate, &e.LastAuthor, &e.LastCommitAt, &e.HeadSHA, &e.Branch, &e.ComputedAt); err != nil {
 			return out
 		}

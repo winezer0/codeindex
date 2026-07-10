@@ -19,29 +19,29 @@ const (
 
 func testNodeA() *basetypes.Node {
 	return &basetypes.Node{
-		ID:         testNodeIDA,
-		Kind:       basetypes.KindFunction,
-		Name:       "A",
-		QualName:   "pkg.A",
-		FilePath:   testFileA,
-		StartLine:  1,
-		EndLine:    10,
-		Language:   "go",
-		RepoPrefix: testRepo,
+		ID:        testNodeIDA,
+		Kind:      basetypes.KindFunction,
+		Name:      "A",
+		QualName:  "pkg.A",
+		FilePath:  testFileA,
+		StartLine: 1,
+		EndLine:   10,
+		Language:  "go",
+		PkgName:   testRepo,
 	}
 }
 
 func testNodeB() *basetypes.Node {
 	return &basetypes.Node{
-		ID:         testNodeIDB,
-		Kind:       basetypes.KindFunction,
-		Name:       "B",
-		QualName:   "pkg.B",
-		FilePath:   testFileB,
-		StartLine:  5,
-		EndLine:    15,
-		Language:   "go",
-		RepoPrefix: testRepo,
+		ID:        testNodeIDB,
+		Kind:      basetypes.KindFunction,
+		Name:      "B",
+		QualName:  "pkg.B",
+		FilePath:  testFileB,
+		StartLine: 5,
+		EndLine:   15,
+		Language:  "go",
+		PkgName:   testRepo,
 	}
 }
 

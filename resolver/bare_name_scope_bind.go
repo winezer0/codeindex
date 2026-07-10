@@ -18,12 +18,12 @@ type scopeNode struct {
 	kind      basetypes.NodeKind
 }
 
-// bindBareNameScopeRefs rewrites `unresolved::<bareName>` edges whose
+// bindBareNameScopeRefs rewrites `UNRS::<bareName>` edges whose
 // source is inside a function scope (or IS a function) onto the
 // matching KindLocal / KindParam node that the enclosing function
 // declares. Pre-#77 there was nothing to bind to — locals were
 // edge-endpoint-only — so the resolver always fell through to
-// `unresolved::*`. With #77's KindLocal materialisation the scope is
+// `UNRS::*`. With #77's KindLocal materialisation the scope is
 // now first-class and we can do the bind.
 //
 // Two precedence rules govern the choice when more than one candidate
@@ -86,7 +86,7 @@ func (r *Resolver) bindBareNameScopeRefs() {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: rewrote})
 		}
 	}
-	// EdgeArgOf and EdgeValueFlow carry the same shape — `unresolved::<name>`
+	// EdgeArgOf and EdgeValueFlow carry the same shape — `UNRS::<name>`
 	// is the dataflow source/target the parser couldn't bind.
 	for e := range r.graph.EdgesByKind(basetypes.EdgeArgOf) {
 		if rewrote := r.tryBindBareName(e, owned); rewrote != "" {
@@ -103,7 +103,7 @@ func (r *Resolver) bindBareNameScopeRefs() {
 	}
 }
 
-// tryBindBareName tries to rewrite e.To from `unresolved::<name>` to a
+// tryBindBareName tries to rewrite e.To from `UNRS::<name>` to a
 // matching in-scope KindLocal/KindParam ID. Returns the original To
 // value when a rewrite happened (caller batches it for ReindexEdges)
 // or "" when the edge was left alone.
@@ -188,7 +188,7 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 // recover the owner function/method ID. If `id` has no suffix it's
 // returned unchanged — the caller is already a function/method node
 // directly (the per-edge From is the function itself for things like
-// the `external::foo` import edge inside `func Foo()`).
+// the `ext::foo` import edge inside `func Foo()`).
 // Also handles the Rust extractor's param format which stores the
 // owner ID in the ToNode's OwnerID field.
 func enclosingFunctionForBinding(id string) string {

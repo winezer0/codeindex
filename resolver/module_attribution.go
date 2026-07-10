@@ -10,7 +10,7 @@ import (
 
 // attributeNonGoModuleImports runs as a serial post-pass at the
 // end of ResolveAll. It walks every EdgeImports edge that ended up
-// pointing at an `external::*` stub (i.e. resolveImport found no
+// pointing at an `ext::*` stub (i.e. resolveImport found no
 // matching package in the graph and no go.mod-derived dep contract
 // — typical for Python and Dart imports today), and for those whose
 // caller file lives in an ecosystem we know how to attribute,
@@ -22,7 +22,7 @@ import (
 // each import URI to a top-level module ID per ecosystem
 // (`module::pypi:<top>` for Python, `module::pub:<pkg>` for Dart;
 // stdlib variants for the curated builtins). False negatives
-// (modules left as `external::*`) are tolerated; false positives
+// (modules left as `ext::*`) are tolerated; false positives
 // would corrupt the module graph and are guarded against by the
 // per-ecosystem mapping refusing relative paths and ambiguous
 // shapes.
@@ -170,7 +170,7 @@ func (r *Resolver) collectFileLanguages() map[string]string {
 // Returns ok=false for ecosystems we don't yet attribute (everything
 // outside Python/Dart) and for shapes we can't disambiguate (Dart
 // relative imports, Python relative imports). These flow through
-// unchanged as `external::*` — a future pass can attribute them
+// unchanged as `ext::*` — a future pass can attribute them
 // once we wire pyproject/pubspec parsing.
 func nonGoImportToModuleID(language, importPath string) (string, string, bool) {
 	importPath = strings.TrimSpace(importPath)
@@ -208,7 +208,7 @@ func pythonImportToModuleID(path string) (string, string, bool) {
 		return "", "", false
 	}
 	if stdlib.IsStdLib("python", top) {
-		return "module::python:stdlib::" + top, "python", true
+		return "module::python:std::" + top, "python", true
 	}
 	return "module::pypi:" + top, "python", true
 }
@@ -220,7 +220,7 @@ func dartImportToModuleID(path string) (string, string, bool) {
 		if name == "" {
 			return "", "", false
 		}
-		return "module::dart:stdlib::" + name, "dart", true
+		return "module::dart:std::" + name, "dart", true
 	case strings.HasPrefix(path, "package:"):
 		rest := strings.TrimPrefix(path, "package:")
 		pkg := rest
@@ -278,9 +278,9 @@ type moduleSeed struct {
 // extractImportPath 从统一格式或旧格式的边目标中提取导入路径
 func extractImportPath(to string) string {
 	if tn := basetypes.ParseUnifiedNodeID(to); tn.Origin != "" {
-		return tn.Package
+		return tn.PkgName
 	}
-	for _, prefix := range []string{"external::", "ext::"} {
+	for _, prefix := range []string{"ext::", "ext::"} {
 		if after, ok := strings.CutPrefix(to, prefix); ok {
 			return after
 		}

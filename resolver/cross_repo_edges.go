@@ -65,7 +65,7 @@ func DetectCrossRepoEdges(g graph_store.Store) int {
 
 // crossRepoCandidates returns every edge whose Kind has a parallel
 // cross_repo_* kind AND whose endpoints carry two distinct, non-empty
-// RepoPrefix values. Routed through the storage layer's
+// PkgName values. Routed through the storage layer's
 // CrossRepoCandidates capability when the backend implements it (one
 // query — a join with the kind + repo-prefix filters in WHERE); falls
 // back to the AllEdges + per-edge GetNode walk otherwise.
@@ -99,16 +99,16 @@ func crossRepoCandidates(g graph_store.Store) []graph_store.CrossRepoCandidateRo
 		if from == nil || to == nil {
 			continue
 		}
-		if from.RepoPrefix == "" || to.RepoPrefix == "" {
+		if from.PkgName == "" || to.PkgName == "" {
 			continue
 		}
-		if from.RepoPrefix == to.RepoPrefix {
+		if from.PkgName == to.PkgName {
 			continue
 		}
 		out = append(out, graph_store.CrossRepoCandidateRow{
 			Edge:     e,
-			FromRepo: from.RepoPrefix,
-			ToRepo:   to.RepoPrefix,
+			FromRepo: from.PkgName,
+			ToRepo:   to.PkgName,
 		})
 	}
 	return out

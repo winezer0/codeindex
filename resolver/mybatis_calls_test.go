@@ -36,7 +36,7 @@ func (b *myBatisTestGraph) addStatement(namespace, stmtID, filePath string) (*ba
 		From: nodeID, To: myBatisStubPlaceholder(namespace, stmtID),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 4,
 		Meta: map[string]any{
-			"via":               "mybatis.mapper",
+			basetypes.MetaVia:   "mybatis.mapper",
 			"mybatis_namespace": namespace,
 			"mybatis_statement": stmtID,
 		},
@@ -52,7 +52,7 @@ func (b *myBatisTestGraph) addJavaMethod(filePath, class, method, repo string) *
 	id := filePath + "::" + class + "." + method
 	n := &basetypes.Node{
 		ID: id, Kind: basetypes.KindMethod, Name: method,
-		FilePath: filePath, RepoPrefix: repo, Language: "java",
+		FilePath: filePath, PkgName: repo, Language: "java",
 		Meta: map[string]any{"receiver": class},
 	}
 	b.g.AddNode(n)
@@ -100,7 +100,7 @@ func TestResolveMyBatisCalls_PrefersSameRepo(t *testing.T) {
 	b := newMyBatisTestGraph()
 	stmt, stubEdge := b.addStatement("com.app.UserMapper", "findUser", "mappers/UserMapper.xml")
 	// Place the statement's caller (the From node) in repo "svc-a".
-	stmt.RepoPrefix = "svc-a"
+	stmt.PkgName = "svc-a"
 	b.g.AddNode(stmt)
 
 	want := b.addJavaMethod("a/com/app/UserMapper.java", "UserMapper", "findUser", "svc-a")

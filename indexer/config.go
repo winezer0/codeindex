@@ -33,9 +33,9 @@ type IndexConfig struct {
 
 	// --- 多仓库支持 ---
 
-	// RepoPrefix 是多仓库模式下的仓库前缀，单仓库模式留空。
+	// PkgName 是多仓库模式下的仓库前缀，单仓库模式留空。
 	// 所有节点 ID 和文件路径将以此前缀开头。
-	RepoPrefix string
+	PkgName string
 	// WorkspaceID 是图的硬边界 slug，标识所属工作区。
 	WorkspaceID string
 
@@ -82,7 +82,7 @@ type IndexConfig struct {
 // 所有 Coverage 域开启，崩溃隔离开启，LSP/SCIP 开启，Contract 提取开启。
 func DefaultConfig() IndexConfig {
 	return IndexConfig{
-		MaxWorkers:        4,
+		MaxWorkers: 4,
 		// 注意：EnableTodos/EnableLicenses/EnableOwnership 已移除
 		EnableFuncShape:   true,
 		EnableTypeShape:   true,
@@ -90,8 +90,8 @@ func DefaultConfig() IndexConfig {
 		EnableConcurrency: true,
 		EnablePubSub:      true,
 		CrashIsolation:    true,
-		EnableLSP:         true,  // 默认启用 LSP 辅助解析
-		EnableSCIP:        true,  // 默认启用 SCIP 语义索引
+		EnableLSP:         true, // 默认启用 LSP 辅助解析
+		EnableSCIP:        true, // 默认启用 SCIP 语义索引
 		EnableContracts:   true,
 	}
 }

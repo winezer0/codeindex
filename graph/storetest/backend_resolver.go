@@ -46,7 +46,7 @@ func testBRSameFile(t *testing.T, factory Factory) {
 	s.AddNode(mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
 	s.AddNode(mkNode("a.go::Bar", "Bar", "a.go", basetypes.KindFunction))
 	s.AddEdge(&basetypes.Edge{
-		From: "a.go::Foo", To: "unresolved::Bar", Kind: basetypes.EdgeCalls,
+		From: "a.go::Foo", To: "UNRS::Bar", Kind: basetypes.EdgeCalls,
 		SourceFile: "a.go", Line: 1, Origin: "",
 	})
 	n, err := br.ResolveSameFile()
@@ -75,7 +75,7 @@ func testBRSamePackage(t *testing.T, factory Factory) {
 	s.AddNode(mkRepoNode("pkg/a.go::Caller", "Caller", "pkg/a.go", "r1", basetypes.KindFunction))
 	s.AddNode(mkRepoNode("pkg/b.go::Target", "Target", "pkg/b.go", "r1", basetypes.KindFunction))
 	s.AddEdge(&basetypes.Edge{
-		From: "pkg/a.go::Caller", To: "unresolved::Target", Kind: basetypes.EdgeCalls,
+		From: "pkg/a.go::Caller", To: "UNRS::Target", Kind: basetypes.EdgeCalls,
 		SourceFile: "pkg/a.go", Line: 1, Origin: "",
 	})
 	n, err := br.ResolveSamePackage()
@@ -110,7 +110,7 @@ func testBRImportAware(t *testing.T, factory Factory) {
 	})
 	// the unresolved call
 	s.AddEdge(&basetypes.Edge{
-		From: "caller.go::Caller", To: "unresolved::Target", Kind: basetypes.EdgeCalls,
+		From: "caller.go::Caller", To: "UNRS::Target", Kind: basetypes.EdgeCalls,
 		SourceFile: "caller.go", Line: 5, Origin: "",
 	})
 	n, err := br.ResolveImportAware()
@@ -143,7 +143,7 @@ func testBRRelativeImports(t *testing.T, factory Factory) {
 	s.AddNode(mkNode("app/util.py", "app/util.py", "app/util.py", basetypes.KindFile))
 	s.AddNode(mkNode("app/main.py", "app/main.py", "app/main.py", basetypes.KindFile))
 	s.AddEdge(&basetypes.Edge{
-		From: "app/main.py", To: "unresolved::pyrel::app/util", Kind: basetypes.EdgeImports,
+		From: "app/main.py", To: "UNRS::pyrel::app/util", Kind: basetypes.EdgeImports,
 		SourceFile: "app/main.py", Line: 1, Origin: "",
 	})
 	n, err := br.ResolveRelativeImports("python")
@@ -175,7 +175,7 @@ func testBRCrossRepo(t *testing.T, factory Factory) {
 	s.AddNode(mkRepoNode("r1/a.go::Caller", "Caller", "r1/a.go", "r1", basetypes.KindFunction))
 	s.AddNode(mkRepoNode("r2/x.go::Target", "Target", "r2/x.go", "r2", basetypes.KindFunction))
 	s.AddEdge(&basetypes.Edge{
-		From: "r1/a.go::Caller", To: "unresolved::Target", Kind: basetypes.EdgeCalls,
+		From: "r1/a.go::Caller", To: "UNRS::Target", Kind: basetypes.EdgeCalls,
 		SourceFile: "r1/a.go", Line: 1, Origin: "",
 	})
 	n, err := br.ResolveCrossRepo()
@@ -202,7 +202,7 @@ func testBRUniqueNames(t *testing.T, factory Factory) {
 	s.AddNode(mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
 	s.AddNode(mkNode("b.go::Target", "Target", "b.go", basetypes.KindFunction))
 	s.AddEdge(&basetypes.Edge{
-		From: "a.go::Foo", To: "unresolved::Target", Kind: basetypes.EdgeCalls,
+		From: "a.go::Foo", To: "UNRS::Target", Kind: basetypes.EdgeCalls,
 		SourceFile: "a.go", Line: 1, Origin: "",
 	})
 	n, err := br.ResolveUniqueNames()
@@ -226,9 +226,9 @@ func testBRExternalCallStubs(t *testing.T, factory Factory) {
 	s := factory(t)
 	br := asBackendResolver(t, s)
 	s.AddNode(mkNode("a.go::Caller", "Caller", "a.go", basetypes.KindFunction))
-	// edge to external::npm/foo::bar with no stub node
+	// edge to ext::npm/foo::bar with no stub node
 	s.AddEdge(&basetypes.Edge{
-		From: "a.go::Caller", To: "external::npm/foo::bar", Kind: basetypes.EdgeCalls,
+		From: "a.go::Caller", To: "ext::npm/foo::bar", Kind: basetypes.EdgeCalls,
 		SourceFile: "a.go", Line: 1, Origin: "",
 	})
 	n, err := br.ResolveExternalCallStubs()
@@ -242,7 +242,7 @@ func testBRExternalCallStubs(t *testing.T, factory Factory) {
 		t.Fatalf("ResolveExternalCallStubs resolved %d, want >= 1", n)
 	}
 	// stub node must now exist
-	if s.GetNode("external::npm/foo::bar") == nil {
+	if s.GetNode("ext::npm/foo::bar") == nil {
 		t.Fatalf("external stub node not created")
 	}
 }
@@ -257,12 +257,12 @@ func testBRAllBulk(t *testing.T, factory Factory) {
 	s.AddNode(mkNode("b.go::Unique", "Unique", "b.go", basetypes.KindFunction))
 	// same-file
 	s.AddEdge(&basetypes.Edge{
-		From: "a.go::Foo", To: "unresolved::Bar", Kind: basetypes.EdgeCalls,
+		From: "a.go::Foo", To: "UNRS::Bar", Kind: basetypes.EdgeCalls,
 		SourceFile: "a.go", Line: 1, Origin: "",
 	})
 	// unique-name
 	s.AddEdge(&basetypes.Edge{
-		From: "a.go::Foo", To: "unresolved::Unique", Kind: basetypes.EdgeCalls,
+		From: "a.go::Foo", To: "UNRS::Unique", Kind: basetypes.EdgeCalls,
 		SourceFile: "a.go", Line: 2, Origin: "",
 	})
 	n, err := br.ResolveAllBulk()

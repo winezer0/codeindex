@@ -39,11 +39,11 @@ type temporalIndex struct {
 // service repo's dispatch resolving to a `*_test.go` stub in an unrelated
 // workflow repo). Same-repo test files stay eligible: the overwhelmingly
 // common test-workflow → test-activity edge within one package is correct.
-// An empty callerRepo or candidate RepoPrefix can't establish the cross-repo
+// An empty callerRepo or candidate PkgName can't establish the cross-repo
 // relation, so the node is left eligible (precision over recall in reverse —
 // we only suppress when we are sure both repos are known and differ).
 func isCrossRepoTestStub(n *basetypes.Node, callerRepo string) bool {
-	if n == nil || callerRepo == "" || n.RepoPrefix == "" || n.RepoPrefix == callerRepo {
+	if n == nil || callerRepo == "" || n.PkgName == "" || n.PkgName == callerRepo {
 		return false
 	}
 	return strings.HasSuffix(n.FilePath, "_test.go")
@@ -100,7 +100,7 @@ func (idx *temporalIndex) lookup(kind, name, callerRepo, callerLang string) (id,
 	// Prefer same-repo, then unique overall.
 	var sameRepo []*basetypes.Node
 	for _, n := range cands {
-		if callerRepo != "" && n.RepoPrefix == callerRepo {
+		if callerRepo != "" && n.PkgName == callerRepo {
 			sameRepo = append(sameRepo, n)
 		}
 	}
@@ -144,7 +144,7 @@ func (idx *temporalIndex) lookupConvention(kind, name, callerRepo, callerLang st
 			continue
 		}
 		filtered = append(filtered, n)
-		if callerRepo != "" && n.RepoPrefix == callerRepo {
+		if callerRepo != "" && n.PkgName == callerRepo {
 			sameRepo = append(sameRepo, n)
 		}
 	}
@@ -225,7 +225,7 @@ func (idx *temporalIndex) lookupExactSig(kind, name, callerRepo string) string {
 		}
 		// Drop a cross-repo test stub: a different-repo candidate living in a
 		// _test.go file is almost never the production handler.
-		if callerRepo != "" && n.RepoPrefix != "" && n.RepoPrefix != callerRepo &&
+		if callerRepo != "" && n.PkgName != "" && n.PkgName != callerRepo &&
 			strings.HasSuffix(n.FilePath, "_test.go") {
 			continue
 		}
@@ -233,7 +233,7 @@ func (idx *temporalIndex) lookupExactSig(kind, name, callerRepo string) string {
 			continue
 		}
 		filtered = append(filtered, n)
-		if callerRepo != "" && n.RepoPrefix == callerRepo {
+		if callerRepo != "" && n.PkgName == callerRepo {
 			sameRepo = append(sameRepo, n)
 		}
 	}

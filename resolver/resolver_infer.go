@@ -55,7 +55,7 @@ func (r *Resolver) inferImplements(scopeTypes, scopeIfaces map[string]bool) int 
 		if len(methodSet) == 0 {
 			continue
 		}
-		ifaces = append(ifaces, ifaceInfo{id: n.ID, repo: n.RepoPrefix, methods: methodSet})
+		ifaces = append(ifaces, ifaceInfo{id: n.ID, repo: n.PkgName, methods: methodSet})
 	}
 
 	if len(ifaces) == 0 {
@@ -139,7 +139,7 @@ func (r *Resolver) inferImplements(scopeTypes, scopeIfaces map[string]bool) int 
 					// live in the same repo. A genuine cross-repo
 					// implementation still surfaces structurally when
 					// the type explicitly embeds / names the interface.
-					if typeNode.RepoPrefix != iface.repo {
+					if typeNode.PkgName != iface.repo {
 						continue
 					}
 					satisfies := true

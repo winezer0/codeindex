@@ -10,7 +10,7 @@ import (
 // warmLookupCache batches the per-edge GetNode / FindNodesByName
 // queries the worker loop would otherwise fire serially. We collect
 // every From/To node ID across the pending slice and the bare
-// identifier name embedded in each `unresolved::*` target, then issue
+// identifier name embedded in each `UNRS::*` target, then issue
 // the two batched queries the Store exposes. Workers consult the
 // resulting maps via cachedGetNode / cachedFindNodesByName; misses
 // fall through to the underlying store.
@@ -28,8 +28,8 @@ func (r *Resolver) warmLookupCache(pending []*basetypes.Edge) {
 		if e.From != "" {
 			idSet[e.From] = struct{}{}
 		}
-		// e.To still carries the "unresolved::" (or multi-repo
-		// "<repoPrefix>::unresolved::") prefix. Strip it with
+		// e.To still carries the "UNRS::" (or multi-repo
+		// "<pkgName>::UNRS::") prefix. Strip it with
 		// UnresolvedName, then reduce to the bare identifier the cascade
 		// resolvers actually look up ("*.m" -> "m", "extern::p::S" ->
 		// "S"). Seeding the embedded identifier — NOT the raw stub id,
@@ -175,7 +175,7 @@ func (r *Resolver) cachedGetNodeByQualName(qualName string) *basetypes.Node {
 }
 
 // cachedFindNodesByNameInRepo is the repo-scoped twin of
-// cachedFindNodesByName: name-matched candidates whose RepoPrefix == repo,
+// cachedFindNodesByName: name-matched candidates whose PkgName == repo,
 // served from the per-pass name cache (filtered in Go) so the
 // method/function/type/field cascade doesn't fire one
 // FindNodesByNameInRepo query per pending edge — the warmup storm that
@@ -191,7 +191,7 @@ func (r *Resolver) cachedFindNodesByNameInRepo(name, repo string) []*basetypes.N
 		if hits, ok := r.nodesByName[name]; ok {
 			var out []*basetypes.Node
 			for _, n := range hits {
-				if n != nil && n.RepoPrefix == repo {
+				if n != nil && n.PkgName == repo {
 					out = append(out, n)
 				}
 			}

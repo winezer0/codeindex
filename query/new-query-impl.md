@@ -224,7 +224,7 @@ func (e *Engine) EnableConcurrency()
 | `Hotspots(opts)` | 热点节点（高影响） | 优先 `e.pr.PageRank`，降级 `e.ndeg` 度数排序 |
 | `OrphanNodes(opts)` | 零出边/零入边节点 | `e.ndeg.NodeDegreeCounts` 找 InCount=0 或 OutCount=0 |
 | `EntryPoints(opts)` | 入口点节点 | 查 `Meta["entry_point"]=true`（enhance/entrypoints 打的标） |
-| `UnresolvedTargets(opts)` | 未解析目标报告 | 扫 `unresolved::`/`external::`/`grpc::` 前缀节点 |
+| `UnresolvedTargets(opts)` | 未解析目标报告 | 扫 `UNRS::`/`ext::`/`grpc::` 前缀节点 |
 | `ConnectivityReport()` | 连通性健康报告 | `e.ndeg` 聚合 + 可选 zeroedge 分类 |
 
 **死代码的审计定位**（详见 §8）：不是"找漏洞"工具，是"攻击面收敛 + 复活路径排查 + 修复完整性核查"的编排起点。

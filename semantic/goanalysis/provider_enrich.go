@@ -19,12 +19,12 @@ func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichRe
 	return p.EnrichRepo(g, "", repoRoot)
 }
 
-// EnrichRepo 运行 go/types enrichment 通道，图扫描限定在 repoPrefix
+// EnrichRepo 运行 go/types enrichment 通道，图扫描限定在 pkgName
 // （多仓库作用域键；"" 表示单仓库/内存图）。go/packages 加载已限定到 repoRoot；
 // 将图侧符号计数和 implements 边扫描限定到一个仓库，避免多仓库预热时
 // 每个仓库执行全图 AllNodes/AllEdges 遍历。实现此接口使 provider 成为
 // semantic.RepoScopedProvider，管理器按仓库前缀分发。
-func (p *Provider) EnrichRepo(g semtypes.Store, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichRepo(g semtypes.Store, pkgName, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 
 	absRoot, err := filepath.Abs(repoRoot)
@@ -74,7 +74,7 @@ func (p *Provider) EnrichRepo(g semtypes.Store, repoPrefix, repoRoot string) (*s
 	// rather than a whole-graph AllNodes walk (which, in a multi-repo graph,
 	// also wrongly counted every other repo's Go nodes against this repo's
 	// coverage).
-	for _, n := range repoGoNodes(g, repoPrefix) {
+	for _, n := range repoGoNodes(g, pkgName) {
 		if n.Kind != basetypes.KindFile && n.Kind != basetypes.KindImport {
 			result.SymbolsTotal++
 		}
@@ -88,7 +88,7 @@ func (p *Provider) EnrichRepo(g semtypes.Store, repoPrefix, repoRoot string) (*s
 	// `ext::go:<importPath>::<name>` node, which itself carries an
 	// EdgeDependsOnModule to the owning KindModule. Previously the
 	// resolver left these calls pointing at stub strings
-	// (`stdlib::fmt::Println`, `dep::github.com/.../foo::Bar`) that no
+	// (`std::fmt::Println`, `dep::github.com/.../foo::Bar`) that no
 	// node holds; goanalysis upgrades them to real graph nodes with
 	// LSP-grade origin.
 	externals := newExternalsAttribution(g, pkgs, p.Name())
@@ -338,18 +338,18 @@ func (p *Provider) loadPackages(dir string) ([]*packages.Package, *token.FileSet
 
 // repoGoNodes 通过索引的 GetRepoNodes 扫描返回仓库的 Go 语言节点，
 // 对嵌入的单仓库（""）路径回退到按语言过滤的 AllNodes 遍历（此时 GetRepoNodes 可能返回空）。
-func repoGoNodes(g semtypes.Store, repoPrefix string) []*basetypes.Node {
+func repoGoNodes(g semtypes.Store, pkgName string) []*basetypes.Node {
 	filter := func(nodes []*basetypes.Node) []*basetypes.Node {
 		out := make([]*basetypes.Node, 0, len(nodes))
 		for _, n := range nodes {
-			if n.Language == "go" && n.RepoPrefix == repoPrefix {
+			if n.Language == "go" && n.PkgName == pkgName {
 				out = append(out, n)
 			}
 		}
 		return out
 	}
-	out := filter(g.GetRepoNodes(repoPrefix))
-	if len(out) == 0 && repoPrefix == "" {
+	out := filter(g.GetRepoNodes(pkgName))
+	if len(out) == 0 && pkgName == "" {
 		return filter(g.AllNodes())
 	}
 	return out

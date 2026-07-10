@@ -11,7 +11,7 @@ import (
 // TestResolveRelativeImports_PythonStemMatchesModuleFile pins the
 // "layout-aware resolution" branch of A22 for Python: a project-rooted
 // stem like `app/util` lands on the existing `app/util.py` file node
-// instead of staying as an `external::*` stub.
+// instead of staying as an `ext::*` stub.
 func TestResolveRelativeImports_PythonStemMatchesModuleFile(t *testing.T) {
 	g := graph_memory.New()
 	seedFile(g, "app/main.py", "python")

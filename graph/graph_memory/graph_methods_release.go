@@ -6,7 +6,7 @@ import (
 
 // BulkSetReleases 内存实现：版本发布信息批量写入接口
 // 批量存入指定仓库的代码版本发布统计数据，相同节点ID会覆盖原有记录
-func (g *Graph) BulkSetReleases(repoPrefix string, rows []graph_store.ReleaseEnrichment) error {
+func (g *Graph) BulkSetReleases(pkgName string, rows []graph_store.ReleaseEnrichment) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -16,7 +16,7 @@ func (g *Graph) BulkSetReleases(repoPrefix string, rows []graph_store.ReleaseEnr
 		g.releaseEnrich = make(map[string]graph_store.ReleaseEnrichment, len(rows))
 	}
 	for _, r := range rows {
-		r.RepoPrefix = repoPrefix
+		r.PkgName = pkgName
 		g.releaseEnrich[r.NodeID] = r
 	}
 	return nil
@@ -39,12 +39,12 @@ func (g *Graph) DeleteReleases(nodeIDs []string) error {
 }
 
 // ReleaseRows 查询版本发布信息；传入空仓库前缀则返回全仓库数据
-func (g *Graph) ReleaseRows(repoPrefix string) []graph_store.ReleaseEnrichment {
+func (g *Graph) ReleaseRows(pkgName string) []graph_store.ReleaseEnrichment {
 	g.releaseEnrichMu.Lock()
 	defer g.releaseEnrichMu.Unlock()
 	out := make([]graph_store.ReleaseEnrichment, 0, len(g.releaseEnrich))
 	for _, r := range g.releaseEnrich {
-		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
+		if pkgName != "" && r.PkgName != pkgName {
 			continue
 		}
 		out = append(out, r)

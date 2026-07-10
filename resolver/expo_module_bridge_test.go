@@ -23,16 +23,16 @@ func expoNativeNode(g graph_store.Store, id, lang, module, method string) {
 func expoJSCall(g graph_store.Store, callerID, module, method string) {
 	g.AddNode(&basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: lastSeg(callerID), FilePath: "app.ts", Language: "typescript"})
 	g.AddEdge(&basetypes.Edge{
-		From: callerID, To: "unresolved::rn::" + module + "::" + method,
+		From: callerID, To: "UNRS::rn::" + module + "::" + method,
 		Kind: basetypes.EdgeCalls, SourceFile: "app.ts", Line: 4,
-		Meta: map[string]any{"via": rnNativeVia, "rn_module": module, "rn_method": method},
+		Meta: map[string]any{basetypes.MetaVia: rnNativeVia, "rn_module": module, "rn_method": method},
 	})
 }
 
 func expoBridgeEdge(g graph_store.Store, from, to string) *basetypes.Edge {
 	for _, e := range g.GetOutEdges(from) {
 		if e.To == to && e.Kind == basetypes.EdgeCalls && e.Meta != nil {
-			if v, _ := e.Meta["via"].(string); v == expoBridgeVia {
+			if v, _ := e.Meta[basetypes.MetaVia].(string); v == expoBridgeVia {
 				return e
 			}
 		}

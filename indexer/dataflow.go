@@ -1,4 +1,4 @@
-package indexer
+﻿package indexer
 
 import (
 	"strings"
@@ -11,7 +11,7 @@ import (
 // 将 EdgeArgOf 和 EdgeReturnsTo 边携带的占位符目标提升到具体的图 ID。
 //
 // Go 数据流提取器（见 internal/parser/languages/go_dataflow.go）发出这些边时，
-// 引用被调用方的一侧带有 `unresolved::` 文本——与调用解析器已知的提升形式完全相同。
+// 引用被调用方的一侧带有 `UNRS::` 文本——与调用解析器已知的提升形式完全相同。
 // Resolver.ResolveAll 运行后，每个占位符侧都被重写为真实的函数/方法节点 ID；
 // 此 pass 然后：
 //
@@ -54,7 +54,7 @@ func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	if strings.Contains(to, "#param:") {
 		return
 	}
-	if strings.HasPrefix(to, "unresolved::") || strings.HasPrefix(to, "external::") {
+	if strings.HasPrefix(to, "UNRS::") || strings.HasPrefix(to, "ext::") {
 		return
 	}
 	calleeID := to
@@ -106,7 +106,7 @@ func findCallTarget(g graph_store.Store, callerID string, line int, calleeText s
 		if line != 0 && e.Line != line {
 			continue
 		}
-		if strings.HasPrefix(e.To, "unresolved::") {
+		if strings.HasPrefix(e.To, "UNRS::") {
 			continue
 		}
 		if calleeText != "" && callTargetMatches(e, calleeText) {
@@ -120,13 +120,13 @@ func findCallTarget(g graph_store.Store, callerID string, line int, calleeText s
 }
 
 // callTargetMatches 报告已解析调用边的文本形状是否与数据流边记录的 callee_target 匹配。
-// 将已解析 To 的尾部路径组件与提取时使用的 unresolved::… 形式进行比较。
+// 将已解析 To 的尾部路径组件与提取时使用的 UNRS::… 形式进行比较。
 // 当同一源行上有多个调用时用作同行决胜条件（例如 `f(g())`）。
 func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	if call == nil || calleeText == "" {
 		return false
 	}
-	bare := strings.TrimPrefix(calleeText, "unresolved::")
+	bare := strings.TrimPrefix(calleeText, "UNRS::")
 	bare = strings.TrimPrefix(bare, "extern::")
 	bare = strings.TrimPrefix(bare, "*.")
 	if bare == "" {

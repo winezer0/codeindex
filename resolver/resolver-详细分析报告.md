@@ -2,12 +2,12 @@
 
 ## 一、功能定位
 
-`internal/resolver` 是 Gortex 的**跨文件引用解析引擎**。它负责将解析阶段产出的"未解析边"（`unresolved::<name>`）转换为指向图中真实节点的"已解析边"。这是索引流水线中至关重要的一步——没有 resolver，所有跨文件的调用、类型引用、导入等关系都将无法建立。
+`internal/resolver` 是 Gortex 的**跨文件引用解析引擎**。它负责将解析阶段产出的"未解析边"（`UNRS::<name>`）转换为指向图中真实节点的"已解析边"。这是索引流水线中至关重要的一步——没有 resolver，所有跨文件的调用、类型引用、导入等关系都将无法建立。
 
 **核心职责：**
-- 将 `unresolved::UserService` 解析为 `repo::src/auth.go::UserService`
-- 将 `unresolved::import::fmt` 解析为对应的包文件节点
-- 将 `unresolved::extern::encoding/json::Unmarshal` 解析为标准库或依赖节点
+- 将 `UNRS::UserService` 解析为 `repo::src/auth.go::UserService`
+- 将 `UNRS::import::fmt` 解析为对应的包文件节点
+- 将 `UNRS::extern::encoding/json::Unmarshal` 解析为标准库或依赖节点
 - 处理方法调用、字段访问、类型继承等多种引用场景
 
 ## 二、核心数据结构
@@ -30,7 +30,7 @@ type Resolver struct {
     reachableDirsByFile map[string]map[string]struct{} // 文件 → 可达目录集
     
     // 依赖模块索引（Go 模块绑定）
-    depModuleIndex      map[string][]depModuleEntry   // RepoPrefix → 模块列表
+    depModuleIndex      map[string][]depModuleEntry   // PkgName → 模块列表
     
     // 查找缓存（批量预加载）
     nodeByID            map[string]*basetypes.Node
@@ -62,7 +62,7 @@ type ResolveStats struct {
 |------|----|----|------|
 | `dirIndex` | 完整目录路径 | 文件节点列表 | 精确匹配导入路径 |
 | `lastDirIndex` | 目录最后组件 | 文件节点列表 | 匹配如 `logger` 这样的短导入名 |
-| `depModuleIndex` | RepoPrefix | depModuleEntry 列表 | Go 模块导入绑定 |
+| `depModuleIndex` | PkgName | depModuleEntry 列表 | Go 模块导入绑定 |
 | `reachableDirsByFile` | 文件 ID | 目录集合 | 过滤不可达的跨包引用 |
 | `providesForIdx` | 抽象类型名 | 具体类型集合 | NestJS DI 绑定解析 |
 
@@ -211,7 +211,7 @@ func (r *Resolver) resolveEdge(e *basetypes.Edge, stats *ResolveStats) (oldTo st
 ```go
 func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats *ResolveStats) {
     // 阶段 0：仅在同一仓库内查找
-    candidates := r.cachedFindNodesByNameInRepo(methodName, r.callerRepoPrefix(e))
+    candidates := r.cachedFindNodesByNameInRepo(methodName, r.callerPkgName(e))
     if len(candidates) == 0 {
         stats.Unresolved++
         return
@@ -331,7 +331,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
     }
     
     // 6. 外部导入（无法解析）
-    e.To = "external::" + importPath
+    e.To = "ext::" + importPath
     stats.External++
 }
 ```

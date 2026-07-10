@@ -62,7 +62,7 @@ func externalFilePath(importPath string) string {
 	if importPath == "" {
 		return ""
 	}
-	return "external::" + importPath
+	return "ext::" + importPath
 }
 
 // buildExternalNode 创建外部符号节点，使用 types.Object 的元数据填充。
@@ -152,9 +152,9 @@ func receiverTypeName(typ types.Type) string {
 }
 
 // goModuleNodeID 返回 KindModule 的规范图节点ID。
-// 委托到 basetypes.ModuleNodeID，使用 ToNode 统一编码格式
+// 委托到 basetypes.MakeEcoModuleNodeID，使用 ToNode 统一编码格式
 func goModuleNodeID(path, version string) string {
-	return basetypes.ModuleNodeID("go", path, version)
+	return basetypes.MakeEcoModuleNodeID("go", path, version)
 }
 
 // shortModulePath 返回模块路径的最后有效分段。

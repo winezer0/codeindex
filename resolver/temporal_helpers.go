@@ -62,7 +62,7 @@ func temporalWrapperStubExists(g graph_store.Store, from, kind, name string) boo
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != "temporal.stub" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "temporal.stub" {
 			continue
 		}
 		if k, _ := e.Meta["temporal_kind"].(string); k != kind {

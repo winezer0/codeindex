@@ -33,28 +33,28 @@ const (
 
 // Contract 检测识别出的API契约（例如HTTP路由），挂载在代码图对应的符号节点上
 type Contract struct {
-	ID         string       `json:"id"`                    // 契约全局唯一标识，用于供需双方匹配配对
-	Type       ContractType `json:"type"`                  // 契约通信类型
-	Role       Role         `json:"role"`                  // 当前符号的角色：提供/消费
-	SymbolID   string       `json:"symbol_id"`             // 关联的代码符号唯一ID
-	FilePath   string       `json:"file_path"`             // 契约定义所在文件路径
-	Line       int          `json:"line"`                  // 契约代码行号
-	RepoPrefix string       `json:"repo_prefix,omitempty"` // 仓库隔离前缀
+	ID       string       `json:"id"`                 // 契约全局唯一标识，用于供需双方匹配配对
+	Type     ContractType `json:"type"`               // 契约通信类型
+	Role     Role         `json:"role"`               // 当前符号的角色：提供/消费
+	SymbolID string       `json:"symbol_id"`          // 关联的代码符号唯一ID
+	FilePath string       `json:"file_path"`          // 契约定义所在文件路径
+	Line     int          `json:"line"`               // 契约代码行号
+	PkgName  string       `json:"pkg_name,omitempty"` // 仓库隔离前缀
 
 	// WorkspaceID 强隔离边界标识，契约匹配器配对约束：
 	// 仅同一 workspace 内的供需契约可匹配；跨工作空间契约永远无法配对
-	// 为空时自动降级使用 RepoPrefix，默认一个仓库对应一个工作空间
-	WorkspaceID string       `json:"workspace_id,omitempty"`
+	// 为空时自动降级使用 PkgName，默认一个仓库对应一个工作空间
+	WorkspaceID string         `json:"workspace_id,omitempty"`
 	Meta        map[string]any `json:"meta,omitempty"` // 契约扩展元数据（路径参数、请求体结构Shape、注解等）
-	Confidence float64        `json:"confidence"`     // 契约识别可信度分值
+	Confidence  float64        `json:"confidence"`     // 契约识别可信度分值
 }
 
 // EffectiveWorkspace 获取参与匹配边界校验的实际工作空间标识
-// 优先级：WorkspaceID 有值则优先使用，无值则默认取仓库前缀 RepoPrefix（一仓库一工作空间）
+// 优先级：WorkspaceID 有值则优先使用，无值则默认取仓库前缀 PkgName（一仓库一工作空间）
 // 业务代码统一调用该方法获取，避免多处重复处理空值判断逻辑
 func (c Contract) EffectiveWorkspace() string {
 	if c.WorkspaceID != "" {
 		return c.WorkspaceID
 	}
-	return c.RepoPrefix
+	return c.PkgName
 }

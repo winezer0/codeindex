@@ -13,7 +13,7 @@ func TestAttributeGoBuiltins_FunctionCall(t *testing.T) {
 	g := graph_memory.New()
 	owner := "pkg/foo.go::Run"
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/foo.go", Language: "go"})
-	edge := &basetypes.Edge{From: owner, To: "unresolved::append", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 5}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::append", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 5}
 	g.AddEdge(edge)
 
 	New(g).attributeGoBuiltins()
@@ -36,7 +36,7 @@ func TestAttributeGoBuiltins_Type(t *testing.T) {
 
 	paramID := owner + "#param:s"
 	g.AddNode(&basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "s", FilePath: "pkg/foo.go", Language: "go"})
-	edge := &basetypes.Edge{From: paramID, To: "unresolved::string", Kind: basetypes.EdgeTypedAs, SourceFile: "pkg/foo.go", Line: 1}
+	edge := &basetypes.Edge{From: paramID, To: "UNRS::string", Kind: basetypes.EdgeTypedAs, SourceFile: "pkg/foo.go", Line: 1}
 	g.AddEdge(edge)
 
 	New(g).attributeGoBuiltins()
@@ -56,7 +56,7 @@ func TestAttributeGoBuiltins_DedupedAcrossManyEdges(t *testing.T) {
 
 	// Many calls to len from the same function.
 	for i := 1; i <= 5; i++ {
-		g.AddEdge(&basetypes.Edge{From: owner, To: "unresolved::len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: i})
+		g.AddEdge(&basetypes.Edge{From: owner, To: "UNRS::len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: i})
 	}
 
 	New(g).attributeGoBuiltins()
@@ -78,12 +78,12 @@ func TestAttributeGoBuiltins_NonGoLeftAlone(t *testing.T) {
 	// — must NOT get attributed to Go's `len` builtin.
 	owner := "pkg/app.py::process"
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "process", FilePath: "pkg/app.py", Language: "python"})
-	edge := &basetypes.Edge{From: owner, To: "unresolved::len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/app.py", Line: 1}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/app.py", Line: 1}
 	g.AddEdge(edge)
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "unresolved::len", edge.To,
+	assert.Equal(t, "UNRS::len", edge.To,
 		"Python source must NOT cross-bind to Go's len builtin")
 }
 
@@ -91,12 +91,12 @@ func TestAttributeGoBuiltins_UnknownNameLeftAlone(t *testing.T) {
 	g := graph_memory.New()
 	owner := "pkg/foo.go::F"
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
-	edge := &basetypes.Edge{From: owner, To: "unresolved::myCustomFunc", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 1}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::myCustomFunc", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 1}
 	g.AddEdge(edge)
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "unresolved::myCustomFunc", edge.To,
+	assert.Equal(t, "UNRS::myCustomFunc", edge.To,
 		"non-builtin names must stay unresolved")
 }
 
@@ -106,10 +106,10 @@ func TestAttributeGoBuiltins_QualifiedShapeLeftAlone(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
 
 	// `*.len` is qualified — leave to other passes.
-	edge := &basetypes.Edge{From: owner, To: "unresolved::*.len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 1}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::*.len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 1}
 	g.AddEdge(edge)
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "unresolved::*.len", edge.To, "qualified `*.len` shape must be left alone")
+	assert.Equal(t, "UNRS::*.len", edge.To, "qualified `*.len` shape must be left alone")
 }

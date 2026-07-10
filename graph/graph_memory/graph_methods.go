@@ -40,7 +40,7 @@ func (g *Graph) AddNode(n *basetypes.Node) {
 func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 	prev, hadPrev := s.nodes[n.ID]
 	// Subtract the previous size/count before overwriting; the new
-	// node's contribution is re-added after the RepoPrefix-preservation
+	// node's contribution is re-added after the PkgName-preservation
 	// logic below has settled on the final prefix.
 	if hadPrev {
 		s.repoNodeRemove(prev)
@@ -62,24 +62,24 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 				delete(s.byQual, prev.QualName)
 			}
 		}
-		if prev.RepoPrefix != n.RepoPrefix && prev.RepoPrefix != "" {
-			// Preserve a previously-set RepoPrefix rather than letting
+		if prev.PkgName != n.PkgName && prev.PkgName != "" {
+			// Preserve a previously-set PkgName rather than letting
 			// an empty-prefix re-add silently strip the node out of its
 			// byRepo bucket. The downgrade-to-empty case has no
 			// legitimate caller (contract nodes use distinct IDs that
 			// never collide with symbol IDs; the parse and IncrementalReindex
-			// paths route through applyRepoPrefix which always stamps
-			// the active idx.repoPrefix on the new node) and previously
+			// paths route through applyPkgName which always stamps
+			// the active idx.pkgName on the new node) and previously
 			// caused per-repo `byRepo[prefix]` to drain mid-warmup,
 			// breaking RepoStats / RepoMemoryEstimate / GetRepoNodes.
 			// Restore the old prefix on the new node so the bucket
-			// stays populated. The legitimate RepoPrefix-change case
+			// stays populated. The legitimate PkgName-change case
 			// (snapshot prefix → new prefix because config moved) still
-			// works because n.RepoPrefix is non-empty there.
-			if n.RepoPrefix == "" {
-				n.RepoPrefix = prev.RepoPrefix
+			// works because n.PkgName is non-empty there.
+			if n.PkgName == "" {
+				n.PkgName = prev.PkgName
 			} else {
-				removeNodeFromBucket(s.byRepo, s.byRepoIdx, prev.RepoPrefix, n.ID)
+				removeNodeFromBucket(s.byRepo, s.byRepoIdx, prev.PkgName, n.ID)
 			}
 		}
 	}
@@ -89,8 +89,8 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 	if n.QualName != "" {
 		s.byQual[n.QualName] = n
 	}
-	if n.RepoPrefix != "" {
-		addNodeToBucket(s.byRepo, s.byRepoIdx, n.RepoPrefix, n.ID, n)
+	if n.PkgName != "" {
+		addNodeToBucket(s.byRepo, s.byRepoIdx, n.PkgName, n.ID, n)
 	}
 	s.repoNodeAdd(n)
 }
@@ -145,7 +145,7 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 				g.edgeMutGen.Add(1)
 				var srcRepo string
 				if src, ok := s.nodes[e.From]; ok && src != nil {
-					srcRepo = src.RepoPrefix
+					srcRepo = src.PkgName
 				}
 				s.repoEdgeAdd(srcRepo, e)
 			}
@@ -184,7 +184,7 @@ func (g *Graph) AddEdge(e *basetypes.Edge) {
 		g.edgeMutGen.Add(1)
 		var srcRepo string
 		if src, ok := sFrom.nodes[e.From]; ok && src != nil {
-			srcRepo = src.RepoPrefix
+			srcRepo = src.PkgName
 		}
 		sFrom.repoEdgeAdd(srcRepo, e)
 	}

@@ -5,7 +5,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// storeFactoryVia is the Meta["via"] tag the JS/TS extractors stamp on a
+// storeFactoryVia is the Meta[basetypes.MetaVia] tag the JS/TS extractors stamp on a
 // store-factory call placeholder the same-file pass could not bind (the store
 // lives in another file).
 const storeFactoryVia = "store-factory"
@@ -16,7 +16,7 @@ const storeFactoryVia = "store-factory"
 //
 // 各抽取器为每个 store-action 节点打上 Meta["store_factory"]=<binding>
 // + Meta["store_member"]=<member>，并为跨文件调用占位符打上
-// Meta["via"]="store-factory" + store_binding + store_action。本 pass 按
+// Meta[basetypes.MetaVia]="store-factory" + store_binding + store_action。本 pass 按
 // (binding, member) 将二者连接。它严格比竞品的裸名匹配更精确：两个各自定义了
 // `reset` 的 store 不会冲突，因为占位符携带具体的 store binding，且本 pass 优先
 // 选择调用方文件中的候选（其次是唯一的 binding 匹配，再次是 singleton）。返回
@@ -55,7 +55,7 @@ func ResolveStoreFactoryCalls(g graph_store.Store) int {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != storeFactoryVia {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != storeFactoryVia {
 			continue
 		}
 		binding, _ := e.Meta["store_binding"].(string)
@@ -66,7 +66,7 @@ func ResolveStoreFactoryCalls(g graph_store.Store) int {
 		cands := index[binding][action]
 		target := pickStoreAction(g, e, cands)
 
-		want := "unresolved::*." + action
+		want := "UNRS::*." + action
 		if target != nil {
 			want = target.ID
 		}

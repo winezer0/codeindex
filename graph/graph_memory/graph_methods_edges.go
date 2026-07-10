@@ -173,7 +173,7 @@ func (g *Graph) evictEdgesLocked(evictedIDs map[string]string) int {
 				sFrom := g.shardFor(e.From)
 				var srcRepo string
 				if src, ok := sFrom.nodes[e.From]; ok && src != nil {
-					srcRepo = src.RepoPrefix
+					srcRepo = src.PkgName
 				}
 				removeEdgeFromBucket(sFrom.outEdges, sFrom.outEdgeKeys, sFrom.outEdgeIdx, e.From, keys[i])
 				sFrom.repoEdgeRemove(srcRepo, e)

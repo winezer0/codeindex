@@ -18,12 +18,12 @@ import (
 func TestAddNode_Idempotent(t *testing.T) {
 	g := New()
 	n := &basetypes.Node{
-		ID:         "repo/a.go::Foo",
-		Name:       "Foo",
-		Kind:       basetypes.KindFunction,
-		FilePath:   "repo/a.go",
-		QualName:   "pkg.Foo",
-		RepoPrefix: "repo",
+		ID:       "repo/a.go::Foo",
+		Name:     "Foo",
+		Kind:     basetypes.KindFunction,
+		FilePath: "repo/a.go",
+		QualName: "pkg.Foo",
+		PkgName:  "repo",
 	}
 
 	g.AddNode(n)
@@ -131,15 +131,15 @@ func TestAddNode_Replace(t *testing.T) {
 }
 
 // TestAddNode_MigrateBuckets verifies that when a replacement changes
-// the node's FilePath / Name / RepoPrefix, the secondary-index entry
+// the node's FilePath / Name / PkgName, the secondary-index entry
 // moves from the old bucket to the new one. Without this, a rename
 // (unusual but legal) would leave ghost entries in both buckets.
 func TestAddNode_MigrateBuckets(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "x::X", Name: "OldName", Kind: basetypes.KindFunction,
-		FilePath: "old.go", RepoPrefix: "oldrepo", QualName: "pkg.Old"})
+		FilePath: "old.go", PkgName: "oldrepo", QualName: "pkg.Old"})
 	g.AddNode(&basetypes.Node{ID: "x::X", Name: "NewName", Kind: basetypes.KindFunction,
-		FilePath: "new.go", RepoPrefix: "newrepo", QualName: "pkg.New"})
+		FilePath: "new.go", PkgName: "newrepo", QualName: "pkg.New"})
 
 	assert.Empty(t, g.GetFileNodes("old.go"), "old bucket must be emptied")
 	assert.Len(t, g.GetFileNodes("new.go"), 1, "new bucket must have the entry")
@@ -151,37 +151,37 @@ func TestAddNode_MigrateBuckets(t *testing.T) {
 	assert.NotNil(t, g.GetNodeByQualName("pkg.New"))
 }
 
-// TestAddNode_PreservesRepoPrefixOnEmptyDowngrade pins the warmup bug
+// TestAddNode_PreservesPkgNameOnEmptyDowngrade pins the warmup bug
 // where some path re-AddNode'd existing repo-stamped nodes with
-// RepoPrefix="" — clearing them out of byRepo[prefix] without touching
+// PkgName="" — clearing them out of byRepo[prefix] without touching
 // the underlying nodes map. The user-visible symptom: per-repo queries
 // (RepoStats / GetRepoNodes / RepoMemoryEstimate) returned empty for
 // repos whose nodes were still present in the graph. Defensive fix:
-// a non-empty prev RepoPrefix is sticky — the empty new value is
+// a non-empty prev PkgName is sticky — the empty new value is
 // promoted to prev's value rather than allowed to silently strip the
 // node from its bucket.
-func TestAddNode_PreservesRepoPrefixOnEmptyDowngrade(t *testing.T) {
+func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 	g := New()
 	original := &basetypes.Node{
 		ID: "myrepo/file.go::Foo", Name: "Foo", Kind: basetypes.KindFunction,
-		FilePath: "myrepo/file.go", RepoPrefix: "myrepo",
+		FilePath: "myrepo/file.go", PkgName: "myrepo",
 	}
 	g.AddNode(original)
 	require.Len(t, g.GetRepoNodes("myrepo"), 1, "node must land in byRepo at first add")
 
-	// Re-add with empty RepoPrefix (the buggy caller).
+	// Re-add with empty PkgName (the buggy caller).
 	g.AddNode(&basetypes.Node{
 		ID: "myrepo/file.go::Foo", Name: "Foo", Kind: basetypes.KindFunction,
 		FilePath: "myrepo/file.go",
-		// RepoPrefix intentionally empty.
+		// PkgName intentionally empty.
 	})
 
 	assert.Len(t, g.GetRepoNodes("myrepo"), 1,
 		"byRepo[myrepo] must still contain the node after empty-prefix re-add")
 	assert.NotNil(t, g.GetNode("myrepo/file.go::Foo"),
 		"node itself must still exist")
-	assert.Equal(t, "myrepo", g.GetNode("myrepo/file.go::Foo").RepoPrefix,
-		"RepoPrefix on the stored node must be preserved")
+	assert.Equal(t, "myrepo", g.GetNode("myrepo/file.go::Foo").PkgName,
+		"PkgName on the stored node must be preserved")
 }
 
 // TestEvictFile_SwapWithLast exercises the sidecar-based swap-with-last
@@ -258,11 +258,11 @@ func buildRepresentativeGraph() *Graph {
 	for _, f := range files {
 		for i := 0; i < 5; i++ {
 			g.AddNode(&basetypes.Node{
-				ID:         fmt.Sprintf("%s::Fn%d", f.path, i),
-				Name:       fmt.Sprintf("Fn%d", i),
-				Kind:       basetypes.KindFunction,
-				FilePath:   f.path,
-				RepoPrefix: f.repo,
+				ID:       fmt.Sprintf("%s::Fn%d", f.path, i),
+				Name:     fmt.Sprintf("Fn%d", i),
+				Kind:     basetypes.KindFunction,
+				FilePath: f.path,
+				PkgName:  f.repo,
 			})
 		}
 	}
@@ -275,19 +275,19 @@ func buildRepresentativeGraph() *Graph {
 
 // TestReindexEdge_UpdatesSidecar verifies ReindexEdge migrates the
 // inEdges bucket + both sidecars when the resolver changes an edge's
-// To field (unresolved::X → real::X). A bug here would show up as
+// To field (UNRS::X → real::X). A bug here would show up as
 // GetInEdges returning zero entries after resolve, or later AddEdge
 // refusing to dedup because the key changed out from under the sidecar.
 func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
 	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
-	g.AddNode(&basetypes.Node{ID: "unresolved::real", Name: "real", Kind: basetypes.KindFunction, FilePath: "u"})
+	g.AddNode(&basetypes.Node{ID: "UNRS::real", Name: "real", Kind: basetypes.KindFunction, FilePath: "u"})
 
-	e := &basetypes.Edge{From: "a::A", To: "unresolved::real", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 3}
+	e := &basetypes.Edge{From: "a::A", To: "UNRS::real", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 3}
 	g.AddEdge(e)
 
-	require.Len(t, g.GetInEdges("unresolved::real"), 1)
+	require.Len(t, g.GetInEdges("UNRS::real"), 1)
 	require.Len(t, g.GetInEdges("b::B"), 0)
 
 	// Resolver-style mutation.
@@ -295,7 +295,7 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	e.To = "b::B"
 	g.ReindexEdge(e, oldTo)
 
-	assert.Len(t, g.GetInEdges("unresolved::real"), 0,
+	assert.Len(t, g.GetInEdges("UNRS::real"), 0,
 		"old target bucket must be emptied")
 	assert.Len(t, g.GetInEdges("b::B"), 1,
 		"new target bucket must hold the edge")
@@ -339,7 +339,7 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	// element. With the bug, the sidecar update used keyOf(eSwapped)
 	// — a different key than the one eSwapped was indexed under —
 	// leaving a stale entry that pointed past the shrunk slice.
-	const target = "unresolved::shared"
+	const target = "UNRS::shared"
 	eHead := &basetypes.Edge{From: "a::A", To: target, Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 1}
 	eSwapped := &basetypes.Edge{From: "b::B", To: target, Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 2}
 	g.AddEdge(eHead)
@@ -572,9 +572,9 @@ func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 func TestSetEdgeProvenance_RederivesTierWhenSet(t *testing.T) {
 	// Tier already set: must be re-derived from the new Origin.
 	g, e := edgeIdentityGraph(t, basetypes.OriginTextMatched)
-	e.Tier = basetypes.ResolvedBy(basetypes.OriginTextMatched)
+	e.Tier = basetypes.OriginToTier(basetypes.OriginTextMatched)
 	g.SetEdgeProvenance(e, basetypes.OriginLSPResolved)
-	assert.Equal(t, basetypes.ResolvedBy(basetypes.OriginLSPResolved), e.Tier, "populated Tier must track the new Origin")
+	assert.Equal(t, basetypes.OriginToTier(basetypes.OriginLSPResolved), e.Tier, "populated Tier must track the new Origin")
 
 	// Tier left empty: must stay empty rather than start being stamped.
 	g2, e2 := edgeIdentityGraph(t, basetypes.OriginTextMatched)

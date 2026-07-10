@@ -10,13 +10,13 @@ import (
 const sqlCallsiteVia = "sql.callsite"
 
 // sqlCallPrefix is the placeholder namespace for an unresolved SQL
-// function call (`unresolved::sqlfn::<name>`).
+// function call (`UNRS::sqlfn::<name>`).
 const sqlCallPrefix = unresolvedPrefix + "sqlfn::"
 
 // ResolveSQLCallsites 是 framework-dispatch 合成器，它把跨语言的 SQL 函数调用点
 // （Supabase/PostgREST `.rpc('fn')`、SQLAlchemy `func.fn()`）链接到其调用的
-// SQL `CREATE FUNCTION` 节点。各语言抽取器向 `unresolved::sqlfn::<name>` 发出
-// 一条占位 EdgeCalls，携带 Meta["via"]="sql.callsite"；本 pass 将其落到该名称唯一
+// SQL `CREATE FUNCTION` 节点。各语言抽取器向 `UNRS::sqlfn::<name>` 发出
+// 一条占位 EdgeCalls，携带 Meta[basetypes.MetaVia]="sql.callsite"；本 pass 将其落到该名称唯一
 // 的 SQL KindFunction 节点上。
 //
 // 全量重算且幂等：目标从边的 sql_function meta 重新计算，故对任一侧重建索引会
@@ -44,7 +44,7 @@ func ResolveSQLCallsites(g graph_store.Store) int {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != sqlCallsiteVia {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != sqlCallsiteVia {
 			continue
 		}
 		fn, _ := e.Meta["sql_function"].(string)

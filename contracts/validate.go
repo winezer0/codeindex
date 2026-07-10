@@ -106,7 +106,7 @@ func Validate(reg *Registry, lookup ShapeLookup) []ContractIssue {
 					ContractID: id,
 					Kind:       IssueOrphanConsumer,
 					Severity:   SeverityWarning,
-					Consumer:   c.RepoPrefix,
+					Consumer:   c.PkgName,
 					Details:    "consumer calls a contract no indexed provider implements",
 				})
 			}
@@ -118,7 +118,7 @@ func Validate(reg *Registry, lookup ShapeLookup) []ContractIssue {
 					ContractID: id,
 					Kind:       IssueOrphanProvider,
 					Severity:   SeverityInfo,
-					Provider:   c.RepoPrefix,
+					Provider:   c.PkgName,
 					Details:    "provider exposes a contract no indexed consumer calls",
 				})
 			}
@@ -167,14 +167,14 @@ func diffPair(id string, p, cons Contract, lookup ShapeLookup) []ContractIssue {
 		if provShape == nil && isSymbolID(provRespID) {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueResponseTypeUnknown, Severity: SeverityWarning,
-				Provider: p.RepoPrefix, ProviderType: provRespID,
+				Provider: p.PkgName, ProviderType: provRespID,
 				Details: "provider response type has no indexed shape — cross-repo diff skipped",
 			})
 		}
 		if consShape == nil && isSymbolID(consRespID) {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueResponseTypeUnknown, Severity: SeverityWarning,
-				Consumer: cons.RepoPrefix, ConsumerType: consRespID,
+				Consumer: cons.PkgName, ConsumerType: consRespID,
 				Details: "consumer response type has no indexed shape — cross-repo diff skipped",
 			})
 		}
@@ -193,14 +193,14 @@ func diffPair(id string, p, cons Contract, lookup ShapeLookup) []ContractIssue {
 		if provShape == nil && isSymbolID(provReqID) {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueRequestTypeUnknown, Severity: SeverityWarning,
-				Provider: p.RepoPrefix, ProviderType: provReqID,
+				Provider: p.PkgName, ProviderType: provReqID,
 				Details: "provider request type has no indexed shape — cross-repo diff skipped",
 			})
 		}
 		if consShape == nil && isSymbolID(consReqID) {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueRequestTypeUnknown, Severity: SeverityWarning,
-				Consumer: cons.RepoPrefix, ConsumerType: consReqID,
+				Consumer: cons.PkgName, ConsumerType: consReqID,
 				Details: "consumer request type has no indexed shape — cross-repo diff skipped",
 			})
 		}
@@ -233,7 +233,7 @@ func diffResponseFields(id string, p, cons Contract, provShape, consShape *Shape
 			}
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueResponseFieldRemoved, Severity: sev,
-				Provider: p.RepoPrefix, Consumer: cons.RepoPrefix,
+				Provider: p.PkgName, Consumer: cons.PkgName,
 				Field: name, ProviderType: provType, ConsumerType: consType,
 				Details: "consumer reads response field not present on provider",
 			})
@@ -245,7 +245,7 @@ func diffResponseFields(id string, p, cons Contract, provShape, consShape *Shape
 		if !canAssign(cf.Type, pf.Type) {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueResponseFieldTypeChanged, Severity: SeverityBreaking,
-				Provider: p.RepoPrefix, Consumer: cons.RepoPrefix,
+				Provider: p.PkgName, Consumer: cons.PkgName,
 				Field: name, ProviderType: provType, ConsumerType: consType,
 				Details: fmt.Sprintf("provider=%q consumer=%q", pf.Type, cf.Type),
 			})
@@ -257,7 +257,7 @@ func diffResponseFields(id string, p, cons Contract, provShape, consShape *Shape
 		if _, ok := consFields[name]; !ok {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueResponseFieldAdded, Severity: SeverityInfo,
-				Provider: p.RepoPrefix, Consumer: cons.RepoPrefix,
+				Provider: p.PkgName, Consumer: cons.PkgName,
 				Field: name, ProviderType: provType, ConsumerType: consType,
 				Details: "provider emits response field no indexed consumer reads",
 			})
@@ -282,7 +282,7 @@ func diffRequestFields(id string, p, cons Contract, provShape, consShape *Shape,
 			if pf.Required {
 				issues = append(issues, ContractIssue{
 					ContractID: id, Kind: IssueRequestFieldRequired, Severity: SeverityBreaking,
-					Provider: p.RepoPrefix, Consumer: cons.RepoPrefix,
+					Provider: p.PkgName, Consumer: cons.PkgName,
 					Field: name, ProviderType: provType, ConsumerType: consType,
 					Details: "provider requires field consumer doesn't send",
 				})
@@ -295,7 +295,7 @@ func diffRequestFields(id string, p, cons Contract, provShape, consShape *Shape,
 		if !canAssign(pf.Type, cf.Type) {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueRequestFieldTypeChanged, Severity: SeverityBreaking,
-				Provider: p.RepoPrefix, Consumer: cons.RepoPrefix,
+				Provider: p.PkgName, Consumer: cons.PkgName,
 				Field: name, ProviderType: provType, ConsumerType: consType,
 				Details: fmt.Sprintf("provider=%q consumer=%q", pf.Type, cf.Type),
 			})
@@ -309,7 +309,7 @@ func diffRequestFields(id string, p, cons Contract, provShape, consShape *Shape,
 		if _, ok := provFields[name]; !ok {
 			issues = append(issues, ContractIssue{
 				ContractID: id, Kind: IssueRequestFieldExtra, Severity: SeverityInfo,
-				Provider: p.RepoPrefix, Consumer: cons.RepoPrefix,
+				Provider: p.PkgName, Consumer: cons.PkgName,
 				Field: name, ProviderType: provType, ConsumerType: consType,
 				Details: "consumer sends request field provider doesn't declare",
 			})

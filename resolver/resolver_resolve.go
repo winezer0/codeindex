@@ -13,9 +13,9 @@ import (
 // r.mu and has built the per-pass indexes. For each distinct
 // referenceable symbol name defined in filePath it looks up the pending
 // edges parked under that name's unresolved-stub id — GetInEdges keyed
-// by the `unresolved::<Name>` target, so no new index is needed: the
+// by the `UNRS::<Name>` target, so no new index is needed: the
 // stub id IS the in-edge bucket key — and runs the normal per-edge
-// resolution against them. Both the bare and the `<repoPrefix>::`
+// resolution against them. Both the bare and the `<pkgName>::`
 // multi-repo stub forms are probed.
 func (r *Resolver) resolveIncomingLocked(filePath string, stats *ResolveStats) {
 	defNodes := r.graph.GetFileNodes(filePath)
@@ -32,9 +32,9 @@ func (r *Resolver) resolveIncomingLocked(filePath string, stats *ResolveStats) {
 			continue
 		}
 		seen[n.Name] = struct{}{}
-		stubKeys = append(stubKeys, basetypes.UnifiedUnresolvedMarker+n.Name)
-		if n.RepoPrefix != "" {
-			stubKeys = append(stubKeys, n.RepoPrefix+"::"+basetypes.UnifiedUnresolvedMarker+n.Name)
+		stubKeys = append(stubKeys, basetypes.UnresolvedNodePrefix+n.Name)
+		if n.PkgName != "" {
+			stubKeys = append(stubKeys, n.PkgName+"::"+basetypes.UnresolvedNodePrefix+n.Name)
 		}
 	}
 	if len(stubKeys) == 0 {
@@ -90,8 +90,8 @@ func (r *Resolver) resolveIncomingLocked(filePath string, stats *ResolveStats) {
 // ResolveAll). When nothing changed the returned bool is false.
 func (r *Resolver) resolveEdge(e *basetypes.Edge, stats *ResolveStats) (oldTo string, changed bool) {
 	oldTo = e.To
-	// basetypes.UnresolvedName handles both `unresolved::Name` (legacy)
-	// and `<repoPrefix>::unresolved::Name` (multi-repo COPY rewrite).
+	// basetypes.UnresolvedName handles both `UNRS::Name` (legacy)
+	// and `<pkgName>::UNRS::Name` (multi-repo COPY rewrite).
 	// strings.TrimPrefix only stripped the bare form, leaving every
 	// multi-repo edge with target=full-id and no downstream pattern
 	// match — that was the root cause of find_usages returning zero
@@ -137,14 +137,14 @@ func (r *Resolver) resolveEdge(e *basetypes.Edge, stats *ResolveStats) (oldTo st
 	switch {
 	case strings.HasPrefix(target, "grpc::"):
 		// gRPC client-stub call placeholder
-		// (`unresolved::grpc::<Service>::<Method>`). Landed on the
+		// (`UNRS::grpc::<Service>::<Method>`). Landed on the
 		// server-side handler by the graph-wide ResolveGRPCStubCalls
 		// pass, which needs the whole graph plus InferImplements — the
 		// per-edge resolver can't see that. Leave the edge untouched.
 		return oldTo, false
 	case strings.HasPrefix(target, "pyrel::"):
 		// Python relative-import placeholder
-		// (`unresolved::pyrel::<projectRootedStem>`). The graph-wide
+		// (`UNRS::pyrel::<projectRootedStem>`). The graph-wide
 		// resolveRelativeImports pass lands these on the matching
 		// KindFile node once the whole index is built; the per-edge
 		// resolver can't see project-layout context. Leave untouched

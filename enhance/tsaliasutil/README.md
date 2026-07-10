@@ -5,7 +5,7 @@
 ## 功能特性
 
 - ✅ **全局缓存**：自动缓存 tsalias.Collection，避免重复解析 tsconfig.json
-- ✅ **多仓库支持**：通过 repoPrefix 实现不同仓库的别名映射隔离
+- ✅ **多仓库支持**：通过 pkgName 实现不同仓库的别名映射隔离
 - ✅ **最长前缀匹配**：`@components/*` 优先于 `@/*`
 - ✅ **相对路径解析**：自动处理 `./` 和 `../` 开头的相对导入
 - ✅ **裸模块解析**：解析 `@components/Button` 等路径别名
@@ -99,15 +99,15 @@ func (idx *Indexer) runPostParsePasses() {
 
 创建新的 tsalias 解析器。
 
-### `(r *Resolver) LoadCollection(repoPrefix, rootPath string) *tsalias.Collection`
+### `(r *Resolver) LoadCollection(pkgName, rootPath string) *tsalias.Collection`
 
 加载并缓存 tsalias.Collection。如果找不到 tsconfig.json/jsconfig.json，返回 nil。
 
-### `(r *Resolver) FindForFile(srcFile, repoPrefix, rootPath string) (*tsalias.Map, string)`
+### `(r *Resolver) FindForFile(srcFile, pkgName, rootPath string) (*tsalias.Map, string)`
 
 查找源文件对应的别名映射。返回映射和仓库前缀。
 
-### `(r *Resolver) ResolveModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoPrefix string) string`
+### `(r *Resolver) ResolveModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, pkgName string) string`
 
 解析模块路径为文件路径。支持相对路径和裸模块。
 

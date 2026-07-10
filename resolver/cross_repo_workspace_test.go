@@ -133,20 +133,20 @@ func TestCrossWorkspaceEligible_WrongTargetWorkspace(t *testing.T) {
 
 // TestCandidateWorkspaceID_PrefersWorkspaceID pins the workspace-id
 // precedence: when a node carries an explicit WorkspaceID it wins over
-// RepoPrefix (mirrors Contract.EffectiveWorkspace's rule).
+// PkgName (mirrors Contract.EffectiveWorkspace's rule).
 func TestCandidateWorkspaceID_PrefersWorkspaceID(t *testing.T) {
-	n := &basetypes.Node{WorkspaceID: "task", RepoPrefix: "oas-orm@task"}
+	n := &basetypes.Node{WorkspaceID: "task", PkgName: "oas-orm@task"}
 	assert.Equal(t, "task", candidateWorkspaceID(n),
-		"WorkspaceID must take precedence over RepoPrefix")
+		"WorkspaceID must take precedence over PkgName")
 }
 
-// TestCandidateWorkspaceID_FallsBackToRepoPrefix pins the fallback:
-// a node without WorkspaceID is attributed to its RepoPrefix, so a
+// TestCandidateWorkspaceID_FallsBackToPkgName pins the fallback:
+// a node without WorkspaceID is attributed to its PkgName, so a
 // legacy graph (no workspace slugs) still gets a stable boundary key.
-func TestCandidateWorkspaceID_FallsBackToRepoPrefix(t *testing.T) {
-	n := &basetypes.Node{RepoPrefix: "oas-orm"}
+func TestCandidateWorkspaceID_FallsBackToPkgName(t *testing.T) {
+	n := &basetypes.Node{PkgName: "oas-orm"}
 	assert.Equal(t, "oas-orm", candidateWorkspaceID(n),
-		"empty WorkspaceID must fall back to RepoPrefix")
+		"empty WorkspaceID must fall back to PkgName")
 }
 
 // TestCandidateWorkspaceID_EmptyNode pins the degenerate case: a node

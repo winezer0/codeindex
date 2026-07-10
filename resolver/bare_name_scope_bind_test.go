@@ -10,7 +10,7 @@ import (
 
 // TestBindBareNameScopeRefs_LocalWins covers the headline case: a
 // function declares a KindLocal `key1`; an EdgeReads to
-// `unresolved::key1` originating from that function's body should be
+// `UNRS::key1` originating from that function's body should be
 // rewritten to point at the KindLocal node.
 func TestBindBareNameScopeRefs_LocalWins(t *testing.T) {
 	g := graph_memory.New()
@@ -25,7 +25,7 @@ func TestBindBareNameScopeRefs_LocalWins(t *testing.T) {
 	g.AddEdge(&basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/foo.go", Line: 3})
 
 	edge := &basetypes.Edge{
-		From: owner, To: "unresolved::key1",
+		From: owner, To: "UNRS::key1",
 		Kind: basetypes.EdgeReads, SourceFile: "pkg/foo.go", Line: 5,
 	}
 	g.AddEdge(edge)
@@ -53,7 +53,7 @@ func TestBindBareNameScopeRefs_FromBindingResolvesToOwner(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: from, Kind: basetypes.KindLocal, Name: "out", FilePath: "pkg/foo.go", StartLine: 5, Language: "go"})
 	g.AddEdge(&basetypes.Edge{From: from, To: owner, Kind: basetypes.EdgeMemberOf})
 
-	edge := &basetypes.Edge{From: from, To: "unresolved::key", Kind: basetypes.EdgeValueFlow, Line: 5}
+	edge := &basetypes.Edge{From: from, To: "UNRS::key", Kind: basetypes.EdgeValueFlow, Line: 5}
 	g.AddEdge(edge)
 
 	New(g).bindBareNameScopeRefs()
@@ -72,7 +72,7 @@ func TestBindBareNameScopeRefs_ParamFallback(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "req", FilePath: "pkg/foo.go", Language: "go"})
 	g.AddEdge(&basetypes.Edge{From: paramID, To: owner, Kind: basetypes.EdgeParamOf})
 
-	edge := &basetypes.Edge{From: owner, To: "unresolved::req", Kind: basetypes.EdgeReads, Line: 3}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::req", Kind: basetypes.EdgeReads, Line: 3}
 	g.AddEdge(edge)
 
 	New(g).bindBareNameScopeRefs()
@@ -94,7 +94,7 @@ func TestBindBareNameScopeRefs_LocalShadowsParam(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: localID, Kind: basetypes.KindLocal, Name: "x", FilePath: "pkg/foo.go", StartLine: 4, Language: "go"})
 	g.AddEdge(&basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf})
 
-	edge := &basetypes.Edge{From: owner, To: "unresolved::x", Kind: basetypes.EdgeReads, Line: 6}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::x", Kind: basetypes.EdgeReads, Line: 6}
 	g.AddEdge(edge)
 
 	New(g).bindBareNameScopeRefs()
@@ -114,11 +114,11 @@ func TestBindBareNameScopeRefs_RefBeforeDeclLeftAlone(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: localID, Kind: basetypes.KindLocal, Name: "tmp", FilePath: "pkg/foo.go", StartLine: 10, Language: "go"})
 	g.AddEdge(&basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf})
 
-	edge := &basetypes.Edge{From: owner, To: "unresolved::tmp", Kind: basetypes.EdgeReads, Line: 3}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::tmp", Kind: basetypes.EdgeReads, Line: 3}
 	g.AddEdge(edge)
 
 	New(g).bindBareNameScopeRefs()
-	assert.Equal(t, "unresolved::tmp", edge.To, "reference before declaration must not bind")
+	assert.Equal(t, "UNRS::tmp", edge.To, "reference before declaration must not bind")
 }
 
 // TestBindBareNameScopeRefs_LatestShadowWins covers the standard "last
@@ -138,7 +138,7 @@ func TestBindBareNameScopeRefs_LatestShadowWins(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: later, Kind: basetypes.KindLocal, Name: "err", FilePath: "pkg/foo.go", StartLine: 8, Language: "go"})
 	g.AddEdge(&basetypes.Edge{From: later, To: owner, Kind: basetypes.EdgeMemberOf})
 
-	edge := &basetypes.Edge{From: owner, To: "unresolved::err", Kind: basetypes.EdgeReads, Line: 12}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::err", Kind: basetypes.EdgeReads, Line: 12}
 	g.AddEdge(edge)
 
 	New(g).bindBareNameScopeRefs()
@@ -161,16 +161,16 @@ func TestBindBareNameScopeRefs_AmbiguousLeftAlone(t *testing.T) {
 	g.AddEdge(&basetypes.Edge{From: a, To: owner, Kind: basetypes.EdgeMemberOf})
 	g.AddEdge(&basetypes.Edge{From: b, To: owner, Kind: basetypes.EdgeMemberOf})
 
-	edge := &basetypes.Edge{From: owner, To: "unresolved::err", Kind: basetypes.EdgeReads, Line: 7}
+	edge := &basetypes.Edge{From: owner, To: "UNRS::err", Kind: basetypes.EdgeReads, Line: 7}
 	g.AddEdge(edge)
 
 	New(g).bindBareNameScopeRefs()
-	assert.Equal(t, "unresolved::err", edge.To, "ambiguous candidates on same line must leave the edge unresolved")
+	assert.Equal(t, "UNRS::err", edge.To, "ambiguous candidates on same line must leave the edge unresolved")
 }
 
 // TestBindBareNameScopeRefs_QualifiedNotTouched ensures the pass only
 // fires on bare names — qualified shapes (`*.Method`, `pkg.Name`,
-// `unresolved::pyrel::...`) are left to other passes.
+// `UNRS::pyrel::...`) are left to other passes.
 func TestBindBareNameScopeRefs_QualifiedNotTouched(t *testing.T) {
 	g := graph_memory.New()
 	owner := "pkg/foo.go::Handler"
@@ -182,9 +182,9 @@ func TestBindBareNameScopeRefs_QualifiedNotTouched(t *testing.T) {
 	g.AddEdge(&basetypes.Edge{From: owner + "#local:Foo@+2", To: owner, Kind: basetypes.EdgeMemberOf})
 
 	keep := []*basetypes.Edge{
-		{From: owner, To: "unresolved::*.Foo", Kind: basetypes.EdgeReads, Line: 5},
-		{From: owner, To: "unresolved::pkg.Foo", Kind: basetypes.EdgeReads, Line: 6},
-		{From: owner, To: "unresolved::pyrel::./foo", Kind: basetypes.EdgeReads, Line: 7},
+		{From: owner, To: "UNRS::*.Foo", Kind: basetypes.EdgeReads, Line: 5},
+		{From: owner, To: "UNRS::pkg.Foo", Kind: basetypes.EdgeReads, Line: 6},
+		{From: owner, To: "UNRS::pyrel::./foo", Kind: basetypes.EdgeReads, Line: 7},
 	}
 	for _, e := range keep {
 		g.AddEdge(e)
@@ -193,7 +193,7 @@ func TestBindBareNameScopeRefs_QualifiedNotTouched(t *testing.T) {
 	New(g).bindBareNameScopeRefs()
 	for _, e := range keep {
 		assert.True(t,
-			e.To == "unresolved::*.Foo" || e.To == "unresolved::pkg.Foo" || e.To == "unresolved::pyrel::./foo",
+			e.To == "UNRS::*.Foo" || e.To == "UNRS::pkg.Foo" || e.To == "UNRS::pyrel::./foo",
 			"qualified shape %q must stay untouched", e.To,
 		)
 	}

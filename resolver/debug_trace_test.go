@@ -45,7 +45,7 @@ function caller(): void {
 		}
 	}
 
-	// Test 2: External npm call - should produce dep:: or stdlib:: target
+	// Test 2: External npm call - should produce dep:: or std:: target
 	{
 		files := map[string]string{
 			"web/api.ts": `import axios from "axios";
@@ -74,7 +74,7 @@ export function fetchUser(): void {
 				}
 			}
 			if !hasDep {
-				t.Error("FAIL: no dep:: or stdlib:: targets found at all")
+				t.Error("FAIL: no dep:: or std:: targets found at all")
 			}
 		}
 	}

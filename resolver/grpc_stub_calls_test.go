@@ -22,7 +22,7 @@ func newGRPCTestGraph() *grpcTestGraph { return &grpcTestGraph{g: graph_memory.N
 
 // addCaller adds a client-side function node.
 func (b *grpcTestGraph) addCaller(id, filePath, repo string) {
-	b.g.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: lastSeg(id), FilePath: filePath, RepoPrefix: repo})
+	b.g.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: lastSeg(id), FilePath: filePath, PkgName: repo})
 }
 
 // addStubCall adds the grpc.stub EdgeCalls placeholder edge from caller.
@@ -30,7 +30,7 @@ func (b *grpcTestGraph) addStubCall(callerID, service, method, filePath string) 
 	e := &basetypes.Edge{
 		From: callerID, To: grpcStubPlaceholder(service, method),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 10,
-		Meta: map[string]any{"via": "grpc.stub", "grpc_service": service, "grpc_method": method},
+		Meta: map[string]any{basetypes.MetaVia: "grpc.stub", "grpc_service": service, "grpc_method": method},
 	}
 	b.g.AddEdge(e)
 	return e
@@ -40,12 +40,12 @@ func (b *grpcTestGraph) addStubCall(callerID, service, method, filePath string) 
 // with EdgeMemberOf. Returns the method node IDs keyed by name.
 func (b *grpcTestGraph) addServerImpl(typeName, dir, repo string, methods ...string) map[string]string {
 	typeID := dir + "/impl.go::" + typeName
-	b.g.AddNode(&basetypes.Node{ID: typeID, Kind: basetypes.KindType, Name: typeName, FilePath: dir + "/impl.go", RepoPrefix: repo})
+	b.g.AddNode(&basetypes.Node{ID: typeID, Kind: basetypes.KindType, Name: typeName, FilePath: dir + "/impl.go", PkgName: repo})
 	out := map[string]string{}
 	for _, m := range methods {
 		mid := dir + "/impl.go::" + typeName + "." + m
 		b.g.AddNode(&basetypes.Node{
-			ID: mid, Kind: basetypes.KindMethod, Name: m, FilePath: dir + "/impl.go", RepoPrefix: repo,
+			ID: mid, Kind: basetypes.KindMethod, Name: m, FilePath: dir + "/impl.go", PkgName: repo,
 			Meta: map[string]any{"receiver": typeName},
 		})
 		b.g.AddEdge(&basetypes.Edge{From: mid, To: typeID, Kind: basetypes.EdgeMemberOf, SourceFile: dir + "/impl.go", Line: 1})
@@ -57,9 +57,9 @@ func (b *grpcTestGraph) addServerImpl(typeName, dir, repo string, methods ...str
 // addRegistration adds the server-side registration call edge that
 // names typeName as the impl for service.
 func (b *grpcTestGraph) addRegistration(service, typeName, regFuncID, regFilePath, repo string) {
-	b.g.AddNode(&basetypes.Node{ID: regFuncID, Kind: basetypes.KindFunction, Name: lastSeg(regFuncID), FilePath: regFilePath, RepoPrefix: repo})
+	b.g.AddNode(&basetypes.Node{ID: regFuncID, Kind: basetypes.KindFunction, Name: lastSeg(regFuncID), FilePath: regFilePath, PkgName: repo})
 	b.g.AddEdge(&basetypes.Edge{
-		From: regFuncID, To: "unresolved::extern::example.com/proto::Register" + service + "Server",
+		From: regFuncID, To: "UNRS::extern::example.com/proto::Register" + service + "Server",
 		Kind: basetypes.EdgeCalls, SourceFile: regFilePath, Line: 5,
 		Meta: map[string]any{"grpc_register_service": service, "grpc_register_impl": typeName},
 	})
@@ -69,7 +69,7 @@ func (b *grpcTestGraph) addRegistration(service, typeName, regFuncID, regFilePat
 // EdgeImplements edge from the impl type to it.
 func (b *grpcTestGraph) addServerInterface(service, implTypeID, ifaceDir, repo string) {
 	ifaceID := ifaceDir + "/grpc.pb.go::" + service + "Server"
-	b.g.AddNode(&basetypes.Node{ID: ifaceID, Kind: basetypes.KindInterface, Name: service + "Server", FilePath: ifaceDir + "/grpc.pb.go", RepoPrefix: repo})
+	b.g.AddNode(&basetypes.Node{ID: ifaceID, Kind: basetypes.KindInterface, Name: service + "Server", FilePath: ifaceDir + "/grpc.pb.go", PkgName: repo})
 	b.g.AddEdge(&basetypes.Edge{From: implTypeID, To: ifaceID, Kind: basetypes.EdgeImplements, SourceFile: ifaceDir + "/grpc.pb.go", Line: 1})
 }
 

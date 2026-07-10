@@ -7,7 +7,7 @@ import (
 // BulkSetConstantValues 内存版实现常量数据批量写入接口
 // 批量存入指定仓库的常量数据（节点ID对应字面值），重复节点会直接覆盖原有数据
 // 传入空数据则不执行任何操作
-func (g *Graph) BulkSetConstantValues(repoPrefix string, rows []graph_store.ConstantValueRow) error {
+func (g *Graph) BulkSetConstantValues(pkgName string, rows []graph_store.ConstantValueRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -20,7 +20,7 @@ func (g *Graph) BulkSetConstantValues(repoPrefix string, rows []graph_store.Cons
 		if r.NodeID == "" {
 			continue
 		}
-		g.constValues[r.NodeID] = constValueEntry{repoPrefix: repoPrefix, filePath: r.FilePath, value: r.Value}
+		g.constValues[r.NodeID] = constValueEntry{pkgName: pkgName, filePath: r.FilePath, value: r.Value}
 	}
 	return nil
 }
@@ -28,7 +28,7 @@ func (g *Graph) BulkSetConstantValues(repoPrefix string, rows []graph_store.Cons
 // DeleteConstantValuesByFiles 内存版实现常量数据按文件删除接口
 // 根据指定仓库前缀与文件路径列表，批量删除对应文件下所有常量数据
 // 用于文件重新索引场景，确保旧常量数据被完整清理
-func (g *Graph) DeleteConstantValuesByFiles(repoPrefix string, files []string) error {
+func (g *Graph) DeleteConstantValuesByFiles(pkgName string, files []string) error {
 	// 文件列表为空，直接返回，不执行操作
 	if len(files) == 0 {
 		return nil
@@ -47,7 +47,7 @@ func (g *Graph) DeleteConstantValuesByFiles(repoPrefix string, files []string) e
 	// 遍历所有常量数据，匹配仓库与文件后执行删除
 	for id, entry := range g.constValues {
 		// 跳过非目标仓库的数据
-		if entry.repoPrefix != repoPrefix {
+		if entry.pkgName != pkgName {
 			continue
 		}
 		// 文件命中则删除该条常量记录

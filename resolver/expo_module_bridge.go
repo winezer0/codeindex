@@ -12,7 +12,7 @@ const expoBridgeVia = "expo.bridge"
 // Swift/Kotlin 抽取器在从 Expo DSL（Name / Function / AsyncFunction）解析出
 // 的合成方法节点上打上 expo_module + expo_method 标记。JS/TS 抽取器已为
 // `requireNativeModule('Foo').bar()` —— 规范的 Expo JS 消费形式 —— 发出了一条
-// rn-native 占位调用边（Meta["via"]="rn.native"，rn_module + rn_method）。
+// rn-native 占位调用边（Meta[basetypes.MetaVia]="rn.native"，rn_module + rn_method）。
 // 本 pass 将二者连接：对每条这样的 JS 调用，它为该 (module, method) 的每个
 // Expo 原生实现合成一条 calls 边。
 //
@@ -50,7 +50,7 @@ func ResolveExpoModuleBridge(g graph_store.Store) int {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta["via"].(string); v != rnNativeVia {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != rnNativeVia {
 			continue
 		}
 		mod, _ := e.Meta["rn_module"].(string)
@@ -77,7 +77,7 @@ func ResolveExpoModuleBridge(g graph_store.Store) int {
 				ConfidenceLabel: "",
 				Origin:          basetypes.OriginASTInferred,
 				Meta: map[string]any{
-					"via":             expoBridgeVia,
+					basetypes.MetaVia: expoBridgeVia,
 					"expo_module":     mod,
 					"expo_method":     meth,
 					"native_language": native.Language,

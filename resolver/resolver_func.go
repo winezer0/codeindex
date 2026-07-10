@@ -28,12 +28,12 @@ func memberMethodNodesByType(g graph_store.Store) map[string]map[string]*basetyp
 			set := make(map[string]*basetypes.Node, len(methods))
 			for _, m := range methods {
 				set[m.Name] = &basetypes.Node{
-					ID:         m.MethodID,
-					Kind:       basetypes.KindMethod,
-					Name:       m.Name,
-					FilePath:   m.FilePath,
-					StartLine:  m.StartLine,
-					RepoPrefix: m.RepoPrefix,
+					ID:        m.MethodID,
+					Kind:      basetypes.KindMethod,
+					Name:      m.Name,
+					FilePath:  m.FilePath,
+					StartLine: m.StartLine,
+					PkgName:   m.PkgName,
 				}
 			}
 			out[typeID] = set
@@ -136,11 +136,11 @@ func memberMethodInfosByType(g graph_store.Store) map[string][]graph_store.Membe
 			continue
 		}
 		out[e.To] = append(out[e.To], graph_store.MemberMethodInfo{
-			MethodID:   method.ID,
-			Name:       method.Name,
-			FilePath:   method.FilePath,
-			StartLine:  method.StartLine,
-			RepoPrefix: method.RepoPrefix,
+			MethodID:  method.ID,
+			Name:      method.Name,
+			FilePath:  method.FilePath,
+			StartLine: method.StartLine,
+			PkgName:   method.PkgName,
 		})
 	}
 	return out

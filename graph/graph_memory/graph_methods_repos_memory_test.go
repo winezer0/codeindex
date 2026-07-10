@@ -19,10 +19,10 @@ func TestRepoMemoryEstimate_NodesAndEdges(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "r/pkg/a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo",
 		QualName: "pkg.Foo", FilePath: "pkg/a.go", Language: "go",
-		RepoPrefix: "r"}
+		PkgName: "r"}
 	n2 := &basetypes.Node{ID: "r/pkg/a.go::Bar", Kind: basetypes.KindFunction, Name: "Bar",
 		QualName: "pkg.Bar", FilePath: "pkg/a.go", Language: "go",
-		RepoPrefix: "r"}
+		PkgName: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
 	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "pkg/a.go"})
@@ -42,9 +42,9 @@ func TestRepoMemoryEstimate_NodesAndEdges(t *testing.T) {
 func TestRepoMemoryEstimate_MetaContributes(t *testing.T) {
 	g := New()
 	short := &basetypes.Node{ID: "r/a::s", Kind: basetypes.KindVariable, Name: "s",
-		FilePath: "a", RepoPrefix: "r"}
+		FilePath: "a", PkgName: "r"}
 	long := &basetypes.Node{ID: "r/a::l", Kind: basetypes.KindVariable, Name: "l",
-		FilePath: "a", RepoPrefix: "r",
+		FilePath: "a", PkgName: "r",
 		Meta: map[string]any{
 			"signature": "func Foo(ctx context.Context, x, y int) (string, error)",
 			"docstring": "A long docstring that takes many bytes to store in memory",
@@ -66,8 +66,8 @@ func TestRepoMemoryEstimate_MetaContributes(t *testing.T) {
 
 func TestRepoMemoryEstimate_RemoveEdgeDecrements(t *testing.T) {
 	g := New()
-	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}
-	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", RepoPrefix: "r"}
+	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", PkgName: "r"}
+	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", PkgName: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
 	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a"}
@@ -88,8 +88,8 @@ func TestRepoMemoryEstimate_RemoveEdgeDecrements(t *testing.T) {
 
 func TestRepoMemoryEstimate_IdempotentAddDoesNotDoubleCount(t *testing.T) {
 	g := New()
-	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}
-	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", RepoPrefix: "r"}
+	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", PkgName: "r"}
+	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", PkgName: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
 	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a", Line: 10}
@@ -108,8 +108,8 @@ func TestRepoMemoryEstimate_IdempotentAddDoesNotDoubleCount(t *testing.T) {
 
 func TestRepoMemoryEstimate_EvictFileDecrements(t *testing.T) {
 	g := New()
-	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}
-	n2 := &basetypes.Node{ID: "r/b::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b", RepoPrefix: "r"}
+	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", PkgName: "r"}
+	n2 := &basetypes.Node{ID: "r/b::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b", PkgName: "r"}
 	g.AddNode(n1)
 	g.AddNode(n2)
 	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a"})
@@ -127,9 +127,9 @@ func TestRepoMemoryEstimate_EvictFileDecrements(t *testing.T) {
 
 func TestRepoMemoryEstimate_EvictRepoZeroesCounter(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNode(&basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNode(&basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", RepoPrefix: "r2"})
+	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", PkgName: "r1"})
+	g.AddNode(&basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", PkgName: "r1"})
+	g.AddNode(&basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", PkgName: "r2"})
 	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", SourceFile: "a"})
 	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r2/x::X", Kind: "CALLS", SourceFile: "a"})
 
@@ -152,9 +152,9 @@ func TestRepoMemoryEstimate_EvictRepoZeroesCounter(t *testing.T) {
 
 func TestAllRepoMemoryEstimates_AggregatesAcrossRepos(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNode(&basetypes.Node{ID: "r2/b::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "b", RepoPrefix: "r2"})
-	g.AddNode(&basetypes.Node{ID: "r2/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r2"})
+	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", PkgName: "r1"})
+	g.AddNode(&basetypes.Node{ID: "r2/b::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "b", PkgName: "r2"})
+	g.AddNode(&basetypes.Node{ID: "r2/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", PkgName: "r2"})
 	g.AddEdge(&basetypes.Edge{From: "r2/b::B", To: "r2/b::C", Kind: "CALLS", SourceFile: "b"})
 
 	all := g.AllRepoMemoryEstimates()
@@ -183,14 +183,14 @@ func walkRepoCounts(g *Graph) (nodes, edges map[string]int) {
 	nodes = make(map[string]int)
 	edges = make(map[string]int)
 	for _, n := range g.AllNodes() {
-		if n.RepoPrefix != "" {
-			nodes[n.RepoPrefix]++
+		if n.PkgName != "" {
+			nodes[n.PkgName]++
 		}
 	}
 	for _, e := range g.AllEdges() {
 		src := g.GetNode(e.From)
-		if src != nil && src.RepoPrefix != "" {
-			edges[src.RepoPrefix]++
+		if src != nil && src.PkgName != "" {
+			edges[src.PkgName]++
 		}
 	}
 	return
@@ -231,13 +231,13 @@ func TestRepoMemoryCounters_StayInSyncUnderMixedMutations(t *testing.T) {
 
 	// Two repos, several nodes each, a mix of intra- and cross-repo edges.
 	r1Nodes := []*basetypes.Node{
-		{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"},
-		{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", RepoPrefix: "r1"},
-		{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r1"},
+		{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", PkgName: "r1"},
+		{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", PkgName: "r1"},
+		{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", PkgName: "r1"},
 	}
 	r2Nodes := []*basetypes.Node{
-		{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", RepoPrefix: "r2"},
-		{ID: "r2/x::Y", Kind: basetypes.KindFunction, Name: "Y", FilePath: "x", RepoPrefix: "r2"},
+		{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", PkgName: "r2"},
+		{ID: "r2/x::Y", Kind: basetypes.KindFunction, Name: "Y", FilePath: "x", PkgName: "r2"},
 	}
 	for _, n := range append(append([]*basetypes.Node{}, r1Nodes...), r2Nodes...) {
 		g.AddNode(n)
@@ -270,8 +270,8 @@ func TestRepoMemoryCounters_StayInSyncUnderMixedMutations(t *testing.T) {
 	g.EvictFile("a")
 	assertCountersMatchWalk(t, g, "after EvictFile(a)")
 
-	// AddNode an updated version of an existing node (RepoPrefix change).
-	g.AddNode(&basetypes.Node{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r1"})
+	// AddNode an updated version of an existing node (PkgName change).
+	g.AddNode(&basetypes.Node{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", PkgName: "r1"})
 	assertCountersMatchWalk(t, g, "after node update (same prefix)")
 
 	// EvictRepo r2 — must zero its counters and decrement r1's edge

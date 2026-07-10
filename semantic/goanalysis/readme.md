@@ -22,7 +22,7 @@
 区分**本地源码符号**与**外部依赖符号（标准库/第三方module）** 两套逻辑：
 1. 本地符号：直接复用已绑定节点，新增引用/调用边或提升已有边可信度；
 2. 外部符号专属处理（externalsAttribution）：
-    - 自动创建 `ext::go:<importPath>::<name>` 虚拟一等公民节点，不再使用无实体的 `stdlib::`/`dep::` 占位字符串；
+    - 自动创建 `ext::go:<importPath>::<name>` 虚拟一等公民节点，不再使用无实体的 `std::`/`dep::` 占位字符串；
     - 自动生成 `EdgeDependsOnModule` 依赖边，绑定符号归属模块（统一虚拟stdlib模块、第三方module节点）；
     - 扫描并升级旧解析器遗留的占位Stub边，重定向到真实外部节点，消除重复引用统计；
 3. 根据符号类型自动区分边种类：函数调用 `EdgeCalls`、类型/变量/常量引用 `EdgeReferences`；

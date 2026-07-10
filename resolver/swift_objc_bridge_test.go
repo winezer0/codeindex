@@ -27,7 +27,7 @@ func objcMethodNode(g graph_store.Store, id, selector string) {
 func bridgeEdgeBetween(g graph_store.Store, from, to string) *basetypes.Edge {
 	for _, e := range g.GetOutEdges(from) {
 		if e.To == to && e.Kind == basetypes.EdgeReferences && e.Meta != nil {
-			if v, _ := e.Meta["via"].(string); v == swiftObjCBridgeVia {
+			if v, _ := e.Meta[basetypes.MetaVia].(string); v == swiftObjCBridgeVia {
 				return e
 			}
 		}
@@ -82,7 +82,7 @@ func TestResolveSwiftObjCBridge_Idempotent(t *testing.T) {
 	count := 0
 	for e := range g.EdgesByKind(basetypes.EdgeReferences) {
 		if e != nil && e.Meta != nil {
-			if v, _ := e.Meta["via"].(string); v == swiftObjCBridgeVia {
+			if v, _ := e.Meta[basetypes.MetaVia].(string); v == swiftObjCBridgeVia {
 				count++
 			}
 		}
