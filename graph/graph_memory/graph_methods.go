@@ -295,12 +295,6 @@ func (g *Graph) Stats() graph_store.GraphStats {
 	totalNodes := 0
 	for _, s := range g.shards {
 		for _, n := range s.nodes {
-			// Cross-daemon proxy-edge nodes stand in for symbols a
-			// remote daemon owns; they are never counted in local
-			// stats. Inert until edge-minting is enabled.
-			if basetypes.IsProxyNode(n) {
-				continue
-			}
 			totalNodes++
 			byKind[string(n.Kind)]++
 			if n.Language != "" {

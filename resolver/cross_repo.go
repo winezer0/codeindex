@@ -101,15 +101,6 @@ type CrossRepoResolver struct {
 	// the field of the same name on Resolver — see
 	// workspace_membership.go.
 	workspaceMembers WorkspaceMembership
-
-	// Cross-daemon proxy-edge minting (off by default). When edgesEnabled
-	// and prober != nil, a function call that local resolution leaves
-	// unresolved is, as a last resort, stitched to a proxy node standing
-	// in for a symbol a remote daemon owns — but only on positive remote
-	// evidence (a find_declaration hit AND a non-empty import hint).
-	edgesEnabled bool
-	prober       RemoteDeclarationProber
-	proxyBudget  int
 }
 
 // NewCrossRepo 为给定的图创建 CrossRepoResolver。

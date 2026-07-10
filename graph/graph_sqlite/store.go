@@ -445,14 +445,6 @@ func (s *Store) AddNode(n *basetypes.Node) {
 	if n == nil || n.ID == "" {
 		return
 	}
-	// Cross-daemon proxy nodes are volatile remote-derived state and
-	// must never reach disk. The durable writer is the single gate —
-	// neither the resolver mint path nor the hydrator carries its own
-	// "don't persist" branch. A dropped proxy node is re-minted on
-	// demand after a restart.
-	if basetypes.IsProxyNode(n) {
-		return
-	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if err := s.insertNodeLocked(s.stmtInsertNode, n); err != nil {
@@ -484,11 +476,6 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 // 关联代理节点的临时边跳过持久化；加写入锁执行INSERT OR IGNORE
 func (s *Store) AddEdge(e *basetypes.Edge) {
 	if e == nil {
-		return
-	}
-	// An edge to/from a cross-daemon proxy node is volatile and never
-	// persisted (the proxy node itself is dropped at AddNode).
-	if basetypes.IsProxyID(e.From) || basetypes.IsProxyID(e.To) {
 		return
 	}
 	s.writeMu.Lock()
@@ -546,10 +533,6 @@ func (s *Store) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		if n == nil || n.ID == "" {
 			continue
 		}
-		// Cross-daemon proxy nodes never reach disk.
-		if basetypes.IsProxyNode(n) {
-			continue
-		}
 		if err := s.insertNodeLocked(insertNode, n); err != nil {
 			panicOnFatal(err)
 			return
@@ -557,12 +540,6 @@ func (s *Store) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	}
 	for _, e := range edges {
 		if e == nil {
-			continue
-		}
-		// An edge to or from a proxy node is volatile remote-derived
-		// state too; never persist it (it would dangle on reload since
-		// the proxy node itself is dropped).
-		if basetypes.IsProxyID(e.From) || basetypes.IsProxyID(e.To) {
 			continue
 		}
 		if err := s.insertEdgeLocked(insertEdge, e); err != nil {

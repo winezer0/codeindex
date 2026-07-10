@@ -45,13 +45,6 @@ func (cr *CrossRepoResolver) resolveEdge(e *basetypes.Edge, stats *CrossRepoStat
 		stats.Unresolved++
 	default:
 		cr.resolveFunctionCall(e, target, stats)
-		// Last-resort cross-daemon proxy-edge stitch: only when local
-		// resolution left the edge unresolved, proxy-edge minting is on,
-		// and a prober is wired. The evidence gate inside tryRemoteStitch
-		// refuses to probe on a bare name.
-		if e.To == oldTo && cr.edgesEnabled && cr.prober != nil {
-			cr.tryRemoteStitch(e, target, stats)
-		}
 	}
 
 	if e.To != oldTo {
