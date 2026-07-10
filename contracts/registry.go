@@ -40,7 +40,7 @@ func (r *Registry) Add(c Contract) {
 }
 
 // AddAll 批量新增一批契约，统一设置这批契约的仓库前缀；
-// 契约自身已有的 WorkspaceID / ProjectID 会保留不覆盖，如需批量填充空间标识使用 AddAllScoped
+// 契约自身已有的 WorkspaceID 会保留不覆盖，如需批量填充空间标识使用 AddAllScoped
 func (r *Registry) AddAll(contracts []Contract, repoPrefix string) {
 	for i := range contracts {
 		contracts[i].RepoPrefix = repoPrefix
@@ -48,18 +48,13 @@ func (r *Registry) AddAll(contracts []Contract, repoPrefix string) {
 	}
 }
 
-// AddAllScoped 批量插入多条契约，赋值仓库前缀；传入非空值时，同步赋值 WorkspaceID / ProjectID 标识。
+// AddAllScoped 批量插入多条契约，赋值仓库前缀；传入非空 workspaceID 时同步赋值。
 // 逻辑与索引器通过 Indexer.applyRepoPrefix 给图节点赋值的逻辑保持一致。
-// 若传入空的 workspaceID / projectID 参数，不会修改契约已有的对应值
-// （单文件解析器可预先为多仓库路径匹配赋值更精细的 projectID，本方法不会将其覆盖回仓库默认值）。
-func (r *Registry) AddAllScoped(contracts []Contract, repoPrefix, workspaceID, projectID string) {
+func (r *Registry) AddAllScoped(contracts []Contract, repoPrefix, workspaceID string) {
 	for i := range contracts {
 		contracts[i].RepoPrefix = repoPrefix
 		if workspaceID != "" && contracts[i].WorkspaceID == "" {
 			contracts[i].WorkspaceID = workspaceID
-		}
-		if projectID != "" && contracts[i].ProjectID == "" {
-			contracts[i].ProjectID = projectID
 		}
 		r.Add(contracts[i])
 	}

@@ -90,12 +90,13 @@ func (r *Resolver) resolveRelativeImports() {
 			if lang == "python" {
 				resolved = resolvePython(path)
 			}
-		case strings.HasPrefix(e.To, "external::"):
+		case strings.HasPrefix(e.To, "external::") || strings.HasPrefix(e.To, "ext::"):
 			// Fallthrough path for Dart relative URIs the main
 			// resolveImport sweep landed at `external::*`, plus a
 			// safety net for any Python relative stem that arrived
 			// here without the `pyrel::` marker.
 			path = strings.TrimPrefix(e.To, "external::")
+			path = strings.TrimPrefix(path, "ext::")
 			switch lang {
 			case "python":
 				resolved = resolvePython(path)
@@ -107,11 +108,17 @@ func (r *Resolver) resolveRelativeImports() {
 		}
 		if resolved == "" {
 			// pyrel:: edges that don't find an internal target are
-			// downgraded to `external::` so the module-attribution
+			// downgraded to external so the module-attribution
 			// pass + audits don't see the internal marker prefix.
 			if strings.HasPrefix(e.To, "unresolved::pyrel::") {
 				oldTo := e.To
-				e.To = "external::" + path
+				e.To = basetypes.ToNode{
+					NodeKind:   basetypes.KindImport,
+					Name:       path,
+					Package:    path,
+					Origin:     basetypes.OriginExt,
+					IsResolved: true,
+				}.ToString()
 				reindexBatch = append(reindexBatch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 			}
 			continue

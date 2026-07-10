@@ -75,7 +75,6 @@ func contractFromNode(n *basetypes.Node) Contract {
 		c.Confidence = v
 	}
 	c.WorkspaceID = n.WorkspaceID
-	c.ProjectID = n.ProjectID
 	if v, ok := n.Meta["contract_meta"].(map[string]any); ok && len(v) > 0 {
 		c.Meta = v
 	}

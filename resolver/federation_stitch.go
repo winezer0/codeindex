@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
@@ -75,9 +74,6 @@ func (cr *CrossRepoResolver) tryRemoteStitch(e *basetypes.Edge, name string, sta
 			StartLine:   decl.Line,
 			RepoPrefix:  decl.RepoPrefix,
 			WorkspaceID: decl.WorkspaceID,
-			Origin:      "remote:" + decl.Slug,
-			Stub:        true,
-			FetchedAt:   time.Now(),
 		})
 	}
 

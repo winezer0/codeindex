@@ -9,6 +9,14 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// new-format stub node IDs generated via ToNode for stdlib symbols.
+var (
+	stubOSExecCommand   = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", Package: "os/exec", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+	stubNetHTTPGet      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", Package: "net/http", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+	stubFmtPrintln      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", Package: "fmt", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+	stubOtherPkgCommand = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", Package: "other/pkg", Origin: basetypes.OriginStd, Language: "go", IsResolved: true}.ToString()
+)
+
 // newChainGraph 构造 A→B→C→D 线性链。
 func newChainGraph(t *testing.T) *graph_memory.Graph {
 	t.Helper()
@@ -154,19 +162,6 @@ func TestEngine_ResolveNodeID(t *testing.T) {
 	assert.Error(t, err, "空符号应报错")
 }
 
-// TestPathMinTier 验证路径最低准确度计算。
-func TestPathMinTier(t *testing.T) {
-	edges := []*basetypes.Edge{
-		{Tier: "ast"},
-		{Tier: "heuristic"},
-		{Tier: "lsp"},
-	}
-	assert.Equal(t, "heuristic", pathMinTier(edges), "最低应为 heuristic")
-	edges2 := []*basetypes.Edge{{Tier: "lsp"}, {Tier: "ast"}}
-	assert.Equal(t, "ast", pathMinTier(edges2))
-	assert.Equal(t, "", pathMinTier(nil))
-}
-
 // TestResolveNodeID_PackageFuncOnlyMatchesStub 验证 package.Func 形式
 // 只匹配存根节点（外部包），不匹配项目内同名函数——避免误报。
 //
@@ -175,14 +170,14 @@ func TestPathMinTier(t *testing.T) {
 func TestResolveNodeID_PackageFuncOnlyMatchesStub(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: "stdlib::os/exec::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
 	e := New(g)
 
 	// package.Func 形式查询：只应匹配存根节点（外部包），不匹配项目内 Command
 	id, err := e.resolveNodeID("exec.Command")
 	require.NoError(t, err, "exec.Command 应解析到存根节点")
-	assert.True(t, basetypes.IsStub(id), "应匹配 stdlib 存根节点，非项目内 Command")
-	assert.Equal(t, "stdlib::os/exec::Command", id)
+	assert.True(t, basetypes.IsExternalOrigin(id), "应匹配 stdlib 存根节点，非项目内 Command")
+	assert.Equal(t, stubOSExecCommand, id, "应匹配 os/exec::Command 存根")
 
 	// 精确名查询 "Command" 本身多义（两个节点都叫 Command），
 	// 可能返回任一——这是名称关联的固有特性，由调用方按 Tier/MinTier 复核。
@@ -199,17 +194,17 @@ func TestResolveNodeID_PackageFuncOnlyMatchesStub(t *testing.T) {
 func TestEngine_ResolveStub_Exact(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: "stdlib::os/exec::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: "stdlib::net/http::Get", Kind: basetypes.KindFunction, Name: "Get", QualName: "net/http.Get", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubNetHTTPGet, Kind: basetypes.KindFunction, Name: "Get", QualName: "net/http.Get", Language: "go"})
 	e := New(g)
 
 	id, err := e.ResolveStub("os/exec", "Command")
 	require.NoError(t, err)
-	assert.Equal(t, "stdlib::os/exec::Command", id, "全路径精确匹配应定位 os/exec::Command")
+	assert.Equal(t, stubOSExecCommand, id, "全路径精确匹配应定位 os/exec::Command")
 
 	id, err = e.ResolveStub("net/http", "Get")
 	require.NoError(t, err)
-	assert.Equal(t, "stdlib::net/http::Get", id)
+	assert.Equal(t, stubNetHTTPGet, id)
 
 	// 路径与符号交叉错配：os/exec 下无 Get → 找不到
 	_, err = e.ResolveStub("os/exec", "Get")
@@ -232,18 +227,18 @@ func TestEngine_ResolveStub_Exact(t *testing.T) {
 // 无法做 StubRest 精确等值，改用后缀匹配：StubRest 以 "exec::Command" 结尾。
 func TestEngine_ResolveStubByAlias(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "stdlib::os/exec::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: "stdlib::fmt::Println", Kind: basetypes.KindFunction, Name: "Println", QualName: "fmt.Println", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubFmtPrintln, Kind: basetypes.KindFunction, Name: "Println", QualName: "fmt.Println", Language: "go"})
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
 	e := New(g)
 
 	id, err := e.resolveStubByAlias("exec", "Command")
 	require.NoError(t, err)
-	assert.Equal(t, "stdlib::os/exec::Command", id, "别名后缀应命中 os/exec::Command 而非项目内 Command")
+	assert.Equal(t, stubOSExecCommand, id, "别名后缀应命中 os/exec::Command 而非项目内 Command")
 
 	id, err = e.resolveStubByAlias("fmt", "Println")
 	require.NoError(t, err)
-	assert.Equal(t, "stdlib::fmt::Println", id)
+	assert.Equal(t, stubFmtPrintln, id)
 
 	// 别名与符号错配：exec 下无 Println
 	_, err = e.resolveStubByAlias("exec", "Println")
@@ -263,12 +258,12 @@ func TestEngine_ResolveStubByAlias(t *testing.T) {
 func TestResolveNodeID_PackageFuncDisambiguatesStubs(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: "stdlib::os/exec::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: "stdlib::other/pkg::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "other/pkg.Command", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOtherPkgCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "other/pkg.Command", Language: "go"})
 	e := New(g)
 
 	id, err := e.resolveNodeID("exec.Command")
 	require.NoError(t, err)
-	assert.True(t, basetypes.IsStub(id), "package.Func 形式应只匹配存根，不匹配项目内 Command")
-	assert.Equal(t, "stdlib::os/exec::Command", id, "后缀 exec::Command 应命中 os/exec 而非 other/pkg")
+	assert.True(t, basetypes.IsExternalOrigin(id), "package.Func 形式应只匹配存根，不匹配项目内 Command")
+	assert.Equal(t, stubOSExecCommand, id, "后缀 exec::Command 应命中 os/exec 而非 other/pkg")
 }

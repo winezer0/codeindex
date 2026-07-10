@@ -13,9 +13,9 @@ func TestExternals_GoModuleNodeID(t *testing.T) {
 		version string
 		want    string
 	}{
-		{"github.com/foo/bar", "v1.2.3", "module::go:github.com/foo/bar@v1.2.3"},
-		{"github.com/foo/bar", "", "module::go:github.com/foo/bar"},
-		{"stdlib", "", "module::go:stdlib"},
+		{"github.com/foo/bar", "v1.2.3", "NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]::[Version:v1.2.3]"},
+		{"github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]"},
+		{"stdlib", "", "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]"},
 	}
 	for _, tt := range tests {
 		assert.Equal(t, tt.want, goModuleNodeID(tt.path, tt.version))

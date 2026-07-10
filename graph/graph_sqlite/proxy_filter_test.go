@@ -22,7 +22,7 @@ func TestProxyNodes_NeverReachDisk(t *testing.T) {
 	proxy := &basetypes.Node{
 		ID:   basetypes.ProxyNodeID("remoteB", "rb/x.go::Bar"),
 		Kind: basetypes.KindFunction, Name: "Bar",
-		Origin: "remote:remoteB", Stub: true,
+		//Origin: "remote:remoteB", Stub: true,
 	}
 	proxyEdge := &basetypes.Edge{From: real.ID, To: proxy.ID, Kind: basetypes.EdgeCalls}
 
@@ -32,7 +32,7 @@ func TestProxyNodes_NeverReachDisk(t *testing.T) {
 	s.AddNode(&basetypes.Node{
 		ID:   basetypes.ProxyNodeID("remoteC", "rc/y.go::Baz"),
 		Kind: basetypes.KindFunction, Name: "Baz",
-		Origin: "remote:remoteC", Stub: true,
+		//Origin: "remote:remoteC", Stub: true,
 	})
 	_ = s.Close()
 

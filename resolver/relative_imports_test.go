@@ -52,7 +52,7 @@ func TestResolveRelativeImports_PythonStemUnresolvedStaysExternal(t *testing.T) 
 	r.resolveRelativeImports()
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "external::app/missing", e.To, "unresolvable stem must stay external")
+	assert.Equal(t, "ext::app/missing", e.To, "unresolvable stem must stay external")
 	assert.Nil(t, g.GetNode("module::pypi:app"), "must not invent a pypi package named after the dir")
 }
 
@@ -88,7 +88,7 @@ func TestResolveRelativeImports_DartLeavesPackageURIsAlone(t *testing.T) {
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "external::package:flutter/material.dart", e.To,
+	assert.Equal(t, "ext::package:flutter/material.dart", e.To,
 		"package: URIs are owned by the module-attribution pass, not this one")
 }
 
@@ -100,7 +100,7 @@ func TestResolveRelativeImports_DartLeavesCoreLibraryAlone(t *testing.T) {
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "external::dart:async", e.To,
+	assert.Equal(t, "ext::dart:async", e.To,
 		"dart: URIs are owned by the module-attribution pass, not this one")
 }
 
@@ -116,7 +116,7 @@ func TestResolveRelativeImports_PythonAbsolutePathUnchanged(t *testing.T) {
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "external::numpy.array", e.To)
+	assert.Equal(t, "ext::numpy.array", e.To)
 }
 
 func TestResolveRelativeImports_DartRelativeUnresolvedStaysExternal(t *testing.T) {
@@ -127,7 +127,7 @@ func TestResolveRelativeImports_DartRelativeUnresolvedStaysExternal(t *testing.T
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "external::models/user.dart", e.To,
+	assert.Equal(t, "ext::models/user.dart", e.To,
 		"with no target file in the graph, the edge stays external")
 }
 
@@ -139,7 +139,7 @@ func TestResolveRelativeImports_DartEscapesRepoRoot(t *testing.T) {
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "external::../escape.dart", e.To,
+	assert.Equal(t, "ext::../escape.dart", e.To,
 		"path walks above the repo root must not silently resolve")
 }
 

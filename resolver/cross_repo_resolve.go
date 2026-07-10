@@ -280,7 +280,13 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 	}
 
 	// External/unresolvable import.
-	e.To = "external::" + importPath
+	e.To = basetypes.ToNode{
+		NodeKind:   basetypes.KindImport,
+		Name:       importPath,
+		Package:    importPath,
+		Origin:     basetypes.OriginExt,
+		IsResolved: true,
+	}.ToString()
 	stats.Unresolved++
 }
 

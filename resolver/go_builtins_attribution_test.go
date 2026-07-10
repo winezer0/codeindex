@@ -18,9 +18,9 @@ func TestAttributeGoBuiltins_FunctionCall(t *testing.T) {
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "builtin::go::append", edge.To,
-		"call to `append` must retarget onto builtin::go::append")
-	n := g.GetNode("builtin::go::append")
+	assert.Equal(t, "NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Origin:std]", edge.To,
+		"call to `append` must retarget onto NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Origin:std]")
+	n := g.GetNode("NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Origin:std]")
 	require.NotNil(t, n, "KindBuiltin node must be materialised")
 	assert.Equal(t, basetypes.KindBuiltin, n.Kind)
 	assert.Equal(t, "append", n.Name)
@@ -41,9 +41,9 @@ func TestAttributeGoBuiltins_Type(t *testing.T) {
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "builtin::go::type::string", edge.To,
-		"typed_as `string` must retarget onto builtin::go::type::string")
-	n := g.GetNode("builtin::go::type::string")
+	assert.Equal(t, "NODE::[builtin]::[string]::[]::[0]::[0]::[Package:type]::[Language:go]::[Origin:std]", edge.To,
+		"typed_as `string` must retarget onto NODE::[builtin]::[string]::[]::[0]::[0]::[Package:type]::[Language:go]::[Origin:std]")
+	n := g.GetNode("NODE::[builtin]::[string]::[]::[0]::[0]::[Package:type]::[Language:go]::[Origin:std]")
 	require.NotNil(t, n)
 	assert.Equal(t, basetypes.KindBuiltin, n.Kind)
 	assert.Equal(t, "type", n.Meta["builtin_kind"])
@@ -65,7 +65,7 @@ func TestAttributeGoBuiltins_DedupedAcrossManyEdges(t *testing.T) {
 	// how many edges referenced it.
 	count := 0
 	for n := range g.NodesByKind(basetypes.KindBuiltin) {
-		if n.ID == "builtin::go::len" {
+		if n.ID == "NODE::[builtin]::[len]::[]::[0]::[0]::[Language:go]::[Origin:std]" {
 			count++
 		}
 	}
@@ -75,7 +75,7 @@ func TestAttributeGoBuiltins_DedupedAcrossManyEdges(t *testing.T) {
 func TestAttributeGoBuiltins_NonGoLeftAlone(t *testing.T) {
 	g := graph_memory.New()
 	// A Python source emitting a reference to `len` (Python builtin)
-	// — must NOT get attributed to Go's `builtin::go::len`.
+	// — must NOT get attributed to Go's `len` builtin.
 	owner := "pkg/app.py::process"
 	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "process", FilePath: "pkg/app.py", Language: "python"})
 	edge := &basetypes.Edge{From: owner, To: "unresolved::len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/app.py", Line: 1}

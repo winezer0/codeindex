@@ -298,7 +298,7 @@ func (g *Graph) Stats() graph_store.GraphStats {
 			// Cross-daemon proxy-edge nodes stand in for symbols a
 			// remote daemon owns; they are never counted in local
 			// stats. Inert until edge-minting is enabled.
-			if n.IsProxyNode() {
+			if basetypes.IsProxyNode(n) {
 				continue
 			}
 			totalNodes++

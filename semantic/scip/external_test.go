@@ -116,9 +116,9 @@ func TestModuleNodeID(t *testing.T) {
 		modulePath string
 		want       string
 	}{
-		{name: "Go module", lang: "go", modulePath: "github.com/foo/bar", want: "module::go:github.com/foo/bar"},
-		{name: "PyPI package", lang: "python", modulePath: "requests", want: "module::python:requests"},
-		{name: "npm package", lang: "typescript", modulePath: "lodash", want: "module::typescript:lodash"},
+		{name: "Go module", lang: "go", modulePath: "github.com/foo/bar", want: "NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]"},
+		{name: "PyPI package", lang: "python", modulePath: "requests", want: "NODE::[module]::[requests]::[]::[0]::[0]::[Package:requests]::[Language:python]::[Origin:ext]"},
+		{name: "npm package", lang: "typescript", modulePath: "lodash", want: "NODE::[module]::[lodash]::[]::[0]::[0]::[Package:lodash]::[Language:typescript]::[Origin:ext]"},
 	}
 	for _, tt := range tests {
 		got := moduleNodeID(tt.lang, tt.modulePath)
@@ -189,13 +189,13 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	assert.Equal(t, "Foo", node.Name)
 	assert.Equal(t, "go", node.Language)
 	assert.Equal(t, "external::go::github.com/foo/bar", node.FilePath)
-	assert.Equal(t, "scip", node.Origin)
 	require.NotNil(t, node.Meta)
 	assert.Equal(t, true, node.Meta["external"])
+	assert.Equal(t, "scip", node.Meta["origin"])
 	assert.Equal(t, symbol, node.Meta["scip_symbol"])
 
 	// 验证模块节点
-	moduleNode := g.GetNode("module::go:github.com/foo/bar")
+	moduleNode := g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]")
 	require.NotNil(t, moduleNode)
 	assert.Equal(t, basetypes.KindModule, moduleNode.Kind)
 	assert.Equal(t, "github.com/foo/bar", moduleNode.Name)
@@ -225,7 +225,7 @@ func TestEnsureExternalNode_Idempotent(t *testing.T) {
 	assert.Equal(t, "send", node.Name)
 
 	// 模块节点也只创建一次
-	moduleNode := g.GetNode("module::python:requests")
+	moduleNode := g.GetNode("NODE::[module]::[requests]::[]::[0]::[0]::[Package:requests]::[Language:python]::[Origin:ext]")
 	require.NotNil(t, moduleNode)
 
 	// 边也只一条
@@ -249,9 +249,9 @@ func TestEnsureExternalNode_MultipleLanguages(t *testing.T) {
 	assert.Equal(t, "ext::typescript:lodash::debounce", tsID)
 
 	// 各自模块节点也互不冲突
-	assert.NotNil(t, g.GetNode("module::go:github.com/foo/bar"))
-	assert.NotNil(t, g.GetNode("module::python:requests"))
-	assert.NotNil(t, g.GetNode("module::typescript:lodash"))
+	assert.NotNil(t, g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]"))
+	assert.NotNil(t, g.GetNode("NODE::[module]::[requests]::[]::[0]::[0]::[Package:requests]::[Language:python]::[Origin:ext]"))
+	assert.NotNil(t, g.GetNode("NODE::[module]::[lodash]::[]::[0]::[0]::[Package:lodash]::[Language:typescript]::[Origin:ext]"))
 
 	// 总节点数：3 个外部符号 + 3 个模块 = 6
 	all := g.AllNodes()
@@ -274,7 +274,7 @@ func TestEnsureModuleNode(t *testing.T) {
 	g := graph_memory.New()
 
 	mid := ensureModuleNode(g, "github.com/foo/bar", "go", "scip-go")
-	assert.Equal(t, "module::go:github.com/foo/bar", mid)
+	assert.Equal(t, "NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]", mid)
 
 	node := g.GetNode(mid)
 	require.NotNil(t, node)
@@ -312,7 +312,7 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 	assert.Equal(t, "ext::java:com.google.guava/guava::of", javaID)
 
 	// 验证模块节点
-	mod := g.GetNode("module::java:com.google.guava/guava")
+	mod := g.GetNode("NODE::[module]::[guava]::[]::[0]::[0]::[Package:com.google.guava/guava]::[Language:java]::[Origin:ext]")
 	require.NotNil(t, mod)
 	assert.Equal(t, "com.google.guava/guava", mod.Name)
 

@@ -64,10 +64,7 @@ func (r *Resolver) buildPassIndexes() (clear func()) {
 func (r *Resolver) buildDepModuleIndex() {
 	by := make(map[string][]depModuleEntry)
 	for n := range r.graph.NodesByKind(basetypes.KindContract) {
-		if !strings.HasPrefix(n.ID, "dep::") {
-			continue
-		}
-		mp := strings.TrimPrefix(n.ID, "dep::")
+		mp := extractModulePath(n.ID)
 		if mp == "" || strings.Contains(mp, "::") {
 			continue
 		}
@@ -83,6 +80,17 @@ func (r *Resolver) buildDepModuleIndex() {
 		})
 	}
 	r.depModuleIndex = by
+}
+
+// extractModulePath 从节点ID中提取模块路径，兼容新旧两种格式
+func extractModulePath(id string) string {
+	if tn := basetypes.ParseUnifiedNodeID(id); tn.Package != "" && tn.Origin == basetypes.OriginExt {
+		return tn.Package
+	}
+	if strings.HasPrefix(id, "dep::") {
+		return strings.TrimPrefix(id, "dep::")
+	}
+	return ""
 }
 
 // boundImplsFor returns the set of concrete class names bound to the

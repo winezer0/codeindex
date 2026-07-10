@@ -38,7 +38,7 @@ func TestResolveAll_ExternalImport(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.External)
-	assert.Equal(t, "external::fmt", importEdge.To)
+	assert.Equal(t, "UNRS::[import]::[fmt]::[]::[-1]::[-1]::[Package:fmt]::[Origin:ext]", importEdge.To)
 }
 
 func TestResolveAll_MethodCall(t *testing.T) {
@@ -88,7 +88,7 @@ func TestResolveAll_ExternStdlib(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.External)
-	assert.Equal(t, "stdlib::encoding/json::NewEncoder", callEdge.To)
+	assert.Equal(t, "UNRS::[function]::[NewEncoder]::[]::[-1]::[-1]::[Package:encoding/json]::[Language:go]::[Origin:std]", callEdge.To)
 }
 
 // Third-party module paths always carry a dot in the first segment
@@ -108,7 +108,7 @@ func TestResolveAll_ExternDep(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.External)
-	assert.Equal(t, "dep::github.com/pkg/errors::Wrap", callEdge.To)
+	assert.Equal(t, "UNRS::[function]::[Wrap]::[]::[-1]::[-1]::[Package:github.com/pkg/errors]::[Origin:ext]", callEdge.To)
 }
 
 // A TypeScript selector call into a String built-in (`.startsWith`) has
@@ -130,7 +130,7 @@ func TestResolveAll_BuiltinFromTS(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.External)
-	assert.Equal(t, "builtin::ts::string::startsWith", callEdge.To)
+	assert.Equal(t, "NODE::[builtin]::[startsWith]::[]::[0]::[0]::[Package:string]::[Language:ts]::[Origin:std]", callEdge.To)
 }
 
 // Python `list.append` — verifies the py classifier branch.
@@ -149,7 +149,7 @@ func TestResolveAll_BuiltinFromPython(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.External)
-	assert.Equal(t, "builtin::py::list::append", callEdge.To)
+	assert.Equal(t, "NODE::[builtin]::[append]::[]::[0]::[0]::[Package:list]::[Language:py]::[Origin:std]", callEdge.To)
 }
 
 // Unknown method on a known language still falls through to Unresolved

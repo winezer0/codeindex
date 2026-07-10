@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/javascript"
 	"github.com/winezer0/parser/languages/typescript"
@@ -230,7 +231,7 @@ function caller() {
 			if tc.forbidTo != "" && got == tc.forbidTo {
 				t.Errorf("call mis-resolved to forbidden cross-package target %q", tc.forbidTo)
 			}
-			if tc.wantUnresolved && !strings.HasPrefix(got, "unresolved::") {
+			if tc.wantUnresolved && !repoutils.IsUnresolvedTarget(got) {
 				t.Errorf("call resolved to %q, expected it to stay unresolved (false positive should be suppressed)", got)
 			}
 		})

@@ -75,17 +75,15 @@ func externalNodeID(lang, pkgPath, symName string) string {
 }
 
 // moduleNodeID 构造模块节点的标准化图节点 ID。
-// 格式：module::<lang>:<modulePath>
-// 与 goanalysis 的 goModuleNodeID 格式对齐。
+// 委托到 basetypes.ModuleNodeID，使用 ToNode 统一编码格式
 func moduleNodeID(lang, modulePath string) string {
-	return fmt.Sprintf("module::%s:%s", lang, modulePath)
+	return basetypes.ModuleNodeID(lang, modulePath, "")
 }
 
 // sharedStdlibModuleID 返回标准库共享模块节点的标准化 ID。
-// 格式：module::<lang>:stdlib
-// 与 goanalysis 的 module::go:stdlib 对齐。
+// 委托到 basetypes.ModuleNodeID，使用 ToNode 统一编码格式
 func sharedStdlibModuleID(lang string) string {
-	return "module::" + lang + ":stdlib"
+	return basetypes.ModuleNodeID(lang, "stdlib", "")
 }
 
 // kindForExternalSymbol 从 SCIP 外部符号的 path 部分推断其图节点类型。
@@ -141,11 +139,11 @@ func ensureExternalNode(g semtypes.Store, symbol, lang, provider string) string 
 		Name:     symName,
 		FilePath: externalFilePath(lang, pkgPath),
 		Language: lang,
-		Origin:   "scip",
 		Meta: map[string]any{
 			"external":        true,
 			"scip_symbol":     symbol,
 			"semantic_source": provider,
+			"origin":          "scip",
 		},
 	})
 

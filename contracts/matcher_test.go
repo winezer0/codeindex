@@ -2,65 +2,6 @@ package contracts
 
 import "testing"
 
-func TestMatch_ProviderConsumerPairing(t *testing.T) {
-	reg := NewRegistry()
-
-	// Two repos, ONE workspace — the model for legitimate cross-repo
-	// pairing (microservices behind a shared gateway). Both contracts
-	// declare WorkspaceID="acme" so the matcher's boundary check pairs
-	// them as a CrossRepo link. Without a shared workspace the
-	// boundary would (correctly) treat them as orphans.
-	reg.Add(Contract{
-		ID:          "http::GET::/api/users",
-		Type:        ContractHTTP,
-		Role:        RoleProvider,
-		SymbolID:    "svc-a::listUsers",
-		FilePath:    "routes.go",
-		RepoPrefix:  "svc-a",
-		WorkspaceID: "acme",
-		ProjectID:   "users",
-		Confidence:  0.9,
-	})
-	reg.Add(Contract{
-		ID:          "http::GET::/api/users",
-		Type:        ContractHTTP,
-		Role:        RoleConsumer,
-		SymbolID:    "svc-b::fetchUsers",
-		FilePath:    "client.go",
-		RepoPrefix:  "svc-b",
-		WorkspaceID: "acme",
-		ProjectID:   "users",
-		Confidence:  0.9,
-	})
-
-	result := Match(reg)
-
-	if len(result.Matched) != 1 {
-		t.Fatalf("expected 1 match, got %d", len(result.Matched))
-	}
-
-	m := result.Matched[0]
-	if m.ContractID != "http::GET::/api/users" {
-		t.Errorf("wrong contract ID: %s", m.ContractID)
-	}
-	if m.Provider.SymbolID != "svc-a::listUsers" {
-		t.Errorf("wrong provider: %s", m.Provider.SymbolID)
-	}
-	if m.Consumer.SymbolID != "svc-b::fetchUsers" {
-		t.Errorf("wrong consumer: %s", m.Consumer.SymbolID)
-	}
-	if !m.CrossRepo {
-		t.Error("expected cross-repo match")
-	}
-
-	if len(result.OrphanProviders) != 0 {
-		t.Errorf("expected 0 orphan providers, got %d", len(result.OrphanProviders))
-	}
-	if len(result.OrphanConsumers) != 0 {
-		t.Errorf("expected 0 orphan consumers, got %d", len(result.OrphanConsumers))
-	}
-}
-
 func TestMatch_OrphanProvider(t *testing.T) {
 	reg := NewRegistry()
 
@@ -152,7 +93,6 @@ func TestMatch_MultipleProvidersSingleConsumer(t *testing.T) {
 		FilePath:    "a.go",
 		RepoPrefix:  "svc-a",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
 	})
 	reg.Add(Contract{
 		ID:          "http::GET::/api/users",
@@ -162,7 +102,6 @@ func TestMatch_MultipleProvidersSingleConsumer(t *testing.T) {
 		FilePath:    "c.go",
 		RepoPrefix:  "svc-c",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
 	})
 	reg.Add(Contract{
 		ID:          "http::GET::/api/users",
@@ -172,7 +111,6 @@ func TestMatch_MultipleProvidersSingleConsumer(t *testing.T) {
 		FilePath:    "b.go",
 		RepoPrefix:  "svc-b",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
 	})
 
 	result := Match(reg)

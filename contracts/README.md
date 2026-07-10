@@ -6,11 +6,11 @@ references, OpenAPI specs, and dependency-injection bindings.
 
 ## Workspace boundary
 
-Every `Contract` carries `WorkspaceID` and `ProjectID` slugs along
+Every `Contract` carries `WorkspaceID` along
 with `RepoPrefix`. The matcher (`Match`) buckets contracts by the
-tuple `(EffectiveWorkspace, EffectiveProject, ID, Role)` before
-pairing — providers and consumers in different workspaces *or*
-different projects never pair, no matter how identical their IDs
+tuple `(EffectiveWorkspace, ID, Role)` before
+pairing — providers and consumers in different workspaces
+never pair, no matter how identical their IDs
 look.
 
 `EffectiveWorkspace`/`EffectiveProject` fall back to `RepoPrefix` when
@@ -32,17 +32,13 @@ one logical service, declare the same `workspace` slug in each repo's
 ```yaml
 # tuck-api/.gortex.yaml
 workspace: tuck
-project: tuck
 
 # tuck-app/.gortex.yaml
 workspace: tuck
-project: tuck
 ```
 
-With matching `workspace` + `project`, contracts in `tuck-api` and
-`tuck-app` pair as a `CrossRepo: true` link. Different `project`
-slugs (e.g. `services/api` vs `services/worker` in a monorepo) make
-the match drop to orphans by design.
+With matching `workspace`, contracts in `tuck-api` and
+`tuck-app` pair as a `CrossRepo: true` link.
 
 ## Wrapper inlining
 
@@ -50,6 +46,6 @@ the match drop to orphans by design.
 parameter placeholder (the signature of a `request(path, ...)`
 helper) and re-extracts each caller as its own consumer contract
 with the literal path. Inlined contracts inherit the caller's
-`WorkspaceID`/`ProjectID` — without that, the inlined consumer
+`WorkspaceID` — without that, the inlined consumer
 would default to its repo's bucket and miss its provider when the
 two repos share an explicit workspace.

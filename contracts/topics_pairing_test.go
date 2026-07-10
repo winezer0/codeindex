@@ -14,7 +14,7 @@ import "testing"
 
 // TestTopicMatch_BasicPair verifies that a single Kafka producer +
 // single Kafka consumer for the same topic pair into one CrossLink
-// with no orphans. WorkspaceID and ProjectID are shared so neither
+// with no orphans. WorkspaceID is shared so neither
 // the workspace nor the project boundary intervenes — pairing is
 // purely on the broker-tagged Contract.ID.
 func TestTopicMatch_BasicPair(t *testing.T) {
@@ -28,7 +28,7 @@ func TestTopicMatch_BasicPair(t *testing.T) {
 		FilePath:    "pub.go",
 		RepoPrefix:  "producer",
 		WorkspaceID: "shared",
-		ProjectID:   "shared",
+		
 		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 	reg.Add(Contract{
@@ -39,7 +39,7 @@ func TestTopicMatch_BasicPair(t *testing.T) {
 		FilePath:    "sub.go",
 		RepoPrefix:  "consumer",
 		WorkspaceID: "shared",
-		ProjectID:   "shared",
+		
 		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 
@@ -75,7 +75,7 @@ func TestTopicMatch_CrossBrokerIsolation(t *testing.T) {
 		SymbolID:    "svc-a/pub.go::publish",
 		RepoPrefix:  "svc-a",
 		WorkspaceID: "shared",
-		ProjectID:   "shared",
+		
 		Meta:        map[string]any{"broker": "kafka", "topic": "foo"},
 	})
 	reg.Add(Contract{
@@ -85,7 +85,7 @@ func TestTopicMatch_CrossBrokerIsolation(t *testing.T) {
 		SymbolID:    "svc-b/sub.go::consume",
 		RepoPrefix:  "svc-b",
 		WorkspaceID: "shared",
-		ProjectID:   "shared",
+		
 		Meta:        map[string]any{"broker": "nats", "topic": "foo"},
 	})
 
@@ -112,7 +112,7 @@ func TestTopicMatch_MultiConsumerFanout(t *testing.T) {
 		SymbolID:    "producer/pub.go::publish",
 		RepoPrefix:  "producer",
 		WorkspaceID: "shared",
-		ProjectID:   "shared",
+		
 		Meta:        map[string]any{"broker": "kafka", "topic": "orders.created"},
 	})
 	for i, name := range []string{"a", "b", "c"} {
@@ -124,7 +124,7 @@ func TestTopicMatch_MultiConsumerFanout(t *testing.T) {
 			SymbolID:    "consumer-" + name + "/sub.go::consume",
 			RepoPrefix:  "consumer-" + name,
 			WorkspaceID: "shared",
-			ProjectID:   "shared",
+			
 			Meta:        map[string]any{"broker": "kafka", "topic": "orders.created"},
 		})
 	}
@@ -167,7 +167,7 @@ func TestTopicMatch_CrossWorkspaceIsolation(t *testing.T) {
 		SymbolID:    "ws-a/pub.go::publish",
 		RepoPrefix:  "ws-a",
 		WorkspaceID: "workspace-a",
-		ProjectID:   "shared",
+		
 		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 	reg.Add(Contract{
@@ -177,7 +177,7 @@ func TestTopicMatch_CrossWorkspaceIsolation(t *testing.T) {
 		SymbolID:    "ws-b/sub.go::consume",
 		RepoPrefix:  "ws-b",
 		WorkspaceID: "workspace-b",
-		ProjectID:   "shared",
+		
 		Meta:        map[string]any{"broker": "kafka", "topic": "user.created"},
 	})
 

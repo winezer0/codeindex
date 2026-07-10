@@ -66,7 +66,7 @@ func extractCSharpShape(src []byte, startLine, endLine int) *Shape {
 	inner := body[openIdx+1 : closeIdx]
 
 	lines := strings.Split(inner, "\n")
-	shape := &Shape{Kind: "class"}
+	shape := &Shape{Kind: "class"} //TODO "class" 硬编码修复
 	var pendingAttrs []string
 	for _, raw := range lines {
 		line := strings.TrimSpace(raw)
@@ -139,7 +139,7 @@ func extractCSharpPositionalRecord(body string) *Shape {
 	if len(m) < 2 {
 		return nil
 	}
-	shape := &Shape{Kind: "class"}
+	shape := &Shape{Kind: "class"} //TODO "class" 硬编码修复
 	for _, p := range splitTopLevelArgsCS(m[1]) {
 		p = strings.TrimSpace(p)
 		if p == "" {

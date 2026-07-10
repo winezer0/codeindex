@@ -10,7 +10,7 @@ import (
 
 // stdlibModuleID 虚拟模块节点唯一ID，用于归属标注Go标准库符号。
 // Go标准库不存在go.mod条目，因此统一创建一个全局共享的模块节点。
-const stdlibModuleID = "module::go:stdlib"
+var stdlibModuleID = basetypes.ModuleNodeID("go", "stdlib", "")
 
 // modulePathStdlib 标准库模块节点统一规范path标识。
 const modulePathStdlib = "stdlib"

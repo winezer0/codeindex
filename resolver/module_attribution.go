@@ -48,14 +48,14 @@ func (r *Resolver) attributeNonGoModuleImports() {
 	dependsSeen := map[string]map[string]struct{}{} // fileID → set of moduleIDs
 
 	for e := range r.graph.EdgesByKind(basetypes.EdgeImports) {
-		if !strings.HasPrefix(e.To, "external::") {
+		importPath := extractImportPath(e.To)
+		if importPath == "" {
 			continue
 		}
 		lang, ok := fileLang[e.From]
 		if !ok {
 			continue
 		}
-		importPath := strings.TrimPrefix(e.To, "external::")
 		moduleID, mlang, ok := nonGoImportToModuleID(lang, importPath)
 		if !ok {
 			continue
@@ -273,4 +273,17 @@ type moduleSeed struct {
 	id       string
 	language string
 	path     string
+}
+
+// extractImportPath 从统一格式或旧格式的边目标中提取导入路径
+func extractImportPath(to string) string {
+	if tn := basetypes.ParseUnifiedNodeID(to); tn.Origin != "" {
+		return tn.Package
+	}
+	for _, prefix := range []string{"external::", "ext::"} {
+		if after, ok := strings.CutPrefix(to, prefix); ok {
+			return after
+		}
+	}
+	return ""
 }

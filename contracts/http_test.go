@@ -661,13 +661,13 @@ func wire(mux *http.ServeMux, h *Handler) {
 	for _, c := range provContracts {
 		c.RepoPrefix = "gortex"
 		c.WorkspaceID = "gortex"
-		c.ProjectID = "gortex"
+		
 		reg.Add(c)
 	}
 	for _, c := range consContracts {
 		c.RepoPrefix = "web"
 		c.WorkspaceID = "gortex"
-		c.ProjectID = "gortex"
+		
 		reg.Add(c)
 	}
 

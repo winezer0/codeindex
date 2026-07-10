@@ -40,7 +40,6 @@ func extractInto(t *testing.T, reg *Registry, files srcMap, repo, ws string) {
 		for _, c := range ext.Extract(path, []byte(src), nil, nil) {
 			c.RepoPrefix = repo
 			c.WorkspaceID = ws
-			c.ProjectID = ws
 			reg.Add(c)
 		}
 	}
@@ -226,7 +225,6 @@ def get_user(id): return id
 	for _, c := range ext.Extract("api.ts", []byte(consumerSrc), nil, nil) {
 		c.RepoPrefix = "web"
 		c.WorkspaceID = "shop"
-		c.ProjectID = "shop"
 		reg.Add(c)
 	}
 

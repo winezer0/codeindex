@@ -66,9 +66,9 @@ func extractTSShape(src []byte, startLine, endLine int) *Shape {
 	kind := "interface"
 	firstLine := body[:openIdx]
 	if strings.Contains(firstLine, " type ") || strings.HasPrefix(strings.TrimSpace(firstLine), "type ") {
-		kind = "type"
+		kind = "type" //TODO 硬编码修复
 	} else if strings.Contains(firstLine, " class ") || strings.HasPrefix(strings.TrimSpace(firstLine), "class ") {
-		kind = "class"
+		kind = "class" //TODO 硬编码修复
 	}
 
 	shape := &Shape{Kind: kind}

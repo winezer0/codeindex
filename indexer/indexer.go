@@ -37,7 +37,6 @@ type Indexer struct {
 	dirIgnoreOnce    sync.Once
 	repoPrefix       string
 	workspaceID      string
-	projectID        string
 	logger           *zap.Logger
 
 	// Crash isolation
@@ -83,7 +82,6 @@ func New(
 		config:      cfg,
 		repoPrefix:  cfg.RepoPrefix,
 		workspaceID: cfg.WorkspaceID,
-		projectID:   cfg.ProjectID,
 		logger:      logger,
 	}
 

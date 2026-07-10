@@ -42,15 +42,10 @@ type Contract struct {
 	RepoPrefix string       `json:"repo_prefix,omitempty"` // 仓库隔离前缀
 
 	// WorkspaceID 强隔离边界标识，契约匹配器配对约束：
-	// 仅同一 (workspace, project) 二元组内的供需契约可匹配；跨工作空间契约永远无法配对
+	// 仅同一 workspace 内的供需契约可匹配；跨工作空间契约永远无法配对
 	// 为空时自动降级使用 RepoPrefix，默认一个仓库对应一个工作空间
-	WorkspaceID string `json:"workspace_id,omitempty"`
-
-	// ProjectID 工作空间内的软隔离子项目标识
-	// 同一工作空间、不同子项目下的供需契约判定为孤立契约，不会互相配对
-	// 为空时自动降级使用 RepoPrefix
-	ProjectID  string         `json:"project_id,omitempty"`
-	Meta       map[string]any `json:"meta,omitempty"` // 契约扩展元数据（路径参数、请求体结构Shape、注解等）
+	WorkspaceID string       `json:"workspace_id,omitempty"`
+	Meta        map[string]any `json:"meta,omitempty"` // 契约扩展元数据（路径参数、请求体结构Shape、注解等）
 	Confidence float64        `json:"confidence"`     // 契约识别可信度分值
 }
 
@@ -60,14 +55,6 @@ type Contract struct {
 func (c Contract) EffectiveWorkspace() string {
 	if c.WorkspaceID != "" {
 		return c.WorkspaceID
-	}
-	return c.RepoPrefix
-}
-
-// EffectiveProject 获取实际项目隔离标识，逻辑与 EffectiveWorkspace 一致：优先 ProjectID，空则使用仓库前缀 RepoPrefix
-func (c Contract) EffectiveProject() string {
-	if c.ProjectID != "" {
-		return c.ProjectID
 	}
 	return c.RepoPrefix
 }

@@ -1,4 +1,4 @@
-package resolver
+﻿package resolver
 
 import (
 	"testing"
@@ -10,14 +10,21 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// addDepNode is a tiny helper to materialise a dep::<module> contract
+// addDepNode is a tiny helper to materialise a dep module contract
 // node the way GoModExtractor + commitInlinedContractToGraph would.
 func addDepNode(t *testing.T, g graph_store.Store, repoPrefix, modulePath string) {
 	t.Helper()
 	g.AddNode(&basetypes.Node{
-		ID:         "dep::" + modulePath,
+		ID: basetypes.ToNode{
+			NodeKind:   basetypes.KindModule,
+			Name:       modulePath,
+			Package:    modulePath,
+			RepoPrefix: repoPrefix,
+			Origin:     basetypes.OriginExt,
+			IsResolved: true,
+		}.ToString(),
 		Kind:       basetypes.KindContract,
-		Name:       "dep::" + modulePath,
+		Name:       modulePath,
 		FilePath:   repoPrefix + "/go.mod",
 		Language:   "contract",
 		RepoPrefix: repoPrefix,
@@ -47,7 +54,7 @@ func TestResolveAll_DepBridge_SubPackageImport(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.Resolved)
-	assert.Equal(t, "dep::github.com/foo/bar", importEdge.To)
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "github.com/foo/bar", Package: "github.com/foo/bar", RepoPrefix: "repo", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), importEdge.To)
 }
 
 // Bare import equal to the module path also resolves to the dep node.
@@ -63,7 +70,7 @@ func TestResolveAll_DepBridge_BareModuleImport(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.Resolved)
-	assert.Equal(t, "dep::github.com/foo/bar", e.To)
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "github.com/foo/bar", Package: "github.com/foo/bar", RepoPrefix: "repo", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), e.To)
 }
 
 // When a parent module and a nested module are both declared, the
@@ -83,7 +90,7 @@ func TestResolveAll_DepBridge_LongestPrefixWins(t *testing.T) {
 	stats := r.ResolveAll()
 
 	assert.Equal(t, 1, stats.Resolved)
-	assert.Equal(t, "dep::github.com/aws/aws-sdk-go-v2/service/s3", e.To)
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "github.com/aws/aws-sdk-go-v2/service/s3", Package: "github.com/aws/aws-sdk-go-v2/service/s3", RepoPrefix: "repo", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), e.To)
 }
 
 // A module path is a prefix only when the next character is '/' or
@@ -102,7 +109,7 @@ func TestResolveAll_DepBridge_NoFalsePositivePathComponent(t *testing.T) {
 	// Should fall through to external::, not match dep::.../bar.
 	assert.Equal(t, 0, stats.Resolved)
 	assert.Equal(t, 1, stats.External)
-	assert.Equal(t, "external::github.com/foo/barbaz", e.To)
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "github.com/foo/barbaz", Package: "github.com/foo/barbaz", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), e.To)
 }
 
 // A dep declared by repo A's go.mod must not satisfy an import in
@@ -122,7 +129,7 @@ func TestResolveAll_DepBridge_RepoScoped(t *testing.T) {
 
 	assert.Equal(t, 0, stats.Resolved)
 	assert.Equal(t, 1, stats.External)
-	assert.Equal(t, "external::github.com/foo/bar", e.To)
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "github.com/foo/bar", Package: "github.com/foo/bar", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), e.To)
 }
 
 // Same coverage on the cross-repo resolver: caller in repoB with a
@@ -143,6 +150,6 @@ func TestCrossRepoResolveAll_DepBridge(t *testing.T) {
 	stats := cr.ResolveAll()
 
 	require.NotNil(t, stats)
-	assert.Equal(t, "dep::github.com/foo/bar", bridged.To, "caller in dep's own repo bridges")
-	assert.Equal(t, "external::github.com/foo/bar/sub", stranded.To, "caller in foreign repo stays external")
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "github.com/foo/bar", Package: "github.com/foo/bar", RepoPrefix: "repoA", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), bridged.To, "caller in dep's own repo bridges")
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "github.com/foo/bar/sub", Package: "github.com/foo/bar/sub", Origin: basetypes.OriginExt, IsResolved: true}.ToString(), stranded.To, "caller in foreign repo stays external")
 }

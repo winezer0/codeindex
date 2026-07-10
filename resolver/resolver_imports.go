@@ -26,7 +26,12 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 	if sep < 0 {
 		// Malformed — treat as unresolved so we don't leak the
 		// "unresolved::extern::" prefix into the graph.
-		e.To = "external::" + spec
+		e.To = basetypes.ToNode{
+			NodeKind:   basetypes.KindImport,
+			Name:       spec,
+			Origin:     basetypes.OriginExt,
+			IsResolved: true,
+		}.ToString()
 		stats.External++
 		return
 	}
@@ -65,7 +70,14 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 	if isStdlibLike(importPath) {
 		e.To = basetypes.StubID(callerRepo, basetypes.StubKindStdlib, importPath, symbol)
 	} else {
-		e.To = "dep::" + importPath + "::" + symbol
+		e.To = basetypes.ToNode{
+			NodeKind:   basetypes.KindFunction,
+			Name:       symbol,
+			Package:    importPath,
+			RepoPrefix: callerRepo,
+			Origin:     basetypes.OriginExt,
+			IsResolved: true,
+		}.ToString()
 	}
 	stats.External++
 }
@@ -170,7 +182,13 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 		}
 	}
 
-	e.To = "external::" + importPath
+	e.To = basetypes.ToNode{
+		NodeKind:   basetypes.KindImport,
+		Name:       importPath,
+		Package:    importPath,
+		Origin:     basetypes.OriginExt,
+		IsResolved: true,
+	}.ToString()
 	stats.External++
 }
 

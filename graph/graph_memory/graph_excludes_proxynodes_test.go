@@ -12,11 +12,11 @@ func TestStats_ExcludesProxyNodes(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "local/a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", Language: "go"})
 	g.AddNode(&basetypes.Node{
-		ID:     basetypes.ProxyNodeID("remoteB", "b/x.go::Bar"),
-		Kind:   basetypes.KindFunction,
-		Name:   "Bar",
-		Origin: "remote:remoteB",
-		Stub:   true,
+		ID:   basetypes.ProxyNodeID("remoteB", "b/x.go::Bar"),
+		Kind: basetypes.KindFunction,
+		Name: "Bar",
+		//Origin: "remote:remoteB",
+		//Stub:   true,
 	})
 
 	st := g.Stats()

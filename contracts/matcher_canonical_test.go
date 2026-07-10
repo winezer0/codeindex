@@ -14,7 +14,7 @@ func TestMatch_RPCCanonicalJoin_MethodCasing(t *testing.T) {
 		FilePath:    "proto/user.proto",
 		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "GetUser", "package": "billing.v1"},
 	})
 	reg.Add(Contract{
@@ -25,7 +25,7 @@ func TestMatch_RPCCanonicalJoin_MethodCasing(t *testing.T) {
 		FilePath:    "web/api.ts",
 		RepoPrefix:  "webapp",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "getUser", "lang": "typescript"},
 	})
 
@@ -59,7 +59,7 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		FilePath:    "proto/user.proto",
 		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
 	}
 	registration := Contract{
@@ -70,7 +70,7 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		FilePath:    "cmd/server/main.go",
 		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "registration": true},
 	}
 	stubCall := Contract{
@@ -81,7 +81,7 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		FilePath:    "client/users.go",
 		RepoPrefix:  "gateway",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "GetUser", "lang": "go"},
 	}
 
@@ -132,7 +132,7 @@ func TestMatch_RPCCanonicalJoin_ServiceLevelConsumer(t *testing.T) {
 			FilePath:    "proto/user.proto",
 			RepoPrefix:  "svc-users",
 			WorkspaceID: "acme",
-			ProjectID:   "users",
+			
 			Meta:        map[string]any{"service": "UserService", "method": method},
 		})
 	}
@@ -144,7 +144,7 @@ func TestMatch_RPCCanonicalJoin_ServiceLevelConsumer(t *testing.T) {
 		FilePath:    "app/client.py",
 		RepoPrefix:  "py-app",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "lang": "python"},
 	})
 
@@ -169,7 +169,7 @@ func TestMatch_RPCCanonicalJoin_ThriftFamily(t *testing.T) {
 		FilePath:    "idl/calc.thrift",
 		RepoPrefix:  "calc-svc",
 		WorkspaceID: "acme",
-		ProjectID:   "calc",
+		
 		Meta:        map[string]any{"service": "Calculator", "method": "add"},
 	})
 	reg.Add(Contract{
@@ -180,7 +180,7 @@ func TestMatch_RPCCanonicalJoin_ThriftFamily(t *testing.T) {
 		FilePath:    "main.go",
 		RepoPrefix:  "calc-cli",
 		WorkspaceID: "acme",
-		ProjectID:   "calc",
+		
 		Meta:        map[string]any{"service": "Calculator", "method": "add", "lang": "go"},
 	})
 
@@ -204,7 +204,7 @@ func TestMatch_RPCCanonicalJoin_RespectsBoundary(t *testing.T) {
 		FilePath:    "user.proto",
 		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
 	})
 	reg.Add(Contract{
@@ -214,7 +214,7 @@ func TestMatch_RPCCanonicalJoin_RespectsBoundary(t *testing.T) {
 		FilePath:    "api.ts",
 		RepoPrefix:  "other-app",
 		WorkspaceID: "globex", // different workspace — must NOT join
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "getUser"},
 	})
 
@@ -240,7 +240,7 @@ func TestMatch_RPCCanonicalJoin_NoWrongMethodJoin(t *testing.T) {
 		FilePath:    "user.proto",
 		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "DeleteUser"},
 	})
 	reg.Add(Contract{
@@ -250,7 +250,7 @@ func TestMatch_RPCCanonicalJoin_NoWrongMethodJoin(t *testing.T) {
 		FilePath:    "client.go",
 		RepoPrefix:  "gateway",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
 	})
 
@@ -272,7 +272,7 @@ func TestMatch_RPCCanonicalJoin_PackageQualifiedService(t *testing.T) {
 		FilePath:    "user.proto",
 		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "billing.v1.UserService", "method": "GetUser"},
 	})
 	reg.Add(Contract{
@@ -282,7 +282,7 @@ func TestMatch_RPCCanonicalJoin_PackageQualifiedService(t *testing.T) {
 		FilePath:    "client.go",
 		RepoPrefix:  "gateway",
 		WorkspaceID: "acme",
-		ProjectID:   "users",
+		
 		Meta:        map[string]any{"service": "UserService", "method": "GetUser"},
 	})
 

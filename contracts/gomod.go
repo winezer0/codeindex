@@ -1,4 +1,4 @@
-package contracts
+﻿package contracts
 
 import (
 	"strings"
@@ -97,7 +97,7 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, _ []*basetypes.Nod
 		}
 
 		contract := Contract{
-			ID:         "dep::" + modulePath,
+			ID:         basetypes.OriginExt + "::" + modulePath,
 			Type:       "dependency",
 			Role:       RoleConsumer,
 			FilePath:   filePath,
@@ -111,7 +111,7 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, _ []*basetypes.Nod
 
 		if targetRepo != "" {
 			contract.Meta["target_repo"] = targetRepo
-			contract.ID = "dep::" + targetRepo + "::" + shortName
+			contract.ID = basetypes.OriginExt + "::" + targetRepo + "::" + shortName
 			contract.Confidence = 1.0
 		}
 

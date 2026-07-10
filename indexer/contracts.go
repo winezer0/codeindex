@@ -86,7 +86,6 @@ func commitContractToGraph(g graphStore, c contracts.Contract) {
 			Language:    "contract",
 			RepoPrefix:  c.RepoPrefix,
 			WorkspaceID: c.EffectiveWorkspace(),
-			ProjectID:   c.EffectiveProject(),
 			Meta: map[string]any{
 				"type":          string(c.Type),
 				"role":          string(c.Role),

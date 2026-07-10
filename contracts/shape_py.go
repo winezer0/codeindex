@@ -38,7 +38,7 @@ func extractPythonShape(src []byte, startLine, endLine int) *Shape {
 	// classes have `class Foo(Bar):` on the first line and the body
 	// on subsequent indented lines.
 	classIndent := leadingWhitespace(lines[0])
-	shape := &Shape{Kind: "class"}
+	shape := &Shape{Kind: "class"} //TODO 硬编码修复
 
 	for i, raw := range lines {
 		if i == 0 {

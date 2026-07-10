@@ -128,12 +128,7 @@ func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	return basetypes.IsStdlibStub(to) ||
-		basetypes.IsExternalCallStub(to) ||
-		basetypes.IsBuiltinStub(to) ||
-		basetypes.IsModuleStub(to) ||
-		strings.HasPrefix(to, "external::") ||
-		strings.HasPrefix(to, "dep::")
+	return basetypes.IsStub(to)
 }
 
 func trailingSymbolName(id string) string {

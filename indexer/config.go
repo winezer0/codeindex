@@ -38,8 +38,6 @@ type IndexConfig struct {
 	RepoPrefix string
 	// WorkspaceID 是图的硬边界 slug，标识所属工作区。
 	WorkspaceID string
-	// ProjectID 是图的软子边界 slug，单项目仓库默认等于 RepoPrefix。
-	ProjectID string
 
 	// --- Coverage 域开关（默认全部开启） ---
 	// 注意：以下 Coverage 域已移除：

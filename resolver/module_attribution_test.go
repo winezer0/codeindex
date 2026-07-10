@@ -1,4 +1,4 @@
-package resolver
+﻿package resolver
 
 import (
 	"testing"
@@ -25,7 +25,7 @@ func seedFile(g graph_store.Store, fileID, language string) {
 func seedExternalImport(g graph_store.Store, fileID, importPath string) *basetypes.Edge {
 	e := &basetypes.Edge{
 		From:       fileID,
-		To:         "external::" + importPath,
+		To:         basetypes.OriginExt + "::" + importPath,
 		Kind:       basetypes.EdgeImports,
 		SourceFile: fileID,
 		Line:       1,
@@ -85,7 +85,7 @@ func TestAttributeNonGo_PythonRelativeImportsSkipped(t *testing.T) {
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "external::.foo.bar", e.To, "relative import must remain unchanged")
+	assert.Equal(t, "ext::.foo.bar", e.To, "relative import must remain unchanged")
 	depEdges := outEdgesOfKind(g, "app/main.py", basetypes.EdgeDependsOnModule)
 	assert.Empty(t, depEdges)
 }
@@ -126,7 +126,7 @@ func TestAttributeNonGo_DartRelativeImportsSkipped(t *testing.T) {
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "external::models/user.dart", e.To,
+	assert.Equal(t, "ext::models/user.dart", e.To,
 		"relative-path Dart imports stay external until layout-aware resolution lands")
 }
 
@@ -140,7 +140,7 @@ func TestAttributeNonGo_OtherLanguagesUntouched(t *testing.T) {
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "external::github.com/foo/bar", e.To)
+	assert.Equal(t, "ext::github.com/foo/bar", e.To)
 }
 
 func TestAttributeNonGo_DeduplicatesAcrossManyImports(t *testing.T) {

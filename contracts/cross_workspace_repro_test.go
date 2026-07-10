@@ -40,7 +40,6 @@ func fixtureRegistry(t *testing.T) *Registry {
 		FilePath:    "tuck-api/handlers/auth.go",
 		RepoPrefix:  "tuck-api",
 		WorkspaceID: "tuck",
-		ProjectID:   "tuck",
 		Confidence:  0.9,
 	})
 	reg.Add(Contract{
@@ -51,7 +50,6 @@ func fixtureRegistry(t *testing.T) *Registry {
 		FilePath:    "tuck-app/api/client.go",
 		RepoPrefix:  "tuck-app",
 		WorkspaceID: "tuck",
-		ProjectID:   "tuck",
 		Confidence:  0.9,
 	})
 
@@ -65,7 +63,6 @@ func fixtureRegistry(t *testing.T) *Registry {
 		FilePath:    "personal-app/server.go",
 		RepoPrefix:  "personal-app",
 		WorkspaceID: "personal",
-		ProjectID:   "personal",
 		Confidence:  0.9,
 	})
 	reg.Add(Contract{
@@ -76,7 +73,6 @@ func fixtureRegistry(t *testing.T) *Registry {
 		FilePath:    "personal-cli/main.go",
 		RepoPrefix:  "personal-cli",
 		WorkspaceID: "personal",
-		ProjectID:   "personal",
 		Confidence:  0.9,
 	})
 
@@ -129,7 +125,7 @@ func TestCrossWorkspaceContractOrphansArePerWorkspace(t *testing.T) {
 		FilePath:    "tuck-api/auth.go",
 		RepoPrefix:  "tuck-api",
 		WorkspaceID: "tuck",
-		ProjectID:   "tuck",
+		
 	})
 	reg.Add(Contract{
 		ID:          "http::POST::/api/auth/login",
@@ -138,7 +134,7 @@ func TestCrossWorkspaceContractOrphansArePerWorkspace(t *testing.T) {
 		FilePath:    "personal/auth.go",
 		RepoPrefix:  "personal",
 		WorkspaceID: "personal",
-		ProjectID:   "personal",
+		
 	})
 
 	result := Match(reg)

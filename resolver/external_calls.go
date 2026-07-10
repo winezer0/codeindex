@@ -273,27 +273,18 @@ func isExternalCandidateTarget(to string) bool {
 // feed the same path.
 func parseExternalCallTarget(target string) (ecosystem, importPath string, ok bool) {
 	switch {
-	case strings.HasPrefix(target, "dep::"):
-		path := importPathOfExtern(strings.TrimPrefix(target, "dep::"))
+	case strings.HasPrefix(target, "ext::"):
+		path := importPathOfExtern(strings.TrimPrefix(target, "ext::"))
 		if path == "" {
 			return "", "", false
 		}
 		return "dep", path, true
 	case basetypes.IsStdlibStub(target):
-		// Handles both legacy `stdlib::<path>::<sym>` and the
-		// per-repo-prefixed `<repo>::stdlib::<path>::<sym>` shape
-		// (see internal/graph/stub.go).
 		path := importPathOfExtern(basetypes.StubRest(target))
 		if path == "" {
 			return "", "", false
 		}
 		return "stdlib", path, true
-	case strings.HasPrefix(target, "external::"):
-		path := strings.TrimPrefix(target, "external::")
-		if path == "" {
-			return "", "", false
-		}
-		return "external", path, true
 	}
 	return "", "", false
 }

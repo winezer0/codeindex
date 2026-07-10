@@ -98,14 +98,13 @@ func InlineWrappers(reg *Registry, g graph_store.Store, read SourceReader) []Con
 						FilePath:   caller.FilePath,
 						Line:       edge.Line,
 						RepoPrefix: caller.RepoPrefix,
-						// Workspace/project boundary slugs flow from the
+						// Workspace boundary slug flows from the
 						// caller's graph node — stamped at index time.
 						// Without this carry-over the inlined contract
 						// gets the default workspace = repoPrefix and the
 						// matcher can't pair it with a same-workspace
 						// provider.
 						WorkspaceID: caller.WorkspaceID,
-						ProjectID:   caller.ProjectID,
 						Meta:        meta,
 						Confidence:  0.8,
 					}
@@ -209,7 +208,6 @@ func commitInlinedContractToGraph(g graph_store.Store, c Contract) {
 			Language:    "contract",
 			RepoPrefix:  c.RepoPrefix,
 			WorkspaceID: c.EffectiveWorkspace(),
-			ProjectID:   c.EffectiveProject(),
 			Meta: map[string]any{
 				"type":          string(c.Type),
 				"role":          string(c.Role),

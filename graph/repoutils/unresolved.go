@@ -76,8 +76,8 @@ func effectiveUnresolvedName(id string) string {
 	}
 
 	// 导入引用
-	if tn.NodeKind == "import" && tn.ImportPath != "" {
-		return "import::" + tn.ImportPath
+	if tn.NodeKind == "import" && tn.Package != "" {
+		return "import::" + tn.Package
 	}
 
 	// 默认：使用符号名

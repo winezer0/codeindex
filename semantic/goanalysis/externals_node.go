@@ -3,7 +3,6 @@ package goanalysis
 import (
 	"fmt"
 	"go/types"
-	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/tools/go/packages"
@@ -87,6 +86,7 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		recvName := receiverTypeName(sig.Recv().Type())
 		if recvName != "" {
 			meta["receiver"] = recvName
+			meta["origin"] = "goanalysis" //TODO 由于删除了Origin字段，此处先存储到Meta中去
 		}
 	}
 
@@ -96,8 +96,8 @@ func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, modul
 		Name:     obj.Name(),
 		FilePath: externalFilePath(importPath),
 		Language: "go",
-		Origin:   "goanalysis",
-		Meta:     meta,
+		//Origin:   "goanalysis", //TODO 由于删除了Origin字段，此处不知道会怎么样
+		Meta: meta,
 	}
 }
 
@@ -152,40 +152,20 @@ func receiverTypeName(typ types.Type) string {
 }
 
 // goModuleNodeID 返回 KindModule 的规范图节点ID。
-// 格式：module::go:path@version
+// 委托到 basetypes.ModuleNodeID，使用 ToNode 统一编码格式
 func goModuleNodeID(path, version string) string {
-	id := "module::go:" + path
-	if version != "" {
-		id += "@" + version
-	}
-	return id
+	return basetypes.ModuleNodeID("go", path, version)
 }
 
 // shortModulePath 返回模块路径的最后有效分段。
 // 移除 Go modules 的 /vN 大版本后缀，使 github.com/foo/bar/v2 返回 bar 而非 v2。
 func shortModulePath(path string) string {
-	if path == "" {
-		return ""
-	}
-	parts := strings.Split(path, "/")
-	last := parts[len(parts)-1]
-	if len(parts) >= 2 && isMajorVersion(last) {
-		last = parts[len(parts)-2]
-	}
-	return last
+	return basetypes.ShortModuleName(path)
 }
 
 // isMajorVersion 判断字符串是否为 Go modules 大版本后缀（v2、v3 等）。
 func isMajorVersion(s string) bool {
-	if len(s) < 2 || s[0] != 'v' {
-		return false
-	}
-	for i := 1; i < len(s); i++ {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-	}
-	return true
+	return basetypes.IsMajorVersionSegment(s)
 }
 
 // ensureModuleNode 为包 pkg 创建 KindModule 节点，返回模块节点 ID。

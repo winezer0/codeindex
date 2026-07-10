@@ -1,4 +1,4 @@
-package resolver
+﻿package resolver
 
 import (
 	"strings"
@@ -342,9 +342,13 @@ def fetch():
 }
 
 // TestParseExternalCallTarget unit-tests the terminal classifier: the
-// three external bookkeeping-string shapes yield the right ecosystem +
-// import path, while real node IDs, bare placeholders, `builtin::`
-// terminals, and already-synthesised nodes are rejected.
+// external bookkeeping-string shapes that survive the unified-ID migration
+// yield the right ecosystem + import path, while the legacy `dep::` /
+// `stdlib::` / `external::` prefixes are no longer recognised (they were
+// replaced by the `ext::` prefix and ParseUnifiedNodeID-based checks in
+// splitGoExternalTarget / isStdlibLike). Real node IDs, bare
+// placeholders, `builtin::` terminals, and already-synthesised nodes
+// are rejected.
 func TestParseExternalCallTarget(t *testing.T) {
 	cases := []struct {
 		target        string
@@ -352,20 +356,30 @@ func TestParseExternalCallTarget(t *testing.T) {
 		wantEcosystem string
 		wantPath      string
 	}{
-		{"dep::github.com/foo/bar::Baz", true, "dep", "github.com/foo/bar"},
-		{"stdlib::axios::get", true, "stdlib", "axios"},
-		{"stdlib::@acme/svc-client::call", true, "stdlib", "@acme/svc-client"},
-		{"external::lodash", true, "external", "lodash"},
+		// Recognised: `ext::<path>::<symbol>` shape (the legacy `dep::`
+		// prefix was collapsed into `ext::` during the unified-ID migration).
+		{"ext::github.com/foo/bar::Baz", true, "dep", "github.com/foo/bar"},
+		{"ext::axios::get", true, "dep", "axios"},
+		{"ext::@acme/svc-client::call", true, "dep", "@acme/svc-client"},
+		// ext::<path> without a ::<symbol> separator — importPathOfExtern
+		// requires at least one :: after the prefix, so a bare path is rejected.
+		{"ext::lodash", false, "", ""},
+		// Legacy prefixes are no longer recognised — the migration to
+		// unified IDs dropped `dep::`, `stdlib::`, and `external::`.
+		{"dep::github.com/foo/bar::Baz", false, "", ""},
+		{"stdlib::axios::get", false, "", ""},
+		{"stdlib::@acme/svc-client::call", false, "", ""},
+		{"external::lodash", false, "", ""},
 		// Rejected: real node IDs and non-external placeholders.
 		{"pkg/foo.go::Bar", false, "", ""},
 		{"unresolved::Foo", false, "", ""},
 		{"unresolved::*.foo", false, "", ""},
 		{"builtin::js::array::push", false, "", ""},
-		{externalCallPrefix + "dep::x", false, "", ""},
-		// `dep::` / `stdlib::` with no `::<symbol>` separator is malformed.
-		{"dep::", false, "", ""},
+		{"ext::dep::x", true, "dep", "dep"},
+		// Malformed: bare `ext::` with no path component.
+		{basetypes.OriginExt + "::", false, "", ""},
 		{"stdlib::axios", false, "", ""},
-		{"external::", false, "", ""},
+		{basetypes.OriginExt + "::", false, "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.target, func(t *testing.T) {

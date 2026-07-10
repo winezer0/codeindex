@@ -29,7 +29,7 @@ type MatchResult struct {
 //     an explicit inter-project import to wire up. Iteration 1 keeps
 //     it simple: orphan rather than pair.
 //
-// "Effective" means: WorkspaceID / ProjectID if set, else RepoPrefix —
+// "Effective" means: WorkspaceID if set, else RepoPrefix —
 // the "missing → repo-name" default. So the previous behaviour (one
 // repo = one workspace = one project) still drops out for callers
 // that haven't started populating the slugs yet.
@@ -52,13 +52,12 @@ func Match(reg *Registry) MatchResult {
 
 	// Collect every contract once (the byID lists already cover all
 	// contracts) and bucket them by (effectiveWorkspace,
-	// effectiveProject, ID, role). We can't just iterate AllIDs and
-	// then split by workspace/project because two providers for the
-	// same ID in different projects must be reported as separate
+	// effectiveWorkspace, ID, role). We can't just iterate AllIDs and
+	// then split by workspace because two providers for the
+	// same ID in different workspaces must be reported as separate
 	// orphan groups, not lumped together.
 	type bucketKey struct {
 		workspace string
-		project   string
 		id        string
 	}
 	providers := make(map[bucketKey][]Contract)
@@ -68,7 +67,6 @@ func Match(reg *Registry) MatchResult {
 		for _, c := range reg.ByID(id) {
 			key := bucketKey{
 				workspace: c.EffectiveWorkspace(),
-				project:   c.EffectiveProject(),
 				id:        id,
 			}
 			switch c.Role {
@@ -191,9 +189,9 @@ func matcherIdentity(c Contract) string {
 // CrossLinks group under the method-level side's contract ID (see
 // rpcGroupID) so bridge materialisation keeps per-RPC granularity.
 func joinRPCCanonical(result *MatchResult) {
-	type svcKey struct{ ws, proj, svc string }
+	type svcKey struct{ ws, svc string }
 	type methodKey struct {
-		ws, proj, svc, method string
+		ws, svc, method string
 	}
 
 	// Index every RPC-family contract on BOTH sides of the existing
@@ -216,8 +214,6 @@ func joinRPCCanonical(result *MatchResult) {
 		if !isRPCFamily(p) {
 			continue
 		}
-		// The matched list repeats a provider once per consumer it
-		// paired with; index each record once.
 		idKey := matcherIdentity(p)
 		if _, dup := provSeen[idKey]; dup {
 			continue
@@ -227,11 +223,11 @@ func joinRPCCanonical(result *MatchResult) {
 		if svc == "" {
 			continue
 		}
-		sk := svcKey{p.EffectiveWorkspace(), p.EffectiveProject(), svc}
+		sk := svcKey{p.EffectiveWorkspace(), svc}
 		provBySvc[sk] = append(provBySvc[sk], p)
 		if method != "" {
-			provByMethod[methodKey{sk.ws, sk.proj, svc, method}] = append(
-				provByMethod[methodKey{sk.ws, sk.proj, svc, method}], p)
+			provByMethod[methodKey{sk.ws, svc, method}] = append(
+				provByMethod[methodKey{sk.ws, svc, method}], p)
 		}
 	}
 
@@ -251,11 +247,11 @@ func joinRPCCanonical(result *MatchResult) {
 		if svc == "" {
 			continue
 		}
-		sk := svcKey{c.EffectiveWorkspace(), c.EffectiveProject(), svc}
+		sk := svcKey{c.EffectiveWorkspace(), svc}
 		consBySvc[sk] = append(consBySvc[sk], c)
 		if method != "" {
-			consByMethod[methodKey{sk.ws, sk.proj, svc, method}] = append(
-				consByMethod[methodKey{sk.ws, sk.proj, svc, method}], c)
+			consByMethod[methodKey{sk.ws, svc, method}] = append(
+				consByMethod[methodKey{sk.ws, svc, method}], c)
 		}
 	}
 
@@ -287,13 +283,10 @@ func joinRPCCanonical(result *MatchResult) {
 		if svc == "" {
 			continue
 		}
-		sk := svcKey{c.EffectiveWorkspace(), c.EffectiveProject(), svc}
+		sk := svcKey{c.EffectiveWorkspace(), svc}
 		if method != "" {
-			provs := provByMethod[methodKey{sk.ws, sk.proj, svc, method}]
+			provs := provByMethod[methodKey{sk.ws, svc, method}]
 			if len(provs) == 0 {
-				// No method-level provider — fall back to service-
-				// level providers only. Joining a different method's
-				// provider would be wrong.
 				for _, p := range provBySvc[sk] {
 					if _, pm := rpcServiceMethod(p); pm == "" {
 						provs = append(provs, p)
@@ -305,14 +298,12 @@ func joinRPCCanonical(result *MatchResult) {
 			}
 			continue
 		}
-		// Service-level consumer joins every provider of the service.
 		for _, p := range provBySvc[sk] {
 			emit(p, c)
 		}
 	}
 
-	// Orphan providers seek consumers (covers the registration-site
-	// provider whose consumers all exact-matched the IDL definition).
+	// Orphan providers seek consumers.
 	for _, p := range result.OrphanProviders {
 		if !isRPCFamily(p) {
 			continue
@@ -324,9 +315,9 @@ func joinRPCCanonical(result *MatchResult) {
 		if svc == "" {
 			continue
 		}
-		sk := svcKey{p.EffectiveWorkspace(), p.EffectiveProject(), svc}
+		sk := svcKey{p.EffectiveWorkspace(), svc}
 		if method != "" {
-			cons := consByMethod[methodKey{sk.ws, sk.proj, svc, method}]
+			cons := consByMethod[methodKey{sk.ws, svc, method}]
 			if len(cons) == 0 {
 				for _, c := range consBySvc[sk] {
 					if _, cm := rpcServiceMethod(c); cm == "" {

@@ -17,7 +17,7 @@ func sqlFnNode(g graph_store.Store, id, name string) {
 func sqlCaller(g graph_store.Store, callerID, fn string) *basetypes.Edge {
 	g.AddNode(&basetypes.Node{ID: callerID, Kind: basetypes.KindFunction, Name: lastSeg(callerID), FilePath: "app.ts", Language: "typescript"})
 	e := &basetypes.Edge{
-		From: callerID, To: "unresolved::sqlfn::" + fn, Kind: basetypes.EdgeCalls,
+		From: callerID, To: sqlCallPrefix + fn, Kind: basetypes.EdgeCalls,
 		SourceFile: "app.ts", Line: 2, Meta: map[string]any{"via": sqlCallsiteVia, "sql_function": fn},
 	}
 	g.AddEdge(e)
@@ -43,7 +43,7 @@ func TestResolveSQLCallsites_AmbiguousStaysPlaceholder(t *testing.T) {
 	sqlFnNode(g, "a.sql::calc", "calc")
 	sqlFnNode(g, "b.sql::calc", "calc")
 	assert.Equal(t, 0, ResolveSQLCallsites(g))
-	assert.Equal(t, "unresolved::sqlfn::calc", e.To, "ambiguous SQL function stays unresolved")
+	assert.Equal(t, sqlCallPrefix+"calc", e.To, "ambiguous SQL function stays unresolved")
 }
 
 func TestResolveSQLCallsites_NoSQLFunction(t *testing.T) {

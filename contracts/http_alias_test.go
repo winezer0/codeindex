@@ -233,11 +233,11 @@ async function loadUsers() {
 
 	reg := NewRegistry()
 	for _, c := range prov {
-		c.RepoPrefix, c.WorkspaceID, c.ProjectID = "core", "ws", "ws"
+		c.RepoPrefix, c.WorkspaceID = "core", "ws"
 		reg.Add(c)
 	}
 	for _, c := range cons {
-		c.RepoPrefix, c.WorkspaceID, c.ProjectID = "web", "ws", "ws"
+		c.RepoPrefix, c.WorkspaceID = "web", "ws"
 		reg.Add(c)
 	}
 

@@ -25,18 +25,12 @@ func (idx *Indexer) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes.
 		if n.FilePath != "" && !strings.HasPrefix(n.FilePath, prefix) {
 			n.FilePath = prefix + n.FilePath
 		}
-		// 更新 workspace_id 和 project_id 元数据
+		// 更新 workspace_id 元数据
 		if idx.workspaceID != "" {
 			if n.Meta == nil {
 				n.Meta = make(map[string]any)
 			}
 			n.Meta["workspace_id"] = idx.workspaceID
-		}
-		if idx.projectID != "" {
-			if n.Meta == nil {
-				n.Meta = make(map[string]any)
-			}
-			n.Meta["project_id"] = idx.projectID
 		}
 	}
 

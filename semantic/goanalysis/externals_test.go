@@ -67,7 +67,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Contains(t, sig, "Println")
 
 	// 标准库模块节点仅物化一次。
-	stdlib := g.GetNode("module::go:stdlib")
+	stdlib := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]")
 	require.NotNil(t, stdlib, "expected synthetic stdlib module node")
 	assert.Equal(t, basetypes.KindModule, stdlib.Kind)
 	assert.Equal(t, "stdlib", stdlib.Meta["module_kind"])
@@ -87,7 +87,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	// 外部符号 → 模块，通过 EdgeDependsOnModule 连接。
 	var modEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("ext::go:fmt::Println") {
-		if e.To == "module::go:stdlib" && e.Kind == basetypes.EdgeDependsOnModule {
+		if e.To == "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]" && e.Kind == basetypes.EdgeDependsOnModule {
 			modEdge = e
 			break
 		}
@@ -132,7 +132,7 @@ func Use() *packages.Config {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 
-	var modulePathPrefix = "module::go:golang.org/x/tools"
+	var modulePathPrefix = "[Package:golang.org/x/tools]"
 	var foundModule *basetypes.Node
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindModule {
@@ -379,7 +379,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 	// 标准库模块节点仅一个。
 	count := 0
 	for _, n := range g.AllNodes() {
-		if n.ID == "module::go:stdlib" {
+		if n.ID == "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]" {
 			count++
 		}
 	}

@@ -151,23 +151,6 @@ func TestConcurrency(t *testing.T) {
 	wg.Wait()
 }
 
-func TestNodeBrief(t *testing.T) {
-	n := &basetypes.Node{
-		ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo",
-		QualName: "pkg.Foo", FilePath: "a.go", StartLine: 10, EndLine: 20,
-		Language: "go", Meta: map[string]any{"signature": "func Foo()"},
-	}
-	b := n.Brief()
-	assert.Equal(t, "a.go::Foo", b["id"])
-	assert.Equal(t, "Foo", b["name"])
-	assert.Equal(t, basetypes.NodeKind("function"), b["kind"])
-	assert.Equal(t, "a.go", b["file_path"])
-	assert.Equal(t, 10, b["start_line"])
-	// Should NOT contain meta, qual_name, end_line, language.
-	_, hasMeta := b["meta"]
-	assert.False(t, hasMeta)
-}
-
 func TestValidNodeKind(t *testing.T) {
 	assert.True(t, basetypes.ValidNodeKind(basetypes.KindFunction))
 	assert.True(t, basetypes.ValidNodeKind(basetypes.KindFile))

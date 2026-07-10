@@ -59,7 +59,7 @@ func extractDartShape(src []byte, startLine, endLine int) *Shape {
 	inner := body[openIdx+1 : closeIdx]
 
 	lines := strings.Split(inner, "\n")
-	shape := &Shape{Kind: "class"}
+	shape := &Shape{Kind: "class"} //TODO 硬编码修复
 	var pendingAnnotations []string
 	nesting := 0
 

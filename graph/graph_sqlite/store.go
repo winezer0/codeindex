@@ -279,7 +279,7 @@ func (s *Store) prepare() error {
 	const nodeCols = lookupNodeCols
 
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -389,7 +389,7 @@ func scanNode(scanner interface {
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.EndLine, &n.Language,
-		&n.RepoPrefix, &n.WorkspaceID, &n.ProjectID,
+		&n.RepoPrefix, &n.WorkspaceID,
 		&sig, &vis, &doc, &ext, &metaBlob,
 	)
 	if err != nil {
@@ -450,7 +450,7 @@ func (s *Store) AddNode(n *basetypes.Node) {
 	// neither the resolver mint path nor the hydrator carries its own
 	// "don't persist" branch. A dropped proxy node is re-minted on
 	// demand after a restart.
-	if n.IsProxyNode() {
+	if basetypes.IsProxyNode(n) {
 		return
 	}
 	s.writeMu.Lock()
@@ -474,7 +474,7 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 	_, err = stmt.Exec(
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.EndLine, n.Language,
-		n.RepoPrefix, n.WorkspaceID, n.ProjectID,
+		n.RepoPrefix, n.WorkspaceID,
 		sig, vis, doc, ext, metaBlob,
 	)
 	return err
