@@ -16,7 +16,7 @@ import (
 // every node-shaped SELECT in the package. It must stay in sync with
 // scanNode. The promoted columns (signature/visibility/doc/external)
 // precede meta.
-const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, end_line, language, pkg_name, workspace_id, signature, visibility, doc, external, meta`
+const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, end_line, language, pkg_name, workspace_id, type_name, signature, visibility, doc, external, meta`
 const lookupEdgeCols = `from_id, to_id, kind, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta`
 
 // FindNodesByNameContaining returns nodes whose Name contains substr,

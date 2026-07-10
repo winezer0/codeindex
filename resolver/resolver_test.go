@@ -291,12 +291,12 @@ func TestResolveMethodCall_TypeAware(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/server.go::Server.Start", Kind: basetypes.KindMethod, Name: "Start",
 		FilePath: "pkg/server.go", Language: "go",
-		Meta: map[string]any{"receiver": "Server"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Server"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/client.go::Client.Start", Kind: basetypes.KindMethod, Name: "Start",
 		FilePath: "pkg/client.go", Language: "go",
-		Meta: map[string]any{"receiver": "Client"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Client"},
 	})
 
 	// Call edge with type hint → should resolve to Server.Start.
@@ -321,7 +321,7 @@ func TestResolveMethodCall_TypeAware_Fallback(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/b.go::Server.Start", Kind: basetypes.KindMethod, Name: "Start",
 		FilePath: "pkg/b.go", Language: "go",
-		Meta: map[string]any{"receiver": "Server"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Server"},
 	})
 
 	// Call edge with unknown type → falls back to name-only.
@@ -345,7 +345,7 @@ func TestResolveMethodCall_NoMeta(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/b.go::Server.Start", Kind: basetypes.KindMethod, Name: "Start",
 		FilePath: "pkg/b.go", Language: "go",
-		Meta: map[string]any{"receiver": "Server"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Server"},
 	})
 
 	// Call edge with nil Meta → existing behavior.
@@ -378,7 +378,7 @@ func TestResolveAll_MethodValuePromotesReadToReferences(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/handler.go::Handler.HandleHealth", Kind: basetypes.KindMethod, Name: "HandleHealth",
 		FilePath: "pkg/handler.go", Language: "go",
-		Meta: map[string]any{"receiver": "Handler"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Handler"},
 	})
 
 	// Mirror what the Go extractor emits for `h.HandleHealth` in arg position.
@@ -418,7 +418,7 @@ func TestResolveAll_ReturnsAndTypedAsResolveToType(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/apex/apex.go::Apex.Language", Kind: basetypes.KindMethod, Name: "Language",
 		FilePath: "pkg/apex/apex.go", StartLine: 11, Language: "go",
-		Meta: map[string]any{"receiver": "Apex"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Apex"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/ocaml/ocaml.go::GetLanguage", Kind: basetypes.KindFunction, Name: "GetLanguage",
@@ -501,7 +501,7 @@ func TestResolveAll_FieldReadStaysAsReads(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/types.go::Counter.count", Kind: basetypes.KindField, Name: "count",
 		FilePath: "pkg/types.go", Language: "go",
-		Meta: map[string]any{"receiver": "Counter"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Counter"},
 	})
 
 	edge := &basetypes.Edge{
@@ -554,7 +554,7 @@ func TestResolveMethodCall_ImportReachabilityFilter(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/parser/registry.go::Registry.Register", Kind: basetypes.KindMethod, Name: "Register",
 		FilePath: "pkg/parser/registry.go", Language: "go",
-		Meta: map[string]any{"receiver": "Registry"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Registry"},
 	})
 
 	// Unrelated package: pkg/daemon. NOT imported.
@@ -562,7 +562,7 @@ func TestResolveMethodCall_ImportReachabilityFilter(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/daemon/overlay.go::OverlayManager.Register", Kind: basetypes.KindMethod, Name: "Register",
 		FilePath: "pkg/daemon/overlay.go", Language: "go",
-		Meta: map[string]any{"receiver": "OverlayManager"},
+		Meta: map[string]any{basetypes.MetaReceiver: "OverlayManager"},
 	})
 
 	// Import edge: register.go → pkg/parser/registry.go (pre-resolved).
@@ -608,7 +608,7 @@ func TestResolveMethodCall_LocalityPrefersSamePackage(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/a/helpers.go::Helper.Do", Kind: basetypes.KindMethod, Name: "Do",
 		FilePath: "pkg/a/helpers.go", Language: "go",
-		Meta: map[string]any{"receiver": "Helper"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Helper"},
 	})
 
 	// Imported but cross-package: pkg/aaa/util.go::AAA.Do (sorts first
@@ -617,7 +617,7 @@ func TestResolveMethodCall_LocalityPrefersSamePackage(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/aaa/util.go::AAA.Do", Kind: basetypes.KindMethod, Name: "Do",
 		FilePath: "pkg/aaa/util.go", Language: "go",
-		Meta: map[string]any{"receiver": "AAA"},
+		Meta: map[string]any{basetypes.MetaReceiver: "AAA"},
 	})
 
 	// Caller's file imports pkg/aaa, so both packages are reachable.
@@ -664,12 +664,12 @@ func TestResolveMethodCall_InterfaceDispatchFanOut(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/email.go::EmailNotifier.Notify", Kind: basetypes.KindMethod, Name: "Notify",
 		FilePath: "pkg/email.go", Language: "go",
-		Meta: map[string]any{"receiver": "EmailNotifier"},
+		Meta: map[string]any{basetypes.MetaReceiver: "EmailNotifier"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "pkg/sms.go::SMSNotifier.Notify", Kind: basetypes.KindMethod, Name: "Notify",
 		FilePath: "pkg/sms.go", Language: "go",
-		Meta: map[string]any{"receiver": "SMSNotifier"},
+		Meta: map[string]any{basetypes.MetaReceiver: "SMSNotifier"},
 	})
 
 	// Receiver type is the interface itself — ambiguous dispatch.

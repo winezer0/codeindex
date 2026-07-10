@@ -127,17 +127,17 @@ func TestScope_JavaEnclosingClassPreference(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "app/User.java::User.save", Kind: basetypes.KindMethod, Name: "save",
 		FilePath: "app/User.java", Language: "java",
-		Meta: map[string]any{"receiver": "User", MetaScopeClass: "User"},
+		Meta: map[string]any{basetypes.MetaReceiver: "User", MetaScopeClass: "User"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "app/User.java::User.validate", Kind: basetypes.KindMethod, Name: "validate",
 		FilePath: "app/User.java", Language: "java",
-		Meta: map[string]any{"receiver": "User", MetaScopeClass: "User"},
+		Meta: map[string]any{basetypes.MetaReceiver: "User", MetaScopeClass: "User"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "app/Other.java::Other.validate", Kind: basetypes.KindMethod, Name: "validate",
 		FilePath: "app/Other.java", Language: "java",
-		Meta: map[string]any{"receiver": "Other", MetaScopeClass: "Other"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Other", MetaScopeClass: "Other"},
 	})
 	// User.save() calls validate() unqualified — must bind to User.validate.
 	e := &basetypes.Edge{
@@ -172,18 +172,18 @@ func TestScope_JavaSuperChainWalk(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "app/Base.java::Base.helper", Kind: basetypes.KindMethod, Name: "helper",
 		FilePath: "app/Base.java", Language: "java",
-		Meta: map[string]any{"receiver": "Base", MetaScopeClass: "Base"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Base", MetaScopeClass: "Base"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "app/Child.java::Child.run", Kind: basetypes.KindMethod, Name: "run",
 		FilePath: "app/Child.java", Language: "java",
-		Meta: map[string]any{"receiver": "Child", MetaScopeClass: "Child"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Child", MetaScopeClass: "Child"},
 	})
 	// Decoy: another class has a same-name `helper`.
 	g.AddNode(&basetypes.Node{
 		ID: "app/Other.java::Other.helper", Kind: basetypes.KindMethod, Name: "helper",
 		FilePath: "app/Other.java", Language: "java",
-		Meta: map[string]any{"receiver": "Other", MetaScopeClass: "Other"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Other", MetaScopeClass: "Other"},
 	})
 	// Child.run() calls helper() — should walk to Base.helper.
 	e := &basetypes.Edge{
@@ -217,17 +217,17 @@ func TestScope_PhpParentCall(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "src/Base.php::Base.handle", Kind: basetypes.KindMethod, Name: "handle",
 		FilePath: "src/Base.php", Language: "php",
-		Meta: map[string]any{"receiver": "Base", MetaScopeClass: "Base"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Base", MetaScopeClass: "Base"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "src/Child.php::Child.handle", Kind: basetypes.KindMethod, Name: "handle",
 		FilePath: "src/Child.php", Language: "php",
-		Meta: map[string]any{"receiver": "Child", MetaScopeClass: "Child"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Child", MetaScopeClass: "Child"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "src/Other.php::Other.handle", Kind: basetypes.KindMethod, Name: "handle",
 		FilePath: "src/Other.php", Language: "php",
-		Meta: map[string]any{"receiver": "Other", MetaScopeClass: "Other"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Other", MetaScopeClass: "Other"},
 	})
 	// Child.handle() calls parent::handle() — must bind to Base.handle.
 	e := &basetypes.Edge{
@@ -252,17 +252,17 @@ func TestScope_PhpSelfCall(t *testing.T) {
 	g.AddNode(&basetypes.Node{
 		ID: "src/Service.php::Service.boot", Kind: basetypes.KindMethod, Name: "boot",
 		FilePath: "src/Service.php", Language: "php",
-		Meta: map[string]any{"receiver": "Service", MetaScopeClass: "Service"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Service", MetaScopeClass: "Service"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "src/Service.php::Service.init", Kind: basetypes.KindMethod, Name: "init",
 		FilePath: "src/Service.php", Language: "php",
-		Meta: map[string]any{"receiver": "Service", MetaScopeClass: "Service"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Service", MetaScopeClass: "Service"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID: "src/Other.php::Other.init", Kind: basetypes.KindMethod, Name: "init",
 		FilePath: "src/Other.php", Language: "php",
-		Meta: map[string]any{"receiver": "Other", MetaScopeClass: "Other"},
+		Meta: map[string]any{basetypes.MetaReceiver: "Other", MetaScopeClass: "Other"},
 	})
 	e := &basetypes.Edge{
 		From: "src/Service.php::Service.boot", To: "UNRS::*.init",

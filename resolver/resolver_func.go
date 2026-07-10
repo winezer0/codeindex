@@ -110,12 +110,16 @@ func edgeReceiverType(e *basetypes.Edge) string {
 	return ""
 }
 
-// nodeReceiverType extracts the receiver type from a method Node.Meta.
+// nodeReceiverType extracts the receiver type from a method Node.
+// 优先读取 TypeName 字段，其次 Meta[basetypes.MetaReceiver]。
 func nodeReceiverType(n *basetypes.Node) string {
+	if n.TypeName != "" {
+		return n.TypeName
+	}
 	if n.Meta == nil {
 		return ""
 	}
-	if rt, ok := n.Meta["receiver"].(string); ok {
+	if rt, ok := n.Meta[basetypes.MetaReceiver].(string); ok {
 		return rt
 	}
 	return ""

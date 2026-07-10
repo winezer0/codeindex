@@ -210,14 +210,14 @@ func soleInFileMatching(candidates []*basetypes.Node, re *regexp.Regexp) string 
 
 // nodeReceiverType returns the declared receiver type for a method
 // node (e.g. "UsersServer" from a method on *UsersServer). Prefers the
-// extractor's pre-computed Meta["receiver"] since the signature format
+// extractor's pre-computed Meta[basetypes.MetaReceiver] since the signature format
 // varies by language — Go can be stored as "func ((s *T))" or
 // "func (s *T)" depending on the pipeline. Falls back to a signature
 // scan only when the explicit meta is absent.
 var goRecvFallbackRE = regexp.MustCompile(`func\s*\(+\s*\w+\s+\*?(\w+)\s*\)+`)
 
 func nodeReceiverType(n *basetypes.Node) string {
-	if recv, ok := n.Meta["receiver"].(string); ok && recv != "" {
+	if recv, ok := n.Meta[basetypes.MetaReceiver].(string); ok && recv != "" {
 		return recv
 	}
 	sig, _ := n.Meta["signature"].(string)

@@ -1,29 +1,50 @@
 ﻿package indexer
 
 import (
+	"path"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 )
 
-// applyPkgName 为 ExtractionResult 中所有节点 ID、边端点和文件路径添加仓库前缀。
-// 在单仓库模式（pkgName 为空）下是一个无操作函数。
-//
-// 多仓库模式下，所有节点 ID 都以 "<prefix>/" 开头，这样不同仓库的同名符号
-// 不会在共享图存储中发生 ID 冲突。
+// applyPkgName 为 ExtractionResult 中的所有节点设置 PkgName，
+// 并补充 QualName。
 func (idx *Indexer) applyPkgName(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	if idx.pkgName == "" {
 		return
 	}
 	prefix := idx.pkgName + "/"
 
-	// 重写节点 ID 和文件路径
+	// 重写节点 ID 和文件路径，设置 PkgName 和 QualName
 	for _, n := range nodes {
 		if !strings.HasPrefix(n.ID, prefix) {
 			n.ID = prefix + n.ID
 		}
 		if n.FilePath != "" && !strings.HasPrefix(n.FilePath, prefix) {
 			n.FilePath = prefix + n.FilePath
+		}
+		// 填充 PkgName（提取器未设置时用 indexer 配置）
+		if n.PkgName == "" {
+			n.PkgName = idx.pkgName
+		}
+		// 填充 TypeName（从 Meta[basetypes.MetaReceiver] 提取，兼容直接构造的节点）
+		if n.TypeName == "" && n.Meta != nil {
+			if recv, ok := n.Meta[basetypes.MetaReceiver].(string); ok {
+				n.TypeName = recv
+			}
+		}
+		// 填充 QualName（无论是否已设置，都用目录前缀保证唯一性）
+		if n.PkgName != "" {
+			dir := path.Dir(n.FilePath)
+			if dir == "." {
+				dir = ""
+			}
+			dir = strings.ReplaceAll(dir, "/", ".")
+			if n.TypeName != "" {
+				n.QualName = dir + "/" + n.PkgName + "." + n.TypeName + "." + n.Name
+			} else {
+				n.QualName = dir + "/" + n.PkgName + "." + n.Name
+			}
 		}
 		// 更新 workspace_id 元数据
 		if idx.workspaceID != "" {

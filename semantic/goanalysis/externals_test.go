@@ -257,7 +257,7 @@ func Write() {
 	realNode := g.GetNode("ext::go:os::File.Write")
 	require.NotNil(t, realNode, "expected ext::go:os::File.Write to be created")
 	assert.Equal(t, basetypes.KindMethod, realNode.Kind)
-	assert.Equal(t, "File", realNode.Meta["receiver"])
+	assert.Equal(t, "File", realNode.Meta[basetypes.MetaReceiver])
 
 	var realEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Write") {

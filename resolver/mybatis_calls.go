@@ -24,7 +24,7 @@ const myBatisStubPrefix = unresolvedPrefix + "mybatis::"
 // `<mapper namespace>` 即 Java 接口 FQCN（`com.app.UserMapper`）；语句 `id`
 // 即方法名（`findUser`）。Java 抽取器把接口方法发出为
 // `<filePath>::<SimpleClassName>.<method>` 形状的节点，并打上
-// `Meta["receiver"]=<SimpleClassName>`。因此该连接用 `<SimpleClassName>.<id>`
+// `Meta[basetypes.MetaReceiver]=<SimpleClassName>`。因此该连接用 `<SimpleClassName>.<id>`
 // （Java 节点 ID 末尾的 `::Class.method` 组成部分）对每个 Java 方法节点做后缀
 // 匹配，优先同仓库候选，回退到工作区范围内唯一的匹配。
 //
@@ -211,7 +211,7 @@ func myBatisJoinKey(namespace, statement string) string {
 
 // javaMethodJoinKey returns the "<SimpleClassName>.<method>" key for a
 // Java method node. The Java extractor emits method node IDs shaped
-// `<filePath>::<ClassName>.<method>` and stamps `Meta["receiver"]` with
+// `<filePath>::<ClassName>.<method>` and stamps `Meta[basetypes.MetaReceiver]` with
 // the class name; the trailing `::`-delimited component of the ID is the
 // canonical source, with the receiver Meta as a fallback when the ID
 // carries a disambiguating suffix (e.g. `_L42`).
@@ -226,7 +226,7 @@ func javaMethodJoinKey(n *basetypes.Node) string {
 	// The tail is normally "Class.method"; honour a one-off
 	// line-disambiguated suffix the extractor appends on collisions
 	// ("Class.method_L42") by reconstructing from receiver + Name.
-	if recv, _ := n.Meta["receiver"].(string); recv != "" && n.Name != "" {
+	if recv, _ := n.Meta[basetypes.MetaReceiver].(string); recv != "" && n.Name != "" {
 		simple := recv
 		if i := strings.LastIndex(simple, "."); i >= 0 {
 			simple = simple[i+1:]

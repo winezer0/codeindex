@@ -153,7 +153,7 @@ func (e *EventBusExtractor) matchInterface(b EventBusBoundary, filePath, text st
 			if n.Kind != basetypes.KindMethod {
 				continue
 			}
-			recv, _ := n.Meta["receiver"].(string)
+			recv, _ := n.Meta[basetypes.MetaReceiver].(string)
 			if recv != className && !strings.HasPrefix(n.ID, filePath+"::"+className+".") {
 				continue
 			}

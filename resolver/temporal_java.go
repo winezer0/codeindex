@@ -152,7 +152,7 @@ func stampTemporalRole(g graph_store.Store, n *basetypes.Node, role, name string
 
 // buildJavaMethodViews materialises two indexes over every Java
 // method node in the graph: methodsByFile groups nodes whose Meta has
-// NO "receiver" (interface methods, per the Java extractor's
+// NO basetypes.MetaReceiver (interface methods, per the Java extractor's
 // convention); methodsByReceiver groups nodes whose Meta carries a
 // non-empty receiver. One NodesByKind scan replaces the N AllNodes()
 // passes the old collectJavaInterfaceMethods + methodsOfJavaType
@@ -167,7 +167,7 @@ func buildJavaMethodViews(g graph_store.Store, ifaceCount int) (map[string][]*ba
 		if n == nil || n.Language != "java" {
 			continue
 		}
-		recv, _ := n.Meta["receiver"].(string)
+		recv, _ := n.Meta[basetypes.MetaReceiver].(string)
 		if recv == "" {
 			methodsByFile[n.FilePath] = append(methodsByFile[n.FilePath], n)
 		} else {
@@ -197,7 +197,7 @@ func collectJavaInterfaceMethodsFromIndex(iface *basetypes.Node, methodsByFile m
 }
 
 // methodsOfJavaTypeFromIndex returns the method nodes whose
-// Meta["receiver"] matches the type's name (or the receiver-suffix
+// Meta[basetypes.MetaReceiver] matches the type's name (or the receiver-suffix
 // shape on the class node's ID). Consumes the methodsByReceiver view
 // built by buildJavaMethodViews so the scan is O(methods of this
 // receiver) rather than O(every node).

@@ -264,7 +264,7 @@ func (a *applier) findMember(idx *fileIndex, owner, name string) *basetypes.Node
 		if n.Kind != basetypes.KindField && n.Kind != basetypes.KindVariable {
 			continue
 		}
-		if recv, _ := n.Meta["receiver"].(string); recv == owner {
+		if recv, _ := n.Meta[basetypes.MetaReceiver].(string); recv == owner {
 			return n
 		}
 	}

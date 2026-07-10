@@ -25,7 +25,7 @@ func newBindTestGraph(pkgName string, methods []struct {
 			Meta:     map[string]any{},
 		}
 		if m.recv != "" {
-			n.Meta["receiver"] = m.recv
+			n.Meta[basetypes.MetaReceiver] = m.recv
 		}
 		g.AddNode(n)
 	}

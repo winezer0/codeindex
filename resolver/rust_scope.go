@@ -14,11 +14,11 @@ import (
 //  1. impl 块方法属主。`Foo::new()` 解析到定义在 `impl Foo { fn new(...) }` 中
 //     的 `new` 方法。Rust 抽取器在调用边上把完整 scoped path 打上 Meta["rust_path"]
 //     （"Foo::new"）；本 pass 读取限定符（"Foo"），把末尾段绑定到属主类型
-//     （Node.Meta["receiver"]）为该限定符的方法。解析于 ast_resolved——receiver
+//     （Node.Meta[basetypes.MetaReceiver]）为该限定符的方法。解析于 ast_resolved——receiver
 //     类型在源码中具名，故该绑定在限定符的类型内结构上无歧义。
 //
 //  2. self / Self receiver。在 `impl Foo` 内部，`self.bar()` 和 `Self::new()`
-//     解析到 Foo 的方法。调用方是携带 Meta["receiver"]="Foo" 的 Rust 方法节点，
+//     解析到 Foo 的方法。调用方是携带 Meta[basetypes.MetaReceiver]="Foo" 的 Rust 方法节点，
 //     故从调用方读取其外层 impl 类型，并把该调用绑定到该属主的方法。解析于
 //     ast_resolved。
 //

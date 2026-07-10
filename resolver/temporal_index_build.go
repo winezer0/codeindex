@@ -229,7 +229,7 @@ func buildTemporalIndex(g graph_store.Store, registerEdges, annotatedEdges []*ba
 	//     <file>::<name> nodes whose StartLine sits inside the
 	//     interface's line range).
 	//   - methodsByReceiver: receiver class name → []*method (used for
-	//     impl-class methods, which carry Meta["receiver"]).
+	//     impl-class methods, which carry Meta[basetypes.MetaReceiver]).
 	// One pass beats AllNodes() per interface.
 	javaMethodsByFile, javaMethodsByReceiver := buildJavaMethodViews(g, len(javaIfaces))
 

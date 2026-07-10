@@ -46,7 +46,7 @@ func (b *grpcTestGraph) addServerImpl(typeName, dir, repo string, methods ...str
 		mid := dir + "/impl.go::" + typeName + "." + m
 		b.g.AddNode(&basetypes.Node{
 			ID: mid, Kind: basetypes.KindMethod, Name: m, FilePath: dir + "/impl.go", PkgName: repo,
-			Meta: map[string]any{"receiver": typeName},
+			Meta: map[string]any{basetypes.MetaReceiver: typeName},
 		})
 		b.g.AddEdge(&basetypes.Edge{From: mid, To: typeID, Kind: basetypes.EdgeMemberOf, SourceFile: dir + "/impl.go", Line: 1})
 		out[m] = mid

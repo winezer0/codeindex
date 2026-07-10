@@ -65,7 +65,7 @@ func rubySupertypes(n *sitter.Node, src []byte) []langspec.SuperRef {
 		if c.Type() != "call" {
 			return
 		}
-		if c.ChildByFieldName("receiver") != nil {
+		if c.ChildByFieldName(basetypes.MetaReceiver) != nil {
 			return
 		}
 		method := langspec.FieldText(c, "method", src)
@@ -180,7 +180,7 @@ func rubyCall(n *sitter.Node, src []byte) (*sitter.Node, string, bool) {
 	if n.Type() != "call" {
 		return nil, "", false
 	}
-	recv := n.ChildByFieldName("receiver")
+	recv := n.ChildByFieldName(basetypes.MetaReceiver)
 	if recv == nil {
 		return nil, "", false
 	}
@@ -198,7 +198,7 @@ func rubyNewExprType(n *sitter.Node, src []byte) string {
 	if langspec.FieldText(n, "method", src) != "new" {
 		return ""
 	}
-	recv := n.ChildByFieldName("receiver")
+	recv := n.ChildByFieldName(basetypes.MetaReceiver)
 	if recv == nil {
 		return ""
 	}

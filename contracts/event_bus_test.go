@@ -71,7 +71,7 @@ func TestEventBus_InterfaceConsumer(t *testing.T) {
 `)
 	nodes := []*basetypes.Node{
 		{ID: "app.py::OrderHandler", Kind: basetypes.KindType, Name: "OrderHandler", FilePath: "app.py", StartLine: 1, EndLine: 3},
-		{ID: "app.py::OrderHandler.handle", Kind: basetypes.KindMethod, Name: "handle", FilePath: "app.py", StartLine: 2, EndLine: 3, Meta: map[string]any{"receiver": "OrderHandler"}},
+		{ID: "app.py::OrderHandler.handle", Kind: basetypes.KindMethod, Name: "handle", FilePath: "app.py", StartLine: 2, EndLine: 3, Meta: map[string]any{basetypes.MetaReceiver: "OrderHandler"}},
 	}
 	ext := &EventBusExtractor{Boundaries: []EventBusBoundary{
 		{Name: "bus", Type: "consumer", Interface: "CallbackHandler"},

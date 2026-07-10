@@ -125,7 +125,7 @@ func (b *temporalTestGraph) addJavaImpl(classID, name, filePath, ifaceID string,
 		mn := &basetypes.Node{
 			ID: mid, Kind: basetypes.KindMethod, Name: m,
 			FilePath: filePath, Language: "java",
-			Meta: map[string]any{"receiver": name},
+			Meta: map[string]any{basetypes.MetaReceiver: name},
 		}
 		b.g.AddNode(mn)
 		methodNodes[m] = mn

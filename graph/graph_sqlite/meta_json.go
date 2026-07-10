@@ -367,6 +367,7 @@ var promotedMetaColumns = []struct {
 	name string
 	ddl  string
 }{
+	{"type_name", "type_name TEXT"},
 	{"signature", "signature TEXT"},
 	{"visibility", "visibility TEXT"},
 	{"doc", "doc TEXT"},
