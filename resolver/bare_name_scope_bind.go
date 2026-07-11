@@ -54,7 +54,7 @@ func (r *Resolver) bindBareNameScopeRefs() {
 	// rather than a graph-wide FindNodesByName.
 	owned := map[string][]scopeNode{}
 	for n := range r.graph.NodesByKind(basetypes.KindLocal) {
-		owner := enclosingFunctionForBinding(n.ID)
+		owner := enclosingFunctionForBinding(n.ID, r.graph)
 		if owner == "" {
 			continue
 		}
@@ -63,7 +63,7 @@ func (r *Resolver) bindBareNameScopeRefs() {
 		})
 	}
 	for n := range r.graph.NodesByKind(basetypes.KindParam) {
-		owner := enclosingFunctionForBinding(n.ID)
+		owner := enclosingFunctionForBinding(n.ID, r.graph)
 		if owner == "" {
 			continue
 		}
@@ -112,12 +112,12 @@ func (r *Resolver) tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNo
 		return ""
 	}
 	name := repoutils.UnresolvedName(e.To)
-	if name == "" || strings.ContainsAny(name, ".*:#") {
+	if name == "" || strings.ContainsAny(name, ".*:") {
 		// Not a bare identifier — leave to other passes (qualified
 		// names, *.method, etc.).
 		return ""
 	}
-	ownerID := enclosingFunctionForBinding(e.From)
+	ownerID := enclosingFunctionForBinding(e.From, r.graph)
 	if ownerID == "" {
 		return ""
 	}
@@ -183,22 +183,15 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 	return paramID
 }
 
-// enclosingFunctionForBinding strips the per-binding suffix added by
-// the Go extractor (`#local:`, `#param:`, `#closure`, `#tparam:`) to
-// recover the owner function/method ID. If `id` has no suffix it's
-// returned unchanged — the caller is already a function/method node
-// directly (the per-edge From is the function itself for things like
-// the `ext::foo` import edge inside `func Foo()`).
-// Also handles the Rust extractor's param format which stores the
-// owner ID in the ToNode's OwnerID field.
-func enclosingFunctionForBinding(id string) string {
-	if i := strings.Index(id, "#"); i > 0 {
-		return id[:i]
-	}
-	// Rust params use MakeToNodePARAM which encodes the owner in OwnerID.
-	// When no # suffix exists, extract the owner from the ToNode encoding.
-	if tn := basetypes.ParseToNode(id); tn.OwnerID != "" {
-		return tn.OwnerID
+// enclosingFunctionForBinding finds the owner function/method ID for
+// a param/local/closure/generic-param node by looking for an EdgeMemberOf
+// or EdgeParamOf out-edge. If no owner edge is found, returns the id
+// unchanged — the caller is likely already a function/method node.
+func enclosingFunctionForBinding(id string, g graph_store.Reader) string {
+	for _, e := range g.GetOutEdges(id) {
+		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
+			return e.To
+		}
 	}
 	return id
 }

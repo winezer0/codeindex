@@ -60,7 +60,7 @@ func (idx *Indexer) applyPkgName(nodes []*basetypes.Node, edges []*basetypes.Edg
 		if !strings.HasPrefix(e.From, prefix) {
 			e.From = prefix + e.From
 		}
-		if !strings.HasPrefix(e.To, prefix) && !strings.HasPrefix(e.To, "UNRS::") && !strings.HasPrefix(e.To, "ext::") {
+		if !strings.HasPrefix(e.To, prefix) && !basetypes.IsUnresolvedTarget(e.To) && !basetypes.IsExternalOrigin(e.To) {
 			e.To = prefix + e.To
 		}
 		if e.SourceFile != "" && !strings.HasPrefix(e.SourceFile, prefix) {

@@ -29,7 +29,7 @@ var (
 
 	// KindModule for stdlib `encoding/json`.
 	_stdlibJSONModuleID = basetypes.ToNode{
-		NodeKind: basetypes.KindModule, Name: "encoding/json", PkgName: "encoding/json",
+		NodeKind: basetypes.KindModule, Name: "json", PkgName: "encoding/json",
 		Origin: basetypes.OriginExt, Language: "go", IsResolved: true,
 	}.ToString()
 
@@ -46,12 +46,17 @@ var (
 	}.ToString()
 
 	// dep symbol for assert.True — the default branch of
-	// attributeGoExternalCalls emits "ext::<path>::<symbol>".
-	_depAssertTrueID = "ext::github.com/stretchr/testify/assert::True"
+	// attributeGoExternalCalls emits unified format.
+	_depAssertTrueID = basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "True",
+		PkgName: "github.com/stretchr/testify/assert",
+		Origin:  basetypes.OriginExt, Language: "go", IsResolved: true,
+	}.ToString()
 
 	// KindModule for dep `github.com/stretchr/testify/assert` — ToString().
+	// Name is the last path segment per lastImportSegment().
 	_depAssertModuleID = basetypes.ToNode{
-		NodeKind: basetypes.KindModule, Name: "github.com/stretchr/testify/assert",
+		NodeKind: basetypes.KindModule, Name: "assert",
 		PkgName: "github.com/stretchr/testify/assert",
 		Origin:  basetypes.OriginExt, Language: "go", IsResolved: true,
 	}.ToString()
@@ -86,7 +91,7 @@ func TestAttributeGoExternalCalls_StdlibFunctionMaterialised(t *testing.T) {
 	require.NotNil(t, mod, "module parent must be materialised")
 	assert.Equal(t, basetypes.KindModule, mod.Kind)
 	assert.Equal(t, "fmt", mod.Name)
-	assert.Equal(t, "external", mod.Meta["role"])
+	assert.Equal(t, "stdlib", mod.Meta["role"])
 	assert.Equal(t, "go", mod.Meta["ecosystem"])
 
 	// EdgeMemberOf: symbol -> module.
@@ -117,8 +122,7 @@ func TestAttributeGoExternalCalls_DepUsesFullImportPath(t *testing.T) {
 	require.NotNil(t, sym)
 	assert.Equal(t, "True", sym.Name)
 	assert.Equal(t, "github.com/stretchr/testify/assert", sym.Meta["module_path"])
-	// module_role maps "ext::" → "ext" in the production code now.
-	assert.Equal(t, "ext", sym.Meta["module_role"])
+	assert.Equal(t, "external", sym.Meta["module_role"])
 
 	mod := g.GetNode(_depAssertModuleID)
 	require.NotNil(t, mod)

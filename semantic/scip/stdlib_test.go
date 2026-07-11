@@ -119,16 +119,16 @@ func TestSharedStdlibModuleID(t *testing.T) {
 		lang string
 		want string
 	}{
-		{name: "Go", lang: "go", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]"},
-		{name: "Python", lang: "python", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:python]::[Origin:ext]"},
-		{name: "TypeScript", lang: "typescript", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:typescript]::[Origin:ext]"},
-		{name: "Java", lang: "java", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:java]::[Origin:ext]"},
-		{name: "C#", lang: "csharp", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:csharp]::[Origin:ext]"},
-		{name: "Rust", lang: "rust", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:rust]::[Origin:ext]"},
-		{name: "Ruby", lang: "ruby", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:ruby]::[Origin:ext]"},
-		{name: "Dart", lang: "dart", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:dart]::[Origin:ext]"},
-		{name: "C++", lang: "cpp", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:cpp]::[Origin:ext]"},
-		{name: "PHP", lang: "php", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:php]::[Origin:ext]"},
+		{name: "Go", lang: "go", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]"},
+		{name: "Python", lang: "python", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:python]::[Origin:ext]"},
+		{name: "TypeScript", lang: "typescript", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:typescript]::[Origin:ext]"},
+		{name: "Java", lang: "java", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:java]::[Origin:ext]"},
+		{name: "C#", lang: "csharp", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:csharp]::[Origin:ext]"},
+		{name: "Rust", lang: "rust", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:rust]::[Origin:ext]"},
+		{name: "Ruby", lang: "ruby", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:ruby]::[Origin:ext]"},
+		{name: "Dart", lang: "dart", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:dart]::[Origin:ext]"},
+		{name: "C++", lang: "cpp", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:cpp]::[Origin:ext]"},
+		{name: "PHP", lang: "php", want: "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:php]::[Origin:ext]"},
 	}
 	for _, tt := range tests {
 		got := sharedStdlibModuleID(tt.lang)
@@ -145,7 +145,7 @@ func TestEnsureExternalNode_GoStdlibRoutesToSharedModule(t *testing.T) {
 	assert.Equal(t, "ext::go:fmt::Println", nodeID)
 
 	// 模块节点应是共享的 module::go:stdlib，而非独立的 module::go:fmt
-	moduleNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]")
+	moduleNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]")
 	require.NotNil(t, moduleNode, "stdlib module node must exist")
 	assert.Equal(t, basetypes.KindModule, moduleNode.Kind)
 	assert.Equal(t, "stdlib", moduleNode.Name)
@@ -154,12 +154,12 @@ func TestEnsureExternalNode_GoStdlibRoutesToSharedModule(t *testing.T) {
 	assert.Equal(t, "fmt", moduleNode.Meta["path"])
 
 	// 独立的 module::go:fmt 不应存在
-	assert.Nil(t, g.GetNode("NODE::[module]::[fmt]::[]::[0]::[0]::[Package:fmt]::[Language:go]::[Origin:ext]"), "per-package module node must not exist for stdlib")
+	assert.Nil(t, g.GetNode("NODE::[module]::[fmt]::[]::[0]::[0]::[PkgName:fmt]::[Language:go]::[Origin:ext]"), "per-package module node must not exist for stdlib")
 
 	// EdgeDependsOnModule 应指向共享的 stdlib 模块节点
 	edges := g.GetOutEdges(nodeID)
 	require.Len(t, edges, 1)
-	assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]", edges[0].To)
+	assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]", edges[0].To)
 }
 
 func TestEnsureExternalNode_PythonStdlibRoutesToSharedModule(t *testing.T) {
@@ -171,18 +171,18 @@ func TestEnsureExternalNode_PythonStdlibRoutesToSharedModule(t *testing.T) {
 	assert.Equal(t, "ext::python:os::getenv", nodeID)
 
 	// 模块节点是共享的 module::python:stdlib
-	sharedNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:python]::[Origin:ext]")
+	sharedNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:python]::[Origin:ext]")
 	require.NotNil(t, sharedNode, "shared stdlib module node must exist")
 	assert.Equal(t, "stdlib", sharedNode.Name)
 
 	// 独立模块节点不应存在
-	assert.Nil(t, g.GetNode("NODE::[module]::[os]::[]::[0]::[0]::[Package:os]::[Language:python]::[Origin:ext]"))
+	assert.Nil(t, g.GetNode("NODE::[module]::[os]::[]::[0]::[0]::[PkgName:os]::[Language:python]::[Origin:ext]"))
 
 	// 非标准库仍使用独立模块节点
 	symbol2 := "scip-python pypi flask 2.3.0 flask.Flask."
 	nodeID2 := ensureExternalNode(g, symbol2, "python", "scip-python")
 	assert.Equal(t, "ext::python:flask::Flask", nodeID2)
-	assert.NotNil(t, g.GetNode("NODE::[module]::[flask]::[]::[0]::[0]::[Package:flask]::[Language:python]::[Origin:ext]"), "non-stdlib must have per-package module node")
+	assert.NotNil(t, g.GetNode("NODE::[module]::[flask]::[]::[0]::[0]::[PkgName:flask]::[Language:python]::[Origin:ext]"), "non-stdlib must have per-package module node")
 	_ = nodeID2
 }
 
@@ -197,13 +197,13 @@ func TestEnsureExternalNode_MultipleGoStdlibsShareOneModuleNode(t *testing.T) {
 	_ = ensureExternalNode(g, "scip-go gomod sync v1.0.0 sync.Mutex.Lock().", "go", "scip-go")
 
 	// 共享的 stdlib 模块节点只有一个
-	sharedNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]")
+	sharedNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]")
 	require.NotNil(t, sharedNode)
 
 	// 不应有独立的 module::go:fmt、module::go:net/http 等
-	assert.Nil(t, g.GetNode("NODE::[module]::[fmt]::[]::[0]::[0]::[Package:fmt]::[Language:go]::[Origin:ext]"))
-	assert.Nil(t, g.GetNode("NODE::[module]::[http]::[]::[0]::[0]::[Package:net/http]::[Language:go]::[Origin:ext]"))
-	assert.Nil(t, g.GetNode("NODE::[module]::[json]::[]::[0]::[0]::[Package:encoding/json]::[Language:go]::[Origin:ext]"))
+	assert.Nil(t, g.GetNode("NODE::[module]::[fmt]::[]::[0]::[0]::[PkgName:fmt]::[Language:go]::[Origin:ext]"))
+	assert.Nil(t, g.GetNode("NODE::[module]::[http]::[]::[0]::[0]::[PkgName:net/http]::[Language:go]::[Origin:ext]"))
+	assert.Nil(t, g.GetNode("NODE::[module]::[json]::[]::[0]::[0]::[PkgName:encoding/json]::[Language:go]::[Origin:ext]"))
 
 	// 外部符号节点本身应独立存在（ext:: 节点不受影响）
 	assert.NotNil(t, g.GetNode("ext::go:fmt::Println"))
@@ -217,7 +217,7 @@ func TestEnsureExternalNode_MultipleGoStdlibsShareOneModuleNode(t *testing.T) {
 	} {
 		edges := g.GetOutEdges(extID)
 		require.Len(t, edges, 1, "symbol %s must have exactly one edge", extID)
-		assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]", edges[0].To,
+		assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]", edges[0].To,
 			"symbol %s must point to shared stdlib module", extID)
 	}
 }
@@ -230,11 +230,11 @@ func TestEnsureExternalNode_NonStdlibKeepsPerPackageModule(t *testing.T) {
 	_ = ensureExternalNode(g, "scip-go gomod github.com/foo/baz v1.0.0 pkg.Bar().", "go", "scip-go")
 
 	// 各自使用独立模块节点
-	assert.NotNil(t, g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]"))
-	assert.NotNil(t, g.GetNode("NODE::[module]::[baz]::[]::[0]::[0]::[Package:github.com/foo/baz]::[Language:go]::[Origin:ext]"))
+	assert.NotNil(t, g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Origin:ext]"))
+	assert.NotNil(t, g.GetNode("NODE::[module]::[baz]::[]::[0]::[0]::[PkgName:github.com/foo/baz]::[Language:go]::[Origin:ext]"))
 
 	// 不应有共享 stdlib 节点
-	assert.Nil(t, g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]"))
+	assert.Nil(t, g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]"))
 }
 
 func TestEnsureExternalNode_StdlibAndNonStdlibCoexist(t *testing.T) {
@@ -245,16 +245,16 @@ func TestEnsureExternalNode_StdlibAndNonStdlibCoexist(t *testing.T) {
 	_ = ensureExternalNode(g, "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", "go", "scip-go")
 
 	// 共享 stdlib 节点
-	assert.NotNil(t, g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]"))
+	assert.NotNil(t, g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]"))
 	// 非标准库独立模块节点
-	assert.NotNil(t, g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]"))
+	assert.NotNil(t, g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Origin:ext]"))
 
 	// 验证边指向正确
 	stdlibEdges := g.GetOutEdges("ext::go:fmt::Println")
 	require.Len(t, stdlibEdges, 1)
-	assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[Package:stdlib]::[Language:go]::[Origin:ext]", stdlibEdges[0].To)
+	assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Origin:ext]", stdlibEdges[0].To)
 
 	nonStdlibEdges := g.GetOutEdges("ext::go:github.com/foo/bar::Foo")
 	require.Len(t, nonStdlibEdges, 1)
-	assert.Equal(t, "NODE::[module]::[bar]::[]::[0]::[0]::[Package:github.com/foo/bar]::[Language:go]::[Origin:ext]", nonStdlibEdges[0].To)
+	assert.Equal(t, "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Origin:ext]", nonStdlibEdges[0].To)
 }

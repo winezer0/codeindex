@@ -100,7 +100,17 @@ func (r *Refiner) refineStep(step *EdgeStep) string {
 		return ""
 	}
 	toOwner, toName, ok := splitBindingID(step.To)
-	if !ok || fromOwner != toOwner || fromName == "" || toName == "" {
+	if !ok || fromName == "" || toName == "" {
+		return ""
+	}
+	// 统一格式下 owner 为空，通过 EdgeMemberOf 查找所有者
+	if fromOwner == "" {
+		fromOwner = ownerByEdgeMemberOf(r.g, step.From)
+	}
+	if toOwner == "" {
+		toOwner = ownerByEdgeMemberOf(r.g, step.To)
+	}
+	if fromOwner == "" || toOwner == "" || fromOwner != toOwner {
 		return ""
 	}
 	ent := r.entryFor(fromOwner)
@@ -153,7 +163,10 @@ func (r *Refiner) refineStep(step *EdgeStep) string {
 // bindingDefStmt 根据绑定节点ID定位其定义语句：
 // 参数变量匹配CFG入口块合成param语句；局部变量匹配覆盖该绑定行的定义语句
 func (r *Refiner) bindingDefStmt(ent *refEntry, id, name string) *cfg.Statement {
-	if strings.Contains(id, "#param:") {
+	// 统一格式：解析 ToNode 判断 KindParam
+	tn := basetypes.ParseUnifiedNodeID(id)
+	isParam := tn.NodeKind == basetypes.KindParam
+	if isParam {
 		for _, st := range ent.c.Stmts {
 			if st.Kind != "param" {
 				continue
@@ -215,11 +228,26 @@ func (r *Refiner) insert(key string, ent *refEntry) {
 	r.order = append(r.order, key)
 }
 
-// splitBindingID 拆分索引阶段生成的绑定节点ID，拆解为所属函数ID、纯变量名
-// 两种绑定格式尾部均带有@位置后缀，函数内部会自动剔除后缀保证变量名匹配CFG：
-// 局部变量：<函数ID>#local:<变量名>@+行偏移
-// 形参：<函数ID>#param:<变量名> 或 <函数ID>#param:<变量名>@参数下标（多语言用于区分同名参数）
+// ownerByEdgeMemberOf 通过 EdgeMemberOf 边查找节点所属函数。
+func ownerByEdgeMemberOf(g graph_store.Reader, id string) string {
+	for _, e := range g.GetOutEdges(id) {
+		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
+			return e.To
+		}
+	}
+	return ""
+}
+
+// splitBindingID 从绑定节点ID中提取变量名。
+// 统一格式 `UNRS::[local]::[name]::...` 或 `UNRS::[param]::[name]::...` 直接取 Name；
+// 旧格式 `owner#local:name` 仍兼容存量数据。
+// 返回值 owner 仅对旧格式有效（嵌入在 ID 中），统一格式下需通过 GetOutEdges 查找。
 func splitBindingID(id string) (owner, name string, ok bool) {
+	tn := basetypes.ParseUnifiedNodeID(id)
+	if tn.NodeKind == basetypes.KindLocal || tn.NodeKind == basetypes.KindParam {
+		return "", tn.Name, true
+	}
+	// 旧格式兼容
 	if i := strings.Index(id, "#local:"); i > 0 {
 		return id[:i], trimBindingSuffix(id[i+len("#local:"):]), true
 	}

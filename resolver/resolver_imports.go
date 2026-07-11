@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/codeindex/pkg/stdlib"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -24,8 +25,6 @@ import (
 func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveStats) {
 	sep := strings.LastIndex(spec, "::")
 	if sep < 0 {
-		// Malformed — treat as unresolved so we don't leak the
-		// "UNRS::extern::" prefix into the graph.
 		e.To = basetypes.ToNode{
 			NodeKind:   basetypes.KindImport,
 			Name:       spec,
@@ -38,16 +37,33 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 	importPath := spec[:sep]
 	symbol := spec[sep+2:]
 
-	// Pass 1: does the symbol live in a file under this import path?
-	// Reuse dirIndex populated by buildDirIndexes — no extra scan.
-	// cachedFindNodesByName lands in the per-pass batch cache for
-	// the common worker hot path; falls through to the store when
-	// called outside ResolveAll.
+	// Derive the caller's language for correct stdlib detection.
+	callerLang := ""
+	if callerNode := r.graph.GetNode(e.From); callerNode != nil {
+		callerLang = callerNode.Language
+	}
+
+	// Pass 0: use the import graph (EdgeImports) to resolve the import
+	// alias to an actual file scope. This handles namespace imports like
+	// `import * as helpers from './helpers'` where the import alias needs
+	// to be mapped to the resolved file node via EdgeImports edges.
+	importedFilePath := r.resolveImportAliasFromGraph(e.From, importPath)
+
 	callerRepo := r.callerPkgName(e)
 	candidates := r.cachedFindNodesByName(symbol)
 	for _, c := range candidates {
 		if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod && c.Kind != basetypes.KindType && c.Kind != basetypes.KindInterface {
 			continue
+		}
+		// If we resolved the import to a specific file, restrict the
+		// search to that file's scope.
+		if importedFilePath != "" {
+			if c.FilePath != importedFilePath {
+				continue
+			}
+			e.To = c.ID
+			stats.Resolved++
+			return
 		}
 		dir := filepath.ToSlash(filepath.Dir(c.FilePath))
 		crossRepo := callerRepo != "" && c.PkgName != "" && c.PkgName != callerRepo
@@ -67,18 +83,74 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 		}
 	}
 
-	if isStdlibLike(importPath) {
-		e.To = basetypes.MakeToNodeBASE("go", symbol, importPath).ToString()
+	if stdlib.IsStdLib(callerLang, importPath) {
+		tn := basetypes.MakeToNodeBASE(callerLang, symbol, importPath)
+		e.To = tn.ToString()
 	} else {
 		e.To = basetypes.ToNode{
 			NodeKind:   basetypes.KindFunction,
 			Name:       symbol,
 			PkgName:    importPath,
 			Origin:     basetypes.OriginExt,
+			Language:   callerLang,
 			IsResolved: true,
 		}.ToString()
 	}
 	stats.External++
+}
+
+// resolveImportAliasFromGraph 利用已解析的 EdgeImports 图将导入别名映射到实际文件路径。
+// 例如 `import * as helpers from './helpers'` 中，alias="helpers"，
+// 对应的 EdgeImports 边的 To 指向 `app/helpers/index.ts` 文件节点。
+func (r *Resolver) resolveImportAliasFromGraph(fromID string, alias string) string {
+	if alias == "" {
+		return ""
+	}
+	// 标准化别名：去除相对路径前缀 `./` 和 `../`，因为 EdgeImports.Alias
+	// 保存的是本地别名（如 "helpers"），而 spec 中的 importPath 可能
+	// 包含源码路径前缀（如 "./helpers"）。
+	normalizedAlias := strings.TrimPrefix(alias, "./")
+	normalizedAlias = strings.TrimPrefix(normalizedAlias, "../")
+
+	// 从调用方节点向上查找到文件节点。
+	seen := map[string]bool{}
+	queue := []string{fromID}
+	for len(queue) > 0 {
+		curr := queue[0]
+		queue = queue[1:]
+		if seen[curr] {
+			continue
+		}
+		seen[curr] = true
+
+		node := r.graph.GetNode(curr)
+		if node == nil {
+			continue
+		}
+		// 找到文件节点：检查其 EdgeImports 出边
+		if node.Kind == basetypes.KindFile {
+			for _, ie := range r.graph.GetOutEdges(curr) {
+				if ie.Kind != basetypes.EdgeImports {
+					continue
+				}
+				if ie.Alias == normalizedAlias || ie.Alias == alias {
+					target := r.graph.GetNode(ie.To)
+					if target != nil && target.Kind == basetypes.KindFile {
+						return target.FilePath
+					}
+				}
+			}
+			return ""
+		}
+		// 对于函数/方法节点，通过 EnclosingFromID 找到其所属的文件节点
+		if node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod {
+			fileID := basetypes.EnclosingFromID(curr, node.Kind)
+			if fileID != "" {
+				queue = append(queue, fileID)
+			}
+		}
+	}
+	return ""
 }
 
 // resolveImport resolves import edges to package, file, or dependency targets.

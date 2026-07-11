@@ -10,6 +10,30 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// extNode creates a unified-format external function node ID for testing.
+func extNode(name, pkg string) string {
+	return basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       name,
+		PkgName:    pkg,
+		Origin:     basetypes.OriginExt,
+		Language:   "go",
+		IsResolved: true,
+	}.ToString()
+}
+
+// stdNode creates a unified-format stdlib function node ID for testing.
+func stdNode(name, pkg string) string {
+	return basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       name,
+		PkgName:    pkg,
+		Origin:     basetypes.OriginStd,
+		Language:   "go",
+		IsResolved: true,
+	}.ToString()
+}
+
 // outCallTarget returns the To of the single call/reference out-edge of
 // nodeID (the tests below give each caller exactly one).
 func outCallTarget(g graph_store.Store, nodeID string) string {
@@ -25,11 +49,11 @@ func TestSynthesizeExternalCallsForFiles(t *testing.T) {
 	g := graph_memory.New()
 	// app.go calls an external dependency.
 	g.AddNode(&basetypes.Node{ID: "app.go::run", Kind: basetypes.KindFunction, Name: "run", FilePath: "app.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: "dep::github.com/stripe/stripe-go::Charge", Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 10})
+	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: extNode("Charge", "github.com/stripe/stripe-go"), Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 10})
 	// other.go also calls an external dependency — it must be untouched
 	// by a file-scoped pass over app.go alone.
 	g.AddNode(&basetypes.Node{ID: "other.go::f", Kind: basetypes.KindFunction, Name: "f", FilePath: "other.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: "other.go::f", To: "dep::github.com/aws/aws-sdk-go::New", Kind: basetypes.EdgeCalls, SourceFile: "other.go", Line: 5})
+	g.AddEdge(&basetypes.Edge{From: "other.go::f", To: extNode("New", "github.com/aws/aws-sdk-go"), Kind: basetypes.EdgeCalls, SourceFile: "other.go", Line: 5})
 
 	n := SynthesizeExternalCallsForFiles(g, true, []string{"app.go"})
 	assert.Equal(t, 1, n, "only app.go's external call is synthesized")
@@ -38,28 +62,28 @@ func TestSynthesizeExternalCallsForFiles(t *testing.T) {
 	assert.Equal(t, want, outCallTarget(g, "app.go::run"), "app.go's edge retargeted onto the synthetic node")
 	require.NotNil(t, g.GetNode(want), "synthetic external node materialised")
 
-	assert.Equal(t, "dep::github.com/aws/aws-sdk-go::New", outCallTarget(g, "other.go::f"),
+	assert.Equal(t, extNode("New", "github.com/aws/aws-sdk-go"), outCallTarget(g, "other.go::f"),
 		"a file outside the scope keeps its raw external terminal")
 }
 
 func TestSynthesizeExternalCallsForFiles_StdlibFiltered(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "app.go::run", Kind: basetypes.KindFunction, Name: "run", FilePath: "app.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: "std::fmt::Sprintf", Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 3})
+	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: stdNode("Sprintf", "fmt"), Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 3})
 	// A stdlib hop is noise — not synthesized.
 	assert.Equal(t, 0, SynthesizeExternalCallsForFiles(g, true, []string{"app.go"}))
-	assert.Equal(t, "std::fmt::Sprintf", outCallTarget(g, "app.go::run"))
+	assert.Equal(t, stdNode("Sprintf", "fmt"), outCallTarget(g, "app.go::run"))
 }
 
 func TestSynthesizeExternalCallsForFiles_GatedAndEmpty(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "app.go::run", Kind: basetypes.KindFunction, Name: "run", FilePath: "app.go", Language: "go"})
-	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: "dep::github.com/x/y::Z", Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 1})
+	g.AddEdge(&basetypes.Edge{From: "app.go::run", To: extNode("Z", "github.com/x/y"), Kind: basetypes.EdgeCalls, SourceFile: "app.go", Line: 1})
 
 	assert.Equal(t, 0, SynthesizeExternalCallsForFiles(g, false, []string{"app.go"}), "disabled is a no-op")
 	assert.Equal(t, 0, SynthesizeExternalCallsForFiles(g, true, nil), "no files is a no-op")
 	// Untouched in both cases.
-	assert.Equal(t, "dep::github.com/x/y::Z", outCallTarget(g, "app.go::run"))
+	assert.Equal(t, extNode("Z", "github.com/x/y"), outCallTarget(g, "app.go::run"))
 }
 
 // TestSynthesizeExternalCalls_Equivalence pins that the file-scoped pass
@@ -69,9 +93,9 @@ func TestSynthesizeExternalCalls_Equivalence(t *testing.T) {
 	build := func() graph_store.Store {
 		g := graph_memory.New()
 		g.AddNode(&basetypes.Node{ID: "a.go::f", Kind: basetypes.KindFunction, Name: "f", FilePath: "a.go", Language: "go"})
-		g.AddEdge(&basetypes.Edge{From: "a.go::f", To: "dep::github.com/x/y::Z", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
+		g.AddEdge(&basetypes.Edge{From: "a.go::f", To: extNode("Z", "github.com/x/y"), Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
 		g.AddNode(&basetypes.Node{ID: "b.go::g", Kind: basetypes.KindFunction, Name: "g", FilePath: "b.go", Language: "go"})
-		g.AddEdge(&basetypes.Edge{From: "b.go::g", To: "ext::svc.internal/api", Kind: basetypes.EdgeReferences, SourceFile: "b.go", Line: 2})
+		g.AddEdge(&basetypes.Edge{From: "b.go::g", To: extNode("svc.internal/api", "svc.internal/api"), Kind: basetypes.EdgeReferences, SourceFile: "b.go", Line: 2})
 		return g
 	}
 	full := build()

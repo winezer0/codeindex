@@ -116,9 +116,9 @@ export function fetchUser(): void {
   axios.get("/user");
 }`,
 			},
-			callerID:        "NODE::[function]::[fetchUser]::[web/api.ts]::[2]::[0]",
-			wantSyntheticID: externalCallNodeID("stdlib", "axios"),
-			wantEcosystem:   "stdlib",
+			callerID:        "NODE::[function]::[fetchUser]::[web/api.ts]::[2]::[7]::[PkgName:web]::[ArgCount:0]",
+			wantSyntheticID: externalCallNodeID("dep", "axios"),
+			wantEcosystem:   "dep",
 			wantImportPath:  "axios",
 		},
 		{
@@ -132,9 +132,9 @@ export function charge(): void {
   billing.createInvoice();
 }`,
 			},
-			callerID:        "NODE::[function]::[charge]::[web/orders.ts]::[2]::[0]",
-			wantSyntheticID: externalCallNodeID("stdlib", "@acme/billing-service-client"),
-			wantEcosystem:   "stdlib",
+			callerID:        "NODE::[function]::[charge]::[web/orders.ts]::[2]::[7]::[PkgName:web]::[ArgCount:0]",
+			wantSyntheticID: externalCallNodeID("dep", "@acme/billing-service-client"),
+			wantEcosystem:   "dep",
 			wantImportPath:  "@acme/billing-service-client",
 		},
 		{
@@ -151,7 +151,7 @@ func Pay() {
 	stripe.New("key")
 }`,
 			},
-			callerID:        "NODE::[function]::[Pay]::[svc/main.go]::[5]::[0]",
+			callerID:        "NODE::[function]::[Pay]::[svc/main.go]::[5]::[0]::[PkgName:main]",
 			wantSyntheticID: externalCallNodeID("dep", "github.com/acme/stripe"),
 			wantEcosystem:   "dep",
 			wantImportPath:  "github.com/acme/stripe",
@@ -167,9 +167,9 @@ def fetch():
     requests.get("/health")
 `,
 			},
-			callerID:        "NODE::[function]::[fetch]::[app/client.py]::[3]::[0]",
-			wantSyntheticID: externalCallNodeID("stdlib", "requests"),
-			wantEcosystem:   "stdlib",
+			callerID:        "NODE::[function]::[fetch]::[app/client.py]::[3]::[0]::[PkgName:app]::[ArgCount:0]",
+			wantSyntheticID: externalCallNodeID("dep", "requests"),
+			wantEcosystem:   "dep",
 			wantImportPath:  "requests",
 		},
 		{
@@ -186,7 +186,7 @@ func Log() {
 	fmt.Println("hello")
 }`,
 			},
-			callerID:  "NODE::[function]::[Log]::[svc/log.go]::[5]::[0]",
+			callerID:  "NODE::[function]::[Log]::[svc/log.go]::[5]::[0]::[PkgName:main]::[ArgCount:0]",
 			noiseOnly: true,
 		},
 		{
@@ -200,7 +200,7 @@ def home():
     os.getenv("HOME")
 `,
 			},
-			callerID:  "NODE::[function]::[home]::[app/env.py]::[3]::[0]",
+			callerID:  "NODE::[function]::[home]::[app/env.py]::[3]::[0]::[PkgName:app]::[ArgCount:0]",
 			noiseOnly: true,
 		},
 		{
@@ -240,28 +240,28 @@ export function read(): void {
 					"option OFF must leave call edges off synthetic nodes")
 			}
 
-			// Option ON: genuine externals get a synthetic terminal;
-			// noise (builtin / stdlib) is still filtered out.
-			gOn := buildMultiLangGraph(t, tc.files)
-			synthesizedOn := resolveAndSynthesize(gOn, true)
+		// Option ON: genuine externals get a synthetic terminal;
+		// noise (builtin / stdlib) is still filtered out.
+		gOn := buildMultiLangGraph(t, tc.files)
+		synthesizedOn := resolveAndSynthesize(gOn, true)
 
-			if tc.noiseOnly {
-				assert.Zero(t, synthesizedOn,
-					"noise filter must exclude builtin/stdlib calls")
-				for _, to := range callTargetsFrom(gOn, tc.callerID) {
-					assert.NotContains(t, to, externalCallPrefix,
-						"a builtin/stdlib call must not gain a synthetic node")
-				}
-				return
+		if tc.noiseOnly {
+			assert.Zero(t, synthesizedOn,
+				"noise filter must exclude builtin/stdlib calls")
+			for _, to := range callTargetsFrom(gOn, tc.callerID) {
+				assert.NotContains(t, to, externalCallPrefix,
+					"a builtin/stdlib call must not gain a synthetic node")
 			}
+			return
+		}
 
-			require.Positive(t, synthesizedOn,
-				"a genuine external call must be synthesized with the option ON")
+		require.Positive(t, synthesizedOn,
+			"a genuine external call must be synthesized with the option ON")
 
-			// The synthetic node exists and is marked unmistakably as
-			// both synthetic and external so analyzers can filter it.
-			node := gOn.GetNode(tc.wantSyntheticID)
-			require.NotNil(t, node, "synthetic external node must be added")
+		// The synthetic node exists and is marked unmistakably as
+		// both synthetic and external so analyzers can filter it.
+		node := gOn.GetNode(tc.wantSyntheticID)
+		require.NotNil(t, node, "synthetic external node must be added")
 			assert.Equal(t, basetypes.KindModule, node.Kind)
 			assert.Equal(t, tc.wantImportPath, node.Name)
 			assert.Equal(t, true, node.Meta["synthetic"])
@@ -313,7 +313,7 @@ export function fetchUser(): void {
 	assert.Equal(t, nodesAfterFirst, g.NodeCount(),
 		"re-run must not add a duplicate synthetic node")
 
-	syntheticID := externalCallNodeID("stdlib", "axios")
+	syntheticID := externalCallNodeID("dep", "axios")
 	require.Len(t, g.GetInEdges(syntheticID), 1,
 		"re-run must not accrete a duplicate inbound edge")
 }
@@ -350,33 +350,47 @@ def fetch():
 // placeholders, `builtin::` terminals, and already-synthesised nodes
 // are rejected.
 func TestParseExternalCallTarget(t *testing.T) {
+	// Unified-format helpers for test data
+	depFn := func(name, pkg string) string {
+		return basetypes.ToNode{
+			NodeKind: basetypes.KindFunction, Name: name, PkgName: pkg,
+			Origin: basetypes.OriginExt, IsResolved: true,
+		}.ToString()
+	}
+	stdFn := func(name, pkg string) string {
+		return basetypes.ToNode{
+			NodeKind: basetypes.KindFunction, Name: name, PkgName: pkg,
+			Origin: basetypes.OriginStd, IsResolved: true,
+		}.ToString()
+	}
 	cases := []struct {
 		target        string
 		wantOK        bool
 		wantEcosystem string
 		wantPath      string
 	}{
-		// Recognised: `ext::<path>::<symbol>` shape (the legacy `dep::`
-		// prefix was collapsed into `ext::` during the unified-ID migration).
-		{"ext::github.com/foo/bar::Baz", true, "dep", "github.com/foo/bar"},
-		{"ext::axios::get", true, "dep", "axios"},
-		{"ext::@acme/svc-client::call", true, "dep", "@acme/svc-client"},
-		// ext::<path> without a ::<symbol> separator — importPathOfExtern
-		// requires at least one :: after the prefix, so a bare path is rejected.
+		// Recognised: unified format with Origin=ext → dep.
+		{depFn("Baz", "github.com/foo/bar"), true, "dep", "github.com/foo/bar"},
+		{depFn("get", "axios"), true, "dep", "axios"},
+		{depFn("call", "@acme/svc-client"), true, "dep", "@acme/svc-client"},
+		// Recognised: unified format with Origin=std → stdlib.
+		{stdFn("Sprintf", "fmt"), true, "stdlib", "fmt"},
+		{stdFn("Println", "fmt"), true, "stdlib", "fmt"},
+		// ext::<path>::<symbol> (old format) — no longer recognised.
+		{"ext::github.com/foo/bar::Baz", false, "", ""},
+		{"ext::axios::get", false, "", ""},
+		{"ext::@acme/svc-client::call", false, "", ""},
 		{"ext::lodash", false, "", ""},
-		// Legacy prefixes are no longer recognised — the migration to
-		// unified IDs dropped `dep::`, `std::`, and `ext::`.
+		// dep:: / std:: (old formats) — no longer recognised.
 		{"dep::github.com/foo/bar::Baz", false, "", ""},
 		{"std::axios::get", false, "", ""},
 		{"std::@acme/svc-client::call", false, "", ""},
-		{"ext::lodash", false, "", ""},
 		// Rejected: real node IDs and non-external placeholders.
 		{"pkg/foo.go::Bar", false, "", ""},
 		{"UNRS::Foo", false, "", ""},
 		{"UNRS::*.foo", false, "", ""},
 		{"builtin::js::array::push", false, "", ""},
-		{"ext::dep::x", true, "dep", "dep"},
-		// Malformed: bare `ext::` with no path component.
+		// Malformed.
 		{basetypes.OriginExt + "::", false, "", ""},
 		{"std::axios", false, "", ""},
 		{basetypes.OriginExt + "::", false, "", ""},

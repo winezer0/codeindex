@@ -135,12 +135,15 @@ func (r *Resolver) attributeGoExternalCalls() {
 		case "std::":
 			symbolID = basetypes.MakeToNodeBASE("go", k.symbol, k.importPath).ToString()
 		default:
-			// dep:: / ext:: keep their legacy unprefixed form for
-			// now — they aren't covered by the stub-prefix migration
-			// (different module paths already provide repo-level
-			// distinction; same version pinning is enforced by go.mod
-			// per-repo).
-			symbolID = k.prefix + k.importPath + "::" + k.symbol
+			// All external (dep / ext) symbols use unified format.
+			symbolID = basetypes.ToNode{
+				NodeKind:   basetypes.KindFunction,
+				Name:       k.symbol,
+				PkgName:    k.importPath,
+				Origin:     basetypes.OriginExt,
+				Language:   "go",
+				IsResolved: true,
+			}.ToString()
 		}
 		r.graph.AddNode(&basetypes.Node{
 			ID:       symbolID,
@@ -169,9 +172,9 @@ func (r *Resolver) attributeGoExternalCalls() {
 }
 
 // splitGoExternalTarget recognises the three external-target prefixes
-// the resolver emits after resolveExtern. Returns the prefix
-// (`std::` / `dep::` / `ext::`), the import path, and the
-// symbol name. Returns ("", "", "") for any other shape so the pass
+// the resolver emits after resolveExtern, plus unified-format targets.
+// Returns the prefix (`std::` / `dep::` / `ext::`), the import path, and
+// the symbol name. Returns ("", "", "") for any other shape so the pass
 // can skip it cleanly.
 //
 // The stdlib case is matched via graph.IsStdlibOrigin so both the
@@ -179,12 +182,15 @@ func (r *Resolver) attributeGoExternalCalls() {
 // `<repo>::std::fmt::Errorf` shape (see internal/graph/stub.go)
 // route the same way. The returned bucket label stays `std::` for
 // downstream `k.prefix == "std::"` comparisons.
-// TODO 优化硬编码前缀支持 改为使用固定的解析方案
 func splitGoExternalTarget(target string) (prefix, importPath, symbol string) {
 	var body string
 	switch {
 	case basetypes.IsStdlibOrigin(target):
 		prefix = "std::"
+		body = basetypes.GetPkgName(target)
+	case basetypes.IsExternalOrigin(target):
+		// Unified format with OriginExt: parse via GetPkgName.
+		prefix = "ext::"
 		body = basetypes.GetPkgName(target)
 	case strings.HasPrefix(target, "dep::"):
 		prefix = "dep::"

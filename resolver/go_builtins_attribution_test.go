@@ -41,9 +41,9 @@ func TestAttributeGoBuiltins_Type(t *testing.T) {
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "NODE::[builtin]::[string]::[]::[0]::[0]::[Package:type]::[Language:go]::[Origin:std]", edge.To,
-		"typed_as `string` must retarget onto NODE::[builtin]::[string]::[]::[0]::[0]::[Package:type]::[Language:go]::[Origin:std]")
-	n := g.GetNode("NODE::[builtin]::[string]::[]::[0]::[0]::[Package:type]::[Language:go]::[Origin:std]")
+	assert.Equal(t, "NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Origin:std]", edge.To,
+		"typed_as `string` must retarget onto NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Origin:std]")
+	n := g.GetNode("NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Origin:std]")
 	require.NotNil(t, n)
 	assert.Equal(t, basetypes.KindBuiltin, n.Kind)
 	assert.Equal(t, "type", n.Meta["builtin_kind"])

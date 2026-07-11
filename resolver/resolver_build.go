@@ -82,13 +82,11 @@ func (r *Resolver) buildDepModuleIndex() {
 	r.depModuleIndex = by
 }
 
-// extractModulePath 从节点ID中提取模块路径，兼容新旧两种格式
+// extractModulePath 从节点ID中提取模块路径
 func extractModulePath(id string) string {
-	if tn := basetypes.ParseUnifiedNodeID(id); tn.PkgName != "" && tn.Origin == basetypes.OriginExt {
+	tn := basetypes.ParseUnifiedNodeID(id)
+	if tn.PkgName != "" && tn.Origin == basetypes.OriginExt {
 		return tn.PkgName
-	}
-	if strings.HasPrefix(id, "dep::") {
-		return strings.TrimPrefix(id, "dep::")
 	}
 	return ""
 }
@@ -147,7 +145,7 @@ func (r *Resolver) buildReachabilityIndex() {
 					importedDir = filepath.Dir(files[0].FilePath)
 				}
 			}
-		case strings.HasPrefix(e.To, "ext::"):
+		case basetypes.IsExternalOrigin(e.To):
 			// External / unindexed package — nothing to add.
 		default:
 			if n := r.graph.GetNode(e.To); n != nil && n.Kind == basetypes.KindFile {
@@ -186,6 +184,8 @@ func (r *Resolver) buildProvidesForIndex() {
 		var name string
 		if repoutils.IsUnresolvedTarget(to) {
 			name = repoutils.UnresolvedName(to)
+		} else if tn := basetypes.ParseUnifiedNodeID(to); tn.Name != "" {
+			name = tn.Name
 		} else if cut := strings.LastIndex(to, "::"); cut >= 0 {
 			name = to[cut+2:]
 		} else {

@@ -273,18 +273,20 @@ func isExternalCandidateTarget(to string) bool {
 // feed the same path.
 func parseExternalCallTarget(target string) (ecosystem, importPath string, ok bool) {
 	switch {
-	case strings.HasPrefix(target, "ext::"):
-		path := importPathOfExtern(strings.TrimPrefix(target, "ext::"))
-		if path == "" {
-			return "", "", false
-		}
-		return "dep", path, true
 	case basetypes.IsStdlibOrigin(target):
+		// Unified format with Origin=std: PkgName is "<importPath>::<symbol>".
 		path := importPathOfExtern(basetypes.GetPkgName(target))
 		if path == "" {
 			return "", "", false
 		}
 		return "stdlib", path, true
+	case basetypes.IsExternalOrigin(target):
+		// Unified format with Origin=ext: PkgName is "<importPath>::<symbol>".
+		path := importPathOfExtern(basetypes.GetPkgName(target))
+		if path == "" {
+			return "", "", false
+		}
+		return "dep", path, true
 	}
 	return "", "", false
 }

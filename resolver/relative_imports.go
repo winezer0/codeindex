@@ -90,21 +90,22 @@ func (r *Resolver) resolveRelativeImports() {
 			if lang == "python" {
 				resolved = resolvePython(path)
 			}
-		case strings.HasPrefix(e.To, "ext::") || strings.HasPrefix(e.To, "ext::"):
-			// Fallthrough path for Dart relative URIs the main
-			// resolveImport sweep landed at `ext::*`, plus a
-			// safety net for any Python relative stem that arrived
-			// here without the `pyrel::` marker.
-			path = strings.TrimPrefix(e.To, "ext::")
-			path = strings.TrimPrefix(path, "ext::")
+		default:
+			// Unified format: KindImport with Origin=ext.
+			tn := basetypes.ParseUnifiedNodeID(e.To)
+			if tn.NodeKind != basetypes.KindImport || tn.Origin != basetypes.OriginExt {
+				continue
+			}
+			path = tn.PkgName
+			if path == "" {
+				continue
+			}
 			switch lang {
 			case "python":
 				resolved = resolvePython(path)
 			case "dart":
 				resolved = resolveDart(e.From, path)
 			}
-		default:
-			continue
 		}
 		if resolved == "" {
 			// pyrel:: edges that don't find an internal target are

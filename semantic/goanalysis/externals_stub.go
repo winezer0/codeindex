@@ -90,27 +90,26 @@ func wantedEdgeKind(obj types.Object) basetypes.EdgeKind {
 	return ""
 }
 
-// isStubTarget 判断目标ID是否为 resolver 写入的 stub 字符串。 //TODO 移除旧的格式支持
+// isStubTarget 判断目标ID是否为 resolver 写入的 stub 字符串。
 func isStubTarget(to string) bool {
-	switch {
-	case basetypes.IsUnresolvedTarget(to),
-		strings.HasPrefix(to, "ext::"),
-		basetypes.IsStdlibOrigin(to),
-		strings.HasPrefix(to, "dep::"):
-		return true
-	}
-	return false
+	return basetypes.IsUnresolvedTarget(to) ||
+		basetypes.IsStdlibOrigin(to) ||
+		basetypes.IsExternalOrigin(to)
 }
 
 // stubTargetTrailingNameMatches 判断 stub 目标的尾部名称是否等于 name。
-// 支持多种编码格式：UNRS::FooBar、UNRS::*.Method、std::pkg::Sym 等。
+// 统一格式时通过 ParseUnifiedNodeID 提取 Name 字段。
 func stubTargetTrailingNameMatches(to, name string) bool {
-	trailing := to
-	if idx := strings.LastIndex(trailing, "::"); idx >= 0 {
-		trailing = trailing[idx+2:]
+	tn := basetypes.ParseUnifiedNodeID(to)
+	if tn.Name != "" {
+		return strings.TrimPrefix(tn.Name, "*.") == name
 	}
-	trailing = strings.TrimPrefix(trailing, "*.")
-	return trailing == name
+	// 旧版裸格式回退：取最后一段 :: 之后的内容
+	if idx := strings.LastIndex(to, "::"); idx >= 0 {
+		trailing := to[idx+2:]
+		return strings.TrimPrefix(trailing, "*.") == name
+	}
+	return strings.TrimPrefix(to, "*.") == name
 }
 
 // stubEdgeTargets 枚举 resolver 可能为外部对象写入的所有 stub 字符串。
@@ -124,7 +123,5 @@ func stubEdgeTargets(pkgName, importPath string, obj types.Object) []string {
 	}
 	return []string{
 		basetypes.MakeToNodeBASE("go", name, importPath).ToString(),
-		"dep::" + importPath + "::" + name,
-		"UNRS::extern::" + importPath + "::" + name,
 	}
 }

@@ -242,12 +242,12 @@ func buildNonGoModuleNode(seed moduleSeed) *basetypes.Node {
 	ecosystem := "pypi"
 	role := "external"
 	switch {
-	case strings.HasPrefix(seed.id, "module::python:stdlib"):
+	case strings.HasPrefix(seed.id, "module::python:std"):
 		ecosystem = "python:stdlib"
 		role = "stdlib"
 	case strings.HasPrefix(seed.id, "module::pypi:"):
 		ecosystem = "pypi"
-	case strings.HasPrefix(seed.id, "module::dart:stdlib"):
+	case strings.HasPrefix(seed.id, "module::dart:std"):
 		ecosystem = "dart:stdlib"
 		role = "stdlib"
 	case strings.HasPrefix(seed.id, "module::pub:"):
@@ -275,15 +275,11 @@ type moduleSeed struct {
 	path     string
 }
 
-// extractImportPath 从统一格式或旧格式的边目标中提取导入路径
+// extractImportPath 从统一格式的边目标中提取导入路径
 func extractImportPath(to string) string {
-	if tn := basetypes.ParseUnifiedNodeID(to); tn.Origin != "" {
+	tn := basetypes.ParseUnifiedNodeID(to)
+	if tn.Origin != "" {
 		return tn.PkgName
-	}
-	for _, prefix := range []string{"ext::", "ext::"} {
-		if after, ok := strings.CutPrefix(to, prefix); ok {
-			return after
-		}
 	}
 	return ""
 }

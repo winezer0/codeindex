@@ -54,7 +54,7 @@ func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	if strings.Contains(to, "#param:") {
 		return
 	}
-	if strings.HasPrefix(to, "UNRS::") || strings.HasPrefix(to, "ext::") {
+	if basetypes.IsUnresolvedTarget(to) || basetypes.IsExternalOrigin(to) {
 		return
 	}
 	calleeID := to
@@ -106,7 +106,7 @@ func findCallTarget(g graph_store.Store, callerID string, line int, calleeText s
 		if line != 0 && e.Line != line {
 			continue
 		}
-		if strings.HasPrefix(e.To, "UNRS::") {
+		if basetypes.IsUnresolvedTarget(e.To) {
 			continue
 		}
 		if calleeText != "" && callTargetMatches(e, calleeText) {
@@ -120,19 +120,29 @@ func findCallTarget(g graph_store.Store, callerID string, line int, calleeText s
 }
 
 // callTargetMatches 报告已解析调用边的文本形状是否与数据流边记录的 callee_target 匹配。
-// 将已解析 To 的尾部路径组件与提取时使用的 UNRS::… 形式进行比较。
+// 将已解析 To 的尾部名称与提取时使用的未解析目标名称进行比较。
 // 当同一源行上有多个调用时用作同行决胜条件（例如 `f(g())`）。
 func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	if call == nil || calleeText == "" {
 		return false
 	}
-	bare := strings.TrimPrefix(calleeText, "UNRS::")
-	bare = strings.TrimPrefix(bare, "extern::")
+	// 从 calleeText 提取符号名（统一格式优先）
+	bare := basetypes.ParseUnifiedNodeID(calleeText).Name
+	if bare == "" {
+		bare = strings.TrimPrefix(calleeText, "UNRS::")
+		bare = strings.TrimPrefix(bare, "extern::")
+	}
 	bare = strings.TrimPrefix(bare, "*.")
 	if bare == "" {
 		return false
 	}
+
+	// 从已解析 To 中提取尾部名称
 	to := call.To
+	tn := basetypes.ParseUnifiedNodeID(to)
+	if tn.Name != "" {
+		return tn.Name == bare
+	}
 	if i := strings.LastIndex(to, "::"); i >= 0 {
 		to = to[i+2:]
 	}

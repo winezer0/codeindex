@@ -280,20 +280,17 @@ func scoreSCIPEdgeCandidate(g semtypes.Store, edge *basetypes.Edge, toID string,
 	return score
 }
 
-// nodeKindFromID 根据节点 ID 读取图中的节点类型；外部符号和 unresolved 符号做轻量推断。
+// nodeKindFromID 根据节点 ID 读取图中的节点类型；外部符号和 unresolved 符号通过统一格式提取。
 func nodeKindFromID(g semtypes.Store, nodeID string) basetypes.NodeKind {
 	if g != nil {
 		if node := g.GetNode(nodeID); node != nil {
 			return node.Kind
 		}
 	}
-	if strings.HasPrefix(nodeID, "ext::") {
-		return basetypes.KindFunction
-	}
-	if strings.HasPrefix(nodeID, "UNRS::") {
-		if strings.Contains(nodeID, "extern::") || strings.HasSuffix(nodeID, "()") || strings.HasSuffix(nodeID, ".") {
-			return basetypes.KindFunction
-		}
+	// 统一格式：从 NodeKind 字段直接提取
+	tn := basetypes.ParseUnifiedNodeID(nodeID)
+	if tn.NodeKind != "" {
+		return tn.NodeKind
 	}
 	return ""
 }
@@ -303,13 +300,18 @@ func isCallableKind(kind basetypes.NodeKind) bool {
 	return kind == basetypes.KindFunction || kind == basetypes.KindMethod
 }
 
-// 例如：
-//   - UNRS::extern::fmt::Println → Println
-//   - ext::go:github.com/foo::Bar → Bar
-//   - main.go::Greeter → Greeter
-//   - main.go::HelloGreeter#local:h@+2 → h
+// 统一格式兼容提取：
+//   - NODE::[kind]::[name]::... → name
+//   - UNRS::[kind]::[name]::... → name
+//   - 旧格式如 main.go::Greeter → Greeter
 func extractNodeIDSymbol(nodeID string) string {
-	// 移除常见前缀
+	// 统一格式优先
+	tn := basetypes.ParseUnifiedNodeID(nodeID)
+	if tn.Name != "" {
+		return tn.Name
+	}
+
+	// 旧格式回退：移除常见前缀
 	nodeID = strings.TrimPrefix(nodeID, "UNRS::")
 	nodeID = strings.TrimPrefix(nodeID, "ext::")
 	nodeID = strings.TrimPrefix(nodeID, "main.go::")
@@ -329,11 +331,30 @@ func extractNodeIDSymbol(nodeID string) string {
 
 // isUnresolvedNodeID 判断节点 ID 是否仍为 unresolved 形式。
 func isUnresolvedNodeID(nodeID string) bool {
-	return strings.HasPrefix(nodeID, "UNRS::")
+	return basetypes.IsUnresolvedTarget(nodeID)
 }
 
 // classifyNodeID 基于节点 ID 粗略分类节点类别，用于二次过滤。
 func classifyNodeID(nodeID string) string {
+	// 统一格式：从 NodeKind 字段直接分类
+	if tn := basetypes.ParseUnifiedNodeID(nodeID); tn.NodeKind != "" {
+		switch tn.NodeKind {
+		case basetypes.KindParam, basetypes.KindLocal:
+			return "param"
+		case basetypes.KindModule:
+			return "module"
+		case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindType,
+			basetypes.KindInterface, basetypes.KindField, basetypes.KindVariable,
+			basetypes.KindConstant, basetypes.KindFile:
+			return "symbol"
+		}
+		if tn.Origin != "" && tn.Origin != basetypes.OriginLocal {
+			return "external"
+		}
+		return "unknown"
+	}
+
+	// 旧格式回退
 	switch {
 	case strings.Contains(nodeID, "#param:"):
 		return "param"
@@ -351,7 +372,13 @@ func classifyNodeID(nodeID string) string {
 }
 
 // extractOwnerHint 提取节点所属主体名称，用于方法/成员类场景的二次过滤。
+// 统一格式优先取 TypeName 字段；旧格式通过 :: 分隔取倒数第二段。
 func extractOwnerHint(nodeID string) string {
+	tn := basetypes.ParseUnifiedNodeID(nodeID)
+	if tn.TypeName != "" {
+		return tn.TypeName
+	}
+
 	if idx := strings.Index(nodeID, "#"); idx >= 0 {
 		nodeID = nodeID[:idx]
 	}
@@ -369,7 +396,21 @@ func extractOwnerHint(nodeID string) string {
 }
 
 // extractModuleHint 提取外部符号或模块节点中的模块提示信息。
+// 统一格式优先取 PkgName 字段；旧格式通过前缀剥离提取。
 func extractModuleHint(nodeID string) string {
+	tn := basetypes.ParseUnifiedNodeID(nodeID)
+	if tn.PkgName != "" && tn.Origin != "" && tn.Origin != basetypes.OriginLocal {
+		// 有 PkgName 的外部符号
+		if tn.Name != "" {
+			return tn.PkgName + "::" + tn.Name
+		}
+		return tn.PkgName
+	}
+	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
+		return tn.PkgName
+	}
+
+	// 旧格式回退
 	if strings.HasPrefix(nodeID, "module::") {
 		return strings.TrimPrefix(nodeID, "module::")
 	}

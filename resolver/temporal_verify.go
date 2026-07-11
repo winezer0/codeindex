@@ -115,7 +115,7 @@ func temporalVerifiable(e *basetypes.Edge) bool {
 	if !strings.HasPrefix(via, "temporal.") {
 		return false
 	}
-	if e.To == "" || strings.HasPrefix(e.To, "UNRS::") {
+	if e.To == "" || basetypes.IsUnresolvedTarget(e.To) {
 		return false // unresolved placeholder — nothing to verify
 	}
 	return e.Confidence > 0 && e.Confidence <= temporalVerifyMaxConfidence

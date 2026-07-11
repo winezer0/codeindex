@@ -94,17 +94,24 @@ func (r *Resolver) attributeGoBuiltins() {
 	}
 }
 
-// tryAttributeGoBuiltin checks if e.To is `UNRS::<bareName>`
-// where bareName is a Go builtin and the source language is Go (the
+// tryAttributeGoBuiltin checks if e.To is an unresolved edge target
+// whose name is a Go builtin and the source language is Go (the
 // source is inside a Go function / file). On a match it materialises
 // the target node (once per unique ID), rewrites e.To, and returns
 // the old To value for the batched reindex. Returns "" when the edge
 // is left alone.
 func (r *Resolver) tryAttributeGoBuiltin(e *basetypes.Edge, materialised map[string]struct{}) string {
-	if e == nil || !strings.HasPrefix(e.To, "UNRS::") {
+	if e == nil {
 		return ""
 	}
-	name := strings.TrimPrefix(e.To, "UNRS::")
+	name := basetypes.ParseUnifiedNodeID(e.To).Name
+	if name == "" {
+		// Fallback: try bare UNRS::<name> format
+		if !strings.HasPrefix(e.To, "UNRS::") {
+			return ""
+		}
+		name = strings.TrimPrefix(e.To, "UNRS::")
+	}
 	if name == "" || strings.ContainsAny(name, ".*:#") {
 		return ""
 	}
@@ -170,7 +177,7 @@ func goBuiltinTarget(pkgName, name string) (id string, kind basetypes.NodeKind, 
 // language whose IDs follow the `file.go::Func` convention with a
 // `.go` extension, so a path-based check is both cheap and reliable.
 func (r *Resolver) fromIsGo(fromID string) bool {
-	owner := enclosingFunctionForBinding(fromID)
+	owner := enclosingFunctionForBinding(fromID, r.graph)
 	if owner == "" {
 		return false
 	}

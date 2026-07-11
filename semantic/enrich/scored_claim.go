@@ -89,20 +89,13 @@ func hasExpectedKindHint(targetID string, expectedKinds []basetypes.NodeKind) bo
 	if len(expectedKinds) == 0 {
 		return false
 	}
-	for _, kind := range expectedKinds {
-		switch kind {
-		case basetypes.KindFunction:
-			if strings.Contains(targetID, "::") && !strings.Contains(targetID, "#") {
-				return true
-			}
-		case basetypes.KindMethod:
-			if strings.Contains(targetID, ".") || strings.Contains(targetID, "#method:") {
-				return true
-			}
-		case basetypes.KindType, basetypes.KindInterface:
-			if strings.Contains(targetID, "::") {
-				return true
-			}
+	tn := basetypes.ParseUnifiedNodeID(targetID)
+	if tn.NodeKind == "" {
+		return false
+	}
+	for _, k := range expectedKinds {
+		if tn.NodeKind == k {
+			return true
 		}
 	}
 	return false

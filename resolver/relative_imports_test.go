@@ -8,10 +8,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 )
 
-// TestResolveRelativeImports_PythonStemMatchesModuleFile pins the
-// "layout-aware resolution" branch of A22 for Python: a project-rooted
-// stem like `app/util` lands on the existing `app/util.py` file node
-// instead of staying as an `ext::*` stub.
 func TestResolveRelativeImports_PythonStemMatchesModuleFile(t *testing.T) {
 	g := graph_memory.New()
 	seedFile(g, "app/main.py", "python")
@@ -24,9 +20,6 @@ func TestResolveRelativeImports_PythonStemMatchesModuleFile(t *testing.T) {
 	assert.Equal(t, "app/util.py", e.To, "stem must resolve to module file ID")
 }
 
-// TestResolveRelativeImports_PythonStemMatchesPackageInit pins the
-// fallback path: when `<stem>.py` doesn't exist but `<stem>/__init__.py`
-// does, the edge lands on the package marker.
 func TestResolveRelativeImports_PythonStemMatchesPackageInit(t *testing.T) {
 	g := graph_memory.New()
 	seedFile(g, "app/main.py", "python")
@@ -39,20 +32,17 @@ func TestResolveRelativeImports_PythonStemMatchesPackageInit(t *testing.T) {
 	assert.Equal(t, "app/sub/__init__.py", e.To)
 }
 
-// TestResolveRelativeImports_PythonStemUnresolvedStaysExternal — when no
-// matching file exists, the edge stays external. attributeNonGoModule-
-// Imports must then refuse to attribute it (no phantom pypi packages
-// named after directory layout).
 func TestResolveRelativeImports_PythonStemUnresolvedStaysExternal(t *testing.T) {
 	g := graph_memory.New()
 	seedFile(g, "app/main.py", "python")
 	e := seedExternalImport(g, "app/main.py", "app/missing")
 
+	want := e.To
 	r := New(g)
 	r.resolveRelativeImports()
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "ext::app/missing", e.To, "unresolvable stem must stay external")
+	assert.Equal(t, want, e.To, "unresolvable stem must stay external")
 	assert.Nil(t, g.GetNode("module::pypi:app"), "must not invent a pypi package named after the dir")
 }
 
@@ -85,10 +75,11 @@ func TestResolveRelativeImports_DartLeavesPackageURIsAlone(t *testing.T) {
 	seedFile(g, "lib/main.dart", "dart")
 	e := seedExternalImport(g, "lib/main.dart", "package:flutter/material.dart")
 
+	want := e.To
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "ext::package:flutter/material.dart", e.To,
+	assert.Equal(t, want, e.To,
 		"package: URIs are owned by the module-attribution pass, not this one")
 }
 
@@ -97,26 +88,24 @@ func TestResolveRelativeImports_DartLeavesCoreLibraryAlone(t *testing.T) {
 	seedFile(g, "lib/main.dart", "dart")
 	e := seedExternalImport(g, "lib/main.dart", "dart:async")
 
+	want := e.To
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "ext::dart:async", e.To,
+	assert.Equal(t, want, e.To,
 		"dart: URIs are owned by the module-attribution pass, not this one")
 }
 
-// TestResolveRelativeImports_PythonAbsolutePathUnchanged guards the
-// regression where the pass might over-attribute: an absolute Python
-// module reference like `numpy.array` doesn't contain `/` and must
-// flow through to attributeNonGoModuleImports unchanged.
 func TestResolveRelativeImports_PythonAbsolutePathUnchanged(t *testing.T) {
 	g := graph_memory.New()
 	seedFile(g, "app/main.py", "python")
 	e := seedExternalImport(g, "app/main.py", "numpy.array")
 
+	want := e.To
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "ext::numpy.array", e.To)
+	assert.Equal(t, want, e.To)
 }
 
 func TestResolveRelativeImports_DartRelativeUnresolvedStaysExternal(t *testing.T) {
@@ -124,10 +113,11 @@ func TestResolveRelativeImports_DartRelativeUnresolvedStaysExternal(t *testing.T
 	seedFile(g, "lib/main.dart", "dart")
 	e := seedExternalImport(g, "lib/main.dart", "models/user.dart")
 
+	want := e.To
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "ext::models/user.dart", e.To,
+	assert.Equal(t, want, e.To,
 		"with no target file in the graph, the edge stays external")
 }
 
@@ -136,10 +126,11 @@ func TestResolveRelativeImports_DartEscapesRepoRoot(t *testing.T) {
 	seedFile(g, "main.dart", "dart")
 	e := seedExternalImport(g, "main.dart", "../escape.dart")
 
+	want := e.To
 	r := New(g)
 	r.resolveRelativeImports()
 
-	assert.Equal(t, "ext::../escape.dart", e.To,
+	assert.Equal(t, want, e.To,
 		"path walks above the repo root must not silently resolve")
 }
 

@@ -29,7 +29,7 @@ func (r *Resolver) bindGenericParamRefs() {
 		if n.Language != "go" || n.Name == "" {
 			continue
 		}
-		owner := enclosingFunctionForBinding(n.ID)
+		owner := enclosingFunctionForBinding(n.ID, r.graph)
 		if owner == "" || owner == n.ID {
 			continue
 		}
@@ -75,14 +75,21 @@ func (r *Resolver) bindGenericParamRefs() {
 // tryBindGenericParam returns the old To value (for batched reindex)
 // when the edge was rewritten, or "" when left alone.
 func (r *Resolver) tryBindGenericParam(e *basetypes.Edge, owned map[string]map[string]string) string {
-	if e == nil || !strings.HasPrefix(e.To, "UNRS::") {
+	if e == nil {
 		return ""
 	}
-	name := strings.TrimPrefix(e.To, "UNRS::")
-	if name == "" || strings.ContainsAny(name, ".*:#") {
+	name := basetypes.ParseUnifiedNodeID(e.To).Name
+	if name == "" {
+		// Fallback: try bare UNRS::<name> format
+		if !strings.HasPrefix(e.To, "UNRS::") {
+			return ""
+		}
+		name = strings.TrimPrefix(e.To, "UNRS::")
+	}
+	if name == "" || strings.ContainsAny(name, ".*:") {
 		return ""
 	}
-	ownerID := enclosingFunctionForBinding(e.From)
+	ownerID := enclosingFunctionForBinding(e.From, r.graph)
 	if ownerID == "" {
 		return ""
 	}

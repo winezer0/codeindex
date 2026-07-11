@@ -19,13 +19,18 @@ func seedFile(g graph_store.Store, fileID, language string) {
 	})
 }
 
-// seedExternalImport drops in an EdgeImports edge that's already
-// landed at an `ext::*` target — the post-pass inputs we want
-// to exercise.
+// seedExternalImport drops in an EdgeImports edge with a unified-format
+// external target — the post-resolve shape we want to exercise.
 func seedExternalImport(g graph_store.Store, fileID, importPath string) *basetypes.Edge {
 	e := &basetypes.Edge{
-		From:       fileID,
-		To:         basetypes.OriginExt + "::" + importPath,
+		From: fileID,
+		To: basetypes.ToNode{
+			NodeKind:   basetypes.KindImport,
+			Name:       importPath,
+			PkgName:    importPath,
+			Origin:     basetypes.OriginExt,
+			IsResolved: true,
+		}.ToString(),
 		Kind:       basetypes.EdgeImports,
 		SourceFile: fileID,
 		Line:       1,
@@ -77,15 +82,14 @@ func TestAttributeNonGo_PythonStdlibCollapsesToTopLevel(t *testing.T) {
 func TestAttributeNonGo_PythonRelativeImportsSkipped(t *testing.T) {
 	g := graph_memory.New()
 	seedFile(g, "app/main.py", "python")
-	// `from . import foo` lands as `ext::.` — we can't
-	// attribute relative imports without package-layout context,
-	// so the pass leaves them alone.
 	e := seedExternalImport(g, "app/main.py", ".foo.bar")
 
+	// Relative import — pass leaves it unchanged.
+	want := e.To
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "ext::.foo.bar", e.To, "relative import must remain unchanged")
+	assert.Equal(t, want, e.To, "relative import must remain unchanged")
 	depEdges := outEdgesOfKind(g, "app/main.py", basetypes.EdgeDependsOnModule)
 	assert.Empty(t, depEdges)
 }
@@ -123,10 +127,11 @@ func TestAttributeNonGo_DartRelativeImportsSkipped(t *testing.T) {
 	seedFile(g, "lib/main.dart", "dart")
 	e := seedExternalImport(g, "lib/main.dart", "models/user.dart")
 
+	want := e.To
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "ext::models/user.dart", e.To,
+	assert.Equal(t, want, e.To,
 		"relative-path Dart imports stay external until layout-aware resolution lands")
 }
 
@@ -137,10 +142,11 @@ func TestAttributeNonGo_OtherLanguagesUntouched(t *testing.T) {
 	seedFile(g, "main.go", "go")
 	e := seedExternalImport(g, "main.go", "github.com/foo/bar")
 
+	want := e.To
 	r := New(g)
 	r.attributeNonGoModuleImports()
 
-	assert.Equal(t, "ext::github.com/foo/bar", e.To)
+	assert.Equal(t, want, e.To)
 }
 
 func TestAttributeNonGo_DeduplicatesAcrossManyImports(t *testing.T) {

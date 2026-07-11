@@ -21,6 +21,7 @@ func TestBindGenericParamRefs_RewritesTRefToTParam(t *testing.T) {
 	// source to the unresolved-T target.
 	from := owner + "#local:x@+3"
 	g.AddNode(&basetypes.Node{ID: from, Kind: basetypes.KindLocal, Name: "x", FilePath: "pkg/foo.go", StartLine: 3, Language: "go"})
+	g.AddEdge(&basetypes.Edge{From: from, To: owner, Kind: basetypes.EdgeMemberOf})
 	edge := &basetypes.Edge{From: from, To: "UNRS::T", Kind: basetypes.EdgeTypedAs, Line: 3}
 	g.AddEdge(edge)
 

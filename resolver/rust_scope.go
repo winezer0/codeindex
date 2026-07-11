@@ -132,7 +132,7 @@ func rustScopeEdgeCandidate(e *basetypes.Edge) bool {
 	if p, _ := e.Meta["rust_path"].(string); strings.Contains(p, "::") {
 		return true
 	}
-	if r, _ := e.Meta["rust_recv"].(string); r == "self" || r == "Self" {
+	if r, _ := e.Meta[basetypes.MetaRustRecv].(string); r == "self" || r == "Self" {
 		return true
 	}
 	return false
@@ -206,7 +206,7 @@ func buildRustScopeIndex(g graph_store.Store) *rustScopeIndex {
 		if n == nil || n.Language != "rust" {
 			continue
 		}
-		owner := enclosingFunctionForBinding(n.ID)
+		owner := enclosingFunctionForBinding(n.ID, g)
 		if owner == "" {
 			continue
 		}
@@ -230,7 +230,7 @@ func (idx *rustScopeIndex) resolve(e *basetypes.Edge, caller *basetypes.Node) st
 	// Selector self/Self call: bind to a method of the caller's owner
 	// type. The caller is the enclosing impl method, so its receiver is
 	// the impl type.
-	if recv, _ := e.Meta["rust_recv"].(string); recv == "self" || recv == "Self" {
+	if recv, _ := e.Meta[basetypes.MetaRustRecv].(string); recv == "self" || recv == "Self" {
 		owner := nodeReceiverType(caller)
 		if owner == "" {
 			return ""

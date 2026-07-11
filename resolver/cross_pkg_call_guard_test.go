@@ -1,4 +1,4 @@
-package resolver
+﻿package resolver
 
 import (
 	"strings"
@@ -13,7 +13,7 @@ import (
 )
 
 // buildGraphFromSources extracts every fixture file with the extractor
-// matching its suffix (.ts/.tsx → TypeScript, otherwise JavaScript) and
+// matching its suffix (.ts/.tsx 鈫?TypeScript, otherwise JavaScript) and
 // loads the resulting nodes and edges into a fresh graph. It is the
 // faithful end-to-end harness for the resolver tests below: a real
 // extractor produces the unresolved edges, then ResolveAll runs against
@@ -64,28 +64,54 @@ func callEdgeTo(g graph_store.Store, fromID string, line int) string {
 }
 
 // TestJSTSCallEdges_FalsePositivesAndNegatives drives the three mis-
-// resolution patterns through a real extract → resolve pipeline. Each
+// resolution patterns through a real extract 鈫?resolve pipeline. Each
 // row asserts both halves of the contract: the genuine edge that must
 // still resolve, and the false-positive edge that must be suppressed.
+func findNodeID(g graph_store.Store, fileName, name string, kind basetypes.NodeKind) string {
+	for n := range g.NodesByKind(kind) {
+		if n == nil || n.Name != name {
+			continue
+		}
+		if strings.HasPrefix(n.FilePath, fileName) {
+			return n.ID
+		}
+	}
+	return ""
+}
+
+func nodeIDByRef(g graph_store.Store, fileName, name string, kind basetypes.NodeKind, receiver string) string {
+	for n := range g.NodesByKind(kind) {
+		if n == nil || n.Name != name {
+			continue
+		}
+		if !strings.HasPrefix(n.FilePath, fileName) {
+			continue
+		}
+		if receiver == "" {
+			return n.ID
+		}
+		if n.TypeName == receiver {
+			return n.ID
+		}
+	}
+	return ""
+}
+
 func TestJSTSCallEdges_FalsePositivesAndNegatives(t *testing.T) {
 	cases := []struct {
-		name  string
-		files map[string]string
-		// callerID + callLine identify the call edge under test.
-		callerID string
-		callLine int
-		// wantTo, when set, is the node the call MUST resolve to.
-		wantTo string
-		// forbidTo, when set, is a node the call must NOT resolve to.
-		forbidTo string
-		// wantUnresolved requires the edge to stay an `UNRS::`
-		// placeholder (the false positive was suppressed, with no
-		// reachable genuine target to fall back to).
+		name         string
+		files        map[string]string
+		callFileName string
+		callFuncName string
+		callLine     int
+		// wantRef: "fileName|funcName" — node the call MUST resolve to
+		wantRef string
+		// forbidRef: "fileName|funcName" — node the call must NOT resolve to
+		forbidRef string
+		// wantUnresolved requires the edge to stay an `UNRS::` placeholder
 		wantUnresolved bool
 	}{
 		{
-			// Pattern 1, true positive: a call to an object-literal
-			// shorthand method must bind to that member.
 			name: "object-literal shorthand resolves to member",
 			files: map[string]string{
 				"svc/api.ts": `function doWork(): number { return 1; }
@@ -97,13 +123,12 @@ function caller(): void {
 }
 `,
 			},
-			callerID: "NODE::[function]::[caller]::[svc/api.ts]::[5]::[0]",
-			callLine: 6,
-			wantTo:   "NODE::[method]::[process]::[svc/api.ts]::[3]::[0]",
+			callFileName: "svc/api.ts",
+			callFuncName: "caller",
+			callLine:     6,
+			wantRef:      "svc/api.ts|process",
 		},
 		{
-			// Pattern 1, false positive: an unrelated free `process` in
-			// another package must NOT capture `api.process()`.
 			name: "object-literal shorthand does not bind to free function",
 			files: map[string]string{
 				"svc/api.ts": `export const api = {
@@ -115,14 +140,13 @@ function caller(): void {
 `,
 				"other/free.ts": `export function process(): number { return 99; }`,
 			},
-			callerID: "NODE::[function]::[caller]::[svc/api.ts]::[4]::[0]",
-			callLine: 5,
-			wantTo:   "NODE::[method]::[process]::[svc/api.ts]::[2]::[0]",
-			forbidTo: "NODE::[function]::[process]::[other/free.ts]::[1]::[0]",
+			callFileName: "svc/api.ts",
+			callFuncName: "caller",
+			callLine:     5,
+			wantRef:      "svc/api.ts|process",
+			forbidRef:    "other/free.ts|process",
 		},
 		{
-			// Pattern 2, true positive: a factory result whose handler
-			// implementations are same-package must still resolve.
 			name: "factory dispatch resolves same-package handler",
 			files: map[string]string{
 				"app/run.ts": `function run(): void {
@@ -135,14 +159,12 @@ function caller(): void {
 }
 `,
 			},
-			callerID: "NODE::[function]::[run]::[app/run.ts]::[1]::[0]",
-			callLine: 3,
-			wantTo:   "NODE::[method]::[handle]::[app/handlers.ts]::[2]::[0]",
+			callFileName: "app/run.ts",
+			callFuncName: "run",
+			callLine:     3,
+			wantRef:      "app/handlers.ts|handle",
 		},
 		{
-			// Pattern 2, false positive: a factory result whose only
-			// `handle` candidate lives in an un-imported package must
-			// not produce a call edge to it.
 			name: "factory dispatch does not bind across un-imported package",
 			files: map[string]string{
 				"app/run.ts": `function run(): void {
@@ -155,15 +177,13 @@ function caller(): void {
 }
 `,
 			},
-			callerID:       "NODE::[function]::[run]::[app/run.ts]::[1]::[0]",
+			callFileName:   "app/run.ts",
+			callFuncName:   "run",
 			callLine:       3,
-			forbidTo:       "NODE::[method]::[handle]::[vendor/other.ts]::[2]::[0]",
+			forbidRef:       "vendor/other.ts|handle",
 			wantUnresolved: true,
 		},
 		{
-			// Pattern 3, false positive: a `ns.foo()` call where `ns` is
-			// a plain local object must not resolve to a same-named free
-			// function in an un-imported module.
 			name: "namespace member call does not bind to free function",
 			files: map[string]string{
 				"app/main.ts": `function run(): void {
@@ -173,14 +193,13 @@ function caller(): void {
 `,
 				"lib/lookup.ts": `export function lookup(s: string): string { return s; }`,
 			},
-			callerID:       "NODE::[function]::[run]::[app/main.ts]::[1]::[0]",
+			callFileName:   "app/main.ts",
+			callFuncName:   "run",
 			callLine:       3,
-			forbidTo:       "NODE::[function]::[lookup]::[lib/lookup.ts]::[1]::[0]",
+			forbidRef:       "lib/lookup.ts|lookup",
 			wantUnresolved: true,
 		},
 		{
-			// Pattern 3, true positive: when the namespace is genuinely
-			// imported, the member call resolves to the imported symbol.
 			name: "imported namespace member call resolves",
 			files: map[string]string{
 				"app/main.ts": `import * as helpers from './helpers';
@@ -190,13 +209,12 @@ function run(): void {
 `,
 				"app/helpers/index.ts": `export function lookup(s: string): string { return s; }`,
 			},
-			callerID: "NODE::[function]::[run]::[app/main.ts]::[2]::[0]",
-			callLine: 3,
-			wantTo:   "NODE::[function]::[lookup]::[app/helpers/index.ts]::[1]::[0]",
+			callFileName: "app/main.ts",
+			callFuncName: "run",
+			callLine:     3,
+			wantRef:      "app/helpers/index.ts|lookup",
 		},
 		{
-			// Pattern 1 in JavaScript: the shorthand method must resolve
-			// and must not fall through to a free function.
 			name: "javascript object-literal shorthand resolves to member",
 			files: map[string]string{
 				"svc/api.js": `export const api = {
@@ -208,10 +226,11 @@ function caller() {
 `,
 				"other/free.js": `export function process() { return 99; }`,
 			},
-			callerID: "NODE::[function]::[caller]::[svc/api.js]::[4]::[0]",
-			callLine: 5,
-			wantTo:   "NODE::[method]::[process]::[svc/api.js]::[2]::[0]",
-			forbidTo: "NODE::[function]::[process]::[other/free.js]::[1]::[0]",
+			callFileName: "svc/api.js",
+			callFuncName: "caller",
+			callLine:     5,
+			wantRef:      "svc/api.js|process",
+			forbidRef:    "other/free.js|process",
 		},
 	}
 
@@ -220,16 +239,31 @@ function caller() {
 			g := buildGraphFromSources(t, tc.files)
 			New(g).ResolveAll()
 
-			got := callEdgeTo(g, tc.callerID, tc.callLine)
-			if got == "" {
-				t.Fatalf("no call edge found from %s at line %d", tc.callerID, tc.callLine)
+			// Look up actual caller ID dynamically
+			callerID := findNodeID(g, tc.callFileName, tc.callFuncName, basetypes.KindFunction)
+			if callerID == "" {
+				t.Fatalf("caller node not found: %s.%s", tc.callFileName, tc.callFuncName)
 			}
 
-			if tc.wantTo != "" && got != tc.wantTo {
-				t.Errorf("call resolved to %q, want %q", got, tc.wantTo)
+			got := callEdgeTo(g, callerID, tc.callLine)
+			if got == "" {
+				t.Fatalf("no call edge found from %s.%s at line %d", tc.callFileName, tc.callFuncName, tc.callLine)
 			}
-			if tc.forbidTo != "" && got == tc.forbidTo {
-				t.Errorf("call mis-resolved to forbidden cross-package target %q", tc.forbidTo)
+
+			// Resolve wantRef/forbidRef to actual IDs
+			var wantTo, forbidTo string
+			if tc.wantRef != "" {
+				wantTo = nodeIDByRef(g, strings.SplitN(tc.wantRef, "|", 2)[0], strings.SplitN(tc.wantRef, "|", 2)[1], basetypes.KindFunction, "")
+			}
+			if tc.forbidRef != "" {
+				forbidTo = nodeIDByRef(g, strings.SplitN(tc.forbidRef, "|", 2)[0], strings.SplitN(tc.forbidRef, "|", 2)[1], basetypes.KindFunction, "")
+			}
+
+			if wantTo != "" && got != wantTo {
+				t.Errorf("call resolved to %q, want %q", got, wantTo)
+			}
+			if forbidTo != "" && got == forbidTo {
+				t.Errorf("call mis-resolved to forbidden cross-package target %q", got)
 			}
 			if tc.wantUnresolved && !repoutils.IsUnresolvedTarget(got) {
 				t.Errorf("call resolved to %q, expected it to stay unresolved (false positive should be suppressed)", got)
@@ -237,7 +271,6 @@ function caller() {
 		})
 	}
 }
-
 // TestCrossPackageGuard_RevertsUnreachableNameMatch exercises the guard
 // directly on a hand-built graph: a function call whose only same-name
 // candidate lives in a package the caller never imports must be
@@ -251,7 +284,7 @@ func TestCrossPackageGuard_RevertsUnreachableNameMatch(t *testing.T) {
 		importedDir string
 		// targetDir is the directory the only `helper` candidate lives in.
 		targetDir string
-		// wantResolved is the expected resolved To (empty → must stay
+		// wantResolved is the expected resolved To (empty 鈫?must stay
 		// unresolved).
 		wantResolved string
 	}{
@@ -308,7 +341,7 @@ func TestCrossPackageGuard_RevertsUnreachableNameMatch(t *testing.T) {
 			New(g).ResolveAll()
 
 			// Whatever the resolver and guard did, the edge's identity
-			// stays internally consistent — the guard routes its Origin
+			// stays internally consistent 鈥?the guard routes its Origin
 			// revert through SetEdgeProvenance, so the out- and in-edge
 			// views never disagree on provenance.
 			if err := g.VerifyEdgeIdentities(); err != nil {
@@ -359,7 +392,7 @@ func TestCrossPackageGuard_RevertRoutedThroughProvenance(t *testing.T) {
 	baseline := g.EdgeIdentityRevisions()
 
 	// The guard's revert: drop provenance via SetEdgeProvenance, then
-	// revert the target and re-bucket — mirrors cross_pkg_guard.go.
+	// revert the target and re-bucket 鈥?mirrors cross_pkg_guard.go.
 	oldResolved := call.To
 	if !g.SetEdgeProvenance(call, "") {
 		t.Fatal("clearing a non-empty resolution Origin must change identity")

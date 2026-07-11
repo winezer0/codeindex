@@ -40,10 +40,7 @@ func (cr *CrossRepoResolver) buildDirIndexes() {
 func (cr *CrossRepoResolver) buildDepModuleIndex() {
 	by := make(map[string][]depModuleEntry)
 	for n := range cr.graph.NodesByKind(basetypes.KindContract) {
-		if !strings.HasPrefix(n.ID, "dep::") {
-			continue
-		}
-		mp := strings.TrimPrefix(n.ID, "dep::")
+		mp := extractModulePath(n.ID)
 		if mp == "" || strings.Contains(mp, "::") {
 			continue
 		}

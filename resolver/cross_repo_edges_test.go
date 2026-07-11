@@ -106,7 +106,7 @@ func TestDetectCrossRepoEdges_SkipsStubsAndUnstampedNodes(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "loose.go::Loose", Kind: basetypes.KindFunction, Name: "Loose", FilePath: "loose.go"}) // no PkgName
 
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "UNRS::Missing", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
-	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "UNRS::[import]::[net/http]::[]::[-1]::[-1]::[Package:net/http]::[Origin:ext]", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2})
+	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "UNRS::[import]::[net/http]::[]::[-1]::[-1]::[PkgName:net/http]::[Origin:ext]", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2})
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "loose.go::Loose", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 3})
 
 	emitted := DetectCrossRepoEdges(g)
