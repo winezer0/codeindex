@@ -802,8 +802,8 @@ func testMetaPreserved(t *testing.T, factory Factory) {
 	s := factory(t)
 	n := mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction)
 	n.Meta = map[string]any{
-		"signature":  "func Foo(x int) error",
-		"visibility": "public",
+		basetypes.MetaSignature:  "func Foo(x int) error",
+		basetypes.MetaVisibility: "public",
 	}
 	s.AddNode(n)
 	got := s.GetNode("a.go::Foo")
@@ -814,11 +814,11 @@ func testMetaPreserved(t *testing.T, factory Factory) {
 	if got.Meta == nil {
 		t.Fatalf("Meta not preserved")
 	}
-	if got.Meta["signature"] != "func Foo(x int) error" {
-		t.Fatalf("Meta[signature] = %v", got.Meta["signature"])
+	if got.Meta[basetypes.MetaSignature] != "func Foo(x int) error" {
+		t.Fatalf("Meta[signature] = %v", got.Meta[basetypes.MetaSignature])
 	}
-	if got.Meta["visibility"] != "public" {
-		t.Fatalf("Meta[visibility] = %v", got.Meta["visibility"])
+	if got.Meta[basetypes.MetaVisibility] != "public" {
+		t.Fatalf("Meta[visibility] = %v", got.Meta[basetypes.MetaVisibility])
 	}
 }
 

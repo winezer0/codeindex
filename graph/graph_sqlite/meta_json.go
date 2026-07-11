@@ -78,9 +78,9 @@ type metaWire struct {
 
 // metaWireKnownKeys are the JSON keys consumed by metaWire's typed fields;
 // everything else is captured into Extra.
-var metaWireKnownKeys = []string{
-	"signature", "visibility", "doc", "external",
-	"complexity", "loop_depth", "parse_errors", "position", "line",
+var metaWireKnownKeys = []string{ //TODO 补充到常量定义
+	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc, basetypes.MetaIsExternal,
+	basetypes.MetaComplexity, basetypes.MetaLoopDepth, "parse_errors", basetypes.MetaPosition, "line",
 	"confidence", "coverage_pct",
 	"shape", "response_envelope", "path_param_names", "query_params", "status_codes",
 	"candidate_count", "similarity", "score", "count", "clone_tokens",
@@ -141,11 +141,11 @@ func (w *metaWire) UnmarshalJSON(b []byte) error {
 // toMap rebuilds the in-memory map[string]any with exact Go types.
 func (w *metaWire) toMap() map[string]any {
 	m := make(map[string]any, len(metaWireKnownKeys)+len(w.Extra))
-	putString(m, "signature", w.Signature)
-	putString(m, "visibility", w.Visibility)
-	putString(m, "doc", w.Doc)
-	putBool(m, "external", w.External)
-	putInt(m, "complexity", w.Complexity)
+	putString(m, basetypes.MetaSignature, w.Signature)
+	putString(m, basetypes.MetaVisibility, w.Visibility)
+	putString(m, basetypes.MetaDoc, w.Doc)
+	putBool(m, basetypes.MetaIsExternal, w.External)
+	putInt(m, basetypes.MetaComplexity, w.Complexity)
 	putInt(m, "loop_depth", w.LoopDepth)
 	putInt(m, "parse_errors", w.ParseErrors)
 	putInt(m, "position", w.Position)
@@ -368,10 +368,10 @@ var promotedMetaColumns = []struct {
 	ddl  string
 }{
 	{"type_name", "type_name TEXT"},
-	{"signature", "signature TEXT"},
-	{"visibility", "visibility TEXT"},
-	{"doc", "doc TEXT"},
-	{"external", "external INTEGER"},
+	{basetypes.MetaSignature, "signature TEXT"},
+	{basetypes.MetaVisibility, "visibility TEXT"},
+	{basetypes.MetaDoc, "doc TEXT"},
+	{basetypes.MetaIsExternal, "external INTEGER"},
 }
 
 // ensureNodeColumns adds the promoted columns to a nodes table created
@@ -433,22 +433,22 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, ext sq
 	rest = make(map[string]any, len(m))
 	for k, v := range m {
 		switch k {
-		case "signature":
+		case basetypes.MetaSignature:
 			if s, ok := v.(string); ok {
 				sig = sql.NullString{String: s, Valid: true}
 				continue
 			}
-		case "visibility":
+		case basetypes.MetaVisibility:
 			if s, ok := v.(string); ok {
 				vis = sql.NullString{String: s, Valid: true}
 				continue
 			}
-		case "doc":
+		case basetypes.MetaDoc:
 			if s, ok := v.(string); ok {
 				doc = sql.NullString{String: s, Valid: true}
 				continue
 			}
-		case "external":
+		case basetypes.MetaIsExternal:
 			if b, ok := v.(bool); ok {
 				ext = sql.NullBool{Bool: b, Valid: true}
 				continue
@@ -470,15 +470,15 @@ func restorePromotedMeta(n *basetypes.Node, sig, vis, doc sql.NullString, ext sq
 		n.Meta = make(map[string]any, 4)
 	}
 	if sig.Valid {
-		n.Meta["signature"] = sig.String
+		n.Meta[basetypes.MetaSignature] = sig.String
 	}
 	if vis.Valid {
-		n.Meta["visibility"] = vis.String
+		n.Meta[basetypes.MetaVisibility] = vis.String
 	}
 	if doc.Valid {
-		n.Meta["doc"] = doc.String
+		n.Meta[basetypes.MetaDoc] = doc.String
 	}
 	if ext.Valid {
-		n.Meta["external"] = ext.Bool
+		n.Meta[basetypes.MetaIsExternal] = ext.Bool
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"encoding/gob"
 	"reflect"
 	"testing"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // roundTrip encodes Meta to JSON and decodes it back, the persist->reload
@@ -35,27 +37,27 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 		Notes:  []string{"partial"},
 	}
 	node := map[string]any{
-		"signature":         "func F(x int) error",
-		"visibility":        "public",
-		"doc":               "F does a thing.",
-		"external":          true,
-		"complexity":        7,
-		"loop_depth":        2,
-		"parse_errors":      0,
-		"position":          3,
-		"line":              42,
-		"confidence":        1.0, // integral float — must stay float64
-		"coverage_pct":      83.5,
-		"shape":             shape,
-		"response_envelope": []map[string]any{{"name": "data", "type": "User"}},
-		"path_param_names":  []string{"id", "org"},
-		"query_params":      []string{"limit"},
-		"status_codes":      []string{"200", "404"},
-		"churn":             map[string]any{"commit_count": 12, "age_days": 365, "churn_rate": 2.0, "last_author": "a@b.c"},
-		"coverage":          map[string]any{"num_stmt": 40, "hit": 33},
-		"last_authored":     map[string]any{"timestamp": int64(1700000000), "email": "x@y.z"},
-		"some_plugin_flag":  "go_linkname", // Extra tail (string)
-		"is_generated":      false,         // Extra tail (bool)
+		basetypes.MetaSignature:  "func F(x int) error",
+		basetypes.MetaVisibility: "public",
+		basetypes.MetaDoc:        "F does a thing.",
+		basetypes.MetaIsExternal: true,
+		"complexity":             7,
+		"loop_depth":             2,
+		"parse_errors":           0,
+		"position":               3,
+		"line":                   42,
+		"confidence":             1.0, // integral float — must stay float64
+		"coverage_pct":           83.5,
+		"shape":                  shape,
+		"response_envelope":      []map[string]any{{"name": "data", "type": "User"}},
+		"path_param_names":       []string{"id", "org"},
+		"query_params":           []string{"limit"},
+		"status_codes":           []string{"200", "404"},
+		"churn":                  map[string]any{"commit_count": 12, "age_days": 365, "churn_rate": 2.0, "last_author": "a@b.c"},
+		"coverage":               map[string]any{"num_stmt": 40, "hit": 33},
+		"last_authored":          map[string]any{"timestamp": int64(1700000000), "email": "x@y.z"},
+		"some_plugin_flag":       "go_linkname", // Extra tail (string)
+		"is_generated":           false,         // Extra tail (bool)
 	}
 	got := roundTrip(t, node)
 
@@ -66,9 +68,9 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	assertType[int](t, got, "line", 42)
 	assertType[float64](t, got, "confidence", 1.0)
 	assertType[float64](t, got, "coverage_pct", 83.5)
-	assertType[string](t, got, "signature", "func F(x int) error")
-	assertType[string](t, got, "visibility", "public")
-	assertType[bool](t, got, "external", true)
+	assertType[string](t, got, basetypes.MetaSignature, "func F(x int) error")
+	assertType[string](t, got, basetypes.MetaVisibility, "public")
+	assertType[bool](t, got, basetypes.MetaIsExternal, true)
 	assertType[string](t, got, "some_plugin_flag", "go_linkname")
 	assertType[bool](t, got, "is_generated", false)
 
@@ -125,7 +127,7 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 
 // TestDecodeLegacyGob proves existing on-disk gob blobs still decode.
 func TestDecodeLegacyGob(t *testing.T) {
-	orig := map[string]any{"visibility": "private", "complexity": 9, "confidence": 1.0}
+	orig := map[string]any{basetypes.MetaVisibility: "private", "complexity": 9, "confidence": 1.0}
 	var buf bytes.Buffer
 	if err := gob.NewEncoder(&buf).Encode(orig); err != nil {
 		t.Fatalf("gob encode: %v", err)
@@ -135,7 +137,7 @@ func TestDecodeLegacyGob(t *testing.T) {
 		t.Fatalf("decodeMeta(gob): %v", err)
 	}
 	// gob preserves exact types natively.
-	assertType[string](t, got, "visibility", "private")
+	assertType[string](t, got, basetypes.MetaVisibility, "private")
 	assertType[int](t, got, "complexity", 9)
 	assertType[float64](t, got, "confidence", 1.0)
 }

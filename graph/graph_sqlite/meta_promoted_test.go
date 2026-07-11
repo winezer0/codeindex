@@ -22,11 +22,11 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 	s.AddNode(&basetypes.Node{
 		ID: "f.go::F", Kind: basetypes.KindFunction, Name: "F", FilePath: "f.go",
 		Meta: map[string]any{
-			"signature":  "func F()",
-			"visibility": "public",
-			"doc":        "F docs",
-			"external":   true,
-			"complexity": 5, // non-promoted — must stay in the blob
+			basetypes.MetaSignature:  "func F()",
+			basetypes.MetaVisibility: "public",
+			"doc":                    "F docs",
+			"external":               true,
+			"complexity":             5, // non-promoted — must stay in the blob
 		},
 	})
 
@@ -34,9 +34,9 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 	if n == nil {
 		t.Fatal("GetNode returned nil")
 	}
-	assertType[string](t, n.Meta, "signature", "func F()")
-	assertType[string](t, n.Meta, "visibility", "public")
-	assertType[string](t, n.Meta, "doc", "F docs")
+	assertType[string](t, n.Meta, basetypes.MetaSignature, "func F()")
+	assertType[string](t, n.Meta, basetypes.MetaVisibility, "public")
+	assertType[string](t, n.Meta, basetypes.MetaDoc, "F docs")
 	assertType[bool](t, n.Meta, "external", true)
 	assertType[int](t, n.Meta, "complexity", 5)
 
@@ -54,7 +54,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		t.Errorf("external column = %+v", ext)
 	}
 	blobStr := string(blob)
-	for _, k := range []string{"signature", "visibility", "external"} {
+	for _, k := range []string{basetypes.MetaSignature, basetypes.MetaVisibility, "external"} {
 		if strings.Contains(blobStr, k) {
 			t.Errorf("blob still contains promoted key %q: %s", k, blobStr)
 		}
