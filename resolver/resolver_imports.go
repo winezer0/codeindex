@@ -142,11 +142,15 @@ func (r *Resolver) resolveImportAliasFromGraph(fromID string, alias string) stri
 			}
 			return ""
 		}
-		// 对于函数/方法节点，通过 EnclosingFromID 找到其所属的文件节点
+		// 对于函数/方法节点，通过 FilePath 找到其定义的文件节点
 		if node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod {
-			fileID := basetypes.EnclosingFromID(curr, node.Kind)
-			if fileID != "" {
-				queue = append(queue, fileID)
+			// 函数节点的 FilePath 就是其定义的文件路径
+			// 文件节点的 ID 是统一格式，需要遍历查找
+			for fn := range r.graph.NodesByKind(basetypes.KindFile) {
+				if fn != nil && fn.FilePath == node.FilePath {
+					queue = append(queue, fn.ID)
+					break
+				}
 			}
 		}
 	}

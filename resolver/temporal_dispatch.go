@@ -31,7 +31,7 @@ func resolveTemporalCrossLanguage(g graph_store.Store) {
 			return
 		}
 		name := n.Name
-		if tn, _ := n.Meta["temporal_name"].(string); tn != "" {
+		if tn, _ := n.Meta[basetypes.MetaTemporalName].(string); tn != "" {
 			name = tn
 		}
 		goWorkflow[name] = append(goWorkflow[name], n.ID)
@@ -56,8 +56,8 @@ func resolveTemporalCrossLanguage(g graph_store.Store) {
 		if from == nil || from.Language != "go" {
 			continue
 		}
-		kind, _ := e.Meta["temporal_kind"].(string)
-		name, _ := e.Meta["temporal_name"].(string)
+		kind, _ := e.Meta[basetypes.MetaTemporalKind].(string)
+		name, _ := e.Meta[basetypes.MetaTemporalName].(string)
 		if name == "" {
 			continue
 		}
@@ -81,7 +81,7 @@ func resolveTemporalCrossLanguage(g graph_store.Store) {
 			return
 		}
 		role, _ := n.Meta["temporal_role"].(string)
-		name, _ := n.Meta["temporal_name"].(string)
+		name, _ := n.Meta[basetypes.MetaTemporalName].(string)
 		if name == "" {
 			name = n.Name
 		}
@@ -157,12 +157,12 @@ func resolveTemporalExecutorFields(g graph_store.Store) {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "temporal.stub" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != basetypes.ViaTemporalStub {
 			continue
 		}
 		field, _ := e.Meta["temporal_name_field"].(string)
 		rtype, _ := e.Meta["temporal_recv_type"].(string)
-		kind, _ := e.Meta["temporal_kind"].(string)
+		kind, _ := e.Meta[basetypes.MetaTemporalKind].(string)
 		if field == "" || rtype == "" || kind == "" {
 			continue
 		}
@@ -220,7 +220,7 @@ func resolveTemporalExecutorFields(g graph_store.Store) {
 			continue
 		}
 		for _, e := range d.stubs {
-			e.Meta["temporal_name"] = value
+			e.Meta[basetypes.MetaTemporalName] = value
 			e.Meta["temporal_via_executor"] = true
 		}
 	}

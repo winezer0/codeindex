@@ -53,8 +53,8 @@ func DetectTemporalOrphans(g graph_store.Store) TemporalOrphanReport {
 			continue
 		}
 		via, _ := e.Meta[basetypes.MetaVia].(string)
-		kind, _ := e.Meta["temporal_kind"].(string)
-		name, _ := e.Meta["temporal_name"].(string)
+		kind, _ := e.Meta[basetypes.MetaTemporalKind].(string)
+		name, _ := e.Meta[basetypes.MetaTemporalName].(string)
 		switch via {
 		case "temporal.handler":
 			switch kind {
@@ -63,7 +63,7 @@ func DetectTemporalOrphans(g graph_store.Store) TemporalOrphanReport {
 			case "query":
 				queryHandled[name] = true
 			}
-		case "temporal.stub":
+		case basetypes.ViaTemporalStub:
 			if strings.HasPrefix(e.To, temporalStubPrefix) {
 				// P0: a dispatch whose call site is a test file is almost
 				// always a fixture/mock (handler is a stub or lives in
@@ -89,15 +89,15 @@ func DetectTemporalOrphans(g graph_store.Store) TemporalOrphanReport {
 			continue
 		}
 		via, _ := e.Meta[basetypes.MetaVia].(string)
-		name, _ := e.Meta["temporal_name"].(string)
+		name, _ := e.Meta[basetypes.MetaTemporalName].(string)
 		switch via {
-		case "temporal.signal-send":
+		case basetypes.ViaTemporalSignalSend:
 			if name != "" && !signalHandled[name] {
 				rep.SignalNoHandler = append(rep.SignalNoHandler, TemporalOrphan{
 					From: e.From, Kind: "signal", Name: name, File: e.SourceFile, Line: e.Line,
 				})
 			}
-		case "temporal.query-call":
+		case basetypes.ViaTemporalQueryCall:
 			if name != "" && !queryHandled[name] {
 				rep.QueryNoHandler = append(rep.QueryNoHandler, TemporalOrphan{
 					From: e.From, Kind: "query", Name: name, File: e.SourceFile, Line: e.Line,

@@ -15,7 +15,7 @@ const grpcStubPrefix = unresolvedPrefix + "grpc::"
 // ResolveGRPCStubCalls 是 gRPC stub-call 层（M4）的图级物化 pass。它把每条
 // gRPC 客户端 stub 方法调用——由 Go 抽取器作为一条 EdgeCalls 边发出，指向
 // `UNRS::grpc::<Service>::<Method>` 占位符，携带
-// `Meta[basetypes.MetaVia]="grpc.stub"` 以及 `grpc_service` / `grpc_method`——落到实现该
+// `Meta[basetypes.MetaVia]=basetypes.ViaGRPCStub` 以及 `grpc_service` / `grpc_method`——落到实现该
 // RPC 的服务端 handler 方法上。
 //
 // Handler 发现按优先级使用两个信号：
@@ -64,7 +64,7 @@ func ResolveGRPCStubCalls(g graph_store.Store) int {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "grpc.stub" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != basetypes.ViaGRPCStub {
 			continue
 		}
 		service, _ := e.Meta["grpc_service"].(string)

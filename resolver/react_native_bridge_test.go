@@ -16,7 +16,7 @@ func rnNativeMethod(g graph_store.Store, id, lang, module, method string) {
 	g.AddNode(&basetypes.Node{
 		ID: id, Kind: basetypes.KindMethod, Name: lastSeg(id),
 		FilePath: id, StartLine: 1, Language: lang,
-		Meta: map[string]any{"rn_module": module, "rn_method": method},
+		Meta: map[string]any{basetypes.MetaRNModule: module, basetypes.MetaRNMethod: method},
 	})
 }
 
@@ -26,14 +26,14 @@ func rnJSCall(g graph_store.Store, callerID, module, method string) {
 	g.AddEdge(&basetypes.Edge{
 		From: callerID, To: "UNRS::rn::" + module + "::" + method,
 		Kind: basetypes.EdgeCalls, SourceFile: "app.js", Line: 3,
-		Meta: map[string]any{basetypes.MetaVia: rnNativeVia, "rn_module": module, "rn_method": method},
+		Meta: map[string]any{basetypes.MetaVia: basetypes.ViaRNNative, basetypes.MetaRNModule: module, basetypes.MetaRNMethod: method},
 	})
 }
 
 func rnBridgeEdge(g graph_store.Store, from, to string) *basetypes.Edge {
 	for _, e := range g.GetOutEdges(from) {
 		if e.To == to && e.Kind == basetypes.EdgeCalls && e.Meta != nil {
-			if v, _ := e.Meta[basetypes.MetaVia].(string); v == rnBridgeVia {
+			if v, _ := e.Meta[basetypes.MetaVia].(string); v == basetypes.ViaRNBridge {
 				return e
 			}
 		}
@@ -52,13 +52,13 @@ func TestResolveReactNativeBridge_BothPlatforms(t *testing.T) {
 
 	ios := rnBridgeEdge(g, "app.js::go", "ios/Calendar.m::createEvent:location:")
 	require.NotNil(t, ios)
-	assert.Equal(t, "objc", ios.Meta["native_language"])
+	assert.Equal(t, "objc", ios.Meta[basetypes.MetaNativeLang])
 	assert.Equal(t, SynthReactNative, ios.Meta[MetaSynthesizedBy])
 	assert.Equal(t, basetypes.OriginASTInferred, ios.Origin)
 
 	android := rnBridgeEdge(g, "app.js::go", "android/Calendar.java::CalendarModule.createEvent")
 	require.NotNil(t, android)
-	assert.Equal(t, "java", android.Meta["native_language"])
+	assert.Equal(t, "java", android.Meta[basetypes.MetaNativeLang])
 }
 
 func TestResolveReactNativeBridge_NoNativeNoEdge(t *testing.T) {
@@ -78,7 +78,7 @@ func TestResolveReactNativeBridge_Idempotent(t *testing.T) {
 	count := 0
 	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
 		if e != nil && e.Meta != nil {
-			if v, _ := e.Meta[basetypes.MetaVia].(string); v == rnBridgeVia {
+			if v, _ := e.Meta[basetypes.MetaVia].(string); v == basetypes.ViaRNBridge {
 				count++
 			}
 		}

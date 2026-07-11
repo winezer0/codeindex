@@ -98,8 +98,8 @@ func buildTemporalIndex(g graph_store.Store, registerEdges, annotatedEdges []*ba
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		kind, _ := e.Meta["temporal_kind"].(string)
-		name, _ := e.Meta["temporal_name"].(string)
+		kind, _ := e.Meta[basetypes.MetaTemporalKind].(string)
+		name, _ := e.Meta[basetypes.MetaTemporalName].(string)
 		if kind == "" || name == "" {
 			continue
 		}

@@ -27,7 +27,7 @@ func TestDetectTemporalOrphans(t *testing.T) {
 			From: "svc/main.go::setup",
 			To:   "UNRS::extern::go.temporal.io/sdk/worker::Register" + capitalise(kind),
 			Kind: basetypes.EdgeCalls, SourceFile: "svc/main.go", Line: line,
-			Meta: map[string]any{basetypes.MetaVia: "temporal.register", "temporal_kind": kind, "temporal_name": name},
+			Meta: map[string]any{basetypes.MetaVia: basetypes.ViaTemporalRegister, basetypes.MetaTemporalKind: kind, basetypes.MetaTemporalName: name},
 		})
 	}
 	reg("activity", "ChargeCard", 3)
@@ -37,7 +37,7 @@ func TestDetectTemporalOrphans(t *testing.T) {
 	b.g.AddEdge(&basetypes.Edge{
 		From: "svc/wf.go::OrderWorkflow", To: "UNRS::extern::workflow::SignalExternalWorkflow",
 		Kind: basetypes.EdgeCalls, SourceFile: "svc/wf.go", Line: 9,
-		Meta: map[string]any{basetypes.MetaVia: "temporal.signal-send", "temporal_kind": "signal", "temporal_name": "ghost-signal"},
+		Meta: map[string]any{basetypes.MetaVia: basetypes.ViaTemporalSignalSend, basetypes.MetaTemporalKind: "signal", basetypes.MetaTemporalName: "ghost-signal"},
 	})
 
 	ResolveTemporalCalls(b.g)

@@ -5,15 +5,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-const (
-	// rnNativeVia marks the JS→native placeholder call edge the JS/TS
-	// extractor emits (mirrors languages.rnNativeVia, kept as a literal
-	// so the resolver doesn't import the parser package).
-	rnNativeVia = "rn.native"
-	// rnBridgeVia marks a synthesized JS→native-implementation edge.
-	rnBridgeVia = "rn.bridge"
-)
-
 // ResolveReactNativeBridge 是 React Native 桥的 framework-dispatch 合成器。
 // JS/TS 抽取器为每条 `NativeModules.<module>.<method>()` /
 // `requireNativeModule(...)` / `TurboModuleRegistry.get(...)` 调用发出一条
@@ -29,6 +20,7 @@ const (
 // 等级，并携带 synthesizer 溯源。
 //
 // 返回合成的原生桥接边数量。
+// 框架特定：React Native
 func ResolveReactNativeBridge(g graph_store.Store) int {
 	if g == nil {
 		return 0
@@ -40,8 +32,8 @@ func ResolveReactNativeBridge(g graph_store.Store) int {
 		if n == nil || n.Meta == nil {
 			continue
 		}
-		mod, _ := n.Meta["rn_module"].(string)
-		meth, _ := n.Meta["rn_method"].(string)
+		mod, _ := n.Meta[basetypes.MetaRNModule].(string)
+		meth, _ := n.Meta[basetypes.MetaRNMethod].(string)
 		if mod == "" || meth == "" {
 			continue
 		}
@@ -62,11 +54,11 @@ func ResolveReactNativeBridge(g graph_store.Store) int {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta[basetypes.MetaVia].(string); v != rnNativeVia {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != basetypes.ViaRNNative {
 			continue
 		}
-		mod, _ := e.Meta["rn_module"].(string)
-		meth, _ := e.Meta["rn_method"].(string)
+		mod, _ := e.Meta[basetypes.MetaRNModule].(string)
+		meth, _ := e.Meta[basetypes.MetaRNMethod].(string)
 		if mod == "" || meth == "" {
 			continue
 		}
@@ -89,12 +81,12 @@ func ResolveReactNativeBridge(g graph_store.Store) int {
 				ConfidenceLabel: "",
 				Origin:          basetypes.OriginASTInferred,
 				Meta: map[string]any{
-					basetypes.MetaVia: rnBridgeVia,
-					"rn_module":       mod,
-					"rn_method":       meth,
-					"native_language": native.Language,
-					MetaSynthesizedBy: SynthReactNative,
-					MetaProvenance:    ProvenanceHeuristic,
+					basetypes.MetaVia:        basetypes.ViaRNBridge,
+					basetypes.MetaRNModule:   mod,
+					basetypes.MetaRNMethod:   meth,
+					basetypes.MetaNativeLang: native.Language,
+					MetaSynthesizedBy:        SynthReactNative,
+					MetaProvenance:           ProvenanceHeuristic,
 				},
 			})
 			synthesized++

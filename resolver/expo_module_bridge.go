@@ -50,11 +50,11 @@ func ResolveExpoModuleBridge(g graph_store.Store) int {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta[basetypes.MetaVia].(string); v != rnNativeVia {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != basetypes.ViaRNNative {
 			continue
 		}
-		mod, _ := e.Meta["rn_module"].(string)
-		meth, _ := e.Meta["rn_method"].(string)
+		mod, _ := e.Meta[basetypes.MetaRNModule].(string)
+		meth, _ := e.Meta[basetypes.MetaRNMethod].(string)
 		if mod == "" || meth == "" {
 			continue
 		}
@@ -67,7 +67,7 @@ func ResolveExpoModuleBridge(g graph_store.Store) int {
 				continue
 			}
 			seenPair[pk] = true
-			batch = append(batch, &basetypes.Edge{
+			edge := &basetypes.Edge{
 				From:            e.From,
 				To:              native.ID,
 				Kind:            basetypes.EdgeCalls,
@@ -77,14 +77,15 @@ func ResolveExpoModuleBridge(g graph_store.Store) int {
 				ConfidenceLabel: "",
 				Origin:          basetypes.OriginASTInferred,
 				Meta: map[string]any{
-					basetypes.MetaVia: expoBridgeVia,
-					"expo_module":     mod,
-					"expo_method":     meth,
-					"native_language": native.Language,
-					MetaSynthesizedBy: SynthExpoModules,
-					MetaProvenance:    ProvenanceHeuristic,
+					basetypes.MetaVia:        expoBridgeVia,
+					"expo_module":            mod,
+					"expo_method":            meth,
+					basetypes.MetaNativeLang: native.Language,
+					MetaSynthesizedBy:        SynthExpoModules,
+					MetaProvenance:           ProvenanceHeuristic,
 				},
-			})
+			}
+			batch = append(batch, edge)
 			synthesized++
 		}
 	}

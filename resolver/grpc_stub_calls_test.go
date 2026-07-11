@@ -30,7 +30,7 @@ func (b *grpcTestGraph) addStubCall(callerID, service, method, filePath string) 
 	e := &basetypes.Edge{
 		From: callerID, To: grpcStubPlaceholder(service, method),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 10,
-		Meta: map[string]any{basetypes.MetaVia: "grpc.stub", "grpc_service": service, "grpc_method": method},
+		Meta: map[string]any{basetypes.MetaVia: basetypes.ViaGRPCStub, "grpc_service": service, "grpc_method": method},
 	}
 	b.g.AddEdge(e)
 	return e

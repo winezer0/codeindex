@@ -25,7 +25,7 @@ func expoJSCall(g graph_store.Store, callerID, module, method string) {
 	g.AddEdge(&basetypes.Edge{
 		From: callerID, To: "UNRS::rn::" + module + "::" + method,
 		Kind: basetypes.EdgeCalls, SourceFile: "app.ts", Line: 4,
-		Meta: map[string]any{basetypes.MetaVia: rnNativeVia, "rn_module": module, "rn_method": method},
+		Meta: map[string]any{basetypes.MetaVia: basetypes.ViaRNNative, basetypes.MetaRNModule: module, basetypes.MetaRNMethod: method},
 	})
 }
 
@@ -52,7 +52,7 @@ func TestResolveExpoModuleBridge_Pairs(t *testing.T) {
 	sw := expoBridgeEdge(g, "app.ts::useMath", "ios/MathModule.swift::expo:Math:add")
 	require.NotNil(t, sw)
 	assert.Equal(t, SynthExpoModules, sw.Meta[MetaSynthesizedBy])
-	assert.Equal(t, "swift", sw.Meta["native_language"])
+	assert.Equal(t, "swift", sw.Meta[basetypes.MetaNativeLang])
 	require.NotNil(t, expoBridgeEdge(g, "app.ts::useMath", "android/MathModule.kt::expo:Math:add"))
 }
 

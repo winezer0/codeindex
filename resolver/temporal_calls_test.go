@@ -36,9 +36,9 @@ func (b *temporalTestGraph) addStubCall(callerID, kind, name, filePath string) *
 		From: callerID, To: temporalStubPlaceholder(kind, name),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 10,
 		Meta: map[string]any{
-			basetypes.MetaVia: "temporal.stub",
-			"temporal_kind":   kind,
-			"temporal_name":   name,
+			basetypes.MetaVia:          basetypes.ViaTemporalStub,
+			basetypes.MetaTemporalKind: kind,
+			basetypes.MetaTemporalName: name,
 		},
 	}
 	b.g.AddEdge(e)
@@ -64,9 +64,9 @@ func (b *temporalTestGraph) addGoRegister(callerID, kind, name, filePath string)
 		From: callerID, To: "UNRS::extern::go.temporal.io/sdk/worker::Register" + capitalise(kind),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 5,
 		Meta: map[string]any{
-			basetypes.MetaVia: "temporal.register",
-			"temporal_kind":   kind,
-			"temporal_name":   name,
+			basetypes.MetaVia:          basetypes.ViaTemporalRegister,
+			basetypes.MetaTemporalKind: kind,
+			basetypes.MetaTemporalName: name,
 		},
 	}
 	b.g.AddEdge(e)
@@ -147,10 +147,10 @@ func (b *temporalTestGraph) addWrapperStubCall(wrapperID, kind, paramName, fileP
 		From: wrapperID, To: temporalStubPlaceholder(kind, paramName),
 		Kind: basetypes.EdgeCalls, SourceFile: filePath, Line: 5,
 		Meta: map[string]any{
-			basetypes.MetaVia:     "temporal.stub",
-			"temporal_kind":       kind,
-			"temporal_name":       paramName,
-			"temporal_name_param": paramName,
+			basetypes.MetaVia:          basetypes.ViaTemporalStub,
+			basetypes.MetaTemporalKind: kind,
+			basetypes.MetaTemporalName: paramName,
+			"temporal_name_param":      paramName,
 		},
 	}
 	b.g.AddEdge(e)
@@ -206,7 +206,7 @@ func TestResolveTemporalCalls_WrapperFollowing(t *testing.T) {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		if e.Meta[basetypes.MetaVia] == "temporal.stub" && e.Meta["temporal_name"] == "ChargeCard" {
+		if e.Meta[basetypes.MetaVia] == basetypes.ViaTemporalStub && e.Meta[basetypes.MetaTemporalName] == "ChargeCard" {
 			wrapperStub = e
 			break
 		}
@@ -237,7 +237,7 @@ func TestResolveTemporalCalls_GoActivityRegistration(t *testing.T) {
 	assert.Equal(t, basetypes.OriginASTResolved, call.Meta["temporal_resolution"])
 
 	assert.Equal(t, "activity", activity.Meta["temporal_role"], "registered activity must carry temporal_role meta")
-	assert.Equal(t, "ChargeCard", activity.Meta["temporal_name"])
+	assert.Equal(t, "ChargeCard", activity.Meta[basetypes.MetaTemporalName])
 
 	require.Len(t, b.g.GetInEdges(activity.ID), 1, "activity must see the inbound call edge")
 }
@@ -372,7 +372,7 @@ func TestResolveTemporalCalls_GoReorphanOnHandlerLost(t *testing.T) {
 	require.Equal(t, basetypes.OriginASTResolved, call.Origin)
 
 	// Re-target the stub call at an activity name nothing registers.
-	call.Meta["temporal_name"] = "NoSuchActivity"
+	call.Meta[basetypes.MetaTemporalName] = "NoSuchActivity"
 
 	resolved := ResolveTemporalCalls(b.g)
 	assert.Equal(t, 0, resolved)
@@ -452,9 +452,9 @@ func TestResolveTemporalCalls_JavaActivityInterfacePropagation(t *testing.T) {
 	// G2: an activity's canonical Temporal type is its method name with the
 	// first letter capitalized (the Java SDK default), keyed off the same
 	// string a Go RegisterActivity would use.
-	assert.Equal(t, "ChargeCard", ifaceMethods["chargeCard"].Meta["temporal_name"],
+	assert.Equal(t, "ChargeCard", ifaceMethods["chargeCard"].Meta[basetypes.MetaTemporalName],
 		"activity canonical name is the capitalized method name")
-	assert.Equal(t, "ChargeCard", implMethods["chargeCard"].Meta["temporal_name"])
+	assert.Equal(t, "ChargeCard", implMethods["chargeCard"].Meta[basetypes.MetaTemporalName])
 }
 
 func TestResolveTemporalCalls_JavaWorkflowInterfacePropagation(t *testing.T) {
@@ -476,9 +476,9 @@ func TestResolveTemporalCalls_JavaWorkflowInterfacePropagation(t *testing.T) {
 	// G2: a workflow's canonical Temporal type is the interface simple
 	// name (not the method name), so a Go service that starts this
 	// workflow by type matches it.
-	assert.Equal(t, "OrderWorkflow", ifaceMethods["processOrder"].Meta["temporal_name"],
+	assert.Equal(t, "OrderWorkflow", ifaceMethods["processOrder"].Meta[basetypes.MetaTemporalName],
 		"workflow canonical name is the interface simple name")
-	assert.Equal(t, "OrderWorkflow", implMethods["processOrder"].Meta["temporal_name"])
+	assert.Equal(t, "OrderWorkflow", implMethods["processOrder"].Meta[basetypes.MetaTemporalName])
 }
 
 func TestJavaTemporalCanonicalNameHelpers(t *testing.T) {
@@ -626,7 +626,7 @@ func TestResolveTemporalCalls_CrossLangJavaStartsGoWorkflow(t *testing.T) {
 		From: javaCaller.ID, To: temporalStubPlaceholder("workflow", "OrderWorkflow"),
 		Kind: basetypes.EdgeCalls, SourceFile: "java/Svc.java", Line: 10,
 		Meta: map[string]any{
-			basetypes.MetaVia: "temporal.start", "temporal_kind": "workflow", "temporal_name": "OrderWorkflow",
+			basetypes.MetaVia: basetypes.ViaTemporalStart, basetypes.MetaTemporalKind: "workflow", basetypes.MetaTemporalName: "OrderWorkflow",
 		},
 	}
 	b.g.AddEdge(startEdge)
@@ -658,7 +658,7 @@ func TestResolveTemporalCalls_RegisterNameOverride(t *testing.T) {
 	assert.Equal(t, 1, resolved)
 	assert.Equal(t, impl.ID, call.To,
 		"a dispatch by the override name must land on the registered impl")
-	assert.Equal(t, "Charge", impl.Meta["temporal_name"],
+	assert.Equal(t, "Charge", impl.Meta[basetypes.MetaTemporalName],
 		"the impl is known under the registered (override) name")
 	assert.Equal(t, "activity", impl.Meta["temporal_role"])
 }
@@ -672,11 +672,11 @@ func TestResolveTemporalCalls_ExecutorFieldDispatch(t *testing.T) {
 		To:   temporalStubPlaceholder("activity", "ActivityName"),
 		Kind: basetypes.EdgeCalls, SourceFile: "wf/executor.go", Line: 10,
 		Meta: map[string]any{
-			basetypes.MetaVia:     "temporal.stub",
-			"temporal_kind":       "activity",
-			"temporal_name":       "ActivityName",
-			"temporal_name_field": "ActivityName",
-			"temporal_recv_type":  "ActivityExecutor",
+			basetypes.MetaVia:          basetypes.ViaTemporalStub,
+			basetypes.MetaTemporalKind: "activity",
+			basetypes.MetaTemporalName: "ActivityName",
+			"temporal_name_field":      "ActivityName",
+			"temporal_recv_type":       "ActivityExecutor",
 		},
 	}
 	b.g.AddEdge(methodStub)

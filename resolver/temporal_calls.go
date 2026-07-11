@@ -90,16 +90,16 @@ func ResolveTemporalCalls(g graph_store.Store) int {
 			continue
 		}
 		switch v, _ := e.Meta[basetypes.MetaVia].(string); v {
-		case "temporal.register":
+		case basetypes.ViaTemporalRegister:
 			registerEdges = append(registerEdges, e)
-		case "temporal.stub", "temporal.start":
+		case basetypes.ViaTemporalStub, basetypes.ViaTemporalStart:
 			// temporal.stub is a workflow→activity / workflow→child-workflow
 			// dispatch; temporal.start is a service→workflow start
 			// (client.ExecuteWorkflow / SignalWithStartWorkflow). Both
 			// resolve the same way — rewrite to the registered handler /
 			// workflow found by <kind>::<name>.
-			kind, _ := e.Meta["temporal_kind"].(string)
-			name, _ := e.Meta["temporal_name"].(string)
+			kind, _ := e.Meta[basetypes.MetaTemporalKind].(string)
+			name, _ := e.Meta[basetypes.MetaTemporalName].(string)
 			if kind == "" || name == "" {
 				continue
 			}

@@ -176,8 +176,8 @@ func VerifyTemporalEdges(ctx context.Context, g graph_store.Store, src TemporalS
 	for _, c := range candidates {
 		callerSrc, _ := src.NodeSource(c.caller)
 		targetSrc, _ := src.NodeSource(c.target)
-		name, _ := c.edge.Meta["temporal_name"].(string)
-		kind, _ := c.edge.Meta["temporal_kind"].(string)
+		name, _ := c.edge.Meta[basetypes.MetaTemporalName].(string)
+		kind, _ := c.edge.Meta[basetypes.MetaTemporalKind].(string)
 		source := temporalEdgeSource(c.edge)
 
 		report.Checked++

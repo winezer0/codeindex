@@ -128,7 +128,7 @@ func stampTemporalRole(g graph_store.Store, n *basetypes.Node, role, name string
 		if name == "" {
 			return
 		}
-		if curName, _ := n.Meta["temporal_name"].(string); curName == name {
+		if curName, _ := n.Meta[basetypes.MetaTemporalName].(string); curName == name {
 			return
 		}
 	}
@@ -137,7 +137,7 @@ func stampTemporalRole(g graph_store.Store, n *basetypes.Node, role, name string
 	}
 	n.Meta["temporal_role"] = role
 	if name != "" {
-		n.Meta["temporal_name"] = name
+		n.Meta[basetypes.MetaTemporalName] = name
 	}
 	// Round-trip the stamp back through the store. On the in-memory
 	// backend n is canonical so this is an idempotent re-insert; on disk

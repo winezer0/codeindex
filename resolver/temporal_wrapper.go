@@ -33,11 +33,11 @@ func resolveTemporalWrapperCalls(g graph_store.Store) int {
 		if e == nil || e.Meta == nil || e.From == "" {
 			continue
 		}
-		if v, _ := e.Meta[basetypes.MetaVia].(string); v != "temporal.stub" {
+		if v, _ := e.Meta[basetypes.MetaVia].(string); v != basetypes.ViaTemporalStub {
 			continue
 		}
 		param, _ := e.Meta["temporal_name_param"].(string)
-		kind, _ := e.Meta["temporal_kind"].(string)
+		kind, _ := e.Meta[basetypes.MetaTemporalKind].(string)
 		if param == "" || kind == "" {
 			continue
 		}
@@ -129,10 +129,10 @@ func resolveTemporalWrapperCalls(g graph_store.Store) int {
 			continue
 		}
 		meta := map[string]any{
-			basetypes.MetaVia:      "temporal.stub",
-			"temporal_kind":        p.kind,
-			"temporal_name":        p.name,
-			"temporal_via_wrapper": p.wrapperName,
+			basetypes.MetaVia:          basetypes.ViaTemporalStub,
+			basetypes.MetaTemporalKind: p.kind,
+			basetypes.MetaTemporalName: p.name,
+			"temporal_via_wrapper":     p.wrapperName,
 		}
 		// Transitive wrapper: stamp temporal_name_param so the next
 		// iteration discovers p.from as a wrapper and propagates through
