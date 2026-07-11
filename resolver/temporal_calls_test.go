@@ -399,13 +399,13 @@ func TestResolveTemporalCalls_GoLocalActivityFlagPreserved(t *testing.T) {
 	b := newTemporalTestGraph()
 	b.addGoFunc("wf/workflow.go::WF", "WF", "wf/workflow.go", "svc")
 	call := b.addStubCall("wf/workflow.go::WF", "activity", "Lookup", "wf/workflow.go")
-	call.Meta["temporal_local"] = true
+	call.Meta[basetypes.MetaTemporalLocal] = true
 	b.addGoFunc("wf/activity.go::Lookup", "Lookup", "wf/activity.go", "svc")
 	b.addGoFunc("wf/main.go::setup", "setup", "wf/main.go", "svc")
 	b.addGoRegister("wf/main.go::setup", "activity", "Lookup", "wf/main.go")
 
 	ResolveTemporalCalls(b.g)
-	assert.Equal(t, true, call.Meta["temporal_local"], "local-activity flag must survive the rewrite")
+	assert.Equal(t, true, call.Meta[basetypes.MetaTemporalLocal], "local-activity flag must survive the rewrite")
 }
 
 func TestResolveTemporalCalls_GoCrossRepoFlowsThroughDetector(t *testing.T) {
