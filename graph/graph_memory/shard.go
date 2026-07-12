@@ -106,32 +106,32 @@ func newShard() *shard {
 // 调用方必须先持有当前分片读写锁
 // 无仓库前缀的节点（单仓库模式、虚拟合成节点）不执行统计，直接返回
 func (s *shard) repoNodeAdd(n *basetypes.Node) {
-	if n == nil || n.PkgName == "" {
+	if n == nil || n.RepoPrefix == "" {
 		return
 	}
 	// 累加节点占用字节数与节点总数
-	s.repoNodeBytes[n.PkgName] += estimate.NodeBytes(n)
-	s.repoNodeCount[n.PkgName]++
+	s.repoNodeBytes[n.RepoPrefix] += estimate.NodeBytes(n)
+	s.repoNodeCount[n.RepoPrefix]++
 }
 
 // repoNodeRemove 撤销节点的仓库统计信息，与 repoNodeAdd 成对使用
 // 数值下溢时强制置零，避免无符号整型 uint64 出现数值回绕溢出
 func (s *shard) repoNodeRemove(n *basetypes.Node) {
-	if n == nil || n.PkgName == "" {
+	if n == nil || n.RepoPrefix == "" {
 		return
 	}
 	b := estimate.NodeBytes(n)
-	if cur := s.repoNodeBytes[n.PkgName]; cur >= b {
-		s.repoNodeBytes[n.PkgName] = cur - b
+	if cur := s.repoNodeBytes[n.RepoPrefix]; cur >= b {
+		s.repoNodeBytes[n.RepoPrefix] = cur - b
 	} else {
-		s.repoNodeBytes[n.PkgName] = 0
+		s.repoNodeBytes[n.RepoPrefix] = 0
 	}
-	if s.repoNodeCount[n.PkgName] > 0 {
-		s.repoNodeCount[n.PkgName]--
+	if s.repoNodeCount[n.RepoPrefix] > 0 {
+		s.repoNodeCount[n.RepoPrefix]--
 	}
-	if s.repoNodeBytes[n.PkgName] == 0 && s.repoNodeCount[n.PkgName] == 0 {
-		delete(s.repoNodeBytes, n.PkgName)
-		delete(s.repoNodeCount, n.PkgName)
+	if s.repoNodeBytes[n.RepoPrefix] == 0 && s.repoNodeCount[n.RepoPrefix] == 0 {
+		delete(s.repoNodeBytes, n.RepoPrefix)
+		delete(s.repoNodeCount, n.RepoPrefix)
 	}
 }
 

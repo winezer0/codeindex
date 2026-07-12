@@ -70,7 +70,7 @@ func (g *Graph) CrossRepoEdgeCounts() []graph_store.CrossRepoEdgeRow {
 			if from == nil || to == nil {
 				continue
 			}
-			counts[key{kind: e.Kind, fromRepo: from.PkgName, toRepo: to.PkgName}]++
+			counts[key{kind: e.Kind, fromRepo: from.RepoPrefix, toRepo: to.RepoPrefix}]++
 		}
 	}
 	if len(counts) == 0 {
@@ -118,16 +118,16 @@ func (g *Graph) CrossRepoCandidates(baseKinds []basetypes.EdgeKind) []graph_stor
 		if from == nil || to == nil {
 			continue
 		}
-		if from.PkgName == "" || to.PkgName == "" {
+		if from.RepoPrefix == "" || to.RepoPrefix == "" {
 			continue
 		}
-		if from.PkgName == to.PkgName {
+		if from.RepoPrefix == to.RepoPrefix {
 			continue
 		}
 		out = append(out, graph_store.CrossRepoCandidateRow{
 			Edge:     e,
-			FromRepo: from.PkgName,
-			ToRepo:   to.PkgName,
+			FromRepo: from.RepoPrefix,
+			ToRepo:   to.RepoPrefix,
 		})
 	}
 	return out

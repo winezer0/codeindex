@@ -128,7 +128,7 @@ func (s *Store) ReleaseRows(repoPrefix string) []graph_store.ReleaseEnrichment {
 	var out []graph_store.ReleaseEnrichment
 	for rows.Next() {
 		var e graph_store.ReleaseEnrichment
-		if err := rows.Scan(&e.NodeID, &e.PkgName, &e.AddedIn); err != nil {
+		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.AddedIn); err != nil {
 			return out
 		}
 		out = append(out, e)

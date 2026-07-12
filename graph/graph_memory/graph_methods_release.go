@@ -16,7 +16,7 @@ func (g *Graph) BulkSetReleases(repoPrefix string, rows []graph_store.ReleaseEnr
 		g.releaseEnrich = make(map[string]graph_store.ReleaseEnrichment, len(rows))
 	}
 	for _, r := range rows {
-		r.PkgName = repoPrefix
+		r.RepoPrefix = repoPrefix
 		g.releaseEnrich[r.NodeID] = r
 	}
 	return nil
@@ -44,7 +44,7 @@ func (g *Graph) ReleaseRows(repoPrefix string) []graph_store.ReleaseEnrichment {
 	defer g.releaseEnrichMu.Unlock()
 	out := make([]graph_store.ReleaseEnrichment, 0, len(g.releaseEnrich))
 	for _, r := range g.releaseEnrich {
-		if repoPrefix != "" && r.PkgName != repoPrefix {
+		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
 			continue
 		}
 		out = append(out, r)

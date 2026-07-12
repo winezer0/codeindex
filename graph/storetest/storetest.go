@@ -123,7 +123,7 @@ func mkNode(id, name, file string, kind basetypes.NodeKind) *basetypes.Node {
 
 func mkRepoNode(id, name, file, repo string, kind basetypes.NodeKind) *basetypes.Node {
 	n := mkNode(id, name, file, kind)
-	n.PkgName = repo
+	n.RepoPrefix = repo
 	return n
 }
 
@@ -3471,7 +3471,7 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 		byID[e.NodeID] = e
 	}
 	foo := byID["a.go"]
-	if foo.PkgName != "repoA" || foo.CommitCount != 5 || foo.ChurnRate != 1.5 ||
+	if foo.RepoPrefix != "repoA" || foo.CommitCount != 5 || foo.ChurnRate != 1.5 ||
 		foo.LastAuthor != "x@y" || foo.LastCommitAt != "2026-01-01T00:00:00Z" ||
 		foo.HeadSHA != "abc" || foo.Branch != "main" {
 		t.Fatalf("round-trip mismatch for a.go: %+v", foo)
@@ -3540,7 +3540,7 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 		byID[e.NodeID] = e
 	}
 	foo := byID["a.go::Foo"]
-	if foo.PkgName != "repoA" || foo.CoveragePct != 87.5 || foo.NumStmt != 8 || foo.Hit != 7 {
+	if foo.RepoPrefix != "repoA" || foo.CoveragePct != 87.5 || foo.NumStmt != 8 || foo.Hit != 7 {
 		t.Fatalf("round-trip mismatch: %+v", foo)
 	}
 	rowsA[0].CoveragePct = 12.0
@@ -3594,7 +3594,7 @@ func testReleaseEnrichmentSidecar(t *testing.T, factory Factory) {
 	for _, e := range r.ReleaseRows("") {
 		byID[e.NodeID] = e
 	}
-	if byID["a.go"].AddedIn != "v1.0.0" || byID["a.go"].PkgName != "repoA" {
+	if byID["a.go"].AddedIn != "v1.0.0" || byID["a.go"].RepoPrefix != "repoA" {
 		t.Fatalf("round-trip mismatch: %+v", byID["a.go"])
 	}
 	if err := w.DeleteReleases([]string{"a.go", "b.go"}); err != nil {

@@ -131,7 +131,7 @@ func (s *Store) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment
 	var out []graph_store.CoverageEnrichment
 	for rows.Next() {
 		var e graph_store.CoverageEnrichment
-		if err := rows.Scan(&e.NodeID, &e.PkgName, &e.CoveragePct, &e.NumStmt, &e.Hit); err != nil {
+		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.CoveragePct, &e.NumStmt, &e.Hit); err != nil {
 			return out
 		}
 		out = append(out, e)

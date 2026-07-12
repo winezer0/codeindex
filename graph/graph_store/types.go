@@ -66,7 +66,7 @@ type EdgeProvenanceUpdate struct {
 // 注：HeadSHA、Branch、ComputedAt 仅文件节点有效，代码符号节点该字段为空
 type ChurnEnrichment struct {
 	NodeID       string  // 节点唯一ID
-	PkgName      string  // 所属仓库前缀
+	RepoPrefix   string  // 所属仓库前缀
 	CommitCount  int     // 累计提交次数
 	AgeDays      int     // 代码存在时长(天)
 	ChurnRate    float64 // 代码变动率
@@ -81,7 +81,7 @@ type ChurnEnrichment struct {
 // 将原存放于节点元数据 meta 中的覆盖率数据，拆分为此专用强类型附属结构体
 type CoverageEnrichment struct {
 	NodeID      string  // 节点唯一标识
-	PkgName     string  // 所属仓库前缀
+	RepoPrefix  string  // 所属仓库前缀
 	CoveragePct float64 // 代码覆盖率百分比
 	NumStmt     int     // 总代码语句行数
 	Hit         int     // 被测试覆盖的语句行数
@@ -90,9 +90,9 @@ type CoverageEnrichment struct {
 // ReleaseEnrichment 文件节点版本发布增强信息
 // 记录文件首次出现的版本标签，由原节点元数据拆分而来
 type ReleaseEnrichment struct {
-	NodeID  string // 节点唯一ID
-	PkgName string // 所属仓库前缀
-	AddedIn string // 文件首次引入的版本/标签
+	NodeID     string // 节点唯一ID
+	RepoPrefix string // 所属仓库前缀
+	AddedIn    string // 文件首次引入的版本/标签
 }
 
 // BlameEnrichment 节点代码行归属增强信息

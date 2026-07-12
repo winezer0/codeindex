@@ -145,7 +145,7 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 				g.edgeMutGen.Add(1)
 				var srcRepo string
 				if src, ok := s.nodes[e.From]; ok && src != nil {
-					srcRepo = src.PkgName
+					srcRepo = src.RepoPrefix
 				}
 				s.repoEdgeAdd(srcRepo, e)
 			}
@@ -184,7 +184,7 @@ func (g *Graph) AddEdge(e *basetypes.Edge) {
 		g.edgeMutGen.Add(1)
 		var srcRepo string
 		if src, ok := sFrom.nodes[e.From]; ok && src != nil {
-			srcRepo = src.PkgName
+			srcRepo = src.RepoPrefix
 		}
 		sFrom.repoEdgeAdd(srcRepo, e)
 	}

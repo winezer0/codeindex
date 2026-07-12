@@ -25,7 +25,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 			basetypes.MetaSignature:  "func F()",
 			basetypes.MetaVisibility: "public",
 			"doc":                    "F docs",
-			"external":               true,
+			basetypes.MetaIsExternal: true,
 			"complexity":             5, // non-promoted — must stay in the blob
 		},
 	})
@@ -37,7 +37,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 	assertType[string](t, n.Meta, basetypes.MetaSignature, "func F()")
 	assertType[string](t, n.Meta, basetypes.MetaVisibility, "public")
 	assertType[string](t, n.Meta, basetypes.MetaDoc, "F docs")
-	assertType[bool](t, n.Meta, "external", true)
+	assertType[bool](t, n.Meta, basetypes.MetaIsExternal, true)
 	assertType[int](t, n.Meta, "complexity", 5)
 
 	var sig, vis, doc sql.NullString
@@ -54,7 +54,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		t.Errorf("external column = %+v", ext)
 	}
 	blobStr := string(blob)
-	for _, k := range []string{basetypes.MetaSignature, basetypes.MetaVisibility, "external"} {
+	for _, k := range []string{basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaIsExternal} {
 		if strings.Contains(blobStr, k) {
 			t.Errorf("blob still contains promoted key %q: %s", k, blobStr)
 		}

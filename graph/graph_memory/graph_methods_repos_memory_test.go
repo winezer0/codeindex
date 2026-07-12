@@ -183,14 +183,14 @@ func walkRepoCounts(g *Graph) (nodes, edges map[string]int) {
 	nodes = make(map[string]int)
 	edges = make(map[string]int)
 	for _, n := range g.AllNodes() {
-		if n.PkgName != "" {
-			nodes[n.PkgName]++
+		if n.RepoPrefix != "" {
+			nodes[n.RepoPrefix]++
 		}
 	}
 	for _, e := range g.AllEdges() {
 		src := g.GetNode(e.From)
-		if src != nil && src.PkgName != "" {
-			edges[src.PkgName]++
+		if src != nil && src.RepoPrefix != "" {
+			edges[src.RepoPrefix]++
 		}
 	}
 	return

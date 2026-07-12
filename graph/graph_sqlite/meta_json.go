@@ -37,7 +37,7 @@ type metaWire struct {
 	Signature  *string `json:"signature,omitempty"`
 	Visibility *string `json:"visibility,omitempty"`
 	Doc        *string `json:"doc,omitempty"`
-	External   *bool   `json:"external,omitempty"`
+	IsExternal *bool   `json:"is_external,omitempty"` // ← 与 meta map key 对齐
 
 	// Analyzer / contract scalar keys (node).
 	Complexity  *int     `json:"complexity,omitempty"`
@@ -144,7 +144,7 @@ func (w *metaWire) toMap() map[string]any {
 	putString(m, basetypes.MetaSignature, w.Signature)
 	putString(m, basetypes.MetaVisibility, w.Visibility)
 	putString(m, basetypes.MetaDoc, w.Doc)
-	putBool(m, basetypes.MetaIsExternal, w.External)
+	putBool(m, basetypes.MetaIsExternal, w.IsExternal)
 	putInt(m, basetypes.MetaComplexity, w.Complexity)
 	putInt(m, "loop_depth", w.LoopDepth)
 	putInt(m, "parse_errors", w.ParseErrors)
@@ -364,14 +364,15 @@ func decodeMetaGob(b []byte) (map[string]any, error) {
 // become queryable and the common blob shrinks.
 
 var promotedMetaColumns = []struct {
-	name string
-	ddl  string
+	name    string // DDL 列名（用于 ensureNodeColumns 和 SQL）
+	metaKey string // Meta map 中的键（用于 extractPromotedMeta）
+	ddl     string
 }{
-	{"type_name", "type_name TEXT"},
-	{basetypes.MetaSignature, "signature TEXT"},
-	{basetypes.MetaVisibility, "visibility TEXT"},
-	{basetypes.MetaDoc, "doc TEXT"},
-	{basetypes.MetaIsExternal, "external INTEGER"},
+	{"type_name", "type_name", "type_name TEXT"},
+	{basetypes.MetaSignature, basetypes.MetaSignature, "signature TEXT"},
+	{basetypes.MetaVisibility, basetypes.MetaVisibility, "visibility TEXT"},
+	{basetypes.MetaDoc, basetypes.MetaDoc, "doc TEXT"},
+	{"external", basetypes.MetaIsExternal, "external INTEGER"},
 }
 
 // ensureNodeColumns adds the promoted columns to a nodes table created
@@ -422,7 +423,7 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, ext sq
 	}
 	has := false
 	for _, c := range promotedMetaColumns {
-		if _, ok := m[c.name]; ok {
+		if _, ok := m[c.metaKey]; ok {
 			has = true
 			break
 		}

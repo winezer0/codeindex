@@ -389,7 +389,7 @@ func scanNode(scanner interface {
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.EndLine, &n.Language,
-		&n.PkgName, &n.WorkspaceID, &n.TypeName,
+		&n.RepoPrefix, &n.WorkspaceID, &n.TypeName,
 		&sig, &vis, &doc, &ext, &metaBlob,
 	)
 	if err != nil {
@@ -466,7 +466,7 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 	_, err = stmt.Exec(
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.EndLine, n.Language,
-		n.PkgName, n.WorkspaceID, n.TypeName,
+		n.RepoPrefix, n.WorkspaceID, n.TypeName,
 		sig, vis, doc, ext, metaBlob,
 	)
 	return err

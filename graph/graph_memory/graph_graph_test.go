@@ -399,7 +399,7 @@ func genMultiRepoGraph(t *rapid.T) (*Graph, map[string][]string) {
 			}
 			fromNode := g.GetNode(allNodeIDs[fromIdx])
 			toNode := g.GetNode(allNodeIDs[toIdx])
-			crossRepo := fromNode.PkgName != toNode.PkgName
+			crossRepo := fromNode.RepoPrefix != toNode.RepoPrefix
 			g.AddEdge(&basetypes.Edge{
 				From:       allNodeIDs[fromIdx],
 				To:         allNodeIDs[toIdx],

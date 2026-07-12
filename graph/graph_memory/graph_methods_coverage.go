@@ -16,7 +16,7 @@ func (g *Graph) BulkSetCoverage(repoPrefix string, rows []graph_store.CoverageEn
 		g.coverageEnrich = make(map[string]graph_store.CoverageEnrichment, len(rows))
 	}
 	for _, r := range rows {
-		r.PkgName = repoPrefix
+		r.RepoPrefix = repoPrefix
 		g.coverageEnrich[r.NodeID] = r
 	}
 	return nil
@@ -45,7 +45,7 @@ func (g *Graph) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment
 	defer g.coverageEnrichMu.Unlock()
 	out := make([]graph_store.CoverageEnrichment, 0, len(g.coverageEnrich))
 	for _, r := range g.coverageEnrich {
-		if repoPrefix != "" && r.PkgName != repoPrefix {
+		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
 			continue
 		}
 		out = append(out, r)

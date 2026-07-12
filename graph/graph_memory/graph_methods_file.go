@@ -240,7 +240,7 @@ func (g *Graph) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 	// edge counters and the live node would already be gone.
 	evictedIDs := make(map[string]string, len(nodes))
 	for _, n := range nodes {
-		evictedIDs[n.ID] = n.PkgName
+		evictedIDs[n.ID] = n.RepoPrefix
 	}
 
 	for _, n := range nodes {
@@ -254,8 +254,8 @@ func (g *Graph) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 		}
 		removeNodeFromBucket(s.byName, s.byNameIdx, n.Name, n.ID)
 		removeNodeFromBucket(s.byFile, s.byFileIdx, filePath, n.ID)
-		if n.PkgName != "" {
-			removeNodeFromBucket(s.byRepo, s.byRepoIdx, n.PkgName, n.ID)
+		if n.RepoPrefix != "" {
+			removeNodeFromBucket(s.byRepo, s.byRepoIdx, n.RepoPrefix, n.ID)
 		}
 	}
 	nodesRemoved = len(nodes)

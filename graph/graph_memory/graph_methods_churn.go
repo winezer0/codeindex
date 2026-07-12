@@ -23,7 +23,7 @@ func (g *Graph) BulkSetChurn(repoPrefix string, rows []graph_store.ChurnEnrichme
 
 	// 遍历写入数据，统一绑定仓库标识，重复节点自动覆盖旧值
 	for _, r := range rows {
-		r.PkgName = repoPrefix
+		r.RepoPrefix = repoPrefix
 		g.churnEnrich[r.NodeID] = r
 	}
 	return nil
@@ -52,7 +52,7 @@ func (g *Graph) ChurnRows(repoPrefix string) []graph_store.ChurnEnrichment {
 	defer g.churnEnrichMu.Unlock()
 	out := make([]graph_store.ChurnEnrichment, 0, len(g.churnEnrich))
 	for _, r := range g.churnEnrich {
-		if repoPrefix != "" && r.PkgName != repoPrefix {
+		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
 			continue
 		}
 		out = append(out, r)

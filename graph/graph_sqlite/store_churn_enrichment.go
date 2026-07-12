@@ -142,7 +142,7 @@ func (s *Store) ChurnRows(repoPrefix string) []graph_store.ChurnEnrichment {
 	var out []graph_store.ChurnEnrichment
 	for rows.Next() {
 		var e graph_store.ChurnEnrichment
-		if err := rows.Scan(&e.NodeID, &e.PkgName, &e.CommitCount, &e.AgeDays,
+		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.CommitCount, &e.AgeDays,
 			&e.ChurnRate, &e.LastAuthor, &e.LastCommitAt, &e.HeadSHA, &e.Branch, &e.ComputedAt); err != nil {
 			return out
 		}

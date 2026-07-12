@@ -174,7 +174,7 @@ func (g *Graph) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
 	removed := outList[targetIdx]
 	var srcRepo string
 	if src, ok := sFrom.nodes[from]; ok && src != nil {
-		srcRepo = src.PkgName
+		srcRepo = src.RepoPrefix
 	}
 
 	// Use the stored insertion-time key rather than keyOf(target) so
