@@ -70,7 +70,7 @@ func externalFilePath(importPath string) string {
 // 这些 Meta 字段被 enrich 流程和测试断言依赖，不可随意移除。
 func buildExternalNode(nodeID string, kind basetypes.NodeKind, importPath, moduleID string, pkg *packages.Package, obj types.Object, provider string) *basetypes.Node {
 	meta := map[string]any{
-		"external":        true,
+		"is_external":     true,
 		"module_kind":     classifyPackage(pkg),
 		"import_path":     importPath,
 		"semantic_source": provider,

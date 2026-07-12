@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     signature     TEXT,
     visibility    TEXT,
     doc           TEXT,
-    external      INTEGER,
+    is_external   INTEGER,
     meta          BLOB
 ) WITHOUT ROWID;
 

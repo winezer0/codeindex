@@ -30,7 +30,7 @@ import (
 //     Meta["role"]="stdlib" for stdlib paths.
 //   - Symbol node:    the original `std::*` / `dep::*` /
 //     `ext::*` ID stays the symbol's ID so existing edges land
-//     on it without rewriting. Carries Meta["external"]=true and
+//     on it without rewriting. Carries Meta["is_external"]=true and
 //     Meta["module_path"]=<importPath>.
 //   - EdgeMemberOf:   symbol → module so `get_callers` on the module
 //     surfaces every symbol used from that package.
@@ -151,7 +151,7 @@ func (r *Resolver) attributeGoExternalCalls() {
 			Name:     k.symbol,
 			Language: "go",
 			Meta: map[string]any{
-				"external":    true,
+				"is_external": true,
 				"module_path": k.importPath,
 				"module_role": map[string]string{
 					"std::": "stdlib",

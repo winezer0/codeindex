@@ -43,7 +43,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 	var sig, vis, doc sql.NullString
 	var ext sql.NullBool
 	var blob []byte
-	row := s.db.QueryRow(`SELECT signature, visibility, doc, external, meta FROM nodes WHERE id=?`, "f.go::F")
+	row := s.db.QueryRow(`SELECT signature, visibility, doc, is_external, meta FROM nodes WHERE id=?`, "f.go::F")
 	if err := row.Scan(&sig, &vis, &doc, &ext, &blob); err != nil {
 		t.Fatal(err)
 	}
@@ -74,15 +74,15 @@ func TestPromotedColumns_ExternalFalse(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	s.AddNode(&basetypes.Node{
 		ID: "x", Kind: basetypes.KindFunction, Name: "x", FilePath: "x.go",
-		Meta: map[string]any{"external": false},
+		Meta: map[string]any{basetypes.MetaIsExternal: false},
 	})
 	n := s.GetNode("x")
 	if n == nil {
 		t.Fatal("nil")
 	}
-	v, ok := n.Meta["external"].(bool)
+	v, ok := n.Meta[basetypes.MetaIsExternal].(bool)
 	if !ok || v != false {
-		t.Errorf("external false: got %v (%T)", n.Meta["external"], n.Meta["external"])
+		t.Errorf("is_external false: got %v (%T)", n.Meta[basetypes.MetaIsExternal], n.Meta[basetypes.MetaIsExternal])
 	}
 }
 
@@ -114,12 +114,12 @@ func TestPromotedColumns_Migration(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	s.AddNode(&basetypes.Node{
 		ID: "m", Kind: basetypes.KindFunction, Name: "m", FilePath: "m.go",
-		Meta: map[string]any{"signature": "sig", "external": true},
+		Meta: map[string]any{"signature": "sig", basetypes.MetaIsExternal: true},
 	})
 	n := s.GetNode("m")
 	if n == nil {
 		t.Fatal("nil after migration")
 	}
 	assertType[string](t, n.Meta, "signature", "sig")
-	assertType[bool](t, n.Meta, "external", true)
+	assertType[bool](t, n.Meta, basetypes.MetaIsExternal, true)
 }

@@ -364,15 +364,14 @@ func decodeMetaGob(b []byte) (map[string]any, error) {
 // become queryable and the common blob shrinks.
 
 var promotedMetaColumns = []struct {
-	name    string // DDL 列名（用于 ensureNodeColumns 和 SQL）
-	metaKey string // Meta map 中的键（用于 extractPromotedMeta）
-	ddl     string
+	name string // DDL 列名同时也是 meta map 键
+	ddl  string
 }{
-	{"type_name", "type_name", "type_name TEXT"},
-	{basetypes.MetaSignature, basetypes.MetaSignature, "signature TEXT"},
-	{basetypes.MetaVisibility, basetypes.MetaVisibility, "visibility TEXT"},
-	{basetypes.MetaDoc, basetypes.MetaDoc, "doc TEXT"},
-	{"external", basetypes.MetaIsExternal, "external INTEGER"},
+	{"type_name", "type_name TEXT"},
+	{basetypes.MetaSignature, "signature TEXT"},
+	{basetypes.MetaVisibility, "visibility TEXT"},
+	{basetypes.MetaDoc, "doc TEXT"},
+	{basetypes.MetaIsExternal, "is_external INTEGER"},
 }
 
 // ensureNodeColumns adds the promoted columns to a nodes table created
@@ -423,7 +422,7 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, ext sq
 	}
 	has := false
 	for _, c := range promotedMetaColumns {
-		if _, ok := m[c.metaKey]; ok {
+		if _, ok := m[c.name]; ok {
 			has = true
 			break
 		}

@@ -140,7 +140,7 @@ func ensureExternalNode(g semtypes.Store, symbol, lang, provider string) string 
 		FilePath: externalFilePath(lang, pkgPath),
 		Language: lang,
 		Meta: map[string]any{
-			"external":        true,
+			"is_external":     true,
 			"scip_symbol":     symbol,
 			"semantic_source": provider,
 			"origin":          "scip",

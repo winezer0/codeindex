@@ -78,7 +78,7 @@ func TestAttributeGoExternalCalls_StdlibFunctionMaterialised(t *testing.T) {
 	assert.Equal(t, basetypes.KindFunction, sym.Kind)
 	assert.Equal(t, "Sprintf", sym.Name)
 	assert.Equal(t, "go", sym.Language)
-	assert.Equal(t, true, sym.Meta["external"])
+	assert.Equal(t, true, sym.Meta["is_external"])
 	assert.Equal(t, "fmt", sym.Meta["module_path"])
 	assert.Equal(t, "stdlib", sym.Meta["module_role"])
 
