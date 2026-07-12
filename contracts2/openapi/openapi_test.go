@@ -63,7 +63,18 @@ func TestOpenAPIExtractor_NonOpenAPI(t *testing.T) {
 func TestOpenAPIExtractor_SupportedLanguages(t *testing.T) {
 	ext := &openapi.OpenAPIExtractor{}
 	langs := ext.SupportedLanguages()
-	if len(langs) != 1 || langs[0] != "json" {
-		t.Errorf("expected [json], got %v", langs)
+	if len(langs) < 2 {
+		t.Fatalf("expected at least 2 languages, got %d", len(langs))
+	}
+	// 验证 JSON 支持
+	found := false
+	for _, l := range langs {
+		if l == "json" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("json not found in supported languages: %v", langs)
 	}
 }

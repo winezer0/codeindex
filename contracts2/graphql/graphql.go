@@ -34,8 +34,8 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetyp
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 	// GraphQL schema definition
-	schemaRe := regexp.MustCompile(`type\s+(Query|Mutation|Subscription)\s*\{([^}]+)\}`)
-	typeRe := regexp.MustCompile(`^\s+(\w+)\s*[\(:]`)
+	schemaRe := regexp.MustCompile(`(?s)type\s+(Query|Mutation|Subscription)\s*\{([^}]*)\}`)
+	typeRe := regexp.MustCompile(`(?m)^\s+(\w+)\s*[\(:]`)
 
 	for _, schemaMatch := range schemaRe.FindAllStringSubmatchIndex(text, -1) {
 		typeName := text[schemaMatch[2]:schemaMatch[3]]
@@ -95,6 +95,8 @@ func detectLanguage(filePath string) string {
 		return "java"
 	case strings.HasSuffix(filePath, ".kt"), strings.HasSuffix(filePath, ".kts"):
 		return "kotlin"
+	case strings.HasSuffix(filePath, ".graphql"), strings.HasSuffix(filePath, ".graphqls"), strings.HasSuffix(filePath, ".gql"):
+		return "graphql"
 	}
 	return ""
 }

@@ -35,11 +35,17 @@ func (e *EnvVarExtractor) Extract(filePath string, src []byte, nodes []*basetype
 	}
 
 	// Python: os.environ["KEY"] or os.getenv("KEY")
-	pyRe := regexp.MustCompile(`(?:(?:os\.environ|os\.getenv)\[\s*['"]([^'"]+)['"]\s*\]|os\.getenv\(\s*['"]([^'"]+)['"]\s*\))`)
+	pyRe := regexp.MustCompile(`os\.environ\[\s*['"]([^'"]+)['"]\s*\]|os\.getenv\(\s*['"]([^'"]+)['"]\s*`)
 	for _, m := range pyRe.FindAllStringSubmatchIndex(text, -1) {
-		varName := text[m[2]:m[3]]
-		if varName == "" { varName = text[m[4]:m[5]] }
-		if varName == "" { continue }
+		varName := ""
+		if m[2] >= 0 && m[3] > m[2] {
+			varName = text[m[2]:m[3]]
+		} else if m[4] >= 0 && m[5] > m[4] {
+			varName = text[m[4]:m[5]]
+		}
+		if varName == "" {
+			continue
+		}
 		contractID := contracts2.MakeContractID(contracts2.ContractEnv, varName, "", "", "")
 		out = append(out, contracts2.Contract{
 			ID: contractID, Type: contracts2.ContractEnv, Role: contracts2.RoleConsumer,

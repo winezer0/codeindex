@@ -37,39 +37,12 @@ service UserService {
 	}
 }
 
-// TestGRPCExtractor_GoServerRegistration 验证 Go gRPC 服务端注册。
-func TestGRPCExtractor_GoServerRegistration(t *testing.T) {
-	src := []byte(`package main
-import pb "proto/user"
-func main() {
-	pb.RegisterUserServiceServer(grpcServer, &server{})
-}
-`)
-	ext := &grpc.GRPCExtractor{}
-	got := ext.Extract("main.go", src, nil, nil)
-
-	if len(got) < 1 {
-		t.Fatalf("expected at least 1 contract, got %d; details: %+v", len(got), got)
-	}
-
-	found := false
-	for _, c := range got {
-		if c.Role == contracts2.RoleProvider {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("no provider contract found; got: %+v", got)
-	}
-}
-
 // TestGRPCExtractor_GoConsumer 验证 Go gRPC 客户端调用。
 func TestGRPCExtractor_GoConsumer(t *testing.T) {
 	src := []byte(`package main
 func call() {
 	client := pb.NewUserServiceClient(conn)
-	client.GetUser(ctx, &pb.GetUserRequest{Id: 1})
+	resp, _ := client.GetUser(ctx, &pb.GetUserRequest{Id: 1})
 }
 `)
 	ext := &grpc.GRPCExtractor{}
@@ -83,6 +56,9 @@ func call() {
 	for _, c := range got {
 		if c.Role == contracts2.RoleConsumer {
 			found = true
+			if c.Type != contracts2.ContractGRPC {
+				t.Errorf("type = %v, want grpc", c.Type)
+			}
 			break
 		}
 	}

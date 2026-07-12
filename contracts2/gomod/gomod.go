@@ -25,19 +25,32 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, nodes []*basetypes
 
 	var out []contracts2.Contract
 	lines := strings.Split(string(src), "\n")
+	inRequireBlock := false
 
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "//") { continue }
+		if trimmed == "" || strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+
+		// 跟踪 require 块
+		if strings.HasPrefix(trimmed, "require (") || strings.HasPrefix(trimmed, "require(") {
+			inRequireBlock = true
+			continue
+		}
+		if inRequireBlock && trimmed == ")" {
+			inRequireBlock = false
+			continue
+		}
 
 		var modulePath, version string
-		if strings.HasPrefix(trimmed, "require ") {
+		if strings.HasPrefix(trimmed, "require ") && !strings.HasPrefix(trimmed, "require(") {
 			parts := strings.Fields(trimmed)
 			if len(parts) >= 3 {
 				modulePath = parts[1]
 				version = parts[2]
 			}
-		} else if strings.HasPrefix(trimmed, "require(") || inRequireBlock {
+		} else if inRequireBlock {
 			parts := strings.Fields(trimmed)
 			if len(parts) >= 2 && !strings.HasPrefix(parts[0], ")") {
 				modulePath = parts[0]

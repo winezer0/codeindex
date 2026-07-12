@@ -22,11 +22,12 @@ func (e *ThriftExtractor) Extract(filePath string, src []byte, nodes []*basetype
 
 	if strings.HasSuffix(filePath, ".thrift") {
 		svcRe := regexp.MustCompile(`service\s+(\w+)(?:\s+extends\s+([\w.]+))?\s*\{`)
-		rpcRe := regexp.MustCompile(`^\s*(?:oneway\s+)?([\w.]+)\s+(\w+)\s*\(`)
+		// 改进正则：支持 tab 缩进和返回类型
+		rpcRe := regexp.MustCompile(`(?m)^\s*(?:oneway\s+)?[\w.]+\s+(\w+)\s*\(`)
 		for _, svc := range svcRe.FindAllStringSubmatchIndex(text, -1) {
 			svcName := text[svc[2]:svc[3]]
 			for _, rpc := range rpcRe.FindAllStringSubmatchIndex(text, -1) {
-				methodName := text[rpc[4]:rpc[5]]
+				methodName := text[rpc[2]:rpc[3]]
 				contractID := contracts2.MakeContractID(contracts2.ContractThrift, methodName, methodName, svcName, "")
 				out = append(out, contracts2.Contract{
 					ID: contractID, Type: contracts2.ContractThrift, Role: contracts2.RoleProvider,
