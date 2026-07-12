@@ -85,7 +85,7 @@ func (r *Resolver) buildDepModuleIndex() {
 // extractModulePath 从节点ID中提取模块路径
 func extractModulePath(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
-	if tn.PkgName != "" && tn.Origin == basetypes.OriginExt {
+	if tn.PkgName != "" && tn.Source == basetypes.SourceExt {
 		return tn.PkgName
 	}
 	return ""
@@ -145,7 +145,7 @@ func (r *Resolver) buildReachabilityIndex() {
 					importedDir = filepath.Dir(files[0].FilePath)
 				}
 			}
-		case basetypes.IsExternalOrigin(e.To):
+		case basetypes.IsExternalSource(e.To):
 			// External / unindexed package — nothing to add.
 		default:
 			if n := r.graph.GetNode(e.To); n != nil && n.Kind == basetypes.KindFile {

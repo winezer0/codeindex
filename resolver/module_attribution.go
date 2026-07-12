@@ -278,7 +278,7 @@ type moduleSeed struct {
 // extractImportPath 从统一格式的边目标中提取导入路径
 func extractImportPath(to string) string {
 	tn := basetypes.ParseUnifiedNodeID(to)
-	if tn.Origin != "" {
+	if tn.Source != "" {
 		return tn.PkgName
 	}
 	return ""

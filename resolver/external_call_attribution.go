@@ -140,7 +140,7 @@ func (r *Resolver) attributeGoExternalCalls() {
 				NodeKind:   basetypes.KindFunction,
 				Name:       k.symbol,
 				PkgName:    k.importPath,
-				Origin:     basetypes.OriginExt,
+				Source:     basetypes.SourceExt,
 				Language:   "go",
 				IsResolved: true,
 			}.ToString()
@@ -185,10 +185,10 @@ func (r *Resolver) attributeGoExternalCalls() {
 func splitGoExternalTarget(target string) (prefix, importPath, symbol string) {
 	var body string
 	switch {
-	case basetypes.IsStdlibOrigin(target):
+	case basetypes.IsStdlibSource(target):
 		prefix = "std::"
 		body = basetypes.GetPkgName(target)
-	case basetypes.IsExternalOrigin(target):
+	case basetypes.IsExternalSource(target):
 		// Unified format with OriginExt: parse via GetPkgName.
 		prefix = "ext::"
 		body = basetypes.GetPkgName(target)

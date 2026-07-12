@@ -86,7 +86,7 @@ func TestCrossRepoImport_UnrelatedWorkspaceStaysExternal(t *testing.T) {
 	stats := cr.ResolveAll()
 
 	assert.Equal(t, 0, stats.CrossRepoEdges, "unrelated workspace must not bind into either instance")
-	assert.Equal(t, "UNRS::[import]::[oas-orm]::[]::[-1]::[-1]::[PkgName:oas-orm]::[Origin:ext]", edge.To)
+	assert.Equal(t, "UNRS::[import]::[oas-orm]::[]::[-1]::[-1]::[PkgName:oas-orm]::[Source:ext]", edge.To)
 	assert.False(t, edge.CrossRepo)
 }
 

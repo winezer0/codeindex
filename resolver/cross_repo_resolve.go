@@ -277,7 +277,7 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge, importPath string,
 		NodeKind:   basetypes.KindImport,
 		Name:       importPath,
 		PkgName:    importPath,
-		Origin:     basetypes.OriginExt,
+		Source:     basetypes.SourceExt,
 		IsResolved: true,
 	}.ToString()
 	stats.Unresolved++

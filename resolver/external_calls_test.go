@@ -240,28 +240,28 @@ export function read(): void {
 					"option OFF must leave call edges off synthetic nodes")
 			}
 
-		// Option ON: genuine externals get a synthetic terminal;
-		// noise (builtin / stdlib) is still filtered out.
-		gOn := buildMultiLangGraph(t, tc.files)
-		synthesizedOn := resolveAndSynthesize(gOn, true)
+			// Option ON: genuine externals get a synthetic terminal;
+			// noise (builtin / stdlib) is still filtered out.
+			gOn := buildMultiLangGraph(t, tc.files)
+			synthesizedOn := resolveAndSynthesize(gOn, true)
 
-		if tc.noiseOnly {
-			assert.Zero(t, synthesizedOn,
-				"noise filter must exclude builtin/stdlib calls")
-			for _, to := range callTargetsFrom(gOn, tc.callerID) {
-				assert.NotContains(t, to, externalCallPrefix,
-					"a builtin/stdlib call must not gain a synthetic node")
+			if tc.noiseOnly {
+				assert.Zero(t, synthesizedOn,
+					"noise filter must exclude builtin/stdlib calls")
+				for _, to := range callTargetsFrom(gOn, tc.callerID) {
+					assert.NotContains(t, to, externalCallPrefix,
+						"a builtin/stdlib call must not gain a synthetic node")
+				}
+				return
 			}
-			return
-		}
 
-		require.Positive(t, synthesizedOn,
-			"a genuine external call must be synthesized with the option ON")
+			require.Positive(t, synthesizedOn,
+				"a genuine external call must be synthesized with the option ON")
 
-		// The synthetic node exists and is marked unmistakably as
-		// both synthetic and external so analyzers can filter it.
-		node := gOn.GetNode(tc.wantSyntheticID)
-		require.NotNil(t, node, "synthetic external node must be added")
+			// The synthetic node exists and is marked unmistakably as
+			// both synthetic and external so analyzers can filter it.
+			node := gOn.GetNode(tc.wantSyntheticID)
+			require.NotNil(t, node, "synthetic external node must be added")
 			assert.Equal(t, basetypes.KindModule, node.Kind)
 			assert.Equal(t, tc.wantImportPath, node.Name)
 			assert.Equal(t, true, node.Meta["synthetic"])
@@ -354,13 +354,13 @@ func TestParseExternalCallTarget(t *testing.T) {
 	depFn := func(name, pkg string) string {
 		return basetypes.ToNode{
 			NodeKind: basetypes.KindFunction, Name: name, PkgName: pkg,
-			Origin: basetypes.OriginExt, IsResolved: true,
+			Source: basetypes.SourceExt, IsResolved: true,
 		}.ToString()
 	}
 	stdFn := func(name, pkg string) string {
 		return basetypes.ToNode{
 			NodeKind: basetypes.KindFunction, Name: name, PkgName: pkg,
-			Origin: basetypes.OriginStd, IsResolved: true,
+			Source: basetypes.SourceStd, IsResolved: true,
 		}.ToString()
 	}
 	cases := []struct {
@@ -391,9 +391,9 @@ func TestParseExternalCallTarget(t *testing.T) {
 		{"UNRS::*.foo", false, "", ""},
 		{"builtin::js::array::push", false, "", ""},
 		// Malformed.
-		{basetypes.OriginExt + "::", false, "", ""},
+		{basetypes.SourceExt + "::", false, "", ""},
 		{"std::axios", false, "", ""},
-		{basetypes.OriginExt + "::", false, "", ""},
+		{basetypes.SourceExt + "::", false, "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.target, func(t *testing.T) {

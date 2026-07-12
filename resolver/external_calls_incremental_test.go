@@ -16,7 +16,7 @@ func extNode(name, pkg string) string {
 		NodeKind:   basetypes.KindFunction,
 		Name:       name,
 		PkgName:    pkg,
-		Origin:     basetypes.OriginExt,
+		Source:     basetypes.SourceExt,
 		Language:   "go",
 		IsResolved: true,
 	}.ToString()
@@ -28,7 +28,7 @@ func stdNode(name, pkg string) string {
 		NodeKind:   basetypes.KindFunction,
 		Name:       name,
 		PkgName:    pkg,
-		Origin:     basetypes.OriginStd,
+		Source:     basetypes.SourceStd,
 		Language:   "go",
 		IsResolved: true,
 	}.ToString()

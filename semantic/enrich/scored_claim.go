@@ -121,7 +121,7 @@ func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	return basetypes.IsExternalOrigin(to)
+	return basetypes.IsExternalSource(to)
 }
 
 func trailingSymbolName(id string) string {

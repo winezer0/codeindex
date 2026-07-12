@@ -54,7 +54,7 @@ func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	if strings.Contains(to, "#param:") {
 		return
 	}
-	if basetypes.IsUnresolvedTarget(to) || basetypes.IsExternalOrigin(to) {
+	if basetypes.IsUnresolvedTarget(to) || basetypes.IsExternalSource(to) {
 		return
 	}
 	calleeID := to

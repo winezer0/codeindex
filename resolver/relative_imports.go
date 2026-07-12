@@ -93,7 +93,7 @@ func (r *Resolver) resolveRelativeImports() {
 		default:
 			// Unified format: KindImport with Origin=ext.
 			tn := basetypes.ParseUnifiedNodeID(e.To)
-			if tn.NodeKind != basetypes.KindImport || tn.Origin != basetypes.OriginExt {
+			if tn.NodeKind != basetypes.KindImport || tn.Source != basetypes.SourceExt {
 				continue
 			}
 			path = tn.PkgName
@@ -117,7 +117,7 @@ func (r *Resolver) resolveRelativeImports() {
 					NodeKind:   basetypes.KindImport,
 					Name:       path,
 					PkgName:    path,
-					Origin:     basetypes.OriginExt,
+					Source:     basetypes.SourceExt,
 					IsResolved: true,
 				}.ToString()
 				reindexBatch = append(reindexBatch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})

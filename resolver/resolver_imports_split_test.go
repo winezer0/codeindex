@@ -16,7 +16,7 @@ func TestResolveExtern_MalformedFallsBackToExternal(t *testing.T) {
 
 	r.resolveExtern(e, "bad", stats)
 
-	assert.Equal(t, "UNRS::[import]::[bad]::[]::[-1]::[-1]::[Origin:ext]", e.To)
+	assert.Equal(t, "UNRS::[import]::[bad]::[]::[-1]::[-1]::[Source:ext]", e.To)
 	assert.Equal(t, 1, stats.External)
 }
 

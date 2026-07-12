@@ -92,8 +92,8 @@ func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	if tn := basetypes.ParseUnifiedNodeID(to); tn.Origin != "" {
-		return tn.Origin != basetypes.OriginLocal
+	if tn := basetypes.ParseUnifiedNodeID(to); tn.Source != "" {
+		return tn.Source != basetypes.SourceLocal
 	}
 	return false
 }

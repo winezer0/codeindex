@@ -100,7 +100,7 @@ func (e *Engine) ReachableForwardByKinds() graph_store.ReachableForwardByKinds {
 //
 // 这是消解同名歧义的关键：DangerousFunc 提供完整 Package（os/exec）+ Name（Command），
 // 可精确定位唯一存根，不受项目内同名函数干扰，也不在多个同名存根间随机取首。
-// 第三方包存根（dep::<path>::<sym>）当前不被 basetypes.IsExternalOrigin 识别，仅匹配
+// 第三方包存根（dep::<path>::<sym>）当前不被 basetypes.IsExternalSource 识别，仅匹配
 // stdlib/builtin/external_call/module 四类合法存根；dangerous 清单全为 stdlib，覆盖无虞。
 //
 // 找不到返回 NodeNotFoundError；调用方据此降级为字符串解析。
@@ -110,7 +110,7 @@ func (e *Engine) ResolveStub(packagePath, symbolName string) (string, error) {
 	}
 	want := packagePath + "::" + symbolName
 	for _, n := range e.store.FindNodesByName(symbolName) {
-		if n == nil || !basetypes.IsExternalOrigin(n.ID) {
+		if n == nil || !basetypes.IsExternalSource(n.ID) {
 			continue
 		}
 		if basetypes.GetPkgName(n.ID) == want {
@@ -136,7 +136,7 @@ func (e *Engine) resolveStubByAlias(pkgAlias, symbolName string) (string, error)
 	}
 	suffix := pkgAlias + "::" + symbolName
 	for _, n := range e.store.FindNodesByName(symbolName) {
-		if n == nil || !basetypes.IsExternalOrigin(n.ID) {
+		if n == nil || !basetypes.IsExternalSource(n.ID) {
 			continue
 		}
 		if rest := basetypes.GetPkgName(n.ID); rest != "" && strings.HasSuffix(rest, suffix) {

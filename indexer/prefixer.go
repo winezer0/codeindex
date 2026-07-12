@@ -63,7 +63,7 @@ func (idx *Indexer) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes.
 		if !strings.HasPrefix(e.From, prefix) {
 			e.From = prefix + e.From
 		}
-		if !strings.HasPrefix(e.To, prefix) && !basetypes.IsUnresolvedTarget(e.To) && !basetypes.IsExternalOrigin(e.To) {
+		if !strings.HasPrefix(e.To, prefix) && !basetypes.IsUnresolvedTarget(e.To) && !basetypes.IsExternalSource(e.To) {
 			e.To = prefix + e.To
 		}
 		if e.SourceFile != "" && !strings.HasPrefix(e.SourceFile, prefix) {

@@ -348,7 +348,7 @@ func classifyNodeID(nodeID string) string {
 			basetypes.KindConstant, basetypes.KindFile:
 			return "symbol"
 		}
-		if tn.Origin != "" && tn.Origin != basetypes.OriginLocal {
+		if tn.Source != "" && tn.Source != basetypes.SourceLocal {
 			return "external"
 		}
 		return "unknown"
@@ -399,7 +399,7 @@ func extractOwnerHint(nodeID string) string {
 // 统一格式优先取 PkgName 字段；旧格式通过前缀剥离提取。
 func extractModuleHint(nodeID string) string {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	if tn.PkgName != "" && tn.Origin != "" && tn.Origin != basetypes.OriginLocal {
+	if tn.PkgName != "" && tn.Source != "" && tn.Source != basetypes.SourceLocal {
 		// 有 PkgName 的外部符号
 		if tn.Name != "" {
 			return tn.PkgName + "::" + tn.Name

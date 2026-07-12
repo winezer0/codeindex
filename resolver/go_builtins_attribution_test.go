@@ -18,9 +18,9 @@ func TestAttributeGoBuiltins_FunctionCall(t *testing.T) {
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Origin:std]", edge.To,
-		"call to `append` must retarget onto NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Origin:std]")
-	n := g.GetNode("NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Origin:std]")
+	assert.Equal(t, "NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Source:std]", edge.To,
+		"call to `append` must retarget onto NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Source:std]")
+	n := g.GetNode("NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Source:std]")
 	require.NotNil(t, n, "KindBuiltin node must be materialised")
 	assert.Equal(t, basetypes.KindBuiltin, n.Kind)
 	assert.Equal(t, "append", n.Name)
@@ -41,9 +41,9 @@ func TestAttributeGoBuiltins_Type(t *testing.T) {
 
 	New(g).attributeGoBuiltins()
 
-	assert.Equal(t, "NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Origin:std]", edge.To,
-		"typed_as `string` must retarget onto NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Origin:std]")
-	n := g.GetNode("NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Origin:std]")
+	assert.Equal(t, "NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Source:std]", edge.To,
+		"typed_as `string` must retarget onto NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Source:std]")
+	n := g.GetNode("NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Source:std]")
 	require.NotNil(t, n)
 	assert.Equal(t, basetypes.KindBuiltin, n.Kind)
 	assert.Equal(t, "type", n.Meta["builtin_kind"])
@@ -65,7 +65,7 @@ func TestAttributeGoBuiltins_DedupedAcrossManyEdges(t *testing.T) {
 	// how many edges referenced it.
 	count := 0
 	for n := range g.NodesByKind(basetypes.KindBuiltin) {
-		if n.ID == "NODE::[builtin]::[len]::[]::[0]::[0]::[Language:go]::[Origin:std]" {
+		if n.ID == "NODE::[builtin]::[len]::[]::[0]::[0]::[Language:go]::[Source:std]" {
 			count++
 		}
 	}

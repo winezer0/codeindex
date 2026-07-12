@@ -67,7 +67,7 @@ func ClassifyDroppedTarget(targetID string, kind basetypes.EdgeKind) (BoundaryRe
 	if strings.HasPrefix(targetID, "ext::") {
 		return BoundaryExternal, true
 	}
-	if basetypes.IsExternalOrigin(targetID) {
+	if basetypes.IsExternalSource(targetID) {
 		return BoundaryStub, true
 	}
 	return "", false

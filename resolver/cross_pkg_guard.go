@@ -214,7 +214,7 @@ func (r *Resolver) buildImportClosure() map[string]map[string]struct{} {
 		// name-only call candidate could legitimately live in.
 		if strings.HasPrefix(e.To, unresolvedPrefix) ||
 			strings.HasPrefix(e.To, "ext::") ||
-			basetypes.IsStdlibOrigin(e.To) ||
+			basetypes.IsStdlibSource(e.To) ||
 			strings.HasPrefix(e.To, "dep::") {
 			continue
 		}

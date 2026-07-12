@@ -17,32 +17,32 @@ var (
 	// OriginStd branch of attributeGoExternalCalls.
 	_stdlibSprintfID = basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Sprintf", PkgName: "fmt",
-		Origin: basetypes.OriginStd, Language: "go", IsResolved: true,
+		Source: basetypes.SourceStd, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// KindModule for stdlib `fmt` — ToString() output from the module
 	// materialisation block.
 	_stdlibFmtModuleID = basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "fmt", PkgName: "fmt",
-		Origin: basetypes.OriginExt, Language: "go", IsResolved: true,
+		Source: basetypes.SourceExt, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// KindModule for stdlib `encoding/json`.
 	_stdlibJSONModuleID = basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "json", PkgName: "encoding/json",
-		Origin: basetypes.OriginExt, Language: "go", IsResolved: true,
+		Source: basetypes.SourceExt, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// stdlib symbol for os::Open.
 	_stdlibOSOpenID = basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "Open", PkgName: "os",
-		Origin: basetypes.OriginStd, Language: "go", IsResolved: true,
+		Source: basetypes.SourceStd, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// KindModule for stdlib `os`.
 	_stdlibOSModuleID = basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "os", PkgName: "os",
-		Origin: basetypes.OriginExt, Language: "go", IsResolved: true,
+		Source: basetypes.SourceExt, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// dep symbol for assert.True — the default branch of
@@ -50,7 +50,7 @@ var (
 	_depAssertTrueID = basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "True",
 		PkgName: "github.com/stretchr/testify/assert",
-		Origin:  basetypes.OriginExt, Language: "go", IsResolved: true,
+		Source:  basetypes.SourceExt, Language: "go", IsResolved: true,
 	}.ToString()
 
 	// KindModule for dep `github.com/stretchr/testify/assert` — ToString().
@@ -58,7 +58,7 @@ var (
 	_depAssertModuleID = basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "assert",
 		PkgName: "github.com/stretchr/testify/assert",
-		Origin:  basetypes.OriginExt, Language: "go", IsResolved: true,
+		Source:  basetypes.SourceExt, Language: "go", IsResolved: true,
 	}.ToString()
 )
 
@@ -112,7 +112,7 @@ func TestAttributeGoExternalCalls_DepUsesFullImportPath(t *testing.T) {
 	depTrueToNode := basetypes.ToNode{
 		NodeKind: basetypes.KindFunction, Name: "True",
 		PkgName: "github.com/stretchr/testify/assert",
-		Origin:  basetypes.OriginExt, Language: "go", IsResolved: true,
+		Source:  basetypes.SourceExt, Language: "go", IsResolved: true,
 	}
 	g.AddEdge(&basetypes.Edge{From: owner, To: depTrueToNode.ToString(), Kind: basetypes.EdgeCalls, SourceFile: "pkg/foo.go", Line: 7})
 
@@ -141,7 +141,7 @@ func TestAttributeGoExternalCalls_ModuleNodeSharedAcrossSymbols(t *testing.T) {
 	for _, sym := range []string{"Marshal", "Unmarshal", "RawMessage"} {
 		targetID := basetypes.ToNode{
 			NodeKind: basetypes.KindFunction, Name: sym, PkgName: "encoding/json",
-			Origin: basetypes.OriginStd, Language: "go", IsResolved: true,
+			Source: basetypes.SourceStd, Language: "go", IsResolved: true,
 		}.ToString()
 		g.AddEdge(&basetypes.Edge{
 			From: owner, To: targetID,

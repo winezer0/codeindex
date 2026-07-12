@@ -128,7 +128,7 @@ func speculativeCandidates(g graph_store.Store, key, callerLang string) []*baset
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
-		if basetypes.IsExternalOrigin(n.ID) || repoutils.IsUnresolvedTarget(n.ID) {
+		if basetypes.IsExternalSource(n.ID) || repoutils.IsUnresolvedTarget(n.ID) {
 			continue
 		}
 		if callerLang != "" && n.Language != "" && n.Language != callerLang {

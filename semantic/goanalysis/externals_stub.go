@@ -93,8 +93,8 @@ func wantedEdgeKind(obj types.Object) basetypes.EdgeKind {
 // isStubTarget 判断目标ID是否为 resolver 写入的 stub 字符串。
 func isStubTarget(to string) bool {
 	return basetypes.IsUnresolvedTarget(to) ||
-		basetypes.IsStdlibOrigin(to) ||
-		basetypes.IsExternalOrigin(to)
+		basetypes.IsStdlibSource(to) ||
+		basetypes.IsExternalSource(to)
 }
 
 // stubTargetTrailingNameMatches 判断 stub 目标的尾部名称是否等于 name。

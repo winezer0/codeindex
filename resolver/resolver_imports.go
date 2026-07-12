@@ -28,7 +28,7 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 		e.To = basetypes.ToNode{
 			NodeKind:   basetypes.KindImport,
 			Name:       spec,
-			Origin:     basetypes.OriginExt,
+			Source:     basetypes.SourceExt,
 			IsResolved: true,
 		}.ToString()
 		stats.External++
@@ -91,7 +91,7 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 			NodeKind:   basetypes.KindFunction,
 			Name:       symbol,
 			PkgName:    importPath,
-			Origin:     basetypes.OriginExt,
+			Source:     basetypes.SourceExt,
 			Language:   callerLang,
 			IsResolved: true,
 		}.ToString()
@@ -261,7 +261,7 @@ func (r *Resolver) resolveImport(e *basetypes.Edge, importPath string, stats *Re
 		NodeKind:   basetypes.KindImport,
 		Name:       importPath,
 		PkgName:    importPath,
-		Origin:     basetypes.OriginExt,
+		Source:     basetypes.SourceExt,
 		IsResolved: true,
 	}.ToString()
 	stats.External++

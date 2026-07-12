@@ -28,7 +28,7 @@ func seedExternalImport(g graph_store.Store, fileID, importPath string) *basetyp
 			NodeKind:   basetypes.KindImport,
 			Name:       importPath,
 			PkgName:    importPath,
-			Origin:     basetypes.OriginExt,
+			Source:     basetypes.SourceExt,
 			IsResolved: true,
 		}.ToString(),
 		Kind:       basetypes.EdgeImports,

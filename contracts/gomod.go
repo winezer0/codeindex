@@ -97,7 +97,7 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, _ []*basetypes.Nod
 		}
 
 		contract := Contract{
-			ID:         basetypes.OriginExt + "::" + modulePath,
+			ID:         basetypes.SourceExt + "::" + modulePath,
 			Type:       "dependency",
 			Role:       RoleConsumer,
 			FilePath:   filePath,
@@ -111,7 +111,7 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, _ []*basetypes.Nod
 
 		if targetRepo != "" {
 			contract.Meta["target_repo"] = targetRepo
-			contract.ID = basetypes.OriginExt + "::" + targetRepo + "::" + shortName
+			contract.ID = basetypes.SourceExt + "::" + targetRepo + "::" + shortName
 			contract.Confidence = 1.0
 		}
 
