@@ -3,6 +3,7 @@ package resolver
 import (
 	"path/filepath"
 
+	"github.com/winezer0/codeindex/resolver/core"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -49,34 +50,34 @@ func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats
 	// If we have a type hint, try exact type match first.
 	if receiverType != "" {
 		// Pass 1: same-directory + exact type match (highest confidence).
-		for _, c := range candidates {
-			if c.Kind == basetypes.KindMethod &&
-				filepath.Dir(c.FilePath) == callerDir &&
-				nodeReceiverType(c) == receiverType {
-				e.To = c.ID
-				e.Confidence = 0.95
-				stats.Resolved++
-				return
-			}
+		filterSameDirType := core.CandidateFilter{
+			Kinds:     map[basetypes.NodeKind]struct{}{basetypes.KindMethod: {}},
+			DirPrefix: callerDir,
+			Predicate: func(n *basetypes.Node) bool { return nodeReceiverType(n) == receiverType },
+		}
+		if c := core.FirstCandidate(candidates, filterSameDirType); c != nil {
+			e.To = c.ID
+			e.Confidence = 0.95
+			stats.Resolved++
+			return
 		}
 		// Pass 2: exact type match, any directory.
-		for _, c := range candidates {
-			if c.Kind == basetypes.KindMethod && nodeReceiverType(c) == receiverType {
-				e.To = c.ID
-				e.Confidence = 0.85
-				stats.Resolved++
-				return
-			}
+		filterType := core.CandidateFilter{
+			Kinds:     map[basetypes.NodeKind]struct{}{basetypes.KindMethod: {}},
+			Predicate: func(n *basetypes.Node) bool { return nodeReceiverType(n) == receiverType },
+		}
+		if c := core.FirstCandidate(candidates, filterType); c != nil {
+			e.To = c.ID
+			e.Confidence = 0.85
+			stats.Resolved++
+			return
 		}
 		// Pass 2b: DI useClass binding. When receiver_type is an
 		// abstract/base class that has no method of this name (Passes
 		// 1 and 2 found nothing), look for a `provides_for: <type>`
 		// edge in the graph — that tells us which concrete class a
 		// @Module has bound this abstract to. Prefer candidate methods
-		// on that concrete. Without this, the final name-only fallback
-		// picks the first implementer alphabetically, which produced
-		// SmsNotifier.notify instead of the module-bound EmailNotifier
-		// on the NestJS DI fixture.
+		// on that concrete.
 		if bound := r.boundImplsFor(receiverType); len(bound) > 0 {
 			for _, c := range candidates {
 				if c.Kind != basetypes.KindMethod {
@@ -99,52 +100,37 @@ func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats
 	}
 
 	// Fallback: infer receiver type from the caller node.
-	// If the caller is a method on type X and there's a candidate method on
-	// type X with the same name, prefer it.  This handles e.extractFunctions()
-	// where the type env doesn't have a hint for parameter-bound receivers.
 	callerNode := r.cachedGetNode(e.From)
 	if callerNode != nil && callerNode.Kind == basetypes.KindMethod {
 		callerRecv := nodeReceiverType(callerNode)
 		if callerRecv != "" {
 			// Same receiver type + same directory = very high confidence.
-			for _, c := range candidates {
-				if c.Kind == basetypes.KindMethod &&
-					filepath.Dir(c.FilePath) == callerDir &&
-					nodeReceiverType(c) == callerRecv {
-					e.To = c.ID
-					e.Confidence = 0.9
-					stats.Resolved++
-					return
-				}
+			filter := core.CandidateFilter{
+				Kinds:     map[basetypes.NodeKind]struct{}{basetypes.KindMethod: {}},
+				DirPrefix: callerDir,
+				Predicate: func(n *basetypes.Node) bool { return nodeReceiverType(n) == callerRecv },
+			}
+			if c := core.FirstCandidate(candidates, filter); c != nil {
+				e.To = c.ID
+				e.Confidence = 0.9
+				stats.Resolved++
+				return
 			}
 			// Same receiver type, any directory.
-			for _, c := range candidates {
-				if c.Kind == basetypes.KindMethod && nodeReceiverType(c) == callerRecv {
-					e.To = c.ID
-					e.Confidence = 0.8
-					stats.Resolved++
-					return
-				}
+			filter = core.CandidateFilter{
+				Kinds:     map[basetypes.NodeKind]struct{}{basetypes.KindMethod: {}},
+				Predicate: func(n *basetypes.Node) bool { return nodeReceiverType(n) == callerRecv },
+			}
+			if c := core.FirstCandidate(candidates, filter); c != nil {
+				e.To = c.ID
+				e.Confidence = 0.8
+				stats.Resolved++
+				return
 			}
 		}
 	}
 
-	// Locality fallback (replaces the previous alphabetical name-only
-	// pick). At this point candidates have survived Pass 0 — they all
-	// live in packages reachable from the caller. Prefer in this order:
-	//
-	//   1. Method, same directory  — same package, definitely reachable.
-	//   2. Method, any reachable directory  — exactly one survivor: take it.
-	//   3. Method, any reachable directory  — multiple survivors: see below.
-	//   4. Function, same directory  — pkg.Func() calls land here too.
-	//   5. Function, any reachable directory  — same logic as methods.
-	//
-	// When step 3 finds multiple methods, we prefer the same-package one
-	// (locality bias is stronger than any cross-package signal we have
-	// without LSP). If no candidate is same-package, we still take the
-	// first reachable one — Pass 0 already guaranteed reachability, so
-	// this is no longer an arbitrary alphabetical choice across the
-	// whole graph but a choice within the caller's import closure.
+	// Locality fallback: collect candidates by category.
 	var sameDirMethod, sameDirFunc, anyMethod, anyFunc *basetypes.Node
 	methodCount := 0
 	for _, c := range candidates {
@@ -169,10 +155,7 @@ func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats
 
 	// Interface-dispatch annotation: when the receiver type names a
 	// graph interface and multiple reachable methods of this name
-	// exist, every candidate is a legal runtime target. Mark the edge
-	// so downstream consumers don't treat the picked target as
-	// definitive. Done before the locality picks so it applies whether
-	// the chosen target lands in the same-dir or any-dir bucket.
+	// exist, every candidate is a legal runtime target.
 	if methodCount > 1 && r.receiverIsInterface(receiverType) {
 		if e.Meta == nil {
 			e.Meta = map[string]any{}
@@ -202,11 +185,7 @@ func (r *Resolver) resolveMethodCall(e *basetypes.Edge, methodName string, stats
 		return
 	}
 
-	// Name matched something, but not in a way we accepted. Give the
-	// built-in classifier a chance before declaring the edge dead —
-	// `arr.push` on an Array may also match an unrelated `push` method
-	// elsewhere in the graph, in which case we'd rather label it as a
-	// built-in than silently misresolve.
+	// Name matched something, but not in a way we accepted.
 	if r.applyBuiltinIfKnown(e, methodName, stats) {
 		return
 	}

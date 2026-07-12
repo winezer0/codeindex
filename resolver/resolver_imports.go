@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/pkg/stdlib"
+	"github.com/winezer0/codeindex/resolver/core"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -352,56 +353,23 @@ func (r *Resolver) resolveRelativeImportMember(e *basetypes.Edge, importPath, sy
 
 	// 将相对路径解析为绝对模块路径
 	callerDir := filepath.ToSlash(filepath.Dir(callerFilePath))
-	resolvedModulePath := filepath.ToSlash(filepath.Join(callerDir, importPath))
+	resolvedModulePath := core.PathMatcher{}.ResolveRelativePath(callerDir, importPath)
 
 	// 查找目标文件节点
-	targetFilePath := r.findImportTargetFile(resolvedModulePath)
-	if targetFilePath == "" {
+	targetFile := core.FindImportTargetNode(r.cachedGetNode, resolvedModulePath)
+	if targetFile == nil {
 		return false
 	}
 
 	// 在该文件中查找导出的函数/方法节点
-	candidates := r.cachedFindNodesByName(symbol)
-	for _, c := range candidates {
-		if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod {
-			continue
-		}
-		if c.FilePath == targetFilePath {
-			e.To = c.ID
-			e.Confidence = 1.0
-			e.ConfidenceLabel = "EXTRACTED"
-			stats.Resolved++
-			return true
-		}
+	filter := core.MatchKindsInFile(targetFile.FilePath, basetypes.KindFunction, basetypes.KindMethod)
+	if c := core.FirstCandidate(r.cachedFindNodesByName(symbol), filter); c != nil {
+		e.To = c.ID
+		e.Confidence = 1.0
+		e.ConfidenceLabel = "EXTRACTED"
+		stats.Resolved++
+		return true
 	}
 
 	return false
-}
-
-// findImportTargetFile 根据解析后的模块路径查找目标文件节点路径。
-// 支持多种扩展名（.ts, .tsx, .js, .jsx）和 index 文件。
-func (r *Resolver) findImportTargetFile(resolvedModulePath string) string {
-	// 收集所有文件节点进行匹配
-	for n := range r.graph.NodesByKind(basetypes.KindFile) {
-		if n == nil {
-			continue
-		}
-		// 精确匹配
-		if n.FilePath == resolvedModulePath {
-			return n.FilePath
-		}
-		// 带扩展名匹配
-		for _, ext := range []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"} {
-			if n.FilePath == resolvedModulePath+ext {
-				return n.FilePath
-			}
-		}
-		// index 文件匹配
-		for _, ext := range []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"} {
-			if n.FilePath == resolvedModulePath+"/index"+ext {
-				return n.FilePath
-			}
-		}
-	}
-	return ""
 }

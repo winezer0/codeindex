@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/core"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -246,7 +247,7 @@ func dirMatchesImport(dir, importPath string) bool {
 	if dir == "" || importPath == "" {
 		return false
 	}
-	return dir == importPath || strings.HasSuffix(importPath, "/"+dir)
+	return core.PathMatcher{}.DirMatchesImport(dir, importPath)
 }
 
 func lastPathComponent(path string) string {
