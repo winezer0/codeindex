@@ -6,12 +6,12 @@ func TestMatch_OrphanProvider(t *testing.T) {
 	reg := NewRegistry()
 
 	reg.Add(Contract{
-		ID:       "http::POST::/api/orders",
-		Type:     ContractHTTP,
-		Role:     RoleProvider,
-		SymbolID: "svc-a::createOrder",
-		FilePath: "routes.go",
-		PkgName:  "svc-a",
+		ID:         "http::POST::/api/orders",
+		Type:       ContractHTTP,
+		Role:       RoleProvider,
+		SymbolID:   "svc-a::createOrder",
+		FilePath:   "routes.go",
+		RepoPrefix: "svc-a",
 	})
 
 	result := Match(reg)
@@ -31,12 +31,12 @@ func TestMatch_OrphanConsumer(t *testing.T) {
 	reg := NewRegistry()
 
 	reg.Add(Contract{
-		ID:       "http::GET::/api/missing",
-		Type:     ContractHTTP,
-		Role:     RoleConsumer,
-		SymbolID: "svc-b::callMissing",
-		FilePath: "client.go",
-		PkgName:  "svc-b",
+		ID:         "http::GET::/api/missing",
+		Type:       ContractHTTP,
+		Role:       RoleConsumer,
+		SymbolID:   "svc-b::callMissing",
+		FilePath:   "client.go",
+		RepoPrefix: "svc-b",
 	})
 
 	result := Match(reg)
@@ -53,20 +53,20 @@ func TestMatch_SameRepoNotCrossRepo(t *testing.T) {
 	reg := NewRegistry()
 
 	reg.Add(Contract{
-		ID:       "http::GET::/api/health",
-		Type:     ContractHTTP,
-		Role:     RoleProvider,
-		SymbolID: "svc::healthHandler",
-		FilePath: "health.go",
-		PkgName:  "svc",
+		ID:         "http::GET::/api/health",
+		Type:       ContractHTTP,
+		Role:       RoleProvider,
+		SymbolID:   "svc::healthHandler",
+		FilePath:   "health.go",
+		RepoPrefix: "svc",
 	})
 	reg.Add(Contract{
-		ID:       "http::GET::/api/health",
-		Type:     ContractHTTP,
-		Role:     RoleConsumer,
-		SymbolID: "svc::selfCheck",
-		FilePath: "check.go",
-		PkgName:  "svc",
+		ID:         "http::GET::/api/health",
+		Type:       ContractHTTP,
+		Role:       RoleConsumer,
+		SymbolID:   "svc::selfCheck",
+		FilePath:   "check.go",
+		RepoPrefix: "svc",
 	})
 
 	result := Match(reg)
@@ -91,7 +91,7 @@ func TestMatch_MultipleProvidersSingleConsumer(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "svc-a::listUsers",
 		FilePath:    "a.go",
-		PkgName:     "svc-a",
+		RepoPrefix:  "svc-a",
 		WorkspaceID: "acme",
 	})
 	reg.Add(Contract{
@@ -100,7 +100,7 @@ func TestMatch_MultipleProvidersSingleConsumer(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "svc-c::listUsers",
 		FilePath:    "c.go",
-		PkgName:     "svc-c",
+		RepoPrefix:  "svc-c",
 		WorkspaceID: "acme",
 	})
 	reg.Add(Contract{
@@ -109,7 +109,7 @@ func TestMatch_MultipleProvidersSingleConsumer(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "svc-b::fetchUsers",
 		FilePath:    "b.go",
-		PkgName:     "svc-b",
+		RepoPrefix:  "svc-b",
 		WorkspaceID: "acme",
 	})
 
@@ -156,8 +156,8 @@ func TestRegistry_AddAll(t *testing.T) {
 		t.Fatalf("expected 2 contracts in repo, got %d", len(byRepo))
 	}
 	for _, c := range byRepo {
-		if c.PkgName != "myrepo" {
-			t.Errorf("expected repo prefix myrepo, got %s", c.PkgName)
+		if c.RepoPrefix != "myrepo" {
+			t.Errorf("expected repo prefix myrepo, got %s", c.RepoPrefix)
 		}
 	}
 }
@@ -165,8 +165,8 @@ func TestRegistry_AddAll(t *testing.T) {
 func TestRegistry_EvictRepo(t *testing.T) {
 	reg := NewRegistry()
 
-	reg.Add(Contract{ID: "http::GET::/a", Role: RoleProvider, FilePath: "a.go", PkgName: "svc-a", SymbolID: "fn1"})
-	reg.Add(Contract{ID: "http::GET::/a", Role: RoleConsumer, FilePath: "b.go", PkgName: "svc-b", SymbolID: "fn2"})
+	reg.Add(Contract{ID: "http::GET::/a", Role: RoleProvider, FilePath: "a.go", RepoPrefix: "svc-a", SymbolID: "fn1"})
+	reg.Add(Contract{ID: "http::GET::/a", Role: RoleConsumer, FilePath: "b.go", RepoPrefix: "svc-b", SymbolID: "fn2"})
 
 	removed := reg.EvictRepo("svc-a")
 	if removed != 1 {
@@ -177,7 +177,7 @@ func TestRegistry_EvictRepo(t *testing.T) {
 	if len(byID) != 1 {
 		t.Fatalf("expected 1 remaining, got %d", len(byID))
 	}
-	if byID[0].PkgName != "svc-b" {
-		t.Errorf("wrong remaining contract: %s", byID[0].PkgName)
+	if byID[0].RepoPrefix != "svc-b" {
+		t.Errorf("wrong remaining contract: %s", byID[0].RepoPrefix)
 	}
 }

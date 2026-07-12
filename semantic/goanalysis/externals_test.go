@@ -132,13 +132,13 @@ func Use() *packages.Config {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 
-	var modulePathPrefix = "[Package:golang.org/x/tools]"
+	expectedModuleID := basetypes.MakeEcoModuleNodeID("go", "golang.org/x/tools", "v0.20.0")
 	var foundModule *basetypes.Node
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindModule {
 			continue
 		}
-		if strings.HasPrefix(n.ID, modulePathPrefix) {
+		if n.ID == expectedModuleID {
 			foundModule = n
 			break
 		}
@@ -177,7 +177,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	})
 
 	stubEdge := &basetypes.Edge{
-		From: "main.go::Greet", To: "std::fmt::Println", Kind: basetypes.EdgeCalls,
+		From: "main.go::Greet", To: basetypes.MakeToNodeBASE("go", "Println", "fmt").ToString(), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Line: 10,
 		Confidence: 0.0, ConfidenceLabel: "INFERRED",
 		Origin: basetypes.OriginTextMatched,
@@ -189,12 +189,13 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 	require.NoError(t, err)
 
 	// 原始 stub bucket 必须清空；新 bucket 应持有该边。
+	stubTarget := basetypes.MakeToNodeBASE("go", "Println", "fmt").ToString()
 	stubInBucket := false
-	for _, e := range g.GetInEdges("std::fmt::Println") {
+	for _, e := range g.GetInEdges(stubTarget) {
 		_ = e
 		stubInBucket = true
 	}
-	assert.False(t, stubInBucket, "stub bucket std::fmt::Println must be empty after externals upgrade")
+	assert.False(t, stubInBucket, "stub bucket must be empty after externals upgrade")
 
 	var realEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Greet") {

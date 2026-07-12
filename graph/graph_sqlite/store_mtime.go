@@ -17,7 +17,7 @@ var (
 	_ graph_store.FileMtimeDeleter  = (*Store)(nil)
 )
 
-// mtimeChunk bounds how many (pkg_name, file_path, mtime_ns) tuples
+// mtimeChunk bounds how many (repo_prefix, file_path, mtime_ns) tuples
 // ride in a single multi-row INSERT. SQLite's default compiled-in host
 // parameter limit is 999; at 3 params per row that caps a statement at
 // 333 rows, so 300 leaves headroom.
@@ -26,22 +26,22 @@ const mtimeChunk = 300
 // SetFileMtime records one file's modification time (nanoseconds since
 // the epoch) for a repo prefix, replacing any prior value. It is a
 // convenience single-row form of BulkSetFileMtimes.
-func (s *Store) SetFileMtime(pkgName, filePath string, mtimeNs int64) error {
+func (s *Store) SetFileMtime(repoPrefix, filePath string, mtimeNs int64) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	_, err := s.db.Exec(
-		`INSERT OR REPLACE INTO file_mtimes (pkg_name, file_path, mtime_ns) VALUES (?, ?, ?)`,
-		pkgName, filePath, mtimeNs,
+		`INSERT OR REPLACE INTO file_mtimes (repo_prefix, file_path, mtime_ns) VALUES (?, ?, ?)`,
+		repoPrefix, filePath, mtimeNs,
 	)
 	return err
 }
 
 // BulkSetFileMtimes persists every (filePath -> mtimeNs) entry for one
 // repo prefix in a single transaction, chunked so no statement exceeds
-// SQLite's host-parameter limit. Idempotent on (pkgName, filePath):
+// SQLite's host-parameter limit. Idempotent on (repoPrefix, filePath):
 // re-running with overlapping keys replaces in place. Empty input is a
 // no-op.
-func (s *Store) BulkSetFileMtimes(pkgName string, mtimes map[string]int64) error {
+func (s *Store) BulkSetFileMtimes(repoPrefix string, mtimes map[string]int64) error {
 	if len(mtimes) == 0 {
 		return nil
 	}
@@ -55,7 +55,7 @@ func (s *Store) BulkSetFileMtimes(pkgName string, mtimes map[string]int64) error
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
-	if err := insertMtimesTx(tx, pkgName, mtimes); err != nil {
+	if err := insertMtimesTx(tx, repoPrefix, mtimes); err != nil {
 		return err
 	}
 
@@ -72,7 +72,7 @@ func (s *Store) BulkSetFileMtimes(pkgName string, mtimes map[string]int64) error
 //
 // Empty input is a deliberate no-op: it never wipes a repo's mtimes from an
 // empty snapshot (the indexer guards the call with len(snapshot) > 0).
-func (s *Store) ReplaceFileMtimes(pkgName string, mtimes map[string]int64) error {
+func (s *Store) ReplaceFileMtimes(repoPrefix string, mtimes map[string]int64) error {
 	if len(mtimes) == 0 {
 		return nil
 	}
@@ -86,10 +86,10 @@ func (s *Store) ReplaceFileMtimes(pkgName string, mtimes map[string]int64) error
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
-	if _, err := tx.Exec(`DELETE FROM file_mtimes WHERE pkg_name = ?`, pkgName); err != nil {
+	if _, err := tx.Exec(`DELETE FROM file_mtimes WHERE repo_prefix = ?`, repoPrefix); err != nil {
 		return err
 	}
-	if err := insertMtimesTx(tx, pkgName, mtimes); err != nil {
+	if err := insertMtimesTx(tx, repoPrefix, mtimes); err != nil {
 		return err
 	}
 
@@ -102,7 +102,7 @@ func (s *Store) ReplaceFileMtimes(pkgName string, mtimes map[string]int64) error
 // deleted so the persisted set stays in step with the live graph and the
 // next warm restart does not see the path as a phantom deletion. Empty
 // input is a no-op.
-func (s *Store) DeleteFileMtimes(pkgName string, paths []string) error {
+func (s *Store) DeleteFileMtimes(repoPrefix string, paths []string) error {
 	if len(paths) == 0 {
 		return nil
 	}
@@ -117,15 +117,15 @@ func (s *Store) DeleteFileMtimes(pkgName string, paths []string) error {
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
 	// Chunk so the IN-list never exceeds SQLite's host-parameter limit:
-	// one leading pkg_name arg + up to mtimeChunk path args per stmt.
+	// one leading repo_prefix arg + up to mtimeChunk path args per stmt.
 	for start := 0; start < len(paths); start += mtimeChunk {
 		end := min(start+mtimeChunk, len(paths))
 		batch := paths[start:end]
 
 		args := make([]any, 0, len(batch)+1)
-		args = append(args, pkgName)
+		args = append(args, repoPrefix)
 		stmt := make([]byte, 0, 64+len(batch)*2)
-		stmt = append(stmt, "DELETE FROM file_mtimes WHERE pkg_name = ? AND file_path IN ("...)
+		stmt = append(stmt, "DELETE FROM file_mtimes WHERE repo_prefix = ? AND file_path IN ("...)
 		for i := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
@@ -142,11 +142,11 @@ func (s *Store) DeleteFileMtimes(pkgName string, paths []string) error {
 	return tx.Commit()
 }
 
-// insertMtimesTx writes every (path -> ns) entry for pkgName into the
+// insertMtimesTx writes every (path -> ns) entry for repoPrefix into the
 // given transaction with chunked multi-row INSERT OR REPLACE statements,
 // each kept under SQLite's host-parameter limit. The caller owns the tx
 // lifecycle (Begin/Commit/Rollback) and the write lock.
-func insertMtimesTx(tx *sql.Tx, pkgName string, mtimes map[string]int64) error {
+func insertMtimesTx(tx *sql.Tx, repoPrefix string, mtimes map[string]int64) error {
 	// Stable ordering is not required for correctness, but iterating the
 	// map directly is fine — we only chunk by count.
 	type kv struct {
@@ -165,13 +165,13 @@ func insertMtimesTx(tx *sql.Tx, pkgName string, mtimes map[string]int64) error {
 		// Build a multi-row INSERT OR REPLACE: (?, ?, ?), (?, ?, ?), ...
 		args := make([]any, 0, len(batch)*3)
 		stmt := make([]byte, 0, 64+len(batch)*16)
-		stmt = append(stmt, "INSERT OR REPLACE INTO file_mtimes (pkg_name, file_path, mtime_ns) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO file_mtimes (repo_prefix, file_path, mtime_ns) VALUES "...)
 		for i, e := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?, ?, ?)"...)
-			args = append(args, pkgName, e.path, e.ns)
+			args = append(args, repoPrefix, e.path, e.ns)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -184,10 +184,10 @@ func insertMtimesTx(tx *sql.Tx, pkgName string, mtimes map[string]int64) error {
 // LoadFileMtimes returns the recorded mtimes for one repo prefix as a
 // fresh map. Returns nil when there is no data for the prefix (the
 // "no recorded state" signal warmup expects).
-func (s *Store) LoadFileMtimes(pkgName string) map[string]int64 {
+func (s *Store) LoadFileMtimes(repoPrefix string) map[string]int64 {
 	rows, err := s.db.Query(
-		`SELECT file_path, mtime_ns FROM file_mtimes WHERE pkg_name = ?`,
-		pkgName,
+		`SELECT file_path, mtime_ns FROM file_mtimes WHERE repo_prefix = ?`,
+		repoPrefix,
 	)
 	if err != nil {
 		return nil
@@ -217,10 +217,10 @@ func (s *Store) LoadFileMtimes(pkgName string) map[string]int64 {
 // surfaces any query error. The interface method LoadFileMtimes is the
 // daemon's entry point; this variant exists for callers (and tests)
 // that want the error and an always-materialised map.
-func (s *Store) FileMtimes(pkgName string) (map[string]int64, error) {
+func (s *Store) FileMtimes(repoPrefix string) (map[string]int64, error) {
 	rows, err := s.db.Query(
-		`SELECT file_path, mtime_ns FROM file_mtimes WHERE pkg_name = ?`,
-		pkgName,
+		`SELECT file_path, mtime_ns FROM file_mtimes WHERE repo_prefix = ?`,
+		repoPrefix,
 	)
 	if err != nil {
 		return nil, err

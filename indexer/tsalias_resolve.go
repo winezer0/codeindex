@@ -17,14 +17,14 @@ func (idx *Indexer) resolveTypeScriptAliases() {
 	}
 
 	// Load tsalias collection for this repo
-	coll := idx.tsalias.LoadCollection(idx.pkgName, idx.rootPath)
+	coll := idx.tsalias.LoadCollection(idx.repoPrefix, idx.rootPath)
 	if coll == nil {
 		idx.logger.Debug("no tsconfig.json or jsconfig.json found, skipping TypeScript alias resolution")
 		return
 	}
 
 	idx.logger.Info("resolving TypeScript path aliases",
-		zap.String("pkgName", idx.pkgName))
+		zap.String("repoPrefix", idx.repoPrefix))
 
 	// Iterate over all TypeScript/JavaScript files and resolve their imports
 	tsExtensions := map[string]bool{
@@ -53,7 +53,7 @@ func (idx *Indexer) resolveTypeScriptAliases() {
 
 	for _, filePath := range files {
 		// Get alias map for this file
-		aliasMap, _ := idx.tsalias.FindForFile(filePath, idx.pkgName, idx.rootPath)
+		aliasMap, _ := idx.tsalias.FindForFile(filePath, idx.repoPrefix, idx.rootPath)
 		if aliasMap == nil {
 			continue
 		}
@@ -72,8 +72,8 @@ func (idx *Indexer) resolveTSModulePath(modulePath, srcDir string, aliasMap *tsa
 	// Relative paths
 	if strings.HasPrefix(modulePath, "./") || strings.HasPrefix(modulePath, "../") {
 		joined := path.Clean(path.Join(srcDir, modulePath))
-		if idx.pkgName != "" {
-			joined = path.Join(idx.pkgName, joined)
+		if idx.repoPrefix != "" {
+			joined = path.Join(idx.repoPrefix, joined)
 		}
 		return joined
 	}
@@ -89,8 +89,8 @@ func (idx *Indexer) resolveTSModulePath(modulePath, srcDir string, aliasMap *tsa
 	}
 
 	nodePath := repoRel
-	if idx.pkgName != "" {
-		nodePath = path.Join(idx.pkgName, repoRel)
+	if idx.repoPrefix != "" {
+		nodePath = path.Join(idx.repoPrefix, repoRel)
 	}
 	return nodePath
 }

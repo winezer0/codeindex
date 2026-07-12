@@ -12,7 +12,7 @@ import (
 // applyCoverageDomains 根据配置对文件的 ExtractionResult 追加 Coverage 域节点/边，
 // 或过滤掉未启用的 Coverage 域产生的节点/边。
 //
-// 调用时机：每个文件的 extractFile 成功返回后，在 applyPkgName 之前。
+// 调用时机：每个文件的 extractFile 成功返回后，在 applyRepoPrefix 之前。
 // filePath 是相对于仓库根目录的正斜杠路径（未加前缀）。
 // lang 是该文件检测到的语言。
 // src 是文件原始字节内容（未经 BOM 剥离等变换）。

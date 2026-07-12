@@ -327,9 +327,9 @@ func TestEnrichFromIndex_NewCallsEdge(t *testing.T) {
 	index := &scipclient.SCIPIndex{Documents: []scipclient.SCIPDocument{{
 		RelativePath: "main.go",
 		Occurrences: []scipclient.SCIPOccurrence{
-			{Range: []int32{4, 0, 4, 6}, Symbol: "main.Caller()", SymbolRoles: 1},   // line 5
-			{Range: []int32{16, 0, 16, 6}, Symbol: "main.Target()", SymbolRoles: 1}, // line 17
-			{Range: []int32{7, 0, 7, 6}, Symbol: "main.Target()", SymbolRoles: 0},   // line 8 call
+			{Range: []int32{4, 0, 4, 6}, Symbol: "main.Caller()", SymbolRoles: scipclient.SymbolRole_Definition},   // line 5
+			{Range: []int32{16, 0, 16, 6}, Symbol: "main.Target()", SymbolRoles: scipclient.SymbolRole_Definition}, // line 17
+			{Range: []int32{7, 0, 7, 6}, Symbol: "main.Target()", SymbolRoles: scipclient.SymbolRole_Call},         // line 8 call
 		},
 	}}}
 

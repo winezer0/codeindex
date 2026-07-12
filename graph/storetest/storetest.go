@@ -54,7 +54,7 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Run("GetNodeByQualName", func(t *testing.T) { testGetNodeByQualName(t, factory) })
 	t.Run("Stats", func(t *testing.T) { testStats(t, factory) })
 	t.Run("RepoStats", func(t *testing.T) { testRepoStats(t, factory) })
-	t.Run("PkgNames", func(t *testing.T) { testPkgNames(t, factory) })
+	t.Run("RepoPrefixes", func(t *testing.T) { testRepoPrefixes(t, factory) })
 	t.Run("SetEdgeProvenance", func(t *testing.T) { testSetEdgeProvenance(t, factory) })
 	t.Run("SetEdgeProvenanceBatch", func(t *testing.T) { testSetEdgeProvenanceBatch(t, factory) })
 	t.Run("ReindexEdge", func(t *testing.T) { testReindexEdge(t, factory) })
@@ -579,16 +579,16 @@ func testRepoStats(t *testing.T, factory Factory) {
 	}
 }
 
-func testPkgNames(t *testing.T, factory Factory) {
+func testRepoPrefixes(t *testing.T, factory Factory) {
 	t.Helper()
 	s := factory(t)
 	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
 	s.AddNode(mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindType))
-	got := s.PkgNames()
+	got := s.RepoPrefixes()
 	sort.Strings(got)
 	want := []string{"r1", "r2"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("PkgNames = %v, want %v", got, want)
+		t.Fatalf("RepoPrefix = %v, want %v", got, want)
 	}
 }
 
@@ -937,7 +937,7 @@ func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 	e4 := mkEdge("a", "resolved", basetypes.EdgeCalls)
 	e4.Line = 4
 	// Multi-repo COPY rewrite form: copyBulkLocked rewrites a bare
-	// `UNRS::<name>` stub to `<pkgName>::UNRS::<name>`
+	// `UNRS::<name>` stub to `<repoPrefix>::UNRS::<name>`
 	// so per-repo stubs can't collide on the COPY primary key. The
 	// pending-edge scan MUST yield this form too, or the Go resolver
 	// never gets a second pass at multi-repo stubs (the whole-repo
@@ -987,8 +987,8 @@ func testEmptyStore(t *testing.T, factory Factory) {
 	if len(s.AllEdges()) != 0 {
 		t.Fatalf("empty AllEdges nonzero")
 	}
-	if len(s.PkgNames()) != 0 {
-		t.Fatalf("empty PkgNames nonzero")
+	if len(s.RepoPrefixes()) != 0 {
+		t.Fatalf("empty RepoPrefix nonzero")
 	}
 }
 
@@ -3465,7 +3465,7 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 		t.Fatalf("ChurnRows(\"\") len = %d, want 3 (all repos)", len(all))
 	}
 
-	// Field round-trip + pkg_name stamping.
+	// Field round-trip + repo_prefix stamping.
 	byID := map[string]graph_store.ChurnEnrichment{}
 	for _, e := range all {
 		byID[e.NodeID] = e
@@ -3640,7 +3640,7 @@ func testBlameEnrichmentSidecar(t *testing.T, factory Factory) {
 		byID[e.NodeID] = e
 	}
 	foo := byID["a.go::Foo"]
-	if foo.PkgName != "repoA" || foo.Commit != "abc" || foo.Email != "x@y" || foo.Timestamp != 1700000000 {
+	if foo.RepoPrefix != "repoA" || foo.Commit != "abc" || foo.Email != "x@y" || foo.Timestamp != 1700000000 {
 		t.Fatalf("round-trip mismatch: %+v", foo)
 	}
 	if err := w.DeleteBlame([]string{"a.go::Foo", "a.go::Bar"}); err != nil {
@@ -3667,17 +3667,17 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	s.AddNode(&basetypes.Node{
 		ID: "http::GET::/v1/users", Kind: basetypes.KindContract,
 		Name: "http::GET::/v1/users", FilePath: "svc-a/routes.go",
-		Language: "contract", PkgName: "svc-a",
+		Language: "contract", RepoPrefix: "svc-a",
 	})
 	s.AddNode(&basetypes.Node{
 		ID: "grpc::Users::GetUser", Kind: basetypes.KindContract,
 		Name: "grpc::Users::GetUser", FilePath: "svc-b/client.go",
-		Language: "contract", PkgName: "svc-b",
+		Language: "contract", RepoPrefix: "svc-b",
 	})
 	s.AddNode(&basetypes.Node{
 		ID: "bridge::http::GET::/v1/users", Kind: basetypes.KindContractBridge,
 		Name: "GET /v1/users", FilePath: bridgeFile,
-		Language: "contract", PkgName: "svc-a",
+		Language: "contract", RepoPrefix: "svc-a",
 		Meta: map[string]any{
 			"contract_type":  "http",
 			"canonical_key":  "GET /v1/users",

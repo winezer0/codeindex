@@ -12,7 +12,7 @@ func TestMatch_RPCCanonicalJoin_MethodCasing(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "proto/user.proto",
-		PkgName:     "svc-users",
+		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "GetUser", "package": "billing.v1"},
@@ -23,7 +23,7 @@ func TestMatch_RPCCanonicalJoin_MethodCasing(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "web/api.ts::loadUser",
 		FilePath:    "web/api.ts",
-		PkgName:     "webapp",
+		RepoPrefix:  "webapp",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "getUser", "lang": "typescript"},
@@ -57,7 +57,7 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "proto/user.proto",
-		PkgName:     "svc-users",
+		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
@@ -68,7 +68,7 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "cmd/server/main.go::main",
 		FilePath:    "cmd/server/main.go",
-		PkgName:     "svc-users",
+		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "registration": true},
@@ -79,7 +79,7 @@ func TestMatch_RPCCanonicalJoin_IDLPlusStub(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "client/users.go::fetchUser",
 		FilePath:    "client/users.go",
-		PkgName:     "gateway",
+		RepoPrefix:  "gateway",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "GetUser", "lang": "go"},
@@ -130,7 +130,7 @@ func TestMatch_RPCCanonicalJoin_ServiceLevelConsumer(t *testing.T) {
 			Type:        ContractGRPC,
 			Role:        RoleProvider,
 			FilePath:    "proto/user.proto",
-			PkgName:     "svc-users",
+			RepoPrefix:  "svc-users",
 			WorkspaceID: "acme",
 
 			Meta: map[string]any{"service": "UserService", "method": method},
@@ -142,7 +142,7 @@ func TestMatch_RPCCanonicalJoin_ServiceLevelConsumer(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "app/client.py::build_stub",
 		FilePath:    "app/client.py",
-		PkgName:     "py-app",
+		RepoPrefix:  "py-app",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "lang": "python"},
@@ -167,7 +167,7 @@ func TestMatch_RPCCanonicalJoin_ThriftFamily(t *testing.T) {
 		Type:        ContractThrift,
 		Role:        RoleProvider,
 		FilePath:    "idl/calc.thrift",
-		PkgName:     "calc-svc",
+		RepoPrefix:  "calc-svc",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "Calculator", "method": "add"},
@@ -178,7 +178,7 @@ func TestMatch_RPCCanonicalJoin_ThriftFamily(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "main.go::compute",
 		FilePath:    "main.go",
-		PkgName:     "calc-cli",
+		RepoPrefix:  "calc-cli",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "Calculator", "method": "add", "lang": "go"},
@@ -202,7 +202,7 @@ func TestMatch_RPCCanonicalJoin_RespectsBoundary(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "user.proto",
-		PkgName:     "svc-users",
+		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
@@ -212,7 +212,7 @@ func TestMatch_RPCCanonicalJoin_RespectsBoundary(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleConsumer,
 		FilePath:    "api.ts",
-		PkgName:     "other-app",
+		RepoPrefix:  "other-app",
 		WorkspaceID: "globex", // different workspace — must NOT join
 
 		Meta: map[string]any{"service": "UserService", "method": "getUser"},
@@ -238,7 +238,7 @@ func TestMatch_RPCCanonicalJoin_NoWrongMethodJoin(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "user.proto",
-		PkgName:     "svc-users",
+		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "DeleteUser"},
@@ -248,7 +248,7 @@ func TestMatch_RPCCanonicalJoin_NoWrongMethodJoin(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleConsumer,
 		FilePath:    "client.go",
-		PkgName:     "gateway",
+		RepoPrefix:  "gateway",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
@@ -270,7 +270,7 @@ func TestMatch_RPCCanonicalJoin_PackageQualifiedService(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleProvider,
 		FilePath:    "user.proto",
-		PkgName:     "svc-users",
+		RepoPrefix:  "svc-users",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "billing.v1.UserService", "method": "GetUser"},
@@ -280,7 +280,7 @@ func TestMatch_RPCCanonicalJoin_PackageQualifiedService(t *testing.T) {
 		Type:        ContractGRPC,
 		Role:        RoleConsumer,
 		FilePath:    "client.go",
-		PkgName:     "gateway",
+		RepoPrefix:  "gateway",
 		WorkspaceID: "acme",
 
 		Meta: map[string]any{"service": "UserService", "method": "GetUser"},

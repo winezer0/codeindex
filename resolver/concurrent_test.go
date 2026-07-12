@@ -113,11 +113,11 @@ func buildSmallGraph(t *testing.T) graph_store.Store {
 		})
 	}
 	g.AddNode(&basetypes.Node{
-		ID:       "a.go",
-		Kind:     basetypes.KindFunction,
-		Name:     "Foo",
-		FilePath: "a.go",
-		PkgName:  "repo-a",
+		ID:         "a.go",
+		Kind:       basetypes.KindFunction,
+		Name:       "Foo",
+		FilePath:   "a.go",
+		RepoPrefix: "repo-a",
 	})
 	g.AddEdge(&basetypes.Edge{
 		From: "a.go",

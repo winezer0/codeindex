@@ -659,13 +659,13 @@ func wire(mux *http.ServeMux, h *Handler) {
 
 	reg := NewRegistry()
 	for _, c := range provContracts {
-		c.PkgName = "gortex"
+		c.RepoPrefix = "gortex"
 		c.WorkspaceID = "gortex"
 
 		reg.Add(c)
 	}
 	for _, c := range consContracts {
-		c.PkgName = "web"
+		c.RepoPrefix = "web"
 		c.WorkspaceID = "gortex"
 
 		reg.Add(c)
@@ -687,9 +687,9 @@ func wire(mux *http.ServeMux, h *Handler) {
 	if !paired.CrossRepo {
 		t.Errorf("expected CrossRepo=true (provider in gortex, consumer in web)")
 	}
-	if paired.Provider.PkgName != "gortex" || paired.Consumer.PkgName != "web" {
+	if paired.Provider.RepoPrefix != "gortex" || paired.Consumer.RepoPrefix != "web" {
 		t.Errorf("wrong repo wiring: provider=%s consumer=%s",
-			paired.Provider.PkgName, paired.Consumer.PkgName)
+			paired.Provider.RepoPrefix, paired.Consumer.RepoPrefix)
 	}
 }
 

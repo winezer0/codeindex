@@ -18,12 +18,12 @@ import (
 func TestAddNode_Idempotent(t *testing.T) {
 	g := New()
 	n := &basetypes.Node{
-		ID:       "repo/a.go::Foo",
-		Name:     "Foo",
-		Kind:     basetypes.KindFunction,
-		FilePath: "repo/a.go",
-		QualName: "pkg.Foo",
-		PkgName:  "repo",
+		ID:         "repo/a.go::Foo",
+		Name:       "Foo",
+		Kind:       basetypes.KindFunction,
+		FilePath:   "repo/a.go",
+		QualName:   "pkg.Foo",
+		RepoPrefix: "repo",
 	}
 
 	g.AddNode(n)
@@ -137,9 +137,9 @@ func TestAddNode_Replace(t *testing.T) {
 func TestAddNode_MigrateBuckets(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "x::X", Name: "OldName", Kind: basetypes.KindFunction,
-		FilePath: "old.go", PkgName: "oldrepo", QualName: "pkg.Old"})
+		FilePath: "old.go", RepoPrefix: "oldrepo", QualName: "pkg.Old"})
 	g.AddNode(&basetypes.Node{ID: "x::X", Name: "NewName", Kind: basetypes.KindFunction,
-		FilePath: "new.go", PkgName: "newrepo", QualName: "pkg.New"})
+		FilePath: "new.go", RepoPrefix: "newrepo", QualName: "pkg.New"})
 
 	assert.Empty(t, g.GetFileNodes("old.go"), "old bucket must be emptied")
 	assert.Len(t, g.GetFileNodes("new.go"), 1, "new bucket must have the entry")
@@ -164,7 +164,7 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 	g := New()
 	original := &basetypes.Node{
 		ID: "myrepo/file.go::Foo", Name: "Foo", Kind: basetypes.KindFunction,
-		FilePath: "myrepo/file.go", PkgName: "myrepo",
+		FilePath: "myrepo/file.go", RepoPrefix: "myrepo",
 	}
 	g.AddNode(original)
 	require.Len(t, g.GetRepoNodes("myrepo"), 1, "node must land in byRepo at first add")
@@ -180,8 +180,8 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 		"byRepo[myrepo] must still contain the node after empty-prefix re-add")
 	assert.NotNil(t, g.GetNode("myrepo/file.go::Foo"),
 		"node itself must still exist")
-	assert.Equal(t, "myrepo", g.GetNode("myrepo/file.go::Foo").PkgName,
-		"PkgName on the stored node must be preserved")
+	assert.Equal(t, "myrepo", g.GetNode("myrepo/file.go::Foo").RepoPrefix,
+		"RepoPrefix on the stored node must be preserved")
 }
 
 // TestEvictFile_SwapWithLast exercises the sidecar-based swap-with-last
@@ -258,11 +258,11 @@ func buildRepresentativeGraph() *Graph {
 	for _, f := range files {
 		for i := 0; i < 5; i++ {
 			g.AddNode(&basetypes.Node{
-				ID:       fmt.Sprintf("%s::Fn%d", f.path, i),
-				Name:     fmt.Sprintf("Fn%d", i),
-				Kind:     basetypes.KindFunction,
-				FilePath: f.path,
-				PkgName:  f.repo,
+				ID:         fmt.Sprintf("%s::Fn%d", f.path, i),
+				Name:       fmt.Sprintf("Fn%d", i),
+				Kind:       basetypes.KindFunction,
+				FilePath:   f.path,
+				RepoPrefix: f.repo,
 			})
 		}
 	}

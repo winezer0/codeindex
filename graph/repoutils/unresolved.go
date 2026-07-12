@@ -12,9 +12,9 @@ import (
 
 // IsUnresolvedTarget 判断节点ID是否为未解析占位标识
 // 兼容统一格式 `UNRS::[kind]::...` 和裸格式 `UNRS::<name>`
-// 以及多仓库复合格式 `<pkgName>::UNRS::...`
+// 以及多仓库复合格式 `<repoPrefix>::UNRS::...`
 func IsUnresolvedTarget(id string) bool {
-	return strings.HasPrefix(id, string(basetypes.UnresolvedNodePrefix)) ||
+	return strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) ||
 		strings.Contains(id, "::"+string(basetypes.UnresolvedNodePrefix))
 }
 
@@ -27,7 +27,7 @@ func UnresolvedName(id string) string {
 	}
 	if strings.HasPrefix(id, string(basetypes.UnresolvedNodePrefix)) {
 		result := effectiveUnresolvedName(id)
-		if strings.Contains(id, "PkgName:") {
+		if strings.Contains(id, "RepoPrefix:") {
 			fmt.Fprintf(os.Stderr, "DEBUG UnresolvedName: id=...%s... result=%q\n", id[len(id)-60:], result)
 		}
 		return result
@@ -85,9 +85,9 @@ func effectiveUnresolvedName(id string) string {
 	return ""
 }
 
-// UnresolvedPkgName 从未解析目标ID中提取仓库前缀
+// UnresolvedRepoPrefix 从未解析目标ID中提取仓库前缀
 // 裸格式返回空字符串，多仓库复合格式返回前缀部分
-func UnresolvedPkgName(id string) string {
+func UnresolvedRepoPrefix(id string) string {
 	if idx := strings.Index(id, "::"+string(basetypes.UnresolvedNodePrefix)); idx >= 0 {
 		return id[:idx]
 	}

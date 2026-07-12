@@ -29,15 +29,20 @@ type fileRef struct {
 }
 
 // languageFiles 根据语言配置筛选符合条件的图文件节点：
-// 仅匹配指定仓库前缀pkgName、归属repoRoot本地仓库目录、且语言在spec语言列表内的文件，同时文件必须真实存在于磁盘。
-func languageFiles(g semtypes.Store, spec *langspec.LangSpec, pkgName, repoRoot string) []fileRef {
+// 仅匹配指定仓库前缀 repoPrefix、归属repoRoot本地仓库目录、且语言在spec语言列表内的文件，同时文件必须真实存在于磁盘。
+// repoPrefix 为空字符串时表示单仓库模式，不按仓库前缀过滤，所有匹配语言的节点均可参与富化。
+func languageFiles(g semtypes.Store, spec *langspec.LangSpec, repoPrifix, repoRoot string) []fileRef {
 	langs := make(map[string]bool, len(spec.Languages))
 	for _, l := range spec.Languages {
 		langs[l] = true
 	}
 	var out []fileRef
 	for n := range g.NodesByKind(basetypes.KindFile) {
-		if !langs[n.Language] || n.PkgName != pkgName {
+		if !langs[n.Language] {
+			continue
+		}
+		// 多仓库模式：按 RepoPrefix 过滤，避免跨仓库路径冲突
+		if repoPrifix != "" && n.RepoPrefix != repoPrifix {
 			continue
 		}
 		ref, ok := fileRefFor(n, repoRoot)
@@ -50,17 +55,25 @@ func languageFiles(g semtypes.Store, spec *langspec.LangSpec, pkgName, repoRoot 
 }
 
 // fileRefFor 将图中的文件节点映射为repoRoot下的本地绝对路径：
-// 自动剔除节点路径中携带的仓库前缀PkgName，同时校验文件是否存在、是否为普通文件、大小是否未超限。
+// 优先使用节点原始路径；若文件不存在，再尝试剥离RepoPrefix前缀（多仓库模式下RepoPrefix为仓库前缀，需剥离后得到真实相对路径）。
+// 同时校验文件是否存在、是否为普通文件、大小是否未超限。
 func fileRefFor(n *basetypes.Node, repoRoot string) (fileRef, bool) {
-	rel := n.FilePath
-	if n.PkgName != "" {
-		rel = strings.TrimPrefix(rel, n.PkgName+"/")
+	// 第一优先：直接使用节点原始路径
+	abs := filepath.Join(repoRoot, filepath.FromSlash(n.FilePath))
+	if fi, err := os.Stat(abs); err == nil && !fi.IsDir() && fi.Size() <= maxFileBytes {
+		return fileRef{node: n, absPath: abs}, true
 	}
-	abs := filepath.Join(repoRoot, filepath.FromSlash(rel))
-	if fi, err := os.Stat(abs); err != nil || fi.IsDir() || fi.Size() > maxFileBytes {
-		return fileRef{}, false
+	// 第二优先：剥离RepoPrefix前缀后重试（多仓库模式）
+	if n.RepoPrefix != "" {
+		rel := strings.TrimPrefix(n.FilePath, n.RepoPrefix+"/")
+		if rel != n.FilePath {
+			abs = filepath.Join(repoRoot, filepath.FromSlash(rel))
+			if fi, err := os.Stat(abs); err == nil && !fi.IsDir() && fi.Size() <= maxFileBytes {
+				return fileRef{node: n, absPath: abs}, true
+			}
+		}
 	}
-	return fileRef{node: n, absPath: abs}, true
+	return fileRef{}, false
 }
 
 // analyzeFile 解析单个文件并执行绑定器遍历逻辑。
@@ -80,7 +93,11 @@ func analyzeFile(spec *langspec.LangSpec, ref fileRef) (*fileFacts, error) {
 	}
 	defer tree.Close()
 
-	facts := &fileFacts{file: ref.node.FilePath, pkgName: ref.node.PkgName}
+	facts := &fileFacts{
+		file: ref.node.FilePath,
+		//pkgName:    ref.node.PkgName,
+		repoPrefix: ref.node.RepoPrefix,
+	}
 	newBinder(spec, src, facts).run(tree.RootNode())
 	return facts, nil
 }

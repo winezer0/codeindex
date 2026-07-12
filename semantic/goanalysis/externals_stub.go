@@ -27,7 +27,7 @@ func (e *externalsAttribution) claimAndUpgradeStub(callerID string, importPath s
 
 // claimByExactStub 处理标准的 resolver 格式 stub 目标。
 func (e *externalsAttribution) claimByExactStub(callerID string, importPath string, obj types.Object, newTarget string) *basetypes.Edge {
-	candidates := stubEdgeTargets(e.pkgName, importPath, obj)
+	candidates := stubEdgeTargets(e.repoPrefix, importPath, obj)
 	for _, target := range candidates {
 		edge := enrich.FindEdgeByTarget(e.g, callerID, target)
 		if edge == nil {
@@ -113,7 +113,7 @@ func stubTargetTrailingNameMatches(to, name string) bool {
 }
 
 // stubEdgeTargets 枚举 resolver 可能为外部对象写入的所有 stub 字符串。
-func stubEdgeTargets(pkgName, importPath string, obj types.Object) []string {
+func stubEdgeTargets(repoPrefix, importPath string, obj types.Object) []string {
 	if obj == nil {
 		return nil
 	}

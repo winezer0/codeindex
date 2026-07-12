@@ -180,12 +180,12 @@ func buildGRPCHandlerIndex(g graph_store.Store) *grpcHandlerIndex {
 		nodes := make([]*basetypes.Node, 0, len(infos))
 		for _, m := range infos {
 			nodes = append(nodes, &basetypes.Node{
-				ID:        m.MethodID,
-				Kind:      basetypes.KindMethod,
-				Name:      m.Name,
-				FilePath:  m.FilePath,
-				StartLine: m.StartLine,
-				PkgName:   m.PkgName,
+				ID:         m.MethodID,
+				Kind:       basetypes.KindMethod,
+				Name:       m.Name,
+				FilePath:   m.FilePath,
+				StartLine:  m.StartLine,
+				RepoPrefix: m.RepoPrefix,
 			})
 		}
 		methodsByType[typeID] = nodes

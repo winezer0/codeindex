@@ -24,7 +24,7 @@ func newTemporalTestGraph() *temporalTestGraph { return &temporalTestGraph{g: gr
 func (b *temporalTestGraph) addGoFunc(id, name, filePath, repo string) *basetypes.Node {
 	n := &basetypes.Node{
 		ID: id, Kind: basetypes.KindFunction, Name: name,
-		FilePath: filePath, PkgName: repo, Language: "go",
+		FilePath: filePath, RepoPrefix: repo, Language: "go",
 	}
 	b.g.AddNode(n)
 	return n

@@ -152,9 +152,9 @@ func (r *Resolver) tryAttributeGoBuiltin(e *basetypes.Edge, materialised map[str
 // materialise it under (always KindBuiltin), and a meta tag
 // recording which subspace (func / type / const) it belongs to.
 // Returns ("", "", "") when the name is not a Go builtin.
-// pkgName is the owning repo's PkgName (empty in
+// repoPrefix is the owning repo's RepoPrefix (empty in
 // single-repo / legacy callers).
-func goBuiltinTarget(pkgName, name string) (id string, kind basetypes.NodeKind, builtinKind string) {
+func goBuiltinTarget(repoPrefix, name string) (id string, kind basetypes.NodeKind, builtinKind string) {
 	if _, ok := goBuiltinFuncs[name]; ok {
 		return basetypes.MakeToNodeBUILTIN("go", name).ToString(), basetypes.KindBuiltin, "func"
 	}

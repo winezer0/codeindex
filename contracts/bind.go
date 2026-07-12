@@ -90,7 +90,7 @@ func bindGRPCProvider(c Contract, g graph_store.Store) string {
 	if method == "" || service == "" {
 		return ""
 	}
-	candidates := filterSameRepoMethods(g.FindNodesByName(method), c.PkgName)
+	candidates := filterSameRepoMethods(g.FindNodesByName(method), c.RepoPrefix)
 	if len(candidates) == 0 {
 		return ""
 	}
@@ -136,24 +136,22 @@ func bindOpenAPIProvider(c Contract, g graph_store.Store) string {
 	if op == "" {
 		return ""
 	}
-	candidates := filterSameRepoMethods(g.FindNodesByName(op), c.PkgName)
+	candidates := filterSameRepoMethods(g.FindNodesByName(op), c.RepoPrefix)
 	if len(candidates) == 1 {
 		return candidates[0].ID
 	}
 	return ""
 }
 
-// filterSameRepoMethods retains only nodes in the given PkgName
-// that are Functions or Methods. Cross-repo binding is wrong — a
-// spec-file provider in repo A should not bind to an unrelated
-// same-named method in repo B.
-func filterSameRepoMethods(nodes []*basetypes.Node, pkgName string) []*basetypes.Node {
+// filterSameRepoMethods 仅保留给定 RepoPrefix 中的函数或方法节点。
+// 跨仓库绑定是错误的: 仓库 A 中的 spec 文件提供者不应绑定到仓库 B 中同名但无关的方法。
+func filterSameRepoMethods(nodes []*basetypes.Node, repoPrefix string) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0, len(nodes))
 	for _, n := range nodes {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
-		if pkgName != "" && n.PkgName != pkgName {
+		if repoPrefix != "" && n.RepoPrefix != repoPrefix {
 			continue
 		}
 		out = append(out, n)

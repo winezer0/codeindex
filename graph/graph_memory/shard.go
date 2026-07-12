@@ -60,7 +60,7 @@ type shard struct {
 	// 辅助位置索引：读逻辑不变（仍遍历切片），仅写逻辑依赖这些 map
 	byFileIdx  map[string]map[string]int             // filePath → id → 索引位置
 	byNameIdx  map[string]map[string]int             // name → id → 索引位置
-	byRepoIdx  map[string]map[string]int             // pkgName → id → 索引位置
+	byRepoIdx  map[string]map[string]int             // repoPrefix → id → 索引位置
 	outEdgeIdx map[string]map[basetypes.EdgeHash]int // fromID → 边哈希 → 索引位置
 	inEdgeIdx  map[string]map[basetypes.EdgeHash]int // toID → 边哈希 → 索引位置
 
@@ -138,38 +138,38 @@ func (s *shard) repoNodeRemove(n *basetypes.Node) {
 // repoEdgeAdd 按边的源节点所属仓库前缀，统计边占用内存与数量
 // 直接使用插入时解析得到的源仓库前缀存储，后续修改目标节点、重新索引时
 // 无需再次查询源节点信息，提升执行效率
-func (s *shard) repoEdgeAdd(pkgName string, e *basetypes.Edge) {
-	if pkgName == "" || e == nil {
+func (s *shard) repoEdgeAdd(repoPrefix string, e *basetypes.Edge) {
+	if repoPrefix == "" || e == nil {
 		return
 	}
 	// 累加当前仓库的边占用字节数与边总数
-	s.repoEdgeBytes[pkgName] += estimate.EdgeBytes(e)
-	s.repoEdgeCount[pkgName]++
+	s.repoEdgeBytes[repoPrefix] += estimate.EdgeBytes(e)
+	s.repoEdgeCount[repoPrefix]++
 }
 
 // repoEdgeRemove 撤销 repoEdgeAdd 的统计操作，成对使用
 // 遵循与节点删除一致的归零保护规则，防止无符号整型数值下溢溢出
-func (s *shard) repoEdgeRemove(pkgName string, e *basetypes.Edge) {
-	if pkgName == "" || e == nil {
+func (s *shard) repoEdgeRemove(repoPrefix string, e *basetypes.Edge) {
+	if repoPrefix == "" || e == nil {
 		return
 	}
 
 	b := estimate.EdgeBytes(e)
 	// 扣除边占用字节，不足时强制置零，避免 uint64 溢出
-	if cur := s.repoEdgeBytes[pkgName]; cur >= b {
-		s.repoEdgeBytes[pkgName] = cur - b
+	if cur := s.repoEdgeBytes[repoPrefix]; cur >= b {
+		s.repoEdgeBytes[repoPrefix] = cur - b
 	} else {
-		s.repoEdgeBytes[pkgName] = 0
+		s.repoEdgeBytes[repoPrefix] = 0
 	}
 
 	// 边计数递减，保证数值合法
-	if s.repoEdgeCount[pkgName] > 0 {
-		s.repoEdgeCount[pkgName]--
+	if s.repoEdgeCount[repoPrefix] > 0 {
+		s.repoEdgeCount[repoPrefix]--
 	}
 
 	// 当前仓库边统计数据已清空，删除对应键释放内存
-	if s.repoEdgeBytes[pkgName] == 0 && s.repoEdgeCount[pkgName] == 0 {
-		delete(s.repoEdgeBytes, pkgName)
-		delete(s.repoEdgeCount, pkgName)
+	if s.repoEdgeBytes[repoPrefix] == 0 && s.repoEdgeCount[repoPrefix] == 0 {
+		delete(s.repoEdgeBytes, repoPrefix)
+		delete(s.repoEdgeCount, repoPrefix)
 	}
 }

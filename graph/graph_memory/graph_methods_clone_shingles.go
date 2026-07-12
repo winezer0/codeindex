@@ -4,7 +4,7 @@ package graph_memory
 // 批量存入指定仓库下所有节点的指纹数据（节点ID → 指纹数组），直接覆盖原有旧数据。
 // 内部会对传入切片进行深拷贝，避免外部后续修改原切片，导致内存存储数据被篡改。
 // 传入空数据集合则直接结束，不执行任何操作。
-func (g *Graph) BulkSetCloneShingles(pkgName string, rows map[string][]uint64) error {
+func (g *Graph) BulkSetCloneShingles(repoPrefix string, rows map[string][]uint64) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -16,7 +16,7 @@ func (g *Graph) BulkSetCloneShingles(pkgName string, rows map[string][]uint64) e
 	for id, sh := range rows {
 		cp := make([]uint64, len(sh))
 		copy(cp, sh)
-		g.cloneShingles[id] = cloneShingleEntry{pkgName: pkgName, shingles: cp}
+		g.cloneShingles[id] = cloneShingleEntry{repoPrefix: repoPrefix, shingles: cp}
 	}
 	return nil
 }
@@ -42,12 +42,12 @@ func (g *Graph) DeleteCloneShingles(nodeIDs []string) error {
 // 读取指定仓库前缀下的所有节点指纹数据，返回全新映射表。
 // 内部对指纹切片执行深拷贝，避免调用方篡改原始存储数据。
 // 接口永远返回非空映射(无数据则为空map)，且不会返回错误。
-func (g *Graph) LoadCloneShingles(pkgName string) (map[string][]uint64, error) {
+func (g *Graph) LoadCloneShingles(repoPrefix string) (map[string][]uint64, error) {
 	g.cloneShinglesMu.Lock()
 	defer g.cloneShinglesMu.Unlock()
 	out := make(map[string][]uint64)
 	for id, entry := range g.cloneShingles {
-		if entry.pkgName != pkgName {
+		if entry.repoPrefix != repoPrefix {
 			continue
 		}
 		cp := make([]uint64, len(entry.shingles))

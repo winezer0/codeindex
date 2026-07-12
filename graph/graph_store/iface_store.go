@@ -62,7 +62,7 @@ type Store interface {
 	EvictFile(filePath string) (nodesRemoved, edgesRemoved int)
 
 	// 按仓库驱逐数据：清空整个仓库所有数据，返回删除节点数、边数
-	EvictRepo(pkgName string) (nodesRemoved, edgesRemoved int)
+	EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int)
 
 	// ========== 单点精准查询 ==========
 
@@ -82,7 +82,7 @@ type Store interface {
 	FindNodesByName(name string) []*basetypes.Node
 
 	// 在指定仓库内，根据名称查找节点
-	FindNodesByNameInRepo(name, pkgName string) []*basetypes.Node
+	FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node
 
 	// 模糊匹配：查询名称包含指定子串的节点（大小写不敏感）
 	// 过滤逻辑下推至存储层，避免全量加载再过滤；支持海量符号场景。
@@ -93,7 +93,7 @@ type Store interface {
 	GetFileNodes(filePath string) []*basetypes.Node
 
 	// 查询指定仓库内的所有节点
-	GetRepoNodes(pkgName string) []*basetypes.Node
+	GetRepoNodes(repoPrefix string) []*basetypes.Node
 
 	// ========== 边关系 邻接查询（入边/出边） ==========
 
@@ -112,7 +112,7 @@ type Store interface {
 	// 查询指定仓库下所有边（以源节点所属仓库为准）
 	// 等价于遍历仓库所有节点再取其出边，但封装为单次查询，大幅提升磁盘后端性能。
 	// 仓库前缀为空时不返回任何数据；无所属仓库的节点无法通过该方法查询。
-	GetRepoEdges(pkgName string) []*basetypes.Edge
+	GetRepoEdges(repoPrefix string) []*basetypes.Edge
 
 	// ========== 全量批量读取 ==========
 
@@ -165,7 +165,7 @@ type Store interface {
 	RepoStats() map[string]GraphStats
 
 	// 获取所有仓库前缀列表
-	PkgNames() []string
+	RepoPrefixes() []string
 
 	// ========== 解析溯源校验 ==========
 
@@ -178,7 +178,7 @@ type Store interface {
 	// ========== 内存占用预估（参考值，内存存储专属） ==========
 
 	// 预估单个仓库内存占用
-	RepoMemoryEstimate(pkgName string) estimate.RepoMemoryEstimate
+	RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate
 
 	// 预估全仓库内存占用
 	AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate

@@ -35,8 +35,18 @@ func TestCSharp_DeclaredParamTypeResolvesCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("enrich result: edges_added=%d edges_confirmed=%d", res.EdgesAdded, res.EdgesConfirmed)
 	caller := nodeByNameKind(t, g, "Handle", basetypes.KindMethod)
 	target := nodeByNameKind(t, g, "Run", basetypes.KindMethod)
+	t.Logf("caller=%s target=%s", caller.ID, target.ID)
+	svcNodes := g.FindNodesByName("Svc")
+	t.Logf("Svc nodes: %d", len(svcNodes))
+	for _, n := range svcNodes {
+		t.Logf("  Svc: ID=%s Kind=%s", n.ID, n.Kind)
+		for _, e := range g.GetInEdges(n.ID) {
+			t.Logf("    in-edge: From=%s Kind=%s", e.From, e.Kind)
+		}
+	}
 	e := callEdgeTo(g, caller.ID, target.ID)
 	if e == nil {
 		t.Fatalf("annotated-param call not resolved; edges: %v", g.GetOutEdges(caller.ID))

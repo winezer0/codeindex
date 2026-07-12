@@ -143,7 +143,7 @@ type SymbolFTSItem struct {
 //     避免 60 万节点规模的仓库产生逐行查询解析开销。
 //     该接口基于节点 ID 实现幂等：重复传入相同节点数据会直接原地覆盖。
 //
-//     pkgName 为仓库命名空间标识：
+//     repoPrefix 为仓库命名空间标识：
 //     写入新数据前，存储仅清空当前前缀所属的旧数据，
 //     保证多仓库共用同一存储时，彼此的全文检索语料不会相互覆盖。
 //     前缀为空代表**单仓库模式**，会清空全量历史数据（兼容旧版逻辑）。
@@ -163,7 +163,7 @@ type SymbolSearcher interface {
 	UpsertSymbolFTS(nodeID, tokens string) error
 
 	// 批量更新符号全文索引，冷启动全量索引专用
-	BulkUpsertSymbolFTS(pkgName string, items []SymbolFTSItem) error
+	BulkUpsertSymbolFTS(repoPrefix string, items []SymbolFTSItem) error
 
 	// 收尾构建/优化全文索引
 	BuildSymbolIndex() error
@@ -629,13 +629,13 @@ type NodesInFilesByKindFinder interface {
 // 服务热重启时可直接从图数据所在的同一后端读取，无需维护第二套独立存储，
 // 保证数据一致性。
 //
-// pkgName：索引器对应的仓库标识前缀；
+// repoPrefix：索引器对应的仓库标识前缀；
 // mtimes：以**仓库相对文件路径**为键、文件修改时间戳为值的映射，
 // 与内存中索引器的 fileMtimes 结构保持一致。
-// 传入空数据则不执行任何操作；单仓库部署场景允许 pkgName 为空。
+// 传入空数据则不执行任何操作；单仓库部署场景允许 repoPrefix 为空。
 type FileMtimeWriter interface {
 	// 批量写入文件修改时间
-	BulkSetFileMtimes(pkgName string, mtimes map[string]int64) error
+	BulkSetFileMtimes(repoPrefix string, mtimes map[string]int64) error
 }
 
 // FileMtimeReader 对应 FileMtimeWriter 的读取接口。
@@ -645,7 +645,7 @@ type FileMtimeWriter interface {
 // 替代原从 gob 快照读取的逻辑。
 type FileMtimeReader interface {
 	// 加载指定仓库的所有文件修改时间
-	LoadFileMtimes(pkgName string) map[string]int64
+	LoadFileMtimes(repoPrefix string) map[string]int64
 }
 
 // FileMtimeReplacer 可选接口：全量替换仓库的文件修改时间集合。
@@ -657,7 +657,7 @@ type FileMtimeReader interface {
 // 传入空数据时不执行操作，**禁止用空快照清空整个仓库的时间记录**。
 type FileMtimeReplacer interface {
 	// 全量替换指定仓库的文件修改时间（自动清理失效旧数据）
-	ReplaceFileMtimes(pkgName string, mtimes map[string]int64) error
+	ReplaceFileMtimes(repoPrefix string, mtimes map[string]int64) error
 }
 
 // FileMtimeDeleter 可选接口：按文件路径精准删除单条/多条文件时间记录。
@@ -666,7 +666,7 @@ type FileMtimeReplacer interface {
 // 传入空路径列表则不执行任何操作。
 type FileMtimeDeleter interface {
 	// 批量删除指定文件的修改时间记录
-	DeleteFileMtimes(pkgName string, paths []string) error
+	DeleteFileMtimes(repoPrefix string, paths []string) error
 }
 
 // EdgePersister 可选接口，后端可按需实现。
@@ -924,13 +924,13 @@ type ThrowerErrorSurfacer interface {
 // MethodID：方法节点唯一ID
 // Name：方法名称，用于接口实现、方法重写的匹配校验
 // FilePath / StartLine：方法所在文件路径、起始行号，用于生成方法重写关系边
-// PkgName：仓库前缀，供 gRPC 存根调用解析器做同仓库优先级判断，无需额外查节点
+// RepoPrefix：仓库前缀，供 gRPC 存根调用解析器做同仓库优先级判断，无需额外查节点
 type MemberMethodInfo struct {
-	MethodID  string
-	Name      string
-	FilePath  string
-	StartLine int
-	PkgName   string
+	MethodID   string
+	Name       string
+	FilePath   string
+	StartLine  int
+	RepoPrefix string
 }
 
 // MemberMethodsByType 可选接口，后端可按需实现

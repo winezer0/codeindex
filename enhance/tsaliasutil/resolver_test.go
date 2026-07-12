@@ -98,7 +98,7 @@ func TestResolver_ResolveModulePath_Relative(t *testing.T) {
 	tests := []struct {
 		modulePath string
 		srcDir     string
-		pkgName    string
+		repoPrefix string
 		expected   string
 	}{
 		{"./utils", "src/components", "", "src/components/utils"},
@@ -108,10 +108,10 @@ func TestResolver_ResolveModulePath_Relative(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		result := r.ResolveModulePath(tt.modulePath, tt.srcDir, nil, tt.pkgName)
+		result := r.ResolveModulePath(tt.modulePath, tt.srcDir, nil, tt.repoPrefix)
 		if result != tt.expected {
 			t.Errorf("ResolveModulePath(%q, %q, nil, %q) = %q, want %q",
-				tt.modulePath, tt.srcDir, tt.pkgName, result, tt.expected)
+				tt.modulePath, tt.srcDir, tt.repoPrefix, result, tt.expected)
 		}
 	}
 }

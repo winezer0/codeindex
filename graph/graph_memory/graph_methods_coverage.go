@@ -6,7 +6,7 @@ import (
 
 // BulkSetCoverage 内存实现：代码覆盖率数据批量写入接口
 // 批量存入指定仓库的代码覆盖率统计数据，相同节点ID会直接覆盖原有记录
-func (g *Graph) BulkSetCoverage(pkgName string, rows []graph_store.CoverageEnrichment) error {
+func (g *Graph) BulkSetCoverage(repoPrefix string, rows []graph_store.CoverageEnrichment) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -16,7 +16,7 @@ func (g *Graph) BulkSetCoverage(pkgName string, rows []graph_store.CoverageEnric
 		g.coverageEnrich = make(map[string]graph_store.CoverageEnrichment, len(rows))
 	}
 	for _, r := range rows {
-		r.PkgName = pkgName
+		r.PkgName = repoPrefix
 		g.coverageEnrich[r.NodeID] = r
 	}
 	return nil
@@ -40,12 +40,12 @@ func (g *Graph) DeleteCoverage(nodeIDs []string) error {
 
 // CoverageRows 代码覆盖率数据查询接口（与活跃度查询逻辑一致）
 // 传入空仓库前缀时，返回全仓库所有覆盖率数据；指定仓库则仅返回对应仓库数据
-func (g *Graph) CoverageRows(pkgName string) []graph_store.CoverageEnrichment {
+func (g *Graph) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment {
 	g.coverageEnrichMu.Lock()
 	defer g.coverageEnrichMu.Unlock()
 	out := make([]graph_store.CoverageEnrichment, 0, len(g.coverageEnrich))
 	for _, r := range g.coverageEnrich {
-		if pkgName != "" && r.PkgName != pkgName {
+		if repoPrefix != "" && r.PkgName != repoPrefix {
 			continue
 		}
 		out = append(out, r)

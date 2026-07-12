@@ -26,7 +26,7 @@ func TestTopicMatch_BasicPair(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "producer/pub.go::publish",
 		FilePath:    "pub.go",
-		PkgName:     "producer",
+		RepoPrefix:  "producer",
 		WorkspaceID: "shared",
 
 		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},
@@ -37,7 +37,7 @@ func TestTopicMatch_BasicPair(t *testing.T) {
 		Role:        RoleConsumer,
 		SymbolID:    "consumer/sub.go::consume",
 		FilePath:    "sub.go",
-		PkgName:     "consumer",
+		RepoPrefix:  "consumer",
 		WorkspaceID: "shared",
 
 		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},
@@ -73,7 +73,7 @@ func TestTopicMatch_CrossBrokerIsolation(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleProvider,
 		SymbolID:    "svc-a/pub.go::publish",
-		PkgName:     "svc-a",
+		RepoPrefix:  "svc-a",
 		WorkspaceID: "shared",
 
 		Meta: map[string]any{"broker": "kafka", "topic": "foo"},
@@ -83,7 +83,7 @@ func TestTopicMatch_CrossBrokerIsolation(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleConsumer,
 		SymbolID:    "svc-b/sub.go::consume",
-		PkgName:     "svc-b",
+		RepoPrefix:  "svc-b",
 		WorkspaceID: "shared",
 
 		Meta: map[string]any{"broker": "nats", "topic": "foo"},
@@ -110,7 +110,7 @@ func TestTopicMatch_MultiConsumerFanout(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleProvider,
 		SymbolID:    "producer/pub.go::publish",
-		PkgName:     "producer",
+		RepoPrefix:  "producer",
 		WorkspaceID: "shared",
 
 		Meta: map[string]any{"broker": "kafka", "topic": "orders.created"},
@@ -122,7 +122,7 @@ func TestTopicMatch_MultiConsumerFanout(t *testing.T) {
 			Type:        ContractTopic,
 			Role:        RoleConsumer,
 			SymbolID:    "consumer-" + name + "/sub.go::consume",
-			PkgName:     "consumer-" + name,
+			RepoPrefix:  "consumer-" + name,
 			WorkspaceID: "shared",
 
 			Meta: map[string]any{"broker": "kafka", "topic": "orders.created"},
@@ -165,7 +165,7 @@ func TestTopicMatch_CrossWorkspaceIsolation(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleProvider,
 		SymbolID:    "ws-a/pub.go::publish",
-		PkgName:     "ws-a",
+		RepoPrefix:  "ws-a",
 		WorkspaceID: "workspace-a",
 
 		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},
@@ -175,7 +175,7 @@ func TestTopicMatch_CrossWorkspaceIsolation(t *testing.T) {
 		Type:        ContractTopic,
 		Role:        RoleConsumer,
 		SymbolID:    "ws-b/sub.go::consume",
-		PkgName:     "ws-b",
+		RepoPrefix:  "ws-b",
 		WorkspaceID: "workspace-b",
 
 		Meta: map[string]any{"broker": "kafka", "topic": "user.created"},

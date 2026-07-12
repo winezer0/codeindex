@@ -38,7 +38,7 @@ func fixtureRegistry(t *testing.T) *Registry {
 		Role:        RoleProvider,
 		SymbolID:    "tuck-api/handlers/auth.go::Login",
 		FilePath:    "tuck-api/handlers/auth.go",
-		PkgName:     "tuck-api",
+		RepoPrefix:  "tuck-api",
 		WorkspaceID: "tuck",
 		Confidence:  0.9,
 	})
@@ -48,7 +48,7 @@ func fixtureRegistry(t *testing.T) *Registry {
 		Role:        RoleConsumer,
 		SymbolID:    "tuck-app/api/client.go::DoLogin",
 		FilePath:    "tuck-app/api/client.go",
-		PkgName:     "tuck-app",
+		RepoPrefix:  "tuck-app",
 		WorkspaceID: "tuck",
 		Confidence:  0.9,
 	})
@@ -61,7 +61,7 @@ func fixtureRegistry(t *testing.T) *Registry {
 		Role:        RoleProvider,
 		SymbolID:    "personal-app/server.go::HandleLogin",
 		FilePath:    "personal-app/server.go",
-		PkgName:     "personal-app",
+		RepoPrefix:  "personal-app",
 		WorkspaceID: "personal",
 		Confidence:  0.9,
 	})
@@ -71,7 +71,7 @@ func fixtureRegistry(t *testing.T) *Registry {
 		Role:        RoleConsumer,
 		SymbolID:    "personal-cli/main.go::login",
 		FilePath:    "personal-cli/main.go",
-		PkgName:     "personal-cli",
+		RepoPrefix:  "personal-cli",
 		WorkspaceID: "personal",
 		Confidence:  0.9,
 	})
@@ -93,9 +93,9 @@ func TestCrossWorkspaceContractMatching(t *testing.T) {
 			len(result.Matched), summarisePairs(result))
 	}
 	for _, m := range result.Matched {
-		if isCrossFixtureWorkspace(m.Provider.PkgName, m.Consumer.PkgName) {
+		if isCrossFixtureWorkspace(m.Provider.RepoPrefix, m.Consumer.RepoPrefix) {
 			t.Fatalf("unexpected cross-workspace pair: provider=%s consumer=%s",
-				m.Provider.PkgName, m.Consumer.PkgName)
+				m.Provider.RepoPrefix, m.Consumer.RepoPrefix)
 		}
 		if m.Provider.WorkspaceID != m.Consumer.WorkspaceID {
 			t.Fatalf("matched pair has mismatched WorkspaceIDs: provider=%q consumer=%q",
@@ -123,7 +123,7 @@ func TestCrossWorkspaceContractOrphansArePerWorkspace(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "tuck-api::Login",
 		FilePath:    "tuck-api/auth.go",
-		PkgName:     "tuck-api",
+		RepoPrefix:  "tuck-api",
 		WorkspaceID: "tuck",
 	})
 	reg.Add(Contract{
@@ -131,7 +131,7 @@ func TestCrossWorkspaceContractOrphansArePerWorkspace(t *testing.T) {
 		Role:        RoleProvider,
 		SymbolID:    "personal::Login",
 		FilePath:    "personal/auth.go",
-		PkgName:     "personal",
+		RepoPrefix:  "personal",
 		WorkspaceID: "personal",
 	})
 
@@ -156,21 +156,21 @@ func isCrossFixtureWorkspace(a, b string) bool {
 	return fixtureWorkspace(a) != fixtureWorkspace(b)
 }
 
-func fixtureWorkspace(pkgName string) string {
+func fixtureWorkspace(repoPrefix string) string {
 	switch {
-	case strings.HasPrefix(pkgName, "tuck-"):
+	case strings.HasPrefix(repoPrefix, "tuck-"):
 		return "tuck"
-	case strings.HasPrefix(pkgName, "personal-"):
+	case strings.HasPrefix(repoPrefix, "personal-"):
 		return "personal"
 	default:
-		return pkgName
+		return repoPrefix
 	}
 }
 
 func summarisePairs(r MatchResult) string {
 	var parts []string
 	for _, m := range r.Matched {
-		parts = append(parts, m.Provider.PkgName+"→"+m.Consumer.PkgName)
+		parts = append(parts, m.Provider.RepoPrefix+"→"+m.Consumer.RepoPrefix)
 	}
 	return strings.Join(parts, ", ")
 }

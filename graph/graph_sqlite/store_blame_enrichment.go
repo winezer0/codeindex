@@ -13,9 +13,9 @@ var (
 
 const blameChunk = 180
 
-const blameCols = `node_id, pkg_name, commit_sha, email, ts`
+const blameCols = `node_id, repo_prefix, commit_sha, email, ts`
 
-func (s *Store) BulkSetBlame(pkgName string, rows []graph_store.BlameEnrichment) error {
+func (s *Store) BulkSetBlame(repoPrefix string, rows []graph_store.BlameEnrichment) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -42,7 +42,7 @@ func (s *Store) BulkSetBlame(pkgName string, rows []graph_store.BlameEnrichment)
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?,?,?,?,?)"...)
-			args = append(args, e.NodeID, pkgName, e.Commit, e.Email, e.Timestamp)
+			args = append(args, e.NodeID, repoPrefix, e.Commit, e.Email, e.Timestamp)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -101,15 +101,15 @@ func (s *Store) DeleteBlame(nodeIDs []string) error {
 	return tx.Commit()
 }
 
-func (s *Store) BlameRows(pkgName string) []graph_store.BlameEnrichment {
+func (s *Store) BlameRows(repoPrefix string) []graph_store.BlameEnrichment {
 	var (
 		rows *sql.Rows
 		err  error
 	)
-	if pkgName == "" {
+	if repoPrefix == "" {
 		rows, err = s.db.Query(`SELECT ` + blameCols + ` FROM blame_enrichment`)
 	} else {
-		rows, err = s.db.Query(`SELECT `+blameCols+` FROM blame_enrichment WHERE pkg_name = ?`, pkgName)
+		rows, err = s.db.Query(`SELECT `+blameCols+` FROM blame_enrichment WHERE repo_prefix = ?`, repoPrefix)
 	}
 	if err != nil {
 		return nil
@@ -118,7 +118,7 @@ func (s *Store) BlameRows(pkgName string) []graph_store.BlameEnrichment {
 	var out []graph_store.BlameEnrichment
 	for rows.Next() {
 		var e graph_store.BlameEnrichment
-		if err := rows.Scan(&e.NodeID, &e.PkgName, &e.Commit, &e.Email, &e.Timestamp); err != nil {
+		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.Commit, &e.Email, &e.Timestamp); err != nil {
 			return out
 		}
 		out = append(out, e)

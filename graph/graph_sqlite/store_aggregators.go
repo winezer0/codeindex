@@ -270,12 +270,12 @@ func (s *Store) InDegreeForNodes(ids []string) map[string]int {
 // graph_store.BaseKindForCrossRepo recognises; the count is reported under
 // the base kind.
 func (s *Store) CrossRepoEdgeCounts() []graph_store.CrossRepoEdgeRow {
-	q := `SELECT e.kind, nf.pkg_name, nt.pkg_name, COUNT(*)
+	q := `SELECT e.kind, nf.repo_prefix, nt.repo_prefix, COUNT(*)
 		FROM edges e
 		JOIN nodes nf ON e.from_id = nf.id
 		JOIN nodes nt ON e.to_id = nt.id
-		WHERE nf.pkg_name <> nt.pkg_name
-		GROUP BY e.kind, nf.pkg_name, nt.pkg_name`
+		WHERE nf.repo_prefix <> nt.repo_prefix
+		GROUP BY e.kind, nf.repo_prefix, nt.repo_prefix`
 	rows, err := s.db.Query(q)
 	panicOnFatal(err)
 	defer func() { _ = rows.Close() }()

@@ -143,7 +143,7 @@ WHERE e.kind = ? AND n.kind = ? AND n.meta IS NOT NULL`
 // scan is ordered by the edge PK so the first-seen winner is stable. An
 // empty graph (no qualifying rows) returns nil.
 func (s *Store) MemberMethodsByType() map[string][]graph_store.MemberMethodInfo {
-	q := `SELECT e.to_id, n.id, n.name, n.file_path, n.start_line, n.pkg_name
+	q := `SELECT e.to_id, n.id, n.name, n.file_path, n.start_line, n.repo_prefix
 FROM edges e
 JOIN nodes n ON n.id = e.from_id
 WHERE e.kind = ? AND n.kind = ?
@@ -157,9 +157,9 @@ ORDER BY e.id`
 	out := make(map[string][]graph_store.MemberMethodInfo)
 	seen := make(map[string]map[string]struct{})
 	for rows.Next() {
-		var typeID, methodID, name, filePath, pkgName string
+		var typeID, methodID, name, filePath, repoPrefix string
 		var startLine int
-		if err := rows.Scan(&typeID, &methodID, &name, &filePath, &startLine, &pkgName); err != nil {
+		if err := rows.Scan(&typeID, &methodID, &name, &filePath, &startLine, &repoPrefix); err != nil {
 			continue
 		}
 		if seen[typeID] == nil {
@@ -170,11 +170,11 @@ ORDER BY e.id`
 		}
 		seen[typeID][methodID] = struct{}{}
 		out[typeID] = append(out[typeID], graph_store.MemberMethodInfo{
-			MethodID:  methodID,
-			Name:      name,
-			FilePath:  filePath,
-			StartLine: startLine,
-			PkgName:   pkgName,
+			MethodID:   methodID,
+			Name:       name,
+			FilePath:   filePath,
+			StartLine:  startLine,
+			RepoPrefix: repoPrefix,
 		})
 	}
 	if len(out) == 0 {
@@ -333,13 +333,13 @@ func (s *Store) CrossRepoCandidates(baseKinds []basetypes.EdgeKind) []graph_stor
 	}
 	q := `SELECT e.from_id, e.to_id, e.kind, e.file_path, e.line,
        e.confidence, e.confidence_label, e.origin, e.tier, e.cross_repo, e.meta,
-       nf.pkg_name, nt.pkg_name
+       nf.repo_prefix, nt.repo_prefix
 FROM edges e
 JOIN nodes nf ON nf.id = e.from_id
 JOIN nodes nt ON nt.id = e.to_id
 WHERE e.kind IN (` + inPlaceholders(len(uniq)) + `)
-  AND nf.pkg_name <> '' AND nt.pkg_name <> ''
-  AND nf.pkg_name <> nt.pkg_name
+  AND nf.repo_prefix <> '' AND nt.repo_prefix <> ''
+  AND nf.repo_prefix <> nt.repo_prefix
 ORDER BY e.id`
 	rows, err := s.db.Query(q, args...)
 	if err != nil {

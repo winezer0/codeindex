@@ -135,7 +135,7 @@ func TestCrossWorkspaceEligible_WrongTargetWorkspace(t *testing.T) {
 // precedence: when a node carries an explicit WorkspaceID it wins over
 // PkgName (mirrors Contract.EffectiveWorkspace's rule).
 func TestCandidateWorkspaceID_PrefersWorkspaceID(t *testing.T) {
-	n := &basetypes.Node{WorkspaceID: "task", PkgName: "oas-orm@task"}
+	n := &basetypes.Node{WorkspaceID: "task", RepoPrefix: "oas-orm@task"}
 	assert.Equal(t, "task", candidateWorkspaceID(n),
 		"WorkspaceID must take precedence over PkgName")
 }
@@ -144,7 +144,7 @@ func TestCandidateWorkspaceID_PrefersWorkspaceID(t *testing.T) {
 // a node without WorkspaceID is attributed to its PkgName, so a
 // legacy graph (no workspace slugs) still gets a stable boundary key.
 func TestCandidateWorkspaceID_FallsBackToPkgName(t *testing.T) {
-	n := &basetypes.Node{PkgName: "oas-orm"}
+	n := &basetypes.Node{RepoPrefix: "oas-orm"}
 	assert.Equal(t, "oas-orm", candidateWorkspaceID(n),
 		"empty WorkspaceID must fall back to PkgName")
 }

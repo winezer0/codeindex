@@ -33,8 +33,8 @@ func decodeCandidates(s string) []string {
 
 // BulkSetRefFacts persists resolved-reference facts for one repo prefix in a
 // single transaction, chunked under the host-parameter limit. Idempotent on
-// (pkg_name, from_id, to_id, kind, line). Empty input is a no-op.
-func (s *Store) BulkSetRefFacts(pkgName string, facts []graph_store.RefFact) error {
+// (repo_prefix, from_id, to_id, kind, line). Empty input is a no-op.
+func (s *Store) BulkSetRefFacts(repoPrefix string, facts []graph_store.RefFact) error {
 	if len(facts) == 0 {
 		return nil
 	}
@@ -55,13 +55,13 @@ func (s *Store) BulkSetRefFacts(pkgName string, facts []graph_store.RefFact) err
 		batch := facts[start:end]
 		args := make([]any, 0, len(batch)*11)
 		stmt := make([]byte, 0, 96+len(batch)*24)
-		stmt = append(stmt, "INSERT OR REPLACE INTO ref_facts (pkg_name, from_id, to_id, kind, ref_name, line, origin, tier, candidates, file_path, lang) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO ref_facts (repo_prefix, from_id, to_id, kind, ref_name, line, origin, tier, candidates, file_path, lang) VALUES "...)
 		for i, f := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"...)
-			args = append(args, pkgName, f.FromID, f.ToID, f.Kind, f.RefName, f.Line, f.Origin, f.Tier, encodeCandidates(f.Candidates), f.FilePath, f.Lang)
+			args = append(args, repoPrefix, f.FromID, f.ToID, f.Kind, f.RefName, f.Line, f.Origin, f.Tier, encodeCandidates(f.Candidates), f.FilePath, f.Lang)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -72,7 +72,7 @@ func (s *Store) BulkSetRefFacts(pkgName string, facts []graph_store.RefFact) err
 
 // DeleteRefFactsByFiles drops all facts sourced in the supplied files for one
 // repo prefix, chunked into `file_path IN (…)` DELETEs. Empty input is a no-op.
-func (s *Store) DeleteRefFactsByFiles(pkgName string, files []string) error {
+func (s *Store) DeleteRefFactsByFiles(repoPrefix string, files []string) error {
 	if len(files) == 0 {
 		return nil
 	}
@@ -92,9 +92,9 @@ func (s *Store) DeleteRefFactsByFiles(pkgName string, files []string) error {
 		}
 		chunk := files[start:end]
 		args := make([]any, 0, len(chunk)+1)
-		args = append(args, pkgName)
+		args = append(args, repoPrefix)
 		stmt := make([]byte, 0, 64+len(chunk)*2)
-		stmt = append(stmt, "DELETE FROM ref_facts WHERE pkg_name = ? AND file_path IN ("...)
+		stmt = append(stmt, "DELETE FROM ref_facts WHERE repo_prefix = ? AND file_path IN ("...)
 		for i, f := range chunk {
 			if i > 0 {
 				stmt = append(stmt, ',')
@@ -112,7 +112,7 @@ func (s *Store) DeleteRefFactsByFiles(pkgName string, files []string) error {
 
 // LoadRefFactsByFiles returns the persisted facts for one repo prefix, scoped
 // to the given files (all files when files is empty). Always non-nil.
-func (s *Store) LoadRefFactsByFiles(pkgName string, files []string) ([]graph_store.RefFact, error) {
+func (s *Store) LoadRefFactsByFiles(repoPrefix string, files []string) ([]graph_store.RefFact, error) {
 	out := []graph_store.RefFact{}
 	scan := func(query string, args ...any) error {
 		rows, err := s.db.Query(query, args...)
@@ -126,7 +126,7 @@ func (s *Store) LoadRefFactsByFiles(pkgName string, files []string) ([]graph_sto
 			if err := rows.Scan(&f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &f.Tier, &cand, &f.FilePath, &f.Lang); err != nil {
 				return err
 			}
-			f.PkgName = pkgName
+			f.RepoPrefix = repoPrefix
 			f.Candidates = decodeCandidates(cand)
 			out = append(out, f)
 		}
@@ -134,7 +134,7 @@ func (s *Store) LoadRefFactsByFiles(pkgName string, files []string) ([]graph_sto
 	}
 	const cols = `from_id, to_id, kind, ref_name, line, origin, tier, candidates, file_path, lang`
 	if len(files) == 0 {
-		if err := scan(`SELECT `+cols+` FROM ref_facts WHERE pkg_name = ?`, pkgName); err != nil {
+		if err := scan(`SELECT `+cols+` FROM ref_facts WHERE repo_prefix = ?`, repoPrefix); err != nil {
 			return nil, err
 		}
 		return out, nil
@@ -146,9 +146,9 @@ func (s *Store) LoadRefFactsByFiles(pkgName string, files []string) ([]graph_sto
 		}
 		chunk := files[start:end]
 		args := make([]any, 0, len(chunk)+1)
-		args = append(args, pkgName)
+		args = append(args, repoPrefix)
 		stmt := make([]byte, 0, 96+len(chunk)*2)
-		stmt = append(stmt, "SELECT "+cols+" FROM ref_facts WHERE pkg_name = ? AND file_path IN ("...)
+		stmt = append(stmt, "SELECT "+cols+" FROM ref_facts WHERE repo_prefix = ? AND file_path IN ("...)
 		for i, f := range chunk {
 			if i > 0 {
 				stmt = append(stmt, ',')
@@ -170,7 +170,7 @@ func (s *Store) LoadRefFactsByFiles(pkgName string, files []string) ([]graph_sto
 // referenced a changed symbol after its live in-edges were evicted. Served by
 // the ref_facts_by_target index, chunked under the host-parameter limit.
 // Always non-nil; empty input is a no-op.
-func (s *Store) LoadRefFactsByTargets(pkgName string, targetIDs []string) (map[string][]graph_store.RefFact, error) {
+func (s *Store) LoadRefFactsByTargets(repoPrefix string, targetIDs []string) (map[string][]graph_store.RefFact, error) {
 	out := map[string][]graph_store.RefFact{}
 	if len(targetIDs) == 0 {
 		return out, nil
@@ -183,9 +183,9 @@ func (s *Store) LoadRefFactsByTargets(pkgName string, targetIDs []string) (map[s
 		}
 		chunk := targetIDs[start:end]
 		args := make([]any, 0, len(chunk)+1)
-		args = append(args, pkgName)
+		args = append(args, repoPrefix)
 		stmt := make([]byte, 0, 96+len(chunk)*2)
-		stmt = append(stmt, "SELECT "+cols+" FROM ref_facts WHERE pkg_name = ? AND to_id IN ("...)
+		stmt = append(stmt, "SELECT "+cols+" FROM ref_facts WHERE repo_prefix = ? AND to_id IN ("...)
 		for i, id := range chunk {
 			if i > 0 {
 				stmt = append(stmt, ',')
@@ -205,7 +205,7 @@ func (s *Store) LoadRefFactsByTargets(pkgName string, targetIDs []string) (map[s
 				_ = rows.Close()
 				return nil, err
 			}
-			f.PkgName = pkgName
+			f.RepoPrefix = repoPrefix
 			f.Candidates = decodeCandidates(cand)
 			out[f.FilePath] = append(out[f.FilePath], f)
 		}

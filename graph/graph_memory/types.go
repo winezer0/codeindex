@@ -68,16 +68,16 @@ type Graph struct {
 // cloneShingleEntry 内存中符号分片指纹单条数据项
 // 存储所属仓库前缀，以及经过深拷贝处理的分片指纹集合
 type cloneShingleEntry struct {
-	pkgName  string   // 所属仓库前缀
-	shingles []uint64 // 符号 MinHash 分片指纹数组
+	repoPrefix string   // 所属仓库前缀
+	shingles   []uint64 // 符号 MinHash 分片指纹数组
 }
 
 // constValueEntry 内存中常量数据条目
 // 记录常量所属仓库前缀、文件路径（支持按文件维度清理数据）以及常量字面量
 type constValueEntry struct {
-	pkgName  string // 所属仓库前缀
-	filePath string // 所在文件路径
-	value    string // 常量字面量值
+	repoPrefix string // 所属仓库前缀
+	filePath   string // 所在文件路径
+	value      string // 常量字面量值
 }
 
 // 编译期接口断言：校验内存图谱 Graph 完整实现 Store 主存储接口

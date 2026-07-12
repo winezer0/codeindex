@@ -29,7 +29,7 @@ func (r *Resolver) warmLookupCache(pending []*basetypes.Edge) {
 			idSet[e.From] = struct{}{}
 		}
 		// e.To still carries the "UNRS::" (or multi-repo
-		// "<pkgName>::UNRS::") prefix. Strip it with
+		// "<repoPrefix>::UNRS::") prefix. Strip it with
 		// UnresolvedName, then reduce to the bare identifier the cascade
 		// resolvers actually look up ("*.m" -> "m", "extern::p::S" ->
 		// "S"). Seeding the embedded identifier — NOT the raw stub id,

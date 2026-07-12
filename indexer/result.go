@@ -29,8 +29,8 @@ type IndexResult struct {
 	DurationMs int64 `json:"duration_ms"`
 	// Errors 记录每个解析失败文件的详细错误信息。
 	Errors []IndexError `json:"errors,omitempty"`
-	// PkgName 是仓库前缀（多仓库模式下有值，单仓库模式为空）。
-	PkgName string `json:"pkg_name,omitempty"`
+	// RepoPrefix 是仓库前缀（多仓库模式下有值，单仓库模式为空）。
+	RepoPrefix string `json:"repo_prefix,omitempty"`
 }
 
 // EdgeSanityViolated 报告一种"无边"的异常情况：

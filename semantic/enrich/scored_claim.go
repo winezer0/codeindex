@@ -125,17 +125,6 @@ func isStubTarget(to string) bool {
 }
 
 func trailingSymbolName(id string) string {
-	if basetypes.IsUnresolvedTarget(id) {
-		id = basetypes.UnresolvedName(id)
-	}
-	if rest := basetypes.GetPkgName(id); rest != "" {
-		id = rest
-	}
-	if i := strings.LastIndex(id, "::"); i >= 0 {
-		id = id[i+2:]
-	}
-	if i := strings.LastIndex(id, "."); i >= 0 {
-		id = id[i+1:]
-	}
-	return strings.TrimSpace(id)
+	tn := basetypes.ParseUnifiedNodeID(id)
+	return tn.Name
 }

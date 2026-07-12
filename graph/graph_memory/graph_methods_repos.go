@@ -8,11 +8,11 @@ import (
 
 // GetRepoNodes 获取指定仓库前缀下的所有节点
 // 每个分片都维护了按仓库分组的节点切片，本方法聚合全部分片数据后返回
-func (g *Graph) GetRepoNodes(pkgName string) []*basetypes.Node {
+func (g *Graph) GetRepoNodes(repoPrefix string) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, s := range g.shards {
 		s.mu.RLock()
-		if src := s.byRepo[pkgName]; len(src) > 0 {
+		if src := s.byRepo[repoPrefix]; len(src) > 0 {
 			out = append(out, src...)
 		}
 		s.mu.RUnlock()
@@ -24,14 +24,14 @@ func (g *Graph) GetRepoNodes(pkgName string) []*basetypes.Node {
 // 内存侧实现存储层接口逻辑：直接遍历分片内仓库分组节点，拼接其出边
 // 避免逐个节点调用取边接口产生切片拷贝，性能与原有遍历逻辑持平
 // 空仓库前缀直接返回 nil，调用方应改用 AllEdges 获取全量边
-func (g *Graph) GetRepoEdges(pkgName string) []*basetypes.Edge {
-	if pkgName == "" {
+func (g *Graph) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
+	if repoPrefix == "" {
 		return nil
 	}
 	var out []*basetypes.Edge
 	for _, s := range g.shards {
 		s.mu.RLock()
-		for _, n := range s.byRepo[pkgName] {
+		for _, n := range s.byRepo[repoPrefix] {
 			if src := s.outEdges[n.ID]; len(src) > 0 {
 				out = append(out, src...)
 			}
@@ -43,20 +43,20 @@ func (g *Graph) GetRepoEdges(pkgName string) []*basetypes.Edge {
 
 // EvictRepo 驱逐指定仓库：删除该仓库所有节点，以及所有关联这些节点的边
 // 返回本次删除的节点总数、边总数
-func (g *Graph) EvictRepo(pkgName string) (nodesRemoved, edgesRemoved int) {
+func (g *Graph) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 	g.lockAllWrite()
 	defer g.unlockAllWrite()
 
 	var nodes []*basetypes.Node
 	for _, s := range g.shards {
-		nodes = append(nodes, s.byRepo[pkgName]...)
+		nodes = append(nodes, s.byRepo[repoPrefix]...)
 	}
 	if len(nodes) == 0 {
 		return 0, 0
 	}
 	evictedIDs := make(map[string]string, len(nodes))
 	for _, n := range nodes {
-		evictedIDs[n.ID] = pkgName
+		evictedIDs[n.ID] = repoPrefix
 	}
 
 	for _, n := range nodes {
@@ -70,7 +70,7 @@ func (g *Graph) EvictRepo(pkgName string) (nodesRemoved, edgesRemoved int) {
 		}
 		removeNodeFromBucket(s.byName, s.byNameIdx, n.Name, n.ID)
 		removeNodeFromBucket(s.byFile, s.byFileIdx, n.FilePath, n.ID)
-		removeNodeFromBucket(s.byRepo, s.byRepoIdx, pkgName, n.ID)
+		removeNodeFromBucket(s.byRepo, s.byRepoIdx, repoPrefix, n.ID)
 	}
 	nodesRemoved = len(nodes)
 
@@ -140,16 +140,16 @@ func (g *Graph) RepoStats() map[string]graph_store.GraphStats {
 // 时间复杂度为 O(分片数)，替代了以往遍历全量节点与边的高开销实现
 // 背景：守护进程状态查询会逐个仓库调用该接口；在488个仓库、190万条边的图谱环境中，
 // 旧版全量遍历实现是服务预热阶段写锁竞争最严重的单点瓶颈
-func (g *Graph) RepoMemoryEstimate(pkgName string) estimate.RepoMemoryEstimate {
+func (g *Graph) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate {
 	g.lockAllRead()
 	defer g.unlockAllRead()
 
 	var est estimate.RepoMemoryEstimate
 	for _, s := range g.shards {
-		est.NodeBytes += s.repoNodeBytes[pkgName]
-		est.NodeCount += s.repoNodeCount[pkgName]
-		est.EdgeBytes += s.repoEdgeBytes[pkgName]
-		est.EdgeCount += s.repoEdgeCount[pkgName]
+		est.NodeBytes += s.repoNodeBytes[repoPrefix]
+		est.NodeCount += s.repoNodeCount[repoPrefix]
+		est.EdgeBytes += s.repoEdgeBytes[repoPrefix]
+		est.EdgeCount += s.repoEdgeCount[repoPrefix]
 	}
 	return est
 }
@@ -179,8 +179,8 @@ func (g *Graph) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 	return out
 }
 
-// PkgNames 返回图中所有唯一仓库前缀的列表。
-func (g *Graph) PkgNames() []string {
+// RepoPrefixes 返回图中所有唯一仓库前缀的列表。
+func (g *Graph) RepoPrefixes() []string {
 	seen := make(map[string]struct{})
 	for _, s := range g.shards {
 		s.mu.RLock()

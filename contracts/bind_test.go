@@ -11,18 +11,18 @@ import (
 // newBindTestGraph builds a minimal graph with one repo and the given
 // method nodes. Receiver types and names drive the tier selection in
 // bindGRPCProvider.
-func newBindTestGraph(pkgName string, methods []struct {
+func newBindTestGraph(repoPrefix string, methods []struct {
 	id, name, recv string
 }) graph_store.Store {
 	g := graph_memory.New()
 	for _, m := range methods {
 		n := &basetypes.Node{
-			ID:       m.id,
-			Kind:     basetypes.KindMethod,
-			Name:     m.name,
-			FilePath: "server.go",
-			PkgName:  pkgName,
-			Meta:     map[string]any{},
+			ID:         m.id,
+			Kind:       basetypes.KindMethod,
+			Name:       m.name,
+			FilePath:   "server.go",
+			RepoPrefix: repoPrefix,
+			Meta:       map[string]any{},
 		}
 		if m.recv != "" {
 			n.Meta[basetypes.MetaReceiver] = m.recv
@@ -38,11 +38,11 @@ func TestBindGRPCProvider_SingleCandidateExactReceiver(t *testing.T) {
 	})
 	reg := NewRegistry()
 	reg.Add(Contract{
-		ID:      "grpc::Users::GetUser",
-		Type:    ContractGRPC,
-		Role:    RoleProvider,
-		PkgName: "auth",
-		Meta:    map[string]any{"service": "Users", "method": "GetUser"},
+		ID:         "grpc::Users::GetUser",
+		Type:       ContractGRPC,
+		Role:       RoleProvider,
+		RepoPrefix: "auth",
+		Meta:       map[string]any{"service": "Users", "method": "GetUser"},
 	})
 
 	bound := BindProviderSymbols(reg, g)
@@ -71,11 +71,11 @@ func TestBindGRPCProvider_AmbiguousReceiversNoBind(t *testing.T) {
 	})
 	reg := NewRegistry()
 	reg.Add(Contract{
-		ID:      "grpc::Users::GetUser",
-		Type:    ContractGRPC,
-		Role:    RoleProvider,
-		PkgName: "auth",
-		Meta:    map[string]any{"service": "Users", "method": "GetUser"},
+		ID:         "grpc::Users::GetUser",
+		Type:       ContractGRPC,
+		Role:       RoleProvider,
+		RepoPrefix: "auth",
+		Meta:       map[string]any{"service": "Users", "method": "GetUser"},
 	})
 
 	bound := BindProviderSymbols(reg, g)
@@ -88,11 +88,11 @@ func TestBindGRPCProvider_NoCandidatesSkip(t *testing.T) {
 	g := graph_memory.New()
 	reg := NewRegistry()
 	reg.Add(Contract{
-		ID:      "grpc::Users::GetUser",
-		Type:    ContractGRPC,
-		Role:    RoleProvider,
-		PkgName: "auth",
-		Meta:    map[string]any{"service": "Users", "method": "GetUser"},
+		ID:         "grpc::Users::GetUser",
+		Type:       ContractGRPC,
+		Role:       RoleProvider,
+		RepoPrefix: "auth",
+		Meta:       map[string]any{"service": "Users", "method": "GetUser"},
 	})
 	if got := BindProviderSymbols(reg, g); got != 0 {
 		t.Errorf("expected 0 bindings with no candidates, got %d", got)
@@ -105,12 +105,12 @@ func TestBindGRPCProvider_SkipsAlreadyBound(t *testing.T) {
 	})
 	reg := NewRegistry()
 	reg.Add(Contract{
-		ID:       "grpc::Users::GetUser",
-		Type:     ContractGRPC,
-		Role:     RoleProvider,
-		PkgName:  "auth",
-		SymbolID: "manually/bound::Elsewhere",
-		Meta:     map[string]any{"service": "Users", "method": "GetUser"},
+		ID:         "grpc::Users::GetUser",
+		Type:       ContractGRPC,
+		Role:       RoleProvider,
+		RepoPrefix: "auth",
+		SymbolID:   "manually/bound::Elsewhere",
+		Meta:       map[string]any{"service": "Users", "method": "GetUser"},
 	})
 	// Contracts that already carry SymbolID must not be touched —
 	// the binding pass is a recovery step, not an override.
@@ -130,11 +130,11 @@ func TestBindGRPCProvider_CrossRepoCandidatesIgnored(t *testing.T) {
 	})
 	reg := NewRegistry()
 	reg.Add(Contract{
-		ID:      "grpc::Users::GetUser",
-		Type:    ContractGRPC,
-		Role:    RoleProvider,
-		PkgName: "auth",
-		Meta:    map[string]any{"service": "Users", "method": "GetUser"},
+		ID:         "grpc::Users::GetUser",
+		Type:       ContractGRPC,
+		Role:       RoleProvider,
+		RepoPrefix: "auth",
+		Meta:       map[string]any{"service": "Users", "method": "GetUser"},
 	})
 	if got := BindProviderSymbols(reg, g); got != 0 {
 		t.Errorf("expected 0 bindings (cross-repo candidate), got %d", got)

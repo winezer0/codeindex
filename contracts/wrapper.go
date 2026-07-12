@@ -91,17 +91,17 @@ func InlineWrappers(reg *Registry, g graph_store.Store, read SourceReader) []Con
 						meta["path_param_names"] = origNames
 					}
 					c := Contract{
-						ID:       fmt.Sprintf("http::%s::%s", method, path),
-						Type:     ContractHTTP,
-						Role:     RoleConsumer,
-						SymbolID: caller.ID,
-						FilePath: caller.FilePath,
-						Line:     edge.Line,
-						PkgName:  caller.PkgName,
+						ID:         fmt.Sprintf("http::%s::%s", method, path),
+						Type:       ContractHTTP,
+						Role:       RoleConsumer,
+						SymbolID:   caller.ID,
+						FilePath:   caller.FilePath,
+						Line:       edge.Line,
+						RepoPrefix: caller.RepoPrefix,
 						// Workspace boundary slug flows from the
 						// caller's graph node — stamped at index time.
 						// Without this carry-over the inlined contract
-						// gets the default workspace = pkgName and the
+						// gets the default workspace = repoPrefix and the
 						// matcher can't pair it with a same-workspace
 						// provider.
 						WorkspaceID: caller.WorkspaceID,
@@ -206,7 +206,7 @@ func commitInlinedContractToGraph(g graph_store.Store, c Contract) {
 			Name:        c.ID,
 			FilePath:    c.FilePath,
 			Language:    "contract",
-			PkgName:     c.PkgName,
+			RepoPrefix:  c.RepoPrefix,
 			WorkspaceID: c.EffectiveWorkspace(),
 			Meta: map[string]any{
 				"type":          string(c.Type),

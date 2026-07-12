@@ -14,10 +14,10 @@ var (
 // releaseChunk bounds rows per multi-row INSERT (3 cols → 3 params/row).
 const releaseChunk = 300
 
-const releaseCols = `node_id, pkg_name, added_in`
+const releaseCols = `node_id, repo_prefix, added_in`
 
 // BulkSetReleases persists release rows for one repo prefix, chunked.
-func (s *Store) BulkSetReleases(pkgName string, rows []graph_store.ReleaseEnrichment) error {
+func (s *Store) BulkSetReleases(repoPrefix string, rows []graph_store.ReleaseEnrichment) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -46,7 +46,7 @@ func (s *Store) BulkSetReleases(pkgName string, rows []graph_store.ReleaseEnrich
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, "(?,?,?)"...)
-			args = append(args, e.NodeID, pkgName, e.AddedIn)
+			args = append(args, e.NodeID, repoPrefix, e.AddedIn)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -109,16 +109,16 @@ func (s *Store) DeleteReleases(nodeIDs []string) error {
 	return tx.Commit()
 }
 
-// ReleaseRows returns release rows for pkgName; empty → all repos.
-func (s *Store) ReleaseRows(pkgName string) []graph_store.ReleaseEnrichment {
+// ReleaseRows returns release rows for repoPrefix; empty → all repos.
+func (s *Store) ReleaseRows(repoPrefix string) []graph_store.ReleaseEnrichment {
 	var (
 		rows *sql.Rows
 		err  error
 	)
-	if pkgName == "" {
+	if repoPrefix == "" {
 		rows, err = s.db.Query(`SELECT ` + releaseCols + ` FROM release_enrichment`)
 	} else {
-		rows, err = s.db.Query(`SELECT `+releaseCols+` FROM release_enrichment WHERE pkg_name = ?`, pkgName)
+		rows, err = s.db.Query(`SELECT `+releaseCols+` FROM release_enrichment WHERE repo_prefix = ?`, repoPrefix)
 	}
 	if err != nil {
 		return nil

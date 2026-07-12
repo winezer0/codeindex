@@ -61,14 +61,11 @@ func (a *applier) resolveNodeOfKinds(idx *fileIndex, name string, sameFile map[s
 	return nil
 }
 
-// typeCandidates 查找当前仓库内，名称匹配、节点类型匹配、语言匹配的全部候选节点
+// typeCandidates 查找图中名称匹配、节点类型匹配、语言匹配的全部候选节点。
+// 使用全局搜索而非按仓库过滤，因为类型可能来自不同包（跨包引用由导入提示做精准匹配）。
+// 多仓库场景下若候选超过一个，优先返回与当前文件同仓库的节点。
 func (a *applier) typeCandidates(idx *fileIndex, name string, kinds map[basetypes.NodeKind]bool) []*basetypes.Node {
-	var raw []*basetypes.Node
-	if idx.facts.pkgName != "" {
-		raw = a.g.FindNodesByNameInRepo(name, idx.facts.pkgName)
-	} else {
-		raw = a.g.FindNodesByName(name)
-	}
+	raw := a.g.FindNodesByName(name)
 	lang := a.languageSet()
 	var out []*basetypes.Node
 	for _, c := range raw {
@@ -79,6 +76,18 @@ func (a *applier) typeCandidates(idx *fileIndex, name string, kinds map[basetype
 			continue
 		}
 		out = append(out, c)
+	}
+	// 多仓库场景：优先返回与当前文件同仓库的节点
+	if idx.facts.repoPrefix != "" && len(out) > 1 {
+		var sameRepo []*basetypes.Node
+		for _, c := range out {
+			if c.RepoPrefix == idx.facts.repoPrefix {
+				sameRepo = append(sameRepo, c)
+			}
+		}
+		if len(sameRepo) > 0 {
+			return sameRepo
+		}
 	}
 	return out
 }
@@ -95,9 +104,6 @@ func (a *applier) languageSet() map[string]bool {
 // importMatches 判断候选类型文件路径是否与导入路径提示匹配
 func importMatches(candidateFile, candidatePrefix, hint, importerFile string) bool {
 	cand := strings.TrimSuffix(candidateFile, filepath.Ext(candidateFile))
-	if candidatePrefix != "" {
-		cand = strings.TrimPrefix(cand, candidatePrefix+"/")
-	}
 	if strings.HasPrefix(hint, "./") || strings.HasPrefix(hint, "../") {
 		base := importerFile
 		if i := strings.LastIndex(base, "/"); i >= 0 {
@@ -106,15 +112,29 @@ func importMatches(candidateFile, candidatePrefix, hint, importerFile string) bo
 			base = ""
 		}
 		resolved := filepath.ToSlash(filepath.Join(base, hint))
-		return cand == resolved || cand == resolved+"/index"
+		return pathSegSuffix(cand, resolved) ||
+			pathSegSuffix(cand, resolved+"/index")
 	}
 	hint = strings.Trim(hint, "/")
 	if hint == "" {
 		return false
 	}
-	return pathSegSuffix(cand, hint) ||
+	// 第一优先：直接使用候选路径匹配（candidateFile 已包含正确路径）
+	if pathSegSuffix(cand, hint) ||
 		pathSegSuffix(cand, hint+"/__init__") ||
-		pathSegSuffix(cand, hint+"/mod")
+		pathSegSuffix(cand, hint+"/mod") {
+		return true
+	}
+	// 第二优先：剥离 PkgName 前缀后重试（多仓库模式下 FilePath 携带仓库前缀）
+	if candidatePrefix != "" {
+		stripped := strings.TrimPrefix(cand, candidatePrefix+"/")
+		if stripped != cand {
+			return pathSegSuffix(stripped, hint) ||
+				pathSegSuffix(stripped, hint+"/__init__") ||
+				pathSegSuffix(stripped, hint+"/mod")
+		}
+	}
+	return false
 }
 
 // pathSegSuffix 判断目标路径 cand 是否等于 want，或以 "/want" 作为完整路径分段后缀
@@ -173,12 +193,7 @@ func (a *applier) callableReturnType(idx *fileIndex, callee string) string {
 		}
 	}
 	if match == nil {
-		var raw []*basetypes.Node
-		if idx.facts.pkgName != "" {
-			raw = a.g.FindNodesByNameInRepo(callee, idx.facts.pkgName)
-		} else {
-			raw = a.g.FindNodesByName(callee)
-		}
+		raw := a.g.FindNodesByName(callee)
 		lang := a.languageSet()
 		for _, c := range raw {
 			if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod {

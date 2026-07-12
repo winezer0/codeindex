@@ -9,5 +9,5 @@ package semtypes
 // 1. 服务实现此接口 → 调用 EnrichRepo 并传入仓库前缀（单仓库模式前缀为空字符串）
 // 2. 未实现 → 降级调用基础接口 Enrich
 type RepoScopedProvider interface {
-	EnrichRepo(g Store, pkgName, repoRoot string) (*EnrichResult, error)
+	EnrichRepo(g Store, repoPrefix, repoRoot string) (*EnrichResult, error)
 }

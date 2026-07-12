@@ -24,10 +24,10 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	got, ok, err := s.GetRepoIndexState("gortex")
 	require.NoError(t, err)
 	require.False(t, ok)
-	require.Equal(t, "gortex", got.PkgName)
+	require.Equal(t, "gortex", got.RepoPrefix)
 
 	want := graph_store.RepoIndexState{
-		PkgName:           "gortex",
+		RepoPrefix:        "gortex",
 		IndexedSHA:        "abc123",
 		Dirty:             true,
 		IndexedAt:         1700000000,
@@ -43,7 +43,7 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, want, got)
 
-	// Upsert replaces in place (one row per pkg_name).
+	// Upsert replaces in place (one row per repo_prefix).
 	want.IndexedSHA = "def456"
 	want.Dirty = false
 	require.NoError(t, s.SetRepoIndexState(want))

@@ -44,16 +44,16 @@ func (r *Resolver) attributeGoExternalCalls() {
 		return
 	}
 	// Scan every edge whose target sits in one of the three external
-	// prefixes. Collect unique (pkgName, prefix, importPath, symbol)
+	// prefixes. Collect unique (repoPrefix, prefix, importPath, symbol)
 	// tuples so we materialise each one once even when many edges
-	// reference the same target. pkgName is included because
+	// reference the same target. repoPrefix is included because
 	// stdlib stubs are per-repo (see internal/graph/stub.go) — two
 	// repos on different Go SDK versions emit semantically distinct
 	// `<repoA>::std::fmt::Errorf` and `<repoB>::std::fmt::Errorf`
 	// stubs that MUST round-trip through this attribution pass as
 	// distinct nodes, not collide into one.
 	type extKey struct {
-		pkgName, prefix, importPath, symbol string
+		repoPrefix, prefix, importPath, symbol string
 	}
 	seen := map[extKey]struct{}{}
 	depEdgesScan := func(kind basetypes.EdgeKind) {
@@ -97,10 +97,10 @@ func (r *Resolver) attributeGoExternalCalls() {
 	// same SDK-version sensitivity its symbols do. Key includes the
 	// repo prefix so two repos importing the same path get distinct
 	// module nodes.
-	type modKey struct{ pkgName, importPath string }
+	type modKey struct{ repoPrefix, importPath string }
 	modules := map[modKey]string{}
 	for k := range seen {
-		key := modKey{pkgName: k.pkgName, importPath: k.importPath}
+		key := modKey{repoPrefix: k.repoPrefix, importPath: k.importPath}
 		moduleID, ok := modules[key]
 		if !ok {
 			// Ecosystem + path are ONE stub segment joined by a single

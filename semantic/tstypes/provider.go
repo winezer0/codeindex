@@ -57,17 +57,17 @@ func (p *Provider) Close() error { return nil }
 // Supplemental 标记该提供者为补充型语义服务，管理器会在主语义处理器执行后额外执行本服务
 func (p *Provider) Supplemental() bool { return true }
 
-// Enrich 单仓库无仓库前缀场景的全仓库解析入口，内部调用EnrichRepo并传入空pkgName
+// Enrich 单仓库无仓库前缀场景的全仓库解析入口，内部调用EnrichRepo并传入空 repoPrefix
 func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	return p.EnrichRepo(g, "", repoRoot)
 }
 
 // EnrichRepo 多仓库/单仓库全量解析入口：多协程并发解析目标仓库下所有匹配语言文件，单协程串行落地修改图存储
-func (p *Provider) EnrichRepo(g semtypes.Store, pkgName, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichRepo(g semtypes.Store, repoPrefix, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 	res := p.newEnrichResult()
 
-	files := languageFiles(g, p.spec, pkgName, repoRoot)
+	files := languageFiles(g, p.spec, repoPrefix, repoRoot)
 	if len(files) > 0 {
 		all := p.parseFiles(files)
 		p.enrichWithLock(g, all, res)

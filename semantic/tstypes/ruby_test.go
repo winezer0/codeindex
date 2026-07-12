@@ -5,8 +5,18 @@ import (
 
 	"github.com/winezer0/codeindex/semantic/tstypes/lang/ruby"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
+
+func skipIfRubyMissing(t *testing.T) {
+	t.Helper()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	if _, ok := reg.DetectLanguage("test.rb"); !ok {
+		t.Skip("Ruby extractor not available")
+	}
+}
 
 const rubySvc = `class Svc
   def run
@@ -21,6 +31,7 @@ end
 // inference plus repo-unique name resolution carries the cross-file
 // case.
 func TestRuby_ConstructorInferenceResolvesCrossFile(t *testing.T) {
+	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,
 		"lib/app.rb": `class App
@@ -51,6 +62,7 @@ end
 // self-qualified calls and `@ivar = Const.new` receivers resolve
 // in-class.
 func TestRuby_SelfAndIvarReceivers(t *testing.T) {
+	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,
 		"lib/app.rb": `class App
@@ -84,6 +96,7 @@ end
 }
 
 func TestRuby_SuperclassExtendsSynthesis(t *testing.T) {
+	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,
 		"lib/sub.rb": `class Sub < Svc
@@ -108,6 +121,7 @@ end
 // `include M` mixes a module in — the module indexes as a package
 // node, and the engine still grounds the implements edge against it.
 func TestRuby_IncludeModuleImplementsSynthesis(t *testing.T) {
+	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/greeter.rb": `module Greeter
   def greet
@@ -136,6 +150,7 @@ end
 }
 
 func TestRuby_AmbiguousReceiverStaysUntouched(t *testing.T) {
+	skipIfRubyMissing(t)
 	g, dir := buildFixture(t, map[string]string{
 		"lib/svc.rb": rubySvc,
 		"lib/alt.rb": `class Alt

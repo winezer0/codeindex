@@ -33,9 +33,9 @@ type IndexConfig struct {
 
 	// --- 多仓库支持 ---
 
-	// PkgName 是多仓库模式下的仓库前缀，单仓库模式留空。
+	// RepoPrefix 是多仓库模式下的仓库前缀，单仓库模式留空。
 	// 所有节点 ID 和文件路径将以此前缀开头。
-	PkgName string
+	RepoPrefix string
 	// WorkspaceID 是图的硬边界 slug，标识所属工作区。
 	WorkspaceID string
 

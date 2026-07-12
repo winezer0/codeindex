@@ -6,7 +6,7 @@ import (
 
 // BulkSetChurn 内存实现：代码变更活跃度数据批量写入接口
 // 变更活跃度为纯值类型，直接存储引用即可，无需执行深拷贝
-func (g *Graph) BulkSetChurn(pkgName string, rows []graph_store.ChurnEnrichment) error {
+func (g *Graph) BulkSetChurn(repoPrefix string, rows []graph_store.ChurnEnrichment) error {
 	// 无待写入数据，直接返回
 	if len(rows) == 0 {
 		return nil
@@ -23,7 +23,7 @@ func (g *Graph) BulkSetChurn(pkgName string, rows []graph_store.ChurnEnrichment)
 
 	// 遍历写入数据，统一绑定仓库标识，重复节点自动覆盖旧值
 	for _, r := range rows {
-		r.PkgName = pkgName
+		r.PkgName = repoPrefix
 		g.churnEnrich[r.NodeID] = r
 	}
 	return nil
@@ -47,12 +47,12 @@ func (g *Graph) DeleteChurn(nodeIDs []string) error {
 
 // ChurnRows 内存实现：代码变更活跃度数据查询接口
 // 根据仓库前缀查询对应活跃度数据；传入空仓库标识，则返回全仓库所有数据
-func (g *Graph) ChurnRows(pkgName string) []graph_store.ChurnEnrichment {
+func (g *Graph) ChurnRows(repoPrefix string) []graph_store.ChurnEnrichment {
 	g.churnEnrichMu.Lock()
 	defer g.churnEnrichMu.Unlock()
 	out := make([]graph_store.ChurnEnrichment, 0, len(g.churnEnrich))
 	for _, r := range g.churnEnrich {
-		if pkgName != "" && r.PkgName != pkgName {
+		if repoPrefix != "" && r.PkgName != repoPrefix {
 			continue
 		}
 		out = append(out, r)

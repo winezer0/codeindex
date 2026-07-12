@@ -24,7 +24,7 @@ type externalsAttribution struct {
 	extByObj     map[types.Object]string
 	provider     string
 
-	pkgName        string
+	repoPrefix     string
 	nodesAdded     int
 	edgesAdded     int
 	edgesUpgraded  int
@@ -59,7 +59,7 @@ func newExternalsAttribution(g semtypes.Store, roots []*packages.Package, provid
 		moduleByPath: make(map[string]string),
 		extByObj:     make(map[types.Object]string),
 		provider:     provider,
-		pkgName:      derivePkgName(g, roots),
+		repoPrefix:   derivePkgName(g, roots),
 	}
 }
 

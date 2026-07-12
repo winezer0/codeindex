@@ -31,7 +31,7 @@ type ConstantValueRow struct {
 // 区别于普通代码图谱：本结构存储**已解析完成**的引用目标与五级来源信息；
 // 存在多义引用时，将候选节点列表存入 Candidates，用于后续歧义辨析与数据审计。
 type RefFact struct {
-	PkgName    string   // 所属仓库前缀
+	RepoPrefix string   // 所属仓库前缀
 	FromID     string   // 引用源节点ID
 	ToID       string   // 被引用目标节点ID
 	Kind       string   // 关联关系类型（调用、引用等）
@@ -99,9 +99,9 @@ type ReleaseEnrichment struct {
 // 存储代码最新提交人相关数据，由原节点元数据拆分而来
 // 时间戳为 Unix 时间戳，单位：秒
 type BlameEnrichment struct {
-	NodeID    string // 节点唯一ID
-	PkgName   string // 所属仓库前缀
-	Commit    string // 对应提交哈希
-	Email     string // 提交人邮箱
-	Timestamp int64  // 最后提交时间（Unix 秒级时间戳）
+	NodeID     string // 节点唯一ID
+	RepoPrefix string // 所属仓库前缀
+	Commit     string // 对应提交哈希
+	Email      string // 提交人邮箱
+	Timestamp  int64  // 最后提交时间（Unix 秒级时间戳）
 }

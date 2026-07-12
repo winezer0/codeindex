@@ -15,7 +15,7 @@ import (
 // edges parked under that name's unresolved-stub id — GetInEdges keyed
 // by the `UNRS::<Name>` target, so no new index is needed: the
 // stub id IS the in-edge bucket key — and runs the normal per-edge
-// resolution against them. Both the bare and the `<pkgName>::`
+// resolution against them. Both the bare and the `<repoPrefix>::`
 // multi-repo stub forms are probed.
 func (r *Resolver) resolveIncomingLocked(filePath string, stats *ResolveStats) {
 	defNodes := r.graph.GetFileNodes(filePath)
@@ -91,7 +91,7 @@ func (r *Resolver) resolveIncomingLocked(filePath string, stats *ResolveStats) {
 func (r *Resolver) resolveEdge(e *basetypes.Edge, stats *ResolveStats) (oldTo string, changed bool) {
 	oldTo = e.To
 	// basetypes.UnresolvedName handles both `UNRS::Name` (legacy)
-	// and `<pkgName>::UNRS::Name` (multi-repo COPY rewrite).
+	// and `<repoPrefix>::UNRS::Name` (multi-repo COPY rewrite).
 	// strings.TrimPrefix only stripped the bare form, leaving every
 	// multi-repo edge with target=full-id and no downstream pattern
 	// match — that was the root cause of find_usages returning zero

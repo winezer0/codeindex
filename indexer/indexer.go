@@ -35,7 +35,7 @@ type Indexer struct {
 	dirIgnoreMatcher *excludes.Hierarchical
 	excludeOnce      sync.Once
 	dirIgnoreOnce    sync.Once
-	pkgName          string
+	repoPrefix       string
 	workspaceID      string
 	logger           *zap.Logger
 
@@ -80,7 +80,7 @@ func New(
 		graph:       g,
 		registry:    reg,
 		config:      cfg,
-		pkgName:     cfg.PkgName,
+		repoPrefix:  cfg.RepoPrefix,
 		workspaceID: cfg.WorkspaceID,
 		logger:      logger,
 	}
@@ -137,7 +137,7 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	start := time.Now()
 	idx.rootPath = absRoot
 
-	res := &IndexResult{PkgName: idx.config.PkgName}
+	res := &IndexResult{RepoPrefix: idx.config.RepoPrefix}
 
 	// Stage 1: Walk repo to discover files.
 	wr, err := idx.walkRepo(absRoot)
@@ -289,7 +289,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	}
 
 	// Apply repo prefix to all nodes and edges.
-	idx.applyPkgName(result.Nodes, result.Edges)
+	idx.applyRepoPrefix(result.Nodes, result.Edges)
 
 	// Write to graph.
 	idx.graph.AddBatch(result.Nodes, result.Edges)
@@ -324,7 +324,7 @@ func (idx *Indexer) runPostParsePasses() {
 
 	// Inject LSP helper for enhanced symbol resolution (TypeScript/JavaScript/etc.)
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
-		if lspHelper := idx.semanticMgr.BuildLSPHelper(idx.rootPath, idx.pkgName); lspHelper != nil {
+		if lspHelper := idx.semanticMgr.BuildLSPHelper(idx.rootPath, idx.repoPrefix); lspHelper != nil {
 			idx.resolver.SetLSPHelper(lspHelper)
 		}
 	}
@@ -343,7 +343,7 @@ func (idx *Indexer) runPostParsePasses() {
 
 	// Semantic enrichment.
 	if idx.semanticMgr != nil {
-		roots := map[string]string{idx.config.PkgName: idx.rootPath}
+		roots := map[string]string{idx.config.RepoPrefix: idx.rootPath}
 		if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
 			idx.logger.Warn("semantic enrichment failed", zap.Error(err))
 		} else if len(results) > 0 {

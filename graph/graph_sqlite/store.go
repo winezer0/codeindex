@@ -71,7 +71,7 @@ type Store struct {
 	stmtRepoNodes          *sql.Stmt
 	stmtAllNodes           *sql.Stmt
 	stmtNodeCount          *sql.Stmt
-	stmtPkgNames           *sql.Stmt
+	stmtRepoPrefixes       *sql.Stmt
 	stmtRepoStatsNodes     *sql.Stmt
 	stmtRepoStatsEdges     *sql.Stmt
 	stmtRepoNodeCount      *sql.Stmt
@@ -240,7 +240,7 @@ func (s *Store) Close() error {
 		s.stmtInsertNode, s.stmtGetNode, s.stmtGetNodeByQual,
 		s.stmtFindByName, s.stmtFindByNameInRepo,
 		s.stmtFileNodes, s.stmtRepoNodes,
-		s.stmtAllNodes, s.stmtNodeCount, s.stmtPkgNames,
+		s.stmtAllNodes, s.stmtNodeCount, s.stmtRepoPrefixes,
 		s.stmtRepoStatsNodes, s.stmtRepoStatsEdges,
 		s.stmtRepoNodeCount, s.stmtRepoEdgeCount,
 		s.stmtAllRepoCountsNodes, s.stmtAllRepoCountsEdges,
@@ -287,41 +287,41 @@ func (s *Store) prepare() error {
 	prep(&s.stmtFindByName,
 		`SELECT `+nodeCols+` FROM nodes WHERE name = ?`)
 	prep(&s.stmtFindByNameInRepo,
-		`SELECT `+nodeCols+` FROM nodes WHERE name = ? AND pkg_name = ?`)
+		`SELECT `+nodeCols+` FROM nodes WHERE name = ? AND repo_prefix = ?`)
 	prep(&s.stmtFileNodes,
 		`SELECT `+nodeCols+` FROM nodes WHERE file_path = ?`)
 	prep(&s.stmtRepoNodes,
-		`SELECT `+nodeCols+` FROM nodes WHERE pkg_name = ?`)
+		`SELECT `+nodeCols+` FROM nodes WHERE repo_prefix = ?`)
 	prep(&s.stmtAllNodes,
 		`SELECT `+nodeCols+` FROM nodes`)
 	prep(&s.stmtNodeCount,
 		`SELECT COUNT(*) FROM nodes`)
-	prep(&s.stmtPkgNames,
-		`SELECT DISTINCT pkg_name FROM nodes WHERE pkg_name <> ''`)
+	prep(&s.stmtRepoPrefixes,
+		`SELECT DISTINCT repo_prefix FROM nodes WHERE repo_prefix <> ''`)
 
 	prep(&s.stmtRepoStatsNodes,
-		`SELECT pkg_name, kind, language, COUNT(*) FROM nodes WHERE pkg_name <> '' GROUP BY pkg_name, kind, language`)
+		`SELECT repo_prefix, kind, language, COUNT(*) FROM nodes WHERE repo_prefix <> '' GROUP BY repo_prefix, kind, language`)
 	prep(&s.stmtRepoStatsEdges,
-		`SELECT n.pkg_name, COUNT(*)
+		`SELECT n.repo_prefix, COUNT(*)
 		 FROM edges e
 		 JOIN nodes n ON n.id = e.from_id
-		 WHERE n.pkg_name <> ''
-		 GROUP BY n.pkg_name`)
+		 WHERE n.repo_prefix <> ''
+		 GROUP BY n.repo_prefix`)
 	prep(&s.stmtRepoNodeCount,
-		`SELECT COUNT(*) FROM nodes WHERE pkg_name = ?`)
+		`SELECT COUNT(*) FROM nodes WHERE repo_prefix = ?`)
 	prep(&s.stmtRepoEdgeCount,
 		`SELECT COUNT(*)
 		 FROM edges e
 		 JOIN nodes n ON n.id = e.from_id
-		 WHERE n.pkg_name = ?`)
+		 WHERE n.repo_prefix = ?`)
 	prep(&s.stmtAllRepoCountsNodes,
-		`SELECT pkg_name, COUNT(*) FROM nodes WHERE pkg_name <> '' GROUP BY pkg_name`)
+		`SELECT repo_prefix, COUNT(*) FROM nodes WHERE repo_prefix <> '' GROUP BY repo_prefix`)
 	prep(&s.stmtAllRepoCountsEdges,
-		`SELECT n.pkg_name, COUNT(*)
+		`SELECT n.repo_prefix, COUNT(*)
 		 FROM edges e
 		 JOIN nodes n ON n.id = e.from_id
-		 WHERE n.pkg_name <> ''
-		 GROUP BY n.pkg_name`)
+		 WHERE n.repo_prefix <> ''
+		 GROUP BY n.repo_prefix`)
 
 	prep(&s.stmtStatsByKind,
 		`SELECT kind, COUNT(*) FROM nodes GROUP BY kind`)
@@ -342,7 +342,7 @@ func (s *Store) prepare() error {
 		        e.cross_repo, e.meta
 		   FROM edges e
 		   JOIN nodes n ON n.id = e.from_id
-		  WHERE n.pkg_name = ?`)
+		  WHERE n.repo_prefix = ?`)
 	prep(&s.stmtAllEdges,
 		`SELECT `+edgeCols+` FROM edges`)
 	prep(&s.stmtEdgeCount,
@@ -362,11 +362,11 @@ func (s *Store) prepare() error {
 	prep(&s.stmtSelectFileNodeIDs,
 		`SELECT id FROM nodes WHERE file_path = ?`)
 	prep(&s.stmtSelectRepoNodeIDs,
-		`SELECT id FROM nodes WHERE pkg_name = ?`)
+		`SELECT id FROM nodes WHERE repo_prefix = ?`)
 	prep(&s.stmtDeleteNodeByFile,
 		`DELETE FROM nodes WHERE file_path = ?`)
 	prep(&s.stmtDeleteNodeByRepo,
-		`DELETE FROM nodes WHERE pkg_name = ?`)
+		`DELETE FROM nodes WHERE repo_prefix = ?`)
 
 	return err
 }
@@ -777,10 +777,10 @@ func (s *Store) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 }
 
 // EvictRepo 驱逐指定仓库全量数据：删除仓库下所有节点与关联边，返回删除计数
-func (s *Store) EvictRepo(pkgName string) (nodesRemoved, edgesRemoved int) {
+func (s *Store) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return s.evictByScopeLocked(s.stmtSelectRepoNodeIDs, s.stmtDeleteNodeByRepo, pkgName)
+	return s.evictByScopeLocked(s.stmtSelectRepoNodeIDs, s.stmtDeleteNodeByRepo, repoPrefix)
 }
 
 // evictByScopeLocked 文件/仓库驱逐通用底层逻辑：先查范围内全部节点ID、批量删除关联边、最后删除节点；已持有写入锁
@@ -878,8 +878,8 @@ func (s *Store) FindNodesByName(name string) []*basetypes.Node {
 }
 
 // FindNodesByNameInRepo 在指定仓库内查询同名节点
-func (s *Store) FindNodesByNameInRepo(name, pkgName string) []*basetypes.Node {
-	return s.queryNodes(s.stmtFindByNameInRepo, name, pkgName)
+func (s *Store) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
+	return s.queryNodes(s.stmtFindByNameInRepo, name, repoPrefix)
 }
 
 // GetFileNodes 查询单个文件内全部节点
@@ -888,8 +888,8 @@ func (s *Store) GetFileNodes(filePath string) []*basetypes.Node {
 }
 
 // GetRepoNodes 查询指定仓库下全部节点
-func (s *Store) GetRepoNodes(pkgName string) []*basetypes.Node {
-	return s.queryNodes(s.stmtRepoNodes, pkgName)
+func (s *Store) GetRepoNodes(repoPrefix string) []*basetypes.Node {
+	return s.queryNodes(s.stmtRepoNodes, repoPrefix)
 }
 
 // AllNodes 查询库内全部节点，全表扫描
@@ -933,11 +933,11 @@ func (s *Store) AllEdges() []*basetypes.Edge {
 }
 
 // GetRepoEdges 查询指定仓库全部边，通过节点仓库前缀JOIN一次性查询，替代循环单节点查询大幅提升仓库统计速度
-func (s *Store) GetRepoEdges(pkgName string) []*basetypes.Edge {
-	if pkgName == "" {
+func (s *Store) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
+	if repoPrefix == "" {
 		return nil
 	}
-	return s.queryEdges(s.stmtRepoEdges, pkgName)
+	return s.queryEdges(s.stmtRepoEdges, repoPrefix)
 }
 
 // queryEdges 通用边查询封装，接收预处理语句与参数，扫描行组装边切片
@@ -1078,9 +1078,9 @@ func (s *Store) RepoStats() map[string]graph_store.GraphStats {
 	return out
 }
 
-// PkgNames 查询所有存在的仓库前缀列表，过滤空前缀
-func (s *Store) PkgNames() []string {
-	rows, err := s.stmtPkgNames.Query()
+// RepoPrefixes 查询所有存在的仓库前缀列表，过滤空前缀
+func (s *Store) RepoPrefixes() []string {
+	rows, err := s.stmtRepoPrefixes.Query()
 	if err != nil {
 		panicOnFatal(err)
 		return nil
@@ -1121,14 +1121,14 @@ const (
 )
 
 // RepoMemoryEstimate 估算单个仓库占用内存参考值，基于单节点/单边固定字节估算
-func (s *Store) RepoMemoryEstimate(pkgName string) estimate.RepoMemoryEstimate {
+func (s *Store) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate {
 	var est estimate.RepoMemoryEstimate
 	var n, e int
-	if err := s.stmtRepoNodeCount.QueryRow(pkgName).Scan(&n); err != nil {
+	if err := s.stmtRepoNodeCount.QueryRow(repoPrefix).Scan(&n); err != nil {
 		panicOnFatal(err)
 		return est
 	}
-	if err := s.stmtRepoEdgeCount.QueryRow(pkgName).Scan(&e); err != nil {
+	if err := s.stmtRepoEdgeCount.QueryRow(repoPrefix).Scan(&e); err != nil {
 		panicOnFatal(err)
 		return est
 	}

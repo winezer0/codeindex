@@ -34,8 +34,8 @@ func firstOutEdgeByKind(g graph_store.Store, fromID string, kind basetypes.EdgeK
 
 func TestDetectCrossRepoEdges_CallsAcrossRepos(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", PkgName: "repoA"})
-	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoB/b.go", PkgName: "repoB"})
+	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoB/b.go", RepoPrefix: "repoB"})
 
 	base := &basetypes.Edge{
 		From: "repoA/a.go::Caller", To: "repoB/b.go::Callee",
@@ -69,10 +69,10 @@ func TestDetectCrossRepoEdges_CallsAcrossRepos(t *testing.T) {
 
 func TestDetectCrossRepoEdges_ImplementsAndExtends(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Impl", Kind: basetypes.KindType, Name: "Impl", FilePath: "repoA/a.go", PkgName: "repoA"})
-	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Iface", Kind: basetypes.KindInterface, Name: "Iface", FilePath: "repoB/b.go", PkgName: "repoB"})
-	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Child", Kind: basetypes.KindType, Name: "Child", FilePath: "repoA/a.go", PkgName: "repoA"})
-	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Parent", Kind: basetypes.KindType, Name: "Parent", FilePath: "repoB/b.go", PkgName: "repoB"})
+	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Impl", Kind: basetypes.KindType, Name: "Impl", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Iface", Kind: basetypes.KindInterface, Name: "Iface", FilePath: "repoB/b.go", RepoPrefix: "repoB"})
+	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Child", Kind: basetypes.KindType, Name: "Child", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Parent", Kind: basetypes.KindType, Name: "Parent", FilePath: "repoB/b.go", RepoPrefix: "repoB"})
 
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Impl", To: "repoB/b.go::Iface", Kind: basetypes.EdgeImplements, SourceFile: "repoA/a.go", Line: 3, Origin: basetypes.OriginASTResolved})
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Child", To: "repoB/b.go::Parent", Kind: basetypes.EdgeExtends, SourceFile: "repoA/a.go", Line: 4, Origin: basetypes.OriginASTResolved})
@@ -86,8 +86,8 @@ func TestDetectCrossRepoEdges_ImplementsAndExtends(t *testing.T) {
 
 func TestDetectCrossRepoEdges_SameRepoUntouched(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", PkgName: "repoA"})
-	g.AddNode(&basetypes.Node{ID: "repoA/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoA/b.go", PkgName: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoA/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoA/b.go", RepoPrefix: "repoA"})
 
 	base := &basetypes.Edge{From: "repoA/a.go::Caller", To: "repoA/b.go::Callee", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1}
 	g.AddEdge(base)
@@ -102,11 +102,11 @@ func TestDetectCrossRepoEdges_SkipsStubsAndUnstampedNodes(t *testing.T) {
 	g := graph_memory.New()
 	// Caller in repoA; one edge to an unresolved stub, one to a node
 	// whose PkgName was never stamped.
-	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", PkgName: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
 	g.AddNode(&basetypes.Node{ID: "loose.go::Loose", Kind: basetypes.KindFunction, Name: "Loose", FilePath: "loose.go"}) // no PkgName
 
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "UNRS::Missing", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
-	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "UNRS::[import]::[net/http]::[]::[-1]::[-1]::[PkgName:net/http]::[Origin:ext]", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2})
+	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "UNRS::[import]::[net/http]::[]::[-1]::[-1]::[RepoPrefix:net/http]::[Origin:ext]", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2})
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "loose.go::Loose", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 3})
 
 	emitted := DetectCrossRepoEdges(g)
@@ -116,8 +116,8 @@ func TestDetectCrossRepoEdges_SkipsStubsAndUnstampedNodes(t *testing.T) {
 
 func TestDetectCrossRepoEdges_Idempotent(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", PkgName: "repoA"})
-	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoB/b.go", PkgName: "repoB"})
+	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoB/b.go", RepoPrefix: "repoB"})
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "repoB/b.go::Callee", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 7})
 
 	first := DetectCrossRepoEdges(g)
@@ -133,8 +133,8 @@ func TestDetectCrossRepoEdges_Idempotent(t *testing.T) {
 // itself a base kind, so a second pass finds nothing new from it.
 func TestDetectCrossRepoEdges_DoesNotRecurseOnOwnOutput(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", PkgName: "repoA"})
-	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoB/b.go", PkgName: "repoB"})
+	g.AddNode(&basetypes.Node{ID: "repoA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "repoA/a.go", RepoPrefix: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoB/b.go::Callee", Kind: basetypes.KindFunction, Name: "Callee", FilePath: "repoB/b.go", RepoPrefix: "repoB"})
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Caller", To: "repoB/b.go::Callee", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 7})
 
 	DetectCrossRepoEdges(g)

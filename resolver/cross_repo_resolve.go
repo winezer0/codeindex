@@ -75,7 +75,7 @@ func (cr *CrossRepoResolver) resolveFunctionCall(e *basetypes.Edge, funcName str
 	// 1. Prefer same-repo match.
 	for _, c := range candidates {
 		if (c.Kind == basetypes.KindFunction || c.Kind == basetypes.KindMethod) &&
-			c.PkgName == callerRepo {
+			c.RepoPrefix == callerRepo {
 			e.To = c.ID
 			stats.Resolved++
 			return

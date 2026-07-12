@@ -60,7 +60,7 @@ func prefixNodesEdges(prefix string, nodes []*basetypes.Node, edges []*basetypes
 	for _, n := range nodes {
 		n.ID = p + n.ID
 		n.FilePath = p + n.FilePath
-		n.PkgName = prefix
+		n.RepoPrefix = prefix
 	}
 	for _, e := range edges {
 		e.From = p + e.From
@@ -117,20 +117,52 @@ public class App {
 	rootB := indexRepoInto(t, g, "repoB", repoB)
 
 	p := NewProvider(java.JavaSpec(), zap.NewNop())
-	if _, err := p.EnrichRepo(g, "repoA", rootA); err != nil {
+	resA, err := p.EnrichRepo(g, "repoA", rootA)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.EnrichRepo(g, "repoB", rootB); err != nil {
+	t.Logf("repoA enrich: edges_added=%d edges_confirmed=%d", resA.EdgesAdded, resA.EdgesConfirmed)
+	// Debug: check Svc node and its members
+	for _, n := range g.FindNodesByName("Svc") {
+		t.Logf("Svc node: ID=%s Kind=%s File=%s RepoPrefix=%s", n.ID, n.Kind, n.FilePath, n.RepoPrefix)
+		for _, e := range g.GetInEdges(n.ID) {
+			t.Logf("  in-edge: From=%s Kind=%s", e.From, e.Kind)
+		}
+	}
+	resB, err := p.EnrichRepo(g, "repoB", rootB)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("repoB enrich: edges_added=%d edges_confirmed=%d", resB.EdgesAdded, resB.EdgesConfirmed)
 
 	// Repo A's main must call repoA Svc.run, and nothing in repo A may
 	// point at a repoB target.
-	mainA := "repoA/pkg/App.java::App.main"
-	if callEdgeTo(g, mainA, "repoA/pkg/Svc.java::Svc.run") == nil {
-		t.Fatalf("repo A call run() not resolved within repo A; edges: %v", g.GetOutEdges(mainA))
+	mainA := g.FindNodesByName("main")
+	var mainANode *basetypes.Node
+	for _, n := range mainA {
+		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoA/") {
+			mainANode = n
+			break
+		}
 	}
-	for _, e := range g.GetOutEdges(mainA) {
+	if mainANode == nil {
+		t.Fatal("repo A main method not found")
+	}
+	runA := g.FindNodesByName("run")
+	var runANode *basetypes.Node
+	for _, n := range runA {
+		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoA/") {
+			runANode = n
+			break
+		}
+	}
+	if runANode == nil {
+		t.Fatal("repo A run method not found")
+	}
+	if callEdgeTo(g, mainANode.ID, runANode.ID) == nil {
+		t.Fatalf("repo A call run() not resolved within repo A; edges: %v", g.GetOutEdges(mainANode.ID))
+	}
+	for _, e := range g.GetOutEdges(mainANode.ID) {
 		if strings.HasPrefix(e.To, "repoB/") {
 			t.Fatalf("repo A edge leaked into repo B target: %s -> %s", e.From, e.To)
 		}
@@ -138,11 +170,32 @@ public class App {
 
 	// Repo B's main must call repoB Svc.go, and nothing in repo B may
 	// point at a repoA target.
-	mainB := "repoB/pkg/App.java::App.main"
-	if callEdgeTo(g, mainB, "repoB/pkg/Svc.java::Svc.go") == nil {
-		t.Fatalf("repo B call go() not resolved within repo B; edges: %v", g.GetOutEdges(mainB))
+	mainB := g.FindNodesByName("main")
+	var mainBNode *basetypes.Node
+	for _, n := range mainB {
+		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoB/") {
+			mainBNode = n
+			break
+		}
 	}
-	for _, e := range g.GetOutEdges(mainB) {
+	if mainBNode == nil {
+		t.Fatal("repo B main method not found")
+	}
+	goB := g.FindNodesByName("go")
+	var goBNode *basetypes.Node
+	for _, n := range goB {
+		if n.Kind == basetypes.KindMethod && strings.HasPrefix(n.ID, "repoB/") {
+			goBNode = n
+			break
+		}
+	}
+	if goBNode == nil {
+		t.Fatal("repo B go method not found")
+	}
+	if callEdgeTo(g, mainBNode.ID, goBNode.ID) == nil {
+		t.Fatalf("repo B call go() not resolved within repo B; edges: %v", g.GetOutEdges(mainBNode.ID))
+	}
+	for _, e := range g.GetOutEdges(mainBNode.ID) {
 		if strings.HasPrefix(e.To, "repoA/") {
 			t.Fatalf("repo B edge leaked into repo A target: %s -> %s", e.From, e.To)
 		}

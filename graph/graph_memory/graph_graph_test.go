@@ -159,15 +159,15 @@ func TestValidNodeKind(t *testing.T) {
 
 func makeRepoNode(id, name string, kind basetypes.NodeKind, file, lang, repo string) *basetypes.Node {
 	return &basetypes.Node{
-		ID:        id,
-		Kind:      kind,
-		Name:      name,
-		QualName:  repo + "." + name,
-		FilePath:  file,
-		StartLine: 1,
-		EndLine:   10,
-		Language:  lang,
-		PkgName:   repo,
+		ID:         id,
+		Kind:       kind,
+		Name:       name,
+		QualName:   repo + "." + name,
+		FilePath:   file,
+		StartLine:  1,
+		EndLine:    10,
+		Language:   lang,
+		RepoPrefix: repo,
 	}
 }
 
@@ -194,7 +194,7 @@ func TestAddNode_EmptyPkgName(t *testing.T) {
 
 	// Nodes without PkgName should not appear in byRepo.
 	assert.Empty(t, g.GetRepoNodes(""))
-	assert.Empty(t, g.PkgNames())
+	assert.Empty(t, g.RepoPrefixes())
 }
 
 func TestGetRepoNodes_ReturnsCopy(t *testing.T) {
@@ -300,20 +300,20 @@ func TestRepoStats_Empty(t *testing.T) {
 	assert.Empty(t, stats)
 }
 
-func TestPkgNames(t *testing.T) {
+func TestRepoPrefixes(t *testing.T) {
 	g := New()
 	g.AddNode(makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA"))
 	g.AddNode(makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB"))
 	g.AddNode(makeRepoNode("repoA/c.go::Baz", "Baz", basetypes.KindFunction, "repoA/c.go", "go", "repoA"))
 
-	prefixes := g.PkgNames()
+	prefixes := g.RepoPrefixes()
 	assert.Len(t, prefixes, 2)
 	assert.ElementsMatch(t, []string{"repoA", "repoB"}, prefixes)
 }
 
-func TestPkgNames_Empty(t *testing.T) {
+func TestRepoPrefixes_Empty(t *testing.T) {
 	g := New()
-	assert.Empty(t, g.PkgNames())
+	assert.Empty(t, g.RepoPrefixes())
 }
 
 func TestEvictFile_CleansByRepoIndex(t *testing.T) {
@@ -341,7 +341,7 @@ func TestEvictFile_CleansByRepoIndex_LastNode(t *testing.T) {
 	g.EvictFile("repoA/a.go")
 
 	assert.Empty(t, g.GetRepoNodes("repoA"))
-	assert.Empty(t, g.PkgNames())
+	assert.Empty(t, g.RepoPrefixes())
 }
 
 // Feature: multi-repo-support, Property 7: Per-repo index correctness
@@ -427,16 +427,16 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 			gotIDs := make([]string, len(got))
 			for i, n := range got {
 				gotIDs[i] = n.ID
-				// Every returned node must have the correct PkgName.
-				assert.Equal(rt, prefix, n.PkgName,
-					"GetRepoNodes(%q) returned node %q with wrong PkgName %q", prefix, n.ID, n.PkgName)
+				// Every returned node must have the correct RepoPrefix.
+				assert.Equal(rt, prefix, n.RepoPrefix,
+					"GetRepoNodes(%q) returned node %q with wrong RepoPrefix %q", prefix, n.ID, n.RepoPrefix)
 			}
 			assert.ElementsMatch(rt, wantIDs, gotIDs,
 				"GetRepoNodes(%q) returned wrong set of node IDs", prefix)
 		}
 
 		// Union of all GetRepoNodes for all prefixes must equal all nodes with a PkgName.
-		prefixes := g.PkgNames()
+		prefixes := g.RepoPrefixes()
 		unionIDs := make(map[string]bool)
 		for _, p := range prefixes {
 			for _, n := range g.GetRepoNodes(p) {
@@ -447,13 +447,13 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		allNodes := g.AllNodes()
 		repoNodeIDs := make(map[string]bool)
 		for _, n := range allNodes {
-			if n.PkgName != "" {
+			if n.RepoPrefix != "" {
 				repoNodeIDs[n.ID] = true
 			}
 		}
 
 		assert.Equal(rt, repoNodeIDs, unionIDs,
-			"Union of GetRepoNodes for all prefixes must equal all nodes with a PkgName")
+			"Union of GetRepoNodes for all prefixes must equal all nodes with a RepoPrefix")
 	})
 }
 
@@ -466,7 +466,7 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 		g, expected := genMultiRepoGraph(rt)
 
 		// Pick a repo to evict.
-		prefixes := g.PkgNames()
+		prefixes := g.RepoPrefixes()
 		require.NotEmpty(rt, prefixes, "graph must have at least one repo prefix")
 		evictPrefix := prefixes[rapid.IntRange(0, len(prefixes)-1).Draw(rt, "evictIdx")]
 
@@ -489,7 +489,7 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 
 		// Verify no nodes in AllNodes have the evicted prefix.
 		for _, n := range g.AllNodes() {
-			assert.NotEqual(rt, evictPrefix, n.PkgName,
+			assert.NotEqual(rt, evictPrefix, n.RepoPrefix,
 				"AllNodes() still contains node %q with evicted prefix %q", n.ID, evictPrefix)
 		}
 
