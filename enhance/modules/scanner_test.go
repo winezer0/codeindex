@@ -74,9 +74,9 @@ func TestModuleNodeID(t *testing.T) {
 	cases := []struct {
 		ecosystem, path, version, want string
 	}{
-		{"go", "github.com/foo/bar", "v1.0.0", "NODE::[module]::[bar]::[]::[0]::[0]::[RepoPrefix:github.com/foo/bar]::[Language:go]::[Source:ext]::[Version:v1.0.0]"},
-		{"go", "github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[RepoPrefix:github.com/foo/bar]::[Language:go]::[Source:ext]"},
-		{"npm", "lodash", "4.17.0", "NODE::[module]::[lodash]::[]::[0]::[0]::[RepoPrefix:lodash]::[Language:npm]::[Source:ext]::[Version:4.17.0]"},
+		{"go", "github.com/foo/bar", "v1.0.0", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:ext]::[Version:v1.0.0]"},
+		{"go", "github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:ext]"},
+		{"npm", "lodash", "4.17.0", "NODE::[module]::[lodash]::[]::[0]::[0]::[PkgName:lodash]::[Language:npm]::[Source:ext]::[Version:4.17.0]"},
 	}
 	for _, c := range cases {
 		if got := moduleNodeID(c.ecosystem, c.path, c.version); got != c.want {
@@ -832,7 +832,7 @@ func TestLinkImports_LongestPrefix(t *testing.T) {
 		t.Errorf("expected 2 edges (cobra exact + cobra/doc prefix; own/internal skipped), got %d", emitted)
 	}
 
-	wantTo := "NODE::[module]::[cobra]::[]::[0]::[0]::[RepoPrefix:github.com/spf13/cobra]::[Language:go]::[Source:ext]::[Version:v1.0.0]"
+	wantTo := "NODE::[module]::[cobra]::[]::[0]::[0]::[PkgName:github.com/spf13/cobra]::[Language:go]::[Source:ext]::[Version:v1.0.0]"
 	hits := 0
 	for _, e := range g.AllEdges() {
 		if e.Kind == basetypes.EdgeDependsOnModule && e.To == wantTo {

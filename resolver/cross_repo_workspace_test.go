@@ -144,7 +144,7 @@ func TestCandidateWorkspaceID_PrefersWorkspaceID(t *testing.T) {
 // a node without WorkspaceID is attributed to its PkgName, so a
 // legacy graph (no workspace slugs) still gets a stable boundary key.
 func TestCandidateWorkspaceID_FallsBackToPkgName(t *testing.T) {
-	n := &basetypes.Node{RepoPrefix: "oas-orm"}
+	n := &basetypes.Node{PkgName: "oas-orm"}
 	assert.Equal(t, "oas-orm", candidateWorkspaceID(n),
 		"empty WorkspaceID must fall back to PkgName")
 }

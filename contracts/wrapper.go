@@ -1,7 +1,6 @@
 package contracts
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 
@@ -90,14 +89,14 @@ func InlineWrappers(reg *Registry, g graph_store.Store, read SourceReader) []Con
 					if len(origNames) > 0 {
 						meta["path_param_names"] = origNames
 					}
-					c := Contract{
-						ID:         fmt.Sprintf("http::%s::%s", method, path),
-						Type:       ContractHTTP,
-						Role:       RoleConsumer,
-						SymbolID:   caller.ID,
-						FilePath:   caller.FilePath,
-						Line:       edge.Line,
-						RepoPrefix: caller.RepoPrefix,
+				c := Contract{
+					ID:         basetypes.MakeContractID(basetypes.ContractHTTP, method+" "+path, method, "", path).EncodeToNode(),
+					Type:       ContractHTTP,
+					Role:       RoleConsumer,
+					SymbolID:   caller.ID,
+					FilePath:   caller.FilePath,
+					Line:       edge.Line,
+					RepoPrefix: caller.RepoPrefix,
 						// Workspace boundary slug flows from the
 						// caller's graph node — stamped at index time.
 						// Without this carry-over the inlined contract
@@ -156,7 +155,9 @@ func enrichInlinedWrapperContract(c *Contract, g graph_store.Store, caller *base
 	lines := strings.Split(string(src), "\n")
 	fileNodes := g.GetFileNodes(caller.FilePath)
 	tree := ParseTreeForLang(lang, src)
-	defer tree.Release()
+	if tree != nil {
+		defer tree.Release()
+	}
 	EnrichHTTPContractWithTree(c, lines, fileNodes, lang, tree)
 }
 

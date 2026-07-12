@@ -186,6 +186,7 @@ func buildGRPCHandlerIndex(g graph_store.Store) *grpcHandlerIndex {
 				FilePath:   m.FilePath,
 				StartLine:  m.StartLine,
 				RepoPrefix: m.RepoPrefix,
+				PkgName:    m.RepoPrefix,
 			})
 		}
 		methodsByType[typeID] = nodes

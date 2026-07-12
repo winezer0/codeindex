@@ -50,13 +50,18 @@ export const api = {
 	for _, e := range r.Edges {
 		g.AddEdge(e)
 	}
-	wrapper := g.GetNode("web/src/lib/api.ts::serverFetch")
+
+	// Find serverFetch wrapper node (ID format may vary).
+	wrapper := findServerFetchNode(g)
 	if wrapper == nil {
 		t.Fatal("no serverFetch node")
 	}
+
 	for _, e := range r.Edges {
-		if e.Kind == basetypes.EdgeCalls && e.To == "UNRS::serverFetch" {
-			e.To = wrapper.ID
+		if e.Kind == basetypes.EdgeCalls && e.To != "" {
+			if tn := basetypes.ParseUnifiedNodeID(e.To); tn.Name == "serverFetch" && tn.NodeKind == basetypes.KindFunction {
+				e.To = wrapper.ID
+			}
 		}
 	}
 	g = graph_memory.New()
@@ -69,9 +74,13 @@ export const api = {
 
 	reg := NewRegistry()
 	reg.Add(Contract{
-		ID: "http::GET::/{p1}", Type: ContractHTTP, Role: RoleConsumer,
-		SymbolID: wrapper.ID, FilePath: wrapper.FilePath, Line: wrapper.StartLine,
-		Meta: map[string]any{"path": "/{p1}", "method": "GET"},
+		ID:       basetypes.MakeContractID(basetypes.ContractHTTP, "GET /{p1}", "GET", "", "/{p1}").EncodeToNode(),
+		Type:     ContractHTTP,
+		Role:     RoleConsumer,
+		SymbolID: wrapper.ID,
+		FilePath: wrapper.FilePath,
+		Line:     wrapper.StartLine,
+		Meta:     map[string]any{"path": "/{p1}", "method": "GET"},
 	})
 	read := func(n *basetypes.Node) ([]byte, bool) {
 		if n.FilePath == "web/src/lib/api.ts" {

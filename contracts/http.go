@@ -588,7 +588,9 @@ var httpJvmMarkers = [][]byte{
 // for Go in phase 1.
 func (h *HTTPExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []Contract {
 	tree := ParseTreeForLang(detectLanguage(filePath), src)
-	defer tree.Release()
+	if tree != nil {
+		defer tree.Release()
+	}
 	return h.extract(filePath, src, nodes, edges, tree)
 }
 

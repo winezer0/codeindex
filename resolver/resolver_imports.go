@@ -37,13 +37,19 @@ func (r *Resolver) resolveExtern(e *basetypes.Edge, spec string, stats *ResolveS
 	importPath := spec[:sep]
 	symbol := spec[sep+2:]
 
+	// Pass 0: 处理相对导入路径的命名空间成员调用（如 helpers.lookup()，其中 helpers 来自 import * as helpers from './helpers'）
+	// 将相对路径解析为绝对模块路径，查找目标文件节点，再查找导出的函数节点。
+	if r.resolveRelativeImportMember(e, importPath, symbol, stats) {
+		return
+	}
+
 	// Derive the caller's language for correct stdlib detection.
 	callerLang := ""
 	if callerNode := r.graph.GetNode(e.From); callerNode != nil {
 		callerLang = callerNode.Language
 	}
 
-	// Pass 0: use the import graph (EdgeImports) to resolve the import
+	// Pass 1: use the import graph (EdgeImports) to resolve the import
 	// alias to an actual file scope. This handles namespace imports like
 	// `import * as helpers from './helpers'` where the import alias needs
 	// to be mapped to the resolved file node via EdgeImports edges.
@@ -324,4 +330,78 @@ func (r *Resolver) lookupDepModule(callerRepo, importPath string) *basetypes.Nod
 		}
 	}
 	return nil
+}
+
+// resolveRelativeImportMember 解析相对导入路径的命名空间成员调用。
+// 例如 helpers.lookup()，其中 helpers 来自 `import * as helpers from './helpers'`。
+// 将相对路径解析为绝对模块路径，查找目标文件节点，再查找导出的函数节点。
+func (r *Resolver) resolveRelativeImportMember(e *basetypes.Edge, importPath, symbol string, stats *ResolveStats) bool {
+	// 只处理相对路径
+	if !strings.HasPrefix(importPath, "./") && !strings.HasPrefix(importPath, "../") {
+		return false
+	}
+
+	// 获取调用方文件路径
+	callerFilePath := ""
+	if callerNode := r.graph.GetNode(e.From); callerNode != nil {
+		callerFilePath = callerNode.FilePath
+	}
+	if callerFilePath == "" {
+		return false
+	}
+
+	// 将相对路径解析为绝对模块路径
+	callerDir := filepath.ToSlash(filepath.Dir(callerFilePath))
+	resolvedModulePath := filepath.ToSlash(filepath.Join(callerDir, importPath))
+
+	// 查找目标文件节点
+	targetFilePath := r.findImportTargetFile(resolvedModulePath)
+	if targetFilePath == "" {
+		return false
+	}
+
+	// 在该文件中查找导出的函数/方法节点
+	candidates := r.cachedFindNodesByName(symbol)
+	for _, c := range candidates {
+		if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod {
+			continue
+		}
+		if c.FilePath == targetFilePath {
+			e.To = c.ID
+			e.Confidence = 1.0
+			e.ConfidenceLabel = "EXTRACTED"
+			stats.Resolved++
+			return true
+		}
+	}
+
+	return false
+}
+
+// findImportTargetFile 根据解析后的模块路径查找目标文件节点路径。
+// 支持多种扩展名（.ts, .tsx, .js, .jsx）和 index 文件。
+func (r *Resolver) findImportTargetFile(resolvedModulePath string) string {
+	// 收集所有文件节点进行匹配
+	for n := range r.graph.NodesByKind(basetypes.KindFile) {
+		if n == nil {
+			continue
+		}
+		// 精确匹配
+		if n.FilePath == resolvedModulePath {
+			return n.FilePath
+		}
+		// 带扩展名匹配
+		for _, ext := range []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"} {
+			if n.FilePath == resolvedModulePath+ext {
+				return n.FilePath
+			}
+		}
+		// index 文件匹配
+		for _, ext := range []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"} {
+			if n.FilePath == resolvedModulePath+"/index"+ext {
+				return n.FilePath
+			}
+		}
+	}
+	return ""
 }

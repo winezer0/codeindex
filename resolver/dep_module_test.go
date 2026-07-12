@@ -27,6 +27,7 @@ func addDepNode(t *testing.T, g graph_store.Store, repoPrefix, modulePath string
 		FilePath:   repoPrefix + "/go.mod",
 		Language:   "contract",
 		RepoPrefix: repoPrefix,
+		PkgName:    repoPrefix,
 	})
 }
 
@@ -37,7 +38,7 @@ func addDepNode(t *testing.T, g graph_store.Store, repoPrefix, modulePath string
 // dep::github.com/gortexhq/tree-sitter-sql had zero incoming edges.
 func TestResolveAll_DepBridge_SubPackageImport(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repo/internal/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/internal/x.go", Language: "go", RepoPrefix: "repo"})
+	g.AddNode(&basetypes.Node{ID: "repo/internal/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/internal/x.go", Language: "go", RepoPrefix: "repo", PkgName: "repo"})
 	addDepNode(t, g, "repo", "github.com/foo/bar")
 
 	importEdge := &basetypes.Edge{
@@ -59,7 +60,7 @@ func TestResolveAll_DepBridge_SubPackageImport(t *testing.T) {
 // Bare import equal to the module path also resolves to the dep node.
 func TestResolveAll_DepBridge_BareModuleImport(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo"})
+	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo", PkgName: "repo"})
 	addDepNode(t, g, "repo", "github.com/foo/bar")
 
 	e := &basetypes.Edge{From: "repo/x.go", To: "UNRS::import::github.com/foo/bar", Kind: basetypes.EdgeImports, SourceFile: "repo/x.go", Line: 3}
@@ -78,7 +79,7 @@ func TestResolveAll_DepBridge_BareModuleImport(t *testing.T) {
 // the parent aws-sdk-go-v2 dep instead of the s3 sub-module dep.
 func TestResolveAll_DepBridge_LongestPrefixWins(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo"})
+	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo", PkgName: "repo"})
 	addDepNode(t, g, "repo", "github.com/aws/aws-sdk-go-v2")
 	addDepNode(t, g, "repo", "github.com/aws/aws-sdk-go-v2/service/s3")
 
@@ -96,7 +97,7 @@ func TestResolveAll_DepBridge_LongestPrefixWins(t *testing.T) {
 // the strings are equal — `foo/bar` must not satisfy import `foo/barbaz`.
 func TestResolveAll_DepBridge_NoFalsePositivePathComponent(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo"})
+	g.AddNode(&basetypes.Node{ID: "repo/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repo/x.go", Language: "go", RepoPrefix: "repo", PkgName: "repo"})
 	addDepNode(t, g, "repo", "github.com/foo/bar")
 
 	e := &basetypes.Edge{From: "repo/x.go", To: "UNRS::import::github.com/foo/barbaz", Kind: basetypes.EdgeImports, SourceFile: "repo/x.go", Line: 3}
@@ -117,7 +118,7 @@ func TestResolveAll_DepBridge_NoFalsePositivePathComponent(t *testing.T) {
 func TestResolveAll_DepBridge_RepoScoped(t *testing.T) {
 	g := graph_memory.New()
 	// File lives in repoB; dep node lives under repoA.
-	g.AddNode(&basetypes.Node{ID: "repoB/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repoB/x.go", Language: "go", RepoPrefix: "repoB"})
+	g.AddNode(&basetypes.Node{ID: "repoB/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repoB/x.go", Language: "go", RepoPrefix: "repoB", PkgName: "repoB"})
 	addDepNode(t, g, "repoA", "github.com/foo/bar")
 
 	e := &basetypes.Edge{From: "repoB/x.go", To: "UNRS::import::github.com/foo/bar", Kind: basetypes.EdgeImports, SourceFile: "repoB/x.go", Line: 3}
@@ -136,8 +137,8 @@ func TestResolveAll_DepBridge_RepoScoped(t *testing.T) {
 // repo must.
 func TestCrossRepoResolveAll_DepBridge(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repoA/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repoA/x.go", Language: "go", RepoPrefix: "repoA"})
-	g.AddNode(&basetypes.Node{ID: "repoB/y.go", Kind: basetypes.KindFile, Name: "y.go", FilePath: "repoB/y.go", Language: "go", RepoPrefix: "repoB"})
+	g.AddNode(&basetypes.Node{ID: "repoA/x.go", Kind: basetypes.KindFile, Name: "x.go", FilePath: "repoA/x.go", Language: "go", RepoPrefix: "repoA", PkgName: "repoA"})
+	g.AddNode(&basetypes.Node{ID: "repoB/y.go", Kind: basetypes.KindFile, Name: "y.go", FilePath: "repoB/y.go", Language: "go", RepoPrefix: "repoB", PkgName: "repoB"})
 	addDepNode(t, g, "repoA", "github.com/foo/bar")
 
 	bridged := &basetypes.Edge{From: "repoA/x.go", To: "UNRS::import::github.com/foo/bar/sub", Kind: basetypes.EdgeImports, SourceFile: "repoA/x.go", Line: 3}
@@ -149,6 +150,6 @@ func TestCrossRepoResolveAll_DepBridge(t *testing.T) {
 	stats := cr.ResolveAll()
 
 	require.NotNil(t, stats)
-	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "github.com/foo/bar", RepoPrefix: "github.com/foo/bar", Source: basetypes.SourceExt, IsResolved: true}.ToString(), bridged.To, "caller in dep's own repo bridges")
-	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "github.com/foo/bar/sub", RepoPrefix: "github.com/foo/bar/sub", Source: basetypes.SourceExt, IsResolved: true}.ToString(), stranded.To, "caller in foreign repo stays external")
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "github.com/foo/bar", PkgName: "github.com/foo/bar", Source: basetypes.SourceExt, IsResolved: true}.ToString(), bridged.To, "caller in dep's own repo bridges")
+	assert.Equal(t, basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "github.com/foo/bar/sub", PkgName: "github.com/foo/bar/sub", Source: basetypes.SourceExt, IsResolved: true}.ToString(), stranded.To, "caller in foreign repo stays external")
 }

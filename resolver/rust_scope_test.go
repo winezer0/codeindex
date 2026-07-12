@@ -213,8 +213,8 @@ fn run(helper: u32) {
 	}
 }
 
-// TestRustScope_AmbiguousStaysUnresolved: two types with the same name
-// each have the method — the call stays unresolved.
+// TestRustScope_AmbiguousResolvesToSameFile: two types with the same name
+// each have the method — the call resolves to the same-file type.
 func TestRustScope_AmbiguousStaysUnresolved(t *testing.T) {
 	fileA := `
 struct Widget {}
@@ -239,13 +239,26 @@ fn run() {
 	ResolveRustScopeCalls(g)
 
 	runID := findFunc(t, g, "b.rs", "run")
+	wantBuild := findMethod(t, g, "b.rs", "build", "Widget")
+	otherBuild := findMethod(t, g, "a.rs", "build", "Widget")
+
+	foundSame := false
+	for _, e := range g.GetOutEdges(runID) {
+		if e.Kind != basetypes.EdgeCalls || e.To != wantBuild {
+			continue
+		}
+		foundSame = true
+		break
+	}
+	require.True(t, foundSame,
+		"Widget::build() in b.rs must resolve to the same-file Widget, not stay unresolved")
 
 	for _, e := range g.GetOutEdges(runID) {
 		if e.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		require.True(t, repoutils.IsUnresolvedTarget(e.To),
-			"ambiguous Widget::build() (two same-name owners) must stay unresolved, got %s", e.To)
+		require.NotEqual(t, otherBuild, e.To,
+			"Widget::build() must not resolve to a.rs Widget")
 	}
 }
 

@@ -52,7 +52,7 @@ func (b *myBatisTestGraph) addJavaMethod(filePath, class, method, repo string) *
 	id := filePath + "::" + class + "." + method
 	n := &basetypes.Node{
 		ID: id, Kind: basetypes.KindMethod, Name: method,
-		FilePath: filePath, RepoPrefix: repo, Language: "java",
+		FilePath: filePath, RepoPrefix: repo, PkgName: repo, Language: "java",
 		Meta: map[string]any{basetypes.MetaReceiver: class},
 	}
 	b.g.AddNode(n)
