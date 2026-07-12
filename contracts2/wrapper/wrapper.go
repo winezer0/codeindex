@@ -1,0 +1,173 @@
+// Package wrapper 提供 HTTP 客户端 Wrapper 函数链展开功能。
+package wrapper
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// InlineWrappers 识别 HTTP 客户端 Wrapper 函数并展开为具体的消费者契约。
+// 算法（BFS 传播）：
+// 1. 种子：路径为 /{param} 的消费者契约是 Wrapper
+// 2. 对每个 Wrapper，遍历调用方，提取第一个参数
+//    - 字面量路径 → 生成新的消费者契约
+//    - 标识符匹配 → 调用方也是 Wrapper，加入队列
+// 3. 重复直到没有新 Wrapper（最多 8 轮）
+func InlineWrappers(contracts []contracts2.Contract, getInEdges func(string) []*basetypes.Edge, getNode func(string) *basetypes.Node, readSource func(*basetypes.Node) ([]byte, bool)) []contracts2.Contract {
+	if len(contracts) == 0 {
+		return nil
+	}
+
+	var wrappers []string
+	for _, c := range contracts {
+		if c.Type == contracts2.ContractHTTP && c.Role == contracts2.RoleConsumer && c.SymbolID != "" {
+			if path, ok := c.Meta["path"].(string); ok && isWrapperPath(path) {
+				wrappers = append(wrappers, c.SymbolID)
+			}
+		}
+	}
+
+	if len(wrappers) == 0 {
+		return nil
+	}
+
+	seen := make(map[string]bool)
+	for _, w := range wrappers {
+		seen[w] = true
+	}
+
+	var added []contracts2.Contract
+	maxPasses := 8
+
+	for pass := 0; pass < maxPasses && len(wrappers) > 0; pass++ {
+		var next []string
+		for _, wrapperID := range wrappers {
+			edges := getInEdges(wrapperID)
+			for _, edge := range edges {
+				if edge.Kind != basetypes.EdgeCalls {
+					continue
+				}
+				caller := getNode(edge.From)
+				if caller == nil {
+					continue
+				}
+				src, ok := readSource(caller)
+				if !ok {
+					continue
+				}
+				arg := extractFirstCallArg(src, edge.Line, wrapperID, caller.Language)
+				switch arg.kind {
+				case argLiteral:
+					method := arg.method
+					if method == "" {
+						method = "GET"
+					}
+					path := contracts2.NormalizeHTTPPath(arg.value)
+					contractID := contracts2.MakeContractID(contracts2.ContractHTTP, "CALL "+path, method, "", path)
+					added = append(added, contracts2.Contract{
+						ID:        contractID,
+						Type:      contracts2.ContractHTTP,
+						Role:      contracts2.RoleConsumer,
+						SymbolID:  caller.ID,
+						FilePath:  caller.FilePath,
+						Line:      edge.Line,
+						Meta:      map[string]any{"path": path, "framework": "inlined-wrapper", "wrapper": wrapperID},
+						Confidence: 0.8,
+					})
+				case argBareParam:
+					if !seen[caller.ID] {
+						seen[caller.ID] = true
+						next = append(next, caller.ID)
+					}
+				}
+			}
+		}
+		wrappers = next
+	}
+
+	return added
+}
+
+// argKind 表示调用参数类型。
+type argKind int
+
+const (
+	argNone argKind = iota
+	argLiteral
+	argBareParam
+)
+
+// callArg 表示调用参数。
+type callArg struct {
+	kind   argKind
+	method string
+	value  string
+}
+
+// isWrapperPath 判断路径是否为参数化 Wrapper 路径。
+func isWrapperPath(path string) bool {
+	if path == "" {
+		return false
+	}
+	return wrapperPathRE.MatchString(path)
+}
+
+var wrapperPathRE = regexp.MustCompile(`^/\{?[a-zA-Z][a-zA-Z0-9_]*\}?$`)
+
+// extractFirstCallArg 从源码提取第一个调用参数。
+func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) callArg {
+	lines := strings.Split(string(src), "\n")
+	if line < 1 || line > len(lines) {
+		return callArg{}
+	}
+
+	lineContent := lines[line-1]
+	re := regexp.MustCompile(regexp.QuoteMeta(wrapperName) + `\((.+?)\)`)
+	m := re.FindStringSubmatch(lineContent)
+	if len(m) < 2 {
+		return callArg{}
+	}
+
+	arg := strings.TrimSpace(m[1])
+
+	// 字面量路径
+	if strings.HasPrefix(arg, "'") || strings.HasPrefix(arg, `"`) || strings.HasPrefix(arg, "`") {
+		value := strings.Trim(arg, `'"` + "`")
+		if strings.HasPrefix(value, "/") {
+			return callArg{kind: argLiteral, value: value}
+		}
+	}
+
+	// 匹配 GET /path 格式
+	if idx := strings.Index(arg, "/"); idx >= 0 {
+		path := strings.TrimSpace(arg[idx:])
+		path = strings.Trim(path, `'"` + "`")
+		method := strings.ToUpper(strings.TrimSpace(arg[:idx]))
+		return callArg{kind: argLiteral, method: method, value: path}
+	}
+
+	// 标识符匹配（参数传递）
+	if isIdent(arg) {
+		return callArg{kind: argBareParam, value: arg}
+	}
+
+	return callArg{}
+}
+
+func isIdent(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		if i == 0 && !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || r == '_') {
+			return false
+		}
+		if i > 0 && !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_') {
+			return false
+		}
+	}
+	return true
+}

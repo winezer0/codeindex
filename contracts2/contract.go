@@ -1,0 +1,99 @@
+// Package contracts2 提供 API 契约提取与匹配功能。
+//
+// 采用模块化设计，每种协议类型有独立的子包：
+//   - http/   HTTP REST 接口契约
+//   - grpc/   gRPC RPC 服务契约
+//   - graphql/ GraphQL 查询接口契约
+//   - topics/  消息队列 Topic 契约
+//   - websocket/ WebSocket 长连接契约
+//   - thrift/  Apache Thrift 服务契约
+//   - envvar/  环境变量依赖契约
+//   - gomod/   第三方代码包依赖契约
+//
+// 所有契约 ID 统一使用 MakeContractID 编码格式。
+package contracts2
+
+import (
+	"github.com/winezer0/parser/basetypes"
+)
+
+// ContractType 标识契约对应的通信协议/交互类型。
+type ContractType string
+
+const (
+	ContractHTTP      ContractType = "http"
+	ContractGRPC      ContractType = "grpc"
+	ContractThrift    ContractType = "thrift"
+	ContractGraphQL   ContractType = "graphql"
+	ContractTopic     ContractType = "topic"
+	ContractWS        ContractType = "ws"
+	ContractEnv       ContractType = "env"
+	ContractOpenAPI   ContractType = "openapi"
+	ContractDependency ContractType = "dependency"
+	ContractDI        ContractType = "di"
+)
+
+// Role 标记代码符号是契约提供方还是消费调用方。
+type Role string
+
+const (
+	RoleProvider Role = "provider"
+	RoleConsumer Role = "consumer"
+)
+
+// Contract 是检测识别出的 API 契约。
+type Contract struct {
+	ID         string       `json:"id"`                    // 契约全局唯一标识（统一 ToNode 格式）
+	Type       ContractType `json:"type"`                  // 契约通信类型
+	Role       Role         `json:"role"`                  // 当前符号的角色：提供/消费
+	SymbolID   string       `json:"symbol_id"`             // 关联的代码符号唯一 ID
+	FilePath   string       `json:"file_path"`             // 契约定义所在文件路径
+	Line       int          `json:"line"`                  // 契约代码行号
+	RepoPrefix string       `json:"repo_prefix,omitempty"` // 仓库隔离前缀
+	WorkspaceID string      `json:"workspace_id,omitempty"` // 工作空间隔离标识
+	Meta        map[string]any `json:"meta,omitempty"`     // 契约扩展元数据
+	Confidence  float64     `json:"confidence"`            // 契约识别可信度分值
+}
+
+// EffectiveWorkspace 获取参与匹配边界校验的实际工作空间标识。
+func (c Contract) EffectiveWorkspace() string {
+	if c.WorkspaceID != "" {
+		return c.WorkspaceID
+	}
+	return c.RepoPrefix
+}
+
+// Extractor 定义契约提取器的统一接口。
+type Extractor interface {
+	// Extract 扫描单个文件的源码并返回发现的契约。
+	Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []Contract
+
+	// SupportedLanguages 返回此提取器支持的语言集合。
+	SupportedLanguages() []string
+}
+
+// TreeAwareExtractor 是可选能力接口，支持 tree-sitter AST 增强。
+type TreeAwareExtractor interface {
+	Extractor
+	ExtractWithTree(
+		filePath string,
+		src []byte,
+		nodes []*basetypes.Node,
+		edges []*basetypes.Edge,
+		tree basetypes.ParseTreeHandle,
+	) []Contract
+}
+
+// MakeContractID 生成统一格式的契约 ID。
+// 所有契约提取器统一调用此函数生成 ID。
+func MakeContractID(source ContractType, name, method, typeName, pkg string) string {
+	return basetypes.ToNode{
+		NodeKind:   basetypes.KindContract,
+		Name:       name,
+		Method:     method,
+		TypeName:   typeName,
+		PkgName:    pkg,
+		Source:     string(source),
+		IsResolved: true,
+	}.EncodeToNode()
+}
