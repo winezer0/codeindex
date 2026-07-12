@@ -1,7 +1,6 @@
 package goanalysis
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,6 +8,37 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// 外部符号 ID 生成器 — 统一使用 ToNode.EncodeToNode() 生成，避免硬编码格式字符串
+	var (
+		fmtPrintlnID = basetypes.ToNode{
+			NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
+			Language: "go", Source: basetypes.SourceExt, IsResolved: true,
+		}.EncodeToNode()
+
+		fmtStringerID = basetypes.ToNode{
+			NodeKind: basetypes.KindInterface, Name: "Stringer", PkgName: "fmt",
+			Language: "go", Source: basetypes.SourceExt, IsResolved: true,
+		}.EncodeToNode()
+
+		osFileWriteID = basetypes.ToNode{
+			NodeKind: basetypes.KindMethod, TypeName: "File", Method: "Write", PkgName: "os",
+			Language: "go", Source: basetypes.SourceExt, IsResolved: true,
+		}.EncodeToNode()
+	)
+
+// externalNodeIDByToNode 根据符号信息生成统一格式外部符号 ID
+func externalNodeIDByToNode(kind basetypes.NodeKind, name, pkg, typeName string) string {
+	return basetypes.ToNode{
+		NodeKind: kind, Name: name, PkgName: pkg, TypeName: typeName,
+		Language: "go", Source: basetypes.SourceExt, IsResolved: true,
+	}.EncodeToNode()
+}
+
+// hasExternalPrefix 判断节点 ID 是否为外部符号（统一格式兼容）
+func hasExternalPrefix(id string) bool {
+	return basetypes.IsExternalSource(id)
+}
 
 // stdlibCallerFixture 写入一个调用 fmt.Println（标准库顶层函数）并使用
 // fmt.Stringer（标准库接口）的单包模块。用于驱动 externals attribution 测试。
@@ -52,8 +82,8 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	_, err := p.Enrich(g, root)
 	require.NoError(t, err)
 
-	// fmt.Println 应落地为 ext::go:fmt::Println 节点。
-	println := g.GetNode("ext::go:fmt::Println")
+	// fmt.Println 应落地为统一格式外部函数节点
+	println := g.GetNode(fmtPrintlnID)
 	require.NotNil(t, println, "expected synthetic node for fmt.Println")
 	assert.Equal(t, basetypes.KindFunction, println.Kind)
 	assert.Equal(t, "Println", println.Name)
@@ -67,7 +97,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Contains(t, sig, "Println")
 
 	// 标准库模块节点仅物化一次。
-	stdlib := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]")
+	stdlib := g.GetNode(stdlibModuleID)
 	require.NotNil(t, stdlib, "expected synthetic stdlib module node")
 	assert.Equal(t, basetypes.KindModule, stdlib.Kind)
 	assert.Equal(t, "stdlib", stdlib.Meta["module_kind"])
@@ -75,19 +105,19 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	// Greet → fmt.Println 通过 EdgeCalls 以 lsp_resolved 连接。
 	var callEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Greet") {
-		if e.To == "ext::go:fmt::Println" && e.Kind == basetypes.EdgeCalls {
+		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			callEdge = e
 			break
 		}
 	}
-	require.NotNil(t, callEdge, "expected EdgeCalls Greet → ext::go:fmt::Println")
+	require.NotNil(t, callEdge, "expected EdgeCalls Greet → fmt.Println")
 	assert.Equal(t, basetypes.OriginLSPResolved, callEdge.Origin)
 	assert.Equal(t, "go-types", callEdge.Meta["semantic_source"])
 
 	// 外部符号 → 模块，通过 EdgeDependsOnModule 连接。
 	var modEdge *basetypes.Edge
-	for _, e := range g.GetOutEdges("ext::go:fmt::Println") {
-		if e.To == "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]" && e.Kind == basetypes.EdgeDependsOnModule {
+	for _, e := range g.GetOutEdges(fmtPrintlnID) {
+		if e.To == stdlibModuleID && e.Kind == basetypes.EdgeDependsOnModule {
 			modEdge = e
 			break
 		}
@@ -96,7 +126,7 @@ func TestExternals_AttributesStdlibCallToModuleNode(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, modEdge.Origin)
 
 	// fmt.Stringer 应落地为 KindInterface 类型的外部节点。
-	stringer := g.GetNode("ext::go:fmt::Stringer")
+	stringer := g.GetNode(fmtStringerID)
 	require.NotNil(t, stringer, "expected synthetic node for fmt.Stringer")
 	assert.Equal(t, basetypes.KindInterface, stringer.Kind)
 }
@@ -149,7 +179,8 @@ func Use() *packages.Config {
 
 	var edge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Use") {
-		if strings.HasPrefix(e.To, "ext::go:golang.org/x/tools/go/packages::") {
+		tn := basetypes.ParseUnifiedNodeID(e.To)
+		if tn.Source != "" && tn.Source != basetypes.SourceLocal && tn.PkgName == "golang.org/x/tools/go/packages" {
 			edge = e
 			break
 		}
@@ -199,7 +230,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 
 	var realEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Greet") {
-		if e.To == "ext::go:fmt::Println" && e.Kind == basetypes.EdgeCalls {
+		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			realEdge = e
 			break
 		}
@@ -217,7 +248,7 @@ func TestExternals_ClaimsResolverStubEdge(t *testing.T) {
 func TestExternals_ClaimsFuzzyStubByLineAndName(t *testing.T) {
 	// 解析器对无法分类的外部接收者方法调用（如 os.Stdout.Write）
 	// 会发出 UNRS::*.Method 格式的存根。模糊认领路径通过
-	// (行号, 尾部名称) 匹配，确保存根不会与真实 ext::go: 节点共存。
+	// (行号, 尾部名称) 匹配，确保存根不会与真实外部节点共存。
 	root := resolvedTempDir(t)
 	writeGoMod(t, root, "example.com/methodcall")
 	writeFile(t, root, "main.go", `package main
@@ -254,20 +285,20 @@ func Write() {
 	}
 	assert.False(t, stubInBucket, "fuzzy claim must drain the UNRS::*.Write bucket")
 
-	// 真实 ext::go:os::File.Write 节点应持有该调用。
-	realNode := g.GetNode("ext::go:os::File.Write")
-	require.NotNil(t, realNode, "expected ext::go:os::File.Write to be created")
+	// 真实外部方法节点应持有该调用。
+	realNode := g.GetNode(osFileWriteID)
+	require.NotNil(t, realNode, "expected os.File.Write external node to be created")
 	assert.Equal(t, basetypes.KindMethod, realNode.Kind)
 	assert.Equal(t, "File", realNode.Meta[basetypes.MetaReceiver])
 
 	var realEdge *basetypes.Edge
 	for _, e := range g.GetOutEdges("main.go::Write") {
-		if e.To == "ext::go:os::File.Write" && e.Kind == basetypes.EdgeCalls {
+		if e.To == osFileWriteID && e.Kind == basetypes.EdgeCalls {
 			realEdge = e
 			break
 		}
 	}
-	require.NotNil(t, realEdge, "expected EdgeCalls Write → ext::go:os::File.Write")
+	require.NotNil(t, realEdge, "expected EdgeCalls Write → os.File.Write")
 	assert.Equal(t, basetypes.OriginLSPResolved, realEdge.Origin)
 	assert.Same(t, stubEdge, realEdge, "fuzzy claim should mutate the existing edge struct")
 }
@@ -337,7 +368,7 @@ func Loop(xs []int) int {
 		if n.Kind == basetypes.KindModule {
 			continue
 		}
-		if !strings.HasPrefix(n.ID, "ext::") {
+		if !hasExternalPrefix(n.ID) {
 			continue
 		}
 		t.Fatalf("unexpected external node from universe-scope obj: %s", n.ID)
@@ -371,7 +402,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 	// 统计 Greet → fmt.Println 边。重复 Enrich 不得产生重复。
 	matchingEdges := 0
 	for _, e := range g.GetOutEdges("main.go::Greet") {
-		if e.To == "ext::go:fmt::Println" && e.Kind == basetypes.EdgeCalls {
+		if e.To == fmtPrintlnID && e.Kind == basetypes.EdgeCalls {
 			matchingEdges++
 		}
 	}
@@ -380,7 +411,7 @@ func TestExternals_IdempotentOnReEnrich(t *testing.T) {
 	// 标准库模块节点仅一个。
 	count := 0
 	for _, n := range g.AllNodes() {
-		if n.ID == "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]" {
+		if n.ID == stdlibModuleID {
 			count++
 		}
 	}

@@ -142,10 +142,15 @@ func TestEnsureExternalNode_GoStdlibRoutesToSharedModule(t *testing.T) {
 	// Go 标准库 fmt.Println
 	symbol := "scip-go gomod fmt v1.0.0 fmt.Println()."
 	nodeID := ensureExternalNode(g, symbol, "go", "scip-go")
-	assert.Equal(t, "ext::go:fmt::Println", nodeID)
+	expectedID := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt",
+		Language: "go", Source: basetypes.SourceExt, IsResolved: true,
+	}.EncodeToNode()
+	assert.Equal(t, expectedID, nodeID)
 
-	// 模块节点应是共享的 module::go:stdlib，而非独立的 module::go:fmt
-	moduleNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]")
+	// 模块节点应是共享的 stdlib 模块节点，而非独立的 module::go:fmt
+	stdlibModuleID := basetypes.MakeEcoModuleNodeID("go", "stdlib", "")
+	moduleNode := g.GetNode(stdlibModuleID)
 	require.NotNil(t, moduleNode, "stdlib module node must exist")
 	assert.Equal(t, basetypes.KindModule, moduleNode.Kind)
 	assert.Equal(t, "stdlib", moduleNode.Name)
@@ -154,12 +159,12 @@ func TestEnsureExternalNode_GoStdlibRoutesToSharedModule(t *testing.T) {
 	assert.Equal(t, "fmt", moduleNode.Meta["path"])
 
 	// 独立的 module::go:fmt 不应存在
-	assert.Nil(t, g.GetNode("NODE::[module]::[fmt]::[]::[0]::[0]::[PkgName:fmt]::[Language:go]::[Source:ext]"), "per-package module node must not exist for stdlib")
+	assert.Nil(t, g.GetNode(basetypes.MakeEcoModuleNodeID("go", "fmt", "")), "per-package module node must not exist for stdlib")
 
 	// EdgeDependsOnModule 应指向共享的 stdlib 模块节点
 	edges := g.GetOutEdges(nodeID)
 	require.Len(t, edges, 1)
-	assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]", edges[0].To)
+	assert.Equal(t, stdlibModuleID, edges[0].To)
 }
 
 func TestEnsureExternalNode_PythonStdlibRoutesToSharedModule(t *testing.T) {
@@ -168,21 +173,30 @@ func TestEnsureExternalNode_PythonStdlibRoutesToSharedModule(t *testing.T) {
 	// Python 标准库 os.getenv
 	symbol := "scip-python pypi os 1.0.0 os.getenv()."
 	nodeID := ensureExternalNode(g, symbol, "python", "scip-python")
-	assert.Equal(t, "ext::python:os::getenv", nodeID)
+	pyGetenvID := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "getenv", PkgName: "os",
+		Language: "python", Source: basetypes.SourceExt, IsResolved: true,
+	}.EncodeToNode()
+	assert.Equal(t, pyGetenvID, nodeID)
 
-	// 模块节点是共享的 module::python:stdlib
-	sharedNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:python]::[Source:ext]")
+	// 模块节点是共享的 stdlib 模块节点
+	stdlibModuleID := basetypes.MakeEcoModuleNodeID("python", "stdlib", "")
+	sharedNode := g.GetNode(stdlibModuleID)
 	require.NotNil(t, sharedNode, "shared stdlib module node must exist")
 	assert.Equal(t, "stdlib", sharedNode.Name)
 
 	// 独立模块节点不应存在
-	assert.Nil(t, g.GetNode("NODE::[module]::[os]::[]::[0]::[0]::[PkgName:os]::[Language:python]::[Source:ext]"))
+	assert.Nil(t, g.GetNode(basetypes.MakeEcoModuleNodeID("python", "os", "")))
 
 	// 非标准库仍使用独立模块节点
 	symbol2 := "scip-python pypi flask 2.3.0 flask.Flask."
 	nodeID2 := ensureExternalNode(g, symbol2, "python", "scip-python")
-	assert.Equal(t, "ext::python:flask::Flask", nodeID2)
-	assert.NotNil(t, g.GetNode("NODE::[module]::[flask]::[]::[0]::[0]::[PkgName:flask]::[Language:python]::[Source:ext]"), "non-stdlib must have per-package module node")
+	pyFlaskID := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "Flask", PkgName: "flask",
+		Language: "python", Source: basetypes.SourceExt, IsResolved: true,
+	}.EncodeToNode()
+	assert.Equal(t, pyFlaskID, nodeID2)
+	assert.NotNil(t, g.GetNode(basetypes.MakeEcoModuleNodeID("python", "flask", "")), "non-stdlib must have per package module node")
 	_ = nodeID2
 }
 
@@ -190,6 +204,10 @@ func TestEnsureExternalNode_MultipleGoStdlibsShareOneModuleNode(t *testing.T) {
 	g := graph_memory.New()
 
 	// 多个 Go 标准库符号
+	fmtPrintlnID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: "go", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	httpHandleFuncID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "HandleFunc", PkgName: "net/http", Language: "go", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	jsonMarshalID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Marshal", PkgName: "encoding/json", Language: "go", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+
 	_ = ensureExternalNode(g, "scip-go gomod fmt v1.0.0 fmt.Println().", "go", "scip-go")
 	_ = ensureExternalNode(g, "scip-go gomod net/http v1.0.0 http.HandleFunc().", "go", "scip-go")
 	_ = ensureExternalNode(g, "scip-go gomod encoding/json v1.0.0 json.Marshal().", "go", "scip-go")
@@ -197,28 +215,24 @@ func TestEnsureExternalNode_MultipleGoStdlibsShareOneModuleNode(t *testing.T) {
 	_ = ensureExternalNode(g, "scip-go gomod sync v1.0.0 sync.Mutex.Lock().", "go", "scip-go")
 
 	// 共享的 stdlib 模块节点只有一个
-	sharedNode := g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]")
+	stdlibModuleID := basetypes.MakeEcoModuleNodeID("go", "stdlib", "")
+	sharedNode := g.GetNode(stdlibModuleID)
 	require.NotNil(t, sharedNode)
 
 	// 不应有独立的 module::go:fmt、module::go:net/http 等
-	assert.Nil(t, g.GetNode("NODE::[module]::[fmt]::[]::[0]::[0]::[PkgName:fmt]::[Language:go]::[Source:ext]"))
-	assert.Nil(t, g.GetNode("NODE::[module]::[http]::[]::[0]::[0]::[PkgName:net/http]::[Language:go]::[Source:ext]"))
-	assert.Nil(t, g.GetNode("NODE::[module]::[json]::[]::[0]::[0]::[PkgName:encoding/json]::[Language:go]::[Source:ext]"))
+	assert.Nil(t, g.GetNode(basetypes.MakeEcoModuleNodeID("go", "fmt", "")))
+	assert.Nil(t, g.GetNode(basetypes.MakeEcoModuleNodeID("go", "net/http", "")))
+	assert.Nil(t, g.GetNode(basetypes.MakeEcoModuleNodeID("go", "encoding/json", "")))
 
-	// 外部符号节点本身应独立存在（ext:: 节点不受影响）
-	assert.NotNil(t, g.GetNode("ext::go:fmt::Println"))
-	assert.NotNil(t, g.GetNode("ext::go:net/http::HandleFunc"))
+	// 外部符号节点本身应独立存在
+	assert.NotNil(t, g.GetNode(fmtPrintlnID))
+	assert.NotNil(t, g.GetNode(httpHandleFuncID))
 
-	// 每个 stdlib 符号都有 EdgeDependsOnModule → module::go:stdlib
-	for _, extID := range []string{
-		"ext::go:fmt::Println",
-		"ext::go:net/http::HandleFunc",
-		"ext::go:encoding/json::Marshal",
-	} {
+	// 每个 stdlib 符号都有 EdgeDependsOnModule → stdlib 模块节点
+	for _, extID := range []string{fmtPrintlnID, httpHandleFuncID, jsonMarshalID} {
 		edges := g.GetOutEdges(extID)
 		require.Len(t, edges, 1, "symbol %s must have exactly one edge", extID)
-		assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]", edges[0].To,
-			"symbol %s must point to shared stdlib module", extID)
+		assert.Equal(t, stdlibModuleID, edges[0].To, "symbol %s must point to shared stdlib module", extID)
 	}
 }
 
@@ -245,16 +259,19 @@ func TestEnsureExternalNode_StdlibAndNonStdlibCoexist(t *testing.T) {
 	_ = ensureExternalNode(g, "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo().", "go", "scip-go")
 
 	// 共享 stdlib 节点
-	assert.NotNil(t, g.GetNode("NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]"))
+	stdlibModuleID := basetypes.MakeEcoModuleNodeID("go", "stdlib", "")
+	assert.NotNil(t, g.GetNode(stdlibModuleID))
 	// 非标准库独立模块节点
-	assert.NotNil(t, g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:ext]"))
+	assert.NotNil(t, g.GetNode(basetypes.MakeEcoModuleNodeID("go", "github.com/foo/bar", "")))
 
 	// 验证边指向正确
-	stdlibEdges := g.GetOutEdges("ext::go:fmt::Println")
+	fmtPrintlnID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: "go", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	stdlibEdges := g.GetOutEdges(fmtPrintlnID)
 	require.Len(t, stdlibEdges, 1)
-	assert.Equal(t, "NODE::[module]::[stdlib]::[]::[0]::[0]::[PkgName:stdlib]::[Language:go]::[Source:ext]", stdlibEdges[0].To)
+	assert.Equal(t, stdlibModuleID, stdlibEdges[0].To)
 
-	nonStdlibEdges := g.GetOutEdges("ext::go:github.com/foo/bar::Foo")
+	fooBarID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "github.com/foo/bar", Language: "go", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	nonStdlibEdges := g.GetOutEdges(fooBarID)
 	require.Len(t, nonStdlibEdges, 1)
-	assert.Equal(t, "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:ext]", nonStdlibEdges[0].To)
+	assert.Equal(t, basetypes.MakeEcoModuleNodeID("go", "github.com/foo/bar", ""), nonStdlibEdges[0].To)
 }

@@ -372,6 +372,7 @@ var promotedMetaColumns = []struct {
 	{basetypes.MetaVisibility, "visibility TEXT"},
 	{basetypes.MetaDoc, "doc TEXT"},
 	{basetypes.MetaIsExternal, "is_external INTEGER"},
+	{"pkg_name", "pkg_name TEXT NOT NULL DEFAULT ''"},
 }
 
 // ensureNodeColumns adds the promoted columns to a nodes table created

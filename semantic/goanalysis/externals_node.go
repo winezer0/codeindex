@@ -1,27 +1,34 @@
 package goanalysis
 
 import (
-	"fmt"
 	"go/types"
 
 	"github.com/winezer0/parser/basetypes"
 	"golang.org/x/tools/go/packages"
 )
 
-// externalNodeID 构造外部符号的标准图节点ID。
-// 格式：ext::go:importPath::Name[.methodName]
+// externalNodeID 构造外部符号的标准图节点ID，使用 ToNode 统一编码格式。
 func externalNodeID(importPath string, obj types.Object) string {
 	if obj == nil || importPath == "" {
 		return ""
 	}
-	sig, isFunc := obj.Type().(*types.Signature)
-	if isFunc && sig.Recv() != nil {
-		recvName := receiverTypeName(sig.Recv().Type())
-		if recvName != "" {
-			return fmt.Sprintf("ext::go:%s::%s.%s", importPath, recvName, obj.Name())
+	kind := externalNodeKind(obj)
+	tn := basetypes.ToNode{
+		NodeKind:   kind,
+		Name:       obj.Name(),
+		PkgName:    importPath,
+		Language:   "go",
+		Source:     basetypes.SourceExt,
+		IsResolved: true,
+	}
+	if kind == basetypes.KindMethod {
+		if sig, ok := obj.Type().(*types.Signature); ok && sig.Recv() != nil {
+			tn.TypeName = receiverTypeName(sig.Recv().Type())
+			tn.Method = obj.Name()
+			tn.Name = ""
 		}
 	}
-	return fmt.Sprintf("ext::go:%s::%s", importPath, obj.Name())
+	return tn.EncodeToNode()
 }
 
 // externalNodeKind 将 types.Object 映射到 basetypes.NodeKind。

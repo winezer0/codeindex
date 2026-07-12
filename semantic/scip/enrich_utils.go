@@ -300,29 +300,12 @@ func isCallableKind(kind basetypes.NodeKind) bool {
 	return kind == basetypes.KindFunction || kind == basetypes.KindMethod
 }
 
-// 统一格式兼容提取：
-//   - NODE::[kind]::[name]::... → name
-//   - UNRS::[kind]::[name]::... → name
-//   - 旧格式如 main.go::Greeter → Greeter
+// extractNodeIDSymbol 从节点 ID 中提取符号名称。
+// 统一格式通过 ParseUnifiedNodeID 解析；非统一格式（如 main.go::Foo）通过 :: 分隔提取末段。
 func extractNodeIDSymbol(nodeID string) string {
-	// 统一格式优先
-	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	if tn.Name != "" {
+	if tn := basetypes.ParseUnifiedNodeID(nodeID); tn.Name != "" {
 		return tn.Name
 	}
-
-	// 旧格式回退：移除常见前缀
-	nodeID = strings.TrimPrefix(nodeID, "UNRS::")
-	nodeID = strings.TrimPrefix(nodeID, "ext::")
-	nodeID = strings.TrimPrefix(nodeID, "main.go::")
-	nodeID = strings.TrimPrefix(nodeID, "module::")
-
-	// 处理带后缀的局部变量，如 main.go::main#local:h@+2
-	if idx := strings.Index(nodeID, "#"); idx >= 0 {
-		nodeID = nodeID[:idx]
-	}
-
-	// 如果还包含 ::，取最后一部分（符号名）
 	if idx := strings.LastIndex(nodeID, "::"); idx >= 0 {
 		return nodeID[idx+2:]
 	}
@@ -334,73 +317,34 @@ func isUnresolvedNodeID(nodeID string) bool {
 	return basetypes.IsUnresolvedTarget(nodeID)
 }
 
-// classifyNodeID 基于节点 ID 粗略分类节点类别，用于二次过滤。
+// classifyNodeID 基于统一格式节点 ID 粗略分类节点类别，用于二次过滤。
 func classifyNodeID(nodeID string) string {
-	// 统一格式：从 NodeKind 字段直接分类
-	if tn := basetypes.ParseUnifiedNodeID(nodeID); tn.NodeKind != "" {
-		switch tn.NodeKind {
-		case basetypes.KindParam, basetypes.KindLocal:
-			return "param"
-		case basetypes.KindModule:
-			return "module"
-		case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindType,
-			basetypes.KindInterface, basetypes.KindField, basetypes.KindVariable,
-			basetypes.KindConstant, basetypes.KindFile:
-			return "symbol"
-		}
-		if tn.Source != "" && tn.Source != basetypes.SourceLocal {
-			return "external"
-		}
-		return "unknown"
-	}
-
-	// 旧格式回退
-	switch {
-	case strings.Contains(nodeID, "#param:"):
-		return "param"
-	case strings.Contains(nodeID, "#local:"):
-		return "local"
-	case strings.HasPrefix(nodeID, "module::"):
-		return "module"
-	case strings.HasPrefix(nodeID, "ext::"):
-		return "external"
-	case strings.Contains(nodeID, "::"):
-		return "symbol"
-	default:
-		return "unknown"
-	}
-}
-
-// extractOwnerHint 提取节点所属主体名称，用于方法/成员类场景的二次过滤。
-// 统一格式优先取 TypeName 字段；旧格式通过 :: 分隔取倒数第二段。
-func extractOwnerHint(nodeID string) string {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
-	if tn.TypeName != "" {
-		return tn.TypeName
+	switch tn.NodeKind {
+	case basetypes.KindParam, basetypes.KindLocal:
+		return "param"
+	case basetypes.KindModule:
+		return "module"
+	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindType,
+		basetypes.KindInterface, basetypes.KindField, basetypes.KindVariable,
+		basetypes.KindConstant, basetypes.KindFile:
+		return "symbol"
 	}
-
-	if idx := strings.Index(nodeID, "#"); idx >= 0 {
-		nodeID = nodeID[:idx]
+	if tn.Source != "" && tn.Source != basetypes.SourceLocal {
+		return "external"
 	}
-	if idx := strings.LastIndex(nodeID, "::"); idx >= 0 {
-		prefix := nodeID[:idx]
-		if ownerIdx := strings.LastIndex(prefix, "::"); ownerIdx >= 0 {
-			return prefix[ownerIdx+2:]
-		}
-		if fileIdx := strings.LastIndex(prefix, "/"); fileIdx >= 0 {
-			return prefix[fileIdx+1:]
-		}
-		return prefix
-	}
-	return ""
+	return "unknown"
 }
 
-// extractModuleHint 提取外部符号或模块节点中的模块提示信息。
-// 统一格式优先取 PkgName 字段；旧格式通过前缀剥离提取。
+// extractOwnerHint 从统一格式节点 ID 中提取所属主体名称，用于方法/成员类场景的二次过滤。
+func extractOwnerHint(nodeID string) string {
+	return basetypes.ParseUnifiedNodeID(nodeID).TypeName
+}
+
+// extractModuleHint 从统一格式节点 ID 中提取外部符号或模块节点中的模块提示信息。
 func extractModuleHint(nodeID string) string {
 	tn := basetypes.ParseUnifiedNodeID(nodeID)
 	if tn.PkgName != "" && tn.Source != "" && tn.Source != basetypes.SourceLocal {
-		// 有 PkgName 的外部符号
 		if tn.Name != "" {
 			return tn.PkgName + "::" + tn.Name
 		}
@@ -408,21 +352,6 @@ func extractModuleHint(nodeID string) string {
 	}
 	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
 		return tn.PkgName
-	}
-
-	// 旧格式回退
-	if strings.HasPrefix(nodeID, "module::") {
-		return strings.TrimPrefix(nodeID, "module::")
-	}
-	if strings.HasPrefix(nodeID, "ext::") {
-		trimmed := strings.TrimPrefix(nodeID, "ext::")
-		if idx := strings.LastIndex(trimmed, "::"); idx >= 0 {
-			return trimmed[:idx]
-		}
-		return trimmed
-	}
-	if strings.HasPrefix(nodeID, "UNRS::extern::") {
-		return strings.TrimPrefix(nodeID, "UNRS::extern::")
 	}
 	return ""
 }

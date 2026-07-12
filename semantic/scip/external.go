@@ -64,14 +64,19 @@ func extractModuleFromSCIPSymbol(symbol string) string {
 	return parts[2]
 }
 
-// externalNodeID 构造外部符号的标准化图节点 ID。
-// 格式：ext::<lang>:<pkgPath>::<symName>
-// 与 goanalysis 的 externalNodeID 格式对齐。
-func externalNodeID(lang, pkgPath, symName string) string {
+// externalNodeID 构造外部符号的标准化图节点 ID，使用 ToNode 统一编码格式。
+func externalNodeID(lang, pkgPath, symName string, kind basetypes.NodeKind) string {
 	if pkgPath == "" || symName == "" {
 		return ""
 	}
-	return fmt.Sprintf("ext::%s:%s::%s", lang, pkgPath, symName)
+	return basetypes.ToNode{
+		NodeKind:   kind,
+		Name:       symName,
+		PkgName:    pkgPath,
+		Language:   lang,
+		Source:     basetypes.SourceExt,
+		IsResolved: true,
+	}.EncodeToNode()
 }
 
 // moduleNodeID 构造模块节点的标准化图节点 ID。
@@ -121,7 +126,9 @@ func ensureExternalNode(g semtypes.Store, symbol, lang, provider string) string 
 		return ""
 	}
 
-	nodeID := externalNodeID(lang, pkgPath, symName)
+	// 创建外部符号节点
+	kind := kindForExternalSymbol(symName, symbol)
+	nodeID := externalNodeID(lang, pkgPath, symName, kind)
 	if nodeID == "" {
 		return ""
 	}
@@ -130,9 +137,6 @@ func ensureExternalNode(g semtypes.Store, symbol, lang, provider string) string 
 	if existing := g.GetNode(nodeID); existing != nil {
 		return nodeID
 	}
-
-	// 创建外部符号节点
-	kind := kindForExternalSymbol(symName, symbol)
 	g.AddNode(&basetypes.Node{
 		ID:       nodeID,
 		Kind:     kind,

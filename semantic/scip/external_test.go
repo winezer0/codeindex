@@ -93,18 +93,24 @@ func TestExternalNodeID(t *testing.T) {
 		lang    string
 		pkgPath string
 		symName string
+		kind    basetypes.NodeKind
 		want    string
 	}{
-		{name: "Go function", lang: "go", pkgPath: "github.com/foo/bar", symName: "Foo", want: "ext::go:github.com/foo/bar::Foo"},
-		{name: "Python function", lang: "python", pkgPath: "requests", symName: "get", want: "ext::python:requests::get"},
-		{name: "TS function", lang: "typescript", pkgPath: "lodash", symName: "debounce", want: "ext::typescript:lodash::debounce"},
-		{name: "Java class", lang: "java", pkgPath: "com.google.guava/guava", symName: "ImmutableList", want: "ext::java:com.google.guava/guava::ImmutableList"},
-		{name: "C# method", lang: "csharp", pkgPath: "Newtonsoft.Json", symName: "SerializeObject", want: "ext::csharp:Newtonsoft.Json::SerializeObject"},
+		{name: "Go function", lang: "go", pkgPath: "github.com/foo/bar", symName: "Foo", kind: basetypes.KindFunction,
+			want: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "github.com/foo/bar", Language: "go", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()},
+		{name: "Python function", lang: "python", pkgPath: "requests", symName: "get", kind: basetypes.KindFunction,
+			want: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "get", PkgName: "requests", Language: "python", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()},
+		{name: "TS function", lang: "typescript", pkgPath: "lodash", symName: "debounce", kind: basetypes.KindFunction,
+			want: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "debounce", PkgName: "lodash", Language: "typescript", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()},
+		{name: "Java class", lang: "java", pkgPath: "com.google.guava/guava", symName: "ImmutableList", kind: basetypes.KindFunction,
+			want: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "ImmutableList", PkgName: "com.google.guava/guava", Language: "java", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()},
+		{name: "C# method", lang: "csharp", pkgPath: "Newtonsoft.Json", symName: "SerializeObject", kind: basetypes.KindFunction,
+			want: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "SerializeObject", PkgName: "Newtonsoft.Json", Language: "csharp", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()},
 		{name: "empty pkgPath", lang: "go", pkgPath: "", symName: "Foo", want: ""},
 		{name: "empty symName", lang: "go", pkgPath: "fmt", symName: "", want: ""},
 	}
 	for _, tt := range tests {
-		got := externalNodeID(tt.lang, tt.pkgPath, tt.symName)
+		got := externalNodeID(tt.lang, tt.pkgPath, tt.symName, tt.kind)
 		assert.Equal(t, tt.want, got, "TestExternalNodeID[%s]", tt.name)
 	}
 }
@@ -178,9 +184,13 @@ func TestEnsureExternalNode_CreatesNodeWithModuleAndEdge(t *testing.T) {
 	symbol := "scip-go gomod github.com/foo/bar v1.0.0 pkg.Foo()."
 	nodeID := ensureExternalNode(g, symbol, "go", "scip-go")
 
-	// 应返回非空节点 ID
+	// 应返回非空节点 ID（统一 ToNode 格式）
 	require.NotEmpty(t, nodeID, "external node ID must not be empty")
-	assert.Equal(t, "ext::go:github.com/foo/bar::Foo", nodeID)
+	expectedID := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "github.com/foo/bar",
+		Language: "go", Source: basetypes.SourceExt, IsResolved: true,
+	}.EncodeToNode()
+	assert.Equal(t, expectedID, nodeID)
 
 	// 验证外部符号节点
 	node := g.GetNode(nodeID)
@@ -243,10 +253,13 @@ func TestEnsureExternalNode_MultipleLanguages(t *testing.T) {
 	// TypeScript 外部符号
 	tsID := ensureExternalNode(g, "scip-typescript npm lodash 4.17.0 _.debounce().", "typescript", "scip-typescript")
 
-	// 各自的节点 ID 互不冲突
-	assert.Equal(t, "ext::go:github.com/foo/bar::Foo", goID)
-	assert.Equal(t, "ext::python:requests::get", pyID)
-	assert.Equal(t, "ext::typescript:lodash::debounce", tsID)
+	// 各自的节点 ID 互不冲突（使用 ToNode 统一格式）
+	goExpected := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", PkgName: "github.com/foo/bar", Language: "go", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	pyExpected := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "get", PkgName: "requests", Language: "python", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	tsExpected := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "debounce", PkgName: "lodash", Language: "typescript", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	assert.Equal(t, goExpected, goID)
+	assert.Equal(t, pyExpected, pyID)
+	assert.Equal(t, tsExpected, tsID)
 
 	// 各自模块节点也互不冲突
 	assert.NotNil(t, g.GetNode("NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:ext]"))
@@ -309,7 +322,8 @@ func TestEnsureExternalNode_WithScalaKotlin(t *testing.T) {
 
 	// Java (Maven)
 	javaID := ensureExternalNode(g, "scip-java maven com.google.guava/guava 31.0.0 com.google.common.collect.ImmutableList.of().", "java", "scip-java")
-	assert.Equal(t, "ext::java:com.google.guava/guava::of", javaID)
+	javaExpected := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "of", PkgName: "com.google.guava/guava", Language: "java", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	assert.Equal(t, javaExpected, javaID)
 
 	// 验证模块节点
 	mod := g.GetNode("NODE::[module]::[guava]::[]::[0]::[0]::[PkgName:com.google.guava/guava]::[Language:java]::[Source:ext]")
@@ -329,7 +343,8 @@ func TestEnsureExternalNode_PythonClassNameHasFunctionKind(t *testing.T) {
 	g := graph_memory.New()
 
 	nodeID := ensureExternalNode(g, "scip-python pypi flask 2.3.0 flask.Flask.", "python", "scip-python")
-	assert.Equal(t, "ext::python:flask::Flask", nodeID)
+	pyFlaskExpected := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Flask", PkgName: "flask", Language: "python", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	assert.Equal(t, pyFlaskExpected, nodeID)
 
 	node := g.GetNode(nodeID)
 	require.NotNil(t, node)
@@ -342,7 +357,8 @@ func TestEnsureExternalNode_CSharpFieldHasTypeKind(t *testing.T) {
 	g := graph_memory.New()
 
 	nodeID := ensureExternalNode(g, "scip-dotnet nuget Newtonsoft.Json 13.0.0 Newtonsoft.Json.JsonSerializer#Settings.", "csharp", "scip-dotnet")
-	assert.Equal(t, "ext::csharp:Newtonsoft.Json::Settings", nodeID)
+	csharpExpected := basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Settings", PkgName: "Newtonsoft.Json", Language: "csharp", Source: basetypes.SourceExt, IsResolved: true}.EncodeToNode()
+	assert.Equal(t, csharpExpected, nodeID)
 
 	node := g.GetNode(nodeID)
 	require.NotNil(t, node)

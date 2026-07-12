@@ -104,7 +104,7 @@ func stubTargetTrailingNameMatches(to, name string) bool {
 	if tn.Name != "" {
 		return strings.TrimPrefix(tn.Name, "*.") == name
 	}
-	// 旧版裸格式回退：取最后一段 :: 之后的内容
+	// TODO: 优化移除 — 旧版裸格式回退，待全部迁移为统一 ToNode 格式后删除
 	if idx := strings.LastIndex(to, "::"); idx >= 0 {
 		trailing := to[idx+2:]
 		return strings.TrimPrefix(trailing, "*.") == name
