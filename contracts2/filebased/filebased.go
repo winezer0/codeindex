@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/contracts2"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // FileBasedExtractor 检测文件系统路由定义。
@@ -22,7 +23,7 @@ func (e *FileBasedExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描文件路径中的文件系统路由模式并返回契约。
-func (e *FileBasedExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := detectLang(filePath)
 	if lang != "typescript" && lang != "javascript" {
 		return nil
@@ -281,3 +282,8 @@ func isJSExt(name string) bool {
 
 // Ensure basetypes is used.
 var _ = basetypes.KindContract
+
+
+func init() {
+	contracts2.RegisterExtractor(&FileBasedExtractor{})
+}

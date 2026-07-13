@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // TopicExtractor 检测发布/订阅模式。
@@ -21,7 +21,7 @@ func (e *TopicExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的发布/订阅模式并返回契约。
-func (e *TopicExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *TopicExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := contracts2.DetectLanguage(filePath)
 	if !srcHasAnyMarker(src, markersByLang[lang]) {
 		return nil
@@ -30,7 +30,7 @@ func (e *TopicExtractor) Extract(filePath string, src []byte, nodes []*basetypes
 	var out []contracts2.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+	fileNodes := store.GetFileNodes(filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 	// 发布方模式
@@ -117,3 +117,8 @@ var markersByLang = map[string][][]byte{
 }
 
 
+
+
+func init() {
+	contracts2.RegisterExtractor(&TopicExtractor{})
+}

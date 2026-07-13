@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // GoModExtractor 检测 go.mod 中的 require 指令。
@@ -18,7 +18,7 @@ var _ contracts2.Extractor = (*GoModExtractor)(nil)
 
 func (e *GoModExtractor) SupportedLanguages() []string { return []string{"go"} }
 
-func (e *GoModExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	if !strings.HasSuffix(filePath, "go.mod") {
 		return nil
 	}
@@ -73,4 +73,9 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, nodes []*basetypes
 	}
 
 	return out
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&GoModExtractor{})
 }

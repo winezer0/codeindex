@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/di"
 )
 
@@ -21,7 +22,7 @@ export class UserController {
 }
 `)
 	ext := &di.DIExtractor{}
-	contracts := ext.Extract("app.module.ts", src, nil, nil)
+	contracts := ext.Extract("app.module.ts", src, store)
 
 	if len(contracts) < 3 {
 		t.Fatalf("expected at least 3 contracts, got %d; details: %+v", len(contracts), contracts)
@@ -51,7 +52,7 @@ async createUser(data: any) { }
 async onOrderCreated(data: any) { }
 `)
 	ext := &di.DIExtractor{}
-	contracts := ext.Extract("events.controller.ts", src, nil, nil)
+	contracts := ext.Extract("events.controller.ts", src, store)
 
 	if len(contracts) != 3 {
 		t.Fatalf("expected 3 contracts, got %d; details: %+v", len(contracts), contracts)
@@ -82,3 +83,5 @@ async onOrderCreated(data: any) { }
 		t.Error("no event pattern contracts found")
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

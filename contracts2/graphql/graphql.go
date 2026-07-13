@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // GraphQLExtractor 检测 GraphQL schema 定义和查询操作。
@@ -21,7 +21,7 @@ func (e *GraphQLExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的 GraphQL 模式并返回契约。
-func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := contracts2.DetectLanguage(filePath)
 	if lang == "" {
 		return nil
@@ -30,7 +30,7 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetyp
 	var out []contracts2.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+	fileNodes := store.GetFileNodes(filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 	// GraphQL schema definition
@@ -82,3 +82,8 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetyp
 }
 
 
+
+
+func init() {
+	contracts2.RegisterExtractor(&GraphQLExtractor{})
+}

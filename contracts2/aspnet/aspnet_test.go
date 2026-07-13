@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/aspnet"
 )
 
@@ -35,7 +36,7 @@ public class UsersController : ControllerBase
 }
 `)
 	ext := &aspnet.AspNetExtractor{}
-	got := ext.Extract("UsersController.cs", src, nil, nil)
+	got := ext.Extract("UsersController.cs", src, store)
 
 	// [HttpPost] has no route template in parens, so it does not match the regex.
 	// Expected: HttpGet("{id}"), HttpPut("{id}"), HttpDelete("{id}") → 3 contracts.
@@ -94,7 +95,7 @@ app.MapPost("/users", (User user) => Results.Ok());
 app.MapDelete("/users/{id}", (int id) => Results.Ok());
 `)
 	ext := &aspnet.AspNetExtractor{}
-	got := ext.Extract("Program.cs", src, nil, nil)
+	got := ext.Extract("Program.cs", src, store)
 
 	if len(got) != 3 {
 		t.Fatalf("expected 3 contracts, got %d; details: %+v", len(got), got)
@@ -137,7 +138,7 @@ public class OrdersController : ControllerBase
 }
 `)
 	ext := &aspnet.AspNetExtractor{}
-	got := ext.Extract("OrdersController.cs", src, nil, nil)
+	got := ext.Extract("OrdersController.cs", src, store)
 
 	if len(got) != 1 {
 		t.Fatalf("expected 1 contract, got %d; details: %+v", len(got), got)
@@ -151,3 +152,5 @@ public class OrdersController : ControllerBase
 		t.Errorf("method = %q, want GET", c.Meta["method"])
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

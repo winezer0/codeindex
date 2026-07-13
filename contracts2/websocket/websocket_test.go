@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/websocket"
 )
 
@@ -17,7 +18,7 @@ func handle(conn *websocket.Conn) {
 }
 `)
 	ext := &websocket.WebSocketExtractor{}
-	got := ext.Extract("handler.go", src, nil, nil)
+	got := ext.Extract("handler.go", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -48,7 +49,7 @@ func handle() {
 }
 `)
 	ext := &websocket.WebSocketExtractor{}
-	got := ext.Extract("handler.js", src, nil, nil)
+	got := ext.Extract("handler.js", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -75,3 +76,5 @@ func TestWebSocketExtractor_SupportedLanguages(t *testing.T) {
 		t.Fatalf("expected at least 2 languages, got %d", len(langs))
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

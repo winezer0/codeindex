@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/play"
 )
 
@@ -23,7 +24,7 @@ PUT     /users/:id                   controllers.UserController.update
 DELETE  /users/:id                   controllers.UserController.delete
 `)
 	ext := &play.PlayExtractor{}
-	got := ext.Extract("conf/routes", src, nil, nil)
+	got := ext.Extract("conf/routes", src, store)
 
 	if len(got) != 5 {
 		t.Fatalf("expected 5 contracts, got %d; details: %+v", len(got), got)
@@ -83,8 +84,10 @@ class HomeController extends Controller {
 }
 `)
 	ext := &play.PlayExtractor{}
-	got := ext.Extract("HomeController.scala", src, nil, nil)
+	got := ext.Extract("HomeController.scala", src, store)
 	if len(got) != 0 {
 		t.Fatalf("expected 0 contracts for non-routes file, got %d", len(got))
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

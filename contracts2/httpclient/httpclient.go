@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // ClientExtractor 检测各语言标准库和主流 HTTP 客户端库的消费端调用。
@@ -20,7 +20,7 @@ func (e *ClientExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的 HTTP 客户端调用并返回消费端契约。
-func (e *ClientExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *ClientExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := contracts2.DetectLanguage(filePath)
 	if lang == "" {
 		return nil
@@ -47,7 +47,7 @@ func (e *ClientExtractor) Extract(filePath string, src []byte, nodes []*basetype
 			}
 			normPath := contracts2.NormalizeHTTPPath(path)
 			lineNum := contracts2.LineAtOffset(lines, m[0])
-			symbolID := contracts2.FindEnclosingSymbol(contracts2.FilterNodesByFile(filePath, nodes), lineNum)
+			symbolID := contracts2.FindEnclosingSymbol(store.GetFileNodes(filePath), lineNum)
 
 			contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+normPath, method, "", normPath)
 			out = append(out, contracts2.Contract{
@@ -204,3 +204,8 @@ func hasAny(src []byte, markers [][]byte) bool {
 }
 
 
+
+
+func init() {
+	contracts2.RegisterExtractor(&ClientExtractor{})
+}

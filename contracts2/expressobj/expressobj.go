@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // ExpressObjExtractor 检测 Express 链式路由与 Fastify/Hapi 对象路由模式。
@@ -34,7 +34,7 @@ var (
 )
 
 // Extract 扫描源码中路由定义并返回 HTTP 契约列表。
-func (e *ExpressObjExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *ExpressObjExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := contracts2.DetectLanguage(filePath)
 	if lang == "" {
 		return nil
@@ -101,4 +101,9 @@ func detectFramework(line string) string {
 		return "fastify"
 	}
 	return "express"
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&ExpressObjExtractor{})
 }

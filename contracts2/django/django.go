@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // DjangoExtractor 检测 Django URL patterns 路由定义。
@@ -41,7 +41,7 @@ func (e *DjangoExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描 Django URL patterns 并返回契约。
-func (e *DjangoExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *DjangoExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	if !urlpatternsRe.Match(src) {
 		return nil
 	}
@@ -245,4 +245,9 @@ func normalizeRegexPath(raw string) string {
 		return "/"
 	}
 	return "/" + result
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&DjangoExtractor{})
 }

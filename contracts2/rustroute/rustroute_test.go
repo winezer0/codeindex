@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/rustroute"
-	"github.com/winezer0/parser/basetypes"
 )
 
 func TestRustExtractor_AxumSimple(t *testing.T) {
@@ -18,7 +18,7 @@ fn app() -> Router {
 }
 `)
 	ext := &rustroute.RustExtractor{}
-	got := ext.Extract("routes.rs", src, nil, nil)
+	got := ext.Extract("routes.rs", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -75,7 +75,7 @@ fn app() -> Router {
 }
 `)
 	ext := &rustroute.RustExtractor{}
-	got := ext.Extract("routes.rs", src, nil, nil)
+	got := ext.Extract("routes.rs", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -113,7 +113,7 @@ fn config(cfg: &mut web::ServiceConfig) {
 }
 `)
 	ext := &rustroute.RustExtractor{}
-	got := ext.Extract("routes.rs", src, nil, nil)
+	got := ext.Extract("routes.rs", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -160,7 +160,7 @@ fn config(cfg: &mut web::ServiceConfig) {
 }
 `)
 	ext := &rustroute.RustExtractor{}
-	got := ext.Extract("routes.rs", src, nil, nil)
+	got := ext.Extract("routes.rs", src, store)
 
 	// Should have: 1 scope + 2 resources
 	if len(got) != 3 {
@@ -204,7 +204,7 @@ func TestRustExtractor_NoMatch(t *testing.T) {
 }
 `)
 	ext := &rustroute.RustExtractor{}
-	got := ext.Extract("main.rs", src, nil, nil)
+	got := ext.Extract("main.rs", src, store)
 
 	if len(got) != 0 {
 		t.Fatalf("expected 0 contracts for non-route file, got %d", len(got))
@@ -228,16 +228,7 @@ fn app() -> Router {
 }
 `)
 	ext := &rustroute.RustExtractor{}
-	nodes := []*basetypes.Node{
-		{
-			ID:        "func_list_users",
-			Name:      "list_users",
-			FilePath:  "routes.rs",
-			StartLine: 1,
-			EndLine:   5,
-		},
-	}
-	got := ext.Extract("routes.rs", src, nodes, nil)
+	got := ext.Extract("routes.rs", src, store)
 
 	if len(got) != 1 {
 		t.Fatalf("expected 1 contract, got %d", len(got))
@@ -251,3 +242,5 @@ fn app() -> Router {
 		t.Error("contract ID should not be empty")
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

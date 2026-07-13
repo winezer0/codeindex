@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/contracts2"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // HTTPExtractor 检测跨语言的 HTTP 路由提供方和消费方模式。
@@ -18,7 +19,6 @@ type HTTPExtractor struct {
 }
 
 var _ contracts2.Extractor = (*HTTPExtractor)(nil)
-var _ contracts2.TreeAwareExtractor = (*HTTPExtractor)(nil)
 
 // SupportedLanguages 返回支持的语言列表。
 func (h *HTTPExtractor) SupportedLanguages() []string {
@@ -30,7 +30,7 @@ func (h *HTTPExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的 HTTP 路由模式并返回契约。
-func (h *HTTPExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := detectLanguage(filePath)
 	if markers, ok := prefilterMarkers[lang]; ok && !hasAny(src, markers) {
 		if !mentionsAnyAlias(src, h.ClientAliases) {
@@ -41,7 +41,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
-	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+	fileNodes := store.GetFileNodes(filePath)
 	sort.Slice(fileNodes, func(i, j int) bool {
 		return fileNodes[i].StartLine < fileNodes[j].StartLine
 	})
@@ -92,17 +92,6 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 	}
 
 	return out
-}
-
-// ExtractWithTree 是树感知变体。
-func (h *HTTPExtractor) ExtractWithTree(
-	filePath string,
-	src []byte,
-	nodes []*basetypes.Node,
-	edges []*basetypes.Edge,
-	tree basetypes.ParseTreeHandle,
-) []contracts2.Contract {
-	return h.Extract(filePath, src, nodes, edges)
 }
 
 // --- 内部类型 ---
@@ -377,3 +366,7 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 
 // Ensure sort is used
 var _ = sort.Slice
+
+func init() {
+	contracts2.RegisterExtractor(&HTTPExtractor{})
+}

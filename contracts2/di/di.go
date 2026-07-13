@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // DIExtractor 检测 NestJS 风格的依赖注入绑定模式。
@@ -20,7 +20,7 @@ func (e *DIExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的 DI 模式并返回契约。
-func (e *DIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *DIExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := contracts2.DetectLanguage(filePath)
 	if lang != "typescript" && lang != "javascript" {
 		return nil
@@ -106,3 +106,8 @@ func (e *DIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.No
 }
 
 
+
+
+func init() {
+	contracts2.RegisterExtractor(&DIExtractor{})
+}

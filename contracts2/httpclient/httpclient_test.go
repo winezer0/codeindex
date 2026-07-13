@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/httpclient"
 )
 
@@ -32,7 +33,7 @@ def fetch_users():
     resp4 = urllib.request.urlopen("http://api.example.com/health")
 `)
 	ext := &httpclient.ClientExtractor{}
-	got := ext.Extract("client.py", src, nil, nil)
+	got := ext.Extract("client.py", src, store)
 
 	if len(got) < 4 {
 		t.Fatalf("expected at least 4 contracts, got %d; details: %+v", len(got), got)
@@ -94,7 +95,7 @@ response3 = Faraday.get("http://api.example.com/users")
 response4 = RestClient.get("http://api.example.com/users")
 `)
 	ext := &httpclient.ClientExtractor{}
-	got := ext.Extract("client.rb", src, nil, nil)
+	got := ext.Extract("client.rb", src, store)
 
 	if len(got) < 4 {
 		t.Fatalf("expected at least 4 contracts, got %d; details: %+v", len(got), got)
@@ -131,7 +132,7 @@ $newUser = $guzzle->post("/api/users", ['json' => $data]);
 $content = file_get_contents("http://api.example.com/health");
 `)
 	ext := &httpclient.ClientExtractor{}
-	got := ext.Extract("client.php", src, nil, nil)
+	got := ext.Extract("client.php", src, store)
 
 	if len(got) < 3 {
 		t.Fatalf("expected at least 3 contracts, got %d; details: %+v", len(got), got)
@@ -173,7 +174,7 @@ public class ApiClient {
 }
 `)
 	ext := &httpclient.ClientExtractor{}
-	got := ext.Extract("ApiClient.java", src, nil, nil)
+	got := ext.Extract("ApiClient.java", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -212,7 +213,7 @@ async fn fetch_users() {
 }
 `)
 	ext := &httpclient.ClientExtractor{}
-	got := ext.Extract("client.rs", src, nil, nil)
+	got := ext.Extract("client.rs", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -244,7 +245,7 @@ func hello() string {
 }
 `)
 	ext := &httpclient.ClientExtractor{}
-	got := ext.Extract("main.go", src, nil, nil)
+	got := ext.Extract("main.go", src, store)
 
 	if len(got) != 0 {
 		t.Fatalf("expected 0 contracts for non-matching file, got %d", len(got))
@@ -254,3 +255,5 @@ func hello() string {
 func TestClientExtractor_InterfaceAssertion(t *testing.T) {
 	var _ contracts2.Extractor = (*httpclient.ClientExtractor)(nil)
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

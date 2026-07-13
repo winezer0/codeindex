@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2/graphql"
+	"github.com/winezer0/parser/memstore"
 )
 
 // TestGraphQLExtractor_SchemaProvider 验证 GraphQL schema 定义提取。
@@ -18,7 +19,7 @@ type Mutation {
 }
 `)
 	ext := &graphql.GraphQLExtractor{}
-	got := ext.Extract("schema.graphql", src, nil, nil)
+	got := ext.Extract("schema.graphql", src, store)
 
 	if len(got) < 3 {
 		t.Fatalf("expected at least 3 contracts, got %d; details: %+v", len(got), got)
@@ -51,7 +52,7 @@ func Query_users(ctx context.Context) ([]*User, error) {
 }
 `)
 	ext := &graphql.GraphQLExtractor{}
-	got := ext.Extract("resolver.go", src, nil, nil)
+	got := ext.Extract("resolver.go", src, store)
 	_ = got
 }
 
@@ -62,3 +63,5 @@ func TestGraphQLExtractor_SupportedLanguages(t *testing.T) {
 		t.Fatalf("expected at least 3 languages, got %d", len(langs))
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

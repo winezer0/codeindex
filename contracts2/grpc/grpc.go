@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
-// GRPCExtractor 检测 gRPC 服务定义（提供方）和客户端调用（消费方）。
+// GRPCExtractor 提取 gRPC 服务契约。
 type GRPCExtractor struct{}
 
 var _ contracts2.Extractor = (*GRPCExtractor)(nil)
@@ -21,7 +21,7 @@ func (e *GRPCExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的 gRPC 模式并返回契约。
-func (e *GRPCExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := contracts2.DetectLanguage(filePath)
 	var out []contracts2.Contract
 
@@ -29,8 +29,8 @@ func (e *GRPCExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 		out = append(out, e.extractProtoProviders(filePath, src)...)
 	}
 
-	out = append(out, e.extractServerRegistrations(lang, filePath, src, nodes)...)
-	out = append(out, e.extractConsumers(lang, filePath, src, nodes)...)
+	out = append(out, e.extractServerRegistrations(lang, filePath, src, store)...)
+	out = append(out, e.extractConsumers(lang, filePath, src, store)...)
 
 	return out
 }
@@ -68,7 +68,7 @@ func (e *GRPCExtractor) extractProtoProviders(filePath string, src []byte) []con
 }
 
 // extractServerRegistrations 提取 Go 服务端注册调用。
-func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, nodes []*basetypes.Node) []contracts2.Contract {
+func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	if lang != "go" {
 		return nil
 	}
@@ -76,10 +76,10 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	var out []contracts2.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+	fileNodes := store.GetFileNodes(filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
-	// 检测 Register<service>Server 调用
+	// 匹配 Register<service>Server 调用两种风格
 	regRe := regexp.MustCompile(`Register(\w+)Server\s*\(`)
 	for _, m := range regRe.FindAllStringIndex(text, -1) {
 		serviceName := text[m[2]:m[3]]
@@ -103,14 +103,14 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 }
 
 // extractConsumers 提取 gRPC 客户端调用。
-func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, nodes []*basetypes.Node) []contracts2.Contract {
+func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	var out []contracts2.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
 	// Go: client.Method( 模式
 	if lang == "go" {
-		fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+		fileNodes := store.GetFileNodes(filePath)
 		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 		callRe := regexp.MustCompile(`(\w+)\.(\w+)\(\s*(?:ctx|in)`)
@@ -143,7 +143,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 
 	// TypeScript: client.method( 模式 (grpc-web / @grpc/grpc-js)
 	if lang == "typescript" || lang == "javascript" {
-		fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+		fileNodes := store.GetFileNodes(filePath)
 		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 		// client.request(new Request()) 或 client.method(request)
@@ -175,7 +175,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 
 	// Python: stub.method(request) 模式（gRPC stub 方法调用）
 	if lang == "python" {
-		fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+		fileNodes := store.GetFileNodes(filePath)
 
 		pyRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(\s*(?:request|in_)`)
 		for _, m := range pyRe.FindAllStringSubmatchIndex(text, -1) {
@@ -228,6 +228,10 @@ func max(a, b int) int {
 		return a
 	}
 	return b
+}
+
+func init() {
+	contracts2.RegisterExtractor(&GRPCExtractor{})
 }
 
 

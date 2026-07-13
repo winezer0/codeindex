@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/drupal"
 )
 
@@ -35,7 +36,7 @@ drupal_article_delete:
   methods: [DELETE]
 `)
 	ext := &drupal.DrupalExtractor{}
-	got := ext.Extract("module.routing.yml", src, nil, nil)
+	got := ext.Extract("module.routing.yml", src, store)
 
 	if len(got) != 3 {
 		t.Fatalf("expected 3 contracts, got %d; details: %+v", len(got), got)
@@ -94,8 +95,10 @@ class NodeController {
 }
 `)
 	ext := &drupal.DrupalExtractor{}
-	got := ext.Extract("NodeController.php", src, nil, nil)
+	got := ext.Extract("NodeController.php", src, store)
 	if len(got) != 0 {
 		t.Fatalf("expected 0 contracts for non-routing file, got %d", len(got))
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

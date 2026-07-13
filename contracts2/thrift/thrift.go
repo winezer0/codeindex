@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // ThriftExtractor 检测 Thrift 服务定义和调用。
@@ -19,7 +19,7 @@ func (e *ThriftExtractor) SupportedLanguages() []string { return []string{"thrif
 // clientRe 检测 New<Service>Client 调用模式。
 var clientRe = regexp.MustCompile(`New(\w+)Client\s*\(`)
 
-func (e *ThriftExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	var out []contracts2.Contract
 	text := string(src)
 
@@ -72,6 +72,10 @@ func (e *ThriftExtractor) extractConsumers(filePath string, src []byte) []contra
 		})
 	}
 	return out
+}
+
+func init() {
+	contracts2.RegisterExtractor(&ThriftExtractor{})
 }
 
 

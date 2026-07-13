@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // EnvVarExtractor 检测 os.Getenv 等环境变量访问模式。
@@ -18,7 +18,7 @@ func (e *EnvVarExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "rust", "csharp"}
 }
 
-func (e *EnvVarExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *EnvVarExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	var out []contracts2.Contract
 	text := string(src)
 
@@ -71,3 +71,8 @@ func (e *EnvVarExtractor) Extract(filePath string, src []byte, nodes []*basetype
 
 // Ensure strings is used
 var _ = strings.HasPrefix
+
+
+func init() {
+	contracts2.RegisterExtractor(&EnvVarExtractor{})
+}

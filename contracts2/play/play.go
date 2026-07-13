@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // PlayExtractor 检测 Play Framework conf/routes 文件中的路由定义。
@@ -23,7 +23,7 @@ func (e *PlayExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描 Play routes 文件中的路由定义并返回契约。
-func (e *PlayExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	if !strings.Contains(filePath, "routes") {
 		return nil
 	}
@@ -55,4 +55,9 @@ func (e *PlayExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 	}
 
 	return out
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&PlayExtractor{})
 }

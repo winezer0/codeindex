@@ -15,6 +15,7 @@ package contracts2
 
 import (
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // ContractType 标识契约对应的通信协议/交互类型。
@@ -76,22 +77,11 @@ func (c Contract) EffectiveProject() string {
 // Extractor 定义契约提取器的统一接口。
 type Extractor interface {
 	// Extract 扫描单个文件的源码并返回发现的契约。
-	Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []Contract
+	// store 提供图中所有节点和边的查询能力，filePath 是当前扫描的文件路径。
+	Extract(filePath string, src []byte, store memstore.Store) []Contract
 
 	// SupportedLanguages 返回此提取器支持的语言集合。
 	SupportedLanguages() []string
-}
-
-// TreeAwareExtractor 是可选能力接口，支持 tree-sitter AST 增强。
-type TreeAwareExtractor interface {
-	Extractor
-	ExtractWithTree(
-		filePath string,
-		src []byte,
-		nodes []*basetypes.Node,
-		edges []*basetypes.Edge,
-		tree basetypes.ParseTreeHandle,
-	) []Contract
 }
 
 // MakeContractID 生成统一格式的契约 ID。

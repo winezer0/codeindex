@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/thrift"
 )
 
@@ -16,7 +17,7 @@ service Calculator {
 }
 `)
 	ext := &thrift.ThriftExtractor{}
-	got := ext.Extract("calculator.thrift", src, nil, nil)
+	got := ext.Extract("calculator.thrift", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -54,3 +55,5 @@ func TestThriftExtractor_SupportedLanguages(t *testing.T) {
 		t.Fatalf("expected at least 3 languages, got %d", len(langs))
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

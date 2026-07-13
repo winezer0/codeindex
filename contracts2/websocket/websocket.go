@@ -5,7 +5,7 @@ import (
 	"regexp"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // WebSocketExtractor 检测 WebSocket 事件发送和监听模式。
@@ -19,7 +19,7 @@ func (e *WebSocketExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的 WebSocket 模式并返回契约。
-func (e *WebSocketExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *WebSocketExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	lang := contracts2.DetectLanguage(filePath)
 	text := string(src)
 	var out []contracts2.Contract
@@ -69,3 +69,8 @@ var wsListenPatterns = []wsPattern{
 }
 
 
+
+
+func init() {
+	contracts2.RegisterExtractor(&WebSocketExtractor{})
+}

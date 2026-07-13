@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/trpc"
 )
 
@@ -32,7 +33,7 @@ const appRouter = t.router({
 export type AppRouter = typeof appRouter;
 `)
 	ext := &trpc.TRPCExtractor{}
-	got := ext.Extract("app-router.ts", src, nil, nil)
+	got := ext.Extract("app-router.ts", src, store)
 
 	if len(got) < 1 {
 		t.Fatalf("expected at least 1 contract, got %d; details: %+v", len(got), got)
@@ -75,7 +76,7 @@ function UserCreate() {
 }
 `)
 	ext := &trpc.TRPCExtractor{}
-	got := ext.Extract("page.tsx", src, nil, nil)
+	got := ext.Extract("page.tsx", src, store)
 
 	if len(got) < 1 {
 		t.Fatalf("expected at least 1 contract, got %d; details: %+v", len(got), got)
@@ -134,7 +135,7 @@ function PostList() {
 }
 `)
 	ext := &trpc.TRPCExtractor{}
-	got := ext.Extract("post-router.ts", src, nil, nil)
+	got := ext.Extract("post-router.ts", src, store)
 
 	if len(got) < 3 {
 		t.Fatalf("expected at least 3 contracts, got %d; details: %+v", len(got), got)
@@ -194,9 +195,11 @@ func TestTRPC_NoMatch(t *testing.T) {
 }
 `)
 	ext := &trpc.TRPCExtractor{}
-	got := ext.Extract("plain.ts", src, nil, nil)
+	got := ext.Extract("plain.ts", src, store)
 
 	if len(got) != 0 {
 		t.Errorf("expected 0 contracts for non-trpc file, got %d; details: %+v", len(got), got)
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

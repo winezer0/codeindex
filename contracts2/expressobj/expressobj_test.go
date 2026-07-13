@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/expressobj"
 )
 
@@ -15,7 +16,7 @@ app.route('/users').get(listUsers).post(createUser)
 app.route('/users/:id').get(getUser).put(updateUser)
 `)
 	ext := &expressobj.ExpressObjExtractor{}
-	got := ext.Extract("routes.js", src, nil, nil)
+	got := ext.Extract("routes.js", src, store)
 
 	if len(got) != 4 {
 		t.Fatalf("expected 4 contracts, got %d: %+v", len(got), got)
@@ -54,7 +55,7 @@ server.route({ method: 'GET', url: '/users', handler: listUsers })
 server.route({ method: 'POST', url: '/login', handler: login })
 `)
 	ext := &expressobj.ExpressObjExtractor{}
-	got := ext.Extract("server.js", src, nil, nil)
+	got := ext.Extract("server.js", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d: %+v", len(got), got)
@@ -83,7 +84,7 @@ server.route({ method: ['GET','POST'], url: '/users', handler: handler })
 { method: 'PUT', url: '/health', handler: hello }
 `)
 	ext := &expressobj.ExpressObjExtractor{}
-	got := ext.Extract("server.js", src, nil, nil)
+	got := ext.Extract("server.js", src, store)
 
 	if len(got) != 3 {
 		t.Fatalf("expected 3 contracts, got %d: %+v", len(got), got)
@@ -103,3 +104,5 @@ server.route({ method: ['GET','POST'], url: '/users', handler: handler })
 		t.Errorf("expected PUT /health")
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

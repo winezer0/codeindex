@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/springconfig"
 )
 
@@ -23,7 +24,7 @@ public class AppConfig {
 }
 `)
 	ext := &springconfig.SpringConfigExtractor{}
-	got := ext.Extract("AppConfig.java", src, nil, nil)
+	got := ext.Extract("AppConfig.java", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -76,7 +77,7 @@ public class SpelConfig {
 }
 `)
 	ext := &springconfig.SpringConfigExtractor{}
-	got := ext.Extract("SpelConfig.java", src, nil, nil)
+	got := ext.Extract("SpelConfig.java", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -121,7 +122,7 @@ public class DbProperties {
 }
 `)
 	ext := &springconfig.SpringConfigExtractor{}
-	got := ext.Extract("AppProperties.java", src, nil, nil)
+	got := ext.Extract("AppProperties.java", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -175,9 +176,11 @@ public class NoConfig {
 }
 `)
 	ext := &springconfig.SpringConfigExtractor{}
-	got := ext.Extract("NoConfig.java", src, nil, nil)
+	got := ext.Extract("NoConfig.java", src, store)
 
 	if len(got) != 0 {
 		t.Fatalf("expected 0 contracts, got %d; details: %+v", len(got), got)
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

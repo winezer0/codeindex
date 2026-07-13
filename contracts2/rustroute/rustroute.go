@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // RustExtractor 检测 Axum 和 Actix 路由定义。
@@ -32,7 +32,7 @@ func (e *RustExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描 Rust 源码中的 Axum/Actix 路由模式并返回契约。
-func (e *RustExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *RustExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	text := string(src)
 	var out []contracts2.Contract
 
@@ -138,4 +138,9 @@ func extractActixMethod(line string) string {
 		return strings.ToUpper(m[1])
 	}
 	return "GET"
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&RustExtractor{})
 }

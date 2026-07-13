@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/topics"
 )
 
@@ -17,7 +18,7 @@ func produce() {
 }
 `)
 	ext := &topics.TopicExtractor{}
-	got := ext.Extract("producer.go", src, nil, nil)
+	got := ext.Extract("producer.go", src, store)
 
 	if len(got) < 1 {
 		t.Fatalf("expected at least 1 contract, got %d; details: %+v", len(got), got)
@@ -45,3 +46,5 @@ func TestTopicExtractor_SupportedLanguages(t *testing.T) {
 		t.Fatalf("expected at least 2 languages, got %d", len(langs))
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

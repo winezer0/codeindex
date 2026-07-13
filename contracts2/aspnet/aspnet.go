@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // AspNetExtractor 检测 ASP.NET 路由定义。
@@ -29,7 +29,7 @@ func (e *AspNetExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描 ASP.NET 路由定义并返回契约。
-func (e *AspNetExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *AspNetExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	var out []contracts2.Contract
 	lines := strings.Split(string(src), "\n")
 
@@ -174,4 +174,9 @@ func joinRoute(prefix, path string) string {
 	prefix = strings.TrimSuffix(prefix, "/")
 	path = strings.TrimPrefix(path, "/")
 	return prefix + "/" + path
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&AspNetExtractor{})
 }

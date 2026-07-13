@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/grpc"
 )
 
@@ -17,7 +18,7 @@ service UserService {
 }
 `)
 	ext := &grpc.GRPCExtractor{}
-	got := ext.Extract("user.proto", src, nil, nil)
+	got := ext.Extract("user.proto", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -46,7 +47,7 @@ func call() {
 }
 `)
 	ext := &grpc.GRPCExtractor{}
-	got := ext.Extract("main.go", src, nil, nil)
+	got := ext.Extract("main.go", src, store)
 
 	if len(got) < 1 {
 		t.Fatalf("expected at least 1 contract, got %d; details: %+v", len(got), got)
@@ -84,7 +85,7 @@ service TestService {
 }
 `)
 	ext := &grpc.GRPCExtractor{}
-	got := ext.Extract("test.proto", src, nil, nil)
+	got := ext.Extract("test.proto", src, store)
 
 	if len(got) != 1 {
 		t.Fatalf("expected 1 contract, got %d", len(got))
@@ -98,3 +99,5 @@ service TestService {
 		t.Errorf("role = %v, want provider", c.Role)
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

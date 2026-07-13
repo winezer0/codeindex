@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/envvar"
 )
 
@@ -17,7 +18,7 @@ func load() {
 }
 `)
 	ext := &envvar.EnvVarExtractor{}
-	got := ext.Extract("config.go", src, nil, nil)
+	got := ext.Extract("config.go", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -46,7 +47,7 @@ host = os.environ["DB_HOST"]
 port = os.getenv("DB_PORT", "5432")
 `)
 	ext := &envvar.EnvVarExtractor{}
-	got := ext.Extract("config.py", src, nil, nil)
+	got := ext.Extract("config.py", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -59,7 +60,7 @@ func TestEnvVarExtractor_TS(t *testing.T) {
 const port = process.env.DB_PORT;
 `)
 	ext := &envvar.EnvVarExtractor{}
-	got := ext.Extract("config.ts", src, nil, nil)
+	got := ext.Extract("config.ts", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -74,3 +75,5 @@ func TestEnvVarExtractor_SupportedLanguages(t *testing.T) {
 		t.Fatalf("expected at least 5 languages, got %d", len(langs))
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

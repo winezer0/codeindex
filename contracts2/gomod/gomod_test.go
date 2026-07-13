@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/gomod"
 )
 
@@ -19,7 +20,7 @@ require (
 )
 `)
 	ext := &gomod.GoModExtractor{}
-	contracts := ext.Extract("go.mod", src, nil, nil)
+	contracts := ext.Extract("go.mod", src, store)
 
 	if len(contracts) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(contracts), contracts)
@@ -52,7 +53,7 @@ require (
 func TestGoModExtractor_NonGoMod(t *testing.T) {
 	src := []byte(`package main`)
 	ext := &gomod.GoModExtractor{}
-	got := ext.Extract("main.go", src, nil, nil)
+	got := ext.Extract("main.go", src, store)
 	if got != nil {
 		t.Errorf("expected nil for non-go.mod, got: %+v", got)
 	}
@@ -66,3 +67,5 @@ func TestGoModExtractor_SupportedLanguages(t *testing.T) {
 		t.Errorf("expected [go], got %v", langs)
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

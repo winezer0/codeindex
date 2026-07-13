@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/openapi"
 )
 
@@ -19,7 +20,7 @@ func TestOpenAPIExtractor_JsonSpec(t *testing.T) {
 	}
 }`)
 	ext := &openapi.OpenAPIExtractor{}
-	got := ext.Extract("openapi.json", src, nil, nil)
+	got := ext.Extract("openapi.json", src, store)
 
 	if len(got) != 2 {
 		t.Fatalf("expected 2 contracts, got %d; details: %+v", len(got), got)
@@ -53,7 +54,7 @@ func TestOpenAPIExtractor_JsonSpec(t *testing.T) {
 func TestOpenAPIExtractor_NonOpenAPI(t *testing.T) {
 	src := []byte(`package main`)
 	ext := &openapi.OpenAPIExtractor{}
-	got := ext.Extract("main.go", src, nil, nil)
+	got := ext.Extract("main.go", src, store)
 	if got != nil {
 		t.Errorf("expected nil for non-openapi, got: %+v", got)
 	}
@@ -78,3 +79,5 @@ func TestOpenAPIExtractor_SupportedLanguages(t *testing.T) {
 		t.Errorf("json not found in supported languages: %v", langs)
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

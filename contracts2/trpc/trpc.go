@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // TRPCExtractor 检测 tRPC 路由提供方和消费方模式。
@@ -25,7 +25,7 @@ func (e *TRPCExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码中的 tRPC 路由模式并返回契约。
-func (e *TRPCExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *TRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	if !hasTRPCMarker(src) {
 		return nil
 	}
@@ -39,20 +39,20 @@ func (e *TRPCExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
-	out = append(out, extractProviders(filePath, text, lines, lang, nodes)...)
-	out = append(out, extractConsumers(filePath, text, lines, lang)...)
+	out = append(out, extractProviders(filePath, text, lines, lang, store)...)
+	out = append(out, extractConsumers(filePath, text, lines, lang, store)...)
 
 	return out
 }
 
 // extractProviders 提取 createTRPCRouter 定义中的过程契约。
-func extractProviders(filePath string, text string, lines []string, lang string, nodes []*basetypes.Node) []contracts2.Contract {
+func extractProviders(filePath string, text string, lines []string, lang string, store memstore.Store) []contracts2.Contract {
 	router := routerNameFromFile(filePath)
 	if router == "" {
 		return nil
 	}
 
-	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
+	fileNodes := store.GetFileNodes(filePath)
 
 	var out []contracts2.Contract
 	for _, m := range trpcProcAllRe.FindAllStringSubmatchIndex(text, -1) {
@@ -89,7 +89,7 @@ func extractProviders(filePath string, text string, lines []string, lang string,
 }
 
 // extractConsumers 提取 trpc.X.Y.useZ() 客户端调用契约。
-func extractConsumers(filePath string, text string, lines []string, lang string) []contracts2.Contract {
+func extractConsumers(filePath string, text string, lines []string, lang string, store memstore.Store) []contracts2.Contract {
 	var out []contracts2.Contract
 
 	for _, m := range trpcConsumerRe.FindAllStringSubmatchIndex(text, -1) {
@@ -165,3 +165,8 @@ var (
 	trpcTypeRe      = regexp.MustCompile(`(query|mutation|subscription)\s*\(`)
 	trpcConsumerRe  = regexp.MustCompile(`trpc\.(\w+)\.(\w+)\.(useQuery|useMutation|useSubscription)`)
 )
+
+
+func init() {
+	contracts2.RegisterExtractor(&TRPCExtractor{})
+}

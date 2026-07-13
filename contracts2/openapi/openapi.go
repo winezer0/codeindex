@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // OpenAPIExtractor 检测 OpenAPI/Swagger 规范定义的接口。
@@ -21,7 +21,7 @@ func (e *OpenAPIExtractor) SupportedLanguages() []string {
 }
 
 // Extract 从 OpenAPI 规范文件中提取契约（支持 JSON 和 YAML）。
-func (e *OpenAPIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	ext := strings.ToLower(filePath)
 	if !strings.HasSuffix(ext, ".yaml") && !strings.HasSuffix(ext, ".yml") && !strings.HasSuffix(ext, ".json") {
 		return nil
@@ -152,4 +152,9 @@ func extractPathParams(path string) []string {
 		params = append(params, m[1])
 	}
 	return params
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&OpenAPIExtractor{})
 }

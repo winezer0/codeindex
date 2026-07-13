@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/handlerbind"
-	"github.com/winezer0/parser/basetypes"
 )
 
 func TestHandlerBind_Laravel(t *testing.T) {
@@ -21,7 +21,7 @@ Route::delete('/users/{id}', [UserController::class, 'destroy']);
 Route::apiResource('posts', PostController::class);
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	got := ext.Extract("routes/web.php", src, nil, nil)
+	got := ext.Extract("routes/web.php", src, store)
 
 	// 4 explicit routes + 5 apiResource (index, store, show, update, destroy) = 9
 	if len(got) != 9 {
@@ -87,7 +87,7 @@ use App\Http\Controllers\ArticleController;
 Route::resource('articles', ArticleController::class);
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	got := ext.Extract("routes/web.php", src, nil, nil)
+	got := ext.Extract("routes/web.php", src, store)
 
 	// resource 展开为 7 个动作
 	if len(got) != 7 {
@@ -135,7 +135,7 @@ use App\Http\Controllers\UserController;
 Route::get('/users', [UserController::class, 'index']);
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	got := ext.Extract("routes/web.php", src, nil, nil)
+	got := ext.Extract("routes/web.php", src, store)
 
 	if len(got) != 1 {
 		t.Fatalf("expected 1 contract, got %d", len(got))
@@ -163,7 +163,7 @@ func TestHandlerBind_Rails(t *testing.T) {
 end
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	got := ext.Extract("config/routes.rb", src, nil, nil)
+	got := ext.Extract("config/routes.rb", src, store)
 
 	if len(got) != 5 {
 		t.Fatalf("expected 5 contracts, got %d; details: %+v", len(got), got)
@@ -214,7 +214,7 @@ func TestHandlerBind_RailsResources(t *testing.T) {
 end
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	got := ext.Extract("config/routes.rb", src, nil, nil)
+	got := ext.Extract("config/routes.rb", src, store)
 
 	// resources 展开为 6 个动作（不含 new/create? 实际含 new/create）
 	if len(got) != 6 {
@@ -262,7 +262,7 @@ func TestHandlerBind_RailsMatchAny(t *testing.T) {
 end
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	got := ext.Extract("config/routes.rb", src, nil, nil)
+	got := ext.Extract("config/routes.rb", src, store)
 
 	if len(got) != 1 {
 		t.Fatalf("expected 1 contract, got %d", len(got))
@@ -296,7 +296,7 @@ class UserController extends Controller
 }
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	got := ext.Extract("app/Http/Controllers/UserController.php", src, nil, nil)
+	got := ext.Extract("app/Http/Controllers/UserController.php", src, store)
 
 	if len(got) != 0 {
 		t.Fatalf("expected 0 contracts for controller without routes, got %d", len(got))
@@ -322,16 +322,7 @@ use App\Http\Controllers\UserController;
 Route::get('/users', [UserController::class, 'index']);
 `)
 	ext := &handlerbind.HandlerBindExtractor{}
-	nodes := []*basetypes.Node{
-		{
-			ID:        "func_users_index",
-			Name:      "index",
-			FilePath:  "routes/web.php",
-			StartLine: 1,
-			EndLine:   6,
-		},
-	}
-	got := ext.Extract("routes/web.php", src, nodes, nil)
+	got := ext.Extract("routes/web.php", src, store)
 
 	if len(got) != 1 {
 		t.Fatalf("expected 1 contract, got %d", len(got))
@@ -345,3 +336,5 @@ Route::get('/users', [UserController::class, 'index']);
 		t.Error("contract ID should not be empty")
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

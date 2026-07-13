@@ -316,8 +316,7 @@ func (idx *Indexer) extractFile(relPath, lang string, src []byte) (*basetypes.Ex
 	return ext.Extract(relPath, src)
 }
 
-// runPostParsePasses runs edge resolution, dataflow materialization,
-// and semantic enrichment after all files have been parsed.
+// runPostParsePasses 在所有文件解析完成后，执行边缘解析、数据流材料化和语义增强。
 func (idx *Indexer) runPostParsePasses() {
 	// Resolve edges (imports, references).
 	if idx.resolver == nil {

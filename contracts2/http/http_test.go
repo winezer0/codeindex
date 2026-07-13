@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/codeindex/contracts2/http"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -37,7 +38,7 @@ func setup(r *gin.Engine) {
 }
 `)
 	ext := &http.HTTPExtractor{}
-	got := ext.Extract("main.go", src, nil, nil)
+	got := ext.Extract("main.go", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -65,7 +66,7 @@ func call() {
 }
 `)
 	ext := &http.HTTPExtractor{}
-	got := ext.Extract("main.go", src, nil, nil)
+	got := ext.Extract("main.go", src, store)
 
 	if len(got) != 1 {
 		t.Fatalf("expected 1 contract, got %d; details: %+v", len(got), got)
@@ -87,7 +88,7 @@ app.get('/users', (req, res) => { res.json(users); });
 app.post('/users', (req, res) => { res.json(createUser()); });
 `)
 	ext := &http.HTTPExtractor{}
-	got := ext.Extract("app.js", src, nil, nil)
+	got := ext.Extract("app.js", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -99,7 +100,7 @@ func TestHTTPExtractor_FastifyRoute(t *testing.T) {
 fastify.post('/items', async (req, reply) => { return createItem(); });
 `)
 	ext := &http.HTTPExtractor{}
-	got := ext.Extract("routes.ts", src, nil, nil)
+	got := ext.Extract("routes.ts", src, store)
 
 	// Fastify uses same HTTP verb patterns; may be detected as generic routes
 	_ = got
@@ -116,7 +117,7 @@ public class UserController {
 }
 `)
 	ext := &http.HTTPExtractor{}
-	got := ext.Extract("UserController.java", src, nil, nil)
+	got := ext.Extract("UserController.java", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -133,7 +134,7 @@ def create_user():
     return jsonify(create_user())
 `)
 	ext := &http.HTTPExtractor{}
-	got := ext.Extract("routes.py", src, nil, nil)
+	got := ext.Extract("routes.py", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -146,7 +147,7 @@ axios.get('/api/users').then(r => r.data);
 axios.post('/api/users', userData).then(r => r.data);
 `)
 	ext := &http.HTTPExtractor{}
-	got := ext.Extract("api.ts", src, nil, nil)
+	got := ext.Extract("api.ts", src, store)
 
 	if len(got) < 2 {
 		t.Fatalf("expected at least 2 contracts, got %d; details: %+v", len(got), got)
@@ -161,7 +162,7 @@ func loadUser() {
 }
 `)
 	ext := &http.HTTPExtractor{ClientAliases: []string{"apiGet", "apiPost"}}
-	got := ext.Extract("main.go", src, nil, nil)
+	got := ext.Extract("main.go", src, store)
 
 	// Client aliases are detected via regex matching
 	_ = got
@@ -201,3 +202,5 @@ func TestNormalizeHTTPPath(t *testing.T) {
 		}
 	}
 }
+
+var store = memstore.NewMemoryStore(nil, nil)

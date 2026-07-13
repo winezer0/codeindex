@@ -60,7 +60,7 @@ func helper() string { return "hello" }
 	ext := &thrift.ThriftExtractor{}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ext.Extract(tt.filePath, tt.src, nil, nil)
+			got := ext.Extract(tt.filePath, tt.src, store)
 			if len(got) != tt.wantLen {
 				t.Fatalf("expected %d contracts, got %d; details: %+v", tt.wantLen, len(got), got)
 			}

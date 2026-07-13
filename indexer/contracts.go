@@ -2,20 +2,11 @@ package indexer
 
 import (
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/codeindex/contracts2/di"
-	"github.com/winezer0/codeindex/contracts2/envvar"
-	"github.com/winezer0/codeindex/contracts2/gomod"
-	"github.com/winezer0/codeindex/contracts2/graphql"
-	"github.com/winezer0/codeindex/contracts2/grpc"
 	"github.com/winezer0/codeindex/contracts2/http"
-	"github.com/winezer0/codeindex/contracts2/thrift"
-	"github.com/winezer0/codeindex/contracts2/topics"
-	"github.com/winezer0/codeindex/contracts2/websocket"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// extractContracts runs the HTTP and gRPC contract extractors over a single
-// file's parse result and returns any detected contracts.
+// extractContracts 使用所有已注册的契约提取器扫描单个文件。
 func (idx *Indexer) extractContracts(
 	filePath string,
 	src []byte,
@@ -29,47 +20,14 @@ func (idx *Indexer) extractContracts(
 
 	var all []contracts2.Contract
 
-	// HTTP extractor
+	// HTTP 提取器需要运行时配置 ClientAliases，单独实例化
 	httpExt := &http.HTTPExtractor{
 		ClientAliases: idx.config.HTTPClientAliases,
 	}
-	if tree != nil {
-		all = append(all, httpExt.ExtractWithTree(filePath, src, nodes, edges, tree)...)
-	} else {
-		all = append(all, httpExt.Extract(filePath, src, nodes, edges)...)
-	}
+	all = append(all, httpExt.Extract(filePath, src, idx.graph)...)
 
-	// gRPC extractor
-	grpcExt := &grpc.GRPCExtractor{}
-	all = append(all, grpcExt.Extract(filePath, src, nodes, edges)...)
-
-	// Thrift extractor
-	thriftExt := &thrift.ThriftExtractor{}
-	all = append(all, thriftExt.Extract(filePath, src, nodes, edges)...)
-
-	// GraphQL extractor
-	graphqlExt := &graphql.GraphQLExtractor{}
-	all = append(all, graphqlExt.Extract(filePath, src, nodes, edges)...)
-
-	// Topic extractor
-	topicExt := &topics.TopicExtractor{}
-	all = append(all, topicExt.Extract(filePath, src, nodes, edges)...)
-
-	// WebSocket extractor
-	wsExt := &websocket.WebSocketExtractor{}
-	all = append(all, wsExt.Extract(filePath, src, nodes, edges)...)
-
-	// EnvVar extractor
-	envExt := &envvar.EnvVarExtractor{}
-	all = append(all, envExt.Extract(filePath, src, nodes, edges)...)
-
-	// GoMod extractor
-	gomodExt := &gomod.GoModExtractor{}
-	all = append(all, gomodExt.Extract(filePath, src, nodes, edges)...)
-
-	// DI extractor (NestJS microservice patterns)
-	diExt := &di.DIExtractor{}
-	all = append(all, diExt.Extract(filePath, src, nodes, edges)...)
+	// 其余提取器通过注册中心统一调用
+	all = append(all, contracts2.ExtractAll(filePath, src, idx.graph)...)
 
 	return all
 }

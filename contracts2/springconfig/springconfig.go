@@ -8,7 +8,7 @@ import (
 	"regexp"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // SpringConfigExtractor 检测 Spring 配置引用模式。
@@ -31,7 +31,7 @@ func (e *SpringConfigExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描源码并返回发现的 Spring 配置契约。
-func (e *SpringConfigExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *SpringConfigExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	var out []contracts2.Contract
 	text := string(src)
 	lang := detectLang(filePath)
@@ -77,4 +77,9 @@ func detectLang(filePath string) string {
 		return "kotlin"
 	}
 	return "java"
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&SpringConfigExtractor{})
 }

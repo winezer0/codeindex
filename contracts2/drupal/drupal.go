@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // DrupalExtractor 检测 Drupal routing.yml 中的路由定义。
@@ -29,7 +29,7 @@ func (e *DrupalExtractor) SupportedLanguages() []string {
 }
 
 // Extract 扫描 Drupal routing.yml 中的路由定义并返回契约。
-func (e *DrupalExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts2.Contract {
 	if !strings.Contains(filePath, ".routing.yml") {
 		return nil
 	}
@@ -89,4 +89,9 @@ func findMethod(text string, routeStart int) string {
 		}
 	}
 	return "GET"
+}
+
+
+func init() {
+	contracts2.RegisterExtractor(&DrupalExtractor{})
 }
