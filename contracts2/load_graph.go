@@ -62,6 +62,7 @@ func contractFromNode(n *basetypes.Node) Contract {
 		c.Confidence = v
 	}
 	c.WorkspaceID = n.WorkspaceID
+	c.ProjectID = n.ProjectID
 
 	// 复制契约元数据
 	if meta, ok := n.Meta["contract_meta"].(map[string]any); ok {

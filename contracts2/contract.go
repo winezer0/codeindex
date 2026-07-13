@@ -50,7 +50,9 @@ type Contract struct {
 	FilePath   string       `json:"file_path"`             // 契约定义所在文件路径
 	Line       int          `json:"line"`                  // 契约代码行号
 	RepoPrefix string       `json:"repo_prefix,omitempty"` // 仓库隔离前缀
-	WorkspaceID string      `json:"workspace_id,omitempty"` // 工作空间隔离标识
+	WorkspaceID string      `json:"workspace_id,omitempty"` // 工作空间隔离标识（硬边界）
+	ProjectID   string      `json:"project_id,omitempty"`   // 项目隔离标识（软边界，同 workspace 下的子项目）
+	PkgName     string      `json:"pkg_name,omitempty"`     // 包名/模块路径
 	Meta        map[string]any `json:"meta,omitempty"`     // 契约扩展元数据
 	Confidence  float64     `json:"confidence"`            // 契约识别可信度分值
 }
@@ -61,6 +63,14 @@ func (c Contract) EffectiveWorkspace() string {
 		return c.WorkspaceID
 	}
 	return c.RepoPrefix
+}
+
+// EffectiveProject 获取参与匹配边界校验的实际项目标识。
+func (c Contract) EffectiveProject() string {
+	if c.ProjectID != "" {
+		return c.ProjectID
+	}
+	return c.PkgName
 }
 
 // Extractor 定义契约提取器的统一接口。

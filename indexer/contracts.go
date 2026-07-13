@@ -1,7 +1,9 @@
 package indexer
 
 import (
-	"github.com/winezer0/codeindex/contracts"
+	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/codeindex/contracts2/grpc"
+	"github.com/winezer0/codeindex/contracts2/http"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -13,15 +15,15 @@ func (idx *Indexer) extractContracts(
 	nodes []*basetypes.Node,
 	edges []*basetypes.Edge,
 	tree basetypes.ParseTreeHandle,
-) []contracts.Contract {
+) []contracts2.Contract {
 	if idx.contractRegistry == nil {
 		return nil
 	}
 
-	var all []contracts.Contract
+	var all []contracts2.Contract
 
 	// HTTP extractor
-	httpExt := &contracts.HTTPExtractor{
+	httpExt := &http.HTTPExtractor{
 		ClientAliases: idx.config.HTTPClientAliases,
 	}
 	if tree != nil {
@@ -31,7 +33,7 @@ func (idx *Indexer) extractContracts(
 	}
 
 	// gRPC extractor
-	grpcExt := &contracts.GRPCExtractor{}
+	grpcExt := &grpc.GRPCExtractor{}
 	all = append(all, grpcExt.Extract(filePath, src, nodes, edges)...)
 
 	return all
@@ -40,7 +42,7 @@ func (idx *Indexer) extractContracts(
 // commitContracts writes detected contracts to the graph (as KindContract
 // nodes + EdgeConsumes/EdgeProvides edges) and indexes them into the
 // contract registry.
-func (idx *Indexer) commitContracts(fileContracts []contracts.Contract) {
+func (idx *Indexer) commitContracts(fileContracts []contracts2.Contract) {
 	idx.contractCacheMu.Lock()
 	defer idx.contractCacheMu.Unlock()
 
@@ -66,12 +68,12 @@ func (idx *Indexer) commitContracts(fileContracts []contracts.Contract) {
 // contractCacheEntry stores a contract so we don't re-insert it during
 // a single indexing run.
 type contractCacheEntry struct {
-	contract contracts.Contract
+	contract contracts2.Contract
 }
 
 // commitContractToGraph creates a KindContract node and an edge from the
 // associated symbol node to the contract node.
-func commitContractToGraph(g graphStore, c contracts.Contract) {
+func commitContractToGraph(g graphStore, c contracts2.Contract) {
 	if g == nil {
 		return
 	}
@@ -86,6 +88,7 @@ func commitContractToGraph(g graphStore, c contracts.Contract) {
 			Language:    "contract",
 			RepoPrefix:  c.RepoPrefix,
 			WorkspaceID: c.EffectiveWorkspace(),
+			ProjectID:   c.EffectiveProject(),
 			Meta: map[string]any{
 				"type":          string(c.Type),
 				"role":          string(c.Role),
@@ -111,7 +114,7 @@ func commitContractToGraph(g graphStore, c contracts.Contract) {
 
 	// Determine edge kind based on contract role.
 	edgeKind := basetypes.EdgeConsumes
-	if c.Role == contracts.RoleProvider {
+	if c.Role == contracts2.RoleProvider {
 		edgeKind = basetypes.EdgeProvides
 	}
 

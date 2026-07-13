@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/winezer0/codeindex/contracts"
+	"github.com/winezer0/codeindex/contracts2"
 	"github.com/winezer0/codeindex/enhance/tsaliasutil"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
@@ -51,7 +51,7 @@ type Indexer struct {
 	semanticMgr *semmgr.Manager
 
 	// Contract extraction
-	contractRegistry *contracts.Registry
+	contractRegistry *contracts2.Registry
 	contractCache    map[string]*contractCacheEntry
 	contractCacheMu  sync.RWMutex
 
@@ -120,11 +120,7 @@ func New(
 
 	// Contract registry
 	if cfg.EnableContracts {
-		idx.contractRegistry = contracts.NewRegistry()
-		// 契约管线升级：绑定 go/types 编译器精度类型查询
-		if p := idx.semanticMgr.GoAnalysisProvider(); p != nil {
-			contracts.SetBindingResolver(p)
-		}
+		idx.contractRegistry = contracts2.NewRegistry()
 	}
 
 	return idx, nil
@@ -136,6 +132,12 @@ func New(
 func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult, error) {
 	start := time.Now()
 	idx.rootPath = absRoot
+
+	// 自动推导工作空间标识：取仓库目录名作为默认工作空间。
+	// 用户可通过 cfg.WorkspaceID 显式覆盖，非空时优先使用配置值。
+	if idx.workspaceID == "" {
+		idx.workspaceID = filepath.Base(filepath.Clean(absRoot))
+	}
 
 	res := &IndexResult{RepoPrefix: idx.config.RepoPrefix}
 

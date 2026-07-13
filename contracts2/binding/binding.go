@@ -18,6 +18,7 @@ type NodeInfo struct {
 	Kind     string
 	FilePath string
 	Line     int
+	Meta     map[string]any
 }
 
 // ResolveContract 使用解析器尝试绑定契约。
@@ -39,7 +40,7 @@ func (r NameBasedResolver) Resolve(c contracts2.Contract, candidates []NodeInfo)
 	}
 	for _, cand := range candidates {
 		if cand.Name == c.SymbolID {
-			return cand.ID, 0.7, true
+			return cand.ID, 0.9, true
 		}
 	}
 	return "", 0, false

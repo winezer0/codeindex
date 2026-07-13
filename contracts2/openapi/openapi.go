@@ -20,15 +20,24 @@ func (e *OpenAPIExtractor) SupportedLanguages() []string {
 	return []string{"yaml", "json"}
 }
 
-// Extract 从 OpenAPI 规范文件中提取契约。
+// Extract 从 OpenAPI 规范文件中提取契约（支持 JSON 和 YAML）。
 func (e *OpenAPIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
-	if !strings.HasSuffix(filePath, ".yaml") && !strings.HasSuffix(filePath, ".yml") && !strings.HasSuffix(filePath, ".json") {
+	ext := strings.ToLower(filePath)
+	if !strings.HasSuffix(ext, ".yaml") && !strings.HasSuffix(ext, ".yml") && !strings.HasSuffix(ext, ".json") {
 		return nil
 	}
 
+	if strings.HasSuffix(ext, ".yaml") || strings.HasSuffix(ext, ".yml") {
+		return e.extractYAML(src, filePath)
+	}
+
+	return e.extractJSON(src, filePath)
+}
+
+// extractJSON 从 JSON 格式的 OpenAPI 规范中提取契约。
+func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []contracts2.Contract {
 	var spec map[string]interface{}
 	if err := json.Unmarshal(src, &spec); err != nil {
-		// 尝试 YAML（简化处理：仅支持 JSON 格式）
 		return nil
 	}
 
@@ -63,6 +72,70 @@ func (e *OpenAPIExtractor) Extract(filePath string, src []byte, nodes []*basetyp
 					Confidence: 0.95,
 				})
 			}
+		}
+	}
+
+	return out
+}
+
+var (
+	yamlPathRe        = regexp.MustCompile(`(?m)^(\s+)(/[\w{}/-]+):\s*$`)
+	yamlOperationRe   = regexp.MustCompile(`(?m)^(\s+)(get|post|put|delete|patch|head|options):\s*$`)
+	yamlOperationIDRe = regexp.MustCompile(`(?m)^\s+operationId:\s*["']?(\w+)["']?`)
+)
+
+// extractYAML 从 YAML 格式的 OpenAPI 规范中提取契约（正则解析，无外部依赖）。
+func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contracts2.Contract {
+	text := string(src)
+	var out []contracts2.Contract
+
+	pathMatches := yamlPathRe.FindAllStringSubmatchIndex(text, -1)
+	opMatches := yamlOperationRe.FindAllStringSubmatchIndex(text, -1)
+	opIDMatches := yamlOperationIDRe.FindAllStringSubmatchIndex(text, -1)
+
+	type pathEntry struct {
+		path  string
+		depth int
+	}
+	var paths []pathEntry
+	for _, m := range pathMatches {
+		indent := text[m[2]:m[3]]
+		path := text[m[4]:m[5]]
+		paths = append(paths, pathEntry{path: path, depth: len(indent)})
+	}
+
+	opIdx := 0
+	idIdx := 0
+	for _, pe := range paths {
+		for opIdx < len(opMatches) {
+			m := opMatches[opIdx]
+			indent := text[m[2]:m[3]]
+			method := text[m[4]:m[5]]
+			if len(indent) <= pe.depth {
+				break
+			}
+			normPath := contracts2.NormalizeHTTPPath(pe.path)
+
+			operationID := ""
+			if idIdx < len(opIDMatches) {
+				idMatch := opIDMatches[idIdx]
+				operationID = text[idMatch[2]:idMatch[3]]
+				idIdx++
+			}
+			if operationID == "" {
+				operationID = method + "_" + strings.ReplaceAll(pe.path, "/", "_")
+			}
+
+			contractID := contracts2.MakeContractID(contracts2.ContractOpenAPI, method+" "+normPath, method, "", normPath)
+			out = append(out, contracts2.Contract{
+				ID:         contractID,
+				Type:       contracts2.ContractOpenAPI,
+				Role:       contracts2.RoleProvider,
+				FilePath:   filePath,
+				Meta:       map[string]any{"path": normPath, "operationId": operationID},
+				Confidence: 0.9,
+			})
+			opIdx++
 		}
 	}
 

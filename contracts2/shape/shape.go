@@ -1,4 +1,4 @@
-// Package shape 提供请求/响应体结构提取功能。
+// Package shape 提供多语言复合类型结构提取功能。
 package shape
 
 import (
@@ -7,17 +7,79 @@ import (
 	"github.com/winezer0/codeindex/contracts2"
 )
 
-// ExtractShape 从 JSON 示例中提取结构信息。
-func ExtractShape(data []byte) (map[string]interface{}, error) {
-	var result map[string]interface{}
-	if err := json.Unmarshal(data, &result); err != nil {
-		return nil, err
-	}
-	return result, nil
+// Shape 表示一个复合类型结构。
+type Shape struct {
+	Name      string         `json:"name"`
+	Type      string         `json:"type,omitempty"`
+	Fields    []ShapeField   `json:"fields,omitempty"`
+	JSONShape map[string]any `json:"json_shape,omitempty"`
 }
 
-// InferType 从值推断类型名称。
-func InferType(v interface{}) string {
+// ShapeField 表示结构中的一个字段。
+type ShapeField struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	JSONTag  string `json:"json_tag,omitempty"`
+	Required bool   `json:"required"`
+	Repeated bool   `json:"repeated,omitempty"`
+	Comment  string `json:"comment,omitempty"`
+}
+
+// ExtractShape 从 JSON 数据中提取 Shape 结构。
+func ExtractShape(data []byte) (*Shape, error) {
+	var raw map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+
+	shape := &Shape{
+		Fields:    []ShapeField{},
+		JSONShape: raw,
+	}
+
+	if name, ok := raw["name"].(string); ok {
+		shape.Name = name
+	}
+	if typ, ok := raw["type"].(string); ok {
+		shape.Type = typ
+	}
+
+	if fieldsraw, ok := raw["fields"].([]any); ok {
+		for _, f := range fieldsraw {
+			fmap, ok := f.(map[string]any)
+			if !ok {
+				continue
+			}
+			sf := ShapeField{
+				Required: true,
+			}
+			if n, ok := fmap["name"].(string); ok {
+				sf.Name = n
+			}
+			if t, ok := fmap["type"].(string); ok {
+				sf.Type = t
+			}
+			if tag, ok := fmap["json_tag"].(string); ok {
+				sf.JSONTag = tag
+			}
+			if req, ok := fmap["required"].(bool); ok {
+				sf.Required = req
+			}
+			if rep, ok := fmap["repeated"].(bool); ok {
+				sf.Repeated = rep
+			}
+			if c, ok := fmap["comment"].(string); ok {
+				sf.Comment = c
+			}
+			shape.Fields = append(shape.Fields, sf)
+		}
+	}
+
+	return shape, nil
+}
+
+// InferType 从值推断类型。
+func InferType(v any) string {
 	switch val := v.(type) {
 	case string:
 		return "string"
@@ -30,18 +92,18 @@ func InferType(v interface{}) string {
 		return "bool"
 	case nil:
 		return "null"
-	case []interface{}:
+	case []any:
 		return "array"
-	case map[string]interface{}:
+	case map[string]any:
 		return "object"
 	default:
 		return "unknown"
 	}
 }
 
-// EnrichShapeMeta 将 shape 信息写入学契约 Meta。
-func EnrichShapeMeta(c *contracts2.Contract, shape map[string]interface{}) {
-	if c == nil || len(shape) == 0 {
+// EnrichShapeMeta 将 shape 写入契约 Meta。
+func EnrichShapeMeta(c *contracts2.Contract, shape *Shape) {
+	if c == nil || shape == nil {
 		return
 	}
 	if c.Meta == nil {

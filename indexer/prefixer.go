@@ -4,6 +4,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/codeindex/pkg/projectdetect"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -30,6 +31,12 @@ func (idx *Indexer) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes.
 		// 更新 workspace_id 元数据
 		if idx.workspaceID != "" {
 			n.WorkspaceID = idx.workspaceID
+		}
+
+		// 自动推导 ProjectID：从文件路径向上查找项目配置文件。
+		// 若节点已有 ProjectID（由外部注入）则保留。
+		if n.ProjectID == "" {
+			n.ProjectID = projectdetect.DetectProjectID(n.FilePath)
 		}
 
 		// TODO 后面的不知道还需要吗
