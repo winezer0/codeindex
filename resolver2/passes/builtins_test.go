@@ -1,0 +1,114 @@
+package passes
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestAttributeGoBuiltins_FunctionCall(t *testing.T) {
+	g := graph_memory.New()
+	owner := "pkg/foo.go::Run"
+	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/foo.go", Language: "go"})
+	edge := &basetypes.Edge{From: owner, To: "UNRS::append", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 5}
+	g.AddEdge(edge)
+
+	AttributeGoBuiltins(g)
+
+	assert.Equal(t, "NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Source:std]", edge.To,
+		"call to `append` must retarget onto NODE::[builtin]::[append]::...")
+	n := g.GetNode("NODE::[builtin]::[append]::[]::[0]::[0]::[Language:go]::[Source:std]")
+	require.NotNil(t, n, "KindBuiltin node must be materialised")
+	assert.Equal(t, basetypes.KindBuiltin, n.Kind)
+	assert.Equal(t, "append", n.Name)
+	assert.Equal(t, "go", n.Language)
+	assert.Equal(t, true, n.Meta["builtin"])
+	assert.Equal(t, "func", n.Meta["builtin_kind"])
+}
+
+func TestAttributeGoBuiltins_Type(t *testing.T) {
+	g := graph_memory.New()
+	owner := "pkg/foo.go::Handler"
+	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "Handler", FilePath: "pkg/foo.go", Language: "go"})
+
+	paramID := owner + "#param:s"
+	g.AddNode(&basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "s", FilePath: "pkg/foo.go", Language: "go"})
+	edge := &basetypes.Edge{From: paramID, To: "UNRS::string", Kind: basetypes.EdgeTypedAs, SourceFile: "pkg/foo.go", Line: 1}
+	g.AddEdge(edge)
+
+	AttributeGoBuiltins(g)
+
+	assert.Equal(t, "NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Source:std]", edge.To,
+		"typed_as `string` must retarget onto NODE::[builtin]::[string]::[PkgName:type]...")
+	n := g.GetNode("NODE::[builtin]::[string]::[]::[0]::[0]::[PkgName:type]::[Language:go]::[Source:std]")
+	require.NotNil(t, n)
+	assert.Equal(t, basetypes.KindBuiltin, n.Kind)
+	assert.Equal(t, "type", n.Meta["builtin_kind"])
+}
+
+func TestAttributeGoBuiltins_DedupedAcrossManyEdges(t *testing.T) {
+	g := graph_memory.New()
+	owner := "pkg/foo.go::F"
+	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
+
+	// 同一函数中多次调用 len。
+	for i := 1; i <= 5; i++ {
+		g.AddEdge(&basetypes.Edge{From: owner, To: "UNRS::len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: i})
+	}
+
+	AttributeGoBuiltins(g)
+
+	// 无论有多少条边引用，每个唯一内置只应创建一个 KindBuiltin 节点。
+	count := 0
+	for n := range g.NodesByKind(basetypes.KindBuiltin) {
+		if n.ID == "NODE::[builtin]::[len]::[]::[0]::[0]::[Language:go]::[Source:std]" {
+			count++
+		}
+	}
+	assert.Equal(t, 1, count, "exactly one KindBuiltin per unique builtin")
+}
+
+func TestAttributeGoBuiltins_NonGoLeftAlone(t *testing.T) {
+	g := graph_memory.New()
+	// Python 源发出对 `len`（Python 内置）的引用
+	// — 绝不应被归属到 Go 的 `len` 内置。
+	owner := "pkg/app.py::process"
+	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "process", FilePath: "pkg/app.py", Language: "python"})
+	edge := &basetypes.Edge{From: owner, To: "UNRS::len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/app.py", Line: 1}
+	g.AddEdge(edge)
+
+	AttributeGoBuiltins(g)
+
+	assert.Equal(t, "UNRS::len", edge.To,
+		"Python source must NOT cross-bind to Go's len builtin")
+}
+
+func TestAttributeGoBuiltins_UnknownNameLeftAlone(t *testing.T) {
+	g := graph_memory.New()
+	owner := "pkg/foo.go::F"
+	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
+	edge := &basetypes.Edge{From: owner, To: "UNRS::myCustomFunc", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 1}
+	g.AddEdge(edge)
+
+	AttributeGoBuiltins(g)
+
+	assert.Equal(t, "UNRS::myCustomFunc", edge.To,
+		"non-builtin names must stay unresolved")
+}
+
+func TestAttributeGoBuiltins_QualifiedShapeLeftAlone(t *testing.T) {
+	g := graph_memory.New()
+	owner := "pkg/foo.go::F"
+	g.AddNode(&basetypes.Node{ID: owner, Kind: basetypes.KindFunction, Name: "F", FilePath: "pkg/foo.go", Language: "go"})
+
+	// `*.len` 是限定名 — 留给其他 pass 处理。
+	edge := &basetypes.Edge{From: owner, To: "UNRS::*.len", Kind: basetypes.EdgeArgOf, SourceFile: "pkg/foo.go", Line: 1}
+	g.AddEdge(edge)
+
+	AttributeGoBuiltins(g)
+
+	assert.Equal(t, "UNRS::*.len", edge.To, "qualified `*.len` shape must be left alone")
+}

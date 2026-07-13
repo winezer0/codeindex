@@ -14,7 +14,7 @@ import (
 	"github.com/winezer0/codeindex/enhance/tsaliasutil"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
-	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/codeindex/resolver2"
 	"github.com/winezer0/codeindex/semantic/semmgr"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
@@ -28,7 +28,7 @@ type Indexer struct {
 	indexCount atomic.Int32
 
 	registry         *tsmgr.Registry
-	resolver         *resolver.Resolver
+	resolver         *resolver2.Resolver
 	config           IndexConfig
 	transforms       *transformPipeline
 	excludeMatcher   *excludes.Matcher
@@ -321,7 +321,7 @@ func (idx *Indexer) extractFile(relPath, lang string, src []byte) (*basetypes.Ex
 func (idx *Indexer) runPostParsePasses() {
 	// Resolve edges (imports, references).
 	if idx.resolver == nil {
-		idx.resolver = resolver.New(idx.graph)
+		idx.resolver = resolver2.New(idx.graph)
 	}
 
 	// Inject LSP helper for enhanced symbol resolution (TypeScript/JavaScript/etc.)
