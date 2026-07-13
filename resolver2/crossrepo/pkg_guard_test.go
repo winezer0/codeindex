@@ -9,8 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestBuildImportClosure verifies BuildImportClosure maps each file to the set
-// of directories reachable via resolved imports.
+// TestBuildImportClosure 验证 BuildImportClosure 将每个文件映射到通过已解析导入可达的目录集合。
 func TestBuildImportClosure(t *testing.T) {
 	g := graph_memory.New()
 
@@ -43,8 +42,7 @@ func TestBuildImportClosure(t *testing.T) {
 	}
 }
 
-// TestGuardCrossPackageCallEdges_RevertsUnreachable verifies that a resolved
-// call to an un-imported package gets reverted by the guard.
+// TestGuardCrossPackageCallEdges_RevertsUnreachable 验证已解析到未导入包的调用被守卫还原。
 func TestGuardCrossPackageCallEdges_RevertsUnreachable(t *testing.T) {
 	g := graph_memory.New()
 
@@ -88,7 +86,7 @@ func TestGuardCrossPackageCallEdges_RevertsUnreachable(t *testing.T) {
 	}
 }
 
-// TestGuardCrossPackageCallEdges_KeepsSamePackage verifies same-package calls survive the guard.
+// TestGuardCrossPackageCallEdges_KeepsSamePackage 验证同包调用在守卫中存活。
 func TestGuardCrossPackageCallEdges_KeepsSamePackage(t *testing.T) {
 	g := graph_memory.New()
 
@@ -117,8 +115,7 @@ func TestGuardCrossPackageCallEdges_KeepsSamePackage(t *testing.T) {
 	}
 }
 
-// TestGuardCrossPackageCallEdges_KeepsImportedPackage verifies calls to imported
-// packages survive the guard.
+// TestGuardCrossPackageCallEdges_KeepsImportedPackage 验证对导入包的调用在守卫中存活。
 func TestGuardCrossPackageCallEdges_KeepsImportedPackage(t *testing.T) {
 	g := graph_memory.New()
 
@@ -152,8 +149,7 @@ func TestGuardCrossPackageCallEdges_KeepsImportedPackage(t *testing.T) {
 	}
 }
 
-// TestGuardCrossPackageCallEdges_KeepsImportedMethodCall verifies the guard
-// preserves a genuine cross-package method call.
+// TestGuardCrossPackageCallEdges_KeepsImportedMethodCall 验证守卫保留真实的跨包方法调用。
 func TestGuardCrossPackageCallEdges_KeepsImportedMethodCall(t *testing.T) {
 	g := graph_memory.New()
 
@@ -187,9 +183,8 @@ func TestGuardCrossPackageCallEdges_KeepsImportedMethodCall(t *testing.T) {
 	}
 }
 
-// TestGuardCrossPackageCallEdges_LeavesStructuredEdges confirms the guard never
-// touches structured targets (extern::, import::, etc.) — only bare-name
-// call targets (UNRS::Foo or UNRS::*.foo).
+// TestGuardCrossPackageCallEdges_LeavesStructuredEdges 确认守卫从不触碰结构化目标
+//（extern::, import:: 等）——仅触碰裸名称调用目标（UNRS::Foo 或 UNRS::*.foo）。
 func TestGuardCrossPackageCallEdges_LeavesStructuredEdges(t *testing.T) {
 	g := graph_memory.New()
 
@@ -220,9 +215,8 @@ func TestGuardCrossPackageCallEdges_LeavesStructuredEdges(t *testing.T) {
 	}
 }
 
-// TestGuardCrossPackageCallEdges_RevertRoutedThroughProvenance proves the guard's
-// provenance revert goes through Graph.SetEdgeProvenance rather than a bare Origin
-// write: clearing it is counted as an edge-identity revision.
+// TestGuardCrossPackageCallEdges_RevertRoutedThroughProvenance 证明守卫的来源还原通过 Graph.SetEdgeProvenance 进行，
+// 而不是裸写 Origin：清除它被视为边标识修订。
 func TestGuardCrossPackageCallEdges_RevertRoutedThroughProvenance(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "pkgA/a.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkgA/a.go", Language: "go", PkgName: "r"})
@@ -256,7 +250,7 @@ func TestGuardCrossPackageCallEdges_RevertRoutedThroughProvenance(t *testing.T) 
 	}
 }
 
-// TestIsBareNameCallTarget verifies the bare-name vs structured target detection.
+// TestIsBareNameCallTarget 验证裸名称与结构化目标检测。
 func TestIsBareNameCallTarget(t *testing.T) {
 	cases := []struct {
 		target string
@@ -281,7 +275,7 @@ func TestIsBareNameCallTarget(t *testing.T) {
 	}
 }
 
-// TestIsCallLikeEdge verifies call-like edge kind detection.
+// TestIsCallLikeEdge 验证调用类边类型检测。
 func TestIsCallLikeEdge(t *testing.T) {
 	if !IsCallLikeEdge(basetypes.EdgeCalls) {
 		t.Error("EdgeCalls should be call-like")
@@ -297,7 +291,7 @@ func TestIsCallLikeEdge(t *testing.T) {
 	}
 }
 
-// TestUtilFunctions exercises the shared utility functions.
+// TestUtilFunctions 测试共享工具函数。
 func TestUtilFunctions(t *testing.T) {
 	// identifierFromTarget
 	t.Run("identifierFromTarget", func(t *testing.T) {
@@ -384,7 +378,7 @@ func TestUtilFunctions(t *testing.T) {
 	})
 }
 
-// TestEdgeTypes verifies edge kinds exported from util.go align with basetypes.
+// TestEdgeTypes 验证 util.go 导出的边类型与 basetypes 一致。
 func TestEdgeTypes(t *testing.T) {
 	// Verify CrossRepoKindFor returns valid kinds for base edge types.
 	for _, kind := range []basetypes.EdgeKind{

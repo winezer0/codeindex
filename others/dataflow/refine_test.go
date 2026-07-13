@@ -157,9 +157,8 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 	}
 }
 
-// A param whose binding ID carries a `@<position>` suffix (the form
-// every non-Go extractor mints) must still anchor onto the CFG's
-// param statement so the hop is refined, not silently skipped.
+// 绑定 ID 带有 `@<position>` 后缀的参数（每个非 Go 提取器都会生成的形式）
+// 仍必须锚定到 CFG 的 param 语句上，以便跳转被优化，而非静默跳过。
 func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 	g := graph_memory.New()
 	owner := "shape.go::F"
@@ -187,10 +186,8 @@ func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 	}
 }
 
-// A confirmed path that is LONGER than a competing pruned path must
-// still rank ahead of it: confidence demotion alone can't move a
-// pruned hop past a shorter confirmed one when length is the primary
-// sort key, so pruned paths must sink categorically.
+// 比竞争剪枝路径更长的已确认路径仍必须排在其前面：当长度是主要排序键时，
+// 仅靠置信度降级无法将剪枝跳转移至更短的已确认路径之前，因此剪枝路径必须绝对下沉。
 func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {
 	// Reuse the fixture's stale b@+2 → d@+5 hop (pruned, 1 hop) and
 	// build a longer confirmed route a → b → c → sink (3 hops) to the

@@ -440,7 +440,7 @@ func f() int {
 	}
 }
 
-// Branch merge unions: both arm definitions reach the post-join use.
+// 分支合并联合：两个分支的定义都到达合并后的使用点。
 func TestReachingBranchMergeUnion(t *testing.T) {
 	c := mustBuild(t, `
 func f(a bool) int {
@@ -467,8 +467,7 @@ func f(a bool) int {
 	}
 }
 
-// One-armed if: the initial def survives the merge alongside the arm
-// def.
+// 单臂 if：初始定义与分支定义一起在合并点存活。
 func TestReachingOneArmedIfKeepsBoth(t *testing.T) {
 	c := mustBuild(t, `
 func f(a bool) int {
@@ -489,8 +488,7 @@ func f(a bool) int {
 	}
 }
 
-// Loop-carried defs: a def at the loop bottom reaches the use at the
-// loop top on the next iteration.
+// 循环携带定义：循环底部的定义在下一次迭代中到达循环顶部的使用点。
 func TestReachingLoopCarried(t *testing.T) {
 	c := mustBuild(t, `
 func f(n int) int {
@@ -529,7 +527,7 @@ func f(n int) int {
 	}
 }
 
-// Parameters are block-0 definitions reaching every unshadowed use.
+// 参数是块 0 的定义，到达每个未被遮盖的使用点。
 func TestReachingParamsReachUses(t *testing.T) {
 	c := mustBuild(t, `
 func f(a int, b int) int {
@@ -552,7 +550,7 @@ func f(a int, b int) int {
 	}
 }
 
-// A use with no defining statement (package global) produces no chain.
+// 没有定义语句的使用（包全局变量）不产生链。
 func TestReachingGlobalsHaveNoChain(t *testing.T) {
 	c := mustBuild(t, `
 func f() int {
@@ -566,8 +564,7 @@ func f() int {
 	}
 }
 
-// Early return prunes: a def after the return in the same branch
-// can't reach uses before it.
+// 提前返回剪枝：同一分支中 return 后的定义无法到达其之前的使用点。
 func TestReachingEarlyReturnIsolation(t *testing.T) {
 	c := mustBuild(t, `
 func f(a bool) int {
@@ -605,8 +602,7 @@ func f(a bool) int {
 	}
 }
 
-// Statement granularity: two uses of the same variable in different
-// statements get independent chains.
+// 语句粒度：同一变量在不同语句中的两次使用获得独立的链。
 func TestReachingStatementGranularity(t *testing.T) {
 	c := mustBuild(t, `
 func f() int {
@@ -632,8 +628,7 @@ func f() int {
 	}
 }
 
-// Closures are opaque: assignments inside a func literal don't
-// define in the enclosing frame.
+// 闭包是不透明的：函数字面量内的赋值不会在外部框架中定义。
 func TestClosureOpaque(t *testing.T) {
 	c := mustBuild(t, `
 func f() int {

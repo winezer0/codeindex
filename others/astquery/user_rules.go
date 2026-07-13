@@ -68,9 +68,8 @@ func LoadUserRulesFile(path string) (int, error) {
 	return LoadUserRulesData(data)
 }
 
-// toDetector converts a TOML rule into a registrable Detector. The
-// detector name is prefixed `user:` so a user rule can never clobber a
-// bundled SAST / hygiene rule.
+// toDetector 将 TOML 规则转换为可注册的 Detector。
+// 探测器名称前缀为 `user:`，以便用户规则永远不会覆盖捆绑的 SAST / hygiene 规则。
 func (r userRule) toDetector() (*Detector, error) {
 	name := strings.TrimSpace(r.Name)
 	if name == "" {

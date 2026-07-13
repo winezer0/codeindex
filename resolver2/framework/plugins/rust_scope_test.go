@@ -74,8 +74,7 @@ func callTargetsFromRust(g graph_store.Store, fromID string) []string {
 
 // ── Tests ────────────────────────────────────────────────────────────
 
-// TestRustScope_ImplMethodOwner: Foo::new() in run() resolves to
-// impl Foo's new method, not Bar's new.
+// TestRustScope_ImplMethodOwner：run() 中的 Foo::new() 解析为 impl Foo 的 new 方法，而非 Bar 的 new。
 func TestRustScope_ImplMethodOwner(t *testing.T) {
 	src := `
 struct Foo {}
@@ -109,8 +108,7 @@ fn run() {
 	require.NotContains(t, targets, wantBar, "Foo::new() must NOT land on Bar's new")
 }
 
-// TestRustScope_SelfReceiver: self.bar() and Self::new() inside
-// impl Foo land on Foo.bar / Foo.new respectively.
+// TestRustScope_SelfReceiver：impl Foo 内的 self.bar() 和 Self::new() 分别落在 Foo.bar / Foo.new 上。
 func TestRustScope_SelfReceiver(t *testing.T) {
 	src := `
 struct Foo {}
@@ -148,8 +146,7 @@ impl Other {
 	require.NotContains(t, targets, otherNew, "Self::new() must not resolve to Other.new")
 }
 
-// TestRustScope_ModulePath: crate::util::helper() resolves to the
-// helper free function via its trailing segment.
+// TestRustScope_ModulePath：crate::util::helper() 通过其尾段解析为 helper 自由函数。
 func TestRustScope_ModulePath(t *testing.T) {
 	src := `
 fn helper() {}
@@ -185,8 +182,7 @@ fn run() {
 	}
 }
 
-// TestRustScope_LocalShadowsImport: a local parameter shadows an
-// imported item with the same name — the call stays unresolved.
+// TestRustScope_LocalShadowsImport：局部参数遮盖同名的导入项——调用保持未解析。
 func TestRustScope_LocalShadowsImport(t *testing.T) {
 	src := `
 fn helper() {}
@@ -213,8 +209,7 @@ fn run(helper: u32) {
 	}
 }
 
-// TestRustScope_AmbiguousResolvesToSameFile: two types with the same name
-// each have the method — the call resolves to the same-file type.
+// TestRustScope_AmbiguousResolvesToSameFile：两个同名类型各自有该方法——调用解析到同文件类型。
 func TestRustScope_AmbiguousResolvesToSameFile(t *testing.T) {
 	fileA := `
 struct Widget {}
@@ -262,8 +257,7 @@ fn run() {
 	}
 }
 
-// TestRustScope_Idempotent: a second run does not alter the resolved
-// state nor produce additional rebindings.
+// TestRustScope_Idempotent：第二次运行不会改变已解析状态，也不会产生额外的重新绑定。
 func TestRustScope_Idempotent(t *testing.T) {
 	src := `
 struct Foo {}
@@ -297,17 +291,15 @@ impl Foo {
 	require.GreaterOrEqual(t, first, 1, "expected at least self.helper() to be resolved")
 }
 
-// TestRustScope_NoOpOnNonRust: the pass is a no-op when there are no
-// Rust nodes.
+// TestRustScope_NoOpOnNonRust：当没有 Rust 节点时，pass 为无操作。
 func TestRustScope_NoOpOnNonRust(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "x.go::F", Kind: basetypes.KindFunction, Name: "F", Language: "go"})
 	require.Equal(t, 0, resolveRustScopeCalls(g))
 }
 
-// TestRustScope_ExtractorStampsPathMeta: the extractor stamps
-// rust_path meta on path-style call edges so the resolver can
-// consume them.
+// TestRustScope_ExtractorStampsPathMeta：提取器在路径样式调用边上标记 rust_path 元数据，
+// 以便解析器可以使用它们。
 func TestRustScope_ExtractorStampsPathMeta(t *testing.T) {
 	src := `
 struct Foo {}

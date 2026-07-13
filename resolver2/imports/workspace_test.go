@@ -18,10 +18,8 @@ func memberOf(filePath string) string {
 	return ""
 }
 
-// TestPickSameWorkspaceFile_PrefersSameWorkspaceCandidate verifies the
-// same-workspace preference: a bare import name that matches a
-// directory in two different package-manager workspace members
-// resolves to the candidate sharing the importer's own member.
+// TestPickSameWorkspaceFile_PrefersSameWorkspaceCandidate 验证同工作区偏好：一个与两个不同包管理器工作区成员中的目录都匹配的裸导入名称，
+// 解析为与导入者同成员的那个候选项。
 func TestPickSameWorkspaceFile_PrefersSameWorkspaceCandidate(t *testing.T) {
 	caller := "packages/app/src/main.ts"
 	candidates := []*basetypes.Node{
@@ -36,9 +34,7 @@ func TestPickSameWorkspaceFile_PrefersSameWorkspaceCandidate(t *testing.T) {
 	}
 }
 
-// TestPickSameWorkspaceFile_NilLookupReturnsNil confirms that
-// without a workspace lookup the function returns nil — no regression
-// for non-workspace repos.
+// TestPickSameWorkspaceFile_NilLookupReturnsNil 确认没有工作区查找时函数返回 nil——非工作区仓库无回归。
 func TestPickSameWorkspaceFile_NilLookupReturnsNil(t *testing.T) {
 	caller := "src/main.ts"
 	candidates := []*basetypes.Node{
@@ -52,8 +48,7 @@ func TestPickSameWorkspaceFile_NilLookupReturnsNil(t *testing.T) {
 	}
 }
 
-// TestPickSameWorkspaceFile_NoMatchFallsThrough confirms that when
-// the importer belongs to no workspace member the function returns nil.
+// TestPickSameWorkspaceFile_NoMatchFallsThrough 确认当导入者不属于任何工作区成员时函数返回 nil。
 func TestPickSameWorkspaceFile_NoMatchFallsThrough(t *testing.T) {
 	// Importer is outside every `packages/*` member directory.
 	caller := "tools/cli/main.ts"
@@ -68,9 +63,8 @@ func TestPickSameWorkspaceFile_NoMatchFallsThrough(t *testing.T) {
 	}
 }
 
-// TestPickSameWorkspaceFile_AmbiguousLeavesTieBreak pins the unit
-// contract: when several candidates share the importer's workspace the
-// helper returns nil so the caller's existing tie-break decides.
+// TestPickSameWorkspaceFile_AmbiguousLeavesTieBreak 固定单元契约：当多个候选项共享导入者的工作区时，
+// 辅助函数返回 nil，由调用者的现有平局打破机制决定。
 func TestPickSameWorkspaceFile_AmbiguousLeavesTieBreak(t *testing.T) {
 	caller := "packages/app/src/main.ts"
 	candidates := []*basetypes.Node{

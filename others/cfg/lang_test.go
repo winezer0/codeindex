@@ -111,8 +111,7 @@ func TestPythonForAndTryExceptFinally(t *testing.T) {
 }
 
 func TestPythonIndentedMethodDedents(t *testing.T) {
-	// A method sliced out of a class body keeps its indentation —
-	// Build must dedent before parsing.
+	// 从类体切片出来的方法保持其缩进——Build 必须在解析前取消缩进。
 	c := mustBuild(t, `    def m(self, a):
         x = a
         return x
@@ -127,9 +126,8 @@ func TestPythonIndentedMethodDedents(t *testing.T) {
 	}
 }
 
-// Python match: arms live inside the match body block, not as direct
-// children of match_statement. Each arm's pattern, body and chains
-// must survive into the CFG, and capture patterns bind names.
+// Python match：分支位于 match 体块内，而不是 match_statement 的直接子节点。
+// 每个分支的模式、体和链必须存活到 CFG 中，捕获模式绑定名称。
 func TestPythonMatchArmsAndCaptures(t *testing.T) {
 	c := mustBuild(t, `def f(x):
     match x:
@@ -169,8 +167,7 @@ func TestPythonMatchArmsAndCaptures(t *testing.T) {
 	}
 }
 
-// Python match guard: the guard reads variables, it must not turn
-// them into phantom definitions.
+// Python match guard：guard 读取变量，不能将它们变成幻影定义。
 func TestPythonMatchGuardReadsNotDefines(t *testing.T) {
 	c := mustBuild(t, `def f(x, lo):
     match x:
@@ -194,8 +191,7 @@ func TestPythonMatchGuardReadsNotDefines(t *testing.T) {
 	}
 }
 
-// Python for-else: a `break` skips the else clause, so the break-path
-// definition is not killed by the else's reassignment.
+// Python for-else：`break` 跳过 else 子句，因此 break 路径的定义不会被 else 的重新赋值杀死。
 func TestPythonForElseBreakSkipsElse(t *testing.T) {
 	c := mustBuild(t, `def f(items, target):
     found = -1
@@ -325,8 +321,7 @@ func TestJavaScriptForOfAndLabeledBreak(t *testing.T) {
 }
 
 func TestTypeScriptMethodClassWrap(t *testing.T) {
-	// A class method sliced out of its class doesn't parse
-	// standalone — Build retries inside a synthetic class wrapper.
+	// 从类中切片出来的类方法无法独立解析——Build 在合成的类包装器内重试。
 	c := mustBuild(t, `private compute(a: number): number {
   let x: number = a * 2;
   if (x > 10) {
@@ -453,7 +448,7 @@ func TestJavaEnhancedForHeader(t *testing.T) {
 	}
 }
 
-// Java method-call names must not register as variable uses.
+// Java 方法调用名称不得注册为变量使用。
 func TestJavaMethodNameNotAUse(t *testing.T) {
 	c := mustBuild(t, `int f(java.util.List<Integer> list) {
   int size = 99;
@@ -469,9 +464,8 @@ func TestJavaMethodNameNotAUse(t *testing.T) {
 	}
 }
 
-// Java arrow-form switch: `case 1 -> { … }` never falls through. The
-// arm bodies must not be chained to one another by a phantom seq edge;
-// the post-switch use must see every arm's def but no fallthrough.
+// Java 箭头形式 switch：`case 1 -> { … }` 永不穿透。分支体不得通过幻影 seq 边彼此链接；
+// switch 后的使用必须看到每个分支的定义但不穿透。
 func TestJavaArrowSwitchNoFallthrough(t *testing.T) {
 	c := mustBuild(t, `int f(int x) {
   int y = 0;
@@ -549,10 +543,9 @@ func TestRustMatchLoopsAndChains(t *testing.T) {
 	}
 }
 
-// Rust labeled break: `break 'outer` must exit the outer loop, so the
-// outer loop_end (holding `return s`) stays reachable. Before the fix
-// the label never resolved and the break leaked to the innermost
-// loop.
+// Rust 带标签的 break：`break 'outer` 必须退出外层循环，
+// 以便外层 loop_end（持有 `return s`）保持可达。修复前标签从未解析，
+// break 泄漏到最内层循环。
 func TestRustLabeledBreakExitsOuter(t *testing.T) {
 	c := mustBuild(t, `fn f() -> i32 {
     let mut s = 0;
@@ -585,9 +578,8 @@ func TestRustLabeledBreakExitsOuter(t *testing.T) {
 	}
 }
 
-// Rust match guard: the guard condition lives on the match_pattern as
-// its `condition` field; its reads must not become phantom binding
-// definitions that kill the real parameter def.
+// Rust match guard：guard 条件作为 `condition` 字段存在于 match_pattern 上；
+// 其读取不得成为杀死真实参数定义的幻影绑定定义。
 func TestRustMatchGuardReadsNotDefines(t *testing.T) {
 	c := mustBuild(t, `fn f(o: Option<i32>, z: i32) -> i32 {
     match o {

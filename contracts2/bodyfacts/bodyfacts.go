@@ -1,4 +1,5 @@
-// Package bodyfacts 提供基于 AST 的请求/响应体分析功能（Go 实现）。
+// bodyfacts 提供基于 AST 的请求/响应体分析（Go tree-sitter 路径）。
+// 内部语义分类与 parser/languages/golang/http_semantics.go 保持一致。
 package bodyfacts
 
 import (

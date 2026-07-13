@@ -8,11 +8,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestCaveatForZeroEdge_NotFoundMessage asserts a queried id that is not in
-// the graph (e.g. mistyped or missing its repo prefix) gets a caveat that
-// points at the id — while still carrying the untrustworthy class so a
-// safety gate trips — and that an existing zero-edge symbol keeps the
-// extraction-gap message.
+// TestCaveatForZeroEdge_NotFoundMessage 断言查询的 id 不在图中（例如拼写错误或缺少仓库前缀）
+// 时获得指向 id 的警告——同时仍然携带不可信类以便触发安全门——并且现有的零边符号保留 extraction-gap 消息。
 func TestCaveatForZeroEdge_NotFoundMessage(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "repo/a.go::Lonely", Kind: basetypes.KindFunction, Name: "Lonely"}) // exists, no edges
