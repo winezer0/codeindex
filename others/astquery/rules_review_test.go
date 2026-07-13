@@ -7,10 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestReviewRulesCompile drives every registered review detector
-// against a stub source per language so a tree-sitter pattern that
-// compiles in isolation but not under the engine fails at unit-test
-// time.
+// TestReviewRulesCompile 对每个注册的 review detector 使用每种语言的桩源码驱动测试，
+// 以便在单元测试时捕获单独编译正常但在引擎下失败的 tree-sitter 模式。
 func TestReviewRulesCompile(t *testing.T) {
 	stubs := map[string]struct {
 		file string
@@ -38,9 +36,8 @@ func TestReviewRulesCompile(t *testing.T) {
 	}
 }
 
-// TestReviewRulesFire pairs each review rule with a positive fixture
-// (must fire) and a negative fixture (must be silent), for Go and
-// Python.
+// TestReviewRulesFire 为每个 review rule 配对一个肯定测试固件（必须触发）和一个否定测试固件（必须静默），
+// 覆盖 Go 和 Python。
 func TestReviewRulesFire(t *testing.T) {
 	cases := []struct {
 		name string
@@ -94,9 +91,7 @@ func TestReviewRulesFire(t *testing.T) {
 	}
 }
 
-// TestReviewRulesCoverBothLanguages asserts the rulepack ships at
-// least one review detector for each of Go and Python (the languages
-// the spec requires).
+// TestReviewRulesCoverBothLanguages 断言规则包为 Go 和 Python（规范要求的语言）各提供至少一个 review detector。
 func TestReviewRulesCoverBothLanguages(t *testing.T) {
 	langs := map[string]int{}
 	for _, info := range DescribeDetectors() {

@@ -7,8 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestJSRulesCompile drives each JS+TS rule against a stub so a
-// tree-sitter pattern compile error surfaces at unit-test time.
+// TestJSRulesCompile 对每个 JS+TS 规则使用桩源码驱动测试，以便在单元测试时暴露 tree-sitter 模式编译错误。
 func TestJSRulesCompile(t *testing.T) {
 	const stub = "var x = 1;\n"
 	for _, info := range DescribeDetectors() {

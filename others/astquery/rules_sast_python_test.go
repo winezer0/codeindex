@@ -7,10 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPythonRulesCompile drives each registered Python SAST rule
-// against a stub source so we catch tree-sitter pattern compile
-// errors at unit-test time rather than waiting for an end-to-end
-// `analyze sast` call.
+// TestPythonRulesCompile 对每个注册的 Python SAST 规则使用桩源码驱动测试，
+// 以便在单元测试时捕获 tree-sitter 模式编译错误，而不是等待端到端的 `analyze sast` 调用。
 func TestPythonRulesCompile(t *testing.T) {
 	const stub = "x = 1\n"
 	for _, info := range DescribeDetectors() {
@@ -36,9 +34,7 @@ func TestPythonRulesCompile(t *testing.T) {
 	}
 }
 
-// Per-rule firing tests. Table-driven: each entry pairs the rule
-// name with (a) source that MUST trigger the rule and (b) source
-// that MUST NOT trigger the rule.
+// Per-rule 触发测试。表驱动：每个条目将规则名称与（a）必须触发规则的源码和（b）不得触发规则的源码配对。
 func TestPythonRulesFire(t *testing.T) {
 	cases := []struct {
 		name string

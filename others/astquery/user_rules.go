@@ -8,8 +8,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// userRuleFile is the TOML schema for a pluggable domain-extractor
-// rule file:
+// userRuleFile 是可插拔领域提取器规则文件的 TOML 模式：
 //
 //	[[rule]]
 //	name        = "feature-flag-register"
@@ -23,9 +22,8 @@ type userRuleFile struct {
 	Rule []userRule `toml:"rule"`
 }
 
-// userRule is one TOML-defined domain-extractor rule. Each becomes an
-// astquery Detector registered under Category "domain", so the whole
-// rule-execution and `analyze kind=domain` surface is reused.
+// userRule 是一个 TOML 定义的领域提取器规则。每个都成为在 Category "domain" 下注册的
+// astquery Detector，因此整个规则执行和 `analyze kind=domain` 表面被重用。
 type userRule struct {
 	Name        string `toml:"name"`
 	Description string `toml:"description"`
@@ -40,11 +38,10 @@ type userRule struct {
 	Query map[string]string `toml:"query"`
 }
 
-// LoadUserRulesData parses TOML domain-extractor rule definitions and
-// registers each as an astquery Detector under Category "domain".
-// Returns the number of rules registered. A parse error or an invalid
-// rule aborts the load — already-registered rules from the same file
-// stay registered.
+// LoadUserRulesData 解析 TOML 领域提取器规则定义，
+// 并将每个注册为 Category "domain" 下的 astquery Detector。
+// 返回注册的规则数量。解析错误或无效规则中止加载 —
+// 来自同一文件的已注册规则保持注册状态。
 func LoadUserRulesData(data []byte) (int, error) {
 	var f userRuleFile
 	if err := toml.Unmarshal(data, &f); err != nil {
@@ -62,7 +59,7 @@ func LoadUserRulesData(data []byte) (int, error) {
 	return n, nil
 }
 
-// LoadUserRulesFile reads a TOML rule file and registers its rules.
+// LoadUserRulesFile 读取 TOML 规则文件并注册其规则。
 func LoadUserRulesFile(path string) (int, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // path is operator-supplied config
 	if err != nil {

@@ -20,16 +20,13 @@ import (
 	tslang "github.com/winezer0/parser/tsitter/typescript"
 )
 
-// DefaultLanguageResolver maps the language strings stored on
-// KindFile nodes to their tree-sitter binding. The mapping covers
-// every language the bundled detectors reference plus a handful of
-// extras for raw-pattern queries. Languages that fall outside this
-// list return nil — the engine then skips the matching targets
-// (ast-grep behaves identically when its grammar isn't available).
+// DefaultLanguageResolver 将 KindFile 节点上存储的语言字符串映射到
+// 其 tree-sitter 绑定。该映射涵盖捆绑探测器引用的每种语言，
+// 以及少量用于原始模式查询的额外语言。在此列表之外的语言返回 nil —
+// 引擎随后跳过匹配的目标（当语法不可用时 ast-grep 行为相同）。
 //
-// To extend: add the import + entry here. The detector definitions
-// reference languages by string, not by binding pointer, so adding a
-// language here doesn't require touching detectors.go.
+// 扩展：在此处添加导入和条目。探测器定义通过字符串引用语言，
+// 而不是通过绑定指针，因此在此处添加语言不需要触碰 detectors.go。
 func DefaultLanguageResolver(name string) *sitter.Language {
 	switch name {
 	case "go":

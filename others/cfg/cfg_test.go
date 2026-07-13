@@ -304,10 +304,9 @@ func breakEdgeTarget(c *CFG, br *Statement) int {
 	return -1
 }
 
-// A `break` inside a Go select must exit the select, not the
-// enclosing loop. With the fix the break targets the switch_end
-// block; without it the break leaked to the loop / function exit and
-// the statement after the select became unreachable.
+// Go select 内的 `break` 必须退出 select，而不是外围循环。
+// 修复后 break 的目标是 switch_end 块；修复前 break 泄漏到循环/函数出口，
+// select 后的语句变得不可达。
 func TestBuildGoSelectBreakExitsSelect(t *testing.T) {
 	c := mustBuild(t, `func f(ch chan int) int {
 	s := 0
@@ -339,10 +338,9 @@ func TestBuildGoSelectBreakExitsSelect(t *testing.T) {
 	}
 }
 
-// A labeled Go switch: `break L` must resolve to the switch end so
-// the post-switch use sees the in-case definition. Before the fix the
-// labeled break leaked to the function exit, so `s = 1` never reached
-// `return s`.
+// 带标签的 Go switch：`break L` 必须解析到 switch 结束处，
+// 以便 switch 后的使用能看到 case 内的定义。修复前带标签的 break 泄漏到函数出口，
+// 导致 `s = 1` 永远无法到达 `return s`。
 func TestBuildGoLabeledSwitchBreak(t *testing.T) {
 	c := mustBuild(t, `func f(x int) int {
 	s := 0
@@ -371,8 +369,8 @@ func TestBuildGoLabeledSwitchBreak(t *testing.T) {
 	}
 }
 
-// A Go type switch `switch v := x.(type)` must define the alias v;
-// every use of v inside the cases must chain back to it.
+// Go 类型 switch `switch v := x.(type)` 必须定义别名 v；
+// case 内 v 的每次使用必须链回到该定义。
 func TestBuildGoTypeSwitchAliasDefines(t *testing.T) {
 	c := mustBuild(t, `func f(x interface{}) int {
 	switch v := x.(type) {
@@ -420,8 +418,7 @@ func containsString(xs []string, x string) bool {
 // reaching definitions — textbook shapes
 // ---------------------------------------------------------------------------
 
-// Redefinition kills: the second assignment must be the only def
-// reaching the final use.
+// 重定义杀死：第二次赋值必须是到达最终使用的唯一定义。
 func TestReachingRedefinitionKills(t *testing.T) {
 	c := mustBuild(t, `
 func f() int {
