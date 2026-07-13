@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/semantic/lspclient"
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // nodeLocator 维护图节点到文件的索引，用于将 LSP 返回的位置信息匹配到图节点。
@@ -15,7 +15,7 @@ type nodeLocator struct {
 }
 
 // newNodeLocator 基于图创建节点定位器。
-func newNodeLocator(g semtypes.Store, languages []string) *nodeLocator {
+func newNodeLocator(g memstore.Store, languages []string) *nodeLocator {
 	idx := &nodeLocator{byFile: make(map[string][]*basetypes.Node), byFileName: make(map[string]map[string][]*basetypes.Node)}
 	for _, n := range g.AllNodes() {
 		if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindImport {

@@ -1,4 +1,4 @@
-﻿package strategy
+﻿package lspstrategy
 
 import (
 	"strings"

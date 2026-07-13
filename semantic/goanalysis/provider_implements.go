@@ -4,13 +4,13 @@ import (
 	"go/types"
 
 	"github.com/winezer0/codeindex/semantic/enrich"
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 	"golang.org/x/tools/go/packages"
 )
 
 // enrichImplements 利用 go/types 类型信息确认已有的 EdgeImplements 边。
-func (p *Provider) enrichImplements(g semtypes.Store, pkgs []*packages.Package, objToNode map[types.Object]string) int {
+func (p *Provider) enrichImplements(g memstore.Store, pkgs []*packages.Package, objToNode map[types.Object]string) int {
 	confirmed := 0
 
 	// 收集所有已加载包中的接口类型。
@@ -43,7 +43,7 @@ func (p *Provider) enrichImplements(g semtypes.Store, pkgs []*packages.Package, 
 }
 
 // addMissingImplements 利用 go/types 发现 tree-sitter 未能识别的接口实现。
-func (p *Provider) addMissingImplements(g semtypes.Store, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) int {
+func (p *Provider) addMissingImplements(g memstore.Store, pkgs []*packages.Package, objToNode map[types.Object]string, absRoot string) int {
 	added := 0
 
 	// 收集接口类型和具体类型。

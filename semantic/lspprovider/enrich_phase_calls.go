@@ -3,9 +3,10 @@ package lspprovider
 import (
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
-	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
+	"github.com/winezer0/codeindex/semantic/lspstrategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // enrichPhaseCallHierarchy 执行调用层级查询阶段：遍历 function/method 节点，升级 stub calls 并补充缺失的 calls 边。
@@ -30,7 +31,7 @@ import (
 //     方案B：检测目标是否有同名方法在更精准的类中 → 追加 dispatched_via 元数据标记
 //     方案C：外部分析时按 origin 级别过滤边（lsp_resolved 优先于 lsp_dispatch）
 //     当前默认采用 OriginLSPResolved，待方案A/B/C落定后按需调整。
-func (p *Provider) enrichPhaseCallHierarchy(g semtypes.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseCallHierarchy(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
@@ -72,7 +73,7 @@ func (p *Provider) enrichPhaseCallHierarchy(g semtypes.Store, loc *nodeLocator, 
 //   - 跳过接口类型节点：LSP call hierarchy 可能将方法所属的接口类型声明作为目标返回，
 //     但接口类型本身不可被调用（被调用的是接口上的方法），应过滤 KindInterface 目标
 //     以避免产生形如 RunByInterface --calls--> VulnRunner 的无效边。
-func (p *Provider) recordHierarchyCall(g semtypes.Store, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) {
+func (p *Provider) recordHierarchyCall(g memstore.Store, absRoot string, loc *nodeLocator, n *basetypes.Node, other lspclient.CallHierarchyItem, callRanges []lspclient.Range, asOutgoing bool, result *semtypes.EnrichResult) {
 	if loc == nil || n == nil || result == nil {
 		return
 	}
@@ -98,7 +99,7 @@ func (p *Provider) recordHierarchyCall(g semtypes.Store, absRoot string, loc *no
 	if lang == "" && len(p.languages) > 0 {
 		lang = p.languages[0]
 	}
-	st := strategy.Resolve(p.Name(), lang)
+	st := lspstrategy.Resolve(p.Name(), lang)
 	edgeLine := hierarchyCallLine(callRanges, from.StartLine)
 	existing := enrich.FindMatchingEdge(g, from.ID, to.ID, basetypes.EdgeCalls)
 	if existing != nil {
@@ -110,7 +111,7 @@ func (p *Provider) recordHierarchyCall(g semtypes.Store, absRoot string, loc *no
 		return
 	}
 	// 使用策略层构建带 hint 的认领参数（先按行号+名称，再按精确名称）
-	spec := st.BuildClaimSpec(strategy.ClaimContext{
+	spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
 		FromNode: from,
 		ToNode:   to,
 		Kind:     basetypes.EdgeCalls,

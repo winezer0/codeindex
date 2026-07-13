@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // InlineWrappers 识别 HTTP 客户端 Wrapper 函数并展开为具体的消费者契约。
@@ -159,9 +159,9 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 	return callArg{}
 }
 
-// InlineWrappersFromStore 基于 semtypes.Store 直接展开 Wrapper 契约。
-// 与 InlineWrappers 功能相同，但直接接受 semtypes.Store 参数，内部实现回调逻辑。
-func InlineWrappersFromStore(contracts []contracts2.Contract, store semtypes.Store) []contracts2.Contract {
+// InlineWrappersFromStore 基于 memstore.Store 直接展开 Wrapper 契约。
+// 与 InlineWrappers 功能相同，但直接接受 memstore.Store 参数，内部实现回调逻辑。
+func InlineWrappersFromStore(contracts []contracts2.Contract, store memstore.Store) []contracts2.Contract {
 	return InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge { return store.GetInEdges(nodeID) },
 		func(nodeID string) *basetypes.Node { return store.GetNode(nodeID) },

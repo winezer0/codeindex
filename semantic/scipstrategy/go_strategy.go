@@ -1,4 +1,4 @@
-package strategy
+package scipstrategy
 
 import (
 	"strings"
@@ -7,15 +7,20 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// DefaultStrategy 是全局默认 SCIP 策略，实现当前硬编码的通用逻辑。
-type DefaultStrategy struct{}
+// GoStrategy scip-go 索引器特定策略。
+// 在 DefaultStrategy 基础上补充：
+// - 外部符号格式识别（scip-go gomod <module> <version> <package>/<symbol>）
+// - 函数调用后缀推断（() 结尾符号 → EdgeCalls）
+type GoStrategy struct{}
 
-func (s *DefaultStrategy) Name() string { return "default" }
+func (s *GoStrategy) Name() string { return "scip-go" }
 
-func (s *DefaultStrategy) Match(_, _ string) bool { return true }
+func (s *GoStrategy) Match(indexerName, language string) bool {
+	return indexerName == "scip-go" || language == "go"
+}
 
-// InferEdgeKind 根据 SCIP SymbolRoles 优先推断，回退到基于符号后缀的启发式推断。
-func (s *DefaultStrategy) InferEdgeKind(symbol string, roles int32, targetNodeKind basetypes.NodeKind) basetypes.EdgeKind {
+// InferEdgeKind 优先按 SCIP roles 推断，回退到符号后缀启发式。
+func (s *GoStrategy) InferEdgeKind(symbol string, roles int32, targetNodeKind basetypes.NodeKind) basetypes.EdgeKind {
 	if roles&scipclient.SymbolRole_Call != 0 {
 		return basetypes.EdgeCalls
 	}
@@ -39,15 +44,15 @@ func (s *DefaultStrategy) InferEdgeKind(symbol string, roles int32, targetNodeKi
 	if roles&scipclient.SymbolRole_Reference != 0 {
 		return basetypes.EdgeReferences
 	}
-	// ponytail: 函数调用后缀回退
+	// scip-go 以 () 结尾表示函数调用
 	if strings.HasSuffix(symbol, "().") {
 		return basetypes.EdgeCalls
 	}
 	return ""
 }
 
-// ExpectedDefinitionKinds 根据 SCIP 符号文本推断定义节点可能的类型。
-func (s *DefaultStrategy) ExpectedDefinitionKinds(symbol string) []basetypes.NodeKind {
+// ExpectedDefinitionKinds 与 DefaultStrategy 相同。
+func (s *GoStrategy) ExpectedDefinitionKinds(symbol string) []basetypes.NodeKind {
 	trimmed := strings.TrimSpace(symbol)
 	if trimmed == "" {
 		return nil
@@ -64,8 +69,8 @@ func (s *DefaultStrategy) ExpectedDefinitionKinds(symbol string) []basetypes.Nod
 	return []basetypes.NodeKind{basetypes.KindType, basetypes.KindInterface, basetypes.KindVariable, basetypes.KindConstant, basetypes.KindField}
 }
 
-// ExtractSymbolName 从 SCIP 完整符号标识中提取简短符号名。
-func (s *DefaultStrategy) ExtractSymbolName(symbol string) string {
+// ExtractSymbolName 与 DefaultStrategy 相同。
+func (s *GoStrategy) ExtractSymbolName(symbol string) string {
 	parts := strings.Fields(symbol)
 	if len(parts) == 0 {
 		return ""
@@ -85,5 +90,5 @@ func (s *DefaultStrategy) ExtractSymbolName(symbol string) string {
 }
 
 func init() {
-	Register(&DefaultStrategy{})
+	Register(&GoStrategy{})
 }

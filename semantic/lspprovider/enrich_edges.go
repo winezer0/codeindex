@@ -3,9 +3,10 @@ package lspprovider
 import (
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
-	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
+	"github.com/winezer0/codeindex/semantic/lspstrategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // enrichMetrics 存储各增强阶段的统计信息。
@@ -18,7 +19,7 @@ type enrichMetrics struct {
 }
 
 // applyImplementationLocations 将实现查询结果写入图。
-func (p *Provider) applyImplementationLocations(g semtypes.Store, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyImplementationLocations(g memstore.Store, absRoot string, locator *nodeLocator, iface *basetypes.Node, impls []lspclient.Location, result *semtypes.EnrichResult) {
 	if locator == nil || iface == nil || result == nil {
 		return
 	}
@@ -26,7 +27,7 @@ func (p *Provider) applyImplementationLocations(g semtypes.Store, absRoot string
 	if lang == "" && len(p.languages) > 0 {
 		lang = p.languages[0]
 	}
-	st := strategy.Resolve(p.Name(), lang)
+	st := lspstrategy.Resolve(p.Name(), lang)
 	for _, loc := range impls {
 		implNode := locator.matchLocation(absRoot, loc)
 		if implNode == nil {
@@ -41,7 +42,7 @@ func (p *Provider) applyImplementationLocations(g semtypes.Store, absRoot string
 			continue
 		}
 		// 使用策略层构建带 hint 的认领参数（先精确名称，再按行号+名称）
-		spec := st.BuildClaimSpec(strategy.ClaimContext{
+		spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
 			FromNode: implNode,
 			ToNode:   iface,
 			Kind:     basetypes.EdgeImplements,
@@ -75,7 +76,7 @@ func (p *Provider) applyImplementationLocations(g semtypes.Store, absRoot string
 //	两个阶段独立处理，产生 calls + references 重复边。由于 calls 的语义精度高于
 //	references（调用?引用），若 (from, to) 之间已存在 EdgeCalls 边，则跳过
 //	冗余的 references 边。
-func (p *Provider) applyReferenceLocations(g semtypes.Store, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
+func (p *Provider) applyReferenceLocations(g memstore.Store, locator *nodeLocator, absRoot string, caller *basetypes.Node, edge *basetypes.Edge, target *basetypes.Node, refs []lspclient.Location, result *semtypes.EnrichResult) {
 	if caller == nil || edge == nil || target == nil || result == nil {
 		return
 	}
@@ -83,7 +84,7 @@ func (p *Provider) applyReferenceLocations(g semtypes.Store, locator *nodeLocato
 	if lang == "" && len(p.languages) > 0 {
 		lang = p.languages[0]
 	}
-	st := strategy.Resolve(p.Name(), lang)
+	st := lspstrategy.Resolve(p.Name(), lang)
 	confirmed := false
 	for _, ref := range refs {
 		refPath := uriToPath(ref.URI, absRoot)
@@ -102,7 +103,7 @@ func (p *Provider) applyReferenceLocations(g semtypes.Store, locator *nodeLocato
 			continue
 		}
 		// 通过策略层分类引用目标节点，确定正确的关联边类型
-		refKind := st.ClassifyReference(strategy.ReferenceContext{
+		refKind := st.ClassifyReference(lspstrategy.ReferenceContext{
 			ProviderName: p.Name(),
 			Language:     lang,
 			FromNode:     fromNode,
@@ -115,7 +116,7 @@ func (p *Provider) applyReferenceLocations(g semtypes.Store, locator *nodeLocato
 		}
 		// 策略层引用提升：若策略允许且当前为通用引用，则提升为 calls
 		if refKind == basetypes.EdgeReferences &&
-			st.ShouldPromoteReference(strategy.ReferenceContext{
+			st.ShouldPromoteReference(lspstrategy.ReferenceContext{
 				ProviderName: p.Name(),
 				Language:     lang,
 				FromNode:     fromNode,
@@ -161,7 +162,7 @@ func hierarchyCallLine(ranges []lspclient.Range, fallback int) int {
 
 // addOverrideEdges 批量生成子类方法指向父类同名方法的 EdgeOverrides 重写边。
 // 通过 EdgeMemberOf 反向查找父类所有方法，仅匹配同名方法。
-func addOverrideEdges(g semtypes.Store, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
+func addOverrideEdges(g memstore.Store, child, parent *basetypes.Node, provider, origin string, result *semtypes.EnrichResult) {
 	if child == nil || parent == nil || child.ID == parent.ID {
 		return
 	}

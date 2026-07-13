@@ -1,4 +1,4 @@
-package strategy
+package scipstrategy
 
 import (
 	"github.com/winezer0/parser/basetypes"

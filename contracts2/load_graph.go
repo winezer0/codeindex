@@ -1,13 +1,13 @@
 package contracts2
 
 import (
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // LoadRegistryFromGraph 从节点源加载契约注册表。
-// 接受 semtypes.Store 接口，graph_store.Store 和 semtypes.MemoryStore 均可传入。
-func LoadRegistryFromGraph(src semtypes.Store, repoPrefix string) *Registry {
+// 接受 memstore.Store 接口，graph_store.Store 和 memstore.MemoryStore 均可传入。
+func LoadRegistryFromGraph(src memstore.Store, repoPrefix string) *Registry {
 	if src == nil {
 		return nil
 	}

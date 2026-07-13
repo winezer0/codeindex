@@ -8,8 +8,8 @@ import (
 	"github.com/winezer0/codeindex/pkg/stdlib"
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/scipclient"
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // extractSymbolName 从 SCIP 完整符号标识字符串中提取简短符号名。
@@ -53,7 +53,7 @@ func extractTypeFromDocs(docs []string) string {
 }
 
 // findContainingNode 查找当前文件内包含指定行号、范围最小（最内层）的代码节点。
-func findContainingNode(g semtypes.Store, filePath string, line int) *basetypes.Node {
+func findContainingNode(g memstore.Store, filePath string, line int) *basetypes.Node {
 	nodes := g.GetFileNodes(filePath)
 	var best *basetypes.Node
 	bestSize := int(^uint(0) >> 1)
@@ -148,7 +148,7 @@ func expectedDefinitionKinds(symbol string) []basetypes.NodeKind {
 }
 
 // matchNodeByNameAndKinds 在指定文件内按符号短名和候选类型匹配节点。
-func matchNodeByNameAndKinds(g semtypes.Store, name, filePath string, kinds []basetypes.NodeKind) *basetypes.Node {
+func matchNodeByNameAndKinds(g memstore.Store, name, filePath string, kinds []basetypes.NodeKind) *basetypes.Node {
 	nodes := g.GetFileNodes(filePath)
 	for _, n := range nodes {
 		if n.Name != name {
@@ -164,7 +164,7 @@ func matchNodeByNameAndKinds(g semtypes.Store, name, filePath string, kinds []ba
 
 // claimSCIPEdge 优先认领由 parser / resolver 预先生成的边，避免 SCIP 重复新增。
 // 先按精确 kind 匹配，其次按相同行的任意同目标边匹配，命中后统一升级为 EXTRACTED。
-func claimSCIPEdge(g semtypes.Store, fromID, toID string, line int, provider string) *basetypes.Edge {
+func claimSCIPEdge(g memstore.Store, fromID, toID string, line int, provider string) *basetypes.Edge {
 	if existing := claimSCIPEdgeByKinds(g, fromID, toID, line, provider, []basetypes.EdgeKind{
 		basetypes.EdgeCalls,
 		basetypes.EdgeReferences,
@@ -182,7 +182,7 @@ func claimSCIPEdge(g semtypes.Store, fromID, toID string, line int, provider str
 // 1. 精确匹配直接返回；
 // 2. 其余候选按行号、目标名称、边类型和节点类别打分；
 // 3. 仅当存在唯一最高分候选时才确认，否则返回 nil 交由调用方新增边。
-func claimSCIPEdgeByKinds(g semtypes.Store, fromID, toID string, line int, provider string, kinds []basetypes.EdgeKind) *basetypes.Edge {
+func claimSCIPEdgeByKinds(g memstore.Store, fromID, toID string, line int, provider string, kinds []basetypes.EdgeKind) *basetypes.Edge {
 	resolvedSymbol := extractNodeIDSymbol(toID)
 	targetKind := nodeKindFromID(g, toID)
 	var best *basetypes.Edge
@@ -222,7 +222,7 @@ func claimSCIPEdgeByKinds(g semtypes.Store, fromID, toID string, line int, provi
 
 // scoreSCIPEdgeCandidate 对认领候选边进行打分。
 // 分数越高代表越可能是与 SCIP 当前关系对应的 parser 预生成边。
-func scoreSCIPEdgeCandidate(g semtypes.Store, edge *basetypes.Edge, toID string, line int, resolvedSymbol string, targetKind basetypes.NodeKind) int {
+func scoreSCIPEdgeCandidate(g memstore.Store, edge *basetypes.Edge, toID string, line int, resolvedSymbol string, targetKind basetypes.NodeKind) int {
 	if edge == nil {
 		return 0
 	}
@@ -281,7 +281,7 @@ func scoreSCIPEdgeCandidate(g semtypes.Store, edge *basetypes.Edge, toID string,
 }
 
 // nodeKindFromID 根据节点 ID 读取图中的节点类型；外部符号和 unresolved 符号通过统一格式提取。
-func nodeKindFromID(g semtypes.Store, nodeID string) basetypes.NodeKind {
+func nodeKindFromID(g memstore.Store, nodeID string) basetypes.NodeKind {
 	if g != nil {
 		if node := g.GetNode(nodeID); node != nil {
 			return node.Kind

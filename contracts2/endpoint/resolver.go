@@ -1,4 +1,4 @@
-package resolver
+package endpoint
 
 import (
 	"github.com/winezer0/parser/basetypes"

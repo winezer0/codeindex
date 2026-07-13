@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/codeindex/semantic/tstypes/langspec"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 	"github.com/winezer0/parser/prequery"
 )
 
@@ -31,7 +31,7 @@ type fileRef struct {
 // languageFiles 根据语言配置筛选符合条件的图文件节点：
 // 仅匹配指定仓库前缀 repoPrefix、归属repoRoot本地仓库目录、且语言在spec语言列表内的文件，同时文件必须真实存在于磁盘。
 // repoPrefix 为空字符串时表示单仓库模式，不按仓库前缀过滤，所有匹配语言的节点均可参与富化。
-func languageFiles(g semtypes.Store, spec *langspec.LangSpec, repoPrifix, repoRoot string) []fileRef {
+func languageFiles(g memstore.Store, spec *langspec.LangSpec, repoPrifix, repoRoot string) []fileRef {
 	langs := make(map[string]bool, len(spec.Languages))
 	for _, l := range spec.Languages {
 		langs[l] = true

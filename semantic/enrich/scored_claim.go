@@ -3,8 +3,8 @@
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // ClaimSpec 描述一次可复用的存根认领请求。
@@ -20,7 +20,7 @@ type ClaimSpec struct {
 
 // ClaimBestStubCandidate 以“唯一最高分确认”为策略认领一条存根边。
 // 若存在唯一最高分候选，则将其目标升级为真实节点并返回该边；否则返回 nil。
-func ClaimBestStubCandidate(g semtypes.Store, spec ClaimSpec) *basetypes.Edge {
+func ClaimBestStubCandidate(g memstore.Store, spec ClaimSpec) *basetypes.Edge {
 	if g == nil || spec.FromID == "" || spec.NewTargetID == "" {
 		return nil
 	}

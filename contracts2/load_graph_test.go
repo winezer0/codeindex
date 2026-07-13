@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2"
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 func TestLoadRegistryFromGraph_MemoryStore(t *testing.T) {
@@ -35,7 +35,7 @@ func TestLoadRegistryFromGraph_MemoryStore(t *testing.T) {
 			},
 		},
 	}
-	src := semtypes.NewMemoryStore(nodes, nil)
+	src := memstore.NewMemoryStore(nodes, nil)
 	reg := contracts2.LoadRegistryFromGraph(src, "repo1")
 	if reg == nil {
 		t.Fatal("expected registry, got nil")
@@ -46,7 +46,7 @@ func TestLoadRegistryFromGraph_MemoryStore(t *testing.T) {
 }
 
 func TestLoadRegistryFromGraph_EmptyRepo(t *testing.T) {
-	src := semtypes.NewMemoryStore(nil, nil)
+	src := memstore.NewMemoryStore(nil, nil)
 	reg := contracts2.LoadRegistryFromGraph(src, "nonexistent")
 	if reg != nil {
 		t.Fatal("expected nil for empty repo")
@@ -79,7 +79,7 @@ func TestLoadRegistryFromGraph_SkipsNonContractNodes(t *testing.T) {
 			},
 		},
 	}
-	src := semtypes.NewMemoryStore(nodes, nil)
+	src := memstore.NewMemoryStore(nodes, nil)
 	reg := contracts2.LoadRegistryFromGraph(src, "repo1")
 	if reg == nil {
 		t.Fatal("expected registry, got nil")
@@ -98,7 +98,7 @@ func TestLoadRegistryFromGraph_SkipsEmptyID(t *testing.T) {
 			FilePath:   "handlers/user.go",
 		},
 	}
-	src := semtypes.NewMemoryStore(nodes, nil)
+	src := memstore.NewMemoryStore(nodes, nil)
 	reg := contracts2.LoadRegistryFromGraph(src, "repo1")
 	if reg != nil {
 		t.Fatal("expected nil (empty ID skipped)")
@@ -120,7 +120,7 @@ func TestLoadRegistryFromGraph_MultipleRepos(t *testing.T) {
 			Meta:       map[string]any{"type": "http", "role": "provider"},
 		},
 	}
-	src := semtypes.NewMemoryStore(nodes, nil)
+	src := memstore.NewMemoryStore(nodes, nil)
 
 	reg1 := contracts2.LoadRegistryFromGraph(src, "repo1")
 	if reg1 == nil || reg1.Count() != 1 {
@@ -152,7 +152,7 @@ func TestLoadRegistryFromGraph_MetaDecoding(t *testing.T) {
 			},
 		},
 	}
-	src := semtypes.NewMemoryStore(nodes, nil)
+	src := memstore.NewMemoryStore(nodes, nil)
 	reg := contracts2.LoadRegistryFromGraph(src, "repo1")
 	if reg == nil {
 		t.Fatal("expected registry, got nil")

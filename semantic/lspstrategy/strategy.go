@@ -1,4 +1,4 @@
-﻿package strategy
+﻿package lspstrategy
 
 import (
 	"github.com/winezer0/codeindex/semantic/enrich"

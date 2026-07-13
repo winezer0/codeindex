@@ -1,5 +1,9 @@
 package semtypes
 
+import (
+	"github.com/winezer0/parser/memstore"
+)
+
 // RepoScopedProvider 可选扩展接口，Provider可选择性实现
 // 实现该接口后，语义增强时会额外传入仓库前缀标识，搭配仓库根目录一起使用
 // 多仓库后台场景说明：共享图数据库会存储所有仓库的文件节点，不同仓库可能存在完全相同的相对文件路径；
@@ -9,5 +13,5 @@ package semtypes
 // 1. 服务实现此接口 → 调用 EnrichRepo 并传入仓库前缀（单仓库模式前缀为空字符串）
 // 2. 未实现 → 降级调用基础接口 Enrich
 type RepoScopedProvider interface {
-	EnrichRepo(g Store, repoPrefix, repoRoot string) (*EnrichResult, error)
+	EnrichRepo(g memstore.Store, repoPrefix, repoRoot string) (*EnrichResult, error)
 }

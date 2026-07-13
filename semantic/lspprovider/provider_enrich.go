@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // Enrich 核心语义增强入口，按阶段执行：hover → implementation → call hierarchy → type hierarchy → references。
-func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, err
@@ -100,7 +101,7 @@ func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichRe
 }
 
 // EnrichFile 执行 LSP Provider 的单文件初始化增强。
-func (p *Provider) EnrichFile(_ semtypes.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(_ memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	absRoot, err := filepath.Abs(repoRoot)
 	if err != nil {
 		return nil, err
@@ -123,7 +124,7 @@ func (p *Provider) EnrichFile(_ semtypes.Store, repoRoot, filePath string) (*sem
 }
 
 // countEnrichableSymbols 统计可参与语义增强的符号总数。
-func (p *Provider) countEnrichableSymbols(g semtypes.Store) int {
+func (p *Provider) countEnrichableSymbols(g memstore.Store) int {
 	count := 0
 	for _, n := range g.AllNodes() {
 		if !isEnrichableNode(n) || !p.languageMatches(n.Language) {
@@ -135,7 +136,7 @@ func (p *Provider) countEnrichableSymbols(g semtypes.Store) int {
 }
 
 // collectEnrichTargets 收集需要做 references 确认的低置信边目标。
-func (p *Provider) collectEnrichTargets(g semtypes.Store) []enrichTarget {
+func (p *Provider) collectEnrichTargets(g memstore.Store) []enrichTarget {
 	targets := make([]enrichTarget, 0)
 	for _, e := range g.AllEdges() {
 		if e == nil || e.Confidence >= 1.0 {

@@ -9,16 +9,17 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/semantic/enrich"
-	"github.com/winezer0/codeindex/semantic/scip/strategy"
 	"github.com/winezer0/codeindex/semantic/scipclient"
+	"github.com/winezer0/codeindex/semantic/scipstrategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/codeindex/semantic/symbolmap"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 	"go.uber.org/zap"
 )
 
 // Enrich 全量处理仓库：执行SCIP索引生成、解析索引文件、将语义数据写入代码图存储
-func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichResult, error) {
+func (p *Provider) Enrich(g memstore.Store, repoRoot string) (*semtypes.EnrichResult, error) {
 	start := time.Now()
 
 	indexFile, err := p.runIndexer(repoRoot)
@@ -41,7 +42,7 @@ func (p *Provider) Enrich(g semtypes.Store, repoRoot string) (*semtypes.EnrichRe
 }
 
 // EnrichFile 单文件增量语义增强（当前SCIP不支持高效增量索引）
-func (p *Provider) EnrichFile(g semtypes.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
+func (p *Provider) EnrichFile(g memstore.Store, repoRoot, filePath string) (*semtypes.EnrichResult, error) {
 	return nil, nil
 }
 
@@ -92,7 +93,7 @@ func (p *Provider) runIndexer(repoRoot string) (string, error) {
 
 // enrichFromIndex 将 SCIP 数据映射到 Gortex 图。
 // 四阶段流水线：符号映射 → 引用边 → 接口实现 → 类型元数据。
-func (p *Provider) enrichFromIndex(g semtypes.Store, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
+func (p *Provider) enrichFromIndex(g memstore.Store, index *scipclient.SCIPIndex, repoRoot string) *semtypes.EnrichResult {
 	result := &semtypes.EnrichResult{}
 	symMap := symbolmap.NewSymbolMap()
 	scipPathPrefix := computeSCIPPathPrefix(repoRoot)
@@ -100,7 +101,7 @@ func (p *Provider) enrichFromIndex(g semtypes.Store, index *scipclient.SCIPIndex
 	// Provider.Name() 返回格式如 "scip-go"，可用作索引器名
 	indexerName := p.Name()
 	lang := p.languages[0]
-	st := strategy.Resolve(indexerName, lang)
+	st := scipstrategy.Resolve(indexerName, lang)
 
 	// 阶段1：遍历所有定义符号（内部 + 外部），构建【SCIP符号标识 → 图节点ID】映射表
 	for _, doc := range index.Documents {

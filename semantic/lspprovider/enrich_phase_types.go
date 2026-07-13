@@ -3,13 +3,14 @@ package lspprovider
 import (
 	"github.com/winezer0/codeindex/semantic/enrich"
 	"github.com/winezer0/codeindex/semantic/lspclient"
-	"github.com/winezer0/codeindex/semantic/lspprovider/strategy"
+	"github.com/winezer0/codeindex/semantic/lspstrategy"
 	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // enrichPhaseTypeHierarchy 执行类型层级查询阶段：遍历 type/interface 节点，补充 extends/implements 和 overrides 边。
-func (p *Provider) enrichPhaseTypeHierarchy(g semtypes.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
+func (p *Provider) enrichPhaseTypeHierarchy(g memstore.Store, loc *nodeLocator, absRoot string, result *semtypes.EnrichResult) {
 	for _, n := range g.AllNodes() {
 		if n.Kind != basetypes.KindType && n.Kind != basetypes.KindInterface {
 			continue
@@ -42,7 +43,7 @@ func (p *Provider) enrichPhaseTypeHierarchy(g semtypes.Store, loc *nodeLocator, 
 }
 
 // linkTypeHierarchy 将单次类型层级结果写入图。
-func (p *Provider) linkTypeHierarchy(g semtypes.Store, absRoot string, loc *nodeLocator, cur *basetypes.Node, other lspclient.TypeHierarchyItem, asSupertype bool, result *semtypes.EnrichResult) {
+func (p *Provider) linkTypeHierarchy(g memstore.Store, absRoot string, loc *nodeLocator, cur *basetypes.Node, other lspclient.TypeHierarchyItem, asSupertype bool, result *semtypes.EnrichResult) {
 	if loc == nil || cur == nil || result == nil {
 		return
 	}
@@ -62,8 +63,8 @@ func (p *Provider) linkTypeHierarchy(g semtypes.Store, absRoot string, loc *node
 	if lang == "" && len(p.languages) > 0 {
 		lang = p.languages[0]
 	}
-	st := strategy.Resolve(p.Name(), lang)
-	kind := st.ClassifyTypeRelation(strategy.TypeRelationContext{
+	st := lspstrategy.Resolve(p.Name(), lang)
+	kind := st.ClassifyTypeRelation(lspstrategy.TypeRelationContext{
 		ProviderName: p.Name(),
 		Language:     lang,
 		FromNode:     from,
@@ -78,7 +79,7 @@ func (p *Provider) linkTypeHierarchy(g semtypes.Store, absRoot string, loc *node
 		}
 	} else {
 		// 使用策略层构建带 hint 的认领参数（先精确名称，再按行号+名称）
-		spec := st.BuildClaimSpec(strategy.ClaimContext{
+		spec := st.BuildClaimSpec(lspstrategy.ClaimContext{
 			FromNode: from,
 			ToNode:   to,
 			Kind:     kind,

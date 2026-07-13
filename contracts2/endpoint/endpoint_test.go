@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts2/endpoint"
-	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -133,7 +132,7 @@ func TestExtractPathFromArgs(t *testing.T) {
 }
 
 func TestNodeResolver_ResolveConst(t *testing.T) {
-	nodeResolver := resolver.NewNodeResolver()
+	nodeResolver := endpoint.NewNodeResolver()
 
 	// 注册 const 节点（Meta 方式）
 	nodeResolver.AddNode(&basetypes.Node{
@@ -202,7 +201,7 @@ func TestNodeResolver_ResolveConst(t *testing.T) {
 }
 
 func TestNodeResolver_AddNode_Nil(t *testing.T) {
-	r := resolver.NewNodeResolver()
+	r := endpoint.NewNodeResolver()
 	// 添加 nil 节点不应 panic
 	r.AddNode(nil) //nolint:staticcheck // verify no panic on nil input
 }

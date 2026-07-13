@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/pkg/stdlib"
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // parseSCIPExternalSymbol 解析 SCIP 外部符号标识，提取包路径和符号名称。
@@ -120,7 +120,7 @@ func kindForExternalSymbol(symName, fullSymbol string) basetypes.NodeKind {
 //
 // 每次创建外部节点时同步创建其归属模块节点和 EdgeDependsOnModule 边。
 // 返回外部节点的图 ID。
-func ensureExternalNode(g semtypes.Store, symbol, lang, provider string) string {
+func ensureExternalNode(g memstore.Store, symbol, lang, provider string) string {
 	pkgPath, symName := parseSCIPExternalSymbol(symbol)
 	if pkgPath == "" || symName == "" {
 		return ""
@@ -178,7 +178,7 @@ func ensureExternalNode(g semtypes.Store, symbol, lang, provider string) string 
 // 标准库包（如 Go 的 fmt、Python 的 os）会被路由到共享的 module::<lang>:stdlib
 // 节点，避免每个 stdlib 包创建独立的模块节点。与 goanalysis 的 module::go:stdlib
 // 处理方式保持一致。
-func ensureModuleNode(g semtypes.Store, modulePath, lang, provider string) string {
+func ensureModuleNode(g memstore.Store, modulePath, lang, provider string) string {
 	if modulePath == "" {
 		return ""
 	}

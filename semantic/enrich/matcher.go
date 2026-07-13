@@ -4,19 +4,19 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // MatchNodeByFileLine 根据文件路径+行号匹配Gortex代码节点
 // SCIP、LSP语义解析结果的核心匹配逻辑
 // 优先规则：找到包含该行、代码区间范围最小的内层节点（最精确符号）
-func MatchNodeByFileLine(g semtypes.Store, filePath string, line int) *basetypes.Node {
+func MatchNodeByFileLine(g memstore.Store, filePath string, line int) *basetypes.Node {
 	return MatchNodeByFileLineAndKinds(g, filePath, line, nil)
 }
 
 // MatchNodeByFileLineAndKinds 根据文件路径、行号和期望的节点类型匹配Gortex代码节点
-func MatchNodeByFileLineAndKinds(g semtypes.Store, filePath string, line int, expectedKinds []basetypes.NodeKind) *basetypes.Node {
+func MatchNodeByFileLineAndKinds(g memstore.Store, filePath string, line int, expectedKinds []basetypes.NodeKind) *basetypes.Node {
 	nodes := g.GetFileNodes(filePath)
 
 	var best *basetypes.Node
@@ -75,12 +75,12 @@ func IsExpectedKind(k basetypes.NodeKind, expectedKinds []basetypes.NodeKind) bo
 }
 
 // MatchNodeByQualName 通过完整限定名（包.类.函数）精准匹配Gortex节点
-func MatchNodeByQualName(g semtypes.Store, qualName string) *basetypes.Node {
+func MatchNodeByQualName(g memstore.Store, qualName string) *basetypes.Node {
 	return g.GetNodeByQualName(qualName)
 }
 
 // MatchNodeByNameInFile 在指定文件内，根据符号短名称匹配节点
-func MatchNodeByNameInFile(g semtypes.Store, name, filePath string) *basetypes.Node {
+func MatchNodeByNameInFile(g memstore.Store, name, filePath string) *basetypes.Node {
 	nodes := g.GetFileNodes(filePath)
 	for _, n := range nodes {
 		if n.Name == name {

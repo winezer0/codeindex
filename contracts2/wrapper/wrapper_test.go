@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestInlineWrappersFromStore 验证基于 semtypes.Store 的 Wrapper 展开。
+// TestInlineWrappersFromStore 验证基于 memstore.Store 的 Wrapper 展开。
 func TestInlineWrappersFromStore(t *testing.T) {
 	wrapperNode := &basetypes.Node{
 		ID:        "func::api.GetResource::main.go::10::5",
