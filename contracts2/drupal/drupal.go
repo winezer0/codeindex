@@ -1,0 +1,92 @@
+// Package drupal 提供 Drupal 框架 routing.yml 路由契约提取功能。
+package drupal
+
+import (
+	"regexp"
+	"strings"
+
+	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// DrupalExtractor 检测 Drupal routing.yml 中的路由定义。
+type DrupalExtractor struct{}
+
+var _ contracts2.Extractor = (*DrupalExtractor)(nil)
+
+// 路由名称 + path 行匹配。
+var drupalRouteRe = regexp.MustCompile(`(?m)^(\w+):\s*\n\s+path:\s*['"]([^'"]+)['"]`)
+
+// HTTP methods 行匹配。
+var drupalMethodsRe = regexp.MustCompile(`methods:\s*\[([^\]]+)\]`)
+
+// Controller 行匹配。
+var drupalControllerRe = regexp.MustCompile(`_controller:\s*['"]([^'"]+)['"]`)
+
+// SupportedLanguages 返回支持的语言列表。
+func (e *DrupalExtractor) SupportedLanguages() []string {
+	return []string{"php"}
+}
+
+// Extract 扫描 Drupal routing.yml 中的路由定义并返回契约。
+func (e *DrupalExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
+	if !strings.Contains(filePath, ".routing.yml") {
+		return nil
+	}
+
+	var out []contracts2.Contract
+	text := string(src)
+
+	for _, m := range drupalRouteRe.FindAllStringSubmatchIndex(text, -1) {
+		routeName := text[m[2]:m[3]]
+		path := text[m[4]:m[5]]
+		normPath := contracts2.NormalizeHTTPPath(path)
+
+		method := findMethod(text, m[0])
+		ctrl := findController(text, m[0])
+
+		contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+normPath, method, "", normPath)
+		out = append(out, contracts2.Contract{
+			ID:        contractID,
+			Type:      contracts2.ContractHTTP,
+			Role:      contracts2.RoleProvider,
+			FilePath:  filePath,
+			Meta: map[string]any{
+				"path":       normPath,
+				"method":     method,
+				"controller": ctrl,
+				"framework":  "drupal",
+				"language":   "php",
+				"route_name": routeName,
+			},
+			Confidence: 0.95,
+		})
+	}
+
+	return out
+}
+
+// findController 从路由定义的后续文本中提取 controller。
+func findController(text string, routeStart int) string {
+	segment := text[routeStart:]
+	if m := drupalControllerRe.FindStringSubmatchIndex(segment); m != nil {
+		return segment[m[2]:m[3]]
+	}
+	return ""
+}
+
+// findMethod 从路由定义的后续文本中提取 HTTP method。
+func findMethod(text string, routeStart int) string {
+	segment := text[routeStart:]
+	if m := drupalMethodsRe.FindStringSubmatchIndex(segment); m != nil {
+		methods := strings.ToUpper(segment[m[2]:m[3]])
+		parts := strings.Split(methods, ",")
+		for _, p := range parts {
+			trimmed := strings.TrimSpace(p)
+			if trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	return "GET"
+}
