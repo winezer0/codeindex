@@ -2,6 +2,7 @@ package indexer
 
 import (
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/codeindex/contracts2/di"
 	"github.com/winezer0/codeindex/contracts2/envvar"
 	"github.com/winezer0/codeindex/contracts2/gomod"
 	"github.com/winezer0/codeindex/contracts2/graphql"
@@ -65,6 +66,10 @@ func (idx *Indexer) extractContracts(
 	// GoMod extractor
 	gomodExt := &gomod.GoModExtractor{}
 	all = append(all, gomodExt.Extract(filePath, src, nodes, edges)...)
+
+	// DI extractor (NestJS microservice patterns)
+	diExt := &di.DIExtractor{}
+	all = append(all, diExt.Extract(filePath, src, nodes, edges)...)
 
 	return all
 }

@@ -66,6 +66,42 @@ func (e *DIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.No
 		})
 	}
 
+	// NestJS 微服务 @MessagePattern 模式
+	msgPatternRe := regexp.MustCompile(`@MessagePattern\s*\(\s*['"]([^'"]+)['"]\s*\)`)
+	for _, m := range msgPatternRe.FindAllStringSubmatchIndex(text, -1) {
+		pattern := text[m[2]:m[3]]
+		lineNum := contracts2.LineAtOffset(lines, m[0])
+
+		contractID := contracts2.MakeContractID(contracts2.ContractDI, pattern, "", "", "")
+		out = append(out, contracts2.Contract{
+			ID:        contractID,
+			Type:      contracts2.ContractDI,
+			Role:      contracts2.RoleProvider,
+			FilePath:  filePath,
+			Line:      lineNum,
+			Meta:      map[string]any{"pattern": pattern, "kind": "message"},
+			Confidence: 0.9,
+		})
+	}
+
+	// NestJS 微服务 @EventPattern 模式
+	eventPatternRe := regexp.MustCompile(`@EventPattern\s*\(\s*['"]([^'"]+)['"]\s*\)`)
+	for _, m := range eventPatternRe.FindAllStringSubmatchIndex(text, -1) {
+		pattern := text[m[2]:m[3]]
+		lineNum := contracts2.LineAtOffset(lines, m[0])
+
+		contractID := contracts2.MakeContractID(contracts2.ContractDI, pattern, "", "", "")
+		out = append(out, contracts2.Contract{
+			ID:        contractID,
+			Type:      contracts2.ContractDI,
+			Role:      contracts2.RoleProvider,
+			FilePath:  filePath,
+			Line:      lineNum,
+			Meta:      map[string]any{"pattern": pattern, "kind": "event"},
+			Confidence: 0.9,
+		})
+	}
+
 	return out
 }
 
