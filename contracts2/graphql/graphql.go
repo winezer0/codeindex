@@ -22,7 +22,7 @@ func (e *GraphQLExtractor) SupportedLanguages() []string {
 
 // Extract 扫描源码中的 GraphQL 模式并返回契约。
 func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
-	lang := detectLanguage(filePath)
+	lang := contracts2.DetectLanguage(filePath)
 	if lang == "" {
 		return nil
 	}
@@ -30,7 +30,7 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetyp
 	var out []contracts2.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := filterFileNodes(filePath, nodes)
+	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 	// GraphQL schema definition
@@ -61,8 +61,8 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetyp
 		queryRe := regexp.MustCompile(`(?:query|mutation|subscription)\s+(\w+)`)
 		for _, m := range queryRe.FindAllStringSubmatchIndex(text, -1) {
 			opName := text[m[2]:m[3]]
-			lineNum := lineAtOffset(lines, m[0])
-			symbolID := findEnclosingSymbol(fileNodes, lineNum)
+			lineNum := contracts2.LineAtOffset(lines, m[0])
+			symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
 			contractID := contracts2.MakeContractID(contracts2.ContractGraphQL, opName, opName, "", "")
 			out = append(out, contracts2.Contract{
@@ -81,64 +81,4 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, nodes []*basetyp
 	return out
 }
 
-func detectLanguage(filePath string) string {
-	switch {
-	case strings.HasSuffix(filePath, ".go"):
-		return "go"
-	case strings.HasSuffix(filePath, ".ts"), strings.HasSuffix(filePath, ".tsx"):
-		return "typescript"
-	case strings.HasSuffix(filePath, ".js"), strings.HasSuffix(filePath, ".jsx"):
-		return "javascript"
-	case strings.HasSuffix(filePath, ".py"):
-		return "python"
-	case strings.HasSuffix(filePath, ".java"):
-		return "java"
-	case strings.HasSuffix(filePath, ".kt"), strings.HasSuffix(filePath, ".kts"):
-		return "kotlin"
-	case strings.HasSuffix(filePath, ".graphql"), strings.HasSuffix(filePath, ".graphqls"), strings.HasSuffix(filePath, ".gql"):
-		return "graphql"
-	}
-	return ""
-}
 
-func filterFileNodes(filePath string, nodes []*basetypes.Node) []*basetypes.Node {
-	var result []*basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.FilePath == filePath {
-			result = append(result, n)
-		}
-	}
-	return result
-}
-
-func findEnclosingSymbol(nodes []*basetypes.Node, line int) string {
-	var best *basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.StartLine <= line && n.EndLine >= line {
-			if best == nil || (n.EndLine-n.StartLine) < (best.EndLine-best.StartLine) {
-				best = n
-			}
-		}
-	}
-	if best == nil {
-		return ""
-	}
-	if best.QualName != "" {
-		return best.QualName
-	}
-	return best.ID
-}
-
-func lineAtOffset(lines []string, offset int) int {
-	pos := 0
-	for i, l := range lines {
-		pos += len(l) + 1
-		if pos > offset {
-			return i + 1
-		}
-	}
-	return len(lines)
-}
-
-// Ensure unused imports are referenced
-var _ = sort.Slice

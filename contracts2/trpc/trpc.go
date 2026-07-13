@@ -30,7 +30,7 @@ func (e *TRPCExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 		return nil
 	}
 
-	lang := detectLanguage(filePath)
+	lang := contracts2.DetectLanguage(filePath)
 	if lang == "" {
 		return nil
 	}
@@ -52,7 +52,7 @@ func extractProviders(filePath string, text string, lines []string, lang string,
 		return nil
 	}
 
-	fileNodes := filterFileNodes(filePath, nodes)
+	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
 
 	var out []contracts2.Contract
 	for _, m := range trpcProcAllRe.FindAllStringSubmatchIndex(text, -1) {
@@ -62,8 +62,8 @@ func extractProviders(filePath string, text string, lines []string, lang string,
 			procType = "query"
 		}
 
-		lineNum := lineAtOffset(lines, m[0])
-		symbolID := findEnclosingSymbol(fileNodes, lineNum)
+		lineNum := contracts2.LineAtOffset(lines, m[0])
+		symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
 		contractID := contracts2.MakeContractID(contracts2.ContractHTTP, "trpc::"+router+"::"+proc, "RPC", "", "")
 		out = append(out, contracts2.Contract{
@@ -99,7 +99,7 @@ func extractConsumers(filePath string, text string, lines []string, lang string)
 
 		procType := clientTypeToProcType(clientType)
 
-		lineNum := lineAtOffset(lines, m[0])
+		lineNum := contracts2.LineAtOffset(lines, m[0])
 
 		contractID := contracts2.MakeContractID(contracts2.ContractHTTP, "trpc::"+router+"::"+proc, "RPC", "", "")
 		out = append(out, contracts2.Contract{
@@ -158,59 +158,6 @@ func hasTRPCMarker(src []byte) bool {
 	return strings.Contains(text, "createTRPCRouter") ||
 		strings.Contains(text, "trpc.") ||
 		strings.Contains(text, ".router(")
-}
-
-// detectLanguage 根据文件扩展名检测语言。
-func detectLanguage(filePath string) string {
-	switch {
-	case strings.HasSuffix(filePath, ".ts"), strings.HasSuffix(filePath, ".tsx"):
-		return "typescript"
-	case strings.HasSuffix(filePath, ".js"), strings.HasSuffix(filePath, ".jsx"):
-		return "javascript"
-	}
-	return ""
-}
-
-// filterFileNodes 过滤出属于指定文件的节点。
-func filterFileNodes(filePath string, nodes []*basetypes.Node) []*basetypes.Node {
-	var result []*basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.FilePath == filePath {
-			result = append(result, n)
-		}
-	}
-	return result
-}
-
-// findEnclosingSymbol 查找包含指定行的最小节点。
-func findEnclosingSymbol(nodes []*basetypes.Node, line int) string {
-	var best *basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.StartLine <= line && n.EndLine >= line {
-			if best == nil || (n.EndLine-n.StartLine) < (best.EndLine-best.StartLine) {
-				best = n
-			}
-		}
-	}
-	if best == nil {
-		return ""
-	}
-	if best.QualName != "" {
-		return best.QualName
-	}
-	return best.ID
-}
-
-// lineAtOffset 将字节偏移转换为行号。
-func lineAtOffset(lines []string, offset int) int {
-	pos := 0
-	for i, l := range lines {
-		pos += len(l) + 1
-		if pos > offset {
-			return i + 1
-		}
-	}
-	return len(lines)
 }
 
 var (

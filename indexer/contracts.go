@@ -2,8 +2,14 @@ package indexer
 
 import (
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/codeindex/contracts2/envvar"
+	"github.com/winezer0/codeindex/contracts2/gomod"
+	"github.com/winezer0/codeindex/contracts2/graphql"
 	"github.com/winezer0/codeindex/contracts2/grpc"
 	"github.com/winezer0/codeindex/contracts2/http"
+	"github.com/winezer0/codeindex/contracts2/thrift"
+	"github.com/winezer0/codeindex/contracts2/topics"
+	"github.com/winezer0/codeindex/contracts2/websocket"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -35,6 +41,30 @@ func (idx *Indexer) extractContracts(
 	// gRPC extractor
 	grpcExt := &grpc.GRPCExtractor{}
 	all = append(all, grpcExt.Extract(filePath, src, nodes, edges)...)
+
+	// Thrift extractor
+	thriftExt := &thrift.ThriftExtractor{}
+	all = append(all, thriftExt.Extract(filePath, src, nodes, edges)...)
+
+	// GraphQL extractor
+	graphqlExt := &graphql.GraphQLExtractor{}
+	all = append(all, graphqlExt.Extract(filePath, src, nodes, edges)...)
+
+	// Topic extractor
+	topicExt := &topics.TopicExtractor{}
+	all = append(all, topicExt.Extract(filePath, src, nodes, edges)...)
+
+	// WebSocket extractor
+	wsExt := &websocket.WebSocketExtractor{}
+	all = append(all, wsExt.Extract(filePath, src, nodes, edges)...)
+
+	// EnvVar extractor
+	envExt := &envvar.EnvVarExtractor{}
+	all = append(all, envExt.Extract(filePath, src, nodes, edges)...)
+
+	// GoMod extractor
+	gomodExt := &gomod.GoModExtractor{}
+	all = append(all, gomodExt.Extract(filePath, src, nodes, edges)...)
 
 	return all
 }

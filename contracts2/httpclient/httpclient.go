@@ -3,7 +3,6 @@ package httpclient
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
@@ -22,7 +21,7 @@ func (e *ClientExtractor) SupportedLanguages() []string {
 
 // Extract 扫描源码中的 HTTP 客户端调用并返回消费端契约。
 func (e *ClientExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
-	lang := detectLanguage(filePath)
+	lang := contracts2.DetectLanguage(filePath)
 	if lang == "" {
 		return nil
 	}
@@ -37,7 +36,7 @@ func (e *ClientExtractor) Extract(filePath string, src []byte, nodes []*basetype
 	var out []contracts2.Contract
 
 	for _, pat := range clientPatterns {
-		if !containsString(pat.langs, lang) {
+		if !contracts2.ContainsString(pat.langs, lang) {
 			continue
 		}
 		for _, m := range pat.re.FindAllStringSubmatchIndex(text, -1) {
@@ -47,8 +46,8 @@ func (e *ClientExtractor) Extract(filePath string, src []byte, nodes []*basetype
 				continue
 			}
 			normPath := contracts2.NormalizeHTTPPath(path)
-			lineNum := lineAtOffset(lines, m[0])
-			symbolID := findEnclosingSymbol(filterFileNodes(filePath, nodes), lineNum)
+			lineNum := contracts2.LineAtOffset(lines, m[0])
+			symbolID := contracts2.FindEnclosingSymbol(contracts2.FilterNodesByFile(filePath, nodes), lineNum)
 
 			contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+normPath, method, "", normPath)
 			out = append(out, contracts2.Contract{
@@ -185,24 +184,6 @@ func mapRestTemplateMethod(name string) string {
 
 // --- 辅助函数 ---
 
-func detectLanguage(filePath string) string {
-	switch {
-	case strings.HasSuffix(filePath, ".py"):
-		return "python"
-	case strings.HasSuffix(filePath, ".rb"):
-		return "ruby"
-	case strings.HasSuffix(filePath, ".php"):
-		return "php"
-	case strings.HasSuffix(filePath, ".java"):
-		return "java"
-	case strings.HasSuffix(filePath, ".kt"), strings.HasSuffix(filePath, ".kts"):
-		return "kotlin"
-	case strings.HasSuffix(filePath, ".rs"):
-		return "rust"
-	}
-	return ""
-}
-
 var prefilterMarkers = map[string][][]byte{
 	"python": {[]byte("requests."), []byte("httpx."), []byte("urllib.")},
 	"ruby":   {[]byte("Net::HTTP"), []byte("HTTParty"), []byte("Faraday"), []byte("RestClient")},
@@ -222,51 +203,4 @@ func hasAny(src []byte, markers [][]byte) bool {
 	return false
 }
 
-func containsString(slice []string, s string) bool {
-	return slices.Contains(slice, s)
-}
 
-func filterFileNodes(filePath string, nodes []*basetypes.Node) []*basetypes.Node {
-	if nodes == nil {
-		return nil
-	}
-	var result []*basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.FilePath == filePath {
-			result = append(result, n)
-		}
-	}
-	return result
-}
-
-func findEnclosingSymbol(nodes []*basetypes.Node, line int) string {
-	if nodes == nil {
-		return ""
-	}
-	var best *basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.StartLine <= line && n.EndLine >= line {
-			if best == nil || (n.EndLine-n.StartLine) < (best.EndLine-best.StartLine) {
-				best = n
-			}
-		}
-	}
-	if best == nil {
-		return ""
-	}
-	if best.QualName != "" {
-		return best.QualName
-	}
-	return best.ID
-}
-
-func lineAtOffset(lines []string, offset int) int {
-	pos := 0
-	for i, l := range lines {
-		pos += len(l) + 1
-		if pos > offset {
-			return i + 1
-		}
-	}
-	return len(lines)
-}

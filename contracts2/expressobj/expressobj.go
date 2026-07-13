@@ -35,7 +35,7 @@ var (
 
 // Extract 扫描源码中路由定义并返回 HTTP 契约列表。
 func (e *ExpressObjExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
-	lang := detectLanguage(filePath)
+	lang := contracts2.DetectLanguage(filePath)
 	if lang == "" {
 		return nil
 	}
@@ -86,17 +86,6 @@ func buildContract(filePath string, line int, path, method, framework, lang stri
 		Meta:       map[string]any{"path": path, "method": method, "framework": framework, "language": lang},
 		Confidence: 0.9,
 	}
-}
-
-// detectLanguage 根据文件扩展名判断语言类型。
-func detectLanguage(filePath string) string {
-	switch {
-	case strings.HasSuffix(filePath, ".ts"), strings.HasSuffix(filePath, ".tsx"):
-		return "typescript"
-	case strings.HasSuffix(filePath, ".js"), strings.HasSuffix(filePath, ".jsx"):
-		return "javascript"
-	}
-	return ""
 }
 
 // detectFramework 根据代码上下文判断 Web 框架类型。

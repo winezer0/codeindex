@@ -59,7 +59,7 @@ func (e *ThriftExtractor) extractConsumers(filePath string, src []byte) []contra
 
 	for _, m := range clientRe.FindAllStringSubmatchIndex(text, -1) {
 		svcName := text[m[2]:m[3]]
-		lineNum := lineAtOffset(lines, m[0])
+		lineNum := contracts2.LineAtOffset(lines, m[0])
 		contractID := contracts2.MakeContractID(contracts2.ContractThrift, svcName, "", svcName, "")
 		out = append(out, contracts2.Contract{
 			ID:         contractID,
@@ -74,14 +74,4 @@ func (e *ThriftExtractor) extractConsumers(filePath string, src []byte) []contra
 	return out
 }
 
-// lineAtOffset 根据字节偏移量计算行号 (1-based)。
-func lineAtOffset(lines []string, offset int) int {
-	pos := 0
-	for i, l := range lines {
-		pos += len(l) + 1
-		if pos > offset {
-			return i + 1
-		}
-	}
-	return len(lines)
-}
+

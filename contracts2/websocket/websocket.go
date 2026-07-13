@@ -3,7 +3,6 @@ package websocket
 
 import (
 	"regexp"
-	"strings"
 
 	"github.com/winezer0/codeindex/contracts2"
 	"github.com/winezer0/parser/basetypes"
@@ -21,12 +20,12 @@ func (e *WebSocketExtractor) SupportedLanguages() []string {
 
 // Extract 扫描源码中的 WebSocket 模式并返回契约。
 func (e *WebSocketExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
-	lang := detectLanguage(filePath)
+	lang := contracts2.DetectLanguage(filePath)
 	text := string(src)
 	var out []contracts2.Contract
 
 	for _, pat := range wsEmitPatterns {
-		if len(pat.langs) > 0 && !containsStr(pat.langs, lang) { continue }
+		if len(pat.langs) > 0 && !contracts2.ContainsString(pat.langs, lang) { continue }
 		for _, m := range pat.re.FindAllStringSubmatchIndex(text, -1) {
 			event := text[m[2]:m[3]]
 			contractID := contracts2.MakeContractID(contracts2.ContractWS, event, "", "", "")
@@ -39,7 +38,7 @@ func (e *WebSocketExtractor) Extract(filePath string, src []byte, nodes []*baset
 	}
 
 	for _, pat := range wsListenPatterns {
-		if len(pat.langs) > 0 && !containsStr(pat.langs, lang) { continue }
+		if len(pat.langs) > 0 && !contracts2.ContainsString(pat.langs, lang) { continue }
 		for _, m := range pat.re.FindAllStringSubmatchIndex(text, -1) {
 			event := text[m[2]:m[3]]
 			contractID := contracts2.MakeContractID(contracts2.ContractWS, event, "", "", "")
@@ -69,17 +68,4 @@ var wsListenPatterns = []wsPattern{
 	{re: regexp.MustCompile(`\.addEventListener\(\s*"([^"]+)"`)},
 }
 
-func detectLanguage(filePath string) string {
-	switch {
-	case strings.HasSuffix(filePath, ".go"): return "go"
-	case strings.HasSuffix(filePath, ".ts"), strings.HasSuffix(filePath, ".tsx"): return "typescript"
-	case strings.HasSuffix(filePath, ".js"), strings.HasSuffix(filePath, ".jsx"): return "javascript"
-	case strings.HasSuffix(filePath, ".py"): return "python"
-	}
-	return ""
-}
 
-func containsStr(ss []string, s string) bool {
-	for _, v := range ss { if v == s { return true } }
-	return false
-}

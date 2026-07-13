@@ -41,7 +41,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
-	fileNodes := filterFileNodes(filePath, nodes)
+	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
 	sort.Slice(fileNodes, func(i, j int) bool {
 		return fileNodes[i].StartLine < fileNodes[j].StartLine
 	})
@@ -59,7 +59,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 			}
 			path := text[m[pat.pathGrp*2]:m[pat.pathGrp*2+1]]
 			normPath := contracts2.NormalizeHTTPPath(path)
-			symbolID := findEnclosingSymbol(fileNodes, lineAtOffset(lines, m[0]))
+			symbolID := contracts2.FindEnclosingSymbol(fileNodes, contracts2.LineAtOffset(lines, m[0]))
 
 			contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+normPath, method, "", normPath)
 			out = append(out, contracts2.Contract{
@@ -68,7 +68,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, nodes []*basetypes.
 				Role:       pat.role,
 				SymbolID:   symbolID,
 				FilePath:   filePath,
-				Line:       lineAtOffset(lines, m[0]),
+				Line:       contracts2.LineAtOffset(lines, m[0]),
 				Meta: map[string]any{
 					"method":    method,
 					"path":      normPath,
@@ -340,34 +340,6 @@ func mentionsAnyAlias(src []byte, aliases []string) bool {
 	return false
 }
 
-func filterFileNodes(filePath string, nodes []*basetypes.Node) []*basetypes.Node {
-	var result []*basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.FilePath == filePath {
-			result = append(result, n)
-		}
-	}
-	return result
-}
-
-func findEnclosingSymbol(nodes []*basetypes.Node, line int) string {
-	var best *basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.StartLine <= line && n.EndLine >= line {
-			if best == nil || (n.EndLine-n.StartLine) < (best.EndLine-best.StartLine) {
-				best = n
-			}
-		}
-	}
-	if best == nil {
-		return ""
-	}
-	if best.QualName != "" {
-		return best.QualName
-	}
-	return best.ID
-}
-
 func findFunctionNode(nodes []*basetypes.Node, name string) *basetypes.Node {
 	for _, n := range nodes {
 		if n != nil && (n.Name == name || n.QualName == name) {
@@ -375,17 +347,6 @@ func findFunctionNode(nodes []*basetypes.Node, name string) *basetypes.Node {
 		}
 	}
 	return nil
-}
-
-func lineAtOffset(lines []string, offset int) int {
-	pos := 0
-	for i, l := range lines {
-		pos += len(l) + 1
-		if pos > offset {
-			return i + 1
-		}
-	}
-	return len(lines)
 }
 
 func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, lines []string, fileNodes []*basetypes.Node) []contracts2.Contract {
@@ -396,8 +357,8 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 		for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
 			path := text[m[2]:m[3]]
 			normPath := contracts2.NormalizeHTTPPath(path)
-			lineNum := lineAtOffset(lines, m[0])
-			symbolID := findEnclosingSymbol(fileNodes, lineNum)
+	lineNum := contracts2.LineAtOffset(lines, m[0])
+	symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
 			out = append(out, contracts2.Contract{
 				ID:        contracts2.MakeContractID(contracts2.ContractHTTP, "CALL "+normPath, "CALL", "", normPath),

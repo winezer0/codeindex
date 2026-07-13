@@ -74,5 +74,3 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, nodes []*basetypes
 
 	return out
 }
-
-var inRequireBlock bool

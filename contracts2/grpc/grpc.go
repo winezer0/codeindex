@@ -22,7 +22,7 @@ func (e *GRPCExtractor) SupportedLanguages() []string {
 
 // Extract 扫描源码中的 gRPC 模式并返回契约。
 func (e *GRPCExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
-	lang := detectLanguage(filePath)
+	lang := contracts2.DetectLanguage(filePath)
 	var out []contracts2.Contract
 
 	if strings.HasSuffix(filePath, ".proto") {
@@ -76,15 +76,15 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	var out []contracts2.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := filterFileNodes(filePath, nodes)
+	fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 	// 检测 Register<service>Server 调用
 	regRe := regexp.MustCompile(`Register(\w+)Server\s*\(`)
 	for _, m := range regRe.FindAllStringIndex(text, -1) {
 		serviceName := text[m[2]:m[3]]
-		lineNum := lineAtOffset(lines, m[0])
-		symbolID := findEnclosingSymbol(fileNodes, lineNum)
+		lineNum := contracts2.LineAtOffset(lines, m[0])
+		symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
 		contractID := contracts2.MakeContractID(contracts2.ContractGRPC, serviceName, "Register", serviceName, "")
 		out = append(out, contracts2.Contract{
@@ -110,7 +110,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 
 	// Go: client.Method( 模式
 	if lang == "go" {
-		fileNodes := filterFileNodes(filePath, nodes)
+		fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
 		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 		callRe := regexp.MustCompile(`(\w+)\.(\w+)\(\s*(?:ctx|in)`)
@@ -123,8 +123,8 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 				continue
 			}
 
-			lineNum := lineAtOffset(lines, m[0])
-			symbolID := findEnclosingSymbol(fileNodes, lineNum)
+			lineNum := contracts2.LineAtOffset(lines, m[0])
+			symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
 			contractID := contracts2.MakeContractID(contracts2.ContractGRPC, methodName, methodName, serviceName, "")
 			out = append(out, contracts2.Contract{
@@ -143,7 +143,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 
 	// TypeScript: client.method( 模式 (grpc-web / @grpc/grpc-js)
 	if lang == "typescript" || lang == "javascript" {
-		fileNodes := filterFileNodes(filePath, nodes)
+		fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
 		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 		// client.request(new Request()) 或 client.method(request)
@@ -156,8 +156,8 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 				continue
 			}
 
-			lineNum := lineAtOffset(lines, m[0])
-			symbolID := findEnclosingSymbol(fileNodes, lineNum)
+			lineNum := contracts2.LineAtOffset(lines, m[0])
+			symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
 			contractID := contracts2.MakeContractID(contracts2.ContractGRPC, methodName, methodName, serviceName, "")
 			out = append(out, contracts2.Contract{
@@ -175,7 +175,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 
 	// Python: stub.method(request) 模式（gRPC stub 方法调用）
 	if lang == "python" {
-		fileNodes := filterFileNodes(filePath, nodes)
+		fileNodes := contracts2.FilterNodesByFile(filePath, nodes)
 
 		pyRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(\s*(?:request|in_)`)
 		for _, m := range pyRe.FindAllStringSubmatchIndex(text, -1) {
@@ -186,8 +186,8 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, node
 				continue
 			}
 
-			lineNum := lineAtOffset(lines, m[0])
-			symbolID := findEnclosingSymbol(fileNodes, lineNum)
+			lineNum := contracts2.LineAtOffset(lines, m[0])
+			symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
 			contractID := contracts2.MakeContractID(contracts2.ContractGRPC, methodName, methodName, serviceName, "")
 			out = append(out, contracts2.Contract{
@@ -230,65 +230,4 @@ func max(a, b int) int {
 	return b
 }
 
-// --- 辅助函数 ---
 
-func detectLanguage(filePath string) string {
-	switch {
-	case strings.HasSuffix(filePath, ".go"):
-		return "go"
-	case strings.HasSuffix(filePath, ".ts"), strings.HasSuffix(filePath, ".tsx"):
-		return "typescript"
-	case strings.HasSuffix(filePath, ".js"), strings.HasSuffix(filePath, ".jsx"):
-		return "javascript"
-	case strings.HasSuffix(filePath, ".py"):
-		return "python"
-	case strings.HasSuffix(filePath, ".java"):
-		return "java"
-	case strings.HasSuffix(filePath, ".kt"), strings.HasSuffix(filePath, ".kts"):
-		return "kotlin"
-	case strings.HasSuffix(filePath, ".proto"):
-		return "protobuf"
-	case strings.HasSuffix(filePath, ".ts"), strings.HasSuffix(filePath, ".tsx"):
-		return "typescript"
-	}
-	return ""
-}
-
-func filterFileNodes(filePath string, nodes []*basetypes.Node) []*basetypes.Node {
-	var result []*basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.FilePath == filePath {
-			result = append(result, n)
-		}
-	}
-	return result
-}
-
-func findEnclosingSymbol(nodes []*basetypes.Node, line int) string {
-	var best *basetypes.Node
-	for _, n := range nodes {
-		if n != nil && n.StartLine <= line && n.EndLine >= line {
-			if best == nil || (n.EndLine-n.StartLine) < (best.EndLine-best.StartLine) {
-				best = n
-			}
-		}
-	}
-	if best == nil {
-		return ""
-	}
-	if best.QualName != "" {
-		return best.QualName
-	}
-	return best.ID
-}
-
-func lineAtOffset(lines []string, offset int) int {
-	pos := 0
-	for i, l := range lines {
-		pos += len(l) + 1
-		if pos > offset {
-			return i + 1
-		}
-	}
-	return len(lines)
-}

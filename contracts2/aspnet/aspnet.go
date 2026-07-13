@@ -112,12 +112,13 @@ func (e *AspNetExtractor) Extract(filePath string, src []byte, nodes []*basetype
 }
 
 // extractControllerClass 从类声明中提取控制器类名。
+var aspnetControllerRe = regexp.MustCompile(`class\s+(\w+Controller)\b`)
+
 func extractControllerClass(line string) string {
 	if !strings.Contains(line, "class") || !strings.Contains(line, "Controller") {
 		return ""
 	}
-	re := regexp.MustCompile(`class\s+(\w+Controller)\b`)
-	if m := re.FindStringSubmatch(line); m != nil {
+	if m := aspnetControllerRe.FindStringSubmatch(line); m != nil {
 		return m[1]
 	}
 	return ""

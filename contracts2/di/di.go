@@ -21,7 +21,7 @@ func (e *DIExtractor) SupportedLanguages() []string {
 
 // Extract 扫描源码中的 DI 模式并返回契约。
 func (e *DIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.Node, edges []*basetypes.Edge) []contracts2.Contract {
-	lang := detectLanguage(filePath)
+	lang := contracts2.DetectLanguage(filePath)
 	if lang != "typescript" && lang != "javascript" {
 		return nil
 	}
@@ -34,7 +34,7 @@ func (e *DIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.No
 	providerRe := regexp.MustCompile(`provide\s*:\s*['"](\w+)['"]`)
 	for _, m := range providerRe.FindAllStringSubmatchIndex(text, -1) {
 		token := text[m[2]:m[3]]
-		lineNum := lineAtOffset(lines, m[0])
+		lineNum := contracts2.LineAtOffset(lines, m[0])
 
 		contractID := contracts2.MakeContractID(contracts2.ContractDI, token, "", "", "")
 		out = append(out, contracts2.Contract{
@@ -52,7 +52,7 @@ func (e *DIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.No
 	injectRe := regexp.MustCompile(`@Inject\(\s*['"](\w+)['"]\s*\)`)
 	for _, m := range injectRe.FindAllStringSubmatchIndex(text, -1) {
 		token := text[m[2]:m[3]]
-		lineNum := lineAtOffset(lines, m[0])
+		lineNum := contracts2.LineAtOffset(lines, m[0])
 
 		contractID := contracts2.MakeContractID(contracts2.ContractDI, token, "", "", "")
 		out = append(out, contracts2.Contract{
@@ -69,26 +69,4 @@ func (e *DIExtractor) Extract(filePath string, src []byte, nodes []*basetypes.No
 	return out
 }
 
-func detectLanguage(filePath string) string {
-	switch {
-	case strings.HasSuffix(filePath, ".ts"), strings.HasSuffix(filePath, ".tsx"):
-		return "typescript"
-	case strings.HasSuffix(filePath, ".js"), strings.HasSuffix(filePath, ".jsx"):
-		return "javascript"
-	}
-	return ""
-}
 
-func lineAtOffset(lines []string, offset int) int {
-	pos := 0
-	for i, l := range lines {
-		pos := pos + len(l) + 1
-		if pos > offset {
-			return i + 1
-		}
-	}
-	return len(lines)
-}
-
-// Ensure regexp is used
-var _ = regexp.MustCompile
