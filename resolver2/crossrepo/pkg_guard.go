@@ -20,10 +20,9 @@ import (
 // reachable from the call site. When it is not, the edge is reverted to
 // its pre-resolution UNRS:: target.
 
-// GuardCrossPackageCallEdges inspects the reindex jobs produced by the
-// just-completed resolution pass and reverts any weak-tier call/reference
-// edge whose resolved target is not import-reachable from the caller.
-// Returns the number of edges reverted.
+// GuardCrossPackageCallEdges 检查刚完成的解析 pass 产生的重新索引作业，
+// 并还原任何已解析目标从调用方不可导入到达的弱级别调用/引用边。
+// 返回已还原的边数量。
 func GuardCrossPackageCallEdges(g graph_store.Store, jobs []graph_store.EdgeReindex, closure map[string]map[string]struct{}) int {
 	if len(jobs) == 0 {
 		return 0
@@ -96,9 +95,8 @@ func targetImportReachable(callerFile string, target *basetypes.Node, closure ma
 	return reachable
 }
 
-// BuildImportClosure maps each caller file path to the set of directories
-// it can reach by import. Seeded with the file's own directory and extended
-// with every resolved EdgeImports target's directory.
+// BuildImportClosure 将每个调用方文件路径映射到它可以通过导入到达的目录集。
+// 以文件自身目录为种子，并通过每个已解析 EdgeImports 目标的目录扩展。
 func BuildImportClosure(g graph_store.Store) map[string]map[string]struct{} {
 	closure := make(map[string]map[string]struct{})
 	add := func(file, dir string) {

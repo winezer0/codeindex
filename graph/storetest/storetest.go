@@ -21,15 +21,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Factory constructs a fresh, empty Store. RunConformance calls it
-// many times across subtests; each invocation must yield an
-// independent store with no leakage from previous runs. Backends with
-// on-disk state should use t.TempDir() internally to isolate.
+// Factory 构建一个新的空 Store。RunConformance 在多个子测试中多次调用它；
+// 每次调用必须产生一个独立的 store，无之前运行的泄漏。
+// 具有磁盘状态的后端应在内部使用 t.TempDir() 进行隔离。
 type Factory func(t *testing.T) graph_store.Store
 
-// RunConformance runs the full conformance suite against the Store
-// produced by factory. Backends invoke it from a _test.go in their
-// own package.
+// RunConformance 对 factory 生成的 Store 运行完整的一致性测试套件。
+// 后端从它们自己的包中的 _test.go 调用它。
 func RunConformance(t *testing.T, factory Factory) {
 	t.Helper()
 	t.Run("AddGetNode", func(t *testing.T) { testAddGetNode(t, factory) })

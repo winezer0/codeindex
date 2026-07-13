@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/codeindex/enhance/tsalias"
 )
 
-// Resolver handles TypeScript path alias resolution with global caching.
+// Resolver 处理带有全局缓存的 TypeScript 路径别名解析。
 type Resolver struct {
 	// Global cache for tsalias collections per repo prefix
 	cache   map[string]*tsalias.Collection
@@ -25,7 +25,7 @@ type Resolver struct {
 	importCacheMu sync.Mutex
 }
 
-// New creates a new tsalias resolver.
+// New 创建一个新的 tsalias 解析器。
 func New() *Resolver {
 	return &Resolver{
 		cache:       make(map[string]*tsalias.Collection),

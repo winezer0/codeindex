@@ -17,10 +17,9 @@ var ResolveMethodCallRebindPass core.Resolver = core.NewNamedResolver(
 	core.ResolverFunc(ResolveMethodCallRebind),
 )
 
-// ResolveMethodCallRebind fixes Go EdgeMemberOf edges whose target is a phantom
-// <methodfile>::TypeName ID — the artefact of the Go extractor building the
-// receiver-type endpoint from the method's own file rather than the file the type
-// is actually declared in. Returns the count of edges rebinded.
+// ResolveMethodCallRebind 修复 Go EdgeMemberOf 边中目标为虚设 <methodfile>::TypeName ID 的问题，
+// 这是 Go 提取器从方法自身文件而非类型实际声明文件构建接收者类型端点的产物。
+// 返回已重新绑定的边数量。
 func ResolveMethodCallRebind(g graph_store.Store) int {
 	type pkgKey struct{ pkg, name string }
 	typesIdx := make(map[pkgKey]string)

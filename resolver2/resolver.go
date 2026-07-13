@@ -16,7 +16,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver2/core"
 	"github.com/winezer0/codeindex/resolver2/passes"
-	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/semantic/semtypes"
 	"go.uber.org/zap"
 )
 
@@ -30,11 +30,11 @@ import (
 //
 // 所有具体解析逻辑（import 解析、框架合成、跨仓库等）由各子包的 Resolver 实现承担。
 type Resolver struct {
-	graph      graph_store.Store
-	mu         *sync.Mutex
-	resolvers  []core.Resolver
-	logger     *zap.Logger
-	lspHelper  semtypes.LSPHelper
+	graph     graph_store.Store
+	mu        *sync.Mutex
+	resolvers []core.Resolver
+	logger    *zap.Logger
+	lspHelper semtypes.LSPHelper
 }
 
 // New 创建 resolver2 实例并注册所有内置解析组件。

@@ -41,7 +41,7 @@ import (
 	"strings"
 )
 
-// Alias is one entry in the `paths` map.
+// Alias 是 `paths` 映射中的一个条目。
 type Alias struct {
 	// AliasPrefix is the portion of the source pattern before `*`
 	// (or the full pattern when HasWildcard is false).
@@ -63,13 +63,13 @@ type Alias struct {
 	HasWildcard bool
 }
 
-// AliasTarget is one replacement value split around its `*`.
+// AliasTarget 是围绕其 `*` 分割的一个替换值。
 type AliasTarget struct {
 	Prefix string
 	Suffix string
 }
 
-// Map is the alias set declared by one tsconfig/jsconfig file.
+// Map 是一个 tsconfig/jsconfig 文件声明的别名集。
 type Map struct {
 	Entries []Alias
 	// BaseURL is the relative path the targets resolve against. Empty
@@ -85,9 +85,9 @@ type Map struct {
 	repoRoot string
 }
 
-// Collection aggregates every alias map found by Load, sorted by
-// DirPrefix length descending so nearest-ancestor lookup is a single
-// linear scan.
+// Collection 聚合由 Load 找到的所有别名映射，按
+// DirPrefix 长度降序排列，使最近祖先查找成为一次
+// 线性扫描。
 type Collection struct {
 	scopes []*Map
 }
@@ -113,10 +113,9 @@ func (c *Collection) FindForFile(relPath string) *Map {
 	return nil
 }
 
-// Resolve maps modulePath against m's aliases and returns the
-// repo-relative target (extension stripped) or "" when no entry
-// matches. The returned path is forward-slashed and rooted at the
-// repository root.
+// Resolve 将 modulePath 与 m 的别名进行映射，返回
+// 仓库相对路径的目标（已去除扩展名），当没有条目匹配时返回 ""。
+// 返回的路径使用正斜杠，并以仓库根目录为基准。
 func Resolve(m *Map, modulePath string) string {
 	if m == nil || modulePath == "" {
 		return ""
@@ -220,13 +219,13 @@ func stripExt(p string) string {
 	return p
 }
 
-// Load walks repoRoot for tsconfig.json / jsconfig.json files and
-// returns a Collection ready for FindForFile. Returns nil when the
-// walk finds no usable configs. Walk errors on individual files are
-// logged-by-skipping — a malformed tsconfig must not stop indexing.
+// Load 遍历 repoRoot 查找 tsconfig.json / jsconfig.json 文件，并
+// 返回一个可供 FindForFile 使用的 Collection。当遍历未找到
+// 可用配置时返回 nil。单个文件的遍历错误会被跳过记录——
+// 格式错误的 tsconfig 不能阻止索引进行。
 //
-// The walk respects a small allowlist of skip-dirs (node_modules, .git,
-// vendor, build, dist) to keep cost bounded on large monorepos.
+// 遍历遵循一个小型跳过目录白名单（node_modules, .git,
+// vendor, build, dist），以控制大型 monorepo 上的开销。
 func Load(repoRoot string) *Collection {
 	if repoRoot == "" {
 		return nil

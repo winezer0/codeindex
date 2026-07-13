@@ -1,20 +1,14 @@
-// Package astquery is the structural code-search engine behind the
-// `search_ast` MCP tool. It runs tree-sitter pattern queries (raw
-// S-expressions or one of the bundled named detectors) against
-// already-indexed files and returns each match enriched with the
-// enclosing symbol from the graph, the captured nodes, and the
-// detector metadata.
+// Package astquery 是 `search_ast` MCP 工具背后的结构化代码搜索引擎。
+// 它对已索引的文件运行 tree-sitter 模式查询（原始 S-expression 或
+// 捆绑的命名探测器之一），并返回每个匹配项，其中包含来自图的封闭符号、
+// 捕获的节点和探测器元数据。
 //
-// The package is deliberately graph-aware: results carry a
-// `SymbolID` field so a caller can chain straight into
-// `find_usages`, `verify_change`, or `apply_code_action` without a
-// second graph walk. The pre-filter side of the same coin is on the
-// caller — the MCP wrapper decides which (file, language) targets to
-// hand the engine, scoping by repo / project / community / churn /
-// fan-in / path-prefix before the engine spends a single tree-sitter
-// parse. That two-layer split keeps astquery independently testable
-// (no graph dependency) while still letting the wrapper exploit
-// graph predicates ast-grep can't express.
+// 该包有意设计为图感知：结果携带 `SymbolID` 字段，以便调用者可以直接链接到
+// `find_usages`、`verify_change` 或 `apply_code_action`，无需第二次图遍历。
+// 同一枚硬币的预过滤侧在调用者身上 — MCP 包装器决定将哪些（文件，语言）目标
+// 交给引擎，在引擎花费一次 tree-sitter 解析之前，通过仓库/项目/社区/变动/
+// 扇入/路径前缀来确定范围。这种两层拆分使 astquery 可独立测试（无图依赖），
+// 同时仍然让包装器利用 ast-grep 无法表达的图谓词。
 package astquery
 
 import (
@@ -32,31 +26,27 @@ import (
 	sitter "github.com/winezer0/parser/tsitter"
 )
 
-// Target points the engine at one indexed file. Both the on-disk path
-// (for parsing) and the repo-prefixed graph path (for result
-// enrichment and SymbolLookup) are needed because the graph speaks
-// repo-relative IDs and the filesystem speaks absolute paths.
+// Target 将引擎指向一个已索引的文件。需要磁盘路径（用于解析）和
+// 带仓库前缀的图路径（用于结果丰富化和 SymbolLookup），
+// 因为图使用仓库相对 ID，而文件系统使用绝对路径。
 type Target struct {
 	AbsPath   string
 	GraphPath string
 	Language  string
 }
 
-// SymbolLookup resolves the enclosing function/method/closure at a
-// 1-based line in a graph-relative file. The MCP layer wires this
-// against `*graph.Graph`; tests can pass a stub. Returning empty
-// strings is fine — matches simply ship without symbol enrichment.
+// SymbolLookup 在图表相对文件的基于1的行上解析封闭函数/方法/闭包。
+// MCP 层将此连接到 `*graph.Graph`；测试可以传递存根。
+// 返回空字符串是可以的 — 匹配项在没有符号丰富的情况下直接发送。
 type SymbolLookup func(graphPath string, line int) (symbolID, symbolName string)
 
-// LanguageResolver maps a language name (as stored on KindFile nodes —
-// "go", "python", "typescript", …) to its tree-sitter binding. The
-// engine ships a default resolver covering the languages used by the
-// bundled detectors; consumers can pass an extended resolver to
-// support raw-pattern queries against any language Gortex indexes.
+// LanguageResolver 将语言名称（存储在 KindFile 节点上的 "go"、"python"、"typescript" 等）
+// 映射到其 tree-sitter 绑定。引擎附带一个默认解析器，涵盖捆绑探测器使用的语言；
+// 消费者可以传递扩展解析器以支持对 Gortex 索引的任何语言进行原始模式查询。
 type LanguageResolver func(name string) *sitter.Language
 
-// Options are the engine's run knobs. Pattern XOR Detector must be
-// set; the engine does not invent a detector when both are blank.
+// Options 是引擎的运行旋钮。必须设置 Pattern 或 Detector（异或）；
+// 两者都为空时引擎不会发明探测器。
 type Options struct {
 	// Pattern is a raw tree-sitter S-expression query. Used when
 	// Detector is empty. The pattern's language is inferred from
@@ -107,9 +97,8 @@ type Options struct {
 	Concurrency int
 }
 
-// Match is a single hit. The fields are deliberately flat so the MCP
-// layer can hand them to the standard wire-format encoders without
-// translation.
+// Match 是单次命中。字段故意保持扁平，以便 MCP 层可以将它们交给
+// 标准线格式编码器而无需转换。
 type Match struct {
 	File       string            `json:"file"`
 	Line       int               `json:"line"`
@@ -125,9 +114,8 @@ type Match struct {
 	Captures   map[string]string `json:"captures,omitempty"`
 }
 
-// Result wraps the match list with summary counts. `Truncated` is set
-// when Limit cut the response short — useful for the MCP layer to
-// decide whether to surface a "narrow your filter" hint.
+// Result 包装匹配列表与摘要计数。当 Limit 截断响应时设置 `Truncated` —
+// 用于 MCP 层决定是否显示"缩小过滤范围"提示。
 type Result struct {
 	Matches     []Match  `json:"matches"`
 	Total       int      `json:"total"`
@@ -144,13 +132,12 @@ const (
 
 var errNoQuery = errors.New("astquery: pattern or detector is required")
 
-// Run executes the configured query across all Targets and returns
-// the assembled Result. The function is safe to call concurrently.
+// Run 在所有 Targets 上执行配置的查询并返回组装的 Result。
+// 该函数可以安全地并发调用。
 //
-// Compilation strategy: each (pattern, language) pair is compiled
-// once for the run via per-language `*parser.PreparedQuery` instances
-// kept in a local cache. After Run returns the cache is closed so we
-// don't leak C resources across runs.
+// 编译策略：每个（模式，语言）对通过保留在本地缓存中的每种语言
+// `*parser.PreparedQuery` 实例为本次运行编译一次。Run 返回后缓存被关闭，
+// 因此我们不会在运行之间泄漏 C 资源。
 func Run(ctx context.Context, opts Options) (Result, error) {
 	if opts.Pattern == "" && opts.Detector == "" {
 		return Result{}, errNoQuery
@@ -240,9 +227,8 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	return out, ctx.Err()
 }
 
-// plan is the per-run state: one compiled query per language, the
-// target list filtered by Language and ExcludeTests, and the detector
-// definition (if any).
+// plan 是每次运行的状态：每种语言一个编译的查询，按 Language 和 ExcludeTests
+// 过滤的目标列表，以及探测器定义（如果有）。
 type plan struct {
 	queries  map[string]*prequery.PreparedQuery
 	detector *Detector
@@ -409,10 +395,9 @@ func (p *plan) runBytes(_ context.Context, t Target, opts Options, src []byte) (
 	return out, nil
 }
 
-// pickAnchor selects the most useful capture as the result's anchor.
-// Priority: explicit `@match` capture > longest captured span. The
-// fallback is important for detectors that only define semantic
-// captures and never an explicit `@match`.
+// pickAnchor 选择最有用的捕获作为结果的锚点。
+// 优先级：显式的 `@match` 捕获 > 最长的捕获跨度。
+// 回退对于只定义语义捕获而从不显式 `@match` 的探测器很重要。
 func pickAnchor(caps map[string]*prequery.CapturedNode) *prequery.CapturedNode {
 	if m, ok := caps["match"]; ok {
 		return m
@@ -449,9 +434,8 @@ func readBoundedFile(path string, maxBytes int64) ([]byte, error) {
 	return buf, nil
 }
 
-// truncateRune cuts s to the first n bytes that fall on a UTF-8
-// boundary. Appends "…" when truncation actually fired so consumers
-// don't mistake a snipped result for a complete one.
+// truncateRune 将 s 截断到落在 UTF-8 边界上的前 n 个字节。
+// 当截断实际发生时附加"…"，以便消费者不会将截断的结果误认为是完整的。
 func truncateRune(s string, n int) string {
 	if len(s) <= n {
 		return s
@@ -463,16 +447,13 @@ func truncateRune(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// RunOnSource executes one query against in-memory source bytes
-// without touching the filesystem. Useful for unit tests, for the
-// "lint this buffer before commit" UX, and for any caller that
-// already has the bytes in hand. The function builds a Plan with a
-// single synthetic Target whose GraphPath equals filePath; pass an
-// empty filePath when the caller doesn't care.
+// RunOnSource 对内存中的源代码字节执行一次查询，无需触碰文件系统。
+// 适用于单元测试、"提交前 lint 此缓冲区"的用户体验，以及任何已经拥有字节的调用者。
+// 该函数构建一个 Plan，其中包含一个合成 Target，其 GraphPath 等于 filePath；
+// 当调用者不关心时传递空的 filePath。
 //
-// Limit / MaxMatchText / ExcludeTests are honored. SymbolLookup is
-// honored too so a caller threading a graph in can still get
-// enclosing-symbol enrichment for buffer-side lints.
+// Limit / MaxMatchText / ExcludeTests 都被遵守。SymbolLookup 也被遵守，
+// 因此传入图的调用者仍然可以为缓冲区端 lint 获取封闭符号丰富。
 func RunOnSource(ctx context.Context, opts Options, filePath, language string, src []byte) (Result, error) {
 	if opts.Pattern == "" && opts.Detector == "" {
 		return Result{}, errNoQuery
@@ -512,12 +493,9 @@ func RunOnSource(ctx context.Context, opts Options, filePath, language string, s
 	return out, nil
 }
 
-// IsTestPath returns true when the file path looks like a test under
-// any of Gortex's recognised conventions. The list is deliberately
-// conservative; false negatives (a test we don't recognise) ship
-// matches that the agent can drop, which is much better than false
-// positives (skipping production code that happens to have "test" in
-// the name).
+// IsTestPath 在文件路径看起来像 Gortex 识别的任何约定下的测试时返回 true。
+// 该列表有意保持保守；假阴性（我们无法识别的测试）会发送代理可以丢弃的匹配项，
+// 这比误报（跳过名称中恰好有"test"的生成代码）好得多。
 func IsTestPath(absPath string) bool {
 	base := filepath.Base(absPath)
 	dir := filepath.ToSlash(filepath.Dir(absPath))
@@ -546,7 +524,7 @@ func IsTestPath(absPath string) bool {
 	return false
 }
 
-// Compile-time checks: the runQuery hot path takes a *parser.PreparedQuery
-// pointer; ensure we never lose the reference and force-close it under
-// us. The plan owns every query and closes them in plan.close().
+// 编译时检查：runQuery 热路径接受一个 *parser.PreparedQuery 指针；
+// 确保我们永远不会丢失引用并在我们下方强制关闭它。
+// plan 拥有每个查询并在 plan.close() 中关闭它们。
 var _ = prequery.RunPrepared

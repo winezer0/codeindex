@@ -61,9 +61,8 @@ func TestIsLockTypeName(t *testing.T) {
 	}
 }
 
-// TestClassifyConcurrency_SyncGuarded is the table-driven check that a
-// method on a mutex-holding type is flagged sync_guarded and a method
-// on a lock-free type is not.
+// TestClassifyConcurrency_SyncGuarded 表驱动验证：持有互斥锁类型上的方法标记为 sync_guarded，
+// 无锁类型上的方法不标记。
 func TestClassifyConcurrency_SyncGuarded(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -106,8 +105,7 @@ func TestClassifyConcurrency_SyncGuarded(t *testing.T) {
 	}
 }
 
-// TestClassifyConcurrency_PlainFunctionNeverGuarded confirms a free
-// function (no receiver type) is never flagged sync_guarded.
+// TestClassifyConcurrency_PlainFunctionNeverGuarded 确认普通函数（无接收者类型）永远不会被标记为 sync_guarded。
 func TestClassifyConcurrency_PlainFunctionNeverGuarded(t *testing.T) {
 	g := graph_memory.New()
 	addNode(g, "p.go::doWork", basetypes.KindFunction, nil)
@@ -117,9 +115,8 @@ func TestClassifyConcurrency_PlainFunctionNeverGuarded(t *testing.T) {
 	}
 }
 
-// TestClassifyConcurrency_CrossConcurrent checks that a symbol that is
-// the target of an EdgeSpawns edge is flagged cross_concurrent and a
-// plainly-called symbol is not.
+// TestClassifyConcurrency_CrossConcurrent 验证作为 EdgeSpawns 边目标的符号被标记为 cross_concurrent，
+// 而普通调用的符号不被标记。
 func TestClassifyConcurrency_CrossConcurrent(t *testing.T) {
 	cases := []struct {
 		name      string
@@ -168,10 +165,8 @@ func TestClassifyConcurrency_CrossConcurrent(t *testing.T) {
 	}
 }
 
-// TestClassifyConcurrency_ClosureInheritsReceiverType verifies that a
-// closure spawned inside a method resolves to the method's receiver
-// type, so a goroutine-launched closure on a mutex-holding type is
-// flagged sync_guarded.
+// TestClassifyConcurrency_ClosureInheritsReceiverType 验证方法内部产生的闭包解析为方法的接收者类型，
+// 因此在持有互斥锁类型上由 goroutine 启动的闭包被标记为 sync_guarded。
 func TestClassifyConcurrency_ClosureInheritsReceiverType(t *testing.T) {
 	g := graph_memory.New()
 	addNode(g, "p.go::Store", basetypes.KindType, nil)
@@ -195,9 +190,7 @@ func TestClassifyConcurrency_ClosureInheritsReceiverType(t *testing.T) {
 	}
 }
 
-// TestClassifyConcurrency_BothFlags confirms the two flags are
-// independent — a goroutine-launched method on a mutex type carries
-// both.
+// TestClassifyConcurrency_BothFlags 确认两个标志是独立的——在互斥锁类型上由 goroutine 启动的方法同时携带两者。
 func TestClassifyConcurrency_BothFlags(t *testing.T) {
 	g := graph_memory.New()
 	addNode(g, "p.go::Cache", basetypes.KindType, nil)
@@ -219,8 +212,7 @@ func TestClassifyConcurrency_BothFlags(t *testing.T) {
 	}
 }
 
-// TestClassifyConcurrency_MissingNode returns a zero-value annotation
-// for an unknown node, and a nil reader is also tolerated.
+// TestClassifyConcurrency_MissingNode 对于未知节点返回零值注解，nil 读取器也被容忍。
 func TestClassifyConcurrency_MissingNode(t *testing.T) {
 	g := graph_memory.New()
 	if ann := ClassifyConcurrency(g, "p.go::nope"); ann.Any() {

@@ -8,20 +8,18 @@ import (
 	"github.com/winezer0/codeindex/pkg/pathkey"
 )
 
-// Matcher tests whether a path should be excluded from indexing/watching.
-// It is safe for concurrent reads after construction.
+// Matcher 测试路径是否应被排除在索引/监听之外。
+// 构建后可安全并发读取。
 type Matcher struct {
 	ign      *ignore.GitIgnore
 	patterns []string
 }
 
-// New compiles the given patterns into a Matcher. A nil/empty list is
-// valid and will match nothing.
+// New 编译给定的模式列表为一个 Matcher。nil/空列表是合法的，且不会匹配任何内容。
 //
-// Patterns are folded to Unicode NFC so a pattern naming a non-ASCII
-// directory matches paths regardless of which Unicode form the
-// filesystem walk produced — MatchRel folds the candidate path to the
-// same form before testing it.
+// 模式会被转换为 Unicode NFC 格式，以便命名非 ASCII 目录的模式
+// 能够匹配文件系统遍历产生的任意 Unicode 形式的路径 —— MatchRel 在测试前也会
+// 将候选路径转换为相同格式。
 func New(patterns []string) *Matcher {
 	cleaned := make([]string, 0, len(patterns))
 	for _, p := range patterns {
@@ -37,7 +35,7 @@ func New(patterns []string) *Matcher {
 	}
 }
 
-// Patterns returns the cleaned pattern list (empties and comments removed).
+// Patterns 返回清理后的模式列表（已移除空行和注释）。
 func (m *Matcher) Patterns() []string {
 	if m == nil {
 		return nil
@@ -47,12 +45,10 @@ func (m *Matcher) Patterns() []string {
 	return out
 }
 
-// MatchRel reports whether a repo-root-relative path is excluded.
-// Path separators are normalised to forward slashes and the path is
-// folded to Unicode NFC — matching how New normalised the patterns —
-// before matching, so a non-ASCII path component compares equal to its
-// pattern whether the OS supplied it decomposed (macOS NFD) or
-// precomposed (Linux / git NFC).
+// MatchRel 报告一个仓库根目录相对路径是否被排除。
+// 路径分隔符会被规范化为正斜杠，路径也会在匹配前转换为 Unicode NFC ——
+// 与 New 规范化模式的方式一致 —— 因此无论操作系统提供的是分解形式（macOS NFD）
+// 还是预组合形式（Linux / git NFC），非 ASCII 路径组件都能与其模式正确比较。
 func (m *Matcher) MatchRel(relPath string) bool {
 	if m == nil || m.ign == nil {
 		return false
@@ -65,18 +61,16 @@ func (m *Matcher) MatchRel(relPath string) bool {
 	return m.ign.MatchesPath(rel)
 }
 
-// MatchAbs reports whether an absolute path under root is excluded.
-// Returns false if path is not under root.
+// MatchAbs 报告 root 下的一个绝对路径是否被排除。
+// 如果路径不在 root 下则返回 false。
 func (m *Matcher) MatchAbs(absPath, root string) bool {
 	return m.MatchAbsDir(absPath, root, false)
 }
 
-// MatchAbsDir reports whether an absolute path under root is excluded.
-// When isDir is true the path is treated as a directory, so a pattern
-// written with a trailing slash (e.g. "build/") matches the directory
-// itself — letting the caller prune the whole subtree instead of
-// descending it and re-testing every file. Returns false if path is
-// not under root.
+// MatchAbsDir 报告 root 下的一个绝对路径是否被排除。
+// 当 isDir 为 true 时，路径被视为目录，因此尾部带斜杠的模式（如 "build/"）
+// 会匹配目录自身 —— 让调用者可以剪除整个子树而无需逐一遍历每个文件重新测试。
+// 如果路径不在 root 下则返回 false。
 func (m *Matcher) MatchAbsDir(absPath, root string, isDir bool) bool {
 	if m == nil || m.ign == nil {
 		return false

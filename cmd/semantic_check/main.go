@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/winezer0/codeindex/semantic/goanalysis"
-	"github.com/winezer0/codeindex/semantic/health"
-	"github.com/winezer0/codeindex/semantic/lspprovider"
-	"github.com/winezer0/codeindex/semantic/scip"
-	"github.com/winezer0/codeindex/semantic/semtypes"
+	"github.com/winezer0/semantic/goanalysis"
+	"github.com/winezer0/semantic/health"
+	"github.com/winezer0/semantic/lspprovider"
+	"github.com/winezer0/semantic/scip"
+	"github.com/winezer0/semantic/semtypes"
 )
 
 func main() {

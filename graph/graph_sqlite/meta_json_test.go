@@ -27,9 +27,9 @@ func roundTrip(t *testing.T, in map[string]any) map[string]any {
 	return out
 }
 
-// TestMetaRoundTripExactTypes is the fidelity canary: every key the audit
-// found read with a raw type-assertion must survive a JSON round-trip with
-// its exact Go type, or the corresponding reader silently breaks.
+// TestMetaRoundTripExactTypes 是保真度金丝雀: 审计中发现每个通过原始类型断言读取的
+// 键必须能够以精确的 Go 类型通过 JSON 往返,
+// 否则对应的读取器会静默损坏。
 func TestMetaRoundTripExactTypes(t *testing.T) {
 	shape := &Shape{
 		Kind:   "struct",
@@ -125,7 +125,7 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	assertType[string](t, got, "synthesized_by", "grpc")
 }
 
-// TestDecodeLegacyGob proves existing on-disk gob blobs still decode.
+// TestDecodeLegacyGob 证明现有的磁盘 gob 数据块仍然可以解码。
 func TestDecodeLegacyGob(t *testing.T) {
 	orig := map[string]any{basetypes.MetaVisibility: "private", "complexity": 9, "confidence": 1.0}
 	var buf bytes.Buffer

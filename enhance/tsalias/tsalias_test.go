@@ -158,10 +158,8 @@ func tsaliasWrite(t *testing.T, path, content string) {
 	}
 }
 
-// TestJSONCTolerantAliasResolution verifies a tsconfig using // and /* */
-// comments and trailing commas still yields its aliases (instead of dropping
-// every alias for the repo), and that a multi-target alias resolves to the
-// target that actually exists on disk rather than blindly to the first.
+// TestJSONCTolerantAliasResolution 验证使用 // 和 /* */ 注释及尾逗号的 tsconfig 仍然生成其别名
+//（而不是丢弃仓库的所有别名），并且多目标别名解析为磁盘上实际存在的目标，而非盲目选择第一个。
 func TestJSONCTolerantAliasResolution(t *testing.T) {
 	root := t.TempDir()
 	cfg := `{
@@ -194,8 +192,7 @@ func TestJSONCTolerantAliasResolution(t *testing.T) {
 	assert.Equal(t, "", Resolve(m, "react"))
 }
 
-// TestStripJSONCPreservesStrings ensures the stripper never touches
-// comment-like or comma sequences inside string literals.
+// TestStripJSONCPreservesStrings 确保剥离器永远不会触碰字符串字面量内的类注释或逗号序列。
 func TestStripJSONCPreservesStrings(t *testing.T) {
 	in := []byte(`{"a": "http://x.y/* z", "b": "trailing,", /* c */ "d": 1,}`)
 	out := string(stripJSONC(in))

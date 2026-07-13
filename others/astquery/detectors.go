@@ -6,21 +6,19 @@ import (
 	"github.com/winezer0/parser/prequery"
 )
 
-// Bundled detectors. Each rule:
-//   - Has a stable kebab-case Name (the agent-visible handle).
-//   - Sets `match` as the row's anchor capture so engine.pickAnchor
-//     lands on the meaningful span rather than the whole subtree.
-//   - Defaults to ExcludeTests=true so test fixtures don't drown
-//     real findings; the few rules that should also flag tests
-//     opt out.
+// 捆绑的探测器列表。每条规则：
+//   - 具有稳定的 kebab-case 名称（代理可见的句柄）。
+//   - 设置 `match` 作为行的锚点捕获，以便 engine.pickAnchor
+//     落在有意义的跨度上，而不是整个子树。
+//   - 默认 ExcludeTests=true，以便测试夹具不会淹没
+//     真实的发现；少数也应该标记测试的规则选择退出。
 //
-// Pattern style: every pattern is wrapped in `((…) @match (#…?))`
-// when predicates apply to the rule as a whole. Capture names are
-// short, lowercase identifiers documented at the rule.
+// 模式风格：当谓词应用于整个规则时，每个模式都包裹在 `((…) @match (#…?))` 中。
+// 捕获名称是规则中记录的简短小写标识符。
 //
-// Adding a detector: write the pattern, register it from init(),
-// add a golden test in detectors_test.go. Keep the count tight —
-// ten high-signal rules age better than fifty noisy ones.
+// 添加探测器：编写模式，从 init() 注册它，
+// 在 detectors_test.go 中添加 golden 测试。保持数量紧凑 —
+// 十个高信号规则比五十个嘈杂的规则更经久耐用。
 
 func init() {
 	RegisterDetector(detectorErrorNotWrapped())
@@ -41,12 +39,9 @@ func init() {
 	RegisterDetector(detectorJSThrowInProd())
 }
 
-// UnsafePatternDetectors lists the detector names bundled by
-// `analyze kind=unsafe_patterns`. The set is authoritative —
-// `handleAnalyzeUnsafePatterns` iterates this slice to fan out the
-// engine. Keeping the list here (next to the registrations) means a
-// single edit adds a rule to both the bundle and the search_ast
-// surface.
+// UnsafePatternDetectors 列出由 `analyze kind=unsafe_patterns` 捆绑的探测器名称。
+// 该集合是权威的 — `handleAnalyzeUnsafePatterns` 遍历此切片以分发引擎。
+// 将列表放在这里（在注册旁边）意味着一次编辑即可将规则添加到捆绑包和 search_ast 表面。
 var UnsafePatternDetectors = []string{
 	// Go — already in the panic-in-library detector.
 	"panic-in-library",
@@ -63,11 +58,10 @@ var UnsafePatternDetectors = []string{
 
 // 1. error-not-wrapped (Go) -------------------------------------------------
 //
-// Matches `if err != nil { return err }` (or any single-arg
-// pass-through return) without a `fmt.Errorf(..., %w, err)` wrap.
-// Captures @errvar from the condition and @retvar from the return,
-// then asserts they're identical so we don't false-positive on
-// unrelated err handling.
+// 匹配 `if err != nil { return err }`（或任何单参数直通返回）
+// 而没有 `fmt.Errorf(..., %w, err)` 包装。
+// 从条件中捕获 @errvar，从返回中捕获 @retvar，
+// 然后断言它们相同，以免在无关的错误处理上产生误报。
 func detectorErrorNotWrapped() *Detector {
 	return &Detector{
 		Name:        "error-not-wrapped",
@@ -93,11 +87,10 @@ func detectorErrorNotWrapped() *Detector {
 
 // 2. sql-string-concat (Go / Python / JS / TS / Ruby) -----------------------
 //
-// Flags a SQL-shaped call site that builds the query via string
-// concatenation. The detector is conservative — it only fires on
-// well-known method names (`Query`, `Exec`, `execute`, `query`,
-// `find_by_sql`) so a generic `+` over strings doesn't spam the
-// audit. Cross-language by definition.
+// 标记通过字符串拼接构建查询的 SQL 形调用点。
+// 探测器是保守的 — 它仅在已知的方法名（`Query`、`Exec`、`execute`、`query`、
+// `find_by_sql`）上触发，因此字符串上的泛型 `+` 不会充斥审计。
+// 定义上跨语言。
 func detectorSQLStringConcat() *Detector {
 	return &Detector{
 		Name:        "sql-string-concat",
@@ -149,10 +142,9 @@ func detectorSQLStringConcat() *Detector {
 
 // 3. weak-crypto (Go / Python) ---------------------------------------------
 //
-// Flags hashing or symmetric-cipher constructors known to be
-// cryptographically weak: MD5, SHA-1, DES, RC4. Both for password
-// hashing and for HMAC keys these are deprecated; the only
-// legitimate use is checksumming non-security-relevant data.
+// 标记已知加密较弱的哈希或对称密码构造器：MD5、SHA-1、DES、RC4。
+// 无论用于密码哈希还是 HMAC 密钥，这些都已弃用；
+// 唯一的合法用途是对非安全相关数据进行校验和。
 func detectorWeakCrypto() *Detector {
 	return &Detector{
 		Name:        "weak-crypto",
@@ -181,10 +173,9 @@ func detectorWeakCrypto() *Detector {
 
 // 4. panic-in-library (Go) -------------------------------------------------
 //
-// A direct `panic(...)` call. Excludes `_test.go` automatically; in
-// tests panic is the right primitive. In library / production code
-// panic should be reserved for "unreachable" invariants — return an
-// error instead.
+// 直接的 `panic(...)` 调用。自动排除 `_test.go`；
+// 在测试中 panic 是正确的原语。在库/生产代码中，
+// panic 应保留给"不可达"的不变量 — 返回错误替代。
 func detectorPanicInLibrary() *Detector {
 	return &Detector{
 		Name:        "panic-in-library",
@@ -203,12 +194,10 @@ func detectorPanicInLibrary() *Detector {
 
 // 5. goroutine-without-recover (Go) ----------------------------------------
 //
-// A `go func() { … }()` whose body never calls `recover()`. A panic
-// inside the goroutine's body crashes the process; the canonical
-// fix is `defer func() { _ = recover() }()` at the top of the
-// goroutine. Pure-AST predicates can't express "absence" of a node,
-// so the post-filter reads the body text and looks for a recover
-// call.
+// 一个 `go func() { … }()`，其主体从未调用 `recover()`。
+// goroutine 主体内的 panic 会使进程崩溃；规范的修复方法是在 goroutine 顶部
+// 使用 `defer func() { _ = recover() }()`。
+// 纯 AST 谓词无法表达节点的"缺失"，因此后置过滤器读取主体文本并查找 recover 调用。
 func detectorGoroutineWithoutRecover() *Detector {
 	return &Detector{
 		Name:        "goroutine-without-recover",
@@ -238,10 +227,9 @@ func detectorGoroutineWithoutRecover() *Detector {
 
 // 6. http-client-no-timeout (Go) -------------------------------------------
 //
-// `&http.Client{}` or `http.Client{}` literal that doesn't set
-// `Timeout`. The default zero-value timeout means an upstream that
-// never responds will wedge the goroutine forever — a classic
-// production-grade outage trigger.
+// 未设置 `Timeout` 的 `&http.Client{}` 或 `http.Client{}` 字面量。
+// 默认零值超时意味着永远不响应的上游将永久阻塞 goroutine —
+// 一个经典的生产级中断触发器。
 func detectorHTTPClientNoTimeout() *Detector {
 	return &Detector{
 		Name:        "http-client-no-timeout",
@@ -270,12 +258,10 @@ func detectorHTTPClientNoTimeout() *Detector {
 
 // 7. hardcoded-secret (Go / Python / JS / TS / Ruby) ------------------------
 //
-// Any assignment whose left-hand identifier name looks like a
-// credential (password / secret / api_key / apiKey / token) and
-// whose right-hand side is a string literal of meaningful length.
-// The post-filter rejects placeholder strings (length < 12, or
-// purely punctuation) so the detector doesn't spam every
-// `password = ""` empty-default.
+// 任何左侧标识符名称看起来像凭据（password / secret / api_key / apiKey / token）
+// 且右侧是有意义长度的字符串字面量的赋值。
+// 后置过滤器拒绝占位符字符串（长度 < 12，或纯标点符号），
+// 因此探测器不会充斥每个 `password = ""` 空默认值。
 func detectorHardcodedSecret() *Detector {
 	// (?i) makes the regex case-insensitive so apiKey, ApiKey,
 	// APIKey, and api_key all match.
@@ -339,10 +325,9 @@ func detectorHardcodedSecret() *Detector {
 
 // 8. empty-catch (Java / JavaScript / TypeScript / Python) -----------------
 //
-// A try/except|catch whose body is empty (or only `pass` in
-// Python). Silently swallowing an exception is a near-universal
-// bug pattern — we want at least a log call or a comment that
-// explains why.
+// 一个主体为空（或在 Python 中只有 `pass`）的 try/except|catch。
+// 静默吞没异常是一个近乎通用的错误模式 — 我们希望至少有一个日志调用
+// 或解释原因的注释。
 func detectorEmptyCatch() *Detector {
 	return &Detector{
 		Name:        "empty-catch",
@@ -392,9 +377,8 @@ func detectorEmptyCatch() *Detector {
 
 // 9. java-string-equality (Java) -------------------------------------------
 //
-// `s == "foo"` or `"foo" == s` — Java string comparison via `==`
-// compares object identity, not content. The bug is famous and
-// still common in code that came from C# / Python / JS.
+// `s == "foo"` 或 `"foo" == s` — Java 通过 `==` 比较字符串
+// 比较的是对象标识，而不是内容。这个臭名昭著的错误在来自 C# / Python / JS 的代码中仍然常见。
 func detectorJavaStringEquality() *Detector {
 	return &Detector{
 		Name:        "java-string-equality",
@@ -419,10 +403,8 @@ func detectorJavaStringEquality() *Detector {
 
 // 10. python-mutable-default-arg (Python) -----------------------------------
 //
-// `def foo(x=[])` — the list is created once at def time and
-// shared across every call that omits x. One of the most-cited
-// Python pitfalls; the safe form is `def foo(x=None): if x is
-// None: x = []`.
+// `def foo(x=[])` — 列表在定义时创建一次，并在省略 x 的每次调用间共享。
+// 最常被引用的 Python 陷阱之一；安全形式是 `def foo(x=None): if x is None: x = []`。
 func detectorPythonMutableDefault() *Detector {
 	return &Detector{
 		Name:        "python-mutable-default-arg",
@@ -439,12 +421,10 @@ func detectorPythonMutableDefault() *Detector {
 
 // 11. unsafe-rust-unwrap (Rust) ---------------------------------------------
 //
-// A `.unwrap()` / `.expect()` (or `_err` / `_or_else` variant) call on
-// a `Result` / `Option`. Reaches for panic on the failure path —
-// production code should propagate the error with `?` or handle the
-// `None` / `Err` branch explicitly. Test code legitimately uses
-// `.unwrap()` to assert preconditions, so the detector defaults to
-// ExcludeTests.
+// 在 `Result` / `Option` 上的 `.unwrap()` / `.expect()`（或 `_err` / `_or_else` 变体）调用。
+// 在失败路径上走向 panic — 生产代码应该使用 `?` 传播错误，
+// 或显式处理 `None` / `Err` 分支。测试代码合法地使用 `.unwrap()` 来断言前置条件，
+// 因此探测器默认 ExcludeTests。
 func detectorRustUnwrap() *Detector {
 	return &Detector{
 		Name:        "unsafe-rust-unwrap",
@@ -464,10 +444,9 @@ func detectorRustUnwrap() *Detector {
 
 // 12. unsafe-rust-panic-macro (Rust) ----------------------------------------
 //
-// `panic!()`, `todo!()`, `unimplemented!()`, `unreachable!()`. All
-// macro-invocation forms that abort on hit. `todo!` and
-// `unimplemented!` are the strongest signal of incomplete code
-// leaking into a non-test build.
+// `panic!()`, `todo!()`, `unimplemented!()`, `unreachable!()`。
+// 所有命中时中止的宏调用形式。`todo!` 和 `unimplemented!` 是不完整代码
+// 泄漏到非测试构建中最强烈的信号。
 func detectorRustPanicMacro() *Detector {
 	return &Detector{
 		Name:        "unsafe-rust-panic-macro",
@@ -487,11 +466,11 @@ func detectorRustPanicMacro() *Detector {
 // 13. unsafe-rust-assert-macro (Rust) ---------------------------------------
 //
 // `assert!`, `assert_eq!`, `assert_ne!`, `debug_assert!`,
-// `debug_assert_eq!`, `debug_assert_ne!`. `assert!` family panics
-// in release builds; `debug_assert!` family is compiled out under
-// `--release` — both are surprising to find in production code.
-// Listed separately from `panic!` so an agent can keep `panic!`
-// noise tight while still surfacing the `assert!` discussion.
+// `debug_assert_eq!`, `debug_assert_ne!`。`assert!` 系列在 release 构建中 panic；
+// `debug_assert!` 系列在 `--release` 下被编译掉 —
+// 两者在生成代码中出现都令人惊讶。
+// 与 `panic!` 分开列出，以便代理可以保持 `panic!`
+// 噪声紧凑同时仍然呈现 `assert!` 讨论。
 func detectorRustAssertMacro() *Detector {
 	return &Detector{
 		Name:        "unsafe-rust-assert-macro",
@@ -510,10 +489,9 @@ func detectorRustAssertMacro() *Detector {
 
 // 14. unsafe-rust-block (Rust) ----------------------------------------------
 //
-// `unsafe { … }` block or an `unsafe fn` declaration. Every
-// `unsafe` site is a hand-audit boundary; surfacing them lets a
-// reviewer enumerate the full set without a manual grep that
-// false-positives on `unsafe` substrings in comments / strings.
+// `unsafe { … }` 块或 `unsafe fn` 声明。每个 `unsafe` 站点都是手动审计边界；
+// 呈现它们让审查者能够枚举完整集合，而无需在注释/字符串中对 `unsafe` 子字符串
+// 进行可能误报的手动 grep。
 func detectorRustUnsafeBlock() *Detector {
 	return &Detector{
 		Name:        "unsafe-rust-block",
@@ -535,11 +513,10 @@ func detectorRustUnsafeBlock() *Detector {
 
 // 15. unsafe-python-assert (Python) -----------------------------------------
 //
-// A Python `assert` statement in non-test code. Python's `-O` /
-// `PYTHONOPTIMIZE` flag strips every `assert` at bytecode-compile
-// time — so a production invariant guarded by `assert` silently
-// disappears under optimised deployment. The fix is an explicit
-// `if not cond: raise <ConcreteError>`.
+// 非测试代码中的 Python `assert` 语句。Python 的 `-O` /
+// `PYTHONOPTIMIZE` 标志在字节码编译时剥离每个 `assert` —
+// 因此由 `assert` 保护的生产不变量在优化部署下静默消失。
+// 修复方法是显式的 `if not cond: raise <ConcreteError>`。
 func detectorPythonAssert() *Detector {
 	return &Detector{
 		Name:        "unsafe-python-assert",
@@ -556,11 +533,9 @@ func detectorPythonAssert() *Detector {
 
 // 16. unsafe-js-throw (JavaScript / TypeScript) -----------------------------
 //
-// `throw <expr>` in non-test source. Throws inside async / Promise
-// chains skip every synchronous handler; throwing non-Error values
-// breaks every consumer relying on `.message` / `.stack`. The
-// detector flags every `throw_statement` and leaves the
-// production-vs-error-handling judgement to the reviewer.
+// 非测试源码中的 `throw <expr>`。在 async / Promise 链中抛出的异常
+// 跳过所有同步处理器；抛出非 Error 值会破坏所有依赖 `.message` / `.stack` 的消费者。
+// 探测器标记每个 `throw_statement`，将生产与错误处理判断留给审查者。
 func detectorJSThrowInProd() *Detector {
 	return &Detector{
 		Name:        "unsafe-js-throw",

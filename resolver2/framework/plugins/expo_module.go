@@ -10,21 +10,19 @@ import (
 // expoBridgeVia marks a synthesized JS→Expo-native call edge.
 const expoBridgeVia = "expo.bridge"
 
-// ExpoModuleBridge is the core.Resolver for Expo Modules framework-dispatch synthesis.
+// ExpoModuleBridge 是处理 Expo Modules 框架派发合成的 core.Resolver。
 //
-// Swift/Kotlin extractors stamp synthesized method nodes decoded from the Expo DSL
-// (Name / Function / AsyncFunction) with expo_module + expo_method markers. JS/TS
-// extractors already emit an rn.native placeholder call edge
-// (Meta[basetypes.MetaVia]="rn.native", rn_module + rn_method) for the canonical
-// requireNativeModule('Foo').bar() Expo JS consumption form. This pass connects the two:
-// for every such JS call it synthesizes a calls edge to each Expo native implementation
-// of that (module, method).
+// Swift/Kotlin 提取器将从 Expo DSL（Name / Function / AsyncFunction）解码的
+// 合成方法节点标记上 expo_module + expo_method 标记。JS/TS 提取器已为标准的
+// requireNativeModule('Foo').bar() Expo JS 消费形式发出 rn.native 占位调用边
+//（Meta[basetypes.MetaVia]="rn.native", rn_module + rn_method）。
+// 此 pass 连接两者：对于每个此类 JS 调用，它为每个该 (模块, 方法) 的
+// Expo 原生实现合成一条 calls 边。
 //
-// Fully recomputed and idempotent: graph.AddEdge deduplicates by key, graph.EvictFile
-// drops the edge in both directions when either endpoint file is re-indexed. Edges run
-// at ast_inferred confidence and carry full synthesizer provenance.
+// 完全重新计算且幂等：graph.AddEdge 按键去重，graph.EvictFile 在任一端点文件
+// 重新索引时丢弃两个方向的边。边以 ast_inferred 置信度运行并携带完整的合成器出处信息。
 //
-// Run returns the number of Expo bridge edges synthesized.
+// Run 返回合成的 Expo 桥接边数量。
 var ExpoModuleBridge core.Resolver = core.NewNamedResolver(
 	synth.SynthExpoModules,
 	core.ResolverFunc(resolveExpoModuleBridge),

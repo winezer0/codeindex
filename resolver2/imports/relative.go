@@ -7,20 +7,15 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ResolveRelativeImports rewrites Python and Dart relative-import edges
-// onto the internal KindFile node they actually reference. The Go
-// resolver's resolveImport / dep-module bridge target language-agnostic
-// directory paths, which never line up with Python file stems or Dart
-// `..`-walking URIs; without this pass, every relative import landed as
-// an `ext::*` stub and the subsequent module-attribution sweep
-// either left them alone (Dart) or mis-attributed them to a phantom
-// pypi package called after the first path segment (Python).
+// ResolveRelativeImports 将 Python 和 Dart 的相对导入边重写到它们实际引用的内部 KindFile 节点。
+// Go 解析器的 resolveImport / dep-module 桥接目标为语言无关的目录路径，
+// 这与 Python 文件词干或 Dart 的 `..` 行走 URI 永远不匹配；
+// 没有此 pass，每个相对导入都会作为 `ext::*` 桩落地，
+// 后续的模块归因扫描要么忽略它们（Dart），要么错误地归因到以第一个路径段命名的幻影 pypi 包（Python）。
 //
-// Runs serially after the main resolve loop and BEFORE
-// attributeNonGoModuleImports so that any edge resolved to an internal
-// file no longer participates in pypi/pub attribution. Edges whose
-// target file is not in the graph stay as `ext::*` so the
-// module-attribution pass can decide what to do with them.
+// 在主解析循环之后、attributeNonGoModuleImports 之前串行运行，
+// 以便任何解析到内部文件的边不再参与 pypi/pub 归因。
+// 目标文件不在图中的边保持为 `ext::*`，由模块归因 pass 决定如何处理。
 func ResolveRelativeImports(g graph_store.Store) {
 	// Python/Dart relative-import resolution only; skip the File-node +
 	// edge walk when the graph has neither language.
@@ -138,9 +133,8 @@ func collectFileLanguages(g graph_store.Store) map[string]string {
 	return out
 }
 
-// JoinRelativePath joins a relative URI onto a directory and collapses
-// `.`/`..` segments. Returns "" when the path walks above the repo root
-// (which we never want to silently fall through to an arbitrary file).
+// JoinRelativePath 将相对 URI 连接到目录上并折叠 `.`/`..` 段。
+// 当路径走到仓库根目录之上时返回 ""（我们绝不想静默地落入任意文件）。
 func JoinRelativePath(dir, rel string) string {
 	var parts []string
 	if dir != "" {

@@ -44,7 +44,7 @@ func TerminateProcess(pid int) error {
 	return KillProcess(pid)
 }
 
-// KillProcess forcibly terminates the process.
+// KillProcess 强制终止进程。
 func KillProcess(pid int) error {
 	if pid <= 0 {
 		return nil

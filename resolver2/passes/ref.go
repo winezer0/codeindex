@@ -11,12 +11,10 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ResolveTypeRef resolves an extends / implements / composes edge to a
-// type or interface node. It never accepts a function or method
-// candidate — a type-hierarchy edge whose target is a function is
-// always a misresolution. Candidates are restricted to the caller's own
-// repo; a genuine cross-repo supertype is left unresolved for
-// CrossRepoResolver. Returns true when the edge was resolved.
+// ResolveTypeRef 将 extends / implements / composes 边解析到类型或接口节点。
+// 它从不接受函数或方法候选 —— 目标为函数的类型层次边总是错误解析。
+// 候选节点限制在调用方自己的仓库内；真正的跨仓库父类型留给 CrossRepoResolver 处理。
+// 边被解析时返回 true。
 func ResolveTypeRef(g graph_store.Store, e *basetypes.Edge, name string) bool {
 	// A selector-shaped target (`*.Base`, from an embedded `pkg.Base`)
 	// carries no usable package qualifier once it reaches here — strip
@@ -47,11 +45,9 @@ func ResolveTypeRef(g graph_store.Store, e *basetypes.Edge, name string) bool {
 	return false
 }
 
-// ResolveFieldRef lands an EdgeWrites/EdgeReads edge on a KindField
-// node when the receiver type is known. Returns true when a field
-// candidate was picked — caller falls back to method resolution
-// otherwise (handles cases where the extractor labelled the edge as a
-// write but the runtime target is actually a method/property).
+// ResolveFieldRef 在接收者类型已知时将 EdgeWrites/EdgeReads 边定位到 KindField 节点。
+// 当选中字段候选时返回 true —— 否则调用方回退到方法解析
+//（处理提取器将边标记为写入但运行时目标实际是方法/属性的情况）。
 func ResolveFieldRef(g graph_store.Store, e *basetypes.Edge, fieldName string) bool {
 	receiverType := edgeReceiverType(e)
 	candidates := g.FindNodesByNameInRepo(fieldName, callerPkgName(g, e))
@@ -107,12 +103,10 @@ func ResolveFieldRef(g graph_store.Store, e *basetypes.Edge, fieldName string) b
 	return false
 }
 
-// ResolveTokenRef resolves the target of an EdgeProvides / EdgeConsumes
-// edge that refers to a DI injection token. Tokens are typically
-// declared as `export const MY_TOKEN = '...'` (KindVariable). We
-// name-lookup and accept any kind, preferring same-directory matches so
-// token names that happen to collide across unrelated files don't pull
-// spurious edges. Returns true when resolved.
+// ResolveTokenRef 解析指向 DI 注入令牌的 EdgeProvides / EdgeConsume 边的目标。
+// 令牌通常声明为 `export const MY_TOKEN = '...'` (KindVariable)。
+// 我们按名称查找并接受任何类型，优先同目录匹配，以避免不相关文件中偶然冲突的令牌名拉取虚假边。
+// 解析成功时返回 true。
 func ResolveTokenRef(g graph_store.Store, e *basetypes.Edge, name string) bool {
 	candidates := g.FindNodesByNameInRepo(name, callerPkgName(g, e))
 	if len(candidates) == 0 {

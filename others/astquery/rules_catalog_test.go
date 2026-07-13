@@ -9,10 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestSASTCatalog_HitsSpecTarget asserts the rationale from the
-// N54 gap-other row: SAST rule library reaches 190+ rules across
-// the supported languages. Failing this test means new rules either
-// regressed in count or lost their Category tag.
+// TestSASTCatalog_HitsSpecTarget 断言 N54 gap-other 行的合理性：SAST 规则库在所有支持的语言上达到 190+ 条规则。
+// 此测试失败意味着新规则要么数量下降，要么丢失了 Category 标签。
 func TestSASTCatalog_HitsSpecTarget(t *testing.T) {
 	all := DescribeDetectors()
 	require.NotEmpty(t, all)
@@ -37,9 +35,8 @@ func TestSASTCatalog_HitsSpecTarget(t *testing.T) {
 		"sast-categorised rules should be ≥150 to maintain Bandit parity")
 }
 
-// TestSASTCatalog_AllRulesHaveCWE confirms every sast-categorised rule
-// carries a CWE identifier. Pure-hygiene rules don't (intentional —
-// they're not security findings).
+// TestSASTCatalog_AllRulesHaveCWE 确认每个 SAST 分类的规则都带有 CWE 标识符。
+// 纯 hygiene 规则不携带（有意为之——它们不是安全发现）。
 func TestSASTCatalog_AllRulesHaveCWE(t *testing.T) {
 	missing := []string{}
 	for _, d := range DescribeDetectors() {
@@ -54,9 +51,7 @@ func TestSASTCatalog_AllRulesHaveCWE(t *testing.T) {
 	assert.Empty(t, missing, "every SAST rule must carry a CWE id; missing on: %v", missing)
 }
 
-// TestSASTCatalog_LanguageCoverage spot-checks that each tracked
-// language has at least the floor count of rules the gap-other
-// row commits to.
+// TestSASTCatalog_LanguageCoverage 抽查每个受跟踪的语言至少有 gap-other 行承诺的最低规则数量。
 func TestSASTCatalog_LanguageCoverage(t *testing.T) {
 	want := map[string]int{
 		"python":     90,
@@ -84,9 +79,7 @@ func TestSASTCatalog_LanguageCoverage(t *testing.T) {
 	}
 }
 
-// TestSASTCatalog_NoDuplicateNames keeps the registry honest — a
-// duplicate Name silently overwrites the older entry via the
-// RegisterDetector map.
+// TestSASTCatalog_NoDuplicateNames 保持注册表诚实——重复的 Name 通过 RegisterDetector map 静默覆盖旧条目。
 func TestSASTCatalog_NoDuplicateNames(t *testing.T) {
 	seen := make(map[string]int)
 	for _, d := range DescribeDetectors() {
@@ -97,9 +90,8 @@ func TestSASTCatalog_NoDuplicateNames(t *testing.T) {
 	}
 }
 
-// TestSASTCatalog_AllSeveritiesValid enforces the small severity
-// taxonomy so downstream consumers (SARIF / DefectDojo / GitHub
-// Code Scanning) don't see surprise labels.
+// TestSASTCatalog_AllSeveritiesValid 强制执行小范围严重性分类，以便下游消费者
+//（SARIF / DefectDojo / GitHub Code Scanning）不会看到意外的标签。
 func TestSASTCatalog_AllSeveritiesValid(t *testing.T) {
 	allowed := map[string]struct{}{"error": {}, "warning": {}, "info": {}}
 	for _, d := range DescribeDetectors() {
@@ -108,9 +100,8 @@ func TestSASTCatalog_AllSeveritiesValid(t *testing.T) {
 	}
 }
 
-// TestDetectorsByCategory exercises the public lookup the analyze
-// dispatcher relies on. A simple round-trip: every Category we filter
-// for must come back, and an unknown category returns 0.
+// TestDetectorsByCategory 测试分析调度器依赖的公开查找函数。简单的往返测试：
+// 每个筛选的 Category 都必须返回，未知 category 返回 0。
 func TestDetectorsByCategory(t *testing.T) {
 	sast := DetectorsByCategory(CategorySAST)
 	require.NotEmpty(t, sast)
@@ -131,8 +122,7 @@ func TestDetectorsByCategory(t *testing.T) {
 	require.GreaterOrEqual(t, len(all), len(sast)+len(hyg))
 }
 
-// TestLookupDetector returns nil for unknown names and a *Detector
-// for known ones — the contract analyze handlers rely on.
+// TestLookupDetector 对未知名称返回 nil，对已知名称返回 *Detector —— 分析处理器依赖的契约。
 func TestLookupDetector(t *testing.T) {
 	require.NotNil(t, LookupDetector("py-eval-use"))
 	require.NotNil(t, LookupDetector("go-tls-insecure-skip-verify"))

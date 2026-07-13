@@ -11,17 +11,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// RunFileAttributionPasses re-runs the attribution passes that the old
-// resolver's ResolveAll ran after file-edge resolution. The per-file
-// resolve paths handle incremental updates — a re-parse of one file
-// emits fresh `UNRS::<name>` edges that haven't been seen by these
-// passes yet, so without re-running them the incremental graph diverges
-// from a cold re-index.
+// RunFileAttributionPasses 重新执行旧解析器在 ResolveAll 中文件边解析后运行的归因 pass。
+// 每个文件的解析路径处理增量更新 —— 重新解析单个文件会生成新 `UNRS::<name>` 边，
+// 这些边尚未被这些 pass 处理过，因此若不重新运行，增量图将与冷重建产生偏差。
 //
-// Each pass is idempotent on already-rewritten edges (the `UNRS::`
-// prefix check makes a second sweep a no-op).
+// 每个 pass 对已重写的边是幂等的（通过 `UNRS::` 前缀检查使第二次扫描成为空操作）。
 //
-// Returns total edges rewritten across all passes.
+// 返回所有 pass 中重写的边总数。
 func RunFileAttributionPasses(g graph_store.Store) int {
 	total := 0
 	total += ResolveMethodCallRebind(g)
@@ -31,11 +27,9 @@ func RunFileAttributionPasses(g graph_store.Store) int {
 	return total
 }
 
-// WalkFileUnresolvedEdges iterates over every unresolved outgoing edge
-// in a file and calls fn for each. fn receives the edge pointer and its
-// old (pre-resolution) target string. fn should return true to signal
-// the edge was resolved, which the caller should batch into a
-// ReindexEdges call.
+// WalkFileUnresolvedEdges 遍历文件中每个未解析的出边，并对每条边调用 fn。
+// fn 接收边指针及其旧（解析前）目标字符串。fn 应返回 true 表示边已解析，
+// 调用方应将其批量放入 ReindexEdges 调用。
 func WalkFileUnresolvedEdges(g graph_store.Store, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) {
 	nodes := g.GetFileNodes(filePath)
 	for _, n := range nodes {

@@ -28,7 +28,7 @@ func EdgeBytes(e *basetypes.Edge) uint64 {
 	return b
 }
 
-// NodeBytes estimates the memory footprint of a single graph.Node.
+// NodeBytes 估算单个 graph.Node 的内存占用。
 func NodeBytes(n *basetypes.Node) uint64 {
 	if n == nil {
 		return 0

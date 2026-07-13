@@ -12,28 +12,22 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// AttributeNonGoModuleImports runs as a serial post-pass at the end of
-// ResolveAll. It walks every EdgeImports edge that ended up pointing at
-// an `ext::*` stub (i.e. resolveImport found no matching package in the
-// graph and no go.mod-derived dep contract — typical for Python and Dart
-// imports today), and for those whose caller file lives in an ecosystem
-// we know how to attribute, rewrites the edge target onto a materialised
-// KindModule node and emits a matching EdgeDependsOnModule.
+// AttributeNonGoModuleImports 在 ResolveAll 末尾作为串行后置 pass 运行。
+// 它遍历每个最终指向 `ext::*` 桩的 EdgeImports 边（即 resolveImport 在图
+// 中未找到匹配包且没有 go.mod 派生的依赖契约 —— 目前典型于 Python 和 Dart 导入），
+// 对于调用方文件位于我们知道如何归因的生态系统的那些边，将边目标重写到物化的
+// KindModule 节点，并发出匹配的 EdgeDependsOnModule 边。
 //
-// This mirrors the goanalysis externals pass for Go without requiring
-// CGO type-checker output: text-based attribution maps each import URI
-// to a top-level module ID per ecosystem (`module::pypi:<top>` for
-// Python, `module::pub:<pkg>` for Dart; stdlib variants for the curated
-// builtins). False negatives (modules left as `ext::*`) are tolerated;
-// false positives would corrupt the module graph and are guarded against
-// by the per-ecosystem mapping refusing relative paths and ambiguous
-// shapes.
+// 这镜像了 Go 的 goanalysis externals pass，无需 CGO 类型检查器输出：
+// 基于文本的归因将每个导入 URI 映射到每个生态系统的一级模块 ID
+//（Python 为 `module::pypi:<top>`，Dart 为 `module::pub:<pkg>`；
+// 内置库变体用于精选的内置函数）。假阴性（保持为 `ext::*` 的模块）是可容忍的；
+// 假阳性会破坏模块图，通过每个生态系统的映射拒绝相对路径和歧义形状来防范。
 //
-// Idempotent: every (file, module) pair is short-circuited via a
-// per-pass set so a second invocation in the same ResolveAll burst emits
-// no duplicate EdgeDependsOnModule edges.
+// 幂等：每个 (文件, 模块) 对通过每 pass 集合短路，
+// 因此在同一 ResolveAll 突发中的第二次调用不会发出重复的 EdgeDependsOnModule 边。
 //
-// Returns the number of EdgeImports edges rewritten.
+// 返回被重写的 EdgeImports 边数量。
 func AttributeNonGoModuleImports(g graph_store.Store) int {
 	if g == nil {
 		return 0

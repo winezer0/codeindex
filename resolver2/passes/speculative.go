@@ -35,8 +35,8 @@ const (
 	provenanceHeuristic = "heuristic"
 )
 
-// ResolveSpeculativeDispatch mints speculative call edges for tagged blind-spot
-// call shapes. Returns the number of edges created.
+// ResolveSpeculativeDispatch 为标记的盲区调用模式生成推测性调用边。
+// 返回创建的边数量。
 func ResolveSpeculativeDispatch(g graph_store.Store, enabled bool) int {
 	if g == nil || !enabled {
 		return 0

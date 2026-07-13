@@ -15,14 +15,14 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/resolver2"
-	"github.com/winezer0/codeindex/semantic/semmgr"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/semantic/semmgr"
 	"go.uber.org/zap"
 )
 
-// Indexer is the main entry point for building and maintaining the code graph.
+// Indexer 是构建和维护代码图的主入口点
 type Indexer struct {
 	graph      graph_store.Store
 	indexCount atomic.Int32
@@ -64,8 +64,7 @@ type Indexer struct {
 	rootPath string
 }
 
-// New creates a new Indexer with the given graph store, parser registry,
-// and configuration.
+// New 使用给定的图存储、解析器注册表和配置创建新的 Indexer
 func New(
 	g graph_store.Store,
 	reg *tsmgr.Registry,
@@ -126,9 +125,9 @@ func New(
 	return idx, nil
 }
 
-// IndexCtx performs a full index of the repository at absRoot.
-// It walks the file tree, parses each file, builds the code graph,
-// resolves edges, and constructs search indices.
+// IndexCtx 对 absRoot 仓库执行全量索引
+// 遍历文件树、解析每个文件、构建代码图、
+// 解析关联边并构建搜索索引
 func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult, error) {
 	start := time.Now()
 	idx.rootPath = absRoot
@@ -176,7 +175,7 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	return res, nil
 }
 
-// parseFileBatch runs the parsing pipeline on a list of files.
+// parseFileBatch 在文件列表上运行解析管道
 func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *IndexResult) {
 	workers := idx.config.MaxWorkers
 	if workers <= 0 {
@@ -218,8 +217,8 @@ func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *Index
 	wg.Wait()
 }
 
-// parseSingleFile parses one file: transforms, extracts, applies coverage,
-// prefixes, and writes to the graph.
+// parseSingleFile 解析单个文件：转换、提取、应用覆盖域、
+// 添加仓库前缀并写入图存储
 func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	fullPath := filepath.Join(absRoot, relPath)
 
@@ -307,7 +306,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	}
 }
 
-// extractFile runs in-process parsing for a single file.
+// extractFile 对单个文件执行进程内解析
 func (idx *Indexer) extractFile(relPath, lang string, src []byte) (*basetypes.ExtractionResult, error) {
 	ext, ok := idx.registry.GetByLanguage(lang)
 	if !ok {
@@ -354,7 +353,7 @@ func (idx *Indexer) runPostParsePasses() {
 	}
 }
 
-// Close releases resources held by the indexer.
+// Close 释放索引器持有的资源
 func (idx *Indexer) Close() error {
 	idx.parsePoolMu.Lock()
 	if idx.parsePool != nil {
@@ -366,8 +365,8 @@ func (idx *Indexer) Close() error {
 	return nil
 }
 
-// Graph returns the underlying graph store for inspection in tests.
+// Graph 返回底层图存储，供测试中检查
 func (idx *Indexer) Graph() graph_store.Store { return idx.graph }
 
-// SemanticMgr returns the semantic enrichment manager for inspection in tests.
+// SemanticMgr 返回语义增强管理器，供测试中检查
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }

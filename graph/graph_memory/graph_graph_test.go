@@ -414,9 +414,9 @@ func genMultiRepoGraph(t *rapid.T) (*Graph, map[string][]string) {
 	return g, expected
 }
 
-// TestPropertyPerRepoIndexCorrectness verifies that GetRepoNodes returns exactly
-// the nodes with matching PkgName, and the union of all GetRepoNodes equals
-// all nodes that have a PkgName.
+// TestPropertyPerRepoIndexCorrectness 验证 GetRepoNodes 返回恰好
+// 具有匹配 PkgName 的节点, 且所有 GetRepoNodes 的并集等于
+// 所有拥有 PkgName 的节点。
 func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		g, expected := genMultiRepoGraph(rt)
@@ -459,8 +459,8 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 
 // Feature: multi-repo-support, Property 8: Repo eviction completeness
 
-// TestPropertyRepoEvictionCompleteness verifies that after EvictRepo, zero nodes/edges
-// remain for the evicted prefix, and other repos are unchanged.
+// TestPropertyRepoEvictionCompleteness 验证 EvictRepo 后, 被驱逐前缀的节点/边
+// 全部清除, 且其他仓库保持不变。
 func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 	rapid.Check(t, func(rt *rapid.T) {
 		g, expected := genMultiRepoGraph(rt)

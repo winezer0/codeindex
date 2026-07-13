@@ -8,30 +8,28 @@ import (
 	"github.com/winezer0/parser/prequery"
 )
 
-// Categories carried by SAST + adjacent rules. Free-form strings — the
-// only consumers are the analyze-side dispatcher and the rule audit;
-// the engine itself doesn't switch on these.
+// Categories 由 SAST 及相邻规则携带。自由格式字符串 ——
+// 仅有的消费者是 analyze 侧的分发器和规则审计；
+// 引擎本身不依赖这些分类。
 const (
 	CategorySAST        = "sast"
 	CategoryHygiene     = "hygiene"
 	CategoryCorrectness = "correctness"
 	CategoryPerformance = "performance"
-	// CategoryReview groups idiomatic / correctness rules (nil-deref,
-	// check-then-act, n-plus-one, logic errors) surfaced through the
-	// review path. Kept distinct from hygiene so these carry
-	// error/warning severity and feed the graph-grounding post-pass
-	// that runs one layer up (the detectors themselves stay pure-AST).
+	// CategoryReview 对通过 review 路径暴露的习惯用法/正确性规则（nil 解引用、
+	// 检查后操作、n-plus-one、逻辑错误）进行分组。与 hygiene 保持区分，以便这些规则
+	// 携带 error/warning 严重级别，并馈送到更高一层运行的图接地后处理阶段
+	//（探测器本身保持纯 AST）。
 	CategoryReview = "review"
 )
 
-// Detector is one named structural rule. The Languages map carries
-// per-language tree-sitter S-expression queries; the engine compiles
-// them once per run and runs the appropriate one for each target's
-// language. PostFilter is an optional second-pass filter that
-// receives the raw QueryResult plus the file's source bytes — used
-// when a detector needs to do something beyond what tree-sitter
-// query predicates support (e.g. "this regex matches the text of
-// capture X" combined with structural shape).
+// Detector 是一个命名的结构化规则。Languages 映射携带
+// 每种语言的 tree-sitter S-expression 查询；引擎每次运行编译
+// 它们一次，并为每个目标的语言运行相应的查询。PostFilter 是一个可选的第二遍过滤器，
+// 接收原始 QueryResult 加上文件的源字节 — 用于
+// 当探测器需要执行超出 tree-sitter
+// 查询谓词支持的范围时（例如"此正则表达式匹配捕获 X 的文本"
+// 与结构形状结合）。
 type Detector struct {
 	Name        string
 	Description string
@@ -88,12 +86,11 @@ var (
 	detectorRegistry = map[string]*Detector{}
 )
 
-// RegisterDetector adds d to the global detector registry. Called
-// from package-level init in detectors.go for each bundled rule.
-// Tests may register additional detectors via RegisterDetector — the
-// API is intentionally exported so a downstream consumer (e.g. a
-// project-specific lint set) can layer rules without forking the
-// engine.
+// RegisterDetector 将 d 添加到全局探测器注册表中。从
+// detectors.go 中的包级别 init 为每个捆绑规则调用。
+// 测试可以通过 RegisterDetector 注册额外的探测器 — 该
+// API 有意导出，以便下游消费者（例如项目特定的 lint 集）
+// 可以分层规则而无需 fork 引擎。
 func RegisterDetector(d *Detector) {
 	if d == nil || d.Name == "" {
 		return
@@ -111,9 +108,9 @@ func lookupDetector(name string) (*Detector, bool) {
 	return d, ok
 }
 
-// ListDetectors returns the names of every registered detector,
-// sorted alphabetically. Used by the MCP layer to fail fast with a
-// helpful error when a caller passes an unknown detector name.
+// ListDetectors 返回所有已注册探测器的名称，
+// 按字母顺序排序。由 MCP 层使用，在调用者传入未知探测器名称时
+// 快速失败并给出有用的错误信息。
 func ListDetectors() []string {
 	detectorMu.RLock()
 	defer detectorMu.RUnlock()
@@ -125,9 +122,9 @@ func ListDetectors() []string {
 	return names
 }
 
-// DescribeDetectors returns rich metadata for every registered
-// detector, suitable for surfacing in the MCP tool description so
-// agents can pick the right rule without an out-of-band docs lookup.
+// DescribeDetectors 返回每个已注册探测器的丰富元数据，
+// 适合在 MCP 工具描述中展示，以便
+// 代理无需额外文档查找即可选择正确的规则。
 func DescribeDetectors() []DetectorInfo {
 	detectorMu.RLock()
 	defer detectorMu.RUnlock()
@@ -156,10 +153,9 @@ func DescribeDetectors() []DetectorInfo {
 	return out
 }
 
-// DetectorsByCategory returns every registered rule whose Category
-// matches one of the requested labels. Empty `cats` returns all rules
-// (including legacy uncategorised ones). Used by the analyze layer
-// to fan out `sast` / `hygiene` / etc. bundles.
+// DetectorsByCategory 返回 Category 匹配请求标签的所有已注册规则。
+// 空的 `cats` 返回所有规则（包括遗留的未分类规则）。
+// 由 analyze 层用于分发 `sast` / `hygiene` 等捆绑包。
 func DetectorsByCategory(cats ...string) []*Detector {
 	want := make(map[string]struct{}, len(cats))
 	for _, c := range cats {
@@ -185,15 +181,14 @@ func DetectorsByCategory(cats ...string) []*Detector {
 	return out
 }
 
-// LookupDetector returns the detector with the given name. Used by
-// the analyze layer when fanning out a curated set; returns nil when
-// the name is unknown so callers can decide between skip and error.
+// LookupDetector 返回给定名称的探测器。由 analyze 层在分发策展集时使用；
+// 名称未知时返回 nil，以便调用者可以在跳过和报错之间决定。
 func LookupDetector(name string) *Detector {
 	d, _ := lookupDetector(name)
 	return d
 }
 
-// DetectorInfo is the read-only projection used by the MCP layer.
+// DetectorInfo 是 MCP 层使用的只读投影。
 type DetectorInfo struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`

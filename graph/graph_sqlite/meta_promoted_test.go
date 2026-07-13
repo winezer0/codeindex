@@ -9,9 +9,9 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestPromotedColumns_RoundTrip verifies the promoted keys land in their
-// columns, are stripped from the JSON blob, and restore into Meta with
-// exact types — while non-promoted keys stay in the blob.
+// TestPromotedColumns_RoundTrip 验证提升的键落入其列中,
+// 从 JSON 数据块中剥离, 并以精确类型恢复到 Meta 中 —
+// 而非提升的键保留在数据块中。
 func TestPromotedColumns_RoundTrip(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), "p.sqlite"))
 	if err != nil {
@@ -64,8 +64,8 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 	}
 }
 
-// TestPromotedColumns_ExternalFalse guards the NULL-vs-false distinction:
-// a stored false must round-trip as false, not vanish.
+// TestPromotedColumns_ExternalFalse 保护 NULL 与 false 的区别:
+// 存储的 false 必须作为 false 往返, 不能消失。
 func TestPromotedColumns_ExternalFalse(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), "p.sqlite"))
 	if err != nil {
@@ -86,8 +86,8 @@ func TestPromotedColumns_ExternalFalse(t *testing.T) {
 	}
 }
 
-// TestPromotedColumns_Migration verifies ensureNodeColumns adds the
-// promoted columns to a database created with the pre-promotion schema.
+// TestPromotedColumns_Migration 验证 ensureNodeColumns 将提升的列
+// 添加到使用升级前模式创建的数据库中。
 func TestPromotedColumns_Migration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.sqlite")
 	raw, err := sql.Open("sqlite", path)

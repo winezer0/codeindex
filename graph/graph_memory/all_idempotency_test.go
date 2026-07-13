@@ -9,12 +9,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestAddNode_Idempotent proves the invariant the resilience work added
-// to the graph: N duplicate AddNode calls converge to the same Stats()
-// and the same secondary-index contents as a single call. Without this,
-// a daemon restart that loads a snapshot and then re-runs IndexCtx on
-// top of it (which doesn't evict first) produces N× the byFile /
-// byName / byRepo slice entries — the B1 symptom.
+// TestAddNode_Idempotent 验证弹性工作向图中添加的不变性:
+// N 次重复的 AddNode 调用收敛到与单次调用相同的 Stats()
+// 和相同的二级索引内容。没有此保证,
+// 加载快照后在其上重新运行 IndexCtx 的守护进程重启
+// （不会先驱逐）会产生 N 倍的 byFile /
+// byName / byRepo 切片条目 — B1 症状。
 func TestAddNode_Idempotent(t *testing.T) {
 	g := New()
 	n := &basetypes.Node{
@@ -47,10 +47,10 @@ func TestAddNode_Idempotent(t *testing.T) {
 	assert.Equal(t, n, g.GetNodeByQualName("pkg.Foo"))
 }
 
-// TestAddEdge_Idempotent is the edge counterpart of the node test. With
-// the same (From, To, Kind, FilePath, Line), repeated AddEdge calls
-// converge to a single adjacency-list entry. This is what made the
-// "edges double on every daemon restart" symptom recede.
+// TestAddEdge_Idempotent 是节点测试的边对应版本。在
+// 相同的 (From, To, Kind, FilePath, Line) 下, 重复的 AddEdge 调用
+// 收敛到单个邻接表条目。这就是使
+// "每次守护进程重启边数翻倍" 症状消退的原因。
 func TestAddEdge_Idempotent(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
@@ -66,14 +66,13 @@ func TestAddEdge_Idempotent(t *testing.T) {
 	assert.Len(t, g.GetInEdges("a::A"), 1, "inEdges must have exactly one entry")
 }
 
-// TestAddEdge_DifferentFromSameTo guards the edgeKey shape: two edges
-// with different From but identical (To, Kind, FilePath, Line) must
-// both survive, as distinct entries in the target's inEdges bucket.
-// An earlier version of the sidecar omitted From from the key, which
-// made two such edges collide at the inEdges[to] index — the second
-// AddEdge overwrote the first and downstream BFS traversal lost one
-// caller. Cross-repo impact other regressed until From landed in
-// the key.
+// TestAddEdge_DifferentFromSameTo 保护 edgeKey 形状: 两个具有不同 From
+// 但相同 (To, Kind, FilePath, Line) 的边必须都保留,
+// 作为目标 inEdges 桶中的不同条目。
+// sidecar 的早期版本从键中省略了 From,
+// 导致两个这样的边在 inEdges[to] 索引处冲突 — 第二个
+// AddEdge 覆盖了第一个, 下游 BFS 遍历丢失了一个
+// 调用者。直到 From 被加入键中, 跨仓库影响才恢复。
 func TestAddEdge_DifferentFromSameTo(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "target::T", Name: "T", Kind: basetypes.KindFunction, FilePath: "t"})
@@ -90,10 +89,9 @@ func TestAddEdge_DifferentFromSameTo(t *testing.T) {
 	assert.Len(t, in, 2, "two distinct callers must both appear in inEdges")
 }
 
-// TestAddEdge_LineDisambiguates proves that two call-sites from the
-// same caller to the same callee at different lines are preserved —
-// they're distinct edges, not duplicates. `foo(); foo();` in the same
-// function must survive dedup.
+// TestAddEdge_LineDisambiguates 证明来自同一调用者到同一被调用者但不同行的
+// 两个调用点都被保留 — 它们是不同的边, 不是重复的。
+// 同一函数中的 `foo(); foo();` 必须在去重后存活。
 func TestAddEdge_LineDisambiguates(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
@@ -105,10 +103,10 @@ func TestAddEdge_LineDisambiguates(t *testing.T) {
 	assert.Equal(t, 2, g.EdgeCount(), "different lines must produce distinct edges")
 }
 
-// TestAddNode_Replace verifies that re-adding a node with an updated
-// Meta preserves the slice positions and replaces the pointer in place.
-// This is the "same ID, new signature / new line" case that happens
-// during IncrementalReindex after a file edit.
+// TestAddNode_Replace 验证使用更新后的 Meta 重新添加节点
+// 会保留切片位置并原地替换指针。
+// 这就是文件编辑后增量重建索引期间发生的
+// "相同 ID, 新签名/新行" 情况。
 func TestAddNode_Replace(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "a::X", Name: "X", Kind: basetypes.KindFunction, FilePath: "a",
@@ -130,10 +128,9 @@ func TestAddNode_Replace(t *testing.T) {
 	assert.Same(t, n2, g.GetFileNodes("a")[0])
 }
 
-// TestAddNode_MigrateBuckets verifies that when a replacement changes
-// the node's FilePath / Name / PkgName, the secondary-index entry
-// moves from the old bucket to the new one. Without this, a rename
-// (unusual but legal) would leave ghost entries in both buckets.
+// TestAddNode_MigrateBuckets 验证当替换更改节点的 FilePath / Name / PkgName 时,
+// 二级索引条目从旧桶移动到新桶。
+// 没有此功能, 重命名（不常见但合法）会在两个桶中都留下幽灵条目。
 func TestAddNode_MigrateBuckets(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "x::X", Name: "OldName", Kind: basetypes.KindFunction,
@@ -151,15 +148,13 @@ func TestAddNode_MigrateBuckets(t *testing.T) {
 	assert.NotNil(t, g.GetNodeByQualName("pkg.New"))
 }
 
-// TestAddNode_PreservesPkgNameOnEmptyDowngrade pins the warmup bug
-// where some path re-AddNode'd existing repo-stamped nodes with
-// PkgName="" — clearing them out of byRepo[prefix] without touching
-// the underlying nodes map. The user-visible symptom: per-repo queries
-// (RepoStats / GetRepoNodes / RepoMemoryEstimate) returned empty for
-// repos whose nodes were still present in the graph. Defensive fix:
-// a non-empty prev PkgName is sticky — the empty new value is
-// promoted to prev's value rather than allowed to silently strip the
-// node from its bucket.
+// TestAddNode_PreservesPkgNameOnEmptyDowngrade 固定预热 bug,
+// 其中某些路径使用 PkgName="" 重新 AddNode 了已有的仓库标记节点 —
+// 将它们从 byRepo[prefix] 中清除而不影响底层的 nodes 映射。
+// 用户可见的症状: 对节点的图仍然存在的仓库的每仓库查询
+// （RepoStats / GetRepoNodes / RepoMemoryEstimate）返回空。防御性修复:
+// 非空的先前 PkgName 具有粘性 — 空的 new 值会提升为先前的值,
+// 而不是被允许静默地将节点从其桶中剥离。
 func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 	g := New()
 	original := &basetypes.Node{
@@ -184,10 +179,10 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 		"RepoPrefix on the stored node must be preserved")
 }
 
-// TestEvictFile_SwapWithLast exercises the sidecar-based swap-with-last
-// removal path. Uses enough nodes per file that iteration order would
-// surface a mis-tracked sidecar position. The assertion is simple: post
-// eviction, the graph is empty of entries for that file.
+// TestEvictFile_SwapWithLast 练习基于 sidecar 的 swap-with-last
+// 移除路径。每个文件使用足够多的节点, 使迭代顺序能够暴露出
+// 追踪错误的 sidecar 位置。断言很简单: 驱逐后,
+// 图中该文件的条目为空。
 func TestEvictFile_SwapWithLast(t *testing.T) {
 	g := New()
 	for i := 0; i < 100; i++ {
@@ -206,13 +201,12 @@ func TestEvictFile_SwapWithLast(t *testing.T) {
 	assert.Equal(t, 0, g.NodeCount())
 }
 
-// TestRestartStability simulates the daemon-restart cycle: snapshot
-// into a fresh graph (via AddNode/AddEdge replay, which is what
-// loadSnapshot does), and verify Stats() matches the original. Repeat
-// many times to catch any state that drifts across restarts.
+// TestRestartStability 模拟守护进程重启周期: 快照到新图
+// （通过 AddNode/AddEdge 重放, 这就是 loadSnapshot 所做的）,
+// 并验证 Stats() 与原始值匹配。多次重复以捕获任何跨重启漂移的状态。
 //
-// Before the sidecar landed, Stats().TotalEdges doubled on every cycle;
-// after, the invariant holds for arbitrary N.
+// 在 sidecar 落地之前, Stats().TotalEdges 在每个周期翻倍;
+// 之后, 不变性对任意 N 都成立。
 func TestRestartStability(t *testing.T) {
 	orig := buildRepresentativeGraph()
 	want := orig.Stats()
@@ -273,11 +267,10 @@ func buildRepresentativeGraph() *Graph {
 	return g
 }
 
-// TestReindexEdge_UpdatesSidecar verifies ReindexEdge migrates the
-// inEdges bucket + both sidecars when the resolver changes an edge's
-// To field (UNRS::X → real::X). A bug here would show up as
-// GetInEdges returning zero entries after resolve, or later AddEdge
-// refusing to dedup because the key changed out from under the sidecar.
+// TestReindexEdge_UpdatesSidecar 验证当解析器更改边的 To 字段时
+// （UNRS::X → real::X）, ReindexEdge 迁移 inEdges 桶 + 两个 sidecar。
+// 此处的 bug 会表现为解析后 GetInEdges 返回零条目,
+// 或后续 AddEdge 因 sidecar 下的键已更改而拒绝去重。
 func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
@@ -307,25 +300,21 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	assert.Equal(t, 1, g.EdgeCount(), "AddEdge after ReindexEdge must still dedup")
 }
 
-// TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo regresses a daemon
-// crash:
+// TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo 回归测试守护进程崩溃:
 //
 //	panic: runtime error: index out of range [N] with length N
 //	  graph.addEdgeToBucket
 //	  graph.(*Graph).ReindexEdge
 //	  resolver.(*Resolver).ResolveAll
 //
-// The resolver's serial pass mutates `j.edge.To = j.newTo` BEFORE
-// taking the shard lock. If the swap-with-last in
-// removeEdgeFromBucket lands on an edge whose .To was mutated in the
-// same flight (e.g. another job in the same bucket), recomputing
-// keyOf(swapped) returns the NEW key while the sidecar still has an
-// entry under the ORIGINAL key pointing past the shrunk slice. The
-// next AddEdge that collides with the orphaned key panics.
+// 解析器的串行传递在获取分片锁之前就改变了 `j.edge.To = j.newTo`。
+// 如果 removeEdgeFromBucket 中的 swap-with-last 落在
+// 同一批次中 .To 已被修改的边上（例如同一桶中的另一个任务）,
+// 重新计算 keyOf(swapped) 返回 NEW 键, 而 sidecar 在 ORIGINAL 键下
+// 仍有一个指向已收缩切片之外的条目。下一个与该孤立键冲突的 AddEdge 会 panic。
 //
-// The fix stores each entry's insertion-time edgeKey in a parallel
-// slice (outEdgeKeys / inEdgeKeys) so the sidecar update is
-// independent of the live Edge struct.
+// 修复方案将每个条目的插入时 edgeKey 存储在并行切片中
+// （outEdgeKeys / inEdgeKeys）, 使 sidecar 更新独立于活跃的 Edge 结构体。
 func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
@@ -377,8 +366,7 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	assert.Len(t, g.GetInEdges("y::Y"), 1, "eHead's new target should hold one edge")
 }
 
-// TestReindexEdge_OutEdgeKeysStayConsistent regresses the daemon
-// warmup panic:
+// TestReindexEdge_OutEdgeKeysStayConsistent 回归测试守护进程预热 panic:
 //
 //	panic: runtime error: index out of range [61] with length 58
 //	  graph.removeEdgeFromBucket
@@ -387,18 +375,15 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 //	  indexer.(*Indexer).indexFile
 //	  indexer.(*Indexer).IncrementalReindex
 //
-// The failure mode: ReindexEdge updates outEdgeIdx[oldKey→newKey] but
-// previously did NOT update the parallel outEdgeKeys[pos] slice. A
-// later swap-with-last removal in the same outEdges bucket reads
-// outEdgeKeys[swappedPos] — finds the stale insertion-time key — and
-// re-inserts THAT key into outEdgeIdx pointing at the swapped slot.
-// outEdgeIdx then holds both the live newKey (still pointing at the
-// original pre-swap position) AND a stale-key entry. The next op
-// that walks back to the original pos finds the slice has shrunk
-// past it and panics.
+// 失败模式: ReindexEdge 更新 outEdgeIdx[oldKey→newKey],
+// 但之前没有更新并行的 outEdgeKeys[pos] 切片。后续在同一个 outEdges 桶中
+// 的 swap-with-last 移除读取 outEdgeKeys[swappedPos] — 找到过期的插入时键 —
+// 并将该键重新插入到指向已交换槽位的 outEdgeIdx 中。
+// outEdgeIdx 于是同时持有活跃的 newKey（仍指向原始交换前位置）和一个过期键条目。
+// 下一个回到原始位置的操作发现切片已缩小到该位置之外并 panic。
 //
-// The fix: ReindexEdge rewrites outEdgeKeys[pos] = newKey alongside
-// the outEdgeIdx update so the parallel slice never holds stale keys.
+// 修复方案: ReindexEdge 在更新 outEdgeIdx 的同时重写 outEdgeKeys[pos] = newKey,
+// 使并行切片永远不会持有过期键。
 func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
@@ -449,22 +434,18 @@ func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 	assert.Equal(t, "t2-prime-prime", out[0].To)
 }
 
-// TestEvictFile_AfterReindex regresses the same panic via the actual
-// eviction path the daemon hit (EvictFile → evictEdgesLocked) instead
-// of going through the public RemoveEdge API. The fixture stages the
-// exact corruption window the daemon panic describes:
+// TestEvictFile_AfterReindex 通过守护进程实际命中的驱逐路径
+// （EvictFile → evictEdgesLocked）回归测试相同的 panic, 而不是通过公共 RemoveEdge API。
+// 该测试准备守护进程 panic 描述的确切损坏窗口:
 //
-//  1. A multi-edge outEdges bucket on a single From.
-//  2. ReindexEdge against a non-last slot in that bucket — outEdgeKeys
-//     for that slot becomes stale (still holds the pre-mutation key).
-//  3. A swap-with-last removal earlier in the bucket pulls the stale
-//     key into outEdgeIdx pointing at the swapped position.
-//  4. The slice subsequently shrinks past that position.
-//  5. EvictFile on the reindexed edge's NEW target then walks
-//     inEdges[that target], grabs the still-correct live key from
-//     inEdgeKeys, and calls removeEdgeFromBucket(outEdges, ...) on
-//     the From bucket. With the bug, outEdgeIdx still has the live
-//     key pointing past the now-shrunk slice → panic.
+//  1. 单个 From 上的多边 outEdges 桶。
+//  2. 针对该桶中非最后一个槽位的 ReindexEdge — 该槽位的 outEdgeKeys
+//     变得过期（仍持有变更前的键）。
+//  3. 桶前部的 swap-with-last 移除将过期键拉入指向已交换位置的 outEdgeIdx。
+//  4. 切片随后缩小到该位置之外。
+//  5. 对重建索引边的新目标执行 EvictFile, 然后遍历 inEdges[该目标],
+//     从 inEdgeKeys 获取仍正确的活跃键, 并在 From 桶上调用 removeEdgeFromBucket(outEdges, ...)。
+//     存在该 bug 时, outEdgeIdx 仍持有指向已缩小切片之外的活跃键 → panic。
 func TestEvictFile_AfterReindex(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "src/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "src/a.go"})
@@ -531,10 +512,10 @@ func edgeIdentityGraph(t *testing.T, origin string) (*Graph, *basetypes.Edge) {
 	return g, out[0]
 }
 
-// TestSetEdgeProvenance_ChangesIdentityAndCounts proves SetEdgeProvenance
-// is a delete-then-insert of the edge's identity: a real Origin change
-// flips the IdentityHash and bumps the revision counter by exactly one,
-// while the logical adjacency-list slot is untouched.
+// TestSetEdgeProvenance_ChangesIdentityAndCounts 证明 SetEdgeProvenance
+// 是边身份的删除后插入: 真正的 Origin 更改会翻转 IdentityHash
+// 并将修订计数器恰好增加一,
+// 而逻辑邻接表槽位不受影响。
 func TestSetEdgeProvenance_ChangesIdentityAndCounts(t *testing.T) {
 	g, e := edgeIdentityGraph(t, basetypes.OriginTextMatched)
 	require.Equal(t, 0, g.EdgeIdentityRevisions(), "fresh graph has no provenance churn")
@@ -552,9 +533,9 @@ func TestSetEdgeProvenance_ChangesIdentityAndCounts(t *testing.T) {
 	assert.Len(t, g.GetInEdges("p/b.go::B"), 1, "inEdges count must not change")
 }
 
-// TestSetEdgeProvenance_NoOpWhenOriginUnchanged proves a SetEdgeProvenance
-// call that does not actually change Origin is a no-op: identity stable,
-// counter untouched, return value false.
+// TestSetEdgeProvenance_NoOpWhenOriginUnchanged 证明 SetEdgeProvenance
+// 调用实际上未更改 Origin 时是空操作: 身份稳定,
+// 计数器不受影响, 返回值为 false。
 func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 	g, e := edgeIdentityGraph(t, basetypes.OriginASTResolved)
 	before := e.IdentityHash()
@@ -566,9 +547,9 @@ func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 	assert.Equal(t, 0, g.EdgeIdentityRevisions(), "a no-op must not bump the counter")
 }
 
-// TestSetEdgeProvenance_RederivesTierWhenSet confirms Tier — the sole
-// Origin-derived label on an edge — is recomputed when it was already
-// populated, and left empty (the in-memory default) when it was not.
+// TestSetEdgeProvenance_RederivesTierWhenSet 确认 Tier — 边上唯一的
+// Origin 派生标签 — 在已填充时被重新计算,
+// 在未设置时保持为空（内存默认值）。
 func TestSetEdgeProvenance_RederivesTierWhenSet(t *testing.T) {
 	// Tier already set: must be re-derived from the new Origin.
 	g, e := edgeIdentityGraph(t, basetypes.OriginTextMatched)
@@ -582,11 +563,10 @@ func TestSetEdgeProvenance_RederivesTierWhenSet(t *testing.T) {
 	assert.Equal(t, "", e2.Tier, "an unset Tier must remain unset")
 }
 
-// TestAddEdge_ReaddWithUpgradedOriginCounts proves the second mutation
-// path: re-adding an edge with the same logical key but an upgraded
-// Origin (the resolver's AddEdge-based upgrade path) replaces the slot
-// in place AND is counted as an identity revision — without creating a
-// duplicate parallel edge.
+// TestAddEdge_ReaddWithUpgradedOriginCounts 证明第二种变更路径:
+// 使用相同逻辑键但升级后的 Origin（解析器的基于 AddEdge 的升级路径）
+// 重新添加边, 会原地替换槽位并计为一次身份修订 —
+// 且不会创建重复的并行边。
 func TestAddEdge_ReaddWithUpgradedOriginCounts(t *testing.T) {
 	g, _ := edgeIdentityGraph(t, basetypes.OriginTextMatched)
 	require.Equal(t, 0, g.EdgeIdentityRevisions())
@@ -601,8 +581,8 @@ func TestAddEdge_ReaddWithUpgradedOriginCounts(t *testing.T) {
 	assert.Equal(t, basetypes.OriginLSPResolved, g.GetOutEdges("p/a.go::A")[0].Origin, "newer Origin wins")
 }
 
-// TestAddEdge_ReaddWithSameOriginDoesNotCount proves an idempotent
-// re-add carrying the SAME Origin is not mistaken for provenance churn.
+// TestAddEdge_ReaddWithSameOriginDoesNotCount 证明携带相同 Origin 的
+// 幂等重新添加不会被误认为是来源变更。
 func TestAddEdge_ReaddWithSameOriginDoesNotCount(t *testing.T) {
 	g, _ := edgeIdentityGraph(t, basetypes.OriginASTResolved)
 	for i := 0; i < 5; i++ {
@@ -612,10 +592,9 @@ func TestAddEdge_ReaddWithSameOriginDoesNotCount(t *testing.T) {
 	assert.Equal(t, 0, g.EdgeIdentityRevisions(), "re-add with an unchanged Origin is not a revision")
 }
 
-// TestVerifyEdgeIdentities_PassesOnNormalGraph proves a graph built
-// only through the sanctioned mutation paths (AddEdge, SetEdgeProvenance)
-// is internally consistent — the out-edge and in-edge views agree on
-// every edge's provenance-bearing identity.
+// TestVerifyEdgeIdentities_PassesOnNormalGraph 证明仅通过批准的变更路径
+// （AddEdge, SetEdgeProvenance）构建的图在内部是一致的 —
+// 出边和入边视图在每个边携带来源的身份上保持一致。
 func TestVerifyEdgeIdentities_PassesOnNormalGraph(t *testing.T) {
 	g := New()
 	for _, id := range []string{"p/a.go::A", "p/b.go::B", "p/c.go::C"} {
@@ -634,11 +613,10 @@ func TestVerifyEdgeIdentities_PassesOnNormalGraph(t *testing.T) {
 	require.NoError(t, g.VerifyEdgeIdentities(), "SetEdgeProvenance must preserve identity consistency")
 }
 
-// TestVerifyEdgeIdentities_CatchesDivergentOrigin proves the verifier
-// is not vacuous: when an edge's Origin is changed on only one
-// adjacency view (the failure mode of mutating a copied edge instead
-// of routing through SetEdgeProvenance), VerifyEdgeIdentities reports
-// the inconsistency.
+// TestVerifyEdgeIdentities_CatchesDivergentOrigin 证明验证器并非空洞的:
+// 当边的 Origin 仅在一个邻接视图上被更改时
+// （变异复制边而非通过 SetEdgeProvenance 路由的失败模式）,
+// VerifyEdgeIdentities 会报告不一致。
 func TestVerifyEdgeIdentities_CatchesDivergentOrigin(t *testing.T) {
 	g := New()
 	g.AddNode(&basetypes.Node{ID: "p/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "p/a.go"})

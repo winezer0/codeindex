@@ -148,8 +148,8 @@ func cppMetaInt(m map[string]any, k string) int {
 	return 0
 }
 
-// ResolveCppOverload picks the best-viable function among same-named candidates
-// by ISO C++ rules, or returns nil to degrade to the caller's namespace cascade.
+// ResolveCppOverload 按 ISO C++ 重载规则从同名候选函数中选取最佳匹配，
+// 若无合适匹配则返回 nil，由调用方的命名空间级联逻辑继续处理。
 func ResolveCppOverload(argHints []string, candidates []*basetypes.Node) *basetypes.Node {
 	var sigs []cppCandSig
 	for _, c := range candidates {

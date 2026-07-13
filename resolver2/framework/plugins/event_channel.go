@@ -25,30 +25,25 @@ const maxEventChannelFanout = 32
 // unresolvedPrefix is the placeholder prefix for unresolved symbol targets.
 const unresolvedPrefix = "UNRS::"
 
-// EventChannelCalls is the core.Resolver for in-process and cross-language
-// event channel framework-dispatch synthesis.
+// EventChannelCalls 是处理进程内和跨语言事件通道框架派发合成的 core.Resolver。
 //
-// pub/sub extractors materialize a shared KindEvent topic node for each
-// (transport, topic) pair, with each publisher function carrying an EdgeEmits
-// edge and each subscriber function carrying an EdgeListensOn edge. Message
-// broker (Kafka / NATS / RabbitMQ / Redis) producer↔consumer pairing is
-// provided by the contracts layer (EdgeProducesTopic / EdgeConsumesTopic),
-// so this resolver intentionally covers only channels the contracts layer
-// does not handle: in-process emitters (Node EventEmitter, Socket.IO) and
-// native cross-language bridges (React Native's NativeEventEmitter where
-// Swift/ObjC/Kotlin `sendEvent` is handled by JS `addListener`). For each
-// such topic it synthesizes a `calls` edge from every publisher to every
-// listener — the runtime dispatch that the static call graph cannot see
-// ("who actually runs when this event fires?").
+// pub/sub 提取器为每个 (传输层, 主题) 对物化一个共享的 KindEvent 主题节点，
+// 每个发布者函数携带 EdgeEmits 边，每个订阅者函数携带 EdgeListensOn 边。
+// 消息代理（Kafka / NATS / RabbitMQ / Redis）的生产者↔消费者配对由契约层
+//（EdgeProducesTopic / EdgeConsumesTopic）提供，因此此解析器有意仅覆盖契约层
+// 不处理的通道：进程内发射器（Node EventEmitter、Socket.IO）和原生跨语言桥接
+//（React Native 的 NativeEventEmitter，其中 Swift/ObjC/Kotlin `sendEvent`
+// 由 JS `addListener` 处理）。对于每个此类主题，它从每个发布者到每个监听者
+// 合成一条 `calls` 边 —— 静态调用图无法看到的运行时派发
+//（"此事件触发时谁实际运行？"）。
 //
-// The resolver is fully recomputed and idempotent: every edge is derived
-// from emit/listen edges, graph.AddEdge deduplicates by edge key, and
-// graph.EvictFile discards the synthesized edge in both directions when
-// either endpoint file is re-indexed — so a removed emitter or listener
-// leaves no dangling edge. Edges run at ast_inferred confidence (the pairing
-// is a name-match heuristic, not typed dispatch) and carry full provenance.
+// 该解析器完全重新计算且幂等：每条边从 emit/listen 边派生，
+// graph.AddEdge 通过边键去重，graph.EvictFile 在任一端点文件重新索引时
+// 丢弃两个方向的合成边 —— 因此移除的发射器或监听器不会留下悬空边。
+// 边以 ast_inferred 置信度运行（配对是名称匹配启发式，而非类型化派发）
+// 并携带完整的出处信息。
 //
-// Run returns the number of event-channel call edges synthesized in this run.
+// Run 返回在此运行中合成的事件通道调用边数量。
 var EventChannelCalls core.Resolver = core.NewNamedResolver(
 	synth.SynthEventChannel,
 	core.ResolverFunc(resolveEventChannelCalls),

@@ -6,11 +6,11 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestExternalCallCandidateEdges asserts the pushdown selects exactly the
-// external-package terminals (dep:: / std:: / ext::, the
-// per-repo-prefixed stdlib form, and already-materialised external-call::
-// nodes) and nothing else — no ordinary resolved call/reference edges,
-// no non-call edges.
+// TestExternalCallCandidateEdges 验证下推选择恰好选出
+// 外部包终端 (dep:: / std:: / ext::,
+// 按仓库前缀的 stdlib 形式, 以及已物化的 external-call::
+// 节点), 不包含其他内容 — 没有普通已解析的调用/引用边,
+// 没有非调用边。
 func TestExternalCallCandidateEdges(t *testing.T) {
 	s := openTestStore(t)
 

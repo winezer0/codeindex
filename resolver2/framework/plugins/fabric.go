@@ -12,25 +12,19 @@ import (
 // fabricBridgeVia marks a synthesized Fabric spec↔native-view-manager edge.
 const fabricBridgeVia = "fabric.component"
 
-// FabricComponents is the core.Resolver for Fabric / Codegen view-component
-// framework-dispatch synthesis.
+// FabricComponents 是处理 Fabric / Codegen 视图组件框架派发合成的 core.Resolver。
 //
-// TS extractors emit a node for each codegenNativeComponent<Props>('Name') spec
-// (Meta kind_type with fabric_component, plus fabric_events from
-// DirectEventHandler props); ObjC and Java extractors emit a node for each
-// native view manager (kind_type with fabric_component derived from the manager
-// class name, plus fabric_props). This pass binds specs to their native
-// implementations by component name, using bidirectional EdgeReferences
-// bridge edges so that Fabric component specs resolve to the native code that
-// renders them.
+// TS 提取器为每个 codegenNativeComponent<Props>('Name') spec 发出一个节点
+//（Meta kind_type 带 fabric_component，加上来自 DirectEventHandler 属性的 fabric_events）；
+// ObjC 和 Java 提取器为每个原生视图管理器发出一个节点
+//（kind_type 带从管理器类名派生的 fabric_component，加上 fabric_props）。
+// 此 pass 通过组件名称将 specs 绑定到其原生实现，使用双向 EdgeReferences 桥接边，
+// 使得 Fabric 组件 specs 解析到渲染它们的原生代码。
 //
-// Fully recomputed and idempotent: graph.AddEdge deduplicates by key,
-// graph.EvictFile drops the bridge in both directions when either endpoint file
-// is re-indexed. Edges run at ast_inferred confidence and carry full synthesizer
-// provenance.
+// 完全重新计算且幂等：graph.AddEdge 按键去重，graph.EvictFile 在任一端点文件
+// 重新索引时丢弃两个方向的桥接边。边以 ast_inferred 置信度运行并携带完整的合成器出处信息。
 //
-// Run returns the number of Fabric specs bound to at least one native view
-// manager.
+// Run 返回绑定到至少一个原生视图管理器的 Fabric specs 数量。
 var FabricComponents core.Resolver = core.NewNamedResolver(
 	synth.SynthFabric,
 	core.ResolverFunc(resolveFabricComponents),

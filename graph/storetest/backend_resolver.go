@@ -7,16 +7,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// RunBackendResolverConformance exercises every method of the
-// graph_store.BackendResolver interface against a Factory that produces a
-// store implementing both graph_store.Store and graph_store.BackendResolver. The
-// shape mirrors RunConformance (the main Store contract): a known
-// fixture graph, run the rule, assert the post-state matches the
-// expected resolution.
+// RunBackendResolverConformance 对 graph_store.BackendResolver 接口的每个方法进行一致性测试，
+// 使用一个 Factory 生成同时实现 graph_store.Store 和 graph_store.BackendResolver 的存储。
+// 其形态与 RunConformance（主 Store 契约）一致：一个已知的固定图，运行规则，断言后状态与预期解析结果匹配。
 //
-// Backends that haven't implemented a rule yet ship the Phase 1 stub
-// that returns (0, nil); those subtests pass trivially because the
-// fixture also asserts zero-progress doesn't break correctness.
+// 尚未实现某个规则的后端会返回 Phase 1 桩 (0, nil)；这些子测试可以平凡通过，
+// 因为固定图也断言零进度不会破坏正确性。
 func RunBackendResolverConformance(t *testing.T, factory Factory) {
 	t.Helper()
 	t.Run("BackendResolver_SameFile", func(t *testing.T) { testBRSameFile(t, factory) })
