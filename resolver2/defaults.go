@@ -16,6 +16,11 @@ import (
 //   - 再运行 synth/ 框架合成器（依赖 import 解析产出的边）
 //   - 最后运行 passes/ 后处理（依赖 synth 产出的边）
 func (r *Resolver) registerDefaults() {
+	// ── 核心边解析管线（最先运行，解析所有 UNRS::* 占位符）──
+	r.Register(
+		passes.ResolveAllEdgesPass,
+	)
+
 	// ── import/ 子包：导入解析 ──
 	r.Register(
 		core.ResolverFunc(func(g graph_store.Store) int { imports.ResolveRelativeImports(g); return 0 }),

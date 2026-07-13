@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/languages/golang"
 	"github.com/winezer0/parser/languages/javascript"
@@ -59,7 +58,7 @@ func buildMultiLangGraph(t *testing.T, files map[string]string) graph_store.Stor
 
 // resolveAndSynthesize 运行分辨率流水线后执行合成 pass。
 func resolveAndSynthesize(g graph_store.Store, enabled bool) int {
-	resolver.New(g).ResolveAll()
+	ResolveAllEdgesPass.Run(g)
 	return SynthesizeExternalCalls(g, enabled)
 }
 
@@ -197,7 +196,7 @@ export function read(): void {
 		t.Run(tc.name, func(t *testing.T) {
 			// Option OFF
 			gOff := buildMultiLangGraph(t, tc.files)
-			resolver.New(gOff).ResolveAll()
+			ResolveAllEdgesPass.Run(gOff)
 			nodesAfterResolve := gOff.NodeCount()
 			edgesAfterResolve := gOff.EdgeCount()
 			synthesizedOff := SynthesizeExternalCalls(gOff, false)
@@ -252,7 +251,7 @@ export function fetchUser(): void {
 }`,
 	}
 	g := buildMultiLangGraph(t, files)
-	resolver.New(g).ResolveAll()
+	ResolveAllEdgesPass.Run(g)
 
 	first := SynthesizeExternalCalls(g, true)
 	nodesAfterFirst := g.NodeCount()
@@ -277,7 +276,7 @@ def fetch():
 `,
 	}
 	g := buildMultiLangGraph(t, files)
-	resolver.New(g).ResolveAll()
+	ResolveAllEdgesPass.Run(g)
 
 	nodesBefore := g.NodeCount()
 	edgesBefore := g.EdgeCount()

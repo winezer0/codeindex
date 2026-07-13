@@ -1,17 +1,17 @@
 package contracts2
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/semantic/semtypes"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// LoadRegistryFromGraph 从图中加载契约注册表。
-func LoadRegistryFromGraph(g graph_store.Store, repoPrefix string) *Registry {
-	if g == nil {
+// LoadRegistryFromGraph 从节点源加载契约注册表。
+// 接受 semtypes.Store 接口，graph_store.Store 和 semtypes.MemoryStore 均可传入。
+func LoadRegistryFromGraph(src semtypes.Store, repoPrefix string) *Registry {
+	if src == nil {
 		return nil
 	}
-	all := g.GetRepoNodes(repoPrefix)
+	all := src.GetRepoNodes(repoPrefix)
 	if len(all) == 0 {
 		return nil
 	}
@@ -71,6 +71,3 @@ func contractFromNode(n *basetypes.Node) Contract {
 
 	return c
 }
-
-// Ensure repoutils is referenced
-var _ = repoutils.IsUnresolvedTarget
