@@ -4,21 +4,12 @@ package synthesis
 import (
 	"github.com/winezer0/codeindex/contracts3"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
-
-// GraphStore 合约层需要的图存储接口
-type GraphStore interface {
-	AddNode(n *basetypes.Node)
-	AddEdge(e *basetypes.Edge)
-	GetNode(id string) *basetypes.Node
-	GetOutEdges(nodeID string) []*basetypes.Edge
-	AllNodes() []*basetypes.Node
-	AllEdges() []*basetypes.Edge
-}
 
 // Synthesize 从 graph 中的 parser 事件节点合成 Contract 并写回 graph。
 // 支持: route / pubsub / websocket / config / di 事件。
-func Synthesize(g GraphStore, filePath string) int {
+func Synthesize(g memstore.Store, filePath string) int {
 	nodes := g.AllNodes()
 	edges := g.AllEdges()
 	symbolByEvent := make(map[string]string)
@@ -140,7 +131,7 @@ func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *con
 }
 
 // CommitContract writes a Contract to the graph as a KindContract node + edges.
-func CommitContract(g GraphStore, c *contracts3.Contract) {
+func CommitContract(g memstore.Store, c *contracts3.Contract) {
 	if c == nil || c.ID == "" || g.GetNode(c.ID) != nil {
 		return
 	}

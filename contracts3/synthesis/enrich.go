@@ -5,10 +5,11 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
-func EnrichFromDataflow(g GraphStore) int {
+func EnrichFromDataflow(g memstore.Store) int {
 	edges := g.AllEdges()
 	nodes := g.AllNodes()
 

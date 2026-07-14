@@ -1,52 +1,17 @@
 package contracts3_test
 
 import (
-	"sync"
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts3"
 	"github.com/winezer0/codeindex/contracts3/matching"
 	"github.com/winezer0/codeindex/contracts3/synthesis"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
-type memStore struct {
-	mu    sync.Mutex
-	nodes map[string]*basetypes.Node
-	edges []*basetypes.Edge
-}
-
-func newStore() *memStore                     { return &memStore{nodes: map[string]*basetypes.Node{}} }
-func (s *memStore) AddNode(n *basetypes.Node) { s.mu.Lock(); defer s.mu.Unlock(); s.nodes[n.ID] = n }
-func (s *memStore) AddEdge(e *basetypes.Edge) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.edges = append(s.edges, e)
-}
-func (s *memStore) GetNode(id string) *basetypes.Node    { return s.nodes[id] }
-func (s *memStore) GetOutEdges(string) []*basetypes.Edge { return nil }
-func (s *memStore) AllNodes() []*basetypes.Node {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var out []*basetypes.Node
-	for _, n := range s.nodes {
-		out = append(out, n)
-	}
-	return out
-}
-func (s *memStore) AllEdges() []*basetypes.Edge { return s.edges }
-
-type ga struct{ s *memStore }
-
-func (a *ga) AddNode(n *basetypes.Node)               { a.s.AddNode(n) }
-func (a *ga) AddEdge(e *basetypes.Edge)               { a.s.AddEdge(e) }
-func (a *ga) GetNode(id string) *basetypes.Node       { return a.s.GetNode(id) }
-func (a *ga) GetOutEdges(id string) []*basetypes.Edge { return a.s.GetOutEdges(id) }
-func (a *ga) AllNodes() []*basetypes.Node             { return a.s.AllNodes() }
-func (a *ga) AllEdges() []*basetypes.Edge             { return a.s.AllEdges() }
-
 func TestSynthesis(t *testing.T) {
-	s := newStore()
+	s := memstore.New()
 	s.AddNode(&basetypes.Node{ID: "app.go", Kind: basetypes.KindFile, Name: "app.go", FilePath: "app.go", Language: "go"})
 	s.AddNode(&basetypes.Node{ID: "fn", Kind: basetypes.KindFunction, Name: "H", FilePath: "app.go", Language: "go", StartLine: 10})
 	s.AddNode(&basetypes.Node{ID: "evt", Kind: basetypes.KindEvent, Name: "/users", FilePath: "app.go", Language: "go", StartLine: 11,
@@ -54,7 +19,7 @@ func TestSynthesis(t *testing.T) {
 	})
 	s.AddEdge(&basetypes.Edge{From: "fn", To: "evt", Kind: basetypes.EdgeEmits, SourceFile: "app.go", Line: 11})
 
-	n := synthesis.Synthesize(&ga{s: s}, "app.go")
+	n := synthesis.Synthesize(s, "app.go")
 	if n == 0 {
 		t.Fatal("no contract")
 	}
