@@ -281,18 +281,20 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		// In-process parsing doesn't expose parse error count here.
 	}
 
-	// Apply coverage domains (todos, licenses, ownership, etc.).
+	// ── PER-FILE POST-PROCESSING（单文件后处理）──
+
+	// 覆盖域：TODO/FIXME 标签检测、许可证、CODEOWNERS 归属。
 	idx.applyCoverageDomains(relPath, lang, src, result)
 
-	// Synthesize contracts from parser events + regex extractors → graph.
+	// 契约合成：parser 事件节点 + regex 兜底 → graph Contract。
 	if idx.config.EnableContracts {
 		idx.synthesizeContracts(relPath, src, result)
 	}
 
-	// Apply repo prefix to all nodes and edges.
+	// 仓库前缀：为所有节点和边打上仓库命名空间前缀。
 	idx.applyRepoPrefix(result.Nodes, result.Edges)
 
-	// Write to graph.
+	// 图写入：将当前文件的所有节点和边持久化到图存储。
 	idx.graph.AddBatch(result.Nodes, result.Edges)
 
 	res.FileCount++
@@ -315,33 +317,40 @@ func (idx *Indexer) extractFile(relPath, lang string, src []byte) (*basetypes.Ex
 	return ext.Extract(relPath, src)
 }
 
-// runPostParsePasses 在所有文件解析完成后，执行边缘解析、数据流材料化和语义增强。
+// runPostParsePasses 在所有文件解析完成后执行。
+//
+// Phase 2: POST-PARSE — 全文件完成后的图操作
+// Phase 3: GRAPH — 纯从 graph 读 + 向 graph 写，单次遍历
 func (idx *Indexer) runPostParsePasses() {
-	// Resolve edges (imports, references).
+
+	// ── Phase 2: POST-PARSE（仅 graph 操作）──
+
+	// 解析边：UNRS::* 占位符 → 具体 graph 节点 + 导入解析。
 	if idx.resolver == nil {
 		idx.resolver = resolver2.New(idx.graph)
 	}
 
-	// Inject LSP helper for enhanced symbol resolution (TypeScript/JavaScript/etc.)
+	// LSP 辅助器：注入编译器级符号解析（TS/JS 等）。
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
 		if lspHelper := idx.semanticMgr.BuildLSPHelper(idx.rootPath, idx.repoPrefix); lspHelper != nil {
 			idx.resolver.SetLSPHelper(lspHelper)
 		}
 	}
 
+	// 全图解析：UNRS 边 → resolved，导入，框架合成（11 插件），跨仓库解析。
 	idx.resolver.ResolveAll()
 
-	// Materialize dataflow parameters (EdgeArgOf/EdgeReturnsTo → KindParam).
+	// 数据流物化：EdgeArgOf/EdgeReturnsTo 目标 → KindParam 节点。
 	idx.materializeDataflowParams()
 
-	// Infer interface implementations and method overrides.
+	// 接口/重写推断：从方法集推断 implements / overrides 边。
 	idx.resolver.InferImplements()
 	idx.resolver.InferOverrides()
 
-	// Resolve TypeScript path aliases (imports with paths like @/*, @components/*)
+	// TS 别名解析：TypeScript 路径别名（@/* → 实际路径）。
 	idx.resolveTypeScriptAliases()
 
-	// Semantic enrichment.
+	// 语义增强：LSP 驱动类型解析。
 	if idx.semanticMgr != nil {
 		roots := map[string]string{idx.config.RepoPrefix: idx.rootPath}
 		if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
@@ -352,13 +361,15 @@ func (idx *Indexer) runPostParsePasses() {
 		}
 	}
 
-	// Contract post-processing: matcher + wrapper + route prefix.
+	// ── Phase 3: GRAPH（从 graph 读 + 向 graph 写）──
+
+	// 契约后处理：per-file 已合成，此处做匹配 + 富化 + 绑定。
 	if idx.contractRegistry != nil {
-		// 1. Match providers and consumers
+		// 配对：按契约 ID 配对 provider↔consumer，检测孤儿。
 		matchResult := contracts2.Match(idx.contractRegistry)
 		_ = matchResult
 
-		// 2. Bind unresolved orphan contracts to graph nodes
+		// 绑定：基于名称的孤儿 consumer 契约解析。
 		for _, orphan := range matchResult.OrphanConsumers {
 			if orphan.SymbolID != "" {
 				continue
@@ -379,14 +390,13 @@ func (idx *Indexer) runPostParsePasses() {
 			}
 		}
 
-		// 3. Build reverse edge index for InlineWrappers
+		// 内联包装器：BFS 遍历调用图，展开 /{param} consumer 契约。
 		allEdges := idx.graph.GetRepoEdges("")
 		revIndex := make(map[string][]*basetypes.Edge)
 		for _, e := range allEdges {
 			revIndex[e.To] = append(revIndex[e.To], e)
 		}
 
-		// 4. Inline wrapper functions
 		inlined := wrapper.InlineWrappers(
 			idx.contractRegistry.All(),
 			func(id string) []*basetypes.Edge { return revIndex[id] },
@@ -399,7 +409,7 @@ func (idx *Indexer) runPostParsePasses() {
 			idx.contractRegistry.Add(c)
 		}
 
-		// 2. Join router prefixes
+		// 路由前缀：检测框架 Router 前缀声明，拼接到契约路径。
 		scanFiles := idx.scanFilePaths()
 		routeprefix.JoinRouterPrefixes(idx.contractRegistry, scanFiles, idx.readSourceForPath)
 	}
