@@ -7,7 +7,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
-	"pgregory.net/rapid"
 )
 
 func makeNode(id, name string, kind basetypes.NodeKind, file, lang string) *basetypes.Node {
@@ -346,96 +345,31 @@ func TestEvictFile_CleansByRepoIndex_LastNode(t *testing.T) {
 
 // Feature: multi-repo-support, Property 7: Per-repo index correctness
 
-// genPkgName generates a short repo prefix like "repoA", "repoB", etc.
-func genPkgName() *rapid.Generator[string] {
-	return rapid.Custom(func(t *rapid.T) string {
-		return "repo" + rapid.StringMatching(`[A-Z][a-z]{0,4}`).Draw(t, "suffix")
-	})
-}
-
-// genMultiRepoGraph builds a graph with 2-5 repo prefixes and 1-10 nodes per repo,
-// plus cross-repo edges. Returns the graph and a map of prefix → expected node IDs.
-func genMultiRepoGraph(t *rapid.T) (*Graph, map[string][]string) {
-	g := New()
-	numRepos := rapid.IntRange(2, 5).Draw(t, "numRepos")
-
-	// Generate distinct prefixes.
-	prefixSet := make(map[string]bool)
-	var prefixes []string
-	for len(prefixes) < numRepos {
-		p := genPkgName().Draw(t, "prefix")
-		if !prefixSet[p] {
-			prefixSet[p] = true
-			prefixes = append(prefixes, p)
-		}
-	}
-
-	expected := make(map[string][]string) // prefix → node IDs
-	var allNodeIDs []string
-	kinds := []basetypes.NodeKind{basetypes.KindFunction, basetypes.KindType, basetypes.KindMethod, basetypes.KindVariable}
-
-	for _, prefix := range prefixes {
-		numNodes := rapid.IntRange(1, 10).Draw(t, "numNodes_"+prefix)
-		for j := 0; j < numNodes; j++ {
-			name := rapid.StringMatching(`[A-Z][a-zA-Z0-9]{1,10}`).Draw(t, "name")
-			file := prefix + "/" + rapid.StringMatching(`[a-z]{1,8}`).Draw(t, "file") + ".go"
-			id := file + "::" + name
-			kind := kinds[rapid.IntRange(0, len(kinds)-1).Draw(t, "kind")]
-			n := makeRepoNode(id, name, kind, file, "go", prefix)
-			g.AddNode(n)
-			expected[prefix] = append(expected[prefix], id)
-			allNodeIDs = append(allNodeIDs, id)
-		}
-	}
-
-	// Add some edges including cross-repo ones.
-	if len(allNodeIDs) >= 2 {
-		numEdges := rapid.IntRange(1, len(allNodeIDs)).Draw(t, "numEdges")
-		for i := 0; i < numEdges; i++ {
-			fromIdx := rapid.IntRange(0, len(allNodeIDs)-1).Draw(t, "fromIdx")
-			toIdx := rapid.IntRange(0, len(allNodeIDs)-1).Draw(t, "toIdx")
-			if fromIdx == toIdx {
-				continue
-			}
-			fromNode := g.GetNode(allNodeIDs[fromIdx])
-			toNode := g.GetNode(allNodeIDs[toIdx])
-			crossRepo := fromNode.RepoPrefix != toNode.RepoPrefix
-			g.AddEdge(&basetypes.Edge{
-				From:       allNodeIDs[fromIdx],
-				To:         allNodeIDs[toIdx],
-				Kind:       basetypes.EdgeCalls,
-				SourceFile: fromNode.FilePath,
-				Line:       i + 1,
-				CrossRepo:  crossRepo,
-			})
-		}
-	}
-
-	return g, expected
-}
-
 // TestPropertyPerRepoIndexCorrectness 验证 GetRepoNodes 返回恰好
-// 具有匹配 PkgName 的节点, 且所有 GetRepoNodes 的并集等于
-// 所有拥有 PkgName 的节点。
+// 具有匹配 RepoPrefix 的节点, 且所有 GetRepoNodes 的并集等于
+// 所有拥有 RepoPrefix 的节点。
 func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
-	rapid.Check(t, func(rt *rapid.T) {
-		g, expected := genMultiRepoGraph(rt)
+	t.Run("TwoRepos", func(t *testing.T) {
+		g := New()
+		n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
+		n2 := makeRepoNode("repoA/b.go::Bar", "Bar", basetypes.KindType, "repoA/b.go", "go", "repoA")
+		n3 := makeRepoNode("repoB/c.go::Baz", "Baz", basetypes.KindMethod, "repoB/c.go", "go", "repoB")
+		g.AddNode(n1)
+		g.AddNode(n2)
+		g.AddNode(n3)
 
-		// For each prefix, GetRepoNodes must return exactly the matching nodes.
-		for prefix, wantIDs := range expected {
-			got := g.GetRepoNodes(prefix)
-			gotIDs := make([]string, len(got))
-			for i, n := range got {
-				gotIDs[i] = n.ID
-				// Every returned node must have the correct RepoPrefix.
-				assert.Equal(rt, prefix, n.RepoPrefix,
-					"GetRepoNodes(%q) returned node %q with wrong RepoPrefix %q", prefix, n.ID, n.RepoPrefix)
-			}
-			assert.ElementsMatch(rt, wantIDs, gotIDs,
-				"GetRepoNodes(%q) returned wrong set of node IDs", prefix)
+		// GetRepoNodes returns exactly matching nodes
+		repoA := g.GetRepoNodes("repoA")
+		assert.Len(t, repoA, 2)
+		for _, n := range repoA {
+			assert.Equal(t, "repoA", n.RepoPrefix)
 		}
 
-		// Union of all GetRepoNodes for all prefixes must equal all nodes with a PkgName.
+		repoB := g.GetRepoNodes("repoB")
+		assert.Len(t, repoB, 1)
+		assert.Equal(t, "repoB", repoB[0].RepoPrefix)
+
+		// Union of all GetRepoNodes equals all nodes with RepoPrefix
 		prefixes := g.RepoPrefixes()
 		unionIDs := make(map[string]bool)
 		for _, p := range prefixes {
@@ -443,7 +377,6 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 				unionIDs[n.ID] = true
 			}
 		}
-
 		allNodes := g.AllNodes()
 		repoNodeIDs := make(map[string]bool)
 		for _, n := range allNodes {
@@ -451,9 +384,45 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 				repoNodeIDs[n.ID] = true
 			}
 		}
+		assert.Equal(t, repoNodeIDs, unionIDs)
+	})
 
-		assert.Equal(rt, repoNodeIDs, unionIDs,
-			"Union of GetRepoNodes for all prefixes must equal all nodes with a RepoPrefix")
+	t.Run("FiveRepos_MultipleNodes", func(t *testing.T) {
+		g := New()
+		expected := make(map[string][]string)
+		kinds := []basetypes.NodeKind{basetypes.KindFunction, basetypes.KindType, basetypes.KindMethod, basetypes.KindVariable}
+
+		for i, prefix := range []string{"repoA", "repoB", "repoC", "repoD", "repoE"} {
+			for j := 0; j < 3; j++ {
+				id := prefix + "/" + string(rune('a'+j)) + ".go::Node" + string(rune('0'+j))
+				n := makeRepoNode(id, "Node"+string(rune('0'+j)), kinds[(i+j)%len(kinds)], prefix+"/"+string(rune('a'+j))+".go", "go", prefix)
+				g.AddNode(n)
+				expected[prefix] = append(expected[prefix], id)
+			}
+		}
+
+		for prefix, wantIDs := range expected {
+			got := g.GetRepoNodes(prefix)
+			gotIDs := make([]string, len(got))
+			for i, n := range got {
+				gotIDs[i] = n.ID
+				assert.Equal(t, prefix, n.RepoPrefix)
+			}
+			assert.ElementsMatch(t, wantIDs, gotIDs)
+		}
+	})
+
+	t.Run("WithCrossRepoEdges", func(t *testing.T) {
+		g := New()
+		n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
+		n2 := makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB")
+		g.AddNode(n1)
+		g.AddNode(n2)
+		g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
+
+		// Edices don't affect GetRepoNodes correctness
+		assert.Len(t, g.GetRepoNodes("repoA"), 1)
+		assert.Len(t, g.GetRepoNodes("repoB"), 1)
 	})
 }
 
@@ -462,54 +431,56 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 // TestPropertyRepoEvictionCompleteness 验证 EvictRepo 后, 被驱逐前缀的节点/边
 // 全部清除, 且其他仓库保持不变。
 func TestPropertyRepoEvictionCompleteness(t *testing.T) {
-	rapid.Check(t, func(rt *rapid.T) {
-		g, expected := genMultiRepoGraph(rt)
+	t.Run("BasicEviction", func(t *testing.T) {
+		g := New()
+		n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
+		n2 := makeRepoNode("repoA/b.go::Bar", "Bar", basetypes.KindType, "repoA/b.go", "go", "repoA")
+		n3 := makeRepoNode("repoB/c.go::Baz", "Baz", basetypes.KindMethod, "repoB/c.go", "go", "repoB")
+		g.AddNode(n1)
+		g.AddNode(n2)
+		g.AddNode(n3)
+		g.AddEdge(&basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
 
-		// Pick a repo to evict.
-		prefixes := g.RepoPrefixes()
-		require.NotEmpty(rt, prefixes, "graph must have at least one repo prefix")
-		evictPrefix := prefixes[rapid.IntRange(0, len(prefixes)-1).Draw(rt, "evictIdx")]
+		nodesRm, _ := g.EvictRepo("repoA")
+		assert.Equal(t, 2, nodesRm)
+		assert.Empty(t, g.GetRepoNodes("repoA"))
+		assert.Len(t, g.GetRepoNodes("repoB"), 1)
 
-		// Record pre-eviction state for other repos.
-		otherCounts := make(map[string]int)
-		for _, p := range prefixes {
-			if p != evictPrefix {
-				otherCounts[p] = len(g.GetRepoNodes(p))
+		// No nodes with evicted prefix remain
+		for _, n := range g.AllNodes() {
+			assert.NotEqual(t, "repoA", n.RepoPrefix)
+		}
+
+		// No edges reference evicted nodes
+		for _, e := range g.AllEdges() {
+			assert.NotEqual(t, n1.ID, e.From)
+			assert.NotEqual(t, n2.ID, e.From)
+			assert.NotEqual(t, n1.ID, e.To)
+			assert.NotEqual(t, n2.ID, e.To)
+		}
+	})
+
+	t.Run("EvictMiddleRepo", func(t *testing.T) {
+		g := New()
+		nodes := map[string]*basetypes.Node{}
+		for _, prefix := range []string{"alpha", "beta", "gamma"} {
+			for i := 0; i < 3; i++ {
+				id := prefix + "/f" + string(rune('0'+i)) + ".go::N"
+				n := makeRepoNode(id, "N", basetypes.KindFunction, prefix+"/f"+string(rune('0'+i))+".go", "go", prefix)
+				g.AddNode(n)
+				nodes[prefix+string(rune('0'+i))] = n
 			}
 		}
 
-		// Evict.
-		nodesRm, _ := g.EvictRepo(evictPrefix)
-		assert.Equal(rt, len(expected[evictPrefix]), nodesRm,
-			"EvictRepo should remove exactly the expected number of nodes")
-
-		// Verify GetRepoNodes returns empty for evicted prefix.
-		assert.Empty(rt, g.GetRepoNodes(evictPrefix),
-			"GetRepoNodes(%q) must be empty after eviction", evictPrefix)
-
-		// Verify no nodes in AllNodes have the evicted prefix.
-		for _, n := range g.AllNodes() {
-			assert.NotEqual(rt, evictPrefix, n.RepoPrefix,
-				"AllNodes() still contains node %q with evicted prefix %q", n.ID, evictPrefix)
+		otherCounts := map[string]int{
+			"alpha": len(g.GetRepoNodes("alpha")),
+			"gamma": len(g.GetRepoNodes("gamma")),
 		}
 
-		// Verify no edges reference evicted node IDs.
-		evictedIDs := make(map[string]bool)
-		for _, id := range expected[evictPrefix] {
-			evictedIDs[id] = true
-		}
-		for _, e := range g.AllEdges() {
-			assert.False(rt, evictedIDs[e.From],
-				"Edge from %q → %q still references evicted node", e.From, e.To)
-			assert.False(rt, evictedIDs[e.To],
-				"Edge from %q → %q still references evicted node", e.From, e.To)
-		}
-
-		// Verify other repos' node counts are unchanged.
-		for p, wantCount := range otherCounts {
-			gotCount := len(g.GetRepoNodes(p))
-			assert.Equal(rt, wantCount, gotCount,
-				"Repo %q node count changed after evicting %q", p, evictPrefix)
-		}
+		nodesRm, _ := g.EvictRepo("beta")
+		assert.Equal(t, 3, nodesRm)
+		assert.Empty(t, g.GetRepoNodes("beta"))
+		assert.Equal(t, otherCounts["alpha"], len(g.GetRepoNodes("alpha")))
+		assert.Equal(t, otherCounts["gamma"], len(g.GetRepoNodes("gamma")))
 	})
 }

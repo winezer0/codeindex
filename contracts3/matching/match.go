@@ -2,6 +2,7 @@
 package matching
 
 import (
+	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
@@ -91,6 +92,20 @@ func Match(reg *contracts3.Registry) MatchResult {
 
 	// RPC 跨 IDL 规范加入配对
 	joinRPCCanonical(&result)
+
+	// Sort results for deterministic output (map iteration order is random in goroutine).
+	sort.Slice(result.Matched, func(i, j int) bool {
+		if result.Matched[i].ContractID != result.Matched[j].ContractID {
+			return result.Matched[i].ContractID < result.Matched[j].ContractID
+		}
+		return result.Matched[i].Consumer.ID < result.Matched[j].Consumer.ID
+	})
+	sort.Slice(result.OrphanProviders, func(i, j int) bool {
+		return result.OrphanProviders[i].ID < result.OrphanProviders[j].ID
+	})
+	sort.Slice(result.OrphanConsumers, func(i, j int) bool {
+		return result.OrphanConsumers[i].ID < result.OrphanConsumers[j].ID
+	})
 
 	return result
 }

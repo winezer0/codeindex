@@ -170,9 +170,8 @@ func stripNodeKinds(result *basetypes.ExtractionResult, kinds map[basetypes.Node
 			continue
 		}
 		if _, ok := stripped[e.To]; ok {
-			// 保留指向被过滤节点的 "父->子" 关系边的一些场景下不过滤，
-			// 但对于 param_of/generic_param_of/member_of 等结构边，目标被删除时安全过滤
-			if !isStructuralEdge(e.Kind) {
+			// 指向已过滤节点的边：结构边应删除（悬空），引用边保留
+			if isDanglingWhenTargetStripped(e.Kind) {
 				continue
 			}
 		}
@@ -181,12 +180,13 @@ func stripNodeKinds(result *basetypes.ExtractionResult, kinds map[basetypes.Node
 	result.Edges = keptEdges
 }
 
-// isStructuralEdge 判断边是否是结构性关系边（param_of / member_of 等）。
-// 对于这类边，当目标节点被过滤时，边本身也应该过滤。
-func isStructuralEdge(kind basetypes.EdgeKind) bool {
+// isDanglingWhenTargetStripped 判断边在目标节点被过滤时是否应该被移除。
+// 结构关系边（param_of / member_of / contains）指向被过滤节点时应删除（悬空）。
+// 引用边（calls / references 等）在目标被过滤时保留，因为源端仍有意义。
+func isDanglingWhenTargetStripped(kind basetypes.EdgeKind) bool {
 	switch kind {
 	case basetypes.EdgeParamOf, basetypes.EdgeMemberOf, basetypes.EdgeContains:
-		return false // false 表示"目标被删除时也要过滤该边"
+		return true // 结构边：目标被删除时该边悬空，应过滤
 	}
-	return true // true 表示"目标被删除时保留该边（指向已过滤节点的引用边）"
+	return false // 引用边：目标被删除时保留该边
 }

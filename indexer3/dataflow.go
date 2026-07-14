@@ -29,12 +29,19 @@ import (
 // 元数据不再与其状态匹配的边会被剥离数据流标记，这样再次运行此 pass 变成无操作。
 func (idx *Indexer3) materializeDataflowParams() {
 	g := idx.graph
-	// 此处只重写 arg_of / returns_to 边。精确获取这些类型——在 sqlite 后端每种都是
-	// edges_by_kind 索引探测——而不是扫描（并元数据解码）整个边集；图中的所有其他边与此 pass 无关。
+	// Collect rewrites first to avoid modifying the graph during EdgesByKind iteration.
+	var argEdges, retEdges []*basetypes.Edge
 	for e := range g.EdgesByKind(basetypes.EdgeArgOf) {
-		rewriteArgOf(g, e)
+		argEdges = append(argEdges, e)
 	}
 	for e := range g.EdgesByKind(basetypes.EdgeReturnsTo) {
+		retEdges = append(retEdges, e)
+	}
+	// Apply rewrites after iteration completes.
+	for _, e := range argEdges {
+		rewriteArgOf(g, e)
+	}
+	for _, e := range retEdges {
 		rewriteReturnsTo(g, e)
 	}
 }

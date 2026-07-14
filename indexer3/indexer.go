@@ -16,10 +16,10 @@ import (
 	"github.com/winezer0/codeindex/contracts3/matching/prefix"
 	"github.com/winezer0/codeindex/contracts3/matching/wrapper"
 	"github.com/winezer0/codeindex/entrypoints"
-	"github.com/winezer0/codeindex/resolver3/tsaliasutil"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/resolver3"
+	"github.com/winezer0/codeindex/resolver3/tsaliasutil"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/tsmgr"
@@ -151,7 +151,10 @@ func (idx *Indexer3) IndexCtx(ctx context.Context, absRoot string) (*IndexResult
 	files := wr.files
 	res.StaleFileCount = 0 // Full index, nothing is stale
 
-	// Stage 2: Shadow swap for cold start (first full index).
+	// Stage 2: Phase 0 pre-scan — module manifests, workspaces, aliases.
+	idx.Phase0PreScan(absRoot)
+
+	// Stage 3: Shadow swap for cold start (first full index).
 	swapRes := idx.maybeShadowSwap(len(files))
 	defer idx.restoreShadow(swapRes)
 
@@ -381,7 +384,25 @@ func (idx *Indexer3) runPostParsePasses() {
 	if idx.contractRegistry != nil {
 		// 配对：按契约 ID 配对 provider↔consumer，检测孤儿。
 		matchResult := matching.Match(idx.contractRegistry)
-		_ = matchResult
+
+		// 将匹配结果写入图：provider↔consumer 契约关系边。
+		for _, link := range matchResult.Matched {
+			if link.Provider.SymbolID != "" && link.Consumer.SymbolID != "" && link.Provider.SymbolID != link.Consumer.SymbolID {
+				idx.graph.AddEdge(&basetypes.Edge{
+					From:       link.Provider.SymbolID,
+					To:         link.Consumer.SymbolID,
+					Kind:       basetypes.EdgeProvides,
+					SourceFile: link.Provider.FilePath,
+					Line:       link.Provider.Line,
+					Confidence: 0.85,
+					Origin:     basetypes.OriginASTInferred,
+					Meta: map[string]any{
+						"contract_id": link.ContractID,
+						"cross_repo":  link.CrossRepo,
+					},
+				})
+			}
+		}
 
 		// 绑定：基于名称的孤儿 consumer 契约解析。
 		for _, orphan := range matchResult.OrphanConsumers {

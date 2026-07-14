@@ -51,16 +51,56 @@ func (idx *Indexer3) resolveTypeScriptAliases() {
 		return
 	}
 
+	var resolvedCount int
 	for _, filePath := range files {
-		// Get alias map for this file
 		aliasMap, _ := idx.tsalias.FindForFile(filePath, idx.repoPrefix, idx.rootPath)
 		if aliasMap == nil {
 			continue
 		}
+		// Resolve all unresolved import edges for this file.
+		srcDir := path.Dir(filePath)
+		for _, e := range idx.graph.AllEdges() {
+			if e.Kind != basetypes.EdgeImports || e.SourceFile != filePath {
+				continue
+			}
+			target := e.To
+			if basetypes.IsUnresolvedTarget(target) {
+				// Strip UNRS:: prefix to get the raw import path.
+				target = strings.TrimPrefix(target, "UNRS::")
+				target = strings.TrimPrefix(target, "import::")
+			}
+			resolved := idx.resolveTSModulePath(target, srcDir, aliasMap)
+			if resolved == "" {
+				continue
+			}
+			// Find the target file node.
+			targetNode := idx.findFileNode(resolved)
+			if targetNode == nil {
+				continue
+			}
+			// Rewrite the edge target.
+			oldTo := e.To
+			e.To = targetNode.ID
+			e.Confidence = 0.9
+			e.Origin = basetypes.OriginASTResolved
+			idx.graph.RemoveEdge(e.From, oldTo, e.Kind)
+			idx.graph.AddEdge(e)
+			resolvedCount++
+		}
 	}
 
 	idx.logger.Info("TypeScript alias resolution completed",
-		zap.Int("files", len(files)))
+		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))
+}
+
+// findFileNode finds a file node by its repo-relative path.
+func (idx *Indexer3) findFileNode(filePath string) *basetypes.Node {
+	for _, n := range idx.graph.AllNodes() {
+		if n.Kind == basetypes.KindFile && n.FilePath == filePath {
+			return n
+		}
+	}
+	return nil
 }
 
 // resolveTSModulePath resolves a TypeScript module path using tsalias.
@@ -93,42 +133,4 @@ func (idx *Indexer3) resolveTSModulePath(modulePath, srcDir string, aliasMap *ts
 		nodePath = path.Join(idx.repoPrefix, repoRel)
 	}
 	return nodePath
-}
-
-// createRefEdge creates a reference edge from source to target file.
-func (idx *Indexer3) createRefEdge(srcPath, tgtPath string, imp importInfo) {
-	// Check if target file exists in the graph
-	targetExists := false
-	for _, node := range idx.graph.AllNodes() {
-		if node.FilePath == tgtPath && node.Kind == basetypes.KindFile {
-			targetExists = true
-			break
-		}
-	}
-
-	if !targetExists {
-		// Target file not indexed yet
-		return
-	}
-
-	// Create edge
-	edge := &basetypes.Edge{
-		From:       srcPath,
-		To:         tgtPath,
-		Kind:       basetypes.EdgeReferences,
-		SourceFile: srcPath,
-		Line:       imp.Line,
-		Meta: map[string]any{
-			"modulePath": imp.ModulePath,
-			"resolved":   true,
-		},
-	}
-
-	idx.graph.AddEdge(edge)
-}
-
-// importInfo holds information about an import statement.
-type importInfo struct {
-	ModulePath string
-	Line       int
 }

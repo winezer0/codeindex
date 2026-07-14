@@ -3,7 +3,6 @@ package indexer3
 import (
 	"os"
 	"path/filepath"
-	"sync"
 
 	"github.com/winezer0/codeindex/pkg/excludes"
 )
@@ -116,7 +115,3 @@ func (idx *Indexer3) shouldExclude(absPath, absRoot string, isDir bool) bool {
 	}
 	return false
 }
-
-// excludeOnceMu 保护多次 New() 构造中 excludeOnce/dirIgnoreOnce 的并发初始化。
-// 注意：实际上这两个字段都存储在 Indexer3 结构体中，这里仅供文档说明。
-var _ sync.Once

@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/winezer0/codeindex/contracts3/cfgscan/modules"
+	"github.com/winezer0/codeindex/modules"
 	"github.com/winezer0/parser/basetypes"
 )
 
