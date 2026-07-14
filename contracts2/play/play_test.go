@@ -38,9 +38,9 @@ DELETE  /users/:id                   controllers.UserController.delete
 	expected := map[string]route{
 		"GET /users":         {method: "GET", path: "/users", ctrl: "controllers.UserController.list"},
 		"POST /users":        {method: "POST", path: "/users", ctrl: "controllers.UserController.create"},
-		"GET /users/:id":     {method: "GET", path: "/users/:id", ctrl: "controllers.UserController.show"},
-		"PUT /users/:id":     {method: "PUT", path: "/users/:id", ctrl: "controllers.UserController.update"},
-		"DELETE /users/:id":  {method: "DELETE", path: "/users/:id", ctrl: "controllers.UserController.delete"},
+		"GET /users/{p1}":    {method: "GET", path: "/users/{p1}", ctrl: "controllers.UserController.show"},
+		"PUT /users/{p1}":    {method: "PUT", path: "/users/{p1}", ctrl: "controllers.UserController.update"},
+		"DELETE /users/{p1}": {method: "DELETE", path: "/users/{p1}", ctrl: "controllers.UserController.delete"},
 	}
 
 	for _, c := range got {

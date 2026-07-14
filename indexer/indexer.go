@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/contracts2"
+	"github.com/winezer0/codeindex/contracts2/binding"
+	"github.com/winezer0/codeindex/contracts2/routeprefix"
+	"github.com/winezer0/codeindex/contracts2/wrapper"
 	"github.com/winezer0/codeindex/enhance/tsaliasutil"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
@@ -52,8 +55,6 @@ type Indexer struct {
 
 	// Contract extraction
 	contractRegistry *contracts2.Registry
-	contractCache    map[string]*contractCacheEntry
-	contractCacheMu  sync.RWMutex
 
 	// Shadow swap
 	bulkLoaderActive bool
@@ -283,10 +284,9 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	// Apply coverage domains (todos, licenses, ownership, etc.).
 	idx.applyCoverageDomains(relPath, lang, src, result)
 
-	// Extract contracts (HTTP/gRPC).
+	// Synthesize contracts from parser events + regex extractors → graph.
 	if idx.config.EnableContracts {
-		cons := idx.extractContracts(relPath, src, result.Nodes, result.Edges, nil)
-		idx.commitContracts(cons)
+		idx.synthesizeContracts(relPath, src, result)
 	}
 
 	// Apply repo prefix to all nodes and edges.
@@ -351,6 +351,104 @@ func (idx *Indexer) runPostParsePasses() {
 				zap.Int("providers", len(results)))
 		}
 	}
+
+	// Contract post-processing: matcher + wrapper + route prefix.
+	if idx.contractRegistry != nil {
+		// 1. Match providers and consumers
+		matchResult := contracts2.Match(idx.contractRegistry)
+		_ = matchResult
+
+		// 2. Bind unresolved orphan contracts to graph nodes
+		for _, orphan := range matchResult.OrphanConsumers {
+			if orphan.SymbolID != "" {
+				continue
+			}
+			var candidates []binding.NodeInfo
+			for _, n := range idx.graph.GetRepoNodes("") {
+				if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindContract {
+					continue
+				}
+				candidates = append(candidates, binding.NodeInfo{
+					ID: n.ID, Name: n.Name, Kind: string(n.Kind),
+					FilePath: n.FilePath, Line: n.StartLine, Meta: n.Meta,
+				})
+			}
+			if resolved, _, ok := binding.ResolveContract(orphan, candidates,
+				[]binding.Resolver{binding.NameBasedResolver{}}); ok {
+				orphan.SymbolID = resolved
+			}
+		}
+
+		// 3. Build reverse edge index for InlineWrappers
+		allEdges := idx.graph.GetRepoEdges("")
+		revIndex := make(map[string][]*basetypes.Edge)
+		for _, e := range allEdges {
+			revIndex[e.To] = append(revIndex[e.To], e)
+		}
+
+		// 4. Inline wrapper functions
+		inlined := wrapper.InlineWrappers(
+			idx.contractRegistry.All(),
+			func(id string) []*basetypes.Edge { return revIndex[id] },
+			func(id string) *basetypes.Node { return idx.graph.GetNode(id) },
+			func(n *basetypes.Node) ([]byte, bool) {
+				return idx.readSourceForNode(n)
+			},
+		)
+		for _, c := range inlined {
+			idx.contractRegistry.Add(c)
+		}
+
+		// 2. Join router prefixes
+		scanFiles := idx.scanFilePaths()
+		routeprefix.JoinRouterPrefixes(idx.contractRegistry, scanFiles, idx.readSourceForPath)
+	}
+}
+
+// readSourceForNode 从磁盘读取 graph node 对应的源文件内容
+func (idx *Indexer) readSourceForNode(n *basetypes.Node) ([]byte, bool) {
+	if n == nil || n.FilePath == "" {
+		return nil, false
+	}
+	diskPath := idx.resolveDiskPath(n.FilePath)
+	data, err := os.ReadFile(diskPath)
+	if err != nil {
+		return nil, false
+	}
+	return data, true
+}
+
+// readSourceForPath 从磁盘读取指定路径的源文件内容
+func (idx *Indexer) readSourceForPath(filePath string) []byte {
+	diskPath := idx.resolveDiskPath(filePath)
+	data, _ := os.ReadFile(diskPath)
+	return data
+}
+
+// scanFilePaths 返回所有已索引文件的路径列表
+func (idx *Indexer) scanFilePaths() []string {
+	nodes := idx.graph.GetRepoNodes(idx.repoPrefix)
+	seen := make(map[string]struct{})
+	var paths []string
+	for _, n := range nodes {
+		if n == nil || n.FilePath == "" {
+			continue
+		}
+		if _, ok := seen[n.FilePath]; ok {
+			continue
+		}
+		seen[n.FilePath] = struct{}{}
+		paths = append(paths, n.FilePath)
+	}
+	return paths
+}
+
+// resolveDiskPath 将逻辑路径转为磁盘路径
+func (idx *Indexer) resolveDiskPath(filePath string) string {
+	if idx.rootPath == "" {
+		return filePath
+	}
+	return filepath.Join(idx.rootPath, filePath)
 }
 
 // Close 释放索引器持有的资源

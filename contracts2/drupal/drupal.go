@@ -40,25 +40,28 @@ func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.St
 	for _, m := range drupalRouteRe.FindAllStringSubmatchIndex(text, -1) {
 		routeName := text[m[2]:m[3]]
 		path := text[m[4]:m[5]]
-		normPath := contracts2.NormalizeHTTPPath(path)
 
 		method := findMethod(text, m[0])
 		ctrl := findController(text, m[0])
 
-		contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+normPath, method, "", normPath)
+		contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID(method, path)
+		meta := map[string]any{
+			"path":       canonicalPath,
+			"method":     method,
+			"controller": ctrl,
+			"framework":  "drupal",
+			"language":   "php",
+			"route_name": routeName,
+		}
+		if len(paramNames) > 0 {
+			meta["path_params"] = paramNames
+		}
 		out = append(out, contracts2.Contract{
 			ID:        contractID,
 			Type:      contracts2.ContractHTTP,
 			Role:      contracts2.RoleProvider,
 			FilePath:  filePath,
-			Meta: map[string]any{
-				"path":       normPath,
-				"method":     method,
-				"controller": ctrl,
-				"framework":  "drupal",
-				"language":   "php",
-				"route_name": routeName,
-			},
+			Meta:      meta,
 			Confidence: 0.95,
 		})
 	}

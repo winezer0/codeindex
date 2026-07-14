@@ -97,3 +97,12 @@ func MakeContractID(source ContractType, name, method, typeName, pkg string) str
 		IsResolved: true,
 	}.EncodeToNode()
 }
+
+// MakeHTTPContractID 使用 canonical 路径参数格式生成 HTTP 契约 ID。
+// 与 parser 层的 NormalizeRoutePath + BuildContractID 保持输出一致。
+// 路径参数会被规范化为 {p1}, {p2}... 并返回原始参数名列表。
+func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPath string, paramNames []string) {
+	canonicalPath, paramNames = basetypes.NormalizeRoutePath(rawPath)
+	contractID = basetypes.BuildContractID("http", method, canonicalPath)
+	return
+}

@@ -61,14 +61,16 @@ func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []contracts2
 					operationID = method + "_" + strings.ReplaceAll(path, "/", "_")
 				}
 				normPath := contracts2.NormalizeHTTPPath(path)
-				contractID := contracts2.MakeContractID(contracts2.ContractOpenAPI, method+" "+normPath, method, "", normPath)
+				contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID(method, path)
+				_ = normPath
+				_ = paramNames
 
 				out = append(out, contracts2.Contract{
 					ID:        contractID,
 					Type:      contracts2.ContractOpenAPI,
 					Role:      contracts2.RoleProvider,
 					FilePath:  filePath,
-					Meta:      map[string]any{"path": normPath, "operationId": operationID},
+					Meta:      map[string]any{"path": canonicalPath, "operationId": operationID},
 					Confidence: 0.95,
 				})
 			}
@@ -126,7 +128,8 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contracts2
 				operationID = method + "_" + strings.ReplaceAll(pe.path, "/", "_")
 			}
 
-			contractID := contracts2.MakeContractID(contracts2.ContractOpenAPI, method+" "+normPath, method, "", normPath)
+			contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID(method, pe.path)
+			_, _ = canonicalPath, paramNames
 			out = append(out, contracts2.Contract{
 				ID:         contractID,
 				Type:       contracts2.ContractOpenAPI,

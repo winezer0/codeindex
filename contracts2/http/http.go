@@ -58,10 +58,18 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 				method = strings.ToUpper(text[m[pat.methodGrp*2]:m[pat.methodGrp*2+1]])
 			}
 			path := text[m[pat.pathGrp*2]:m[pat.pathGrp*2+1]]
-			normPath := contracts2.NormalizeHTTPPath(path)
+			contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID(method, path)
 			symbolID := contracts2.FindEnclosingSymbol(fileNodes, contracts2.LineAtOffset(lines, m[0]))
 
-			contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+normPath, method, "", normPath)
+			meta := map[string]any{
+				"method":    method,
+				"path":      canonicalPath,
+				"framework": pat.framework,
+				"language":  lang,
+			}
+			if len(paramNames) > 0 {
+				meta["path_params"] = paramNames
+			}
 			out = append(out, contracts2.Contract{
 				ID:         contractID,
 				Type:       contracts2.ContractHTTP,
@@ -69,12 +77,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 				SymbolID:   symbolID,
 				FilePath:   filePath,
 				Line:       contracts2.LineAtOffset(lines, m[0]),
-				Meta: map[string]any{
-					"method":    method,
-					"path":      normPath,
-					"framework": pat.framework,
-					"language":  lang,
-				},
+				Meta:       meta,
 				Confidence: pat.confidence,
 			})
 
@@ -345,18 +348,22 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 		re := regexp.MustCompile(regexp.QuoteMeta(alias) + `\(\s*['"]` + "`" + `([^'"]+)['"]` + "`" + `\)`)
 		for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
 			path := text[m[2]:m[3]]
-			normPath := contracts2.NormalizeHTTPPath(path)
-	lineNum := contracts2.LineAtOffset(lines, m[0])
-	symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
+			contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID("CALL", path)
+			lineNum := contracts2.LineAtOffset(lines, m[0])
+			symbolID := contracts2.FindEnclosingSymbol(fileNodes, lineNum)
 
+			meta := map[string]any{"path": canonicalPath, "alias": alias}
+			if len(paramNames) > 0 {
+				meta["path_params"] = paramNames
+			}
 			out = append(out, contracts2.Contract{
-				ID:        contracts2.MakeContractID(contracts2.ContractHTTP, "CALL "+normPath, "CALL", "", normPath),
-				Type:      contracts2.ContractHTTP,
-				Role:      contracts2.RoleConsumer,
-				SymbolID:  symbolID,
-				FilePath:  filePath,
-				Line:      lineNum,
-				Meta:      map[string]any{"path": normPath, "alias": alias},
+				ID:         contractID,
+				Type:       contracts2.ContractHTTP,
+				Role:       contracts2.RoleConsumer,
+				SymbolID:   symbolID,
+				FilePath:   filePath,
+				Line:       lineNum,
+				Meta:       meta,
 				Confidence: 0.85,
 			})
 		}

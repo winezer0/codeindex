@@ -20,7 +20,7 @@ func TestNew_Resolver(t *testing.T) {
 	assert.NotNil(t, r)
 	assert.Equal(t, g, r.graph)
 	assert.NotNil(t, r.mu)
-	assert.Equal(t, 19, r.ResolverCount(), "New() should auto-register 19 default resolvers")
+	assert.Equal(t, 20, r.ResolverCount(), "New() should auto-register 20 default resolvers")
 }
 
 // TestRegister_IncreasesCount 验证 Register 正确注册组件。
@@ -31,7 +31,7 @@ func TestRegister_IncreasesCount(t *testing.T) {
 	r.Register(core.ResolverFunc(func(g graph_store.Store) int { return 1 }))
 	r.Register(core.ResolverFunc(func(g graph_store.Store) int { return 2 }))
 
-	assert.Equal(t, 21, r.ResolverCount(), "19 defaults + 2 registered = 21")
+	assert.Equal(t, 22, r.ResolverCount(), "20 defaults + 2 registered = 22")
 }
 
 // TestResolveAll_RunsAllResolvers 验证 ResolveAll 按序运行所有已注册组件。
@@ -135,11 +135,11 @@ func TestRegisterDefaults(t *testing.T) {
 	r := New(g)
 
 	// New already called registerDefaults once (19 resolvers).
-	assert.Equal(t, 19, r.ResolverCount())
+	assert.Equal(t, 20, r.ResolverCount())
 
 	// Calling registerDefaults again doubles the count.
 	r.registerDefaults()
-	assert.Equal(t, 38, r.ResolverCount())
+	assert.Equal(t, 40, r.ResolverCount())
 }
 
 // TestIntegration_SimpleGraph 端到端测试：在简单图上运行 ResolveAll 不应该 panic。
@@ -190,7 +190,7 @@ func TestIntegration_DefaultsProperOrder(t *testing.T) {
 	r.ResolveAll()
 
 	// 至少应该执行了 19 个默认组件
-	assert.GreaterOrEqual(t, len(executed), 19)
+	assert.GreaterOrEqual(t, len(executed), 20)
 }
 
 // TestNew_WithDefaults 验证 New 自动注册默认组件。
@@ -199,8 +199,8 @@ func TestNew_WithDefaults(t *testing.T) {
 	r := New(g)
 
 	// New auto-registers defaults (19 resolvers: 1 core + 1 import + 11 synth + 4 passes + 2 infer)
-	assert.Equal(t, 19, r.ResolverCount())
+	assert.Equal(t, 20, r.ResolverCount())
 	// Calling registerDefaults again doubles the count (not idempotent)
 	r.registerDefaults()
-	assert.Equal(t, 38, r.ResolverCount(), "registerDefaults doubles the count when called again")
+	assert.Equal(t, 40, r.ResolverCount(), "registerDefaults doubles the count when called again")
 }

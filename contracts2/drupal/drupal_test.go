@@ -62,7 +62,7 @@ drupal_article_delete:
 		}
 	}
 
-	expectedPaths := []string{"/node/{node}", "/user/{user}/edit", "/article/{article}/delete"}
+	expectedPaths := []string{"/node/{p1}", "/user/{p1}/edit", "/article/{p1}/delete"}
 	for _, p := range expectedPaths {
 		if !paths[p] {
 			t.Errorf("expected path %q not found in results", p)

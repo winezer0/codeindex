@@ -3,6 +3,7 @@ package resolver2
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver2/core"
+	"github.com/winezer0/codeindex/resolver2/crossrepo"
 	"github.com/winezer0/codeindex/resolver2/framework/plugins"
 	"github.com/winezer0/codeindex/resolver2/imports"
 	"github.com/winezer0/codeindex/resolver2/passes"
@@ -54,5 +55,14 @@ func (r *Resolver) registerDefaults() {
 	r.Register(
 		passes.InferImplementsPass,
 		passes.InferOverridesPass,
+	)
+
+	// ── crossrepo/ 跨仓库引用解析（单次全局执行，最后运行）──
+	cr := crossrepo.New(r.graph)
+	r.Register(
+		core.NewNamedResolver("cross-repo", func(g graph_store.Store) int {
+			crossrepo.SetGraph(cr, g)
+			return crossrepo.ResolveAll(cr).Resolved
+		}),
 	)
 }

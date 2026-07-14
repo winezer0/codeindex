@@ -3,127 +3,76 @@ package indexer
 import (
 	"github.com/winezer0/codeindex/contracts2"
 	"github.com/winezer0/codeindex/contracts2/http"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// extractContracts 使用所有已注册的契约提取器扫描单个文件。
-func (idx *Indexer) extractContracts(
-	filePath string,
-	src []byte,
-	nodes []*basetypes.Node,
-	edges []*basetypes.Edge,
-	tree basetypes.ParseTreeHandle,
-) []contracts2.Contract {
+// graphBridge adapts graph_store.Store for contracts2.graphStore
+type graphBridge struct{ g graph_store.Store }
+
+func (b graphBridge) AddNode(n *basetypes.Node)              { b.g.AddNode(n) }
+func (b graphBridge) AddEdge(e *basetypes.Edge)              { b.g.AddEdge(e) }
+func (b graphBridge) GetNode(id string) *basetypes.Node       { return b.g.GetNode(id) }
+func (b graphBridge) GetOutEdges(id string) []*basetypes.Edge { return b.g.GetOutEdges(id) }
+func (b graphBridge) GetAllNodes() []*basetypes.Node          { return b.g.GetRepoNodes("") }
+func (b graphBridge) GetAllEdges() []*basetypes.Edge          { return b.g.GetRepoEdges("") }
+
+// synthesizeContracts 从 parser 产出 + regex 提取器合成 Contract 写入 graph。
+func (idx *Indexer) synthesizeContracts(filePath string, src []byte, result *basetypes.ExtractionResult) {
 	if idx.contractRegistry == nil {
-		return nil
-	}
-
-	var all []contracts2.Contract
-
-	// HTTP 提取器需要运行时配置 ClientAliases，单独实例化
-	httpExt := &http.HTTPExtractor{
-		ClientAliases: idx.config.HTTPClientAliases,
-	}
-	all = append(all, httpExt.Extract(filePath, src, idx.graph)...)
-
-	// 其余提取器通过注册中心统一调用
-	all = append(all, contracts2.ExtractAll(filePath, src, idx.graph)...)
-
-	return all
-}
-
-// commitContracts writes detected contracts to the graph (as KindContract
-// nodes + EdgeConsumes/EdgeProvides edges) and indexes them into the
-// contract registry.
-func (idx *Indexer) commitContracts(fileContracts []contracts2.Contract) {
-	idx.contractCacheMu.Lock()
-	defer idx.contractCacheMu.Unlock()
-
-	for _, c := range fileContracts {
-		// Deduplicate per-file: skip if already in the in-memory cache.
-		cacheKey := c.ID + "::" + c.SymbolID
-		if idx.contractCache == nil {
-			idx.contractCache = make(map[string]*contractCacheEntry)
-		}
-		if _, exists := idx.contractCache[cacheKey]; exists {
-			continue
-		}
-		idx.contractCache[cacheKey] = &contractCacheEntry{contract: c}
-
-		// Write to graph
-		commitContractToGraph(idx.graph, c)
-
-		// Write to registry
-		idx.contractRegistry.Add(c)
-	}
-}
-
-// contractCacheEntry stores a contract so we don't re-insert it during
-// a single indexing run.
-type contractCacheEntry struct {
-	contract contracts2.Contract
-}
-
-// commitContractToGraph creates a KindContract node and an edge from the
-// associated symbol node to the contract node.
-func commitContractToGraph(g graphStore, c contracts2.Contract) {
-	if g == nil {
 		return
 	}
+	g := graphBridge{idx.graph}
 
-	// Upsert the contract node (idempotent by ID).
-	if g.GetNode(c.ID) == nil {
-		g.AddNode(&basetypes.Node{
-			ID:          c.ID,
-			Kind:        basetypes.KindContract,
-			Name:        c.ID,
-			FilePath:    c.FilePath,
-			Language:    "contract",
-			RepoPrefix:  c.RepoPrefix,
-			WorkspaceID: c.EffectiveWorkspace(),
-			ProjectID:   c.EffectiveProject(),
-			Meta: map[string]any{
-				"type":          string(c.Type),
-				"role":          string(c.Role),
-				"symbol_id":     c.SymbolID,
-				"line":          c.Line,
-				"confidence":    c.Confidence,
-				"contract_meta": c.Meta,
-			},
-		})
+	// 1. Parser 事件节点 → Contract（AST 精确，优先）
+	if result != nil {
+		contracts2.SynthesizeFromParser(g, filePath)
 	}
 
-	// Skip edge creation if the contract has no associated symbol.
-	if c.SymbolID == "" {
-		return
+	// 2. Regex 提取器兜底
+	httpExt := &http.HTTPExtractor{ClientAliases: idx.config.HTTPClientAliases}
+	for _, c := range httpExt.Extract(filePath, src, idx.graph) {
+		contracts2.ContractFromExtractor(g, c)
+	}
+	for _, c := range contracts2.ExtractAll(filePath, src, idx.graph) {
+		contracts2.ContractFromExtractor(g, c)
 	}
 
-	// Check if edge already exists.
-	for _, existing := range g.GetOutEdges(c.SymbolID) {
-		if existing.Kind == basetypes.EdgeConsumes && existing.To == c.ID {
-			return
+	// 3. 同步 registry
+	for _, n := range g.GetAllNodes() {
+		if n.Kind == basetypes.KindContract {
+			if c := contractFromNode(n); c.ID != "" {
+				idx.contractRegistry.Add(c)
+			}
 		}
 	}
-
-	// Determine edge kind based on contract role.
-	edgeKind := basetypes.EdgeConsumes
-	if c.Role == contracts2.RoleProvider {
-		edgeKind = basetypes.EdgeProvides
-	}
-
-	g.AddEdge(&basetypes.Edge{
-		From:       c.SymbolID,
-		To:         c.ID,
-		Kind:       edgeKind,
-		SourceFile: c.FilePath,
-		Line:       c.Line,
-	})
 }
 
-// graphStore is the minimal graph interface needed for contract commit.
-type graphStore interface {
-	AddNode(n *basetypes.Node)
-	AddEdge(e *basetypes.Edge)
-	GetNode(id string) *basetypes.Node
-	GetOutEdges(nodeID string) []*basetypes.Edge
+// contractFromNode 从 KindContract graph 节点重建 Contract 结构体
+func contractFromNode(n *basetypes.Node) contracts2.Contract {
+	c := contracts2.Contract{ID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+	if n.Meta == nil {
+		return c
+	}
+	if v, ok := n.Meta["type"].(string); ok {
+		c.Type = contracts2.ContractType(v)
+	}
+	if v, ok := n.Meta["role"].(string); ok {
+		c.Role = contracts2.Role(v)
+	}
+	if v, ok := n.Meta["symbol_id"].(string); ok {
+		c.SymbolID = v
+	}
+	if v, ok := n.Meta["line"].(int); ok {
+		c.Line = v
+	} else if v, ok := n.Meta["line"].(int64); ok {
+		c.Line = int(v)
+	}
+	if v, ok := n.Meta["confidence"].(float64); ok {
+		c.Confidence = v
+	}
+	if v, ok := n.Meta["contract_meta"].(map[string]any); ok {
+		c.Meta = v
+	}
+	return c
 }

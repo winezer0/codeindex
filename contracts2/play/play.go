@@ -35,21 +35,24 @@ func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Stor
 		method := text[m[2]:m[3]]
 		path := text[m[4]:m[5]]
 		ctrl := text[m[6]:m[7]]
-		normPath := contracts2.NormalizeHTTPPath(path)
+		contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID(method, path)
 
-		contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+normPath, method, "", normPath)
+		meta := map[string]any{
+			"path":       canonicalPath,
+			"method":     method,
+			"controller": ctrl,
+			"framework":  "play",
+			"language":   "scala",
+		}
+		if len(paramNames) > 0 {
+			meta["path_params"] = paramNames
+		}
 		out = append(out, contracts2.Contract{
 			ID:        contractID,
 			Type:      contracts2.ContractHTTP,
 			Role:      contracts2.RoleProvider,
 			FilePath:  filePath,
-			Meta: map[string]any{
-				"path":       normPath,
-				"method":     method,
-				"controller": ctrl,
-				"framework":  "play",
-				"language":   "scala",
-			},
+			Meta:      meta,
 			Confidence: 0.95,
 		})
 	}

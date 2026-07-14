@@ -39,21 +39,25 @@ func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore
 		confidence = 0.9
 	}
 
-	contractID := contracts2.MakeContractID(contracts2.ContractHTTP, method+" "+routePath, method, "", routePath)
+	contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID(method, routePath)
+	meta := map[string]any{
+		"path":         canonicalPath,
+		"method":       method,
+		"framework":    framework,
+		"language":     lang,
+		"route_type":   "file_based",
+		"file_pattern": pattern,
+	}
+	if len(paramNames) > 0 {
+		meta["path_params"] = paramNames
+	}
 	return []contracts2.Contract{{
-		ID:        contractID,
-		Type:      contracts2.ContractHTTP,
-		Role:      contracts2.RoleProvider,
-		FilePath:  filePath,
-		Line:      1,
-		Meta: map[string]any{
-			"path":         routePath,
-			"method":       method,
-			"framework":    framework,
-			"language":     lang,
-			"route_type":   "file_based",
-			"file_pattern": pattern,
-		},
+		ID:         contractID,
+		Type:       contracts2.ContractHTTP,
+		Role:       contracts2.RoleProvider,
+		FilePath:   filePath,
+		Line:       1,
+		Meta:       meta,
 		Confidence: confidence,
 	}}
 }

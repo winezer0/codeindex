@@ -31,16 +31,18 @@ func JoinPrefix(prefix, path string) string {
 	return prefix + "/" + path
 }
 
-// ApplyPrefix 对所有契约应用路由前缀。
+// ApplyPrefix 对所有契约应用路由前缀（使用 canonical 路径）。
 func ApplyPrefix(contracts []contracts2.Contract, prefix string) []contracts2.Contract {
 	if prefix == "" {
 		return contracts
 	}
 	for i := range contracts {
-		if path, ok := contracts[i].Meta["path"].(string); ok {
-			contracts[i].Meta["path"] = JoinPrefix(prefix, path)
+		if oldPath, ok := contracts[i].Meta["path"].(string); ok {
+			newPath := JoinPrefix(prefix, oldPath)
+			contracts[i].Meta["path"] = newPath
 			if method, ok := contracts[i].Meta["method"].(string); ok {
-				contracts[i].ID = contracts2.MakeContractID(contracts[i].Type, method+" "+contracts[i].Meta["path"].(string), method, "", contracts[i].Meta["path"].(string))
+				cid, _, _ := contracts2.MakeHTTPContractID(method, newPath)
+				contracts[i].ID = cid
 			}
 		}
 	}

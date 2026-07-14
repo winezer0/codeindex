@@ -67,8 +67,11 @@ func InlineWrappers(contracts []contracts2.Contract, getInEdges func(string) []*
 					if method == "" {
 						method = "GET"
 					}
-					path := contracts2.NormalizeHTTPPath(arg.value)
-					contractID := contracts2.MakeContractID(contracts2.ContractHTTP, "CALL "+path, method, "", path)
+					contractID, canonicalPath, paramNames := contracts2.MakeHTTPContractID(method, arg.value)
+					meta := map[string]any{"path": canonicalPath, "framework": "inlined-wrapper", "wrapper": wrapperID}
+					if len(paramNames) > 0 {
+						meta["path_params"] = paramNames
+					}
 					added = append(added, contracts2.Contract{
 						ID:        contractID,
 						Type:      contracts2.ContractHTTP,
@@ -76,7 +79,7 @@ func InlineWrappers(contracts []contracts2.Contract, getInEdges func(string) []*
 						SymbolID:  caller.ID,
 						FilePath:  caller.FilePath,
 						Line:      edge.Line,
-						Meta:      map[string]any{"path": path, "framework": "inlined-wrapper", "wrapper": wrapperID},
+						Meta:      meta,
 						Confidence: 0.8,
 					})
 				case argBareParam:
