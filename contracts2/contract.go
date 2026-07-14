@@ -1,16 +1,14 @@
 // Package contracts2 提供 API 契约提取与匹配功能。
 //
-// 采用模块化设计，每种协议类型有独立的子包：
-//   - http/   HTTP REST 接口契约
-//   - grpc/   gRPC RPC 服务契约
-//   - graphql/ GraphQL 查询接口契约
-//   - topics/  消息队列 Topic 契约
-//   - websocket/ WebSocket 长连接契约
-//   - thrift/  Apache Thrift 服务契约
-//   - envvar/  环境变量依赖契约
-//   - gomod/   第三方代码包依赖契约
+// 三层架构：
+//   Layer 1 — 检测（codescan/ cfgscan）：单文件源码/配置 regex 检测 → []Contract
+//   Layer 2 — 合成（synthesize.go parser_bridge.go）：parser Event 节点 → KindContract 写入 graph
+//   Layer 3 — 匹配（matcher.go wrapper/ routeprefix/）：跨文件 provider↔consumer 配对 + 后处理
 //
-// 所有契约 ID 统一使用 MakeContractID 编码格式。
+// 子包说明：
+//   http/ grpc/ graphql/ handlerbind/ thrift/      — codescan: 源码 regex 检测
+//   openapi/ gomod/ drupal/ play/ filebased/       — cfgscan: 配置/IDL 文件检测
+//   wrapper/ routeprefix/ routeguard/ binding/ endpoint/ — matching: 跨文件处理
 package contracts2
 
 import (

@@ -1,4 +1,5 @@
-// Package contracts2 提供契约匹配功能。
+// Package contracts2 — Layer 3: Matching（匹配层）
+// 提供契约匹配功能：provider↔consumer 配对 + 孤儿检测。
 package contracts2
 
 import (

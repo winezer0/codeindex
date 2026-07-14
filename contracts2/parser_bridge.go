@@ -1,5 +1,5 @@
-// Package contracts2 提供从 parser 产出构建 Contract 的构造器函数。
-// 主入口已移至 synthesize.go (SynthesizeFromParser)。
+// Package contracts2 — Layer 2: Synthesis（合成层）
+// 从 parser 产出构建 Contract 的构造器函数。
 package contracts2
 
 import (

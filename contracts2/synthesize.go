@@ -1,5 +1,5 @@
-// Package contracts2 提供 API 契约合成功能。
-// SynthesizeFromParser 从 parser 产出的事件节点合成 Contract 节点并写入 graph。
+// Package contracts2 — Layer 2: Synthesis（合成层）
+// 从 parser 产出的 KindEvent/KindConfigKey 节点合成 Contract 写入 graph。
 // 不再使用 []Contract 中间态——所有 Contract 直接存在于 graph 的 KindContract 节点中。
 package contracts2
 
