@@ -113,7 +113,70 @@ var reservedKinds = map[string]bool{
 	// 待多语言统一存根/内置符号模型后切换为真实节点类型。
 	"KindBuiltin": true,
 
-	// ===== 以下为新增孤立常量（2026-07 审计新增） =====
+	// ===== 以下为新增孤立常量（2026-07 审计新增 第二批 20 个 EdgeKind） =====
+
+	// EdgeReturns: 函数/方法关联至其返回值类型。
+	// 语义边类型常量已声明，待 P2 CallProcessor 增强输出时接入独立 emit。
+	"EdgeReturns": true,
+	// EdgeTypedAs: 变量、参数、结构体字段、常量关联至其声明的类型。
+	// 类型关联语义明确，待类型绑定增强模块完成 emit 对接。
+	"EdgeTypedAs": true,
+	// EdgeCaptures: 闭包节点关联至其捕获的外部变量/标识符。
+	// 闭包捕获语义已建模，待 ClosureProcessor 深度实现后 emit。
+	"EdgeCaptures": true,
+	// EdgeAccessesField: 函数/方法与其读写的结构体字段、类成员属性关联。
+	// 由目标为字段节点的 EdgeReads/EdgeWrites 合并生成，字段级解析器未就绪。
+	"EdgeAccessesField": true,
+	// EdgeReadsEnv: 函数/方法与其读取的环境变量关联。
+	// 由目标为环境变量类型的 EdgeReadsConfig 同步生成，环境变量专用解析未就绪。
+	"EdgeReadsEnv": true,
+	// EdgeGeneratedBy: 自动生成文件与其原始定义文件关联。
+	// 代码生成溯源功能，依赖契约文件解析器（proto/GraphQL/OpenAPI）emit。
+	"EdgeGeneratedBy": true,
+	// EdgeOwns: 团队与文件、目录的归属关联，数据取自 CODEOWNERS。
+	// CODEOWNERS 解析器尚未接入图谱数据流，当前仅保留类型常量。
+	"EdgeOwns": true,
+	// EdgeAuthored: 人员/团队与其最后修改的代码节点关联。
+	// Git blame 离线统计产物，emit 计划作为独立 enricher 接入。
+	"EdgeAuthored": true,
+	// EdgeLicensedAs: 文件与其 SPDX 开源许可证关联。
+	// 合规审计功能，当前仅在常量层声明，待许可证扫描模块开发后 emit。
+	"EdgeLicensedAs": true,
+	// EdgeMatches: 消费方契约与匹配成功的提供方契约关联。
+	// 跨服务契约匹配查询路径已预留，待契约匹配流程完善后 emit。
+	"EdgeMatches": true,
+	// EdgeHandlesRoute: 请求处理函数与路由契约节点关联。
+	// 路由路由专用关联类型，跟随 RouteProcessor 增强输出时 emit。
+	"EdgeHandlesRoute": true,
+	// EdgeProducesTopic: 消息发送函数与目标消息主题节点关联。
+	// 消息中间件发送端语义边，跟随 PubSubProcessor 完善时 emit。
+	"EdgeProducesTopic": true,
+	// EdgeConsumesTopic: 消费函数/方法与订阅的主题节点关联。
+	// 消息中间件消费端语义边，跟随 PubSubProcessor 完善时 emit。
+	"EdgeConsumesTopic": true,
+	// EdgeModelsTable: ORM 模型类型/类与其持久化存储的数据表节点关联。
+	// 各语言 ORM 解析器实现进度不一，当前无统一 emit。
+	"EdgeModelsTable": true,
+	// EdgeRendersChild: 父组件与模板中渲染的子组件关联。
+	// 前端组件依赖树构建，依赖 JSX/TSX/Vue/Svelte 模板增强解析器 emit。
+	"EdgeRendersChild": true,
+	// EdgeConfigures: 工作负载资源与 ConfigMap/Secret 关联。
+	// K8s 基础设施图谱边，依赖 K8s 配置清单解析器 emit。
+	"EdgeConfigures": true,
+	// EdgeMounts: K8s 工作负载资源与挂载卷来源关联。
+	// K8s 存储卷挂载语义，依赖 K8s 配置清单解析器 emit。
+	"EdgeMounts": true,
+	// EdgeExposes: 资源或容器镜像与对外暴露的端口关联。
+	// 基础设施端口溯源，依赖 K8s/Dockerfile 配置解析器 emit。
+	"EdgeExposes": true,
+	// EdgeDependsOn: 基础设施实体间的运行时/编译构建依赖及 dbt 数据溯源。
+	// 多场景通用依赖边，需 K8s/dbt/SQLMesh 解析器分别 emit。
+	"EdgeDependsOn": true,
+	// EdgeUsesEnv: K8s 工作负载或 Docker 镜像与环境变量配置键关联。
+	// 基础设施侧变量声明关联，依赖 K8s/Dockerfile 解析器 emit。
+	"EdgeUsesEnv": true,
+
+	// ===== 以下为新增孤立常量（2026-07 审计新增 第一批） =====
 
 	// EdgeQueries: HTTP/GraphQL/REST接口查询参数适配关联边。
 	// 当前查询参数通过节点元数据 query_params 存储，尚未独立为边类型；

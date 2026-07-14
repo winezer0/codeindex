@@ -1,0 +1,121 @@
+package passes
+
+import (
+	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// ResolveSpeculativeDispatch creates speculative dispatch edges for
+// tagged blind-spot call shapes (computed member calls, getattr-style dispatch).
+// Returns the number of speculative edges created.
+func ResolveSpeculativeDispatch(g graph_store.Store) int {
+	if g == nil {
+		return 0
+	}
+	existing := map[string]bool{}
+	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
+		if e == nil {
+			continue
+		}
+		if e.Meta != nil {
+			if _, ok := e.Meta[basetypes.MetaSpeculative]; ok {
+				continue
+			}
+		}
+		if !isUnresolved(e.To) {
+			existing[e.From+"\x00"+e.To] = true
+		}
+	}
+
+	type specEdge struct {
+		from, to, file, key string
+		line, n             int
+	}
+	var specs []specEdge
+	seen := map[string]bool{}
+	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
+		if e == nil || e.Meta == nil {
+			continue
+		}
+		shape, _ := e.Meta["dyn_shape"].(string)
+		if shape == "" {
+			continue
+		}
+		key, _ := e.Meta["dyn_key"].(string)
+		if key == "" {
+			continue
+		}
+		cands := findByName(g, key)
+		if len(cands) == 0 || len(cands) > 40 {
+			continue
+		}
+		for _, c := range cands {
+			if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod {
+				continue
+			}
+			if isUnresolved(c.ID) {
+				continue
+			}
+			if existing[e.From+"\x00"+c.ID] {
+				continue
+			}
+			k := e.From + "\x00" + c.ID
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			specs = append(specs, specEdge{
+				from: e.From, to: c.ID, file: e.SourceFile, line: e.Line, key: key, n: len(cands),
+			})
+		}
+	}
+
+	created := 0
+	for _, s := range specs {
+		conf := 1.0 / float64(s.n)
+		if s.n > 12 {
+			conf = 0.05
+		}
+		if conf > 0.45 {
+			conf = 0.45
+		}
+		if conf < 0.05 {
+			conf = 0.05
+		}
+		g.AddEdge(&basetypes.Edge{
+			From: s.from, To: s.to, Kind: basetypes.EdgeCalls,
+			SourceFile: s.file, Line: s.line,
+			Origin:          basetypes.OriginSpeculative,
+			Confidence:      conf,
+			ConfidenceLabel: "",
+			Meta: map[string]any{
+				basetypes.MetaSpeculative: true,
+				"synthesized_by":          "speculative-dispatch",
+				"provenance":              "heuristic",
+				"candidate_count":         s.n,
+				"dyn_key":                 s.key,
+			},
+		})
+		created++
+	}
+	return created
+}
+
+func findByName(g graph_store.Store, name string) []*basetypes.Node {
+	var out []*basetypes.Node
+	for _, n := range g.FindNodesByName(name) {
+		if n != nil && n.Name == name {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func isUnresolved(to string) bool {
+	return strings.HasPrefix(to, "UNRS::") || strings.HasPrefix(to, "ext::")
+}
+
+// Ensure strings import is used.
+var _ = strings.TrimSpace

@@ -1,0 +1,90 @@
+﻿package indexer3
+
+import (
+	"os"
+	"path/filepath"
+
+	"github.com/winezer0/codeindex/contracts3/cfgscan/modules"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// Phase0PreScan scans the repository root for dependency manifests and builds
+// module nodes + dependency edges in the graph before per-file parsing.
+func (idx *Indexer3) Phase0PreScan(absRoot string) {
+	if idx.graph == nil || absRoot == "" {
+		return
+	}
+
+	// 1. Detect and parse all manifest files
+	specs := scanManifests(absRoot)
+
+	// 2. Build module nodes and dependency edges
+	nodes, edges := modules.BuildGraphArtifacts("", specs)
+	for _, n := range nodes {
+		idx.graph.AddNode(n)
+	}
+	for _, e := range edges {
+		idx.graph.AddEdge(e)
+	}
+
+	// 3. Detect package-manager workspaces
+	if ws := modules.DetectWorkspace(absRoot); ws != nil {
+		members := modules.ResolveWorkspaceMembers(absRoot, ws)
+		wsNode, wsEdges := modules.BuildWorkspaceArtifacts(ws, members)
+		if wsNode != nil {
+			idx.graph.AddNode(wsNode)
+		}
+		for _, e := range wsEdges {
+			idx.graph.AddEdge(e)
+		}
+
+		// Link imports in manifest files to module nodes
+		importNodes := idx.collectImportNodes()
+		modules.LinkImportsIn(idx.graph, importNodes, specs, "")
+	}
+}
+
+// scanManifests walks the repo root and parses all detected manifest files.
+func scanManifests(absRoot string) []modules.Spec {
+	var allSpecs []modules.Spec
+
+	// Go modules
+	if data, err := os.ReadFile(filepath.Join(absRoot, "go.mod")); err == nil {
+		allSpecs = append(allSpecs, modules.ParseGoMod(data)...)
+	}
+
+	// Node.js (package.json)
+	if data, err := os.ReadFile(filepath.Join(absRoot, "package.json")); err == nil {
+		allSpecs = append(allSpecs, modules.ParsePackageJSON(data)...)
+	}
+
+	// Python (requirements.txt / pyproject.toml)
+	if data, err := os.ReadFile(filepath.Join(absRoot, "requirements.txt")); err == nil {
+		allSpecs = append(allSpecs, modules.ParseRequirementsTxt(data)...)
+	} else if data, err := os.ReadFile(filepath.Join(absRoot, "pyproject.toml")); err == nil {
+		allSpecs = append(allSpecs, modules.ParsePyProject(data)...)
+	}
+
+	// Rust (Cargo.toml)
+	if data, err := os.ReadFile(filepath.Join(absRoot, "Cargo.toml")); err == nil {
+		allSpecs = append(allSpecs, modules.ParseCargoToml(data)...)
+	}
+
+	// Java (pom.xml)
+	if data, err := os.ReadFile(filepath.Join(absRoot, "pom.xml")); err == nil {
+		allSpecs = append(allSpecs, modules.ParsePomXML(data)...)
+	}
+
+	return allSpecs
+}
+
+// collectImportNodes returns all KindImport nodes from the graph.
+func (idx *Indexer3) collectImportNodes() []*basetypes.Node {
+	var imports []*basetypes.Node
+	for _, n := range idx.graph.GetRepoNodes("") {
+		if n != nil && n.Kind == basetypes.KindImport {
+			imports = append(imports, n)
+		}
+	}
+	return imports
+}

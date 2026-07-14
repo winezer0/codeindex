@@ -1,0 +1,281 @@
+package resolver3
+
+import (
+	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// ── helpers ──
+
+func makeNode(id string, kind basetypes.NodeKind, name, filePath, pkg string) *basetypes.Node {
+	return &basetypes.Node{
+		ID: id, Kind: kind, Name: name, FilePath: filePath, PkgName: pkg,
+	}
+}
+
+func makeEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+	return &basetypes.Edge{From: from, To: to, Kind: kind}
+}
+
+func newTestStore() *graph_memory.Graph {
+	return graph_memory.New()
+}
+
+func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+	for _, e := range store.GetOutEdges(from) {
+		if e != nil && e.To == to && e.Kind == kind {
+			return e
+		}
+	}
+	return nil
+}
+
+// ── Test: same-package priority ──
+
+func TestResolveByName_SamePackage(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "pkg_a/handler.go", "pkg_a"),
+			makeNode("fn_a", basetypes.KindFunction, "Process", "pkg_a/process.go", "pkg_a"),
+			makeNode("fn_b", basetypes.KindFunction, "Process", "pkg_b/process.go", "pkg_b"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::Process", basetypes.EdgeCalls),
+		},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+
+	if count != 1 {
+		t.Fatalf("expected 1 resolution, got %d", count)
+	}
+
+	resolved := findEdge(store, "fn_caller", "fn_a", basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("expected edge fn_caller → fn_a")
+	}
+	if resolved.Confidence < 0.9 {
+		t.Errorf("same-package confidence should be ≥0.9, got %v", resolved.Confidence)
+	}
+}
+
+// ── Test: import-reachable beats cross-package ──
+
+func TestResolveByName_ImportReachable(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Handler", "pkg_a/handler.go", "pkg_a"),
+			makeNode("fn_b", basetypes.KindFunction, "Helper", "pkg_b/helper.go", "pkg_b"),
+			makeNode("fn_c", basetypes.KindFunction, "Helper", "pkg_c/helper.go", "pkg_c"),
+			makeNode("file_b", basetypes.KindFile, "pkg_b", "pkg_b/helper.go", "pkg_b"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::Helper", basetypes.EdgeCalls),
+			// Import edge makes pkg_b reachable from caller's file.
+			{From: "fn_caller", To: "import::pkg_b", Kind: basetypes.EdgeImports, SourceFile: "pkg_a/handler.go"},
+		},
+	)
+
+	r := New(store)
+	r.ResolveAll()
+
+	resolved := findEdge(store, "fn_caller", "fn_b", basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("expected edge fn_caller → fn_b (import-reachable)")
+	}
+	if resolved.Confidence < 0.8 {
+		t.Errorf("import-reachable confidence should be ≥0.8, got %v", resolved.Confidence)
+	}
+}
+
+// ── Test: batch reindex persists ──
+
+func TestResolveAll_BatchReindex(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Main", "main.go", "main"),
+			makeNode("fn_target", basetypes.KindFunction, "Run", "run.go", "main"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::Run", basetypes.EdgeCalls),
+		},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+
+	if count != 1 {
+		t.Fatalf("expected 1 resolution, got %d", count)
+	}
+
+	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("resolved edge not persisted after ReindexEdges")
+	}
+
+	oldEdge := findEdge(store, "fn_caller", "UNRS::Run", basetypes.EdgeCalls)
+	if oldEdge != nil {
+		t.Fatal("old UNRS edge should be removed after reindex")
+	}
+}
+
+// ── Test: import resolution via directory match ──
+
+func TestResolveImport_DirectoryMatch(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
+			makeNode("file_target", basetypes.KindFile, "gin", "vendor/github.com/gin-gonic/gin/gin.go", "vendor"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::import::vendor/github.com/gin-gonic/gin", basetypes.EdgeImports),
+		},
+	)
+
+	r := New(store)
+	r.ResolveAll()
+
+	resolved := findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports)
+	if resolved == nil {
+		t.Fatal("import should resolve to directory-matched file node")
+	}
+}
+
+// ── Test: confidence levels are layered ──
+
+func TestLayeredConfidence(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Handler", "pkg/x.go", "pkg"),
+			makeNode("fn_same", basetypes.KindFunction, "Do", "pkg/do.go", "pkg"),
+			makeNode("fn_other", basetypes.KindFunction, "Do", "other/do.go", "other"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::Do", basetypes.EdgeCalls),
+		},
+	)
+
+	r := New(store)
+	r.ResolveAll()
+
+	resolved := findEdge(store, "fn_caller", "fn_same", basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("expected same-package resolution")
+	}
+	if resolved.Confidence < 0.9 {
+		t.Errorf("same-package confidence too low: %v", resolved.Confidence)
+	}
+}
+
+// ── Test: resolve index built correctly ──
+
+func TestResolveContext_IndexBuilt(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("n1", basetypes.KindFunction, "Alpha", "a.go", "repo"),
+			makeNode("n2", basetypes.KindFunction, "Alpha", "b.go", "repo"),
+			makeNode("n3", basetypes.KindFile, "f.go", "f.go", "repo"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("n1", "UNRS::Beta", basetypes.EdgeCalls),
+		},
+	)
+
+	ctx := buildResolverContext(store)
+
+	if len(ctx.nodesByName["Alpha"]) != 2 {
+		t.Errorf("expected 2 Alpha nodes, got %d", len(ctx.nodesByName["Alpha"]))
+	}
+	if len(ctx.dirIndex) == 0 {
+		t.Error("dirIndex should not be empty")
+	}
+	if len(ctx.nodeByID) != 3 {
+		t.Errorf("expected 3 nodes in nodeByID, got %d", len(ctx.nodeByID))
+	}
+}
+
+// ── Test: unresolved when no candidate ──
+
+func TestResolveByName_NoCandidate(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Main", "main.go", "main"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::NonExistent", basetypes.EdgeCalls),
+		},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+
+	if count != 0 {
+		t.Fatalf("expected 0 resolutions for non-existent target, got %d", count)
+	}
+}
+
+// ── Test: multiple edges resolved ──
+
+func TestResolveAll_MultipleEdges(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_a", basetypes.KindFunction, "A", "a.go", "pkg"),
+			makeNode("fn_b", basetypes.KindFunction, "B", "a.go", "pkg"),
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "a.go", "pkg"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::A", basetypes.EdgeCalls),
+			makeEdge("fn_caller", "UNRS::B", basetypes.EdgeCalls),
+		},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+
+	if count != 2 {
+		t.Fatalf("expected 2 resolutions, got %d", count)
+	}
+	if findEdge(store, "fn_caller", "fn_a", basetypes.EdgeCalls) == nil {
+		t.Fatal("expected edge to fn_a")
+	}
+	if findEdge(store, "fn_caller", "fn_b", basetypes.EdgeCalls) == nil {
+		t.Fatal("expected edge to fn_b")
+	}
+}
+
+// ── Test: global fallback when no package match ──
+
+func TestResolveByName_GlobalFallback(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "dir_a/orphan.go", ""),
+			makeNode("fn_target", basetypes.KindFunction, "DoThing", "dir_b/x.go", "other"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", "UNRS::DoThing", basetypes.EdgeCalls),
+		},
+	)
+
+	r := New(store)
+	r.ResolveAll()
+
+	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("expected global fallback resolution")
+	}
+	if resolved.Confidence > 0.6 {
+		t.Errorf("global fallback confidence should be ≤0.6, got %v", resolved.Confidence)
+	}
+}

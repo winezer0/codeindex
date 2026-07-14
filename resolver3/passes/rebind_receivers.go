@@ -1,0 +1,88 @@
+package passes
+
+import (
+	"path/filepath"
+	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// ResolveMethodCallRebind fixes Go EdgeMemberOf edges where the target is a
+// placeholder <methodfile>::TypeName ID, rebinding them to the canonical type node.
+// Returns the number of rebound edges.
+func ResolveMethodCallRebind(g graph_store.Store) int {
+	type pkgKey struct{ pkg, name string }
+	typesIdx := make(map[pkgKey]string)
+	for _, kind := range []basetypes.NodeKind{basetypes.KindType, basetypes.KindInterface} {
+		for n := range g.NodesByKind(kind) {
+			if n.Name == "" || n.FilePath == "" {
+				continue
+			}
+			if n.Language != "go" {
+				continue
+			}
+			k := pkgKey{filepath.Dir(n.FilePath), n.Name}
+			if existing, ok := typesIdx[k]; ok && existing != n.ID {
+				typesIdx[k] = ""
+				continue
+			}
+			typesIdx[k] = n.ID
+		}
+	}
+	if len(typesIdx) == 0 {
+		return 0
+	}
+
+	var memberOf []*basetypes.Edge
+	ids := make(map[string]struct{})
+	for e := range g.EdgesByKind(basetypes.EdgeMemberOf) {
+		memberOf = append(memberOf, e)
+		if e.From != "" {
+			ids[e.From] = struct{}{}
+		}
+		if e.To != "" {
+			ids[e.To] = struct{}{}
+		}
+	}
+	if len(memberOf) == 0 {
+		return 0
+	}
+	idList := make([]string, 0, len(ids))
+	for id := range ids {
+		idList = append(idList, id)
+	}
+	nodes := g.GetNodesByIDs(idList)
+
+	var batch []graph_store.EdgeReindex
+	for _, e := range memberOf {
+		method := nodes[e.From]
+		if method == nil || method.Language != "go" || method.Kind != basetypes.KindMethod {
+			continue
+		}
+		if n := nodes[e.To]; n != nil && (n.Kind == basetypes.KindType || n.Kind == basetypes.KindInterface) {
+			continue
+		}
+		toStr := e.To
+		i := strings.LastIndex(toStr, "::")
+		if i <= 0 {
+			continue
+		}
+		file := toStr[:i]
+		typeName := toStr[i+2:]
+		if file == "" || typeName == "" {
+			continue
+		}
+		canonicalID, ok := typesIdx[pkgKey{filepath.Dir(file), typeName}]
+		if !ok || canonicalID == "" || canonicalID == toStr {
+			continue
+		}
+		oldTo := toStr
+		e.To = canonicalID
+		batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+	}
+	if len(batch) > 0 {
+		g.ReindexEdges(batch)
+	}
+	return len(batch)
+}

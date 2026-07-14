@@ -1,0 +1,37 @@
+package passes
+
+import (
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// RunFileAttributionPasses orchestrates post-resolution file attribution passes.
+// Returns the total number of edges rewritten.
+func RunFileAttributionPasses(g graph_store.Store) int {
+	total := 0
+	total += ResolveMethodCallRebind(g)
+	total += BindBareNameScopeRefs(g)
+	total += ResolveBuiltins(g)
+	total += SynthesizeExternalCalls(g)
+	return total
+}
+
+// WalkFileUnresolvedEdges iterates each unresolved outgoing edge in a file.
+func WalkFileUnresolvedEdges(g graph_store.Store, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) {
+	for _, n := range g.GetFileNodes(filePath) {
+		for _, e := range g.GetOutEdges(n.ID) {
+			if e == nil || !isUnresolvedTarget(e.To) {
+				continue
+			}
+			oldTo := e.To
+			fn(e, oldTo)
+		}
+	}
+}
+
+func isUnresolvedTarget(to string) bool {
+	return len(to) >= 6 && to[:6] == "UNRS::"
+}
+
+// Ensure basetypes is used.
+var _ = basetypes.EdgeCalls

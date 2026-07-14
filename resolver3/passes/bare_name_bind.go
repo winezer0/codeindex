@@ -1,0 +1,129 @@
+package passes
+
+import (
+	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// scopeNode is a per-binding payload indexed by owner function.
+type scopeNode struct {
+	id        string
+	name      string
+	startLine int
+	kind      basetypes.NodeKind
+}
+
+// BindBareNameScopeRefs rebinds UNRS::<bareName> edges to matching
+// KindLocal/KindParam nodes within the enclosing function scope.
+func BindBareNameScopeRefs(g graph_store.Store) int {
+	owned := map[string][]scopeNode{}
+	for n := range g.NodesByKind(basetypes.KindLocal) {
+		owner := enclosingFunction(n.ID, g)
+		if owner == "" {
+			continue
+		}
+		owned[owner] = append(owned[owner], scopeNode{
+			id: n.ID, name: n.Name, startLine: n.StartLine, kind: basetypes.KindLocal,
+		})
+	}
+	for n := range g.NodesByKind(basetypes.KindParam) {
+		owner := enclosingFunction(n.ID, g)
+		if owner == "" {
+			continue
+		}
+		owned[owner] = append(owned[owner], scopeNode{
+			id: n.ID, name: n.Name, startLine: n.StartLine, kind: basetypes.KindParam,
+		})
+	}
+	if len(owned) == 0 {
+		return 0
+	}
+
+	var batch []graph_store.EdgeReindex
+	for _, kind := range []basetypes.EdgeKind{
+		basetypes.EdgeReads, basetypes.EdgeReferences, basetypes.EdgeArgOf, basetypes.EdgeValueFlow,
+	} {
+		for e := range g.EdgesByKind(kind) {
+			if oldTo := tryBindBareName(e, owned, g); oldTo != "" {
+				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			}
+		}
+	}
+	if len(batch) > 0 {
+		g.ReindexEdges(batch)
+	}
+	return len(batch)
+}
+
+func tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.Store) string {
+	if e == nil || !strings.HasPrefix(e.To, "UNRS::") {
+		return ""
+	}
+	name := strings.TrimPrefix(e.To, "UNRS::")
+	if name == "" || strings.ContainsAny(name, ".*:") {
+		return ""
+	}
+	ownerID := enclosingFunction(e.From, g)
+	if ownerID == "" {
+		return ""
+	}
+	candidates := owned[ownerID]
+	if len(candidates) == 0 {
+		return ""
+	}
+	chosen := pickInScopeBinding(candidates, name, e.Line)
+	if chosen == "" || chosen == e.To {
+		return ""
+	}
+	oldTo := e.To
+	e.To = chosen
+	return oldTo
+}
+
+func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
+	var bestLocal struct {
+		id   string
+		line int
+		dups int
+	}
+	var paramID string
+	for _, c := range owned {
+		if c.name != name {
+			continue
+		}
+		if c.kind == basetypes.KindLocal {
+			if refLine > 0 && c.startLine > refLine {
+				continue
+			}
+			switch {
+			case c.startLine > bestLocal.line:
+				bestLocal.id = c.id
+				bestLocal.line = c.startLine
+				bestLocal.dups = 0
+			case c.startLine == bestLocal.line && c.id != bestLocal.id:
+				bestLocal.dups++
+			}
+		} else if c.kind == basetypes.KindParam {
+			if paramID != "" && paramID != c.id {
+				paramID = ""
+			} else {
+				paramID = c.id
+			}
+		}
+	}
+	if bestLocal.id != "" && bestLocal.dups == 0 {
+		return bestLocal.id
+	}
+	return paramID
+}
+
+func enclosingFunction(id string, g graph_store.Store) string {
+	for _, e := range g.GetOutEdges(id) {
+		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
+			return e.To
+		}
+	}
+	return id
+}
