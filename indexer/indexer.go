@@ -283,7 +283,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	// ── PER-FILE POST-PROCESSING（单文件后处理）──
 
-	// 覆盖域：TODO/FIXME 标签检测、许可证、CODEOWNERS 归属。
+	// 覆盖域：按配置过滤 Coverage 节点/边（func_shape / type_shape 等），已裁剪 todos/licenses/ownership。
 	idx.applyCoverageDomains(relPath, lang, src, result)
 
 	// 契约合成：parser 事件节点 + regex 兜底 → graph Contract。
