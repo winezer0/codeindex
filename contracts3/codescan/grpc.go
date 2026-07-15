@@ -49,7 +49,7 @@ func (e *GRPCExtractor) extractProtoProviders(filePath string, src []byte) []con
 	for _, svcMatch := range services {
 		serviceName := text[svcMatch[2]:svcMatch[3]]
 
-		// 鏌ユ壘璇?service 鍐呯殑鎵€鏈?rpc
+		// 查找该 service 内的所有 rpc
 		for _, rpcMatch := range rpcRe.FindAllStringSubmatchIndex(text, -1) {
 			methodName := text[rpcMatch[2]:rpcMatch[3]]
 			contractID := contracts3.MakeContractID(contracts3.ContractGRPC, methodName, methodName, serviceName, "")
@@ -80,7 +80,7 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	fileNodes := store.GetFileNodes(filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
-	// 鍖归厤 Register<service>Server 璋冪敤涓ょ椋庢牸
+	// 匹配 Register<service>Server 调用两种风格
 	regRe := regexp.MustCompile(`Register(\w+)Server\s*\(`)
 	for _, m := range regRe.FindAllStringIndex(text, -1) {
 		serviceName := text[m[2]:m[3]]
@@ -109,7 +109,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, stor
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
-	// Go: client.Method( 妯″紡
+	// Go: client.Method( 模式
 	if lang == "go" {
 		fileNodes := store.GetFileNodes(filePath)
 		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
@@ -142,7 +142,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, stor
 		return out
 	}
 
-	// TypeScript: client.method( 妯″紡 (grpc-web / @grpc/grpc-js)
+	// TypeScript: client.method( 模式 (grpc-web / @grpc/grpc-js)
 	if lang == "typescript" || lang == "javascript" {
 		fileNodes := store.GetFileNodes(filePath)
 		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
@@ -174,7 +174,7 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, stor
 		}
 	}
 
-	// Python: stub.method(request) 妯″紡锛坓RPC stub 鏂规硶璋冪敤锛?
+	// Python: stub.method(request) 模式（gRPC stub 方法调用）
 	if lang == "python" {
 		fileNodes := store.GetFileNodes(filePath)
 

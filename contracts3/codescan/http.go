@@ -97,7 +97,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 	return out
 }
 
-// --- 鍐呴儴绫诲瀷 ---
+// --- 内部类型 ---
 
 type httpPattern struct {
 	re         *regexp.Regexp

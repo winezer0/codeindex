@@ -86,7 +86,7 @@ var (
 	yamlOperationIDRe = regexp.MustCompile(`(?m)^\s+operationId:\s*["']?(\w+)["']?`)
 )
 
-// extractYAML 浠?YAML 鏍煎紡鐨?OpenAPI 瑙勮寖涓彁鍙栧绾︼紙姝ｅ垯瑙ｆ瀽锛屾棤澶栭儴渚濊禆锛夈€?
+// extractYAML 从 YAML 格式的 OpenAPI 规范中提取契约（正则解析，无外部依赖）。
 func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contracts3.Contract {
 	text := string(src)
 	var out []contracts3.Contract
