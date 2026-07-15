@@ -95,9 +95,11 @@ func scanManifests(absRoot string) []modules.Spec {
 }
 
 // collectImportNodes returns all KindImport nodes from the graph.
+// Uses AllNodes because at Phase 0 time, nodes have not yet been assigned
+// a RepoPrefix and therefore are not indexed in any byRepo bucket.
 func (idx *Indexer3) collectImportNodes() []*basetypes.Node {
 	var imports []*basetypes.Node
-	for _, n := range idx.graph.GetRepoNodes("") {
+	for _, n := range idx.graph.AllNodes() {
 		if n != nil && n.Kind == basetypes.KindImport {
 			imports = append(imports, n)
 		}
