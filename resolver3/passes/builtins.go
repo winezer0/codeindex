@@ -3,16 +3,11 @@ package passes
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
 )
 
 // ResolveBuiltins resolves Go builtin identifiers (make, new, panic, etc.) to canonical nodes.
 func ResolveBuiltins(g graph_store.Store) int {
-	builtins := map[string]string{
-		"make": "builtin:go:make", "new": "builtin:go:new", "panic": "builtin:go:panic",
-		"recover": "builtin:go:recover", "len": "builtin:go:len", "cap": "builtin:go:cap",
-		"append": "builtin:go:append", "copy": "builtin:go:copy", "delete": "builtin:go:delete",
-		"close": "builtin:go:close", "print": "builtin:go:print", "println": "builtin:go:println",
-	}
 	count := 0
 	for _, e := range g.AllEdges() {
 		if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
@@ -22,12 +17,20 @@ func ResolveBuiltins(g graph_store.Store) int {
 		if target == "" {
 			continue
 		}
-		if canonID, ok := builtins[target]; ok {
+		if builtin.IsBuiltin(basetypes.LanguageGo, target) {
+			tn := builtin.MakeToNode(basetypes.LanguageGo, target)
+			canonID := tn.ToNodeID()
 			e.To = canonID
-			// Ensure builtin node exists
+			// Ensure builtin node exists.
 			if g.GetNode(canonID) == nil {
 				g.AddNode(&basetypes.Node{
-					ID: canonID, Kind: basetypes.KindBuiltin, Name: target, Language: "go",
+					ID:       canonID,
+					Kind:     tn.NodeKind,
+					Name:     tn.Name,
+					Language: tn.Language,
+					Meta: map[string]any{
+						"builtin": true,
+					},
 				})
 			}
 			count++

@@ -5,53 +5,8 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
 )
-
-// languageBuiltins maps language → builtin function names → canonical IDs.
-// These are language-specific dangerous/security-relevant builtins that should
-// be resolvable to canonical nodes even without source indexing.
-var languageBuiltins = map[string]map[string]string{
-	"python": {
-		"eval":     "builtin:python:eval",
-		"exec":     "builtin:python:exec",
-		"__import__": "builtin:python:__import__",
-		"open":     "builtin:python:open",
-		"input":    "builtin:python:input",
-	},
-	"javascript": {
-		"eval":       "builtin:javascript:eval",
-		"Function":   "builtin:javascript:Function",
-		"setTimeout": "builtin:javascript:setTimeout",
-		"setInterval": "builtin:javascript:setInterval",
-	},
-	"typescript": {
-		"eval":       "builtin:typescript:eval",
-		"Function":   "builtin:typescript:Function",
-		"setTimeout": "builtin:typescript:setTimeout",
-		"setInterval": "builtin:typescript:setInterval",
-	},
-	"php": {
-		"eval":     "builtin:php:eval",
-		"exec":     "builtin:php:exec",
-		"system":   "builtin:php:system",
-		"shell_exec": "builtin:php:shell_exec",
-		"passthru": "builtin:php:passthru",
-		"file_get_contents": "builtin:php:file_get_contents",
-	},
-	"java": {
-		"Runtime.exec": "builtin:java:Runtime.exec",
-		"ProcessBuilder": "builtin:java:ProcessBuilder",
-	},
-	"csharp": {
-		"Diagnostics.Process.Start": "builtin:csharp:Process.Start",
-	},
-	"ruby": {
-		"eval":   "builtin:ruby:eval",
-		"exec":   "builtin:ruby:exec",
-		"system": "builtin:ruby:system",
-		"`":      "builtin:ruby:backtick",
-	},
-}
 
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.
 // Returns the number of edges resolved.
@@ -73,21 +28,18 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 		if callerLang == "" {
 			continue
 		}
-		builtins, ok := languageBuiltins[callerLang]
-		if !ok {
-			continue
-		}
-		canonID, ok := builtins[name]
-		if !ok {
+		if !builtin.IsBuiltin(callerLang, name) {
 			continue
 		}
 		// Ensure builtin node exists.
+		tn := builtin.MakeToNode(callerLang, name)
+		canonID := tn.ToNodeID()
 		if g.GetNode(canonID) == nil {
 			g.AddNode(&basetypes.Node{
 				ID:       canonID,
-				Kind:     basetypes.KindBuiltin,
-				Name:     name,
-				Language: callerLang,
+				Kind:     tn.NodeKind,
+				Name:     tn.Name,
+				Language: tn.Language,
 				Meta: map[string]any{
 					"builtin": true,
 				},
