@@ -9,9 +9,14 @@ import (
 	"github.com/winezer0/codeindex/resolver3/passes"
 )
 
+// WorkspaceMembership maps a repo prefix to its workspace ID.
+// Used by cross-repo resolution to determine workspace boundaries.
+type WorkspaceMembership func(repoPrefix string) string
+
 type Resolver struct {
-	graph graph_store.Store
-	mu    *sync.Mutex
+	graph               graph_store.Store
+	mu                  *sync.Mutex
+	workspaceMembership WorkspaceMembership
 }
 
 func New(g graph_store.Store) *Resolver {
@@ -29,10 +34,14 @@ func (r *Resolver) SetGraph(g graph_store.Store) {
 	r.graph = g
 }
 
+// SetWorkspaceMembership installs the workspace lookup callback for cross-repo resolution.
+func (r *Resolver) SetWorkspaceMembership(fn WorkspaceMembership) {
+	r.workspaceMembership = fn
+}
+
 func (r *Resolver) Graph() graph_store.Store { return r.graph }
 
-// ResolveAll resolves all UNRS and import edges in the graph using a
-// pre-built ResolverContext for O(1) candidate lookups and layered resolution.
+// ResolveAll resolves all UNRS and import edges in the graph.
 func (r *Resolver) ResolveAll() int {
 	return r.ResolveAllWithContext()
 }

@@ -1,0 +1,59 @@
+package crossrepo
+
+import (
+	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// depModuleIndex maps (repo, modulePath) → contract nodes for Go-style dep:: resolution.
+type depModuleIndex struct {
+	byRepo map[string][]depModuleEntry
+}
+
+type depModuleEntry struct {
+	modulePath string
+	node       *basetypes.Node
+}
+
+// buildDepModuleIndex collects dep:: contract nodes per repo.
+func buildDepModuleIndex(g graph_store.Store) *depModuleIndex {
+	idx := &depModuleIndex{byRepo: make(map[string][]depModuleEntry)}
+	for n := range g.NodesByKind(basetypes.KindContract) {
+		if n == nil {
+			continue
+		}
+		mp := extractModulePath(n.ID)
+		if mp == "" || strings.Contains(mp, "::") {
+			continue
+		}
+		repo := n.PkgName
+		if repo == "" {
+			repo = n.RepoPrefix
+		}
+		idx.byRepo[repo] = append(idx.byRepo[repo], depModuleEntry{
+			modulePath: mp,
+			node:       n,
+		})
+	}
+	return idx
+}
+
+// Lookup finds a module node by repo and import path.
+func (idx *depModuleIndex) Lookup(repo, importPath string) *basetypes.Node {
+	for _, entry := range idx.byRepo[repo] {
+		if entry.modulePath == importPath || strings.HasPrefix(importPath, entry.modulePath+"/") {
+			return entry.node
+		}
+	}
+	return nil
+}
+
+func extractModulePath(id string) string {
+	tn := basetypes.ParseUnifiedNodeID(id)
+	if tn.PkgName != "" && tn.Source == basetypes.SourceExt {
+		return tn.PkgName
+	}
+	return ""
+}

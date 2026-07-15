@@ -30,6 +30,10 @@ type ResolverContext struct {
 	depModuleIndex map[string][]depModuleEntry
 	// reachableDirsByFile maps caller file → set of directories reachable via imports.
 	reachableDirsByFile map[string]map[string]struct{}
+	// workspaceRepos maps workspaceID → set of repo prefixes.
+	workspaceRepos map[string]map[string]struct{}
+	// repoWorkspaces maps repo prefix → workspaceID.
+	repoWorkspaces map[string]string
 }
 
 type depModuleEntry struct {
@@ -45,6 +49,8 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		dirIndex:            make(map[string][]*basetypes.Node),
 		depModuleIndex:      make(map[string][]depModuleEntry),
 		reachableDirsByFile: make(map[string]map[string]struct{}),
+		workspaceRepos:      make(map[string]map[string]struct{}),
+		repoWorkspaces:      make(map[string]string),
 	}
 
 	// Index all nodes by ID and name.
@@ -91,80 +97,6 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 	ctx.buildReachabilityIndex(g)
 
 	return ctx
-}
-
-func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
-	add := func(callerFile, dir string) {
-		if callerFile == "" || dir == "" {
-			return
-		}
-		set := ctx.reachableDirsByFile[callerFile]
-		if set == nil {
-			set = make(map[string]struct{})
-			ctx.reachableDirsByFile[callerFile] = set
-		}
-		set[dir] = struct{}{}
-	}
-
-	// Seed: every file's own directory is reachable.
-	for n := range g.NodesByKind(basetypes.KindFile) {
-		if n.FilePath != "" {
-			add(n.FilePath, filepath.Dir(n.FilePath))
-		}
-	}
-
-	// Walk import edges to build transitive reachability.
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
-		if e.To == "" {
-			continue
-		}
-		var importedDir string
-		switch {
-		case strings.HasPrefix(e.To, "import::"):
-			path := strings.TrimPrefix(e.To, "import::")
-			if files := ctx.dirIndex[path]; len(files) > 0 {
-				importedDir = filepath.Dir(files[0].FilePath)
-			} else if last := lastPathComp(path); last != "" {
-				if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
-					importedDir = filepath.Dir(files[0].FilePath)
-				}
-			}
-		case basetypes.IsExternalSource(e.To):
-		default:
-			if n := g.GetNode(e.To); n != nil && n.Kind == basetypes.KindFile {
-				importedDir = filepath.Dir(n.FilePath)
-			}
-		}
-		if importedDir != "" {
-			add(e.SourceFile, importedDir)
-		}
-	}
-}
-
-func (ctx *ResolverContext) findFilesByLastDirComp(last string) []*basetypes.Node {
-	var out []*basetypes.Node
-	for dir, nodes := range ctx.dirIndex {
-		if lastPathComp(dir) == last {
-			out = append(out, nodes...)
-		}
-	}
-	return out
-}
-
-func lastPathComp(path string) string {
-	parts := strings.Split(path, "/")
-	if len(parts) == 0 {
-		return path
-	}
-	return parts[len(parts)-1]
-}
-
-func extractModulePath(id string) string {
-	tn := basetypes.ParseUnifiedNodeID(id)
-	if tn.PkgName != "" && tn.Source == basetypes.SourceExt {
-		return tn.PkgName
-	}
-	return ""
 }
 
 // resolveEdge resolves a single UNRS edge using layered resolution:
@@ -287,7 +219,59 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, name s
 		}
 	}
 
-	// Layer 4: global first match (lowest confidence).
+	// Layer 3.5: cross-repo same-workspace resolution.
+	if callerRepo != "" && r.workspaceMembership != nil {
+		callerWS := r.workspaceMembership(callerRepo)
+		if callerWS != "" {
+			for _, c := range candidates {
+				cRepo := c.RepoPrefix
+				if cRepo == "" {
+					cRepo = c.PkgName
+				}
+				if cRepo == callerRepo || cRepo == "" {
+					continue
+				}
+				cWS := r.workspaceMembership(cRepo)
+				if cWS == callerWS {
+					e.To = c.ID
+					e.Confidence = 0.6
+					e.Origin = basetypes.OriginTextMatched
+					return true
+				}
+			}
+		}
+	}
+
+	// Layer 4: global fallback.
+	// When workspace callback is set, only match candidates in the same workspace.
+	if r.workspaceMembership != nil && callerRepo != "" {
+		callerWS := r.workspaceMembership(callerRepo)
+		if callerWS != "" {
+			for _, c := range candidates {
+				cRepo := c.RepoPrefix
+				if cRepo == "" {
+					cRepo = c.PkgName
+				}
+				cWS := r.workspaceMembership(cRepo)
+				if cWS == callerWS {
+					e.To = c.ID
+					e.Confidence = 0.5
+					e.Origin = basetypes.OriginTextMatched
+					return true
+				}
+			}
+			// No same-workspace candidate: downgrade to external.
+			e.To = basetypes.ToNode{
+				NodeKind: basetypes.KindFunction, Name: name,
+				Source: basetypes.SourceExt, IsResolved: true,
+			}.ToString()
+			e.Confidence = 0.3
+			e.Origin = basetypes.OriginTextMatched
+			return true
+		}
+	}
+
+	// No workspace callback: global first match (backward compatible).
 	e.To = candidates[0].ID
 	e.Confidence = 0.5
 	e.Origin = basetypes.OriginTextMatched

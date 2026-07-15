@@ -9,10 +9,15 @@ import (
 )
 
 // ResolveRelativeImports resolves relative import paths (./foo, ../bar) to file nodes.
+// Multi-repo compatible: iterates all edges (not just repo-scoped).
 func ResolveRelativeImports(g graph_store.Store) int {
-	count := 0
-	for _, e := range g.GetRepoEdges("") {
-		if e.Kind != basetypes.EdgeImports {
+	if g == nil {
+		return 0
+	}
+	resolved := 0
+	var batch []graph_store.EdgeReindex
+	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+		if e == nil {
 			continue
 		}
 		to := e.To
@@ -23,34 +28,35 @@ func ResolveRelativeImports(g graph_store.Store) int {
 		if !strings.HasPrefix(relPath, "./") && !strings.HasPrefix(relPath, "../") {
 			continue
 		}
-		// Resolve relative to caller's directory
 		caller := g.GetNode(e.From)
 		if caller == nil || caller.FilePath == "" {
 			continue
 		}
 		dir := filepath.Dir(caller.FilePath)
-		resolved := filepath.Join(dir, relPath)
-		resolved = filepath.ToSlash(resolved)
-
-		// Find file node matching resolved path
-		for _, n := range g.GetRepoNodes("") {
-			if n != nil && n.Kind == basetypes.KindFile {
-				if n.FilePath == resolved || n.ID == resolved {
-					e.To = n.ID
-					count++
-					break
-				}
-			}
+		resolvedPath := filepath.ToSlash(filepath.Join(dir, relPath))
+		if n := findFileNodeInGraph(g, resolvedPath); n != nil {
+			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
+			e.To = n.ID
+			e.Confidence = 0.95
+			e.Origin = basetypes.OriginASTResolved
+			resolved++
 		}
 	}
-	return count
+	if len(batch) > 0 {
+		g.ReindexEdges(batch)
+	}
+	return resolved
 }
 
 // ResolveNPMImports resolves npm package imports to module nodes.
 func ResolveNPMImports(g graph_store.Store) int {
-	count := 0
-	for _, e := range g.GetRepoEdges("") {
-		if e.Kind != basetypes.EdgeImports {
+	if g == nil {
+		return 0
+	}
+	resolved := 0
+	var batch []graph_store.EdgeReindex
+	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+		if e == nil {
 			continue
 		}
 		to := e.To
@@ -58,25 +64,33 @@ func ResolveNPMImports(g graph_store.Store) int {
 			continue
 		}
 		pkgPath := strings.TrimPrefix(to, "import::")
-		// Skip relative and absolute imports
 		if strings.HasPrefix(pkgPath, ".") || strings.HasPrefix(pkgPath, "/") {
 			continue
 		}
-		// Find module node by package name
 		moduleID := "module::" + pkgPath
 		if g.GetNode(moduleID) != nil {
+			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = moduleID
-			count++
+			e.Confidence = 0.9
+			e.Origin = basetypes.OriginASTResolved
+			resolved++
 		}
 	}
-	return count
+	if len(batch) > 0 {
+		g.ReindexEdges(batch)
+	}
+	return resolved
 }
 
 // ResolveWorkspaceImports resolves workspace: protocol imports (Rust).
 func ResolveWorkspaceImports(g graph_store.Store) int {
-	count := 0
-	for _, e := range g.GetRepoEdges("") {
-		if e.Kind != basetypes.EdgeImports {
+	if g == nil {
+		return 0
+	}
+	resolved := 0
+	var batch []graph_store.EdgeReindex
+	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+		if e == nil {
 			continue
 		}
 		to := e.To
@@ -84,14 +98,62 @@ func ResolveWorkspaceImports(g graph_store.Store) int {
 			continue
 		}
 		name := strings.TrimPrefix(to, "import::workspace:")
-		// Find local workspace member package
-		for _, n := range g.GetRepoNodes("") {
-			if n != nil && n.Kind == basetypes.KindModule && n.Name == name {
+		for n := range g.NodesByKind(basetypes.KindModule) {
+			if n != nil && n.Name == name {
+				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 				e.To = n.ID
-				count++
+				e.Confidence = 0.9
+				e.Origin = basetypes.OriginASTResolved
+				resolved++
 				break
 			}
 		}
 	}
-	return count
+	if len(batch) > 0 {
+		g.ReindexEdges(batch)
+	}
+	return resolved
+}
+
+// ResolveGoModuleImports resolves Go-style import paths against module nodes.
+func ResolveGoModuleImports(g graph_store.Store) int {
+	if g == nil {
+		return 0
+	}
+	resolved := 0
+	var batch []graph_store.EdgeReindex
+	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+		if e == nil {
+			continue
+		}
+		to := e.To
+		if !strings.HasPrefix(to, "import::") {
+			continue
+		}
+		importPath := strings.TrimPrefix(to, "import::")
+		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
+			continue
+		}
+		if mod := findModuleByPath(g, importPath); mod != nil {
+			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
+			e.To = mod.ID
+			e.Confidence = 0.85
+			e.Origin = basetypes.OriginASTResolved
+			resolved++
+		}
+	}
+	if len(batch) > 0 {
+		g.ReindexEdges(batch)
+	}
+	return resolved
+}
+
+// findFileNodeInGraph finds a file node by its path or ID.
+func findFileNodeInGraph(g graph_store.Store, filePath string) *basetypes.Node {
+	for n := range g.NodesByKind(basetypes.KindFile) {
+		if n != nil && (n.FilePath == filePath || n.ID == filePath) {
+			return n
+		}
+	}
+	return nil
 }

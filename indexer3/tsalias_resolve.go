@@ -68,6 +68,7 @@ func (idx *Indexer3) resolveTypeScriptAliases() {
 				// Strip UNRS:: prefix to get the raw import path.
 				target = strings.TrimPrefix(target, "UNRS::")
 				target = strings.TrimPrefix(target, "import::")
+				target = strings.TrimPrefix(target, "import:")
 			}
 			resolved := idx.resolveTSModulePath(target, srcDir, aliasMap)
 			if resolved == "" {
@@ -78,26 +79,39 @@ func (idx *Indexer3) resolveTypeScriptAliases() {
 			if targetNode == nil {
 				continue
 			}
-			// Rewrite the edge target.
+			// Use ReindexEdge to properly update the edge target in graph_memory.
 			oldTo := e.To
 			e.To = targetNode.ID
 			e.Confidence = 0.9
 			e.Origin = basetypes.OriginASTResolved
-			idx.graph.RemoveEdge(e.From, oldTo, e.Kind)
-			idx.graph.AddEdge(e)
+			idx.graph.ReindexEdge(e, oldTo)
 			resolvedCount++
 		}
 	}
 
 	idx.logger.Info("TypeScript alias resolution completed",
 		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))
+
+	idx.logger.Info("TypeScript alias resolution completed",
+		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))
 }
 
 // findFileNode finds a file node by its repo-relative path.
+// Probes common source file extensions for extensionless alias targets.
 func (idx *Indexer3) findFileNode(filePath string) *basetypes.Node {
+	// Direct match first.
 	for _, n := range idx.graph.AllNodes() {
 		if n.Kind == basetypes.KindFile && n.FilePath == filePath {
 			return n
+		}
+	}
+	// Extension probe for alias targets (TypeScript allows omitting extensions).
+	exts := []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"}
+	for _, ext := range exts {
+		for _, n := range idx.graph.AllNodes() {
+			if n.Kind == basetypes.KindFile && n.FilePath == filePath+ext {
+				return n
+			}
 		}
 	}
 	return nil

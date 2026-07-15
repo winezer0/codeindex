@@ -10,6 +10,7 @@ import (
 
 // Phase0PreScan scans the repository root for dependency manifests and builds
 // module nodes + dependency edges in the graph before per-file parsing.
+// Also pre-loads TypeScript path alias collections into cache for Phase 2.
 func (idx *Indexer3) Phase0PreScan(absRoot string) {
 	if idx.graph == nil || absRoot == "" {
 		return
@@ -41,6 +42,12 @@ func (idx *Indexer3) Phase0PreScan(absRoot string) {
 		// Link imports in manifest files to module nodes
 		importNodes := idx.collectImportNodes()
 		modules.LinkImportsIn(idx.graph, importNodes, specs, "")
+	}
+
+	// 4. Pre-load TypeScript path alias collection into cache for Phase 2.
+	//    This avoids re-scanning tsconfig.json files during edge resolution.
+	if idx.tsalias != nil {
+		idx.tsalias.LoadCollection(idx.repoPrefix, absRoot)
 	}
 }
 
