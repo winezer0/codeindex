@@ -1,4 +1,4 @@
-﻿// Package openapi 鎻愪緵 OpenAPI 瑙勮寖濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package openapi 提供 OpenAPI 规范契约提取功能。
 package cfgscan
 
 import (
@@ -10,17 +10,17 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// OpenAPIExtractor 妫€娴?OpenAPI/Swagger 瑙勮寖瀹氫箟鐨勬帴鍙ｃ€?
+// OpenAPIExtractor 检测 OpenAPI/Swagger 规范定义的接口。
 type OpenAPIExtractor struct{}
 
 var _ contracts3.Extractor = (*OpenAPIExtractor)(nil)
 
-// SupportedLanguages 杩斿洖鏀寔鐨勮瑷€鍒楄〃銆?
+// SupportedLanguages 返回支持的语言列表。
 func (e *OpenAPIExtractor) SupportedLanguages() []string {
 	return []string{"yaml", "json"}
 }
 
-// Extract 浠?OpenAPI 瑙勮寖鏂囦欢涓彁鍙栧绾︼紙鏀寔 JSON 鍜?YAML锛夈€?
+// Extract 从 OpenAPI 规范文件中提取契约（支持 JSON 和 YAML）。
 func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	ext := strings.ToLower(filePath)
 	if !strings.HasSuffix(ext, ".yaml") && !strings.HasSuffix(ext, ".yml") && !strings.HasSuffix(ext, ".json") {

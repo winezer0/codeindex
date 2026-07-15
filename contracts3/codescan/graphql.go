@@ -1,4 +1,4 @@
-﻿// Package graphql 鎻愪緵 GraphQL 鏌ヨ鎺ュ彛濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package graphql 提供 GraphQL 查询接口契约提取功能。
 package codescan
 
 import (
@@ -11,17 +11,17 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// GraphQLExtractor 妫€娴?GraphQL schema 瀹氫箟鍜屾煡璇㈡搷浣溿€?
+// GraphQLExtractor 检测 GraphQL schema 定义和查询操作。
 type GraphQLExtractor struct{}
 
 var _ contracts3.Extractor = (*GraphQLExtractor)(nil)
 
-// SupportedLanguages 杩斿洖鏀寔鐨勮瑷€鍒楄〃銆?
+// SupportedLanguages 返回支持的语言列表。
 func (e *GraphQLExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin"}
 }
 
-// Extract 鎵弿婧愮爜涓殑 GraphQL 妯″紡骞惰繑鍥炲绾︺€?
+// Extract 扫描源码中的 GraphQL 模式并返回契约。
 func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if lang == "" {

@@ -1,4 +1,4 @@
-﻿// Package grpc 鎻愪緵 gRPC RPC 鏈嶅姟濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package grpc 提供 gRPC RPC 服务契约提取功能。
 package codescan
 
 import (
@@ -11,17 +11,17 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// GRPCExtractor 鎻愬彇 gRPC 鏈嶅姟濂戠害銆?
+// GRPCExtractor 提取 gRPC 服务契约。
 type GRPCExtractor struct{}
 
 var _ contracts3.Extractor = (*GRPCExtractor)(nil)
 
-// SupportedLanguages 杩斿洖鏀寔鐨勮瑷€鍒楄〃銆?
+// SupportedLanguages 返回支持的语言列表。
 func (e *GRPCExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "protobuf"}
 }
 
-// Extract 鎵弿婧愮爜涓殑 gRPC 妯″紡骞惰繑鍥炲绾︺€?
+// Extract 扫描源码中的 gRPC 模式并返回契约。
 func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	var out []contracts3.Contract
@@ -36,12 +36,12 @@ func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Stor
 	return out
 }
 
-// extractProtoProviders 浠?.proto 鏂囦欢鎻愬彇鏈嶅姟瀹氫箟銆?
+// extractProtoProviders 从 .proto 文件提取服务定义。
 func (e *GRPCExtractor) extractProtoProviders(filePath string, src []byte) []contracts3.Contract {
 	var out []contracts3.Contract
 	text := string(src)
 
-	// 瑙ｆ瀽 service 鍧?
+	// 解析 service 块?
 	serviceRe := regexp.MustCompile(`service\s+(\w+)\s*\{`)
 	rpcRe := regexp.MustCompile(`rpc\s+(\w+)\s*\(\s*(?:stream\s+)?(\w+)\s*\)\s+returns\s+\(\s*(?:stream\s+)?(\w+)\s*\)`)
 

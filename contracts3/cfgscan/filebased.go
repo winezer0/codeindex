@@ -1,5 +1,5 @@
-﻿// Package filebased 鎻愪緵鏂囦欢绯荤粺璺敱濂戠害鎻愬彇鍔熻兘銆?
-// 鐜颁唬鍓嶇妗嗘灦鐨勮矾鐢辩敱鏂囦欢璺緞鍐冲畾锛岃€岄潪浠ｇ爜鍐呭銆?
+﻿// Package filebased 提供文件系统路由契约提取功能。
+// 现代前端框架的路由由文件路径决定，而非代码内容。
 package cfgscan
 
 import (
@@ -13,17 +13,17 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// FileBasedExtractor 妫€娴嬫枃浠剁郴缁熻矾鐢卞畾涔夈€?
+// FileBasedExtractor 检测文件系统路由定义。
 type FileBasedExtractor struct{}
 
 var _ contracts3.Extractor = (*FileBasedExtractor)(nil)
 
-// SupportedLanguages 杩斿洖鏀寔鐨勮瑷€鍒楄〃銆?
+// SupportedLanguages 返回支持的语言列表。
 func (e *FileBasedExtractor) SupportedLanguages() []string {
 	return []string{"typescript", "javascript"}
 }
 
-// Extract 鎵弿鏂囦欢璺緞涓殑鏂囦欢绯荤粺璺敱妯″紡骞惰繑鍥炲绾︺€?
+// Extract 扫描文件路径中的文件系统路由模式并返回契约。
 func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if lang != "typescript" && lang != "javascript" {
@@ -63,12 +63,12 @@ func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore
 	}}
 }
 
-// slashPath 缁熶竴璺緞鍒嗛殧绗︺€?
+// slashPath 统一路径分隔符。
 func slashPath(p string) string {
 	return strings.ReplaceAll(filepath.ToSlash(p), "\\", "/")
 }
 
-// 姝ｅ垯: 鍔ㄦ€佹 [param], catch-all [...param], 鍙€?[[...param]]
+// 正则: 动态段 [param], catch-all [...param], 可选 [[...param]]
 var (
 	nextDynamicRe   = regexp.MustCompile(`\[([^\[\]]+)\]`)
 	nextCatchAllRe  = regexp.MustCompile(`\[\.\.\.([^\[\]]+)\]`)
@@ -76,7 +76,7 @@ var (
 	remixDynamicRe  = regexp.MustCompile(`^\$(.+)$`)
 )
 
-// detectFileBasedRoute 妫€娴嬫枃浠剁郴缁熻矾鐢便€?
+// detectFileBasedRoute 检测文件系统路由。
 func detectFileBasedRoute(filePath string) (framework, routePath, method, pattern string) {
 	p := slashPath(filePath)
 	segs := strings.Split(p, "/")
@@ -104,10 +104,10 @@ func detectFileBasedRoute(filePath string) (framework, routePath, method, patter
 	return "", "", "", ""
 }
 
-// normalizeNextSeg 鏍囧噯鍖?Next.js 璺緞娈点€?
+// normalizeNextSeg 标准化 Next.js 路径段。
 func normalizeNextSeg(seg string) (string, bool) {
 	if strings.HasPrefix(seg, "(") && strings.HasSuffix(seg, ")") {
-		return "", false // 璺敱缁?
+		return "", false // 路由组
 	}
 	if m := nextOptCatchRe.FindStringSubmatch(seg); m != nil {
 		return "{**" + m[1] + "}", true
@@ -121,7 +121,7 @@ func normalizeNextSeg(seg string) (string, bool) {
 	return seg, true
 }
 
-// detectNextApp 妫€娴?Next.js App Router銆?
+// detectNextApp 检测 Next.js App Router。
 func detectNextApp(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
 		return "", "", "", ""
@@ -150,7 +150,7 @@ func detectNextApp(segs []string) (framework, routePath, method, pattern string)
 	return "next.js-app", "/" + strings.Join(pathSegs, "/"), method, pattern
 }
 
-// detectNextPages 妫€娴?Next.js Pages Router銆?
+// detectNextPages 检测 Next.js Pages Router。
 func detectNextPages(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
 		return "", "", "", ""
@@ -208,7 +208,7 @@ func normalizeNextPagesSegs(segs []string) []string {
 	return out
 }
 
-// detectSvelteKit 妫€娴?SvelteKit 璺敱銆?
+// detectSvelteKit 检测 SvelteKit 路由。
 func detectSvelteKit(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
 		return "", "", "", ""
@@ -235,7 +235,7 @@ func detectSvelteKit(segs []string) (framework, routePath, method, pattern strin
 	return "sveltekit", "/" + strings.Join(pathSegs, "/"), method, pattern
 }
 
-// detectRemix 妫€娴?Remix 璺敱銆?
+// detectRemix 检测 Remix 路由。
 func detectRemix(segs []string) (framework, routePath, method, pattern string) {
 	if len(segs) < 1 {
 		return "", "", "", ""

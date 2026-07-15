@@ -1,4 +1,4 @@
-﻿// Package drupal 鎻愪緵 Drupal 妗嗘灦 routing.yml 璺敱濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package drupal 提供 Drupal 框架 routing.yml 路由契约提取功能。
 package cfgscan
 
 import (
@@ -9,21 +9,21 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// DrupalExtractor 妫€娴?Drupal routing.yml 涓殑璺敱瀹氫箟銆?
+// DrupalExtractor 检测 Drupal routing.yml 中的路由定义。
 type DrupalExtractor struct{}
 
 var _ contracts3.Extractor = (*DrupalExtractor)(nil)
 
-// 璺敱鍚嶇О + path 琛屽尮閰嶃€?
+// 路由名称 + path 行匹配。
 var drupalRouteRe = regexp.MustCompile(`(?m)^(\w+):\s*\n\s+path:\s*['"]([^'"]+)['"]`)
 
-// HTTP methods 琛屽尮閰嶃€?
+// HTTP methods 行匹配。
 var drupalMethodsRe = regexp.MustCompile(`methods:\s*\[([^\]]+)\]`)
 
-// Controller 琛屽尮閰嶃€?
+// Controller 行匹配。
 var drupalControllerRe = regexp.MustCompile(`_controller:\s*['"]([^'"]+)['"]`)
 
-// SupportedLanguages 杩斿洖鏀寔鐨勮瑷€鍒楄〃銆?
+// SupportedLanguages 返回支持的语言列表。
 func (e *DrupalExtractor) SupportedLanguages() []string {
 	return []string{"php"}
 }

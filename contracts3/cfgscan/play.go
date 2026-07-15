@@ -1,4 +1,4 @@
-﻿// Package play 鎻愪緵 Play Framework routes 鏂囦欢璺敱濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package play 提供 Play Framework routes 文件路由契约提取功能。
 package cfgscan
 
 import (
@@ -9,20 +9,20 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// PlayExtractor 妫€娴?Play Framework conf/routes 鏂囦欢涓殑璺敱瀹氫箟銆?
+// PlayExtractor 检测 Play Framework conf/routes 文件中的路由定义。
 type PlayExtractor struct{}
 
 var _ contracts3.Extractor = (*PlayExtractor)(nil)
 
-// 璺敱琛屽尮閰嶏細METHOD /path handler銆?
+// 路由行匹配：METHOD /path handler。
 var playRouteRe = regexp.MustCompile(`(?m)^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+(/\S+)\s+(\S+)`)
 
-// SupportedLanguages 杩斿洖鏀寔鐨勮瑷€鍒楄〃銆?
+// SupportedLanguages 返回支持的语言列表。
 func (e *PlayExtractor) SupportedLanguages() []string {
 	return []string{"scala"}
 }
 
-// Extract 鎵弿 Play routes 鏂囦欢涓殑璺敱瀹氫箟骞惰繑鍥炲绾︺€?
+// Extract 扫描 Play routes 文件中的路由定义并返回契约。
 func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	if !strings.Contains(filePath, "routes") {
 		return nil

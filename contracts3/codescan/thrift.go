@@ -1,4 +1,4 @@
-﻿// Package thrift 鎻愪緵 Apache Thrift 鏈嶅姟濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package thrift 提供 Apache Thrift 服务契约提取功能。
 package codescan
 
 import (
@@ -9,14 +9,14 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// ThriftExtractor 妫€娴?Thrift 鏈嶅姟瀹氫箟鍜岃皟鐢ㄣ€?
+// ThriftExtractor 检测 Thrift 服务定义和调用。
 type ThriftExtractor struct{}
 
 var _ contracts3.Extractor = (*ThriftExtractor)(nil)
 
 func (e *ThriftExtractor) SupportedLanguages() []string { return []string{"thrift", "go", "python", "java"} }
 
-// clientRe 妫€娴?New<Service>Client 璋冪敤妯″紡銆?
+// clientRe 检测 New<Service>Client 调用模式。
 var clientRe = regexp.MustCompile(`New(\w+)Client\s*\(`)
 
 func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
@@ -44,7 +44,7 @@ func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.St
 	return out
 }
 
-// extractConsumers 鎵弿婧愮爜涓殑 New<Service>Client 璋冪敤骞剁敓鎴?consumer 濂戠害銆?
+// extractConsumers 扫描源码中的 New<Service>Client 调用并生成 consumer 契约。
 func (e *ThriftExtractor) extractConsumers(filePath string, src []byte) []contracts3.Contract {
 	ext := strings.ToLower(filePath)
 	if !strings.HasSuffix(ext, ".go") && !strings.HasSuffix(ext, ".py") &&

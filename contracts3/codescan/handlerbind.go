@@ -1,5 +1,5 @@
-﻿// Package handlerbind 鎻愪緵 Rails Controller-Action 璺敱缁戝畾濂戠害鎻愬彇鍔熻兘銆?
-// Laravel 璺敱鐢?parser PHP RouteProcessor 澶勭悊銆?
+﻿// Package handlerbind 提供 Rails Controller-Action 路由绑定契约提取功能。
+// Laravel 路由由 parser PHP RouteProcessor 处理。
 package codescan
 
 import (

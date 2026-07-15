@@ -1,4 +1,4 @@
-﻿// Package gomod 鎻愪緵绗笁鏂逛唬鐮佸寘渚濊禆濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package gomod 提供第三方代码包依赖契约提取功能。
 package cfgscan
 
 import (
@@ -8,9 +8,9 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// GoModExtractor 妫€娴?go.mod 涓殑 require 鎸囦护銆?
+// GoModExtractor 检测 go.mod 中的 require 指令。
 type GoModExtractor struct {
-	// TrackedRepos 璺熻釜鐨勪粨搴撳悕绉?鈫?妯″潡璺緞鏄犲皠銆?
+	// TrackedRepos 跟踪的仓库名称 → 模块路径映射。
 	TrackedRepos map[string]string
 }
 

@@ -1,4 +1,4 @@
-﻿// Package http 鎻愪緵 HTTP REST 鍗忚濂戠害鎻愬彇鍔熻兘銆?
+﻿// Package http 提供 HTTP REST 协议契约提取功能。
 package codescan
 
 import (
@@ -12,15 +12,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// HTTPExtractor 妫€娴嬭法璇█鐨?HTTP 璺敱鎻愪緵鏂瑰拰娑堣垂鏂规ā寮忋€?
+// HTTPExtractor 检测跨语言的 HTTP 路由提供方和消费方模式。
 type HTTPExtractor struct {
-	// ClientAliases 鏄」鐩畾涔夌殑鍖呰 HTTP 瀹㈡埛绔嚱鏁板悕銆?
+	// ClientAliases 是项目定义的包装 HTTP 客户端函数名。
 	ClientAliases []string
 }
 
 var _ contracts3.Extractor = (*HTTPExtractor)(nil)
 
-// SupportedLanguages 杩斿洖鏀寔鐨勮瑷€鍒楄〃銆?
+// SupportedLanguages 返回支持的语言列表。
 func (h *HTTPExtractor) SupportedLanguages() []string {
 	return []string{
 		"go", "typescript", "javascript", "python",
@@ -29,7 +29,7 @@ func (h *HTTPExtractor) SupportedLanguages() []string {
 	}
 }
 
-// Extract 鎵弿婧愮爜涓殑 HTTP 璺敱妯″紡骞惰繑鍥炲绾︺€?
+// Extract 扫描源码中的 HTTP 路由模式并返回契约。
 func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	lang := detectLanguage(filePath)
 	if markers, ok := prefilterMarkers[lang]; ok && !hasAny(src, markers) {
