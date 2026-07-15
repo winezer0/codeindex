@@ -59,19 +59,19 @@ type cliArgs struct {
 
 // indexOutput JSON 输出的顶层结构。
 type indexOutput struct {
-	Summary indexSummary  `json:"summary"`
-	Nodes   []nodeOutput  `json:"nodes"`
-	Edges   []edgeOutput  `json:"edges"`
+	Summary indexSummary `json:"summary"`
+	Nodes   []nodeOutput `json:"nodes"`
+	Edges   []edgeOutput `json:"edges"`
 }
 
 // indexSummary 索引结果摘要。
 type indexSummary struct {
-	RepoPrefix     string `json:"repo_prefix,omitempty"`
-	NodeCount      int    `json:"node_count"`
-	EdgeCount      int    `json:"edge_count"`
-	FileCount      int    `json:"file_count"`
-	DurationMs     int64  `json:"duration_ms"`
-	IndexedAt      string `json:"indexed_at"`
+	RepoPrefix string `json:"repo_prefix,omitempty"`
+	NodeCount  int    `json:"node_count"`
+	EdgeCount  int    `json:"edge_count"`
+	FileCount  int    `json:"file_count"`
+	DurationMs int64  `json:"duration_ms"`
+	IndexedAt  string `json:"indexed_at"`
 }
 
 // nodeOutput 节点的 JSON 序列化格式（tag 与 basetypes.Node 一致）。
@@ -130,9 +130,9 @@ func parseFlags() cliArgs {
 	flag.StringVar(&args.repoPrefix, "repo-prefix", "", "Repository prefix (auto-detected if not set)")
 	flag.StringVar(&args.workspace, "workspace", "", "Workspace ID (auto-detected for monorepo)")
 	flag.IntVar(&args.workers, "workers", 4, "Number of concurrent workers")
-	flag.BoolVar(&args.enableLSP, "enable-lsp", false, "Enable LSP-assisted resolution")
-	flag.BoolVar(&args.enableSCIP, "enable-scip", false, "Enable SCIP semantic indexing")
-	flag.BoolVar(&args.enableCrash, "enable-crash-isolation", false, "Enable crash isolation (subprocess parsing)")
+	flag.BoolVar(&args.disLSP, "dis-lsp", false, "Disable LSP-assisted resolution (enabled by default)")
+	flag.BoolVar(&args.disSCIP, "dis-scip", false, "Disable SCIP semantic indexing (enabled by default)")
+	flag.BoolVar(&args.disCrash, "dis-crash", false, "Disable crash isolation subprocess parsing (enabled by default)")
 	flag.Parse()
 
 	if args.repoPath == "" {
@@ -357,9 +357,9 @@ func buildConfig(args cliArgs, repo repodetect.RepoInfo) indexer3.IndexConfig {
 	cfg.MaxWorkers = args.workers
 	cfg.RepoPrefix = repo.RepoPrefix
 	cfg.WorkspaceID = repo.WorkspaceID
-	cfg.EnableLSP = args.enableLSP
-	cfg.EnableSCIP = args.enableSCIP
-	cfg.CrashIsolation = args.enableCrash
+	cfg.EnableLSP = !args.disLSP
+	cfg.EnableSCIP = !args.disSCIP
+	cfg.CrashIsolation = !args.disCrash
 	return cfg
 }
 

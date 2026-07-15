@@ -287,22 +287,28 @@ func TestOutputSQLite(t *testing.T) {
 
 func TestBuildConfig(t *testing.T) {
 	repo := repodetect.RepoInfo{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}
-	args := cliArgs{workers: 8, enableLSP: true}
+	// 不传 dis-* 时，所有功能默认启用
+	args := cliArgs{workers: 8}
 	cfg := buildConfig(args, repo)
 	assert.Equal(t, 8, cfg.MaxWorkers)
 	assert.Equal(t, "my-org/repo", cfg.RepoPrefix)
 	assert.Equal(t, "ws", cfg.WorkspaceID)
-	assert.True(t, cfg.EnableLSP)
+	assert.True(t, cfg.EnableLSP, "LSP enabled by default")
+	assert.True(t, cfg.EnableSCIP, "SCIP enabled by default")
+	assert.True(t, cfg.CrashIsolation, "crash isolation enabled by default")
 	assert.True(t, cfg.EnableContracts)
 }
 
-func TestBuildConfig_DefaultDerived(t *testing.T) {
+func TestBuildConfig_DisableFlags(t *testing.T) {
 	repo := repodetect.RepoInfo{RootPath: "/r", RepoPrefix: "auto-prefix", WorkspaceID: ""}
-	args := cliArgs{workers: 4}
+	// 传 dis-* 时关闭对应功能
+	args := cliArgs{workers: 4, disLSP: true, disSCIP: true, disCrash: true}
 	cfg := buildConfig(args, repo)
 	assert.Equal(t, "auto-prefix", cfg.RepoPrefix)
 	assert.Empty(t, cfg.WorkspaceID)
 	assert.False(t, cfg.EnableLSP)
+	assert.False(t, cfg.EnableSCIP)
+	assert.False(t, cfg.CrashIsolation)
 }
 
 // ── runSingleRepo 集成测试 ──────────────────────────────────────────────────
