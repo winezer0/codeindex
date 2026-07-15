@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/contracts3"
 	"github.com/winezer0/codeindex/entrypoints"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/modules"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/resolver3"
 	"github.com/winezer0/codeindex/resolver3/tsaliasutil"
@@ -47,6 +48,9 @@ type Indexer3 struct {
 
 	// TypeScript path alias resolution
 	tsalias *tsaliasutil.Resolver
+
+	// Package name index for project-internal import resolution
+	packageIndex *modules.PackageIndex
 
 	// Workspace membership for cross-repo resolution
 	workspaceFn func(repoPrefix string) string

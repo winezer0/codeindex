@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/modules"
+	"github.com/winezer0/codeindex/resolver3/imports"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -47,8 +48,16 @@ func (idx *Indexer3) Phase0PreScan(absRoot string) {
 	// 4. Pre-load TypeScript path alias collection into cache for Phase 2.
 	//    This avoids re-scanning tsconfig.json files during edge resolution.
 	if idx.tsalias != nil {
-		idx.tsalias.LoadCollection(idx.repoPrefix, absRoot)
+		idx.tsalias.LoadCollection(idx.repoPrefix, idx.rootPath)
 	}
+
+	// 5. Build project package name index for Phase 2 import resolution.
+	//    Maps logical package names to physical directory paths.
+	if idx.packageIndex == nil {
+		idx.packageIndex = modules.NewPackageIndex()
+	}
+	idx.packageIndex.ScanRepo(absRoot)
+	imports.SetPackageIndex(idx.packageIndex)
 }
 
 // scanManifests walks the repo root and parses all detected manifest files.

@@ -59,11 +59,17 @@ func (idx *Indexer3) Phase2ResolveEdges() {
 		cr.ResolveAll()
 	}
 
+	// 包名索引：注入全局索引供项目内部 import 解析使用。
+	if idx.packageIndex != nil {
+		imports.SetPackageIndex(idx.packageIndex)
+	}
+
 	// 导入路径解析：relative / npm / workspace / go module。
 	imports.ResolveRelativeImports(idx.resolver.Graph())
 	imports.ResolveNPMImports(idx.resolver.Graph())
 	imports.ResolveWorkspaceImports(idx.resolver.Graph())
 	imports.ResolveGoModuleImports(idx.resolver.Graph())
+	imports.ResolveProjectInternalImports(idx.resolver.Graph())
 
 	// 推测性分发：为动态分发模式（obj["foo"]()、getattr 等）创建低置信度边。
 	idx.resolver.ResolveSpeculativeDispatch()
