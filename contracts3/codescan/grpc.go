@@ -68,7 +68,7 @@ func (e *GRPCExtractor) extractProtoProviders(filePath string, src []byte) []con
 	return out
 }
 
-// extractServerRegistrations 鎻愬彇 Go 鏈嶅姟绔敞鍐岃皟鐢ㄣ€?
+// extractServerRegistrations 提取 Go 服务端注册调用。
 func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	if lang != "go" {
 		return nil
@@ -103,7 +103,7 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	return out
 }
 
-// extractConsumers 鎻愬彇 gRPC 瀹㈡埛绔皟鐢ㄣ€?
+// extractConsumers 提取 gRPC 客户端调用。
 func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	var out []contracts3.Contract
 	text := string(src)

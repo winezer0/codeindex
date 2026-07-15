@@ -28,7 +28,7 @@ func (e *DrupalExtractor) SupportedLanguages() []string {
 	return []string{"php"}
 }
 
-// Extract 鎵弿 Drupal routing.yml 涓殑璺敱瀹氫箟骞惰繑鍥炲绾︺€?
+// Extract 扫描 Drupal routing.yml 中的路由定义并返回契约。
 func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
 	if !strings.Contains(filePath, ".routing.yml") {
 		return nil

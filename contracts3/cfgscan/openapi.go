@@ -147,7 +147,7 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contracts3
 
 var openapiPathParamRe = regexp.MustCompile(`\{([^}]+)\}`)
 
-// extractPathParams 浠庤矾寰勪腑鎻愬彇鍙傛暟鍚嶃€?
+// extractPathParams 从路径中提取参数名。
 func extractPathParams(path string) []string {
 	matches := openapiPathParamRe.FindAllStringSubmatch(path, -1)
 	var params []string
