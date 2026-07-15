@@ -8,7 +8,9 @@ import (
 	"github.com/winezer0/codeindex/contracts3/matching/bind"
 	"github.com/winezer0/codeindex/contracts3/matching/prefix"
 	"github.com/winezer0/codeindex/contracts3/matching/wrapper"
+	"github.com/winezer0/codeindex/contracts3/synthesis"
 	"github.com/winezer0/parser/basetypes"
+	"go.uber.org/zap"
 )
 
 // Phase3GraphPasses runs graph-wide derivation passes after edge resolution.
@@ -17,6 +19,12 @@ import (
 func (idx *Indexer3) Phase3GraphPasses() {
 	if idx.contractRegistry == nil {
 		return
+	}
+
+	// Phase 3.0: 语义数据流富化 — 将 EdgeArgOf 的 semantic_category 提取到 contract_meta
+	if n := synthesis.EnrichFromDataflow(idx.graph); n > 0 {
+		idx.logger.Debug("dataflow enrichment applied",
+			zap.Int("meta_fields", n))
 	}
 
 	// 配对：按契约 ID + workspace/project 隔离配对 provider↔consumer。

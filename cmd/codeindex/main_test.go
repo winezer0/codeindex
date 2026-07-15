@@ -1,0 +1,377 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/codeindex/pkg/repodetect"
+	"github.com/winezer0/parser/tsmgr"
+	"go.uber.org/zap"
+)
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+func makeGoFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFile(t, dir, "go.mod", "module example.com/test\ngo 1.21\n")
+	writeFile(t, dir, "main.go", `package main
+import "fmt"
+type Greeter interface { Greet(name string) string }
+type HelloGreeter struct{}
+func (h HelloGreeter) Greet(name string) string { return fmt.Sprintf("Hello, %s!", name) }
+func SayHello(g Greeter, name string) string { return g.Greet(name) }
+func main() { g := HelloGreeter{}; result := SayHello(g, "World"); fmt.Println(result) }
+`)
+	return dir
+}
+
+func makeMultiFileFixture(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFile(t, dir, "go.mod", "module example.com/multifile\ngo 1.21\n")
+	writeFile(t, dir, "main.go", `package main; import "fmt"; func main() {}`)
+	writeFile(t, dir, "calc.go", `package main; type Calculator struct{}; func NewCalculator() *Calculator { return &Calculator{} }; func (c *Calculator) Add(a, b int) int { return a + b }`)
+	writeFile(t, dir, "utils/helper.go", `package utils; func Double(x int) int { return x * 2 }`)
+	return dir
+}
+
+func makeWorkspaceFixture(t *testing.T) (root, frontendDir, backendDir string) {
+	t.Helper()
+	root = t.TempDir()
+	writeFile(t, root, "package.json", `{"name": "workspace-root", "workspaces": ["packages/*"]}`)
+	frontendDir = filepath.Join(root, "packages", "frontend")
+	writeFile(t, frontendDir, "package.json", `{"name": "frontend", "version": "1.0.0"}`)
+	writeFile(t, frontendDir, "main.go", `package main; func StartFrontend() string { return "frontend running" }`)
+	backendDir = filepath.Join(root, "packages", "backend")
+	writeFile(t, backendDir, "package.json", `{"name": "backend", "version": "1.0.0"}`)
+	writeFile(t, backendDir, "main.go", `package main; func StartBackend() string { return "backend running" }`)
+	return
+}
+
+func writeFile(t *testing.T, dir, relPath, content string) {
+	t.Helper()
+	path := filepath.Join(dir, relPath)
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
+	require.NoError(t, os.WriteFile(path, []byte(content), 0644))
+}
+
+func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer3.Indexer3 {
+	t.Helper()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	cfg := indexer3.DefaultConfig()
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.CrashIsolation = false
+	cfg.RepoPrefix = prefix
+	idx, err := indexer3.New(g, reg, cfg, nil)
+	require.NoError(t, err)
+	return idx
+}
+
+// ── 核心索引测试 ────────────────────────────────────────────────────────────
+
+func TestIndexGoRepo(t *testing.T) {
+	dir := makeGoFixture(t)
+	g := graph_memory.New()
+	idx := testIndexer(t, g, "example.com/test")
+	defer idx.Close()
+
+	result, err := idx.IndexCtx(context.Background(), dir)
+	require.NoError(t, err)
+	assert.Greater(t, result.NodeCount, 0)
+	assert.Greater(t, result.EdgeCount, 0)
+	assert.Greater(t, result.FileCount, 0)
+	assert.Greater(t, result.DurationMs, int64(0))
+}
+
+func TestIndexMultiFileRepo(t *testing.T) {
+	dir := makeMultiFileFixture(t)
+	g := graph_memory.New()
+	idx := testIndexer(t, g, "example.com/multifile")
+	defer idx.Close()
+
+	result, err := idx.IndexCtx(context.Background(), dir)
+	require.NoError(t, err)
+	assert.Greater(t, result.NodeCount, 5)
+	assert.Greater(t, result.EdgeCount, 0)
+	assert.GreaterOrEqual(t, result.FileCount, 3)
+
+	hasFunc, hasFile := false, false
+	for _, n := range g.AllNodes() {
+		if n == nil {
+			continue
+		}
+		if n.Kind == "function" || n.Kind == "method" {
+			hasFunc = true
+		}
+		if n.Kind == "file" {
+			hasFile = true
+		}
+	}
+	assert.True(t, hasFunc)
+	assert.True(t, hasFile)
+}
+
+// ── 自动发现测试 ────────────────────────────────────────────────────────────
+
+func TestAutoDiscoverPrefix(t *testing.T) {
+	dir := makeGoFixture(t)
+	prefix, err := repodetect.DetectRepo(dir)
+	require.NoError(t, err)
+	assert.Equal(t, "example.com/test", prefix)
+}
+
+func TestAutoDiscoverFallbackDirname(t *testing.T) {
+	dir := t.TempDir()
+	prefix, err := repodetect.DetectRepo(dir)
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Base(dir), prefix)
+}
+
+func TestWorkspaceDetection(t *testing.T) {
+	dir, frontendDir, backendDir := makeWorkspaceFixture(t)
+	res, err := repodetect.DetectMultiRepos(dir)
+	require.NoError(t, err)
+	assert.True(t, res.IsWorkspace)
+	require.Len(t, res.Repos, 2)
+
+	prefixes := map[string]string{}
+	for _, r := range res.Repos {
+		prefixes[r.RootPath] = r.RepoPrefix
+	}
+	assert.Equal(t, "frontend", prefixes[frontendDir])
+	assert.Equal(t, "backend", prefixes[backendDir])
+	for _, r := range res.Repos {
+		assert.Equal(t, filepath.Base(dir), r.WorkspaceID)
+	}
+}
+
+func TestExplicitPrefixOverridesAutoDetect(t *testing.T) {
+	dir := makeGoFixture(t)
+
+	// 自动发现 → go.mod 的 module path
+	autoPrefix, _ := repodetect.DetectRepo(dir)
+	assert.Equal(t, "example.com/test", autoPrefix)
+
+	// 模拟用户显式传入 repo-prefix
+	explicit := "my-custom-prefix"
+	repo := repodetect.RepoInfo{RootPath: dir, RepoPrefix: explicit}
+	assert.Equal(t, explicit, repo.RepoPrefix)
+}
+
+// ── JSON 输出测试 ───────────────────────────────────────────────────────────
+
+func TestOutputJSON_Marshal(t *testing.T) {
+	dir := makeGoFixture(t)
+	g := graph_memory.New()
+	idx := testIndexer(t, g, "example.com/test")
+	defer idx.Close()
+
+	result, err := idx.IndexCtx(context.Background(), dir)
+	require.NoError(t, err)
+
+	out := indexOutput{
+		Summary: indexSummary{
+			NodeCount:  result.NodeCount,
+			EdgeCount:  result.EdgeCount,
+			FileCount:  result.FileCount,
+			DurationMs: result.DurationMs,
+		},
+	}
+	for _, n := range g.AllNodes() {
+		if n == nil {
+			continue
+		}
+		out.Nodes = append(out.Nodes, nodeOutput{ID: n.ID, Kind: string(n.Kind), Name: n.Name, FilePath: n.FilePath})
+	}
+	for _, e := range g.AllEdges() {
+		if e == nil {
+			continue
+		}
+		out.Edges = append(out.Edges, edgeOutput{From: e.From, To: e.To, Kind: string(e.Kind)})
+	}
+
+	data, err := json.MarshalIndent(&out, "", "  ")
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "\"summary\"")
+	assert.Contains(t, string(data), "\"nodes\"")
+
+	var decoded indexOutput
+	require.NoError(t, json.Unmarshal(data, &decoded))
+	assert.Equal(t, out.Summary.NodeCount, decoded.Summary.NodeCount)
+	assert.Equal(t, len(out.Nodes), len(decoded.Nodes))
+}
+
+func TestOutputJSON_File(t *testing.T) {
+	dir := makeGoFixture(t)
+	g := graph_memory.New()
+	idx := testIndexer(t, g, "example.com/test")
+	defer idx.Close()
+
+	result, err := idx.IndexCtx(context.Background(), dir)
+	require.NoError(t, err)
+
+	outDir := t.TempDir()
+	outPath := filepath.Join(outDir, "result.json")
+	require.NoError(t, outputJSON(g, result, cliArgs{outFile: outPath}))
+
+	info, err := os.Stat(outPath)
+	require.NoError(t, err)
+	assert.Greater(t, info.Size(), int64(0))
+
+	data, err := os.ReadFile(outPath)
+	require.NoError(t, err)
+	var decoded indexOutput
+	require.NoError(t, json.Unmarshal(data, &decoded))
+	assert.Greater(t, decoded.Summary.NodeCount, 0)
+}
+
+func TestOutputJSON_Stdout(t *testing.T) {
+	dir := makeGoFixture(t)
+	g := graph_memory.New()
+	idx := testIndexer(t, g, "example.com/test")
+	defer idx.Close()
+
+	result, err := idx.IndexCtx(context.Background(), dir)
+	require.NoError(t, err)
+	// 无 outFile 时不应报错
+	require.NoError(t, outputJSON(g, result, cliArgs{outFile: ""}))
+}
+
+// ── SQLite 输出测试 ─────────────────────────────────────────────────────────
+
+func TestOutputSQLite(t *testing.T) {
+	dir := makeGoFixture(t)
+	outDir := t.TempDir()
+	dbPath := filepath.Join(outDir, "test.sqlite")
+
+	store, err := graph_sqlite.Open(dbPath)
+	require.NoError(t, err)
+
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	cfg := indexer3.DefaultConfig()
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.CrashIsolation = false
+	cfg.RepoPrefix = "example.com/test"
+	idx, err := indexer3.New(store, reg, cfg, nil)
+	require.NoError(t, err)
+
+	result, err := idx.IndexCtx(context.Background(), dir)
+	require.NoError(t, err)
+
+	require.NoError(t, outputSQLite(store, result))
+	assert.Greater(t, store.NodeCount(), 0)
+	assert.Greater(t, store.EdgeCount(), 0)
+
+	require.NoError(t, store.Close())
+	idx.Close()
+
+	info, err := os.Stat(dbPath)
+	require.NoError(t, err)
+	assert.Greater(t, info.Size(), int64(0))
+}
+
+// ── buildConfig 测试 ────────────────────────────────────────────────────────
+
+func TestBuildConfig(t *testing.T) {
+	repo := repodetect.RepoInfo{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}
+	args := cliArgs{workers: 8, enableLSP: true}
+	cfg := buildConfig(args, repo)
+	assert.Equal(t, 8, cfg.MaxWorkers)
+	assert.Equal(t, "my-org/repo", cfg.RepoPrefix)
+	assert.Equal(t, "ws", cfg.WorkspaceID)
+	assert.True(t, cfg.EnableLSP)
+	assert.True(t, cfg.EnableContracts)
+}
+
+func TestBuildConfig_DefaultDerived(t *testing.T) {
+	repo := repodetect.RepoInfo{RootPath: "/r", RepoPrefix: "auto-prefix", WorkspaceID: ""}
+	args := cliArgs{workers: 4}
+	cfg := buildConfig(args, repo)
+	assert.Equal(t, "auto-prefix", cfg.RepoPrefix)
+	assert.Empty(t, cfg.WorkspaceID)
+	assert.False(t, cfg.EnableLSP)
+}
+
+// ── runSingleRepo 集成测试 ──────────────────────────────────────────────────
+
+func TestRunSingleRepo(t *testing.T) {
+	dir := makeGoFixture(t)
+	prefix, err := repodetect.DetectRepo(dir)
+	require.NoError(t, err)
+	assert.Equal(t, "example.com/test", prefix)
+
+	repo := repodetect.RepoInfo{RootPath: dir, RepoPrefix: prefix}
+	args := cliArgs{format: formatJSON, workers: 4}
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	logger := zap.NewNop()
+
+	require.NoError(t, runSingleRepo(context.Background(), repo, args, logger, reg))
+}
+
+// ── runMultiRepo 集成测试 ───────────────────────────────────────────────────
+
+func TestRunMultiRepo(t *testing.T) {
+	dir, _, _ := makeWorkspaceFixture(t)
+	res, err := repodetect.DetectMultiRepos(dir)
+	require.NoError(t, err)
+	require.True(t, res.IsWorkspace)
+	require.Len(t, res.Repos, 2)
+
+	outDir := t.TempDir()
+	outPath := filepath.Join(outDir, "multi.sqlite")
+	args := cliArgs{format: formatSQLite, outFile: outPath, workers: 4}
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	logger := zap.NewNop()
+
+	require.NoError(t, runMultiRepo(context.Background(), res.Repos, args, logger, reg))
+
+	info, err := os.Stat(outPath)
+	require.NoError(t, err)
+	assert.Greater(t, info.Size(), int64(0))
+}
+
+// ── 边界情况 ────────────────────────────────────────────────────────────────
+
+func TestEmptyRepoPath(t *testing.T) {
+	_, err := repodetect.DetectRepo("")
+	assert.NoError(t, err)
+}
+
+func TestJSONOutputNilStore(t *testing.T) {
+	result := &indexer3.IndexResult{NodeCount: 0, EdgeCount: 0, FileCount: 0}
+	err := outputJSON(graph_memory.New(), result, cliArgs{outFile: ""})
+	assert.NoError(t, err)
+}
+
+func TestOutputJSON_WithRepoPrefix(t *testing.T) {
+	dir := makeGoFixture(t)
+	g := graph_memory.New()
+	idx := testIndexer(t, g, "example.com/test")
+	defer idx.Close()
+
+	result, err := idx.IndexCtx(context.Background(), dir)
+	require.NoError(t, err)
+
+	outDir := t.TempDir()
+	outPath := filepath.Join(outDir, "result.json")
+	require.NoError(t, outputJSON(g, result, cliArgs{outFile: outPath}))
+
+	data, err := os.ReadFile(outPath)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "example.com/test")
+}

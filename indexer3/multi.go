@@ -175,6 +175,8 @@ func (mi *MultiIndexer) indexSingleRepo(ctx context.Context, repo RepoConfig) (*
 	if err != nil {
 		return nil, fmt.Errorf("create indexer for %s: %w", repo.RepoPrefix, err)
 	}
+	defer idx.Close()
+
 	// Wire workspace membership for cross-repo resolution.
 	idx.workspaceFn = func(repoPrefix string) string {
 		return mi.workspaceForRepo(repoPrefix)

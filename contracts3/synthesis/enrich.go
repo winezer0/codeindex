@@ -8,6 +8,16 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
+// Semantic category constants extracted from EdgeArgOf edges.
+const (
+	SemanticCategoryResponseEncode = "response_encode"
+	SemanticCategoryRequestBinding = "request_binding"
+	SemanticCategoryQueryGet       = "query_get"
+	SemanticCategoryFormValue      = "form_value"
+	SemanticCategoryPathValue      = "path_value"
+	SemanticCategoryHeaderValue    = "header_value"
+)
+
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
 func EnrichFromDataflow(g memstore.Store) int {
 	edges := g.AllEdges()
@@ -38,15 +48,15 @@ func EnrichFromDataflow(g memstore.Store) int {
 			bySymbol[fnID] = si
 		}
 		switch cat {
-		case "response_encode":
+		case SemanticCategoryResponseEncode:
 			if h, _ := e.Meta[basetypes.MetaHelper].(string); h != "" {
 				si.respTypes = append(si.respTypes, h)
 			}
-		case "request_binding":
+		case SemanticCategoryRequestBinding:
 			if h, _ := e.Meta[basetypes.MetaHelper].(string); h != "" {
 				si.reqTypes = append(si.reqTypes, h)
 			}
-		case "query_get", "form_value", "path_value", "header_value":
+		case SemanticCategoryQueryGet, SemanticCategoryFormValue, SemanticCategoryPathValue, SemanticCategoryHeaderValue:
 			if k, _ := e.Meta[basetypes.MetaQueryKey].(string); k != "" {
 				si.queries = append(si.queries, k)
 			}

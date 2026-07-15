@@ -2,6 +2,7 @@ package indexer3
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"runtime"
 	"sync"
@@ -173,14 +174,27 @@ func (idx *Indexer3) IndexCtx(ctx context.Context, absRoot string) (*IndexResult
 	return res, nil
 }
 
-// Close 释放索引器持有的资源
+// Close 释放索引器持有的资源，包括解析池和语义增强管理器
 func (idx *Indexer3) Close() error {
+	var errs []error
+
 	idx.parsePoolMu.Lock()
 	if idx.parsePool != nil {
 		idx.parsePool.Close()
 		idx.parsePool = nil
 	}
 	idx.parsePoolMu.Unlock()
+
+	if idx.semanticMgr != nil {
+		if err := idx.semanticMgr.Close(); err != nil {
+			errs = append(errs, fmt.Errorf("semantic manager: %w", err))
+		}
+		idx.semanticMgr = nil
+	}
+
+	if len(errs) > 0 {
+		return fmt.Errorf("indexer close errors: %v", errs)
+	}
 	return nil
 }
 
@@ -189,3 +203,8 @@ func (idx *Indexer3) Graph() graph_store.Store { return idx.graph }
 
 // SemanticMgr 返回语义增强管理器，供测试中检查
 func (idx *Indexer3) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
+
+// PackageIndex 返回包名索引，供测试中检查。
+func (idx *Indexer3) PackageIndex() *modules.PackageIndex {
+	return idx.packageIndex
+}

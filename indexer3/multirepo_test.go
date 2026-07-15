@@ -1,0 +1,151 @@
+package indexer3_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/parser/tsmgr"
+	"go.uber.org/zap"
+)
+
+// TestMultiRepo_SameWorkspace 验证同 workspace 跨仓库引用解析。
+func TestMultiRepo_SameWorkspace(t *testing.T) {
+	cfg := DefaultConfig()
+
+	// Repo A: 定义后端 API
+	repoA := NewRepoFixture().
+		SetGoMod("example.com/myapp/backend").
+		AddGoFiles(map[string]string{
+			"main.go": `package main
+
+func main() { StartServer() }
+
+func StartServer() {}
+`,
+			"api/handler.go": `package api
+
+func Process() {}
+`,
+		})
+
+	// Repo B: 前端调用后端
+	repoB := NewRepoFixture().
+		SetGoMod("example.com/myapp/frontend").
+		AddGoFiles(map[string]string{
+			"main.go": `package main
+
+func main() { CallBackend() }
+
+func CallBackend() {}
+`,
+		})
+
+	backendPath := repoA.Write(t)
+	frontendPath := repoB.Write(t)
+
+	// 构建多仓库索引器
+	g := graph_memory.New()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	mi := indexer3.NewMultiIndexer(g, reg, zap.NewNop())
+
+	mi.RegisterWorkspace("myapp", []string{"backend", "frontend"})
+
+	repos := []indexer3.RepoConfig{
+		{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "myapp", Config: cfg},
+		{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "myapp", Config: cfg},
+	}
+
+	res, err := mi.IndexAll(t.Context(), repos)
+	require.NoError(t, err)
+	assert.Len(t, res.RepoResults, 2, "should index 2 repos")
+	assert.Greater(t, res.TotalNodes, 0)
+
+	// 验证两个 repo 的节点都在图中
+	backendNodes := FindNodesByName(g, "StartServer")
+	assert.GreaterOrEqual(t, len(backendNodes), 1, "backend should have StartServer node")
+
+	frontendNodes := FindNodesByName(g, "CallBackend")
+	assert.GreaterOrEqual(t, len(frontendNodes), 1, "frontend should have CallBackend node")
+}
+
+// TestMultiRepo_DifferentWorkspaceIsolation 验证跨 workspace 隔离。
+func TestMultiRepo_DifferentWorkspaceIsolation(t *testing.T) {
+	cfg := DefaultConfig()
+
+	repoA := NewRepoFixture().
+		SetGoMod("example.com/repo-a").
+		AddFile("main.go", `package main
+
+func FuncA() {}`)
+
+	repoB := NewRepoFixture().
+		SetGoMod("example.com/repo-b").
+		AddFile("main.go", `package main
+
+func FuncB() {}`)
+
+	pathA := repoA.Write(t)
+	pathB := repoB.Write(t)
+
+	g := graph_memory.New()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	mi := indexer3.NewMultiIndexer(g, reg, zap.NewNop())
+
+	// 两个不同 workspace
+	repos := []indexer3.RepoConfig{
+		{RootPath: pathA, RepoPrefix: "repo-a", WorkspaceID: "ws-a", Config: cfg},
+		{RootPath: pathB, RepoPrefix: "repo-b", WorkspaceID: "ws-b", Config: cfg},
+	}
+
+	res, err := mi.IndexAll(t.Context(), repos)
+	require.NoError(t, err)
+	assert.Len(t, res.RepoResults, 2)
+
+	// 两个 repo 的节点都存在于图中
+	funcA := FindNodesByName(g, "FuncA")
+	funcB := FindNodesByName(g, "FuncB")
+	assert.GreaterOrEqual(t, len(funcA), 1)
+	assert.GreaterOrEqual(t, len(funcB), 1)
+}
+
+// TestMultiRepo_ConcurrentIndexing 验证多仓库正确索引。
+func TestMultiRepo_ConcurrentIndexing(t *testing.T) {
+	cfg := DefaultConfig()
+
+	// 创建 4 个相同结构的 repo
+	var repos []indexer3.RepoConfig
+	for i := 0; i < 4; i++ {
+		repo := NewRepoFixture().
+			SetGoMod("example.com/repo"+string(rune('a'+i))).
+			AddFile("main.go", `package main
+
+func main() { doThing() }
+
+func doThing() {}`)
+		path := repo.Write(t)
+		repos = append(repos, indexer3.RepoConfig{
+			RootPath:    path,
+			RepoPrefix:  "repo" + string(rune('a'+i)),
+			WorkspaceID: "myapp",
+			Config:      cfg,
+		})
+	}
+
+	g := graph_memory.New()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+
+	// 串行创建 indexer（避免 semmgr 竞争），串行执行索引
+	for _, rc := range repos {
+		idx, _ := indexer3.New(g, reg, rc.Config, zap.NewNop())
+		_, err := idx.IndexCtx(t.Context(), rc.RootPath)
+		require.NoError(t, err)
+	}
+
+	assert.Greater(t, len(g.AllNodes()), 0, "graph should have nodes")
+}

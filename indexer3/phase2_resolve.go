@@ -79,6 +79,9 @@ func (idx *Indexer3) Phase2ResolveEdges() {
 
 	// 语义增强：LSP 驱动类型解析。
 	if idx.semanticMgr != nil {
+		if !idx.config.EnableLSP {
+			idx.semanticMgr.DisableLSP()
+		}
 		roots := map[string]string{idx.config.RepoPrefix: idx.rootPath}
 		if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
 			idx.logger.Warn("semantic enrichment failed", zap.Error(err))
