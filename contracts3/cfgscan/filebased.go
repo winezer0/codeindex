@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/contracts3"
 	"github.com/winezer0/parser/basetypes"
+	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -24,7 +25,7 @@ func (e *FileBasedExtractor) SupportedLanguages() []string {
 
 // Extract 鎵弿鏂囦欢璺緞涓殑鏂囦欢绯荤粺璺敱妯″紡骞惰繑鍥炲绾︺€?
 func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
-	lang := detectLang(filePath)
+	lang, _ := detect.DetectFile(filePath, src)
 	if lang != "typescript" && lang != "javascript" {
 		return nil
 	}
@@ -60,17 +61,6 @@ func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore
 		Meta:       meta,
 		Confidence: confidence,
 	}}
-}
-
-// detectLang 鏍规嵁鏂囦欢鎵╁睍鍚嶆娴嬭瑷€銆?
-func detectLang(filePath string) string {
-	switch filepath.Ext(filePath) {
-	case ".ts", ".tsx", ".svelte":
-		return "typescript"
-	case ".js", ".jsx":
-		return "javascript"
-	}
-	return ""
 }
 
 // slashPath 缁熶竴璺緞鍒嗛殧绗︺€?

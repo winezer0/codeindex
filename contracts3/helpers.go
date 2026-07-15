@@ -2,8 +2,6 @@
 package contracts3
 
 import (
-	"path/filepath"
-
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -47,51 +45,6 @@ func LineAtOffset(lines []string, offset int) int {
 		}
 	}
 	return len(lines)
-}
-
-// DetectLanguage 根据文件扩展名检测编程语言。
-func DetectLanguage(filePath string) string {
-	switch filepath.Ext(filePath) {
-	case ".go":
-		return "go"
-	case ".ts":
-		return "typescript"
-	case ".tsx":
-		return "typescript"
-	case ".js":
-		return "javascript"
-	case ".jsx":
-		return "javascript"
-	case ".py":
-		return "python"
-	case ".java":
-		return "java"
-	case ".kt", ".kts":
-		return "kotlin"
-	case ".rs":
-		return "rust"
-	case ".rb":
-		return "ruby"
-	case ".php":
-		return "php"
-	case ".cs":
-		return "csharp"
-	case ".graphql":
-		return "graphql"
-	case ".thrift":
-		return "thrift"
-	case ".proto":
-		return "protobuf"
-	case ".yaml", ".yml":
-		return "yaml"
-	case ".env":
-		return "env"
-	case ".mod":
-		return "go"
-	case ".svelte":
-		return "typescript"
-	}
-	return ""
 }
 
 // ContainsString 判断字符串切片是否包含指定元素。

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -22,7 +23,7 @@ func (e *GraphQLExtractor) SupportedLanguages() []string {
 
 // Extract 鎵弿婧愮爜涓殑 GraphQL 妯″紡骞惰繑鍥炲绾︺€?
 func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.Store) []contracts3.Contract {
-	lang := contracts3.DetectLanguage(filePath)
+	lang, _ := detect.DetectFile(filePath, src)
 	if lang == "" {
 		return nil
 	}
