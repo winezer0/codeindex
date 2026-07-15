@@ -33,7 +33,7 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Sto
 			continue
 		}
 
-		// 璺熻釜 require 鍧?
+		// 跟踪 require 块?
 		if strings.HasPrefix(trimmed, "require (") || strings.HasPrefix(trimmed, "require(") {
 			inRequireBlock = true
 			continue
