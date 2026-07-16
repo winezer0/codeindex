@@ -70,7 +70,7 @@ func ClassifyDroppedTarget(targetID string, kind basetypes.EdgeKind) (BoundaryRe
 	if repoutils.IsUnresolvedTarget(targetID) {
 		return BoundaryDynamicDispatch, true
 	}
-	if strings.HasPrefix(targetID, "ext::") || basetypes.IsExternalSource(targetID) {
+	if strings.HasPrefix(targetID, "ext::") || basetypes.IsExternalSource(targetID) || basetypes.IsKnownExternal(basetypes.ParseUnifiedNodeID(targetID).Source) {
 		return BoundaryExternal, true
 	}
 	return "", false

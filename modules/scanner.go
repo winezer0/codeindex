@@ -46,7 +46,7 @@ func moduleNodeID(ecosystem, path, version string) string {
 		PkgName:    path,
 		Language:   ecosystem,
 		Version:    version,
-		Source:     basetypes.SourceExt,
+		Source:     basetypes.SourceImport,
 		IsResolved: true,
 	}.ToNodeID()
 }
