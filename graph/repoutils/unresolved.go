@@ -56,11 +56,11 @@ func effectiveUnresolvedName(id string) string {
 			name = tn.Name
 		}
 		if tn.TypeName != "" && tn.TypeName != "*" {
-			return "extern::" + tn.TypeName + "::" + name
+			return basetypes.ExternalNodePrefix + tn.TypeName + "::" + name
 		}
 		if tn.PkgName != "" {
 			// 包路径限定的外部调用（提取器将 importPath 存入 PkgName）
-			return "extern::" + tn.PkgName + "::" + name
+			return basetypes.ExternalNodePrefix + tn.PkgName + "::" + name
 		}
 		return "*." + name
 	}
@@ -68,9 +68,9 @@ func effectiveUnresolvedName(id string) string {
 	// 函数调用，带外部包标识
 	if tn.NodeKind == "function" && tn.PkgName != "" {
 		if tn.Name != "" {
-			return "extern::" + tn.PkgName + "::" + tn.Name
+			return basetypes.ExternalNodePrefix + tn.PkgName + "::" + tn.Name
 		}
-		return "extern::" + tn.PkgName
+		return basetypes.ExternalNodePrefix + tn.PkgName
 	}
 
 	// 导入引用

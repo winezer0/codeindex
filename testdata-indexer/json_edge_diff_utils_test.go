@@ -196,7 +196,7 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 			if trailingSym(c.To) == wantName && wantName != "" {
 				score += 2
 			}
-			if basetypes.IsUnresolvedTarget(c.To) && strings.HasPrefix(basetypes.UnresolvedName(c.To), "extern::") {
+			if basetypes.IsUnresolvedTarget(c.To) && strings.HasPrefix(basetypes.UnresolvedName(c.To), basetypes.ExternalNodePrefix) {
 				score++
 			}
 			if score > bestScore {

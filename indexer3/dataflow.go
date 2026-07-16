@@ -137,7 +137,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	bare := basetypes.ParseUnifiedNodeID(calleeText).Name
 	if bare == "" {
 		bare = strings.TrimPrefix(calleeText, "UNRS::")
-		bare = strings.TrimPrefix(bare, "extern::")
+		bare = strings.TrimPrefix(bare, basetypes.ExternalNodePrefix)
 	}
 	bare = strings.TrimPrefix(bare, "*.")
 	if bare == "" {

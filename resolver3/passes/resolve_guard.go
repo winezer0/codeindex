@@ -58,7 +58,7 @@ func buildImportClosure(g graph_store.Store) map[string]map[string]struct{} {
 	}
 	for e := range g.EdgesByKind(basetypes.EdgeImports) {
 		if e.To == "" || strings.HasPrefix(e.To, "UNRS::") ||
-			strings.HasPrefix(e.To, "ext::") || strings.HasPrefix(e.To, "dep::") {
+			strings.HasPrefix(e.To, basetypes.ExternalNodePrefix) || strings.HasPrefix(e.To, "dep::") {
 			continue
 		}
 		callerFile := e.SourceFile
