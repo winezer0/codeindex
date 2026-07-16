@@ -13,7 +13,7 @@ func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {
 	before := []*basetypes.Edge{
 		basetypes.MakeEdge(
 			"main.go::main",
-			basetypes.MakeToNodeUNRESOLVED("net/http::HandleFunc"),
+			basetypes.MakeToNodeCALL("net/http::HandleFunc"),
 			basetypes.EdgeCalls,
 			"main.go",
 			8,
