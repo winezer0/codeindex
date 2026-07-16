@@ -62,7 +62,7 @@ const maxBoundaries = 50
 // ok=false 代表目标是代码图内普通节点，可正常向下遍历
 func ClassifyDroppedTarget(targetID string, kind basetypes.EdgeKind) (BoundaryReason, bool) {
 	// 优先检查外部来源（标准库/外部依赖），即使目标同时带有 UNRS:: 前缀。
-	// MakeToNodeBASE 生成的标准库节点同时带有 UNRS:: 前缀和 Source:std，
+	// 外部基础库节点（KindFunction + Source=std）同时带有 NODE:: 前缀，
 	// 必须先检查 IsExternalSource 以确保标准库存根被正确归类为 Stub 而非 DynamicDispatch。
 	if basetypes.IsExternalSource(targetID) {
 		return BoundaryStub, true
