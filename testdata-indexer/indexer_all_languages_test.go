@@ -1,0 +1,228 @@
+package testdata_indexer_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
+	"go.uber.org/zap"
+)
+
+type langTestCase struct {
+	Name string
+	Dir  string
+	Ext  string // just for documentation
+}
+
+func allLangTestCases() []langTestCase {
+	return []langTestCase{
+		{Name: "c", Dir: "c"},
+		{Name: "cpp", Dir: "cpp"},
+		{Name: "cs", Dir: "cs"},
+		{Name: "dart", Dir: "dart"},
+		{Name: "go", Dir: "go"},
+		{Name: "groovy", Dir: "groovy"},
+		{Name: "java", Dir: "java"},
+		{Name: "js", Dir: "js"},
+		{Name: "kotlin", Dir: "kotlin"},
+		{Name: "php", Dir: "php"},
+		{Name: "python", Dir: "python"},
+		{Name: "ruby", Dir: "ruby"},
+		{Name: "rust", Dir: "rust"},
+		{Name: "scala", Dir: "scala"},
+		{Name: "ts", Dir: "ts"},
+	}
+}
+
+// indexerRun 对指定目录执行 IndexCtx 全流程，返回边、节点及统计信息
+func indexerRun(t *testing.T, absRoot string) (allEdges []*basetypes.Edge, allNodes []*basetypes.Node, fileCount, nodeCount, edgeCount int, failedFiles, skippedFiles int) {
+	t.Helper()
+
+	g := graph_memory.New()
+	logger := zap.NewNop()
+	cfg := indexer3.DefaultConfig()
+	cfg.CrashIsolation = false
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.EnableContracts = false
+	cfg.MaxWorkers = 1
+	cfg.RepoPrefix = ""
+
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+
+	idx, err := indexer3.New(g, reg, cfg, logger)
+	require.NoError(t, err)
+	defer func() { _ = idx.Close() }()
+
+	res, err := idx.IndexCtx(t.Context(), absRoot)
+	require.NoError(t, err)
+	require.NotNil(t, res)
+
+	return idx.Graph().AllEdges(), idx.Graph().AllNodes(), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles
+}
+
+func classifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {
+	out := make(map[string][]*basetypes.Edge)
+	for _, e := range edges {
+		kind := string(e.Kind)
+		out[kind] = append(out[kind], e)
+	}
+	return out
+}
+
+func edgeTargetResolved(e *basetypes.Edge) bool {
+	if strings.HasPrefix(e.To, "unresolved::") {
+		return false
+	}
+	return true
+}
+
+type edgeRecord struct {
+	From       string  `json:"from"`
+	Kind       string  `json:"kind"`
+	To         string  `json:"to"`
+	FilePath   string  `json:"filePath"`
+	Line       int     `json:"line"`
+	Resolved   bool    `json:"resolved"`
+	Origin     string  `json:"origin"`
+	Confidence float64 `json:"confidence"`
+}
+
+type nodeRecord struct {
+	ID       string `json:"id"`
+	Kind     string `json:"kind"`
+	FilePath string `json:"filePath,omitempty"`
+	Name     string `json:"name,omitempty"`
+}
+
+type kindStat struct {
+	Kind       string `json:"kind"`
+	Total      int    `json:"total"`
+	Resolved   int    `json:"resolved"`
+	Unresolved int    `json:"unresolved"`
+}
+
+type indexResult struct {
+	Language     string       `json:"language"`
+	FileCount    int          `json:"fileCount"`
+	NodeCount    int          `json:"nodeCount"`
+	EdgeCount    int          `json:"edgeCount"`
+	FailedFiles  int          `json:"failedFiles"`
+	SkippedFiles int          `json:"skippedFiles"`
+	TotalEdges   int          `json:"totalEdges"`
+	TotalNodes   int          `json:"totalNodes"`
+	EdgeStats    []kindStat   `json:"edgeStats"`
+	EdgeDetails  []edgeRecord `json:"edgeDetails,omitempty"`
+	NodeDetails  []nodeRecord `json:"nodeDetails,omitempty"`
+}
+
+func edgesToRecords(edges []*basetypes.Edge) []edgeRecord {
+	out := make([]edgeRecord, 0, len(edges))
+	for _, e := range edges {
+		if e == nil {
+			continue
+		}
+		out = append(out, edgeRecord{
+			From:       e.From,
+			Kind:       string(e.Kind),
+			To:         e.To,
+			FilePath:   e.SourceFile,
+			Line:       e.Line,
+			Resolved:   edgeTargetResolved(e),
+			Origin:     string(e.Origin),
+			Confidence: e.Confidence,
+		})
+	}
+	return out
+}
+
+func nodesToRecords(nodes []*basetypes.Node) []nodeRecord {
+	out := make([]nodeRecord, 0, len(nodes))
+	for _, n := range nodes {
+		if n == nil {
+			continue
+		}
+		out = append(out, nodeRecord{
+			ID:       n.ID,
+			Kind:     string(n.Kind),
+			FilePath: n.FilePath,
+			Name:     n.Name,
+		})
+	}
+	return out
+}
+
+func computeEdgeStats(edges []*basetypes.Edge) []kindStat {
+	byKind := classifyEdges(edges)
+	kinds := make([]string, 0, len(byKind))
+	for k := range byKind {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+
+	stats := make([]kindStat, 0, len(kinds))
+	for _, kind := range kinds {
+		es := byKind[kind]
+		resolved := 0
+		for _, e := range es {
+			if edgeTargetResolved(e) {
+				resolved++
+			}
+		}
+		stats = append(stats, kindStat{
+			Kind:       kind,
+			Total:      len(es),
+			Resolved:   resolved,
+			Unresolved: len(es) - resolved,
+		})
+	}
+	return stats
+}
+
+// TestIndexer_AllLanguages 对所有语言的 testdata 执行索引，输出 JSON 结果文件
+func TestIndexer_AllLanguages(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join(".."))
+	require.NoError(t, err)
+
+	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
+	require.NoError(t, os.MkdirAll(outDir, 0o755))
+
+	for _, tc := range allLangTestCases() {
+		t.Run(tc.Name, func(t *testing.T) {
+			absRoot := filepath.Join(repoRoot, "testdata", tc.Dir)
+			edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles := indexerRun(t, absRoot)
+
+			result := indexResult{
+				Language:     tc.Name,
+				FileCount:    fileCount,
+				NodeCount:    nodeCount,
+				EdgeCount:    edgeCount,
+				FailedFiles:  failedFiles,
+				SkippedFiles: skippedFiles,
+				TotalEdges:   len(edges),
+				TotalNodes:   len(nodes),
+				EdgeStats:    computeEdgeStats(edges),
+				EdgeDetails:  edgesToRecords(edges),
+				NodeDetails:  nodesToRecords(nodes),
+			}
+
+			raw, err := json.MarshalIndent(result, "", "  ")
+			require.NoError(t, err)
+			outPath := filepath.Join(outDir, fmt.Sprintf("testdata-%s-indexer-result.json", tc.Name))
+			require.NoError(t, os.WriteFile(outPath, raw, 0o644))
+
+			t.Logf("[%s] files=%d nodes=%d edges=%d failed=%d skipped=%d",
+				tc.Name, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles)
+		})
+	}
+}
