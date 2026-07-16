@@ -40,7 +40,15 @@ type Spec struct {
 // 标识中会包含版本信息，例如不同仓库分别依赖 lodash@3 与 lodash@4 时，
 // 会生成两个独立节点，便于后续开展版本差异相关查询分析。
 func moduleNodeID(ecosystem, path, version string) string {
-	return basetypes.MakeEcoModuleNodeID(ecosystem, path, version)
+	return basetypes.ToNode{
+		NodeKind:   basetypes.KindModule,
+		Name:       basetypes.ShortModuleName(path),
+		PkgName:    path,
+		Language:   ecosystem,
+		Version:    version,
+		Source:     basetypes.SourceExt,
+		IsResolved: true,
+	}.ToNodeID()
 }
 
 // BuildGraphArtifacts 将解析完成的依赖列表转换为图结构对应的节点与关联边集合
