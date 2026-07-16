@@ -77,5 +77,5 @@ func From(g graph_store.Store) *scopeCache {
 }
 
 func isUnresolvedTarget(id string) bool {
-	return strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) || strings.HasPrefix(id, basetypes.ExternalNodePrefix)
+	return strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) || strings.HasPrefix(id, "ext::")
 }

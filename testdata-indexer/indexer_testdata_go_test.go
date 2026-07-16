@@ -185,7 +185,7 @@ func indexerGoCoalesceUpgrades(added, removed []*basetypes.Edge) (updated []inde
 			if indexerGoTrailingSym(c.To) == wantName && wantName != "" {
 				score += 2
 			}
-			if basetypes.IsUnresolvedTarget(c.To) && strings.HasPrefix(basetypes.UnresolvedName(c.To), basetypes.ExternalNodePrefix) {
+			if basetypes.IsUnresolvedTarget(c.To) && strings.HasPrefix(basetypes.UnresolvedName(c.To), "ext::") {
 				score++
 			}
 			if score > bestScore {

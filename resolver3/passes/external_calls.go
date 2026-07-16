@@ -54,7 +54,7 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 }
 
 func isExternalTarget(to string) bool {
-	return strings.HasPrefix(to, basetypes.ExternalNodePrefix) ||
+	return strings.HasPrefix(to, "ext::") ||
 		strings.HasPrefix(to, "dep::") ||
 		basetypes.IsExternalSource(to) ||
 		basetypes.IsStdlibSource(to)
@@ -68,8 +68,8 @@ func parseExternalTarget(target string) (ecosystem, importPath string) {
 		return "dep", basetypes.GetPkgName(target)
 	case strings.HasPrefix(target, "dep::"):
 		return "dep", strings.TrimPrefix(target, "dep::")
-	case strings.HasPrefix(target, basetypes.ExternalNodePrefix):
-		return "ext", strings.TrimPrefix(target, basetypes.ExternalNodePrefix)
+case strings.HasPrefix(target, "ext::"):
+	return "ext", strings.TrimPrefix(target, "ext::")
 	}
 	return "", ""
 }

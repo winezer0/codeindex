@@ -27,3 +27,4 @@ go.work.sum
 /.omo
 /testdata-indexer-old
 /test_output
+/testdata-indexer/reports

@@ -109,5 +109,5 @@ func (rc *reachabilityChecker) CanReach(callerFile, targetDir string) bool {
 func isUnresolvedImport(to string) bool {
 	return strings.HasPrefix(to, "UNRS::") ||
 		strings.HasPrefix(to, "import::") ||
-		strings.HasPrefix(to, basetypes.ExternalNodePrefix)
+		strings.HasPrefix(to, "ext::")
 }

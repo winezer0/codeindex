@@ -124,7 +124,7 @@ func (cr *CrossRepoResolver) rewriteEdge(e *basetypes.Edge, newTo string, conf f
 func isResolved(to string) bool {
 	return !strings.HasPrefix(to, "UNRS::") &&
 		!strings.HasPrefix(to, "import::") &&
-		!strings.HasPrefix(to, basetypes.ExternalNodePrefix)
+		!strings.HasPrefix(to, "ext::")
 }
 
 func callerPkgName(g graph_store.Store, nodeID string) string {

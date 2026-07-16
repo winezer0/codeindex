@@ -112,7 +112,108 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if strings.HasPrefix(target, "import::") {
 		return r.resolveImport(ctx, e, strings.TrimPrefix(target, "import::"))
 	}
+
+	// Try package-aware resolution for UNRS edges with PkgName (imported package calls).
+	if tn := basetypes.ParseUnifiedNodeID(e.To); tn.PkgName != "" && (tn.Method != "" || tn.Name != "") {
+		if r.resolveImportedCall(ctx, e, tn) {
+			return true
+		}
+	}
+
 	return r.resolveByName(ctx, e, target)
+}
+
+// resolveImportedCall attempts to resolve a call to an imported package symbol
+// by matching PkgName + Method/Name against indexed definition nodes.
+func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode) bool {
+	methodName := tn.Method
+	if methodName == "" {
+		methodName = tn.Name
+	}
+	if methodName == "" {
+		return false
+	}
+
+	candidates := ctx.nodesByName[methodName]
+	if len(candidates) == 0 {
+		return false
+	}
+
+	callerNode := r.callerNode(ctx, e)
+	callerRepo := callerPkgName(callerNode)
+	importPath := tn.PkgName
+
+	// Layer 1: same-repo candidate whose file directory matches the import path.
+	if callerRepo != "" {
+		for _, c := range candidates {
+			if pkgName(c) != callerRepo && c.RepoPrefix != callerRepo {
+				continue
+			}
+			if c.FilePath == "" {
+				continue
+			}
+			dir := filepath.ToSlash(filepath.Dir(c.FilePath))
+			if dirMatchesImport(dir, importPath) {
+				e.To = c.ID
+				e.Confidence = 0.92
+				e.Origin = basetypes.OriginASTResolved
+				return true
+			}
+		}
+	}
+
+	// Layer 2: cross-repo candidate whose file directory matches the import path.
+	for _, c := range candidates {
+		if c.FilePath == "" {
+			continue
+		}
+		dir := filepath.ToSlash(filepath.Dir(c.FilePath))
+		if dirMatchesImport(dir, importPath) {
+			e.To = c.ID
+			e.Confidence = 0.75
+			e.Origin = basetypes.OriginTextMatched
+			e.CrossRepo = true
+			return true
+		}
+	}
+
+	// Layer 3: unique same-repo candidate by name alone.
+	if callerRepo != "" {
+		var sameRepoMatch *basetypes.Node
+		matchCount := 0
+		for _, c := range candidates {
+			if pkgName(c) == callerRepo || c.RepoPrefix == callerRepo {
+				matchCount++
+				sameRepoMatch = c
+			}
+		}
+		if matchCount == 1 && sameRepoMatch != nil {
+			e.To = sameRepoMatch.ID
+			e.Confidence = 0.65
+			e.Origin = basetypes.OriginTextMatched
+			return true
+		}
+	}
+
+	return false
+}
+
+// dirMatchesImport checks if a file directory matches an import path.
+func dirMatchesImport(dir, importPath string) bool {
+	if dir == "" || importPath == "" {
+		return false
+	}
+	if dir == importPath {
+		return true
+	}
+	if strings.HasSuffix(dir, "/"+importPath) {
+		return true
+	}
+	// Last-component match: dir="/src/pkgutils", importPath="pkgutils"
+	if lastPathComp(dir) == lastPathComp(importPath) && lastPathComp(importPath) != "" {
+		return true
+	}
+	return false
 }
 
 func (r *Resolver) resolveImport(ctx *ResolverContext, e *basetypes.Edge, path string) bool {
@@ -311,18 +412,40 @@ func callerPkgName(n *basetypes.Node) string {
 }
 
 // ResolveAllWithContext resolves all UNRS edges using a pre-built context.
+// Also re-matches NODE:: edges with Source:ext (imported package calls) against
+// indexed definition nodes so that internal package methods link to their source.
 // Returns the number of edges resolved.
 func (r *Resolver) ResolveAllWithContext() int {
 	ctx := buildResolverContext(r.graph)
 	count := 0
 	var batch []graph_store.EdgeReindex
 
+	// Pass 1: resolve UNRS edges (unresolved local calls).
 	for _, e := range r.graph.AllEdges() {
 		if !strings.HasPrefix(e.To, unresolvedPrefix) {
 			continue
 		}
 		oldTo := e.To
 		if r.resolveEdge(ctx, e) {
+			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			count++
+		}
+	}
+
+	// Pass 2: re-match NODE:: + Source:ext edges (imported package calls)
+	// against indexed definition nodes. The extractor marks these as resolved
+	// because the import path is known, but the actual definition node may now
+	// exist in the graph after indexing.
+	for _, e := range r.graph.AllEdges() {
+		if !basetypes.IsExternalSource(e.To) {
+			continue
+		}
+		tn := basetypes.ParseUnifiedNodeID(e.To)
+		if !tn.IsResolved {
+			continue
+		}
+		oldTo := e.To
+		if r.resolveImportedCall(ctx, e, tn) {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 			count++
 		}

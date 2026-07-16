@@ -114,7 +114,7 @@ func findByName(g graph_store.Store, name string) []*basetypes.Node {
 }
 
 func isUnresolved(to string) bool {
-	return strings.HasPrefix(to, "UNRS::") || strings.HasPrefix(to, basetypes.ExternalNodePrefix)
+	return strings.HasPrefix(to, "UNRS::") || strings.HasPrefix(to, "ext::")
 }
 
 // Ensure strings import is used.
