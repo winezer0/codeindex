@@ -256,7 +256,7 @@ func (r *Resolver) resolveImport(ctx *ResolverContext, e *basetypes.Edge, path s
 	e.To = basetypes.ToNode{
 		NodeKind: basetypes.KindImport, Name: path, PkgName: path,
 		Source: basetypes.SourceImport, IsResolved: true,
-	}.ToString()
+	}.ToNodeID()
 	e.Confidence = 0.6
 	e.Origin = basetypes.OriginTextMatched
 	return true
@@ -361,11 +361,11 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, name s
 					return true
 				}
 			}
-		// No same-workspace candidate: downgrade to external.
-		e.To = basetypes.ToNode{
-			NodeKind: basetypes.KindFunction, Name: name,
-			Source: basetypes.SourceImport, IsResolved: true,
-		}.ToString()
+			// No same-workspace candidate: downgrade to external.
+			e.To = basetypes.ToNode{
+				NodeKind: basetypes.KindFunction, Name: name,
+				Source: basetypes.SourceImport, IsResolved: true,
+			}.ToNodeID()
 			e.Confidence = 0.3
 			e.Origin = basetypes.OriginTextMatched
 			return true

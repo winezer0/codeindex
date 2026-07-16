@@ -1,10 +1,11 @@
 // Package contracts3 提供 API 契约引擎。
 //
 // 三层架构：
-//   codescan/   — Layer 1: 源码 regex 检测（输入=src bytes → Contract）
-//   cfgscan/    — Layer 1: 配置/IDL 检测（输入=文件内容 → Contract）
-//   synthesis/  — Layer 2: parser 事件合成（graph Event → Contract）
-//   matching/   — Layer 3: 跨文件匹配（graph Contract → CrossLink + 后处理）
+//
+//	codescan/   — Layer 1: 源码 regex 检测（输入=src bytes → Contract）
+//	cfgscan/    — Layer 1: 配置/IDL 检测（输入=文件内容 → Contract）
+//	synthesis/  — Layer 2: parser 事件合成（graph Event → Contract）
+//	matching/   — Layer 3: 跨文件匹配（graph Contract → CrossLink + 后处理）
 package contracts3
 
 import (
@@ -19,16 +20,16 @@ import (
 type ContractType string
 
 const (
-	ContractHTTP      ContractType = "http"
-	ContractGRPC      ContractType = "grpc"
-	ContractThrift    ContractType = "thrift"
-	ContractGraphQL   ContractType = "graphql"
-	ContractTopic     ContractType = "topic"
-	ContractWS        ContractType = "ws"
-	ContractEnv       ContractType = "env"
-	ContractOpenAPI   ContractType = "openapi"
+	ContractHTTP       ContractType = "http"
+	ContractGRPC       ContractType = "grpc"
+	ContractThrift     ContractType = "thrift"
+	ContractGraphQL    ContractType = "graphql"
+	ContractTopic      ContractType = "topic"
+	ContractWS         ContractType = "ws"
+	ContractEnv        ContractType = "env"
+	ContractOpenAPI    ContractType = "openapi"
 	ContractDependency ContractType = "dependency"
-	ContractDI        ContractType = "di"
+	ContractDI         ContractType = "di"
 )
 
 type Role string
@@ -54,12 +55,16 @@ type Contract struct {
 }
 
 func (c Contract) EffectiveWorkspace() string {
-	if c.WorkspaceID != "" { return c.WorkspaceID }
+	if c.WorkspaceID != "" {
+		return c.WorkspaceID
+	}
 	return c.RepoPrefix
 }
 
 func (c Contract) EffectiveProject() string {
-	if c.ProjectID != "" { return c.ProjectID }
+	if c.ProjectID != "" {
+		return c.ProjectID
+	}
 	return c.PkgName
 }
 
@@ -69,7 +74,7 @@ func MakeContractID(source ContractType, name, method, typeName, pkg string) str
 	return basetypes.ToNode{
 		NodeKind: basetypes.KindContract, Name: name, Method: method,
 		TypeName: typeName, PkgName: pkg, Source: string(source), IsResolved: true,
-	}.EncodeToNode()
+	}.ToNodeID()
 }
 
 func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPath string, paramNames []string) {
@@ -317,7 +322,9 @@ type Extractor interface {
 var globalExtractors []Extractor
 
 func RegisterExtractor(e Extractor) {
-	if e != nil { globalExtractors = append(globalExtractors, e) }
+	if e != nil {
+		globalExtractors = append(globalExtractors, e)
+	}
 }
 
 func ExtractAll(filePath string, src []byte, store memstore.Store) []Contract {
