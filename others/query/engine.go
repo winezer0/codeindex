@@ -107,55 +107,27 @@ func parseStubNode(n *basetypes.Node) (stubNodeInfo, bool) {
 		pkgName: tn.PkgName,
 		source:  stubNodeSource(n),
 	}
-	if info.pkgName == "" {
-		info.pkgName = legacyStubPkgName(n.ID)
-	}
 	if info.pkgName == "" && info.source == "" {
 		return stubNodeInfo{}, false
 	}
 	return info, true
 }
 
+// stubNodeSource 从 Node 推断来源。
+// 优先使用 Meta["is_external"]（语义层创建外部节点时设置），
+// 降级解析 NodeID 格式（PkgName 存在但 FilePath 缺失）。
 func stubNodeSource(n *basetypes.Node) string {
 	if n == nil {
 		return ""
-	}
-	switch {
-	case strings.HasPrefix(n.ID, "std::"), strings.Contains(n.ID, "::std::"), strings.HasPrefix(n.ID, "external-call::stdlib::"):
-		return basetypes.SourceStd
-	case strings.HasPrefix(n.ID, "dep::"), strings.HasPrefix(n.ID, "ext::"), strings.HasPrefix(n.ID, "external-call::dep::"), strings.HasPrefix(n.ID, "external-call::ext::"):
-		return basetypes.SourceDep
-	}
-	// New format: external nodes have PkgName but no FilePath
-	tn := basetypes.ParseUnifiedNodeID(n.ID)
-	if tn.PkgName != "" && tn.FilePath == "" {
-		return basetypes.SourceDep
 	}
 	if n.Meta != nil {
 		if external, ok := n.Meta[basetypes.MetaIsExternal].(bool); ok && external {
 			return basetypes.SourceDep
 		}
 	}
-	return ""
-}
-
-func legacyStubPkgName(id string) string {
-	switch {
-	case strings.HasPrefix(id, "std::"):
-		rest := strings.TrimPrefix(id, "std::")
-		if idx := strings.LastIndex(rest, "::"); idx > 0 {
-			return rest[:idx]
-		}
-	case strings.HasPrefix(id, "dep::"):
-		rest := strings.TrimPrefix(id, "dep::")
-		if idx := strings.LastIndex(rest, "::"); idx > 0 {
-			return rest[:idx]
-		}
-	case strings.HasPrefix(id, "ext::"):
-		rest := strings.TrimPrefix(id, "ext::")
-		if idx := strings.LastIndex(rest, "::"); idx > 0 {
-			return rest[:idx]
-		}
+	tn := basetypes.ParseUnifiedNodeID(n.ID)
+	if tn.PkgName != "" && tn.FilePath == "" {
+		return basetypes.SourceDep
 	}
 	return ""
 }
