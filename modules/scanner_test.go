@@ -70,13 +70,13 @@ func TestParseGoMod_Empty(t *testing.T) {
 	}
 }
 
-func TestModuleNodeID(t *testing.T) {
+	func TestModuleNodeID(t *testing.T) {
 	cases := []struct {
 		ecosystem, path, version, want string
 	}{
-		{"go", "github.com/foo/bar", "v1.0.0", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:import]::[Version:v1.0.0]"},
-		{"go", "github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Source:import]"},
-		{"npm", "lodash", "4.17.0", "NODE::[module]::[lodash]::[]::[0]::[0]::[PkgName:lodash]::[Language:npm]::[Source:import]::[Version:4.17.0]"},
+		{"go", "github.com/foo/bar", "v1.0.0", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]::[Version:v1.0.0]"},
+		{"go", "github.com/foo/bar", "", "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar]::[Language:go]"},
+		{"npm", "lodash", "4.17.0", "NODE::[module]::[lodash]::[]::[0]::[0]::[PkgName:lodash]::[Language:npm]::[Version:4.17.0]"},
 	}
 	for _, c := range cases {
 		if got := moduleNodeID(c.ecosystem, c.path, c.version); got != c.want {
@@ -832,7 +832,7 @@ func TestLinkImports_LongestPrefix(t *testing.T) {
 		t.Errorf("expected 2 edges (cobra exact + cobra/doc prefix; own/internal skipped), got %d", emitted)
 	}
 
-	wantTo := "NODE::[module]::[cobra]::[]::[0]::[0]::[PkgName:github.com/spf13/cobra]::[Language:go]::[Source:import]::[Version:v1.0.0]"
+	wantTo := "NODE::[module]::[cobra]::[]::[0]::[0]::[PkgName:github.com/spf13/cobra]::[Language:go]::[Version:v1.0.0]"
 	hits := 0
 	for _, e := range g.AllEdges() {
 		if e.Kind == basetypes.EdgeDependsOnModule && e.To == wantTo {
@@ -864,7 +864,7 @@ func TestLinkImports_PrefersLongerSpecForVersionedImports(t *testing.T) {
 	}
 	for _, e := range g.AllEdges() {
 		if e.Kind == basetypes.EdgeDependsOnModule {
-			if e.To != "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar/v2]::[Language:go]::[Source:import]::[Version:v2.1.0]" {
+			if e.To != "NODE::[module]::[bar]::[]::[0]::[0]::[PkgName:github.com/foo/bar/v2]::[Language:go]::[Version:v2.1.0]" {
 				t.Errorf("wrong module target: %q (longest spec should win)", e.To)
 			}
 		}
