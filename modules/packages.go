@@ -107,9 +107,10 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 			lang = "java"
 		case ".py":
 			if name == "__init__.py" {
-				pkgName = idx.dirToPkg(filepath.Dir(relDir))
+				// Use directory name as package name, not "__init__"
+				pkgName = idx.dirToPkg(relDir)
 				lang = "python"
-			} else if name != "__init__.py" {
+			} else {
 				pkgName = idx.dirToPkg(relDir)
 				lang = "python"
 			}

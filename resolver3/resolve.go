@@ -7,6 +7,7 @@ package resolver3
 
 import (
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -241,14 +242,20 @@ func (r *Resolver) resolveImport(ctx *ResolverContext, e *basetypes.Edge, path s
 	}
 
 	// Priority 3: last-component directory fallback.
+	// Sort directory keys for deterministic selection.
 	if last := lastPathComp(path); last != "" {
-		for dir, files := range ctx.dirIndex {
+		dirs := make([]string, 0, len(ctx.dirIndex))
+		for dir := range ctx.dirIndex {
 			if lastPathComp(dir) == last {
-				e.To = files[0].ID
-				e.Confidence = 0.7
-				e.Origin = basetypes.OriginASTResolved
-				return true
+				dirs = append(dirs, dir)
 			}
+		}
+		if len(dirs) > 0 {
+			sort.Strings(dirs)
+			e.To = ctx.dirIndex[dirs[0]][0].ID
+			e.Confidence = 0.7
+			e.Origin = basetypes.OriginASTResolved
+			return true
 		}
 	}
 
@@ -362,15 +369,9 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, name s
 					return true
 				}
 			}
-			// No same-workspace candidate: downgrade to external.
-			e.To = basetypes.ToNode{
-				NodeKind: basetypes.KindFunction, Name: name,
-				IsResolved: true,
-			}.ToNodeID()
-			e.Source = basetypes.SourceImport
-			e.Confidence = 0.3
-			e.Origin = basetypes.OriginTextMatched
-			return true
+		// No same-workspace candidate: leave as unresolved rather than
+		// creating a fake resolved node.
+		return false
 		}
 	}
 
