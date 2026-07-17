@@ -1,4 +1,4 @@
-﻿package indexer3
+package indexer3
 
 import (
 	"path"
@@ -70,7 +70,7 @@ func (idx *Indexer3) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes
 		if !strings.HasPrefix(e.From, prefix) {
 			e.From = prefix + e.From
 		}
-		if !strings.HasPrefix(e.To, prefix) && !basetypes.IsUnresolvedTarget(e.To) && !basetypes.IsExternalSource(e.To) {
+		if !strings.HasPrefix(e.To, prefix) && !basetypes.IsUnresolvedTarget(e.To) && !basetypes.IsExternalSource(e.Source) {
 			e.To = prefix + e.To
 		}
 		if e.SourceFile != "" && !strings.HasPrefix(e.SourceFile, prefix) {

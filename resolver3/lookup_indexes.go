@@ -45,7 +45,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 					importedDir = filepath.Dir(files[0].FilePath)
 				}
 			}
-		case basetypes.IsExternalSource(e.To):
+		case basetypes.IsExternalSource(e.Source):
 		default:
 			if n := g.GetNode(e.To); n != nil && n.Kind == basetypes.KindFile {
 				importedDir = filepath.Dir(n.FilePath)
@@ -78,7 +78,7 @@ func lastPathComp(path string) string {
 
 func extractModulePath(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
-	if tn.PkgName != "" && tn.Source == basetypes.SourceImport {
+	if tn.NodeKind == basetypes.KindModule && tn.PkgName != "" {
 		return tn.PkgName
 	}
 	return ""

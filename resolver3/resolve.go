@@ -255,8 +255,9 @@ func (r *Resolver) resolveImport(ctx *ResolverContext, e *basetypes.Edge, path s
 	// Downgrade to external if no internal target found.
 	e.To = basetypes.ToNode{
 		NodeKind: basetypes.KindImport, Name: path, PkgName: path,
-		Source: basetypes.SourceImport, IsResolved: true,
+		IsResolved: true,
 	}.ToNodeID()
+	e.Source = basetypes.SourceImport
 	e.Confidence = 0.6
 	e.Origin = basetypes.OriginTextMatched
 	return true
@@ -364,8 +365,9 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, name s
 			// No same-workspace candidate: downgrade to external.
 			e.To = basetypes.ToNode{
 				NodeKind: basetypes.KindFunction, Name: name,
-				Source: basetypes.SourceImport, IsResolved: true,
+				IsResolved: true,
 			}.ToNodeID()
+			e.Source = basetypes.SourceImport
 			e.Confidence = 0.3
 			e.Origin = basetypes.OriginTextMatched
 			return true
@@ -437,7 +439,7 @@ func (r *Resolver) ResolveAllWithContext() int {
 	// because the import path is known, but the actual definition node may now
 	// exist in the graph after indexing.
 	for _, e := range r.graph.AllEdges() {
-		if !basetypes.IsExternalSource(e.To) {
+		if !basetypes.IsExternalSource(e.Source) {
 			continue
 		}
 		tn := basetypes.ParseUnifiedNodeID(e.To)

@@ -17,7 +17,7 @@ func boundaryGraph() *graph_memory.Graph {
 	// B calls an unresolved (dynamic-dispatch) target → callee-side floor.
 	g.AddEdge(&basetypes.Edge{From: "B", To: "UNRS::handler", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
 	// C calls a stdlib stub → listed but not floor-making.
-	g.AddEdge(&basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", Source: basetypes.SourceStd, IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
+	g.AddEdge(&basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Origin: basetypes.OriginASTResolved})
 	return g
 }
 
@@ -83,17 +83,18 @@ func TestLowerBoundCaveat(t *testing.T) {
 func TestClassifyDroppedTarget(t *testing.T) {
 	cases := []struct {
 		target string
+		source string
 		kind   basetypes.EdgeKind
 		reason BoundaryReason
 		ok     bool
 	}{
-		{"UNRS::Foo", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
-		{"ext::lodash.map", basetypes.EdgeCalls, BoundaryExternal, true},
-		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", Source: basetypes.SourceStd, IsResolved: true}.ToNodeID(), basetypes.EdgeCalls, BoundaryStub, true},
-		{"pkg/x.go::Real", basetypes.EdgeCalls, "", false},
+		{"UNRS::Foo", "", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
+		{"ext::lodash.map", "", basetypes.EdgeCalls, BoundaryExternal, true},
+		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), basetypes.SourceStd, basetypes.EdgeCalls, BoundaryStub, true},
+		{"pkg/x.go::Real", "", basetypes.EdgeCalls, "", false},
 	}
 	for _, tc := range cases {
-		reason, ok := ClassifyDroppedTarget(tc.target, tc.kind)
+		reason, ok := ClassifyDroppedTarget(tc.target, tc.source, tc.kind)
 		if ok != tc.ok || reason != tc.reason {
 			t.Errorf("ClassifyDroppedTarget(%q) = (%q,%v), want (%q,%v)", tc.target, reason, ok, tc.reason, tc.ok)
 		}

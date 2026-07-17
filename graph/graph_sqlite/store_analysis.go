@@ -331,7 +331,7 @@ func (s *Store) CrossRepoCandidates(baseKinds []basetypes.EdgeKind) []graph_stor
 	for _, k := range uniq {
 		args = append(args, string(k))
 	}
-	q := `SELECT e.from_id, e.to_id, e.kind, e.file_path, e.line,
+	q := `SELECT e.from_id, e.to_id, e.kind, e.source, e.file_path, e.line,
        e.confidence, e.confidence_label, e.origin, e.tier, e.cross_repo, e.meta,
        nf.repo_prefix, nt.repo_prefix
 FROM edges e
@@ -356,7 +356,7 @@ ORDER BY e.id`
 			crossRepo        int64
 		)
 		if err := rows.Scan(
-			&e.From, &e.To, &e.Kind, &e.SourceFile, &e.Line,
+			&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
 			&e.Confidence, &e.ConfidenceLabel, &e.Origin, &e.Tier,
 			&crossRepo, &metaBlob,
 			&fromRepo, &toRepo,

@@ -121,7 +121,36 @@ func TestSynthesizeExternalCalls_SkipNonExternal(t *testing.T) {
 	}
 }
 
-// TestSynthesizeExternalCalls_NilGuard 验证 nil store 不 panic。
+// TestSynthesizeExternalCalls_UsesEdgeSource ??????? edge.Source ???????
+func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	toID := basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       "Println",
+		PkgName:    "fmt",
+		Language:   "go",
+		IsResolved: true,
+	}.ToNodeID()
+	edge := &basetypes.Edge{
+		From:       "fn",
+		To:         toID,
+		Kind:       basetypes.EdgeCalls,
+		Source:     basetypes.SourceStd,
+		SourceFile: "main.go",
+	}
+	g.AddEdge(edge)
+
+	count := SynthesizeExternalCalls(g)
+	if count != 1 {
+		t.Fatalf("expected 1 synthesized edge, got %d", count)
+	}
+	if edge.To != "external-call::stdlib::fmt" {
+		t.Fatalf("unexpected synthesized target: %s", edge.To)
+	}
+}
+
+// TestSynthesizeExternalCalls_NilGuard ?? nil store ? panic?
 func TestSynthesizeExternalCalls_NilGuard(t *testing.T) {
 	count := SynthesizeExternalCalls(nil)
 	if count != 0 {

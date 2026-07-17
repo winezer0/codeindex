@@ -1,4 +1,4 @@
-﻿package indexer3
+package indexer3
 
 import (
 	"strings"
@@ -61,7 +61,7 @@ func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	if strings.Contains(to, "#param:") {
 		return
 	}
-	if basetypes.IsUnresolvedTarget(to) || basetypes.IsExternalSource(to) {
+	if basetypes.IsUnresolvedTarget(to) || basetypes.IsExternalSource(e.Source) {
 		return
 	}
 	calleeID := to

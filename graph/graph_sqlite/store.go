@@ -328,16 +328,16 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByLanguage,
 		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
-	const edgeCols = `from_id, to_id, kind, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta`
+	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta`
 
 	prep(&s.stmtInsertEdge,
-		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtOutEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE from_id = ?`)
 	prep(&s.stmtInEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE to_id = ?`)
 	prep(&s.stmtRepoEdges,
-		`SELECT e.from_id, e.to_id, e.kind, e.file_path, e.line,
+		`SELECT e.from_id, e.to_id, e.kind, e.source, e.file_path, e.line,
 		        e.confidence, e.confidence_label, e.origin, e.tier,
 		        e.cross_repo, e.meta
 		   FROM edges e
@@ -419,7 +419,7 @@ func scanEdge(scanner interface {
 		crossRepo int64
 	)
 	err := scanner.Scan(
-		&e.From, &e.To, &e.Kind, &e.SourceFile, &e.Line,
+		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
 		&e.Confidence, &e.ConfidenceLabel, &e.Origin, &e.Tier,
 		&crossRepo, &metaBlob,
 	)
@@ -496,7 +496,7 @@ func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 		crossRepo = 1
 	}
 	_, err = stmt.Exec(
-		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
+		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
 		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier,
 		crossRepo, metaBlob,
 	)
@@ -1225,7 +1225,7 @@ func panicOnFatal(err error) {
 func (s *Store) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		out := s.queryEdgesSQL(`
-SELECT from_id, to_id, kind, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
+SELECT from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
 FROM edges WHERE kind = ?`, string(kind))
 		for _, e := range out {
 			if !yield(e) {
@@ -1254,7 +1254,7 @@ func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		out := s.queryEdgesSQL(`
-	SELECT from_id, to_id, kind, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
+	SELECT from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
 	FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
 		for _, e := range out {
 			if !yield(e) {

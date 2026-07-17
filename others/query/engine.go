@@ -91,6 +91,70 @@ func (e *Engine) ReachableForwardByKinds() graph_store.ReachableForwardByKinds {
 	return e.reachableFwd
 }
 
+// stubNodeInfo ????????????????
+type stubNodeInfo struct {
+	pkgName string
+	source  string
+}
+
+// parseStubNode ???ID????????????????
+func parseStubNode(n *basetypes.Node) (stubNodeInfo, bool) {
+	if n == nil {
+		return stubNodeInfo{}, false
+	}
+	tn := basetypes.ParseUnifiedNodeID(n.ID)
+	info := stubNodeInfo{
+		pkgName: tn.PkgName,
+		source:  stubNodeSource(n),
+	}
+	if info.pkgName == "" {
+		info.pkgName = legacyStubPkgName(n.ID)
+	}
+	if info.pkgName == "" && info.source == "" {
+		return stubNodeInfo{}, false
+	}
+	return info, true
+}
+
+func stubNodeSource(n *basetypes.Node) string {
+	if n == nil {
+		return ""
+	}
+	switch {
+	case strings.HasPrefix(n.ID, "std::"), strings.Contains(n.ID, "::std::"), strings.HasPrefix(n.ID, "external-call::stdlib::"):
+		return basetypes.SourceStd
+	case strings.HasPrefix(n.ID, "dep::"), strings.HasPrefix(n.ID, "ext::"), strings.HasPrefix(n.ID, "external-call::dep::"), strings.HasPrefix(n.ID, "external-call::ext::"):
+		return basetypes.SourceDep
+	}
+	if n.Meta != nil {
+		if external, ok := n.Meta[basetypes.MetaIsExternal].(bool); ok && external {
+			return basetypes.SourceDep
+		}
+	}
+	return ""
+}
+
+func legacyStubPkgName(id string) string {
+	switch {
+	case strings.HasPrefix(id, "std::"):
+		rest := strings.TrimPrefix(id, "std::")
+		if idx := strings.LastIndex(rest, "::"); idx > 0 {
+			return rest[:idx]
+		}
+	case strings.HasPrefix(id, "dep::"):
+		rest := strings.TrimPrefix(id, "dep::")
+		if idx := strings.LastIndex(rest, "::"); idx > 0 {
+			return rest[:idx]
+		}
+	case strings.HasPrefix(id, "ext::"):
+		rest := strings.TrimPrefix(id, "ext::")
+		if idx := strings.LastIndex(rest, "::"); idx > 0 {
+			return rest[:idx]
+		}
+	}
+	return ""
+}
+
 // ResolveStub 按完整导入路径 + 符号短名精确解析外部包存根节点 ID（结构化入口）。
 //
 // 匹配规则：存根节点 ID 的 StubRest == packagePath + "::" + symbolName。
@@ -110,10 +174,11 @@ func (e *Engine) ResolveStub(packagePath, symbolName string) (string, error) {
 	}
 	want := packagePath + "::" + symbolName
 	for _, n := range e.store.FindNodesByName(symbolName) {
-		if n == nil || !basetypes.IsExternalSource(n.ID) {
+		stub, ok := parseStubNode(n)
+		if !ok || !basetypes.IsExternalSource(stub.source) || stub.pkgName == "" {
 			continue
 		}
-		if basetypes.GetPkgName(n.ID) == want {
+		if stub.pkgName == packagePath {
 			return n.ID, nil
 		}
 	}
@@ -134,16 +199,16 @@ func (e *Engine) resolveStubByAlias(pkgAlias, symbolName string) (string, error)
 	if pkgAlias == "" || symbolName == "" {
 		return "", ErrEmptySymbol
 	}
-	suffix := pkgAlias + "::" + symbolName
 	for _, n := range e.store.FindNodesByName(symbolName) {
-		if n == nil || !basetypes.IsExternalSource(n.ID) {
+		stub, ok := parseStubNode(n)
+		if !ok || !basetypes.IsExternalSource(stub.source) || stub.pkgName == "" {
 			continue
 		}
-		if rest := basetypes.GetPkgName(n.ID); rest != "" && strings.HasSuffix(rest, suffix) {
+		if strings.HasSuffix(stub.pkgName, pkgAlias) {
 			return n.ID, nil
 		}
 	}
-	return "", &NodeNotFoundError{Query: suffix}
+	return "", &NodeNotFoundError{Query: pkgAlias + "::" + symbolName}
 }
 
 // resolveNodeID 按名称或 ID 解析为节点 ID。

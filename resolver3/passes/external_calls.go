@@ -19,13 +19,13 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 	synthesized := 0
 	var reindexBatch []graph_store.EdgeReindex
 	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
-		if e == nil || !isExternalTarget(e.To) {
+		if e == nil || !isExternalTarget(e.To, e.Source) {
 			continue
 		}
 		if strings.HasPrefix(e.To, externalCallPrefix) {
 			continue
 		}
-		ecosystem, importPath := parseExternalTarget(e.To)
+		ecosystem, importPath := parseExternalTarget(e.To, e.Source)
 		if importPath == "" {
 			continue
 		}
@@ -53,23 +53,24 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 	return synthesized
 }
 
-func isExternalTarget(to string) bool {
+func isExternalTarget(to, source string) bool {
 	return strings.HasPrefix(to, "ext::") ||
 		strings.HasPrefix(to, "dep::") ||
-		basetypes.IsExternalSource(to) ||
-		basetypes.IsStdlibSource(to)
+		basetypes.IsExternalSource(source)
 }
 
-func parseExternalTarget(target string) (ecosystem, importPath string) {
+func parseExternalTarget(target, source string) (ecosystem, importPath string) {
 	switch {
-	case basetypes.IsStdlibSource(target):
-		return "stdlib", basetypes.GetPkgName(target)
-	case basetypes.IsExternalSource(target):
-		return "dep", basetypes.GetPkgName(target)
+	case source == basetypes.SourceStd:
+		return "stdlib", basetypes.ParseUnifiedNodeID(target).PkgName
+	case basetypes.IsKnownExternal(source):
+		return "dep", basetypes.ParseUnifiedNodeID(target).PkgName
 	case strings.HasPrefix(target, "dep::"):
+		// TODO: ??? target ??????? dep::<path>?? edge.Source ????????????
 		return "dep", strings.TrimPrefix(target, "dep::")
-case strings.HasPrefix(target, "ext::"):
-	return "ext", strings.TrimPrefix(target, "ext::")
+	case strings.HasPrefix(target, "ext::"):
+		// TODO: ??? target ??????? ext::<path>?? edge.Source ????????????
+		return "ext", strings.TrimPrefix(target, "ext::")
 	}
 	return "", ""
 }

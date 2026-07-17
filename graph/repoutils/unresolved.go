@@ -56,11 +56,11 @@ func effectiveUnresolvedName(id string) string {
 			name = tn.Name
 		}
 		if tn.TypeName != "" && tn.TypeName != "*" {
-			return basetypes.ToNode{NodeKind: tn.NodeKind, TypeName: tn.TypeName, Method: name, PkgName: tn.PkgName, Source: basetypes.SourceImport, Language: tn.Language}.ToNodeID()
+			return basetypes.ToNode{NodeKind: tn.NodeKind, TypeName: tn.TypeName, Method: name, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 		}
 		if tn.PkgName != "" {
 			// 包路径限定的外部调用（提取器将 importPath 存入 PkgName）
-			return basetypes.ToNode{NodeKind: tn.NodeKind, Method: name, PkgName: tn.PkgName, Source: basetypes.SourceImport, Language: tn.Language}.ToNodeID()
+			return basetypes.ToNode{NodeKind: tn.NodeKind, Method: name, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 		}
 		return "*." + name
 	}
@@ -68,9 +68,9 @@ func effectiveUnresolvedName(id string) string {
 	// 函数调用，带外部包标识
 	if tn.NodeKind == "function" && tn.PkgName != "" {
 		if tn.Name != "" {
-			return basetypes.ToNode{NodeKind: tn.NodeKind, Name: tn.Name, PkgName: tn.PkgName, Source: basetypes.SourceImport, Language: tn.Language}.ToNodeID()
+			return basetypes.ToNode{NodeKind: tn.NodeKind, Name: tn.Name, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 		}
-		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Source: basetypes.SourceImport, Language: tn.Language}.ToNodeID()
+		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 	}
 
 	// 导入引用

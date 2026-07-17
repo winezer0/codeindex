@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS edges (
     from_id          TEXT NOT NULL,
     to_id            TEXT NOT NULL,
     kind             TEXT NOT NULL,
+    source           TEXT NOT NULL DEFAULT 'unknown',
     file_path        TEXT NOT NULL DEFAULT '',
     line             INTEGER NOT NULL DEFAULT 0,
     confidence       REAL NOT NULL DEFAULT 1.0,

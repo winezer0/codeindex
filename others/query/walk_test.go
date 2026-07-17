@@ -11,10 +11,10 @@ import (
 
 // new-format stub node IDs generated via ToNode for stdlib symbols.
 var (
-	stubOSExecCommand   = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Source: basetypes.SourceStd, Language: "go", IsResolved: true}.ToNodeID()
-	stubNetHTTPGet      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", PkgName: "net/http", Source: basetypes.SourceStd, Language: "go", IsResolved: true}.ToNodeID()
-	stubFmtPrintln      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Source: basetypes.SourceStd, Language: "go", IsResolved: true}.ToNodeID()
-	stubOtherPkgCommand = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "other/pkg", Source: basetypes.SourceStd, Language: "go", IsResolved: true}.ToNodeID()
+	stubOSExecCommand   = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: "go", IsResolved: true}.ToNodeID()
+	stubNetHTTPGet      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Get", PkgName: "net/http", Language: "go", IsResolved: true}.ToNodeID()
+	stubFmtPrintln      = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: "go", IsResolved: true}.ToNodeID()
+	stubOtherPkgCommand = basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "other/pkg", Language: "go", IsResolved: true}.ToNodeID()
 )
 
 // newChainGraph 构造 A→B→C→D 线性链。
@@ -176,7 +176,7 @@ func TestResolveNodeID_PackageFuncOnlyMatchesStub(t *testing.T) {
 	// package.Func 形式查询：只应匹配存根节点（外部包），不匹配项目内 Command
 	id, err := e.resolveNodeID("exec.Command")
 	require.NoError(t, err, "exec.Command 应解析到存根节点")
-	assert.True(t, basetypes.IsExternalSource(id), "应匹配 stdlib 存根节点，非项目内 Command")
+	assert.Equal(t, "os/exec", basetypes.ParseUnifiedNodeID(id).PkgName, "??? stdlib ????????? Command")
 	assert.Equal(t, stubOSExecCommand, id, "应匹配 os/exec::Command 存根")
 
 	// 精确名查询 "Command" 本身多义（两个节点都叫 Command），
@@ -264,6 +264,6 @@ func TestResolveNodeID_PackageFuncDisambiguatesStubs(t *testing.T) {
 
 	id, err := e.resolveNodeID("exec.Command")
 	require.NoError(t, err)
-	assert.True(t, basetypes.IsExternalSource(id), "package.Func 形式应只匹配存根，不匹配项目内 Command")
+	assert.Equal(t, "os/exec", basetypes.ParseUnifiedNodeID(id).PkgName, "package.Func ??????????????? Command")
 	assert.Equal(t, stubOSExecCommand, id, "后缀 exec::Command 应命中 os/exec 而非 other/pkg")
 }

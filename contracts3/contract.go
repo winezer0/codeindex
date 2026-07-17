@@ -73,7 +73,7 @@ func (c Contract) EffectiveProject() string {
 func MakeContractID(source ContractType, name, method, typeName, pkg string) string {
 	return basetypes.ToNode{
 		NodeKind: basetypes.KindContract, Name: name, Method: method,
-		TypeName: typeName, PkgName: pkg, Source: string(source), IsResolved: true,
+		TypeName: typeName, PkgName: pkg, IsResolved: true,
 	}.ToNodeID()
 }
 
