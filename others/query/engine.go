@@ -126,6 +126,11 @@ func stubNodeSource(n *basetypes.Node) string {
 	case strings.HasPrefix(n.ID, "dep::"), strings.HasPrefix(n.ID, "ext::"), strings.HasPrefix(n.ID, "external-call::dep::"), strings.HasPrefix(n.ID, "external-call::ext::"):
 		return basetypes.SourceDep
 	}
+	// New format: external nodes have PkgName but no FilePath
+	tn := basetypes.ParseUnifiedNodeID(n.ID)
+	if tn.PkgName != "" && tn.FilePath == "" {
+		return basetypes.SourceDep
+	}
 	if n.Meta != nil {
 		if external, ok := n.Meta[basetypes.MetaIsExternal].(bool); ok && external {
 			return basetypes.SourceDep
