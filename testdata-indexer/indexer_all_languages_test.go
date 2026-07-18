@@ -8,19 +8,28 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer3"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
 
 type langTestCase struct {
 	Name string
 	Dir  string
-	Ext  string // just for documentation
+	Ext  string
+}
+
+type phaseTimings struct {
+	RegisterAll  time.Duration
+	TestdataScan time.Duration
+	IndexerNew   time.Duration
+	IndexCtx     time.Duration
+	Finalize     time.Duration
+	Total        time.Duration
 }
 
 func allLangTestCases() []langTestCase {
@@ -43,32 +52,78 @@ func allLangTestCases() []langTestCase {
 	}
 }
 
-// indexerRun 对指定目录执行 IndexCtx 全流程，返回边、节点及统计信息
-func indexerRun(t *testing.T, absRoot string) (allEdges []*basetypes.Edge, allNodes []*basetypes.Node, fileCount, nodeCount, edgeCount int, failedFiles, skippedFiles int) {
+func indexerRun(t *testing.T, absRoot string) (
+	allEdges []*basetypes.Edge,
+	allNodes []*basetypes.Node,
+	fileCount, nodeCount, edgeCount int,
+	failedFiles, skippedFiles int,
+	timings phaseTimings,
+) {
 	t.Helper()
 
+	totalStart := time.Now()
 	g := graph_memory.New()
-	logger := zap.NewNop()
-	cfg := indexer3.DefaultConfig()
-	cfg.CrashIsolation = false
-	cfg.EnableLSP = false
-	cfg.EnableSCIP = false
-	cfg.EnableContracts = false
-	cfg.MaxWorkers = 1
-	cfg.RepoPrefix = ""
+	logger, logs := newObservedLogger()
+	cfg := newTestdataIndexerConfig()
 
+	registerStart := time.Now()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
+	timings.RegisterAll = time.Since(registerStart)
 
+	scanStart := time.Now()
+	scannedFiles, err := scanVisibleFiles(absRoot)
+	require.NoError(t, err)
+	timings.TestdataScan = time.Since(scanStart)
+
+	indexerStart := time.Now()
 	idx, err := indexer3.New(g, reg, cfg, logger)
 	require.NoError(t, err)
-	defer func() { _ = idx.Close() }()
+	timings.IndexerNew = time.Since(indexerStart)
+	defer func() {
+		closeStart := time.Now()
+		_ = idx.Close()
+		timings.Finalize += time.Since(closeStart)
+	}()
 
+	indexStart := time.Now()
 	res, err := idx.IndexCtx(t.Context(), absRoot)
 	require.NoError(t, err)
 	require.NotNil(t, res)
+	timings.IndexCtx = time.Since(indexStart)
 
-	return idx.Graph().AllEdges(), idx.Graph().AllNodes(), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles
+	finalizeStart := time.Now()
+	requireSemanticEnrichmentNotCompleted(t, logs)
+	timings.Finalize += time.Since(finalizeStart)
+	timings.Total = time.Since(totalStart)
+
+	t.Logf("phase=register_all elapsed=%s", timings.RegisterAll)
+	t.Logf("phase=testdata_scan elapsed=%s files=%d", timings.TestdataScan, len(scannedFiles))
+	t.Logf("phase=indexer_new elapsed=%s", timings.IndexerNew)
+	t.Logf("phase=index_ctx elapsed=%s result_files=%d result_nodes=%d result_edges=%d failed=%d skipped=%d", timings.IndexCtx, res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles)
+	t.Logf("phase=finalize elapsed=%s", timings.Finalize)
+	t.Logf("phase=total elapsed=%s", timings.Total)
+
+	return idx.Graph().AllEdges(), idx.Graph().AllNodes(), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles, timings
+}
+
+func scanVisibleFiles(absRoot string) ([]string, error) {
+	files := make([]string, 0, 32)
+	err := filepath.WalkDir(absRoot, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		files = append(files, path)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	return files, nil
 }
 
 func classifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {
@@ -81,10 +136,44 @@ func classifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {
 }
 
 func edgeTargetResolved(e *basetypes.Edge) bool {
-	if strings.HasPrefix(e.To, "unresolved::") {
+	if e == nil {
 		return false
 	}
-	return true
+	return !strings.HasPrefix(e.To, basetypes.UnresolvedNodePrefix)
+}
+
+func TestEdgeTargetResolved(t *testing.T) {
+	unresolvedID := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "run",
+		IsResolved: false,
+	}.ToNodeID()
+	resolvedID := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "run",
+		FilePath:   "service.php",
+		StartLine:  10,
+		StartCol:   1,
+		IsResolved: true,
+	}.ToNodeID()
+
+	cases := []struct {
+		name string
+		edge *basetypes.Edge
+		want bool
+	}{
+		{name: "nil edge", edge: nil, want: false},
+		{name: "canonical unresolved target", edge: &basetypes.Edge{To: unresolvedID}, want: false},
+		{name: "canonical resolved target", edge: &basetypes.Edge{To: resolvedID}, want: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := edgeTargetResolved(tc.edge); got != tc.want {
+				t.Fatalf("edgeTargetResolved() = %t, want %t", got, tc.want)
+			}
+		})
+	}
 }
 
 type edgeRecord struct {
@@ -189,7 +278,6 @@ func computeEdgeStats(edges []*basetypes.Edge) []kindStat {
 	return stats
 }
 
-// TestIndexer_AllLanguages 对所有语言的 testdata 执行索引，输出 JSON 结果文件
 func TestIndexer_AllLanguages(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
@@ -199,8 +287,9 @@ func TestIndexer_AllLanguages(t *testing.T) {
 
 	for _, tc := range allLangTestCases() {
 		t.Run(tc.Name, func(t *testing.T) {
+			langStart := time.Now()
 			absRoot := filepath.Join(repoRoot, "testdata", tc.Dir)
-			edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles := indexerRun(t, absRoot)
+			edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, timings := indexerRun(t, absRoot)
 
 			result := indexResult{
 				Language:     tc.Name,
@@ -218,11 +307,15 @@ func TestIndexer_AllLanguages(t *testing.T) {
 
 			raw, err := json.MarshalIndent(result, "", "  ")
 			require.NoError(t, err)
+
+			writeStart := time.Now()
 			outPath := filepath.Join(outDir, fmt.Sprintf("testdata-%s-indexer-result.json", tc.Name))
 			require.NoError(t, os.WriteFile(outPath, raw, 0o644))
+			writeElapsed := time.Since(writeStart)
+			langElapsed := time.Since(langStart)
 
-			t.Logf("[%s] files=%d nodes=%d edges=%d failed=%d skipped=%d",
-				tc.Name, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles)
+			t.Logf("phase=report_write elapsed=%s path=%s", writeElapsed, outPath)
+			t.Logf("language=%s total_elapsed=%s files=%d nodes=%d edges=%d failed=%d skipped=%d register_all=%s testdata_scan=%s indexer_new=%s index_ctx=%s finalize=%s", tc.Name, langElapsed, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, timings.RegisterAll, timings.TestdataScan, timings.IndexerNew, timings.IndexCtx, timings.Finalize)
 		})
 	}
 }
