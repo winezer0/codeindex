@@ -1,8 +1,6 @@
-﻿package passes
+package passes
 
 import (
-	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -143,21 +141,23 @@ func externalCallImportType(oldTo basetypes.ToNode) string {
 }
 
 func isExternalTarget(to, source string) bool {
-	return strings.HasPrefix(to, "ext::") ||
-		strings.HasPrefix(to, "dep::") ||
-		basetypes.IsExternalSource(source)
+	toNode := basetypes.ParseToNode(to)
+	if toNode.Ecosys != "" && (toNode.PkgName != "" || toNode.Name != "") {
+		return true
+	}
+	return basetypes.IsExternalSource(source)
 }
 
 func parseExternalTarget(target, source string) (ecosystem, importPath string) {
-	switch {
-	case source == basetypes.SourceStd:
-		return "stdlib", basetypes.ParseUnifiedNodeID(target).PkgName
-	case basetypes.IsKnownExternal(source):
-		return "dep", basetypes.ParseUnifiedNodeID(target).PkgName
-	case strings.HasPrefix(target, "dep::"):
-		return "dep", strings.TrimPrefix(target, "dep::")
-	case strings.HasPrefix(target, "ext::"):
-		return "ext", strings.TrimPrefix(target, "ext::")
+	toNode := basetypes.ParseToNode(target)
+	if toNode.PkgName == "" {
+		return "", ""
+	}
+	if toNode.Ecosys != "" {
+		return toNode.Ecosys, toNode.PkgName
+	}
+	if basetypes.IsExternalSource(source) {
+		return source, toNode.PkgName
 	}
 	return "", ""
 }

@@ -198,7 +198,7 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 		Name:       "Println",
 		PkgName:    "fmt",
 		Language:   "go",
-		Ecosys:     "stdlib",
+		Ecosys:     basetypes.SourceStd,
 		ImportType: basetypes.ImportTypePackage,
 		IsResolved: true,
 	}.ToNodeID()
@@ -450,7 +450,7 @@ func TestGuardCrossPackageCalls_IgnoresCanonicalExternalImportTargets(t *testing
 		Name:       "fmt",
 		PkgName:    "fmt",
 		Language:   basetypes.LanguageGo,
-		Ecosys:     "stdlib",
+		Ecosys:     basetypes.SourceStd,
 		IsResolved: true,
 	}.ToNodeID()
 	g.AddEdge(&basetypes.Edge{From: "imp", To: externalImportTo, Kind: basetypes.EdgeImports, SourceFile: "main.go"})

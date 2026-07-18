@@ -1,4 +1,4 @@
-﻿package crossrepo
+package crossrepo
 
 import (
 	"strings"
@@ -49,15 +49,10 @@ func (cr *CrossRepoResolver) ResolveAll() int {
 }
 
 func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge) bool {
-	target := e.To
-	if !strings.HasPrefix(target, "import::") {
-		if parsed, ok := parseImportTarget(target); ok {
-			target = "import::" + parsed
-		} else {
-			return false
-		}
+	importPath, ok := parseImportTarget(e.To)
+	if !ok {
+		return false
 	}
-	importPath := strings.TrimPrefix(target, "import::")
 	if files := cr.dirIdx.matchByDir(importPath); len(files) > 0 {
 		cr.rewriteEdge(e, files[0].ID, 0.9, basetypes.OriginASTResolved)
 		return true
@@ -73,7 +68,6 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge) bool {
 	}
 	return false
 }
-
 func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 	target := extractCrossRepoName(e.To)
 	if target == "" {
@@ -119,8 +113,6 @@ func (cr *CrossRepoResolver) rewriteEdge(e *basetypes.Edge, newTo string, conf f
 
 func isResolved(to string) bool {
 	return !strings.HasPrefix(to, "UNRS::") &&
-		!strings.HasPrefix(to, "import::") &&
-		!strings.HasPrefix(to, "ext::") &&
 		!isCanonicalUnresolvedTarget(to)
 }
 

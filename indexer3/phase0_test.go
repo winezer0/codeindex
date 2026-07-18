@@ -17,10 +17,12 @@ import (
 
 func newTestIndexer(t *testing.T) *Indexer3 {
 	t.Helper()
+	cfg := DefaultConfig()
+	cfg.DisableSemanticEnrichment = true
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-	idx, err := New(g, reg, DefaultConfig(), zap.NewNop())
+	idx, err := New(g, reg, cfg, zap.NewNop())
 	require.NoError(t, err)
 	return idx
 }

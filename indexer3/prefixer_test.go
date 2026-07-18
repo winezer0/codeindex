@@ -61,7 +61,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1}
 	oldID := node.InitID()
-	externalID := "external-call::npm::lodash"
+	externalID := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "lodash", PkgName: "lodash", Ecosys: basetypes.SourceDep, IsResolved: true}.ToNodeID()
 	result := &basetypes.ExtractionResult{
 		Nodes: []*basetypes.Node{node},
 		Edges: []*basetypes.Edge{{From: oldID, To: externalID, Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep}},

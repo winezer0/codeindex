@@ -222,9 +222,10 @@ func testBRExternalCallStubs(t *testing.T, factory Factory) {
 	s := factory(t)
 	br := asBackendResolver(t, s)
 	s.AddNode(mkNode("a.go::Caller", "Caller", "a.go", basetypes.KindFunction))
-	// edge to ext::npm/foo::bar with no stub node
+	// edge to an external package with no stub node
+	externalID := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "bar", PkgName: "npm/foo", Ecosys: basetypes.SourceDep, IsResolved: true}.ToNodeID()
 	s.AddEdge(&basetypes.Edge{
-		From: "a.go::Caller", To: "ext::npm/foo::bar", Kind: basetypes.EdgeCalls,
+		From: "a.go::Caller", To: externalID, Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep,
 		SourceFile: "a.go", Line: 1, Origin: "",
 	})
 	n, err := br.ResolveExternalCallStubs()
@@ -238,7 +239,7 @@ func testBRExternalCallStubs(t *testing.T, factory Factory) {
 		t.Fatalf("ResolveExternalCallStubs resolved %d, want >= 1", n)
 	}
 	// stub node must now exist
-	if s.GetNode("ext::npm/foo::bar") == nil {
+	if s.GetNode(externalID) == nil {
 		t.Fatalf("external stub node not created")
 	}
 }

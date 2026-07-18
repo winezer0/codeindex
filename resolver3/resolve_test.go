@@ -39,7 +39,7 @@ func TestResolveByName_SamePackage(t *testing.T) {
 			makeNode("fn_b", basetypes.KindFunction, "Process", "pkg_b/process.go", "pkg_b"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::Process", basetypes.EdgeCalls),
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
 		},
 	)
 
@@ -69,8 +69,8 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 			makeNode("file_b", basetypes.KindFile, "pkg_b", "pkg_b/helper.go", "pkg_b"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::Helper", basetypes.EdgeCalls),
-			{From: "fn_caller", To: "import::pkg_b", Kind: basetypes.EdgeImports, SourceFile: "pkg_a/handler.go"},
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Helper", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
+			{From: "fn_caller", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "pkg_b", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: "pkg_a/handler.go"},
 		},
 	)
 
@@ -119,7 +119,7 @@ func TestResolveImport_DirectoryMatch(t *testing.T) {
 			makeNode("file_target", basetypes.KindFile, "gin", "vendor/github.com/gin-gonic/gin/gin.go", "vendor"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::import::vendor/github.com/gin-gonic/gin", basetypes.EdgeImports),
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/github.com/gin-gonic/gin", IsResolved: false}.ToNodeID(), basetypes.EdgeImports),
 		},
 	)
 
@@ -140,7 +140,7 @@ func TestLayeredConfidence(t *testing.T) {
 			makeNode("fn_other", basetypes.KindFunction, "Do", "other/do.go", "other"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::Do", basetypes.EdgeCalls),
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Do", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
 		},
 	)
 

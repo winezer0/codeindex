@@ -20,7 +20,7 @@ func TestCrossRepoImport_DirectoryMatch(t *testing.T) {
 	require.NotNil(t, cr)
 
 	// import::vendor/lib 应该匹配到 vendor/lib 目录下的文件
-	edge := &basetypes.Edge{From: "repo_b/pkg/main", To: "import::vendor/lib", Kind: basetypes.EdgeImports, SourceFile: "repo_b/main.go"}
+	edge := &basetypes.Edge{From: "repo_b/pkg/main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/lib", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: "repo_b/main.go"}
 	g.AddEdge(edge)
 
 	cr.ResolveAll()
@@ -43,7 +43,7 @@ func TestCrossRepoCall_SameWorkspace(t *testing.T) {
 	g.AddNode(caller)
 
 	// 跨仓库调用边
-	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: "ext::pkg::Process", Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.go"}
+	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", PkgName: "pkg", Ecosys: basetypes.SourceDep, IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, SourceFile: "pkg/main.go"}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepoResolver(g)
@@ -67,7 +67,7 @@ func TestCrossRepoCall_DifferentWorkspace(t *testing.T) {
 	caller := &basetypes.Node{ID: "repo_b/pkg.Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "repo_b", WorkspaceID: "ws-b"}
 	g.AddNode(caller)
 
-	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: "ext::pkg::Process", Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.go"}
+	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", PkgName: "pkg", Ecosys: basetypes.SourceDep, IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, SourceFile: "pkg/main.go"}
 	g.AddEdge(edge)
 
 	cr := NewCrossRepoResolver(g)

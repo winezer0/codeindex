@@ -89,7 +89,6 @@ func TestClassifyDroppedTarget(t *testing.T) {
 		ok     bool
 	}{
 		{"UNRS::Foo", "", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
-		{"ext::lodash.map", "", basetypes.EdgeCalls, BoundaryExternal, true},
 		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), basetypes.SourceStd, basetypes.EdgeCalls, BoundaryStub, true},
 		{"pkg/x.go::Real", "", basetypes.EdgeCalls, "", false},
 	}

@@ -2,7 +2,6 @@ package boundary
 
 import (
 	"sort"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
@@ -70,7 +69,8 @@ func ClassifyDroppedTarget(targetID, source string, kind basetypes.EdgeKind) (Bo
 	if repoutils.IsUnresolvedTarget(targetID) {
 		return BoundaryDynamicDispatch, true
 	}
-	if strings.HasPrefix(targetID, "ext::") || basetypes.IsKnownExternal(source) {
+	toNode := basetypes.ParseToNode(targetID)
+	if basetypes.IsKnownExternal(source) || toNode.Ecosys != "" {
 		return BoundaryExternal, true
 	}
 	return "", false

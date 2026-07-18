@@ -743,7 +743,7 @@ type EdgeAdjacencyForKinds interface {
 // ExternalCallCandidates 外部调用候选边专用下沉接口（可选）。
 // ExternalCallCandidateEdges 仅返回两类调用/引用边：
 // 1. 目标为未建立索引的外部包终端节点（第三方依赖、标准库、外部组件，含带仓库前缀的标准库节点）；
-// 2. 已预生成的 external-call:: 类型节点。
+// 2. 已预生成的 canonical external 类型节点。
 // 以上均是外部调用合成逻辑的目标数据。
 //
 // 磁盘后端利用通配符匹配+局部索引直接筛选数据，

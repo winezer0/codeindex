@@ -6,28 +6,26 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestExternalCallCandidateEdges 验证下推选择恰好选出
-// 外部包终端 (dep:: / std:: / ext::,
-// 按仓库前缀的 stdlib 形式, 以及已物化的 external-call::
-// 节点), 不包含其他内容 — 没有普通已解析的调用/引用边,
-// 没有非调用边。
+// TestExternalCallCandidateEdges verifies canonical external-edge pushdown selection.
 func TestExternalCallCandidateEdges(t *testing.T) {
 	s := openTestStore(t)
 
-	add := func(from, to string, kind basetypes.EdgeKind) {
-		s.AddEdge(&basetypes.Edge{From: from, To: to, Kind: kind, SourceFile: "a.go", Line: 1})
+	add := func(from, to, source string, kind basetypes.EdgeKind) {
+		s.AddEdge(&basetypes.Edge{From: from, To: to, Source: source, Kind: kind, SourceFile: "a.go", Line: 1})
+	}
+	external := func(name, pkg string) string {
+		return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, PkgName: pkg, Ecosys: basetypes.SourceDep, IsResolved: true}.ToNodeID()
 	}
 	// External terminals — should be selected.
-	add("a.go::f", "dep::github.com/x/y::Z", basetypes.EdgeCalls)
-	add("a.go::f", "std::fmt::Sprintf", basetypes.EdgeCalls)
-	add("a.go::f", "myrepo::std::net/http::Get", basetypes.EdgeCalls) // per-repo-prefixed stdlib form
-	add("a.go::f", "ext::svc.internal/api", basetypes.EdgeReferences)
-	add("a.go::f", "external-call::dep::github.com/a/b", basetypes.EdgeCalls) // already synthesized
+	add("a.go::f", external("Z", "github.com/x/y"), basetypes.SourceDep, basetypes.EdgeCalls)
+	add("a.go::f", external("Sprintf", "fmt"), basetypes.SourceStd, basetypes.EdgeCalls)
+	add("a.go::f", external("Get", "net/http"), basetypes.SourceStd, basetypes.EdgeCalls) // per-repo-prefixed stdlib form
+	add("a.go::f", external("api", "svc.internal/api"), basetypes.SourceDep, basetypes.EdgeReferences)
 	// Non-candidates — must NOT be selected.
-	add("a.go::f", "a.go::resolvedCallee", basetypes.EdgeCalls)   // ordinary resolved call
-	add("a.go::f", "UNRS::SomeName", basetypes.EdgeCalls)         // bare unresolved (no import evidence)
-	add("a.go::f", "a.go::SomeType", basetypes.EdgeImplements)    // not a call/ref edge
-	add("a.go::f", "dep::github.com/x/y::Z", basetypes.EdgeTests) // dep target but wrong kind
+	add("a.go::f", "a.go::resolvedCallee", "", basetypes.EdgeCalls)                           // ordinary resolved call
+	add("a.go::f", "UNRS::SomeName", "", basetypes.EdgeCalls)                                 // bare unresolved (no import evidence)
+	add("a.go::f", "a.go::SomeType", "", basetypes.EdgeImplements)                            // not a call/ref edge
+	add("a.go::f", external("Z", "github.com/x/y"), basetypes.SourceDep, basetypes.EdgeTests) // dep target but wrong kind
 
 	got := map[string]bool{}
 	for _, e := range s.ExternalCallCandidateEdges() {
@@ -35,11 +33,10 @@ func TestExternalCallCandidateEdges(t *testing.T) {
 	}
 
 	want := []string{
-		"dep::github.com/x/y::Z",
-		"std::fmt::Sprintf",
-		"myrepo::std::net/http::Get",
-		"ext::svc.internal/api",
-		"external-call::dep::github.com/a/b",
+		external("Z", "github.com/x/y"),
+		external("Sprintf", "fmt"),
+		external("Get", "net/http"),
+		external("api", "svc.internal/api"),
 	}
 	for _, w := range want {
 		if !got[w] {
@@ -53,7 +50,7 @@ func TestExternalCallCandidateEdges(t *testing.T) {
 		}
 	}
 	// The EdgeImplements/EdgeTests rows share targets with selected ones
-	// but must not inflate the count via the wrong kind: exactly the 5
+	// but must not inflate the count via the wrong kind: exactly the 4
 	// distinct external targets above, all from calls/references kinds.
 	if len(got) != len(want) {
 		t.Errorf("selected %d distinct targets, want %d: %v", len(got), len(want), got)

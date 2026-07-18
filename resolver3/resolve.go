@@ -80,15 +80,9 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if importPath, ok := parseImportTarget(e.To); ok {
 		return r.resolveImport(ctx, e, importPath)
 	}
-	target := strings.TrimPrefix(e.To, unresolvedPrefix)
-	if target == "" {
-		if importPath, ok := parseImportTarget(e.To); ok {
-			return r.resolveImport(ctx, e, importPath)
-		}
-		tn := basetypes.ParseUnifiedNodeID(e.To)
-		if tn.IsResolved || tn.Name == "" {
-			return false
-		}
+
+	tn := basetypes.ParseUnifiedNodeID(e.To)
+	if tn.Name != "" && !tn.IsResolved {
 		if tn.PkgName != "" && (tn.Method != "" || tn.Name != "") {
 			if r.resolveImportedCall(ctx, e, tn) {
 				return true
@@ -97,13 +91,9 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 		return r.resolveByName(ctx, e, tn.Name)
 	}
 
-	if strings.HasPrefix(target, "import::") {
-		return r.resolveImport(ctx, e, strings.TrimPrefix(target, "import::"))
-	}
-	if tn := basetypes.ParseUnifiedNodeID(e.To); tn.PkgName != "" && (tn.Method != "" || tn.Name != "") {
-		if r.resolveImportedCall(ctx, e, tn) {
-			return true
-		}
+	target := strings.TrimPrefix(e.To, unresolvedPrefix)
+	if target == "" {
+		return false
 	}
 	return r.resolveByName(ctx, e, target)
 }
@@ -380,13 +370,9 @@ func (r *Resolver) resolveModuleLinks(ctx *ResolverContext) int {
 		if e.Kind != basetypes.EdgeImports {
 			continue
 		}
-		importPath := strings.TrimPrefix(e.To, "ext::import::")
-		if importPath == e.To {
-			if parsed, ok := parseImportTarget(e.To); ok && basetypes.IsExternalSource(e.Source) {
-				importPath = parsed
-			} else {
-				continue
-			}
+		importPath, ok := parseImportTarget(e.To)
+		if !ok {
+			continue
 		}
 		oldTo := e.To
 		if mod := findModuleNode(ctx, importPath); mod != nil {
@@ -400,7 +386,6 @@ func (r *Resolver) resolveModuleLinks(ctx *ResolverContext) int {
 	}
 	return count
 }
-
 func findModuleNode(ctx *ResolverContext, importPath string) *basetypes.Node {
 	var best *basetypes.Node
 	bestLen := 0

@@ -392,13 +392,8 @@ func (s *Store) EdgesByKinds(kinds []basetypes.EdgeKind) iter.Seq[*basetypes.Edg
 	}
 }
 
-// externalCallTargetPredicate selects edges whose target is an
-// external-package terminal (dep:: / std:: / ext::, including the
-// per-repo-prefixed stdlib form) or an already-materialised
-// external-call:: node. Shared verbatim by ExternalCallCandidateEdges and
-// the edges_external partial index (schema.go) so SQLite matches the
-// partial index for the query — keep the two identical.
-const externalCallTargetPredicate = `(to_id GLOB 'dep::*' OR to_id GLOB 'ext::*' OR to_id GLOB 'std::*' OR to_id GLOB '*::std::*' OR to_id GLOB 'external-call::*')`
+// externalCallTargetPredicate selects canonical external edges by Edge.Source.
+const externalCallTargetPredicate = `source IN ('dep','std','rpc','miss')`
 
 // ExternalCallCandidateEdges implements graph_store.ExternalCallCandidates: it
 // returns only the call / reference edges the external-call synthesizer

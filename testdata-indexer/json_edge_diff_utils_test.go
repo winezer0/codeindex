@@ -196,9 +196,6 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 			if trailingSym(c.To) == wantName && wantName != "" {
 				score += 2
 			}
-			if basetypes.IsUnresolvedTarget(c.To) && strings.HasPrefix(basetypes.UnresolvedName(c.To), "ext::") {
-				score++
-			}
 			if score > bestScore {
 				bestScore = score
 				bestIdx = i
@@ -253,9 +250,8 @@ func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
 	}
-	return strings.HasPrefix(to, "external::") ||
-		strings.HasPrefix(to, "stdlib::") ||
-		strings.HasPrefix(to, "dep::")
+	tn := basetypes.ParseToNode(to)
+	return tn.IsResolved && tn.Ecosys != ""
 }
 
 func trailingSym(id string) string {

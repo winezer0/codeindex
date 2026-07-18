@@ -4,19 +4,16 @@ import "github.com/winezer0/parser/basetypes"
 
 func parseImportTarget(target string) (string, bool) {
 	toNode := basetypes.ParseToNode(target)
-	if (toNode.Name != "" || toNode.PkgName != "") && !toNode.IsResolved {
-		if toNode.NodeKind == "" || toNode.NodeKind == basetypes.KindImport {
-			if toNode.PkgName != "" {
-				return toNode.PkgName, true
-			}
-			return toNode.Name, true
-		}
+	if toNode.IsResolved || (toNode.Name == "" && toNode.PkgName == "") {
+		return "", false
 	}
-	const importPrefix = "import::"
-	if len(target) > len(importPrefix) && target[:len(importPrefix)] == importPrefix {
-		return target[len(importPrefix):], true
+	if toNode.NodeKind != "" && toNode.NodeKind != basetypes.KindImport {
+		return "", false
 	}
-	return "", false
+	if toNode.PkgName != "" {
+		return toNode.PkgName, true
+	}
+	return toNode.Name, true
 }
 
 func isCanonicalUnresolvedTarget(target string) bool {
@@ -29,8 +26,5 @@ func isCanonicalUnresolvedTarget(target string) bool {
 
 func isCanonicalExternalTarget(target string) bool {
 	toNode := basetypes.ParseToNode(target)
-	if toNode.IsResolved && toNode.Ecosys != "" {
-		return true
-	}
-	return len(target) > 5 && target[:5] == "ext::"
+	return toNode.IsResolved && toNode.Ecosys != ""
 }

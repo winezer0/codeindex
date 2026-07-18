@@ -71,6 +71,7 @@ func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer3.I
 	cfg := indexer3.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
+	cfg.DisableSemanticEnrichment = true
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = prefix
 	idx, err := indexer3.New(g, reg, cfg, nil)
@@ -263,6 +264,7 @@ func TestOutputSQLite(t *testing.T) {
 	cfg := indexer3.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
+	cfg.DisableSemanticEnrichment = true
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = "example.com/test"
 	idx, err := indexer3.New(store, reg, cfg, nil)

@@ -31,26 +31,22 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 		if e.To == "" {
 			continue
 		}
-		var importedDir string
-		if path, ok := parseLegacyImportTarget(e.To); ok {
-			if files := ctx.dirIndex[path]; len(files) > 0 {
-				importedDir = filepath.Dir(files[0].FilePath)
-			} else if last := lastPathComp(path); last != "" {
-				if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
-					importedDir = filepath.Dir(files[0].FilePath)
-				}
+		importPath, ok := parseImportTarget(e.To)
+		if !ok {
+			if basetypes.IsExternalSource(e.Source) {
+				continue
 			}
-		} else if path, ok := parseImportTarget(e.To); ok {
-			if files := ctx.dirIndex[path]; len(files) > 0 {
-				importedDir = filepath.Dir(files[0].FilePath)
-			} else if last := lastPathComp(path); last != "" {
-				if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
-					importedDir = filepath.Dir(files[0].FilePath)
-				}
-			}
-		} else if !basetypes.IsExternalSource(e.Source) {
 			if n := g.GetNode(e.To); n != nil && n.Kind == basetypes.KindFile {
-				importedDir = filepath.Dir(n.FilePath)
+				add(e.SourceFile, filepath.Dir(n.FilePath))
+			}
+			continue
+		}
+		var importedDir string
+		if files := ctx.dirIndex[importPath]; len(files) > 0 {
+			importedDir = filepath.Dir(files[0].FilePath)
+		} else if last := lastPathComp(importPath); last != "" {
+			if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
+				importedDir = filepath.Dir(files[0].FilePath)
 			}
 		}
 		if importedDir != "" {
