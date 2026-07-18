@@ -140,6 +140,22 @@ func TestResolveBuiltins_RewritesCanonicalUnresolvedBareName(t *testing.T) {
 	}
 }
 
+func TestResolveBuiltins_RewritesTypedFunctionTarget(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	edge := &basetypes.Edge{From: "fn", To: makeUnresolvedNamed(basetypes.KindFunction, "make"), Kind: basetypes.EdgeCalls}
+	g.AddEdge(edge)
+
+	count := ResolveBuiltins(g)
+	if count != 1 {
+		t.Fatalf("expected 1 builtin rewrite, got %d", count)
+	}
+	parsed := basetypes.ParseToNode(edge.To)
+	if !parsed.IsResolved || parsed.NodeKind != basetypes.KindBuiltin || parsed.Name != "make" {
+		t.Fatalf("expected resolved builtin make, got %+v", parsed)
+	}
+}
+
 func TestResolveImports_UsesCanonicalImportPath(t *testing.T) {
 	g := newPassStore()
 	moduleID := basetypes.ToNode{
@@ -399,7 +415,7 @@ func TestWalkFileUnresolvedEdges_WrongFile(t *testing.T) {
 	}
 }
 
-func TestBindBareName_IgnoresTypedUnresolvedTarget(t *testing.T) {
+func TestBindBareName_RewritesTypedUnresolvedTarget(t *testing.T) {
 	g := newPassStore()
 	owner := "pkg/foo.go::Handler"
 	g.AddNode(makeTestNode(owner, basetypes.KindFunction, "Handler", "pkg/foo.go"))
@@ -411,11 +427,11 @@ func TestBindBareName_IgnoresTypedUnresolvedTarget(t *testing.T) {
 	g.AddEdge(edge)
 
 	count := BindBareNameScopeRefs(g)
-	if count != 0 {
-		t.Fatalf("expected 0 rewrites, got %d", count)
+	if count != 1 {
+		t.Fatalf("expected 1 rewrite, got %d", count)
 	}
-	if got := basetypes.ParseToNode(edge.To).Name; got != "req" {
-		t.Fatalf("expected unresolved target name req, got %q", got)
+	if edge.To != paramID {
+		t.Fatalf("expected typed target to bind to param %s, got %s", paramID, edge.To)
 	}
 }
 

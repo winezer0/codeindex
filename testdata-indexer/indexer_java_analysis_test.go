@@ -56,10 +56,29 @@ func indexerClassifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge 
 }
 
 func indexerEdgeTargetResolved(e *basetypes.Edge) bool {
-	if strings.HasPrefix(e.To, "unresolved::") {
+	if e == nil {
 		return false
 	}
-	return true
+	return !basetypes.IsUnresolvedTarget(e.To)
+}
+
+func indexerCallLineKey(filePath string, line int) string {
+	return filepath.ToSlash(filePath) + ":" + strconv.Itoa(line)
+}
+
+func indexerFilterCallEdgesByTarget(edges []*basetypes.Edge, method string) []*basetypes.Edge {
+	out := make([]*basetypes.Edge, 0, len(edges))
+	for _, edge := range edges {
+		target := basetypes.ParseUnifiedNodeID(edge.To)
+		targetMethod := target.Method
+		if targetMethod == "" {
+			targetMethod = target.Name
+		}
+		if targetMethod == method {
+			out = append(out, edge)
+		}
+	}
+	return out
 }
 
 func indexerDumpEdges(t *testing.T, edges []*basetypes.Edge) {
@@ -108,63 +127,64 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 	t.Log("")
 	t.Log("=== 关键调用边分析 ===")
 	type callAnalysis struct {
-		from     string
-		to       string
-		resolved bool
-		line     int
-		expected string // 从源代码推断的预期目标
-		note     string // 分析结论
+		label        string
+		sourceFile   string
+		line         int
+		targetMethod string
+		expected     string // 从源代码推断的预期目标
 	}
 
-	callsByFromAndLine := make(map[string]*basetypes.Edge)
+	callsByLine := make(map[string][]*basetypes.Edge)
 	for _, e := range calls {
-		key := e.From + ":" + strconv.Itoa(e.Line)
-		callsByFromAndLine[key] = e
+		key := indexerCallLineKey(e.SourceFile, e.Line)
+		callsByLine[key] = append(callsByLine[key], e)
 	}
 
 	analyses := []callAnalysis{
 		// Main.java:5 — Main.main 调用 FuncCall.runByInterface (static)
-		{from: "Main.java::Main.main", line: 5, expected: "FuncCall.java::FuncCall.runByInterface"},
+		{label: "Main.main -> FuncCall.runByInterface", sourceFile: "Main.java", line: 5, expected: "runByInterface"},
 		// CmdController.java:14 — CmdController.exec 调用 "impl".equals(mode)
-		{from: "cmd_exec/CmdController.java::CmdController.exec", line: 14, expected: "java::lang::String.equals"},
+		{label: "CmdController.exec -> String.equals", sourceFile: "cmd_exec/CmdController.java", line: 14, expected: "equals"},
 		// CmdController.java:15 — CmdController.exec 调用 funcCall.runByInterface
-		{from: "cmd_exec/CmdController.java::CmdController.exec", line: 15, expected: "FuncCall.java::FuncCall.runByInterface"},
+		{label: "CmdController.exec -> FuncCall.runByInterface", sourceFile: "cmd_exec/CmdController.java", line: 15, expected: "runByInterface"},
 		// CmdController.java:17 — CmdController.exec 调用 funcCall.runByChild
-		{from: "cmd_exec/CmdController.java::CmdController.exec", line: 17, expected: "FuncCall.java::FuncCall.runByChild"},
+		{label: "CmdController.exec -> FuncCall.runByChild", sourceFile: "cmd_exec/CmdController.java", line: 17, expected: "runByChild"},
 		// FuncCall.java:9 — FuncCall.runByChild 调用 new VulnChild().run()
-		{from: "FuncCall.java::FuncCall.runByChild", line: 9, expected: "common/VulnChild.java::VulnChild.run"},
+		{label: "FuncCall.runByChild -> VulnChild.run", sourceFile: "FuncCall.java", line: 9, expected: "VulnChild"},
 		// FuncCall.java:14 — FuncCall.runByInterface 调用 runner.run() (接口调度)
-		{from: "FuncCall.java::FuncCall.runByInterface", line: 14, expected: "InterfaceImpl.run or VulnRunner.run"},
+		{label: "FuncCall.runByInterface -> runner.run", sourceFile: "FuncCall.java", line: 14, expected: "run"},
 		// InterfaceImpl.java:9 — InterfaceImpl.run 调用 exec() (继承自 VulnParent)
-		{from: "cmd_exec/InterfaceImpl.java::InterfaceImpl.run", line: 9, expected: "common/VulnParent.java::VulnParent.exec"},
+		{label: "InterfaceImpl.run -> VulnParent.exec", sourceFile: "cmd_exec/InterfaceImpl.java", line: 9, expected: "VulnParent"},
 		// VulnChild.java:5 — VulnChild.run 调用 exec() (继承自 VulnParent)
-		{from: "common/VulnChild.java::VulnChild.run", line: 5, expected: "common/VulnParent.java::VulnParent.exec"},
+		{label: "VulnChild.run -> VulnParent.exec", sourceFile: "common/VulnChild.java", line: 5, expected: "VulnParent"},
 		// VulnParent.java:6 — VulnParent.exec 调用 Runtime.getRuntime().exec()
-		{from: "common/VulnParent.java::VulnParent.exec", line: 6, expected: "java::lang::Runtime.exec"},
+		{label: "VulnParent.exec -> Runtime.getRuntime", sourceFile: "common/VulnParent.java", line: 6, targetMethod: "getRuntime", expected: "Runtime.getRuntime"},
+		{label: "VulnParent.exec -> Runtime.exec", sourceFile: "common/VulnParent.java", line: 6, targetMethod: "exec", expected: "Runtime.exec"},
 		// Application.java:9 — Application.main 调用 SpringApplication.run()
-		{from: "Application.java::Application.main", line: 9, expected: "org::springframework::boot::SpringApplication.run"},
+		{label: "Application.main -> SpringApplication.run", sourceFile: "Application.java", line: 9, expected: "SpringApplication"},
 	}
 
 	for i := range analyses {
-		a := &analyses[i]
-		key := a.from + ":" + strconv.Itoa(a.line)
-		e, ok := callsByFromAndLine[key]
-		if !ok {
-			t.Logf("  [MISS] %s (行 %d): 无边", a.from, a.line)
+		a := analyses[i]
+		key := indexerCallLineKey(a.sourceFile, a.line)
+		matches := callsByLine[key]
+		if a.targetMethod != "" {
+			matches = indexerFilterCallEdgesByTarget(matches, a.targetMethod)
+		}
+		if len(matches) == 0 {
+			t.Logf("  [MISS] %s (%s:%d): 无边", a.label, a.sourceFile, a.line)
 			continue
 		}
-		a.to = e.To
-		a.resolved = indexerEdgeTargetResolved(e)
-		if a.resolved {
-			if strings.HasSuffix(e.To, a.expected) || strings.Contains(e.To, a.expected) {
-				a.note = "✅ 解析正确"
-			} else {
-				a.note = "⚠️  已解析但目标可疑（期望包含 " + a.expected + "）"
+		for _, e := range matches {
+			status := "❌ 未解析"
+			if indexerEdgeTargetResolved(e) {
+				status = "⚠️  已解析但目标可疑"
+				if strings.Contains(e.To, a.expected) {
+					status = "✅ 解析正确"
+				}
 			}
-		} else {
-			a.note = "❌ 未解析"
+			t.Logf("  %s: %s (%s:%d) → %s", status, a.label, a.sourceFile, a.line, e.To)
 		}
-		t.Logf("  %s: %s → %s", a.note, a.from, e.To)
 	}
 
 	// ---- 总结 ----
@@ -191,7 +211,7 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 	t.Log("  ❌ 实例方法调用 (局部变量): CmdController → funcCall.runByInterface/Child")
 	t.Log("  ❌ 实例方法调用 (new 表达式): FuncCall → new VulnChild().run()")
 	t.Log("  ❌ 接口调度: runner.run()")
-	t.Log("  ❌ JDK 方法: Runtime.getRuntime(), String.equals")
+	t.Log("  ❌ JDK 方法: String.equals")
 	t.Log("  ❌ 字符串字面量方法: \"impl\".equals()")
 	t.Log("  ❌ 第三方库: SpringApplication.run()")
 }

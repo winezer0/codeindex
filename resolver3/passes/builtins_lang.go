@@ -18,7 +18,7 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 		if targetNode.IsResolved || targetNode.Name == "" {
 			continue
 		}
-		if targetNode.NodeKind != "" {
+		if targetNode.NodeKind != "" && targetNode.NodeKind != basetypes.KindFunction {
 			continue
 		}
 		name := targetNode.Name

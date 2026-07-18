@@ -112,6 +112,9 @@ func (cr *CrossRepoResolver) rewriteEdge(e *basetypes.Edge, newTo string, conf f
 }
 
 func isResolved(to string) bool {
+	if strings.Contains(to, basetypes.UnresolvedNodePrefix) {
+		return false
+	}
 	return !strings.HasPrefix(to, "UNRS::") &&
 		!isCanonicalUnresolvedTarget(to)
 }
@@ -129,8 +132,11 @@ func callerPkgName(g graph_store.Store, nodeID string) string {
 
 func extractCrossRepoName(nodeID string) string {
 	toNode := basetypes.ParseToNode(nodeID)
-	if !toNode.IsResolved && toNode.Name != "" {
-		return toNode.Name
+	if idx := strings.Index(nodeID, basetypes.UnresolvedNodePrefix); idx > 0 {
+		return extractCrossRepoName(nodeID[idx:])
+	}
+	if !toNode.IsResolved {
+		return toNodeSymbolName(toNode)
 	}
 	if idx := strings.LastIndex(nodeID, "::"); idx >= 0 {
 		return nodeID[idx+2:]

@@ -29,3 +29,10 @@
 - 2026-07-18: codeindex/resolver3 non-pass resolver code now treats unresolved imports/calls and external targets as canonical ToNode values. esolve.go, lookup_indexes.go, crossrepo/*, and imports/* no longer depend on UNRS::, import::, ext::, dep::, or module:: string slicing in the hot path; they read NodeKind, IsResolved, PkgName, Name, and Ecosys instead.
 
 - 2026-07-18: resolver3 main strategy is rebuilt from the archived reference under eferences/mgcodesec, then layered with canonical-ID compatibility only at parse boundaries. Legacy UNRS:: / import:: / module:: behavior remains intact so resolver ranking and workspace gating do not drift during ID migration.
+
+## Canonical ToNode resolver compatibility fixes
+
+- 2026-07-18: resolver3 import target extraction now accepts canonical `KindImport` ToNodes even when `IsResolved=true`. Parser-side Go import edges use resolved import ToNodes to represent structured import paths, so resolver must treat `KindImport` as an import descriptor rather than a final graph node.
+- 2026-07-18: unresolved call name extraction now falls back from `Name` to `Method`. This covers method-only ToNodes such as TypeScript member calls and repo-prefixed canonical unresolved IDs.
+- 2026-07-18: imported-call rematching now includes transient sources (`SourceImport`, `SourceUnknown`) and is restricted to `EdgeCalls`, preventing import edges from entering call-specific rewrite logic.
+- 2026-07-18: builtin and bare-name passes now accept typed unresolved ToNodes. `KindFunction` can resolve to builtins, while `KindLocal` and `KindParam` can bind to in-scope local or parameter nodes. The previous typed-unresolved skip test was rewritten to assert the new behavior.

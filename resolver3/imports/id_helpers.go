@@ -5,7 +5,7 @@ import "github.com/winezer0/parser/basetypes"
 
 func parseImportTarget(target string) (string, bool) {
 	toNode := basetypes.ParseToNode(target)
-	if toNode.IsResolved || (toNode.Name == "" && toNode.PkgName == "") {
+	if toNode.Name == "" && toNode.PkgName == "" {
 		return "", false
 	}
 	if toNode.NodeKind != "" && toNode.NodeKind != basetypes.KindImport {

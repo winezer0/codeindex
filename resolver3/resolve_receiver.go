@@ -1,0 +1,129 @@
+package resolver3
+
+import (
+	"strings"
+
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
+)
+
+type builtinMethodSpec struct {
+	pkgName string
+	name    string
+}
+
+func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {
+	receiverType := edgeReceiverType(e)
+	if receiverType == "" || methodName == "" {
+		return false
+	}
+	if candidate := receiverMatchedCandidate(ctx.nodesByName[methodName], receiverType); candidate != nil {
+		e.To = candidate.ID
+		e.Confidence = 0.93
+		e.Origin = basetypes.OriginASTResolved
+		return true
+	}
+	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
+		return r.resolveBuiltinMethod(e, receiverType, methodName, spec)
+	}
+	return false
+}
+
+func edgeReceiverType(e *basetypes.Edge) string {
+	if e == nil || e.Meta == nil {
+		return ""
+	}
+	receiverType, _ := e.Meta[basetypes.MetaReceiverType].(string)
+	return simpleTypeName(receiverType)
+}
+
+func receiverMatchedCandidate(candidates []*basetypes.Node, receiverType string) *basetypes.Node {
+	for _, c := range candidates {
+		if c == nil || c.Kind != basetypes.KindMethod {
+			continue
+		}
+		if receiverTypeMatches(c.TypeName, receiverType) {
+			return c
+		}
+	}
+	return nil
+}
+
+func receiverTypeMatches(candidateType string, receiverType string) bool {
+	candidateType = simpleTypeName(candidateType)
+	receiverType = simpleTypeName(receiverType)
+	return candidateType != "" && candidateType == receiverType
+}
+
+func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (builtinMethodSpec, bool) {
+	language := edgeLanguage(e)
+	symbol := receiverType + "." + methodName
+	if !builtin.IsBuiltin(language, symbol) {
+		return builtinMethodSpec{}, false
+	}
+	if pkgName := builtinReceiverPkgName(receiverType, language); pkgName != "" {
+		return builtinMethodSpec{pkgName: pkgName, name: symbol}, true
+	}
+	return builtinMethodSpec{pkgName: receiverType, name: symbol}, true
+}
+
+func builtinReceiverPkgName(receiverType string, language string) string {
+	if receiverType == "Runtime" && (language == basetypes.LanguageJava || language == basetypes.LanguageKotlin) {
+		return "java.lang.Runtime"
+	}
+	return ""
+}
+
+func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) bool {
+	language := edgeLanguage(e)
+	toNode := basetypes.ToNode{
+		NodeKind:   basetypes.KindBuiltin,
+		Name:       spec.name,
+		PkgName:    spec.pkgName,
+		TypeName:   receiverType,
+		Method:     methodName,
+		Language:   language,
+		IsResolved: true,
+	}
+	nodeID := toNode.ToNodeID()
+	if r.graph.GetNode(nodeID) == nil {
+		r.graph.AddNode(&basetypes.Node{
+			ID:       nodeID,
+			Kind:     basetypes.KindBuiltin,
+			Name:     spec.name,
+			PkgName:  spec.pkgName,
+			TypeName: receiverType,
+			Language: language,
+			Meta: map[string]any{
+				"synthetic": true,
+				"builtin":   true,
+			},
+		})
+	}
+	e.To = nodeID
+	e.Confidence = 0.9
+	e.Origin = basetypes.OriginASTResolved
+	return true
+}
+
+func edgeLanguage(e *basetypes.Edge) string {
+	if e == nil {
+		return ""
+	}
+	tn := basetypes.ParseUnifiedNodeID(e.To)
+	if tn.Language != "" {
+		return tn.Language
+	}
+	return ""
+}
+
+func simpleTypeName(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	if idx := strings.LastIndex(name, "."); idx >= 0 {
+		name = name[idx+1:]
+	}
+	return strings.TrimSpace(name)
+}

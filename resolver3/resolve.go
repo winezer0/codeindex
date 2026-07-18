@@ -82,13 +82,17 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 	}
 
 	tn := basetypes.ParseUnifiedNodeID(e.To)
-	if tn.Name != "" && !tn.IsResolved {
-		if tn.PkgName != "" && (tn.Method != "" || tn.Name != "") {
+	targetName := toNodeSymbolName(tn)
+	if targetName != "" && !tn.IsResolved {
+		if e.Kind == basetypes.EdgeCalls && edgeReceiverType(e) != "" {
+			return r.resolveReceiverCall(ctx, e, targetName)
+		}
+		if tn.PkgName != "" {
 			if r.resolveImportedCall(ctx, e, tn) {
 				return true
 			}
 		}
-		return r.resolveByName(ctx, e, tn.Name)
+		return r.resolveByName(ctx, e, targetName)
 	}
 
 	target := strings.TrimPrefix(e.To, unresolvedPrefix)
@@ -195,6 +199,9 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, 
 	}
 	if methodName == "" {
 		return false
+	}
+	if e.Kind == basetypes.EdgeCalls && edgeReceiverType(e) != "" {
+		return r.resolveReceiverCall(ctx, e, methodName)
 	}
 	candidates := ctx.nodesByName[methodName]
 	if len(candidates) == 0 {
@@ -343,7 +350,10 @@ func (r *Resolver) ResolveAllWithContext() int {
 		}
 	}
 	for _, e := range r.graph.AllEdges() {
-		if !basetypes.IsExternalSource(e.Source) {
+		if e.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		if !basetypes.IsExternalSource(e.Source) && !basetypes.IsTransientSource(e.Source) {
 			continue
 		}
 		tn := basetypes.ParseUnifiedNodeID(e.To)
@@ -361,58 +371,6 @@ func (r *Resolver) ResolveAllWithContext() int {
 	}
 	count += r.resolveModuleLinks(ctx)
 	return count
-}
-
-func (r *Resolver) resolveModuleLinks(ctx *ResolverContext) int {
-	count := 0
-	var batch []graph_store.EdgeReindex
-	for _, e := range r.graph.AllEdges() {
-		if e.Kind != basetypes.EdgeImports {
-			continue
-		}
-		importPath, ok := parseImportTarget(e.To)
-		if !ok {
-			continue
-		}
-		oldTo := e.To
-		if mod := findModuleNode(ctx, importPath); mod != nil {
-			e.To = mod.ID
-			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
-			count++
-		}
-	}
-	if len(batch) > 0 {
-		r.graph.ReindexEdges(batch)
-	}
-	return count
-}
-func findModuleNode(ctx *ResolverContext, importPath string) *basetypes.Node {
-	var best *basetypes.Node
-	bestLen := 0
-	for _, n := range ctx.nodeByID {
-		if n == nil || n.Kind != basetypes.KindModule {
-			continue
-		}
-		name := n.Name
-		if name == "" {
-			name = modulePathFromID(n.ID)
-		}
-		if name == "" {
-			continue
-		}
-		if importPath == name {
-			return n
-		}
-		if strings.HasPrefix(importPath, name+"/") && len(name) > bestLen {
-			best = n
-			bestLen = len(name)
-		}
-	}
-	return best
-}
-
-func modulePathFromID(id string) string {
-	return parseModulePath(id)
 }
 
 var _ = sync.WaitGroup{}

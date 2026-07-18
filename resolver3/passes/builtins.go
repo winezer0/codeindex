@@ -43,7 +43,7 @@ func builtinTarget(nodeID string) string {
 	if targetNode.IsResolved || targetNode.Name == "" {
 		return ""
 	}
-	if targetNode.NodeKind != "" {
+	if targetNode.NodeKind != "" && targetNode.NodeKind != basetypes.KindFunction {
 		return ""
 	}
 	return targetNode.Name

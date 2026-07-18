@@ -63,7 +63,7 @@ func tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNode, g graph_st
 	if targetNode.IsResolved || targetNode.Name == "" {
 		return ""
 	}
-	if targetNode.NodeKind != "" {
+	if !isScopeReferenceTargetKind(targetNode.NodeKind) {
 		return ""
 	}
 	name := targetNode.Name
@@ -82,6 +82,10 @@ func tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNode, g graph_st
 	oldTo := e.To
 	e.To = chosen
 	return oldTo
+}
+
+func isScopeReferenceTargetKind(kind basetypes.NodeKind) bool {
+	return kind == "" || kind == basetypes.KindLocal || kind == basetypes.KindParam
 }
 
 func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {

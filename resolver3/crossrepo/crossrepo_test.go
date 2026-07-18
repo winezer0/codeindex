@@ -116,6 +116,24 @@ func TestCrossRepoCall_CanonicalUnresolvedTarget(t *testing.T) {
 	assert.True(t, edge.CrossRepo)
 }
 
+func TestCrossRepoCall_RepoPrefixedCanonicalUnresolvedTarget(t *testing.T) {
+	g := graph_memory.New()
+	provider := &basetypes.Node{ID: "repo_a/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", FilePath: "pkg/svc.go", PkgName: "repo_a", WorkspaceID: "myapp"}
+	g.AddNode(provider)
+	caller := &basetypes.Node{ID: "repo_b/pkg.Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "repo_b", WorkspaceID: "myapp"}
+	g.AddNode(caller)
+	target := "repo_b::" + basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID()
+	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: target, Kind: basetypes.EdgeCalls, SourceFile: "pkg/main.go"}
+	g.AddEdge(edge)
+
+	cr := NewCrossRepoResolver(g)
+	cr.SetWorkspaceMembership(func(repoPrefix string) string { return "myapp" })
+	cr.ResolveAll()
+
+	assert.Equal(t, "repo_a/pkg.Process", edge.To)
+	assert.True(t, edge.CrossRepo)
+}
+
 func TestCrossRepoImport_CanonicalImportTarget(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "repo_a/vendor/lib/api.go", Kind: basetypes.KindFile, Name: "api.go", FilePath: "vendor/lib/api.go", PkgName: "repo_a"})

@@ -270,3 +270,90 @@ func TestResolveImport_CanonicalImportToNode(t *testing.T) {
 		t.Fatal("canonical import target should resolve to directory-matched file node")
 	}
 }
+
+func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
+			makeNode("file_target", basetypes.KindFile, "user", "svc/user/user.go", "svc"),
+		},
+		[]*basetypes.Edge{
+			{
+				From: "fn_caller",
+				To: basetypes.ToNode{
+					NodeKind:   basetypes.KindImport,
+					PkgName:    "svc/user",
+					IsResolved: true,
+				}.ToNodeID(),
+				Kind: basetypes.EdgeImports,
+			},
+		},
+	)
+
+	r := New(store)
+	r.ResolveAll()
+
+	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
+		t.Fatal("resolved canonical import ToNode should still resolve to the file node")
+	}
+}
+
+func TestResolveByName_MethodOnlyTarget(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "svc/main.go", "svc"),
+			makeNode("method_run", basetypes.KindMethod, "Run", "svc/worker.go", "svc"),
+		},
+		[]*basetypes.Edge{
+			makeEdge(
+				"fn_caller",
+				basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "Run", IsResolved: false}.ToNodeID(),
+				basetypes.EdgeCalls,
+			),
+		},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 method-only resolution, got %d", count)
+	}
+	if findEdge(store, "fn_caller", "method_run", basetypes.EdgeCalls) == nil {
+		t.Fatal("method-only unresolved target should resolve by Method")
+	}
+}
+
+func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "svc/main.go", "svc"),
+			makeNode("method_run", basetypes.KindMethod, "Run", "svc/user/user.go", "svc"),
+		},
+		[]*basetypes.Edge{
+			{
+				From: "fn_caller",
+				To: basetypes.ToNode{
+					NodeKind:   basetypes.KindMethod,
+					Name:       "Run",
+					Method:     "Run",
+					PkgName:    "svc/user",
+					IsResolved: true,
+				}.ToNodeID(),
+				Kind:   basetypes.EdgeCalls,
+				Source: basetypes.SourceImport,
+			},
+		},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 SourceImport rewrite, got %d", count)
+	}
+	if findEdge(store, "fn_caller", "method_run", basetypes.EdgeCalls) == nil {
+		t.Fatal("SourceImport resolved target should rewrite to workspace method")
+	}
+}
