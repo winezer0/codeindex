@@ -15,3 +15,4 @@
 - resolver3 增加 receiver-aware 约束：带 `receiver_type` 的方法调用必须匹配目标方法所属 `TypeName` 或标准库 builtin；即使目标带 `PkgName:*` 进入 imported-call 路径，也不允许回退到本地同名方法。
 - 标准库映射接入 `parser/langmeta/builtin`：Java 补 `Runtime.getRuntime`，新增 Kotlin builtin 表覆盖 `Runtime.getRuntime`、`Runtime.exec`、`ProcessBuilder.start` 和常见 Kotlin 类型。resolver 仍在本地补充 `java.lang.Runtime` 包名，用于生成更完整的 builtin ToNode。
 - 运行 testdata-indexer 时发现 Go 解析器已有编译阻塞：`emitSingleParam` 使用了不存在的局部变量 `src`。为解除测试阻塞，最小修复为读取 `ctx.src`，未改动 Go 数据流语义。
+- PHP 成员方法调用边复用现有 `$var = new Class()` 类型环境，并为 `(new Class())->method()` 直接从 receiver AST 提取 `Class`，写入 ToNode.TypeName 和 `receiver_type`；未给 `$this->method()` 强行补类型，避免在 receiver-aware resolver 尚未支持继承匹配时阻断继承方法解析。
