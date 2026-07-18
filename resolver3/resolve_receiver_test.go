@@ -136,3 +136,52 @@ func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language s
 	}
 	t.Fatal("expected Runtime.exec builtin edge")
 }
+
+// TestResolveMethodCall_WithReceiverTypeMatchesParentMethod ???? receiver ????????
+func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
+	store := newTestStore()
+	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.java"}
+	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "VulnChild", FilePath: "common/VulnChild.java"}
+	method := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", TypeName: "VulnParent"}
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
+	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "VulnChild"}
+
+	store.AddBatch(
+		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), parent, child, method},
+		[]*basetypes.Edge{{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends}, callEdge},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected parent method resolution, got %d", count)
+	}
+	if findEdge(store, "fn_caller", "method_parent_exec", basetypes.EdgeCalls) == nil {
+		t.Fatal("child receiver should resolve inherited parent method")
+	}
+}
+
+// TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent ???? receiver ???????????
+func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testing.T) {
+	store := newTestStore()
+	method := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", TypeName: "VulnParent"}
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
+	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime"}
+
+	store.AddBatch(
+		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), method},
+		[]*basetypes.Edge{callEdge},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected Runtime builtin resolution, got %d", count)
+	}
+	if findEdge(store, "fn_caller", "method_parent_exec", basetypes.EdgeCalls) != nil {
+		t.Fatal("unrelated receiver must not resolve to local parent method")
+	}
+	requireRuntimeBuiltinEdge(t, store.GetOutEdges("fn_caller"), basetypes.LanguageJava)
+}

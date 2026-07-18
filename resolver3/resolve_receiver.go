@@ -17,7 +17,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	if receiverType == "" || methodName == "" {
 		return false
 	}
-	if candidate := receiverMatchedCandidate(ctx.nodesByName[methodName], receiverType); candidate != nil {
+	if candidate := receiverMatchedCandidate(ctx, ctx.nodesByName[methodName], receiverType); candidate != nil {
 		e.To = candidate.ID
 		e.Confidence = 0.93
 		e.Origin = basetypes.OriginASTResolved
@@ -37,22 +37,41 @@ func edgeReceiverType(e *basetypes.Edge) string {
 	return simpleTypeName(receiverType)
 }
 
-func receiverMatchedCandidate(candidates []*basetypes.Node, receiverType string) *basetypes.Node {
+func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string) *basetypes.Node {
 	for _, c := range candidates {
 		if c == nil || c.Kind != basetypes.KindMethod {
 			continue
 		}
-		if receiverTypeMatches(c.TypeName, receiverType) {
+		if receiverTypeMatches(ctx, c.TypeName, receiverType) {
 			return c
 		}
 	}
 	return nil
 }
 
-func receiverTypeMatches(candidateType string, receiverType string) bool {
+func receiverTypeMatches(ctx *ResolverContext, candidateType string, receiverType string) bool {
 	candidateType = simpleTypeName(candidateType)
 	receiverType = simpleTypeName(receiverType)
-	return candidateType != "" && candidateType == receiverType
+	if candidateType == "" || receiverType == "" {
+		return false
+	}
+	if candidateType == receiverType {
+		return true
+	}
+	return receiverHasAncestor(ctx, receiverType, candidateType, map[string]bool{})
+}
+
+func receiverHasAncestor(ctx *ResolverContext, receiverType, candidateType string, seen map[string]bool) bool {
+	if ctx == nil || seen[receiverType] {
+		return false
+	}
+	seen[receiverType] = true
+	for parent := range ctx.typeParents[receiverType] {
+		if parent == candidateType || receiverHasAncestor(ctx, parent, candidateType, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 func builtinMethod(receiverType string, methodName string, e *basetypes.Edge) (builtinMethodSpec, bool) {

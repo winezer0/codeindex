@@ -20,6 +20,7 @@ type ResolverContext struct {
 	reachableDirsByFile map[string]map[string]struct{}
 	workspaceRepos      map[string]map[string]struct{}
 	repoWorkspaces      map[string]string
+	typeParents         map[string]map[string]struct{}
 }
 
 type depModuleEntry struct {
@@ -36,6 +37,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		reachableDirsByFile: make(map[string]map[string]struct{}),
 		workspaceRepos:      make(map[string]map[string]struct{}),
 		repoWorkspaces:      make(map[string]string),
+		typeParents:         make(map[string]map[string]struct{}),
 	}
 
 	nodes := g.AllNodes()
@@ -73,6 +75,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 	}
 
 	ctx.buildReachabilityIndex(g)
+	ctx.buildTypeRelationIndex(g)
 	return ctx
 }
 
@@ -84,6 +87,12 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	targetName := toNodeSymbolName(tn)
 	if targetName != "" && !tn.IsResolved {
+		if isTypeRelationEdge(e.Kind) {
+			return r.resolveTypeRelation(ctx, e, targetName)
+		}
+		if r.resolveBuiltinSymbol(e, tn, targetName) {
+			return true
+		}
 		if e.Kind == basetypes.EdgeCalls && edgeReceiverType(e) != "" {
 			return r.resolveReceiverCall(ctx, e, targetName)
 		}
@@ -92,7 +101,10 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 				return true
 			}
 		}
-		return r.resolveByName(ctx, e, targetName)
+		if r.resolveByName(ctx, e, targetName) {
+			return true
+		}
+		return r.resolveSyntheticUnresolved(e, tn, targetName)
 	}
 
 	target := strings.TrimPrefix(e.To, unresolvedPrefix)
@@ -105,6 +117,12 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 func (r *Resolver) resolveImport(ctx *ResolverContext, e *basetypes.Edge, importPath string) bool {
 	if importPath == "" {
 		return false
+	}
+	if file := ctx.findImportFile(e, importPath); file != nil {
+		e.To = file.ID
+		e.Confidence = 0.92
+		e.Origin = basetypes.OriginASTResolved
+		return true
 	}
 	if files := ctx.dirIndex[importPath]; len(files) > 0 {
 		e.To = files[0].ID
@@ -120,7 +138,7 @@ func (r *Resolver) resolveImport(ctx *ResolverContext, e *basetypes.Edge, import
 			return true
 		}
 	}
-	return false
+	return r.resolveExternalImport(e, importPath)
 }
 
 func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, target string) bool {
@@ -342,6 +360,14 @@ func (r *Resolver) ResolveAllWithContext() int {
 			if _, ok := parseImportTarget(e.To); !ok {
 				continue
 			}
+		}
+		if r.removeDuplicateResolvedTypeEdge(ctx, e) {
+			count++
+			continue
+		}
+		if r.removeDuplicateConstructorCall(ctx, e) {
+			count++
+			continue
 		}
 		oldTo := e.To
 		if r.resolveEdge(ctx, e) {

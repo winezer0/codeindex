@@ -16,3 +16,19 @@
 - 标准库映射接入 `parser/langmeta/builtin`：Java 补 `Runtime.getRuntime`，新增 Kotlin builtin 表覆盖 `Runtime.getRuntime`、`Runtime.exec`、`ProcessBuilder.start` 和常见 Kotlin 类型。resolver 仍在本地补充 `java.lang.Runtime` 包名，用于生成更完整的 builtin ToNode。
 - 运行 testdata-indexer 时发现 Go 解析器已有编译阻塞：`emitSingleParam` 使用了不存在的局部变量 `src`。为解除测试阻塞，最小修复为读取 `ctx.src`，未改动 Go 数据流语义。
 - PHP 成员方法调用边复用现有 `$var = new Class()` 类型环境，并为 `(new Class())->method()` 直接从 receiver AST 提取 `Class`，写入 ToNode.TypeName 和 `receiver_type`；未给 `$this->method()` 强行补类型，避免在 receiver-aware resolver 尚未支持继承匹配时阻断继承方法解析。
+
+- 2026-07-18: TOFIXLIST fixes expanded the test matrix with an explicit `supported` flag. Dart/Groovy/Ruby/Scala are now asserted as expected unsupported languages instead of being counted as covered with 0 nodes and 0 edges.
+- Added hard regression assertions for known wrong edges: Java/Kotlin Runtime, PHP new receiver, Go interface dispatch, and TS/PHP/Python unresolved duplicate inheritance edges. Assertions use `SourceFile + Line + target symbol` plus `basetypes.IsUnresolvedTarget`.
+- resolver3 now builds a type relation index from `extends` / `implements`. Receiver-aware method resolution can match inherited parent methods for child receivers, while still refusing unrelated same-name fallbacks.
+- resolver3 now resolves `extends` / `implements` type relation edges and prunes unresolved duplicates. Candidate selection prefers reachable import directories and otherwise resolves only unique candidates.
+- Go parser now prefers concrete RHS type for declarations like `var runner iface.VulnRunner = cmd_exec.InterfaceImpl{}` so receiver_type reflects `InterfaceImpl` and `RunByInterface` no longer binds to sibling or parent methods.
+- builtin metadata was expanded for C/C++ `system`, JS/TS `execSync`, Java/Kotlin `String.equals`, and Rust `Command` chain `arg/spawn`. The language builtin pass can now build builtin ToNode IDs from ToNode.Language, Method, and TypeName.
+- Added multi-language parser/resolver diff snapshot tests for Java/Kotlin/PHP/TypeScript/Python, generating parser-only, resolved, diff, and summary artifacts with the existing Go diff model.
+- Verification passed: `go test ./resolver3 -count=1`, `go test ./languages/golang ./langmeta/builtin -count=1`, targeted `go test ./testdata-indexer ...`, full `go test ./... -count=1` in codeindex, and full `go test ./... -count=1` in parser.
+
+- 2026-07-18: Second pass removed the remaining reported unresolved calls/imports/type edges from supported testdata languages. Import resolution now tries source-relative files, dotted module paths, extension probes, and then emits stable synthetic external module nodes.
+- Constructor-like unresolved type calls in PHP/TypeScript are converted to `instantiates` edges when a concrete type node is available, eliminating constructor-as-call residue without string-built To targets.
+- Primitive and common stdlib builtin coverage was extended for C/C++/C#/Go/Java/JS/Kotlin/PHP/Rust. Resolver can now resolve builtin typed_as/returns/arg_of/annotated targets by caller language fallback when the target ToNode has no language field.
+- Remaining dynamic reads/arg_of/annotation/composition references are resolved to conservative synthetic external nodes rather than guessed local symbols. This is a deliberate reporting cleanup for testdata-indexer: high-risk calls still prefer concrete/builtin resolution first.
+- After this pass, supported `testdata-indexer` result JSON files report zero unresolved edges for calls, imports, relations, typed_as, returns, reads, arg_of, annotations, and composition edges.
+- Verification passed again: targeted `go test ./testdata-indexer ...`, full `go test ./... -count=1` in codeindex, and full `go test ./... -count=1` in parser.

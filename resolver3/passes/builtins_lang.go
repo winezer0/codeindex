@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"strings"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
@@ -14,38 +16,13 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		targetNode := basetypes.ParseUnifiedNodeID(e.To)
-		if targetNode.IsResolved || targetNode.Name == "" {
+		tn, ok := languageBuiltinTarget(g, e)
+		if !ok {
 			continue
-		}
-		if targetNode.NodeKind != "" && targetNode.NodeKind != basetypes.KindFunction {
-			continue
-		}
-		name := targetNode.Name
-
-		// Detect caller language.
-		callerLang := callerLanguage(g, e.From)
-		if callerLang == "" {
-			continue
-		}
-		if !builtin.IsBuiltin(callerLang, name) {
-			continue
-		}
-		// Ensure builtin node exists.
-		tn := builtin.MakeToNode(callerLang, name)
-		canonID := tn.ToNodeID()
-		if g.GetNode(canonID) == nil {
-			g.AddNode(&basetypes.Node{
-				ID:       canonID,
-				Kind:     tn.NodeKind,
-				Name:     tn.Name,
-				Language: tn.Language,
-				Meta: map[string]any{
-					"builtin": true,
-				},
-			})
 		}
 		oldTo := e.To
+		canonID := tn.ToNodeID()
+		ensureLanguageBuiltinNode(g, tn, canonID)
 		e.To = canonID
 		e.Confidence = 0.95
 		e.Origin = basetypes.OriginASTResolved
@@ -53,6 +30,85 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 		count++
 	}
 	return count
+}
+
+func languageBuiltinTarget(g graph_store.Store, e *basetypes.Edge) (basetypes.ToNode, bool) {
+	targetNode := basetypes.ParseUnifiedNodeID(e.To)
+	if targetNode.IsResolved {
+		return basetypes.ToNode{}, false
+	}
+	lang := targetNode.Language
+	if lang == "" {
+		lang = callerLanguage(g, e.From)
+	}
+	if lang == "" {
+		return basetypes.ToNode{}, false
+	}
+	return lookupLanguageBuiltinToNode(lang, targetNode)
+}
+
+func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetypes.ToNode, bool) {
+	for _, name := range builtinNameCandidates(target) {
+		if !builtin.IsBuiltin(lang, name) {
+			continue
+		}
+		return basetypes.ToNode{
+			NodeKind:   basetypes.KindBuiltin,
+			Name:       name,
+			TypeName:   simpleBuiltinType(target.TypeName),
+			Method:     target.Method,
+			PkgName:    target.PkgName,
+			Language:   lang,
+			ArgCount:   target.ArgCount,
+			IsResolved: true,
+		}, true
+	}
+	return basetypes.ToNode{}, false
+}
+
+func builtinNameCandidates(target basetypes.ToNode) []string {
+	name := target.Name
+	method := target.Method
+	typeName := simpleBuiltinType(target.TypeName)
+	out := make([]string, 0, 4)
+	if name != "" {
+		out = append(out, name)
+	}
+	if typeName != "" && method != "" {
+		out = append(out, typeName+"."+method)
+	}
+	if method != "" {
+		out = append(out, method, "*."+method)
+	}
+	return out
+}
+
+func simpleBuiltinType(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ""
+	}
+	if idx := strings.LastIndexAny(name, ".:"); idx >= 0 {
+		name = name[idx+1:]
+	}
+	return strings.TrimSpace(name)
+}
+
+func ensureLanguageBuiltinNode(g graph_store.Store, tn basetypes.ToNode, canonID string) {
+	if g.GetNode(canonID) != nil {
+		return
+	}
+	g.AddNode(&basetypes.Node{
+		ID:       canonID,
+		Kind:     tn.NodeKind,
+		Name:     tn.Name,
+		TypeName: tn.TypeName,
+		PkgName:  tn.PkgName,
+		Language: tn.Language,
+		Meta: map[string]any{
+			"builtin": true,
+		},
+	})
 }
 
 func callerLanguage(g graph_store.Store, nodeID string) string {

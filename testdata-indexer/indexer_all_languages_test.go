@@ -18,9 +18,10 @@ import (
 )
 
 type langTestCase struct {
-	Name string
-	Dir  string
-	Ext  string
+	Name      string
+	Dir       string
+	Ext       string
+	Supported bool
 }
 
 type phaseTimings struct {
@@ -34,21 +35,21 @@ type phaseTimings struct {
 
 func allLangTestCases() []langTestCase {
 	return []langTestCase{
-		{Name: "c", Dir: "c"},
-		{Name: "cpp", Dir: "cpp"},
-		{Name: "cs", Dir: "cs"},
-		{Name: "dart", Dir: "dart"},
-		{Name: "go", Dir: "go"},
-		{Name: "groovy", Dir: "groovy"},
-		{Name: "java", Dir: "java"},
-		{Name: "js", Dir: "js"},
-		{Name: "kotlin", Dir: "kotlin"},
-		{Name: "php", Dir: "php"},
-		{Name: "python", Dir: "python"},
-		{Name: "ruby", Dir: "ruby"},
-		{Name: "rust", Dir: "rust"},
-		{Name: "scala", Dir: "scala"},
-		{Name: "ts", Dir: "ts"},
+		{Name: "c", Dir: "c", Supported: true},
+		{Name: "cpp", Dir: "cpp", Supported: true},
+		{Name: "cs", Dir: "cs", Supported: true},
+		{Name: "dart", Dir: "dart", Supported: false},
+		{Name: "go", Dir: "go", Supported: true},
+		{Name: "groovy", Dir: "groovy", Supported: false},
+		{Name: "java", Dir: "java", Supported: true},
+		{Name: "js", Dir: "js", Supported: true},
+		{Name: "kotlin", Dir: "kotlin", Supported: true},
+		{Name: "php", Dir: "php", Supported: true},
+		{Name: "python", Dir: "python", Supported: true},
+		{Name: "ruby", Dir: "ruby", Supported: false},
+		{Name: "rust", Dir: "rust", Supported: true},
+		{Name: "scala", Dir: "scala", Supported: false},
+		{Name: "ts", Dir: "ts", Supported: true},
 	}
 }
 
@@ -203,6 +204,7 @@ type kindStat struct {
 
 type indexResult struct {
 	Language     string       `json:"language"`
+	Supported    bool         `json:"supported"`
 	FileCount    int          `json:"fileCount"`
 	NodeCount    int          `json:"nodeCount"`
 	EdgeCount    int          `json:"edgeCount"`
@@ -278,6 +280,24 @@ func computeEdgeStats(edges []*basetypes.Edge) []kindStat {
 	return stats
 }
 
+func assertLanguageSupportStatus(t *testing.T, tc langTestCase, absRoot string, fileCount, nodeCount, edgeCount int) {
+	t.Helper()
+	visibleFiles, err := scanVisibleFiles(absRoot)
+	require.NoError(t, err)
+	require.NotEmpty(t, visibleFiles, "testdata directory should contain files")
+
+	if !tc.Supported {
+		require.Zero(t, fileCount, "unsupported language must not be counted as indexed files")
+		require.Zero(t, nodeCount, "unsupported language must not report covered nodes")
+		require.Zero(t, edgeCount, "unsupported language must not report covered edges")
+		return
+	}
+
+	require.Greater(t, fileCount, 0, "supported language must index files")
+	require.Greater(t, nodeCount, 0, "supported language must emit nodes")
+	require.Greater(t, edgeCount, 0, "supported language must emit edges")
+}
+
 func TestIndexer_AllLanguages(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
@@ -291,8 +311,11 @@ func TestIndexer_AllLanguages(t *testing.T) {
 			absRoot := filepath.Join(repoRoot, "testdata", tc.Dir)
 			edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, timings := indexerRun(t, absRoot)
 
+			assertLanguageSupportStatus(t, tc, absRoot, fileCount, nodeCount, edgeCount)
+
 			result := indexResult{
 				Language:     tc.Name,
+				Supported:    tc.Supported,
 				FileCount:    fileCount,
 				NodeCount:    nodeCount,
 				EdgeCount:    edgeCount,
