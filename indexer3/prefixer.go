@@ -1,80 +1,103 @@
 package indexer3
 
 import (
-	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/winezer0/codeindex/pkg/projectdetect"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// applyRepoPrefix 为 ExtractionResult 中的所有节点设置RepoPrefix， 并补充 QualName。
-func (idx *Indexer3) applyRepoPrefix(nodes []*basetypes.Node, edges []*basetypes.Edge) {
-	if idx.repoPrefix == "" {
+// applyIdentityScope injects indexer scope and atomically rewrites local IDs.
+func (idx *Indexer3) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) {
+	if result == nil {
 		return
 	}
-	prefix := idx.repoPrefix + "/"
 
-	// 重写节点 ID 和文件路径，设置 PkgName 和 QualName
-	for _, n := range nodes {
-		if !strings.HasPrefix(n.ID, prefix) {
-			n.ID = prefix + n.ID
-		}
-		if n.FilePath != "" && !strings.HasPrefix(n.FilePath, prefix) {
-			n.FilePath = prefix + n.FilePath
-		}
-		// 设置仓库前缀（多仓库隔离标识）
-		if idx.repoPrefix != "" {
-			n.RepoPrefix = idx.repoPrefix
-		}
+	projectID := projectdetect.DetectProjectID(filepath.Join(absRoot, relPath))
+	idMap := idx.rewriteScopedNodes(result.Nodes, projectID)
+	idx.rewriteScopedEdges(result.Edges, idMap, projectID)
+	idx.rewriteScopedConstValues(result.ConstValues, idMap)
+}
 
-		// 更新 workspace_id 元数据
-		if idx.workspaceID != "" {
-			n.WorkspaceID = idx.workspaceID
+func (idx *Indexer3) rewriteScopedNodes(nodes []*basetypes.Node, projectID string) map[string]string {
+	idMap := make(map[string]string, len(nodes))
+	for _, node := range nodes {
+		if node == nil {
+			continue
 		}
-
-		// 自动推导 ProjectID：从文件路径向上查找项目配置文件。
-		// 若节点已有 ProjectID（由外部注入）则保留。
-		if n.ProjectID == "" {
-			n.ProjectID = projectdetect.DetectProjectID(n.FilePath)
-		}
-
-		// TODO 后面的不知道还需要吗
-		// 填充 PkgName（提取器未设置时用 indexer 配置）
-		if n.PkgName == "" {
-			n.PkgName = idx.repoPrefix
-		}
-		// 填充 TypeName（从 Meta[basetypes.MetaReceiver] 提取，兼容直接构造的节点）
-		if n.TypeName == "" && n.Meta != nil {
-			if recv, ok := n.Meta[basetypes.MetaReceiver].(string); ok {
-				n.TypeName = recv
-			}
-		}
-		// 填充 QualName（无论是否已设置，都用目录前缀保证唯一性）
-		if n.PkgName != "" {
-			dir := path.Dir(n.FilePath)
-			if dir == "." {
-				dir = ""
-			}
-			dir = strings.ReplaceAll(dir, "/", ".")
-			if n.TypeName != "" {
-				n.QualName = dir + "/" + n.PkgName + "." + n.TypeName + "." + n.Name
-			} else {
-				n.QualName = dir + "/" + n.PkgName + "." + n.Name
-			}
+		oldID := node.ID
+		idx.applyNodeScope(node, projectID)
+		node.InitID()
+		if oldID != "" {
+			idMap[oldID] = node.ID
 		}
 	}
+	return idMap
+}
 
-	// 重写边的端点 ID 和文件路径
-	for _, e := range edges {
-		if !strings.HasPrefix(e.From, prefix) {
-			e.From = prefix + e.From
-		}
-		if !strings.HasPrefix(e.To, prefix) && !basetypes.IsUnresolvedTarget(e.To) && !basetypes.IsExternalSource(e.Source) {
-			e.To = prefix + e.To
-		}
-		if e.SourceFile != "" && !strings.HasPrefix(e.SourceFile, prefix) {
-			e.SourceFile = prefix + e.SourceFile
+func (idx *Indexer3) applyNodeScope(node *basetypes.Node, projectID string) {
+	node.RepoPrefix = idx.repoPrefix
+	node.WorkspaceID = idx.workspaceID
+	if node.ProjectID == "" {
+		node.ProjectID = projectID
+	}
+	if node.TypeName == "" && node.Meta != nil {
+		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {
+			node.TypeName = receiver
 		}
 	}
+}
+
+func (idx *Indexer3) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, projectID string) {
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if id, ok := idMap[edge.From]; ok {
+			edge.From = id
+		}
+		idx.rewriteScopedEdgeTarget(edge, idMap, projectID)
+	}
+}
+
+func (idx *Indexer3) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[string]string, projectID string) {
+	if id, ok := idMap[edge.To]; ok {
+		edge.To = id
+		return
+	}
+	if edge.To == "" || basetypes.IsExternalSource(edge.Source) {
+		return
+	}
+
+	toNode := basetypes.ParseToNode(edge.To)
+	if toNode.ID == "" {
+		return
+	}
+	if toNode.RepoPrefix == "" {
+		toNode.RepoPrefix = idx.repoPrefix
+	}
+	if toNode.WorkspaceID == "" {
+		toNode.WorkspaceID = idx.workspaceID
+	}
+	if toNode.ProjectID == "" {
+		toNode.ProjectID = projectID
+	}
+	edge.To = toNode.InitID()
+}
+
+func (idx *Indexer3) rewriteScopedConstValues(values []*basetypes.ConstValue, idMap map[string]string) {
+	for _, value := range values {
+		if value == nil {
+			continue
+		}
+		if id, ok := idMap[value.NodeID]; ok {
+			value.NodeID = id
+		}
+	}
+}
+
+// scopedFilePath returns a normalized repository-relative path for comparisons.
+func scopedFilePath(filePath string) string {
+	return strings.TrimPrefix(filepath.ToSlash(filePath), "./")
 }

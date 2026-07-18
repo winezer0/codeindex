@@ -2,18 +2,15 @@ package crossrepo
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// workspaceIndex maps workspaceID → set of repo prefixes in that workspace.
 type workspaceIndex struct {
 	members map[string]map[string]struct{}
 }
 
-// buildWorkspaceIndex constructs the workspace index from repo→workspace mapping.
 func buildWorkspaceIndex(g graph_store.Store, wsFn func(repoPrefix string) string) *workspaceIndex {
 	idx := &workspaceIndex{members: make(map[string]map[string]struct{})}
 	if wsFn == nil {
@@ -37,7 +34,6 @@ func buildWorkspaceIndex(g graph_store.Store, wsFn func(repoPrefix string) strin
 	return idx
 }
 
-// SameWorkspace reports whether two repo prefixes are in the same workspace.
 func (wi *workspaceIndex) SameWorkspace(repoA, repoB string) bool {
 	if repoA == repoB {
 		return true
@@ -52,13 +48,10 @@ func (wi *workspaceIndex) SameWorkspace(repoA, repoB string) bool {
 	return false
 }
 
-// reachabilityChecker checks whether a target directory is reachable from a caller file
-// via import edges. Returns a function that checks reachability.
 type reachabilityChecker struct {
 	reachable map[string]map[string]struct{}
 }
 
-// buildReachabilityIndex constructs the import-reachability index.
 func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 	rc := &reachabilityChecker{reachable: make(map[string]map[string]struct{})}
 	add := func(callerFile, dir string) {
@@ -73,14 +66,12 @@ func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 		set[dir] = struct{}{}
 	}
 
-	// Seed: every file's own directory is reachable.
 	for n := range g.NodesByKind(basetypes.KindFile) {
 		if n.FilePath != "" {
 			add(n.FilePath, filepath.Dir(n.FilePath))
 		}
 	}
 
-	// Walk import edges.
 	for e := range g.EdgesByKind(basetypes.EdgeImports) {
 		if e.To == "" || isUnresolvedImport(e.To) {
 			continue
@@ -96,18 +87,21 @@ func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 	return rc
 }
 
-// CanReach reports whether the caller file can reach the target directory.
 func (rc *reachabilityChecker) CanReach(callerFile, targetDir string) bool {
 	dirs, ok := rc.reachable[callerFile]
 	if !ok {
-		return true // No restriction if caller has no imports
+		return true
 	}
 	_, reachable := dirs[targetDir]
 	return reachable
 }
 
 func isUnresolvedImport(to string) bool {
-	return strings.HasPrefix(to, "UNRS::") ||
-		strings.HasPrefix(to, "import::") ||
-		strings.HasPrefix(to, "ext::")
+	if isCanonicalExternalTarget(to) {
+		return true
+	}
+	if _, ok := parseImportTarget(to); ok {
+		return true
+	}
+	return isCanonicalUnresolvedTarget(to)
 }

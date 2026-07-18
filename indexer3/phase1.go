@@ -112,7 +112,7 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 
 	idx.detectEntrypoints(relPath, lang, result)
 
-	idx.applyRepoPrefix(result.Nodes, result.Edges)
+	idx.applyIdentityScope(absRoot, relPath, result)
 
 	idx.graph.AddBatch(result.Nodes, result.Edges)
 

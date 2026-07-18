@@ -21,7 +21,6 @@ func ResolveBuiltins(g graph_store.Store) int {
 			tn := builtin.MakeToNode(basetypes.LanguageGo, target)
 			canonID := tn.ToNodeID()
 			e.To = canonID
-			// Ensure builtin node exists.
 			if g.GetNode(canonID) == nil {
 				g.AddNode(&basetypes.Node{
 					ID:       canonID,
@@ -40,25 +39,14 @@ func ResolveBuiltins(g graph_store.Store) int {
 }
 
 func builtinTarget(nodeID string) string {
-	// Extract bare name from "func::Name" or "meth::Name" patterns
-	if idx := lastIndex(nodeID, "::"); idx >= 0 {
-		name := nodeID[idx+2:]
-		// Strip receiver: (*T).Method → Method
-		if dot := lastIndex(name, "."); dot >= 0 {
-			name = name[dot+1:]
-		}
-		return name
+	targetNode := basetypes.ParseToNode(nodeID)
+	if targetNode.IsResolved || targetNode.Name == "" {
+		return ""
 	}
-	return ""
-}
-
-func lastIndex(s, sub string) int {
-	for i := len(s) - len(sub); i >= 0; i-- {
-		if s[i:i+len(sub)] == sub {
-			return i
-		}
+	if targetNode.NodeKind != "" {
+		return ""
 	}
-	return -1
+	return targetNode.Name
 }
 
 // ResolveImports resolves import paths to module nodes.
@@ -68,7 +56,6 @@ func ResolveImports(g graph_store.Store) int {
 		if e.Kind != basetypes.EdgeImports {
 			continue
 		}
-		// Find matching module node by import path
 		impPath := importPath(e.To)
 		if impPath == "" {
 			continue
@@ -77,7 +64,7 @@ func ResolveImports(g graph_store.Store) int {
 			if n == nil || n.Kind != basetypes.KindModule {
 				continue
 			}
-			if n.Name == impPath || n.ID == "module::"+impPath {
+			if n.Name == impPath || n.PkgName == impPath {
 				e.To = n.ID
 				count++
 				break
@@ -88,9 +75,12 @@ func ResolveImports(g graph_store.Store) int {
 }
 
 func importPath(edgeTo string) string {
-	// edgeTo format: ext::<path> or import::<path>
-	if idx := lastIndex(edgeTo, "::"); idx >= 0 {
-		return edgeTo[idx+2:]
+	targetNode := basetypes.ParseToNode(edgeTo)
+	if targetNode.PkgName != "" {
+		return targetNode.PkgName
+	}
+	if targetNode.Name != "" {
+		return targetNode.Name
 	}
 	return ""
 }

@@ -30,7 +30,8 @@ func WalkFileUnresolvedEdges(g graph_store.Store, filePath string, fn func(e *ba
 }
 
 func isUnresolvedTarget(to string) bool {
-	return len(to) >= 6 && to[:6] == "UNRS::"
+	targetNode := basetypes.ParseToNode(to)
+	return !targetNode.IsResolved && targetNode.Name != ""
 }
 
 // Ensure basetypes is used.

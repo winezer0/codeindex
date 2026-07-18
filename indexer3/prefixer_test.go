@@ -1,0 +1,74 @@
+package indexer3
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
+	root := t.TempDir()
+	projectDir := filepath.Join(root, "services", "order")
+	require.NoError(t, os.MkdirAll(projectDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "go.mod"), []byte("module example/order\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "main.go"), []byte("package order\n"), 0o644))
+
+	node := &basetypes.Node{
+		Kind:      basetypes.KindFunction,
+		Name:      "Run",
+		FilePath:  "services/order/main.go",
+		StartLine: 3,
+		StartCol:  1,
+		Language:  basetypes.LanguageGo,
+	}
+	oldID := node.InitID()
+	unresolvedID := basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       "Missing",
+		IsResolved: false,
+	}.ToNodeID()
+	result := &basetypes.ExtractionResult{
+		Nodes: []*basetypes.Node{node},
+		Edges: []*basetypes.Edge{
+			{From: oldID, To: oldID, Kind: basetypes.EdgeCalls},
+			{From: oldID, To: unresolvedID, Kind: basetypes.EdgeCalls},
+		},
+		ConstValues: []*basetypes.ConstValue{{NodeID: oldID, FilePath: node.FilePath, Value: "value"}},
+	}
+	idx := &Indexer3{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
+
+	idx.applyIdentityScope(root, "services/order/main.go", result)
+
+	parsedNode := basetypes.ParseUnifiedNodeID(node.ID)
+	require.Equal(t, "workspace-a", parsedNode.WorkspaceID)
+	require.Equal(t, "platform-repo", parsedNode.RepoPrefix)
+	require.Equal(t, "order", parsedNode.ProjectID)
+	require.NotEqual(t, oldID, node.ID)
+	require.Equal(t, node.ID, result.Edges[0].From)
+	require.Equal(t, node.ID, result.Edges[0].To)
+	require.Equal(t, node.ID, result.ConstValues[0].NodeID)
+
+	parsedUnresolved := basetypes.ParseUnifiedNodeID(result.Edges[1].To)
+	require.False(t, parsedUnresolved.IsResolved)
+	require.Equal(t, "workspace-a", parsedUnresolved.WorkspaceID)
+	require.Equal(t, "platform-repo", parsedUnresolved.RepoPrefix)
+	require.Equal(t, "order", parsedUnresolved.ProjectID)
+}
+
+func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
+	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1}
+	oldID := node.InitID()
+	externalID := "external-call::npm::lodash"
+	result := &basetypes.ExtractionResult{
+		Nodes: []*basetypes.Node{node},
+		Edges: []*basetypes.Edge{{From: oldID, To: externalID, Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep}},
+	}
+	idx := &Indexer3{repoPrefix: "repo-a", workspaceID: "workspace-a"}
+
+	idx.applyIdentityScope(t.TempDir(), "main.go", result)
+
+	require.Equal(t, externalID, result.Edges[0].To)
+}

@@ -1,8 +1,6 @@
 package passes
 
 import (
-	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
@@ -16,12 +14,14 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		target := e.To
-		if !strings.HasPrefix(target, "UNRS::") {
+		targetNode := basetypes.ParseUnifiedNodeID(e.To)
+		if targetNode.IsResolved || targetNode.Name == "" {
 			continue
 		}
-		name := strings.TrimPrefix(target, "UNRS::")
-		name = strings.TrimPrefix(name, "*.")
+		if targetNode.NodeKind != "" {
+			continue
+		}
+		name := targetNode.Name
 
 		// Detect caller language.
 		callerLang := callerLanguage(g, e.From)

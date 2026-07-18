@@ -1,8 +1,6 @@
 package passes
 
 import (
-	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -58,13 +56,17 @@ func BindBareNameScopeRefs(g graph_store.Store) int {
 }
 
 func tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.Store) string {
-	if e == nil || !strings.HasPrefix(e.To, "UNRS::") {
+	if e == nil {
 		return ""
 	}
-	name := strings.TrimPrefix(e.To, "UNRS::")
-	if name == "" || strings.ContainsAny(name, ".*:") {
+	targetNode := basetypes.ParseUnifiedNodeID(e.To)
+	if targetNode.IsResolved || targetNode.Name == "" {
 		return ""
 	}
+	if targetNode.NodeKind != "" {
+		return ""
+	}
+	name := targetNode.Name
 	ownerID := enclosingFunction(e.From, g)
 	if ownerID == "" {
 		return ""

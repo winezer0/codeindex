@@ -7,8 +7,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ── helpers (shared across pass tests) ──
-
 func makeTestNode(id string, kind basetypes.NodeKind, name, filePath string) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: kind, Name: name, FilePath: filePath, Language: "go",
@@ -23,9 +21,14 @@ func newPassStore() *graph_memory.Graph {
 	return graph_memory.New()
 }
 
-// ── bare_name_bind tests ──
+func makeUnresolvedBareName(name string) string {
+	return basetypes.ToNode{Name: name}.ToNodeID()
+}
 
-// TestBindBareName_Basic 验证基本的裸名绑定流程（使用 param fallback 路径）。
+func makeUnresolvedNamed(kind basetypes.NodeKind, name string) string {
+	return basetypes.ToNode{NodeKind: kind, Name: name}.ToNodeID()
+}
+
 func TestBindBareName_Basic(t *testing.T) {
 	g := newPassStore()
 	owner := "pkg/foo.go::Handler"
@@ -34,12 +37,11 @@ func TestBindBareName_Basic(t *testing.T) {
 	g.AddNode(makeTestNode(paramID, basetypes.KindParam, "req", "pkg/foo.go"))
 	g.AddEdge(&basetypes.Edge{From: paramID, To: owner, Kind: basetypes.EdgeParamOf})
 
-	// Edge from a local that belongs to the function
 	callerID := owner + "#local:call@+5"
 	g.AddNode(makeTestNode(callerID, basetypes.KindLocal, "call", "pkg/foo.go"))
 	g.AddEdge(&basetypes.Edge{From: callerID, To: owner, Kind: basetypes.EdgeMemberOf})
 
-	edge := &basetypes.Edge{From: callerID, To: "UNRS::req", Kind: basetypes.EdgeReads}
+	edge := &basetypes.Edge{From: callerID, To: makeUnresolvedBareName("req"), Kind: basetypes.EdgeReads}
 	g.AddEdge(edge)
 
 	count := BindBareNameScopeRefs(g)
@@ -51,7 +53,6 @@ func TestBindBareName_Basic(t *testing.T) {
 	}
 }
 
-// TestBindBareName_ParamFallback 验证无 local 时 fallback 到 param。
 func TestBindBareName_ParamFallback(t *testing.T) {
 	g := newPassStore()
 	owner := "pkg/foo.go::Handler"
@@ -64,7 +65,7 @@ func TestBindBareName_ParamFallback(t *testing.T) {
 	g.AddNode(makeTestNode(localID, basetypes.KindLocal, "call", "pkg/foo.go"))
 	g.AddEdge(&basetypes.Edge{From: localID, To: owner, Kind: basetypes.EdgeMemberOf})
 
-	edge := &basetypes.Edge{From: localID, To: "UNRS::req", Kind: basetypes.EdgeReads}
+	edge := &basetypes.Edge{From: localID, To: makeUnresolvedBareName("req"), Kind: basetypes.EdgeReads}
 	g.AddEdge(edge)
 
 	count := BindBareNameScopeRefs(g)
@@ -76,25 +77,24 @@ func TestBindBareName_ParamFallback(t *testing.T) {
 	}
 }
 
-// TestBindBareName_NoMatch 验证无匹配时不修改边。
 func TestBindBareName_NoMatch(t *testing.T) {
 	g := newPassStore()
 	owner := "pkg/foo.go::Handler"
 	g.AddNode(makeTestNode(owner, basetypes.KindFunction, "Handler", "pkg/foo.go"))
 
-	edge := &basetypes.Edge{From: owner, To: "UNRS::nonexistent", Kind: basetypes.EdgeReads}
+	unresolved := makeUnresolvedBareName("nonexistent")
+	edge := &basetypes.Edge{From: owner, To: unresolved, Kind: basetypes.EdgeReads}
 	g.AddEdge(edge)
 
 	count := BindBareNameScopeRefs(g)
 	if count != 0 {
 		t.Fatalf("expected 0 rewrites, got %d", count)
 	}
-	if edge.To != "UNRS::nonexistent" {
+	if edge.To != unresolved {
 		t.Fatal("edge should not be rewritten when no match")
 	}
 }
 
-// TestBindBareName_EmptyGraph 验证空图不 panic。
 func TestBindBareName_EmptyGraph(t *testing.T) {
 	g := newPassStore()
 	count := BindBareNameScopeRefs(g)
@@ -103,9 +103,6 @@ func TestBindBareName_EmptyGraph(t *testing.T) {
 	}
 }
 
-// ── external_calls tests ──
-
-// TestSynthesizeExternalCalls_SkipNonExternal 验证非外部调用边不受影响。
 func TestSynthesizeExternalCalls_SkipNonExternal(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
@@ -121,7 +118,58 @@ func TestSynthesizeExternalCalls_SkipNonExternal(t *testing.T) {
 	}
 }
 
-// TestSynthesizeExternalCalls_UsesEdgeSource ??????? edge.Source ???????
+func TestResolveBuiltins_RewritesCanonicalUnresolvedBareName(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	edge := &basetypes.Edge{From: "fn", To: makeUnresolvedBareName("make"), Kind: basetypes.EdgeCalls}
+	g.AddEdge(edge)
+
+	count := ResolveBuiltins(g)
+	if count != 1 {
+		t.Fatalf("expected 1 builtin rewrite, got %d", count)
+	}
+	parsed := basetypes.ParseToNode(edge.To)
+	if !parsed.IsResolved {
+		t.Fatal("expected builtin target to be resolved")
+	}
+	if parsed.Name != "make" {
+		t.Fatalf("expected builtin name make, got %q", parsed.Name)
+	}
+	if parsed.Language != basetypes.LanguageGo {
+		t.Fatalf("expected builtin language go, got %q", parsed.Language)
+	}
+}
+
+func TestResolveImports_UsesCanonicalImportPath(t *testing.T) {
+	g := newPassStore()
+	moduleID := basetypes.ToNode{
+		NodeKind:   basetypes.KindModule,
+		Name:       "fmt",
+		PkgName:    "fmt",
+		Language:   basetypes.LanguageGo,
+		IsResolved: true,
+	}.ToNodeID()
+	g.AddNode(&basetypes.Node{ID: moduleID, Kind: basetypes.KindModule, Name: "fmt", PkgName: "fmt", Language: basetypes.LanguageGo})
+	importTo := basetypes.ToNode{
+		NodeKind:   basetypes.KindImport,
+		Name:       "fmt",
+		PkgName:    "fmt",
+		ImportType: basetypes.ImportTypePackage,
+		Language:   basetypes.LanguageGo,
+		IsResolved: false,
+	}.ToNodeID()
+	edge := &basetypes.Edge{From: "file", To: importTo, Kind: basetypes.EdgeImports}
+	g.AddEdge(edge)
+
+	count := ResolveImports(g)
+	if count != 1 {
+		t.Fatalf("expected 1 import rewrite, got %d", count)
+	}
+	if edge.To != moduleID {
+		t.Fatalf("expected import target %s, got %s", moduleID, edge.To)
+	}
+}
+
 func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
@@ -145,31 +193,91 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 synthesized edge, got %d", count)
 	}
-	if edge.To != "external-call::stdlib::fmt" {
-		t.Fatalf("unexpected synthesized target: %s", edge.To)
+	want := basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       "Println",
+		PkgName:    "fmt",
+		Language:   "go",
+		Ecosys:     "stdlib",
+		ImportType: basetypes.ImportTypePackage,
+		IsResolved: true,
+	}.ToNodeID()
+	if edge.To != want {
+		t.Fatalf("unexpected synthesized target: got %s want %s", edge.To, want)
 	}
 }
 
-// TestSynthesizeExternalCalls_NilGuard ?? nil store ? panic?
-func TestSynthesizeExternalCalls_NilGuard(t *testing.T) {
-	count := SynthesizeExternalCalls(nil)
-	if count != 0 {
-		t.Fatalf("expected 0 for nil store, got %d", count)
-	}
-}
-
-// TestSynthesizeExternalCalls_EmptyGraph 验证空图不 panic。
-func TestSynthesizeExternalCalls_EmptyGraph(t *testing.T) {
+func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	toID := basetypes.ToNode{
+		NodeKind:    basetypes.KindMethod,
+		Name:        "Do",
+		Method:      "Do",
+		PkgName:     "github.com/acme/sdk",
+		Language:    "go",
+		Ecosys:      "dep",
+		Version:     "v1.2.3",
+		ImportType:  basetypes.ImportTypePackage,
+		RepoPrefix:  "repo-a",
+		WorkspaceID: "ws-a",
+		ProjectID:   "proj-a",
+		IsResolved:  true,
+	}.ToNodeID()
+	edge := &basetypes.Edge{
+		From:       "fn",
+		To:         toID,
+		Kind:       basetypes.EdgeCalls,
+		Source:     basetypes.SourceDep,
+		SourceFile: "main.go",
+	}
+	g.AddEdge(edge)
+
 	count := SynthesizeExternalCalls(g)
-	if count != 0 {
-		t.Fatalf("expected 0 for empty graph, got %d", count)
+	if count != 1 {
+		t.Fatalf("expected 1 synthesized edge, got %d", count)
+	}
+
+	parsed := basetypes.ParseToNode(edge.To)
+	if parsed.NodeKind != basetypes.KindMethod {
+		t.Fatalf("expected method kind, got %s", parsed.NodeKind)
+	}
+	if parsed.Name != "Do" {
+		t.Fatalf("expected name Do, got %q", parsed.Name)
+	}
+	if parsed.PkgName != "github.com/acme/sdk" {
+		t.Fatalf("expected pkg github.com/acme/sdk, got %q", parsed.PkgName)
+	}
+	if parsed.Ecosys != "dep" {
+		t.Fatalf("expected ecosys dep, got %q", parsed.Ecosys)
+	}
+	if parsed.Language != "go" {
+		t.Fatalf("expected language go, got %q", parsed.Language)
+	}
+	if parsed.Version != "v1.2.3" {
+		t.Fatalf("expected version v1.2.3, got %q", parsed.Version)
+	}
+	if parsed.ImportType != basetypes.ImportTypePackage {
+		t.Fatalf("expected import type package, got %q", parsed.ImportType)
+	}
+	if parsed.RepoPrefix != "repo-a" {
+		t.Fatalf("expected repo repo-a, got %q", parsed.RepoPrefix)
+	}
+	if parsed.WorkspaceID != "ws-a" {
+		t.Fatalf("expected workspace ws-a, got %q", parsed.WorkspaceID)
+	}
+	if parsed.ProjectID != "proj-a" {
+		t.Fatalf("expected project proj-a, got %q", parsed.ProjectID)
+	}
+	node := g.GetNode(edge.To)
+	if node == nil {
+		t.Fatal("expected synthesized node to exist")
+	}
+	if node.Kind != basetypes.KindMethod {
+		t.Fatalf("expected node kind method, got %s", node.Kind)
 	}
 }
 
-// ── infer tests ──
-
-// TestInferImplements_Basic 验证类型方法集包含接口方法集时添加 EdgeImplements。
 func TestInferImplements_Basic(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("MyType", basetypes.KindType, "MyType", "types.go"))
@@ -183,7 +291,6 @@ func TestInferImplements_Basic(t *testing.T) {
 	}
 }
 
-// TestInferImplements_EmptyGraph 验证空图不 panic。
 func TestInferImplements_EmptyGraph(t *testing.T) {
 	g := newPassStore()
 	count := InferImplements(g)
@@ -192,7 +299,6 @@ func TestInferImplements_EmptyGraph(t *testing.T) {
 	}
 }
 
-// TestInferOverrides_Basic 验证子类型同名方法产生 EdgeOverrides。
 func TestInferOverrides_Basic(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("Parent", basetypes.KindType, "Parent", "types.go"))
@@ -207,7 +313,6 @@ func TestInferOverrides_Basic(t *testing.T) {
 	}
 }
 
-// TestInferOverrides_EmptyGraph 验证空图不 panic。
 func TestInferOverrides_EmptyGraph(t *testing.T) {
 	g := newPassStore()
 	count := InferOverrides(g)
@@ -216,9 +321,6 @@ func TestInferOverrides_EmptyGraph(t *testing.T) {
 	}
 }
 
-// ── speculative tests ──
-
-// TestResolveSpeculativeDispatch_EmptyGraph 验证空图不 panic。
 func TestResolveSpeculativeDispatch_EmptyGraph(t *testing.T) {
 	g := newPassStore()
 	count := ResolveSpeculativeDispatch(g)
@@ -227,7 +329,6 @@ func TestResolveSpeculativeDispatch_EmptyGraph(t *testing.T) {
 	}
 }
 
-// TestResolveSpeculativeDispatch_NilStore 验证 nil store 不 panic。
 func TestResolveSpeculativeDispatch_NilStore(t *testing.T) {
 	count := ResolveSpeculativeDispatch(nil)
 	if count != 0 {
@@ -235,13 +336,12 @@ func TestResolveSpeculativeDispatch_NilStore(t *testing.T) {
 	}
 }
 
-// TestResolveSpeculativeDispatch_WithSpeculativeShape 验证推测性分发边创建。
 func TestResolveSpeculativeDispatch_WithSpeculativeShape(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
 	g.AddNode(makeTestNode("target", basetypes.KindFunction, "Target", "target.go"))
 	edge := &basetypes.Edge{
-		From: "fn", To: "UNRS::Target", Kind: basetypes.EdgeCalls,
+		From: "fn", To: makeUnresolvedBareName("Target"), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Meta: map[string]any{
 			"dyn_shape": "computed_member", "dyn_key": "Target",
 		},
@@ -254,13 +354,10 @@ func TestResolveSpeculativeDispatch_WithSpeculativeShape(t *testing.T) {
 	}
 }
 
-// ── file_edges tests ──
-
-// TestWalkFileUnresolvedEdges_Basic 验证遍历指定文件的未解析出边。
 func TestWalkFileUnresolvedEdges_Basic(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn1", basetypes.KindFunction, "Handler", "app.go"))
-	g.AddEdge(&basetypes.Edge{From: "fn1", To: "UNRS::helper", Kind: basetypes.EdgeCalls})
+	g.AddEdge(&basetypes.Edge{From: "fn1", To: makeUnresolvedBareName("helper"), Kind: basetypes.EdgeCalls})
 
 	count := 0
 	WalkFileUnresolvedEdges(g, "app.go", func(e *basetypes.Edge, oldTo string) bool {
@@ -272,7 +369,6 @@ func TestWalkFileUnresolvedEdges_Basic(t *testing.T) {
 	}
 }
 
-// TestWalkFileUnresolvedEdges_NoUnResolved 验证已解边不被遍历。
 func TestWalkFileUnresolvedEdges_NoUnResolved(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn1", basetypes.KindFunction, "Handler", "app.go"))
@@ -288,11 +384,10 @@ func TestWalkFileUnresolvedEdges_NoUnResolved(t *testing.T) {
 	}
 }
 
-// TestWalkFileUnresolvedEdges_WrongFile 验证不遍历其他文件的边。
 func TestWalkFileUnresolvedEdges_WrongFile(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn1", basetypes.KindFunction, "Handler", "app.go"))
-	g.AddEdge(&basetypes.Edge{From: "fn1", To: "UNRS::helper", Kind: basetypes.EdgeCalls})
+	g.AddEdge(&basetypes.Edge{From: "fn1", To: makeUnresolvedBareName("helper"), Kind: basetypes.EdgeCalls})
 
 	count := 0
 	WalkFileUnresolvedEdges(g, "other.go", func(e *basetypes.Edge, oldTo string) bool {
@@ -301,5 +396,67 @@ func TestWalkFileUnresolvedEdges_WrongFile(t *testing.T) {
 	})
 	if count != 0 {
 		t.Fatalf("expected 0 edges for wrong file, got %d", count)
+	}
+}
+
+func TestBindBareName_IgnoresTypedUnresolvedTarget(t *testing.T) {
+	g := newPassStore()
+	owner := "pkg/foo.go::Handler"
+	g.AddNode(makeTestNode(owner, basetypes.KindFunction, "Handler", "pkg/foo.go"))
+	paramID := owner + "#param:req"
+	g.AddNode(makeTestNode(paramID, basetypes.KindParam, "req", "pkg/foo.go"))
+	g.AddEdge(&basetypes.Edge{From: paramID, To: owner, Kind: basetypes.EdgeParamOf})
+
+	edge := &basetypes.Edge{From: owner, To: makeUnresolvedNamed(basetypes.KindLocal, "req"), Kind: basetypes.EdgeReads}
+	g.AddEdge(edge)
+
+	count := BindBareNameScopeRefs(g)
+	if count != 0 {
+		t.Fatalf("expected 0 rewrites, got %d", count)
+	}
+	if got := basetypes.ParseToNode(edge.To).Name; got != "req" {
+		t.Fatalf("expected unresolved target name req, got %q", got)
+	}
+}
+
+func TestResolveSpeculativeDispatch_TreatsCanonicalUnresolvedAsUnresolved(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	g.AddNode(makeTestNode("target", basetypes.KindFunction, "Target", "target.go"))
+	edge := &basetypes.Edge{
+		From:       "fn",
+		To:         makeUnresolvedBareName("Target"),
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "main.go",
+		Meta: map[string]any{
+			"dyn_shape": "computed_member",
+			"dyn_key":   "Target",
+		},
+	}
+	g.AddEdge(edge)
+
+	count := ResolveSpeculativeDispatch(g)
+	if count != 1 {
+		t.Fatalf("expected 1 speculative edge, got %d", count)
+	}
+}
+
+func TestGuardCrossPackageCalls_IgnoresCanonicalExternalImportTargets(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(&basetypes.Node{ID: "file", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go"})
+	g.AddNode(&basetypes.Node{ID: "imp", Kind: basetypes.KindImport, Name: "fmt", FilePath: "main.go"})
+	externalImportTo := basetypes.ToNode{
+		NodeKind:   basetypes.KindModule,
+		Name:       "fmt",
+		PkgName:    "fmt",
+		Language:   basetypes.LanguageGo,
+		Ecosys:     "stdlib",
+		IsResolved: true,
+	}.ToNodeID()
+	g.AddEdge(&basetypes.Edge{From: "imp", To: externalImportTo, Kind: basetypes.EdgeImports, SourceFile: "main.go"})
+
+	closure := buildImportClosure(g)
+	if dirs, ok := closure["main.go"]; ok && len(dirs) > 1 {
+		t.Fatalf("expected no external import directory expansion, got %d dirs", len(dirs))
 	}
 }

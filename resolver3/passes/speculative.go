@@ -1,8 +1,6 @@
 package passes
 
 import (
-	"strings"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -24,7 +22,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 				continue
 			}
 		}
-		if !isUnresolved(e.To) {
+		if !isSpeculativeUnresolvedTarget(e.To) {
 			existing[e.From+"\x00"+e.To] = true
 		}
 	}
@@ -55,7 +53,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 			if c.Kind != basetypes.KindFunction && c.Kind != basetypes.KindMethod {
 				continue
 			}
-			if isUnresolved(c.ID) {
+			if isSpeculativeUnresolvedTarget(c.ID) {
 				continue
 			}
 			if existing[e.From+"\x00"+c.ID] {
@@ -113,9 +111,10 @@ func findByName(g graph_store.Store, name string) []*basetypes.Node {
 	return out
 }
 
-func isUnresolved(to string) bool {
-	return strings.HasPrefix(to, "UNRS::") || strings.HasPrefix(to, "ext::")
+func isSpeculativeUnresolvedTarget(to string) bool {
+	targetNode := basetypes.ParseToNode(to)
+	if targetNode.Name == "" {
+		return false
+	}
+	return !targetNode.IsResolved
 }
-
-// Ensure strings import is used.
-var _ = strings.TrimSpace

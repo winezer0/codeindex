@@ -7,8 +7,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ── helpers ──
-
 func makeNode(id string, kind basetypes.NodeKind, name, filePath, pkg string) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: kind, Name: name, FilePath: filePath, PkgName: pkg,
@@ -32,8 +30,6 @@ func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKin
 	return nil
 }
 
-// ── Test: same-package priority ──
-
 func TestResolveByName_SamePackage(t *testing.T) {
 	store := newTestStore()
 	store.AddBatch(
@@ -56,14 +52,12 @@ func TestResolveByName_SamePackage(t *testing.T) {
 
 	resolved := findEdge(store, "fn_caller", "fn_a", basetypes.EdgeCalls)
 	if resolved == nil {
-		t.Fatal("expected edge fn_caller → fn_a")
+		t.Fatal("expected edge fn_caller to fn_a")
 	}
 	if resolved.Confidence < 0.9 {
-		t.Errorf("same-package confidence should be ≥0.9, got %v", resolved.Confidence)
+		t.Errorf("same-package confidence should be >= 0.9, got %v", resolved.Confidence)
 	}
 }
-
-// ── Test: import-reachable beats cross-package ──
 
 func TestResolveByName_ImportReachable(t *testing.T) {
 	store := newTestStore()
@@ -76,7 +70,6 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 		},
 		[]*basetypes.Edge{
 			makeEdge("fn_caller", "UNRS::Helper", basetypes.EdgeCalls),
-			// Import edge makes pkg_b reachable from caller's file.
 			{From: "fn_caller", To: "import::pkg_b", Kind: basetypes.EdgeImports, SourceFile: "pkg_a/handler.go"},
 		},
 	)
@@ -86,14 +79,12 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 
 	resolved := findEdge(store, "fn_caller", "fn_b", basetypes.EdgeCalls)
 	if resolved == nil {
-		t.Fatal("expected edge fn_caller → fn_b (import-reachable)")
+		t.Fatal("expected edge fn_caller to fn_b")
 	}
 	if resolved.Confidence < 0.8 {
-		t.Errorf("import-reachable confidence should be ≥0.8, got %v", resolved.Confidence)
+		t.Errorf("import-reachable confidence should be >= 0.8, got %v", resolved.Confidence)
 	}
 }
-
-// ── Test: batch reindex persists ──
 
 func TestResolveAll_BatchReindex(t *testing.T) {
 	store := newTestStore()
@@ -109,23 +100,16 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 
 	r := New(store)
 	count := r.ResolveAll()
-
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
-
-	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
-	if resolved == nil {
+	if findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls) == nil {
 		t.Fatal("resolved edge not persisted after ReindexEdges")
 	}
-
-	oldEdge := findEdge(store, "fn_caller", "UNRS::Run", basetypes.EdgeCalls)
-	if oldEdge != nil {
-		t.Fatal("old UNRS edge should be removed after reindex")
+	if findEdge(store, "fn_caller", "UNRS::Run", basetypes.EdgeCalls) != nil {
+		t.Fatal("old unresolved edge should be removed after reindex")
 	}
 }
-
-// ── Test: import resolution via directory match ──
 
 func TestResolveImport_DirectoryMatch(t *testing.T) {
 	store := newTestStore()
@@ -142,13 +126,10 @@ func TestResolveImport_DirectoryMatch(t *testing.T) {
 	r := New(store)
 	r.ResolveAll()
 
-	resolved := findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports)
-	if resolved == nil {
+	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
 		t.Fatal("import should resolve to directory-matched file node")
 	}
 }
-
-// ── Test: confidence levels are layered ──
 
 func TestLayeredConfidence(t *testing.T) {
 	store := newTestStore()
@@ -175,8 +156,6 @@ func TestLayeredConfidence(t *testing.T) {
 	}
 }
 
-// ── Test: resolve index built correctly ──
-
 func TestResolveContext_IndexBuilt(t *testing.T) {
 	store := newTestStore()
 	store.AddBatch(
@@ -191,7 +170,6 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 	)
 
 	ctx := buildResolverContext(store)
-
 	if len(ctx.nodesByName["Alpha"]) != 2 {
 		t.Errorf("expected 2 Alpha nodes, got %d", len(ctx.nodesByName["Alpha"]))
 	}
@@ -202,8 +180,6 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 		t.Errorf("expected 3 nodes in nodeByID, got %d", len(ctx.nodeByID))
 	}
 }
-
-// ── Test: unresolved when no candidate ──
 
 func TestResolveByName_NoCandidate(t *testing.T) {
 	store := newTestStore()
@@ -218,13 +194,10 @@ func TestResolveByName_NoCandidate(t *testing.T) {
 
 	r := New(store)
 	count := r.ResolveAll()
-
 	if count != 0 {
 		t.Fatalf("expected 0 resolutions for non-existent target, got %d", count)
 	}
 }
-
-// ── Test: multiple edges resolved ──
 
 func TestResolveAll_MultipleEdges(t *testing.T) {
 	store := newTestStore()
@@ -242,7 +215,6 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 
 	r := New(store)
 	count := r.ResolveAll()
-
 	if count != 2 {
 		t.Fatalf("expected 2 resolutions, got %d", count)
 	}
@@ -253,8 +225,6 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 		t.Fatal("expected edge to fn_b")
 	}
 }
-
-// ── Test: global fallback when no package match ──
 
 func TestResolveByName_GlobalFallback(t *testing.T) {
 	store := newTestStore()
@@ -276,6 +246,27 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 		t.Fatal("expected global fallback resolution")
 	}
 	if resolved.Confidence > 0.6 {
-		t.Errorf("global fallback confidence should be ≤0.6, got %v", resolved.Confidence)
+		t.Errorf("global fallback confidence should be <= 0.6, got %v", resolved.Confidence)
+	}
+}
+
+func TestResolveImport_CanonicalImportToNode(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
+			makeNode("file_target", basetypes.KindFile, "gin", "vendor/github.com/gin-gonic/gin/gin.go", "vendor"),
+		},
+		[]*basetypes.Edge{
+			{From: "fn_caller", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/github.com/gin-gonic/gin", PkgName: "vendor/github.com/gin-gonic/gin"}.ToNodeID(), Kind: basetypes.EdgeImports},
+		},
+	)
+
+	r := New(store)
+	r.ResolveAll()
+
+	resolved := findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports)
+	if resolved == nil {
+		t.Fatal("canonical import target should resolve to directory-matched file node")
 	}
 }

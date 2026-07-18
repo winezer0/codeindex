@@ -9,16 +9,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// pkgIndex 全局包名索引，由 indexer3 在 Phase 0 构建并注入。
 var pkgIndex *modules.PackageIndex
 
-// SetPackageIndex 注入全局包名索引供 import 解析使用。
 func SetPackageIndex(idx *modules.PackageIndex) {
 	pkgIndex = idx
 }
 
-// ResolveRelativeImports resolves relative import paths (./foo, ../bar) to file nodes.
-// Multi-repo compatible: iterates all edges (not just repo-scoped).
 func ResolveRelativeImports(g graph_store.Store) int {
 	if g == nil {
 		return 0
@@ -29,11 +25,10 @@ func ResolveRelativeImports(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		to := e.To
-		if !strings.HasPrefix(to, "import::") {
+		relPath, ok := parseImportTarget(e.To)
+		if !ok {
 			continue
 		}
-		relPath := strings.TrimPrefix(to, "import::")
 		if !strings.HasPrefix(relPath, "./") && !strings.HasPrefix(relPath, "../") {
 			continue
 		}
@@ -57,7 +52,6 @@ func ResolveRelativeImports(g graph_store.Store) int {
 	return resolved
 }
 
-// ResolveNPMImports resolves npm package imports to module nodes.
 func ResolveNPMImports(g graph_store.Store) int {
 	if g == nil {
 		return 0
@@ -68,18 +62,16 @@ func ResolveNPMImports(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		to := e.To
-		if !strings.HasPrefix(to, "import::") {
+		pkgPath, ok := parseImportTarget(e.To)
+		if !ok {
 			continue
 		}
-		pkgPath := strings.TrimPrefix(to, "import::")
 		if strings.HasPrefix(pkgPath, ".") || strings.HasPrefix(pkgPath, "/") {
 			continue
 		}
-		moduleID := "module::" + pkgPath
-		if g.GetNode(moduleID) != nil {
+		if mod := findModuleByPath(g, pkgPath); mod != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
-			e.To = moduleID
+			e.To = mod.ID
 			e.Confidence = 0.9
 			e.Origin = basetypes.OriginASTResolved
 			resolved++
@@ -91,7 +83,6 @@ func ResolveNPMImports(g graph_store.Store) int {
 	return resolved
 }
 
-// ResolveWorkspaceImports resolves workspace: protocol imports (Rust).
 func ResolveWorkspaceImports(g graph_store.Store) int {
 	if g == nil {
 		return 0
@@ -102,11 +93,11 @@ func ResolveWorkspaceImports(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		to := e.To
-		if !strings.HasPrefix(to, "import::workspace:") {
+		importPath, ok := parseImportTarget(e.To)
+		if !ok || !strings.HasPrefix(importPath, "workspace:") {
 			continue
 		}
-		name := strings.TrimPrefix(to, "import::workspace:")
+		name := strings.TrimPrefix(importPath, "workspace:")
 		for n := range g.NodesByKind(basetypes.KindModule) {
 			if n != nil && n.Name == name {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
@@ -124,8 +115,6 @@ func ResolveWorkspaceImports(g graph_store.Store) int {
 	return resolved
 }
 
-// ResolveProjectInternalImports 使用全局包名索引解析项目内部的 import 路径。
-// 在 Go 项目中，import "example.com/myapp/internal/auth" 需要匹配到 internal/auth 目录。
 func ResolveProjectInternalImports(g graph_store.Store) int {
 	if g == nil || pkgIndex == nil {
 		return 0
@@ -136,22 +125,19 @@ func ResolveProjectInternalImports(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		to := e.To
-		if !strings.HasPrefix(to, "import::") {
+		importPath, ok := parseImportTarget(e.To)
+		if !ok {
 			continue
 		}
-		importPath := strings.TrimPrefix(to, "import::")
 		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
 			continue
 		}
-		// 使用包名索引解析
 		callerNode := g.GetNode(e.From)
 		callerDir := ""
 		if callerNode != nil && callerNode.FilePath != "" {
 			callerDir = filepath.Dir(callerNode.FilePath)
 		}
 		if dir, ok := pkgIndex.Resolve(callerDir, importPath); ok {
-			// 找到目录后，定位该目录下的文件节点
 			if n := findFileInDir(g, dir); n != nil {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 				e.To = n.ID
@@ -166,6 +152,7 @@ func ResolveProjectInternalImports(g graph_store.Store) int {
 	}
 	return resolved
 }
+
 func ResolveGoModuleImports(g graph_store.Store) int {
 	if g == nil {
 		return 0
@@ -176,11 +163,10 @@ func ResolveGoModuleImports(g graph_store.Store) int {
 		if e == nil {
 			continue
 		}
-		to := e.To
-		if !strings.HasPrefix(to, "import::") {
+		importPath, ok := parseImportTarget(e.To)
+		if !ok {
 			continue
 		}
-		importPath := strings.TrimPrefix(to, "import::")
 		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
 			continue
 		}
@@ -198,7 +184,6 @@ func ResolveGoModuleImports(g graph_store.Store) int {
 	return resolved
 }
 
-// findFileNodeInGraph finds a file node by its path or ID.
 func findFileNodeInGraph(g graph_store.Store, filePath string) *basetypes.Node {
 	for n := range g.NodesByKind(basetypes.KindFile) {
 		if n != nil && (n.FilePath == filePath || n.ID == filePath) {
@@ -208,10 +193,8 @@ func findFileNodeInGraph(g graph_store.Store, filePath string) *basetypes.Node {
 	return nil
 }
 
-// findFileInDir finds the first file node within the given directory.
 func findFileInDir(g graph_store.Store, dir string) *basetypes.Node {
 	if dir == "." || dir == "" {
-		// 根目录：返回第一个 main package 文件
 		for n := range g.NodesByKind(basetypes.KindFile) {
 			if n != nil && n.FilePath != "" && !strings.Contains(n.FilePath, "/") {
 				return n

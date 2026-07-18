@@ -2,7 +2,6 @@ package passes
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -57,8 +56,7 @@ func buildImportClosure(g graph_store.Store) map[string]map[string]struct{} {
 		}
 	}
 	for e := range g.EdgesByKind(basetypes.EdgeImports) {
-		if e.To == "" || strings.HasPrefix(e.To, "UNRS::") ||
-			strings.HasPrefix(e.To, "ext::") || strings.HasPrefix(e.To, "dep::") {
+		if e.To == "" || isImportClosureExternalTarget(e.To) || isUnresolvedTarget(e.To) {
 			continue
 		}
 		callerFile := e.SourceFile
@@ -72,16 +70,26 @@ func buildImportClosure(g graph_store.Store) map[string]map[string]struct{} {
 	return closure
 }
 
+func isImportClosureExternalTarget(target string) bool {
+	targetNode := basetypes.ParseToNode(target)
+	if targetNode.Name == "" && targetNode.PkgName == "" {
+		return false
+	}
+	if !targetNode.IsResolved {
+		return false
+	}
+	return targetNode.Ecosys != ""
+}
+
 func isBareNameTarget(target string) bool {
-	rest, ok := strings.CutPrefix(target, "UNRS::")
-	if !ok || rest == "" {
+	targetNode := basetypes.ParseUnifiedNodeID(target)
+	if targetNode.IsResolved || targetNode.Name == "" {
 		return false
 	}
-	rest = strings.TrimPrefix(rest, "*.")
-	if rest == "" {
+	if targetNode.NodeKind != "" {
 		return false
 	}
-	return !strings.Contains(rest, "::")
+	return true
 }
 
 func edgeCallerFile(g graph_store.Store, e *basetypes.Edge) string {
