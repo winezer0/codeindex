@@ -20,9 +20,9 @@ var ProjectMarkers = []string{
 	"pom.xml",        // Java / Kotlin (Maven)
 	"build.gradle",   // Gradle
 	"build.gradle.kts",
-	"Gemfile",        // Ruby
-	"mix.exs",        // Elixir
-	"composer.json",  // PHP
+	"Gemfile",       // Ruby
+	"mix.exs",       // Elixir
+	"composer.json", // PHP
 }
 
 // DetectProjectID 从文件路径向上查找项目配置文件，返回项目目录名作为 ProjectID。

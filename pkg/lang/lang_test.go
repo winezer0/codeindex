@@ -117,10 +117,10 @@ func TestSupportsOverloading(t *testing.T) {
 
 func TestParamMatch(t *testing.T) {
 	type args struct {
-		callArgs      int
-		declParams    int
-		declVariadic  bool
-		lang          string
+		callArgs     int
+		declParams   int
+		declVariadic bool
+		lang         string
 	}
 	tests := []struct {
 		name string
@@ -152,9 +152,9 @@ func TestParamMatch(t *testing.T) {
 		{"TS more", args{3, 2, false, "typescript"}, ParamMismatch},
 
 		// C++: Mixed (with default params)
-		{"Cpp mixed less", args{1, 2, false, "cpp"}, ParamMatchExact},  // default param
+		{"Cpp mixed less", args{1, 2, false, "cpp"}, ParamMatchExact}, // default param
 		{"Cpp mixed exact", args{2, 2, false, "cpp"}, ParamMatchExact},
-		{"Cpp mixed more", args{3, 2, false, "cpp"}, ParamMismatch},    // no variadic
+		{"Cpp mixed more", args{3, 2, false, "cpp"}, ParamMismatch}, // no variadic
 		{"Cpp variadic", args{3, 2, true, "cpp"}, ParamMatchVariadic},
 
 		// Python: Keyword/VariadicAny

@@ -1,4 +1,4 @@
-﻿package testdata_indexer_test
+package testdata_indexer_test
 
 import (
 	"testing"
@@ -35,4 +35,3 @@ func requireSemanticEnrichmentNotCompleted(t *testing.T, logs *observer.Observed
 		t.Logf("observed %d log entries while semantic features stayed disabled", logs.Len())
 	}
 }
-

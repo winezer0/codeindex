@@ -159,7 +159,7 @@ func tsaliasWrite(t *testing.T, path, content string) {
 }
 
 // TestJSONCTolerantAliasResolution 验证使用 // 和 /* */ 注释及尾逗号的 tsconfig 仍然生成其别名
-//（而不是丢弃仓库的所有别名），并且多目标别名解析为磁盘上实际存在的目标，而非盲目选择第一个。
+// （而不是丢弃仓库的所有别名），并且多目标别名解析为磁盘上实际存在的目标，而非盲目选择第一个。
 func TestJSONCTolerantAliasResolution(t *testing.T) {
 	root := t.TempDir()
 	cfg := `{

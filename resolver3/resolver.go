@@ -65,7 +65,9 @@ func (r *Resolver) SynthesizeFrameworks() int { return 0 }
 func (r *Resolver) ResolveCrossRepo() int { return 0 }
 
 // ResolveSpeculativeDispatch creates speculative dispatch edges for blind-spot call shapes.
-func (r *Resolver) ResolveSpeculativeDispatch() int { return passes.ResolveSpeculativeDispatch(r.graph) }
+func (r *Resolver) ResolveSpeculativeDispatch() int {
+	return passes.ResolveSpeculativeDispatch(r.graph)
+}
 
 // SynthesizeExternalCalls creates placeholder nodes for external calls.
 func (r *Resolver) SynthesizeExternalCalls() int { return passes.SynthesizeExternalCalls(r.graph) }

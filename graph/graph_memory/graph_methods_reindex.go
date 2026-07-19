@@ -1,4 +1,4 @@
-﻿package graph_memory
+package graph_memory
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"

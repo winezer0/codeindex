@@ -1,4 +1,4 @@
-﻿package indexer3_test
+package indexer3_test
 
 import (
 	"testing"

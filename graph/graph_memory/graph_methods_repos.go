@@ -112,16 +112,16 @@ func (g *Graph) RepoStats() map[string]graph_store.GraphStats {
 	// Count edges per repo by the From node's repo. Need to look up the
 	// From node in whichever shard owns it.
 	repoEdgeCount := make(map[string]int)
-		for _, s := range g.shards {
-			for _, edges := range s.outEdges {
-				for _, e := range edges {
-					fromShard := g.shardFor(e.From)
-					if fromNode, ok := fromShard.nodes[e.From]; ok && fromNode.RepoPrefix != "" {
-						repoEdgeCount[fromNode.RepoPrefix]++
-					}
+	for _, s := range g.shards {
+		for _, edges := range s.outEdges {
+			for _, e := range edges {
+				fromShard := g.shardFor(e.From)
+				if fromNode, ok := fromShard.nodes[e.From]; ok && fromNode.RepoPrefix != "" {
+					repoEdgeCount[fromNode.RepoPrefix]++
 				}
 			}
 		}
+	}
 
 	for prefix := range repoNodes {
 		stats[prefix] = graph_store.GraphStats{

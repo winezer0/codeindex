@@ -1,4 +1,4 @@
-﻿package crossrepo
+package crossrepo
 
 import (
 	"sync"

@@ -107,8 +107,8 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 		}
 		return &DetectResult{
 			Repos: []RepoInfo{{
-				RootPath:   absRoot,
-				RepoPrefix: prefix,
+				RootPath:    absRoot,
+				RepoPrefix:  prefix,
 				WorkspaceID: filepath.Base(absRoot),
 			}},
 			IsWorkspace: false,
@@ -175,10 +175,11 @@ func detectGitRemote(absRoot string) (string, error) {
 
 // parseGitRemote 将 git remote URL 解析为 org/repo 形式。
 // 支持的 URL 格式：
-//   https://github.com/org/repo.git        → org/repo
-//   git@github.com:org/repo.git             → org/repo
-//   ssh://git@github.com/org/repo.git       → org/repo
-//   ssh://git@github.com:22/org/repo.git    → org/repo
+//
+//	https://github.com/org/repo.git        → org/repo
+//	git@github.com:org/repo.git             → org/repo
+//	ssh://git@github.com/org/repo.git       → org/repo
+//	ssh://git@github.com:22/org/repo.git    → org/repo
 func parseGitRemote(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {

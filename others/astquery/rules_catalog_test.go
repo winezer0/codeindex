@@ -91,7 +91,7 @@ func TestSASTCatalog_NoDuplicateNames(t *testing.T) {
 }
 
 // TestSASTCatalog_AllSeveritiesValid 强制执行小范围严重性分类，以便下游消费者
-//（SARIF / DefectDojo / GitHub Code Scanning）不会看到意外的标签。
+// （SARIF / DefectDojo / GitHub Code Scanning）不会看到意外的标签。
 func TestSASTCatalog_AllSeveritiesValid(t *testing.T) {
 	allowed := map[string]struct{}{"error": {}, "warning": {}, "info": {}}
 	for _, d := range DescribeDetectors() {

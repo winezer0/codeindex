@@ -11,7 +11,7 @@ import (
 // dirIndex maps repo-relative directory paths to file nodes within them.
 // Built once per ResolveAll pass for O(1) directory lookups.
 type dirIndex struct {
-	byDir   map[string][]*basetypes.Node // dir path → file nodes
+	byDir    map[string][]*basetypes.Node // dir path → file nodes
 	lastComp map[string][]*basetypes.Node // last dir component → file nodes
 }
 
