@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/winezer0/codeindex/contracts3"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/modules"
 	"github.com/winezer0/codeindex/pkg/excludes"
@@ -54,9 +53,6 @@ type Indexer3 struct {
 
 	// Semantic enrichment
 	semanticMgr *semmgr.Manager
-
-	// Contract extraction
-	contractRegistry *contracts3.Registry
 
 	// Shadow swap
 	bulkLoaderActive bool
@@ -134,13 +130,6 @@ func New(
 	// TypeScript path alias resolver (always enabled)
 	idx.tsalias = tsaliasutil.New()
 	idx.logPhase("new.ts_alias_resolver", phaseStart)
-
-	phaseStart = time.Now()
-	// Contract registry
-	if cfg.EnableContracts {
-		idx.contractRegistry = contracts3.NewRegistry()
-	}
-	idx.logPhase("new.contract_registry", phaseStart)
 
 	return idx, nil
 }

@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/codeindex/contracts3/model"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -32,7 +32,7 @@ func JoinPrefix(prefix, path string) string {
 }
 
 // ApplyPrefix 对所有契约应用路由前缀（使用 canonical 路径）。
-func ApplyPrefix(contracts []contracts3.Contract, prefix string) []contracts3.Contract {
+func ApplyPrefix(contracts []model.Contract, prefix string) []model.Contract {
 	if prefix == "" {
 		return contracts
 	}
@@ -41,7 +41,7 @@ func ApplyPrefix(contracts []contracts3.Contract, prefix string) []contracts3.Co
 			newPath := JoinPrefix(prefix, oldPath)
 			contracts[i].Meta[basetypes.MetaPath] = newPath
 			if method, ok := contracts[i].Meta[basetypes.MetaMethod].(string); ok {
-				cid, _, _ := contracts3.MakeHTTPContractID(method, newPath)
+				cid, _, _ := model.MakeHTTPContractID(method, newPath)
 				contracts[i].ID = cid
 			}
 		}
@@ -71,7 +71,7 @@ func ResolveRelativePath(basePath, relPath string) string {
 }
 
 // JoinRouterPrefixes 分析源文件中的路由器前缀声明，更新契约的路径元数据。
-func JoinRouterPrefixes(reg *contracts3.Registry, scanFiles []string, srcFor func(filePath string) []byte) {
+func JoinRouterPrefixes(reg *model.Registry, scanFiles []string, srcFor func(filePath string) []byte) {
 	if reg == nil || srcFor == nil {
 		return
 	}
@@ -90,7 +90,7 @@ func JoinRouterPrefixes(reg *contracts3.Registry, scanFiles []string, srcFor fun
 }
 
 // applyPrefixesToFile 将检测到的前缀应用到指定文件的全部契约。
-func applyPrefixesToFile(reg *contracts3.Registry, filePath string, prefixes []RouterPrefix) {
+func applyPrefixesToFile(reg *model.Registry, filePath string, prefixes []RouterPrefix) {
 	contracts := reg.ByFile(filePath)
 	if len(contracts) == 0 {
 		return
@@ -101,7 +101,7 @@ func applyPrefixesToFile(reg *contracts3.Registry, filePath string, prefixes []R
 }
 
 // applyPrefixesToContract 对单个契约依次应用所有前缀并回写注册表。
-func applyPrefixesToContract(reg *contracts3.Registry, c contracts3.Contract, prefixes []RouterPrefix) {
+func applyPrefixesToContract(reg *model.Registry, c model.Contract, prefixes []RouterPrefix) {
 	originalID := c.ID
 	path := ""
 	if p, ok := c.Meta[basetypes.MetaPath].(string); ok {
@@ -119,9 +119,9 @@ func applyPrefixesToContract(reg *contracts3.Registry, c contracts3.Contract, pr
 	c.Meta = cloneMeta(c.Meta)
 	c.Meta[basetypes.MetaPath] = path
 	if method, ok := c.Meta[basetypes.MetaMethod].(string); ok {
-		c.ID = contracts3.MakeContractID(c.Type, method+" "+path, method, "", path)
+		c.ID = model.MakeContractID(c.Type, method+" "+path, method, "", path)
 	}
-	reg.ReplaceByID(originalID, []contracts3.Contract{c})
+	reg.ReplaceByID(originalID, []model.Contract{c})
 }
 
 // cloneMeta 深拷贝 Meta map。

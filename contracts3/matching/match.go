@@ -5,38 +5,38 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/codeindex/contracts3/model"
 	"github.com/winezer0/parser/basetypes"
 )
 
 type CrossLink struct {
-	ContractID   string              `json:"contract_id"`
-	Provider     contracts3.Contract `json:"provider"`
-	Consumer     contracts3.Contract `json:"consumer"`
-	CrossRepo    bool                `json:"cross_repo"`
-	CrossProject bool                `json:"cross_project"`
-	IntraProject bool                `json:"intra_project"`
+	ContractID   string         `json:"contract_id"`
+	Provider     model.Contract `json:"provider"`
+	Consumer     model.Contract `json:"consumer"`
+	CrossRepo    bool           `json:"cross_repo"`
+	CrossProject bool           `json:"cross_project"`
+	IntraProject bool           `json:"intra_project"`
 }
 
 type MatchResult struct {
-	Matched         []CrossLink           `json:"matched"`
-	OrphanProviders []contracts3.Contract `json:"orphan_providers"`
-	OrphanConsumers []contracts3.Contract `json:"orphan_consumers"`
+	Matched         []CrossLink      `json:"matched"`
+	OrphanProviders []model.Contract `json:"orphan_providers"`
+	OrphanConsumers []model.Contract `json:"orphan_consumers"`
 }
 
 // Match 分析注册表并配对 provider 和 consumer，使用四元组匹配：
 // (Workspace, Project, ID, Role)
-func Match(reg *contracts3.Registry) MatchResult {
+func Match(reg *model.Registry) MatchResult {
 	var result MatchResult
-	providersByID := map[string]contracts3.Contract{}
-	consumersByID := map[string]contracts3.Contract{}
+	providersByID := map[string]model.Contract{}
+	consumersByID := map[string]model.Contract{}
 	seenLinks := map[[2]string]bool{}
 
 	for _, c := range reg.All() {
 		switch c.Role {
-		case contracts3.RoleProvider:
+		case model.RoleProvider:
 			providersByID[c.ID] = c
-		case contracts3.RoleConsumer:
+		case model.RoleConsumer:
 			consumersByID[c.ID] = c
 		}
 	}
@@ -111,7 +111,7 @@ func Match(reg *contracts3.Registry) MatchResult {
 }
 
 // contractsMatch 判断两个契约是否匹配。
-func contractsMatch(a, b contracts3.Contract) bool {
+func contractsMatch(a, b model.Contract) bool {
 	// gRPC 和 Thrift 归为同一类 RPC，通过 service/method 名称匹配
 	if isRPCType(a.Type) && isRPCType(b.Type) {
 		return rpcMatch(a, b)
@@ -121,7 +121,7 @@ func contractsMatch(a, b contracts3.Contract) bool {
 		return false
 	}
 	// HTTP: 通过 method + path 匹配
-	if a.Type == contracts3.ContractHTTP {
+	if a.Type == model.ContractHTTP {
 		aPath := a.Meta[basetypes.MetaPath]
 		bPath := b.Meta[basetypes.MetaPath]
 		aMethod := a.Meta[basetypes.MetaMethod]
@@ -133,19 +133,19 @@ func contractsMatch(a, b contracts3.Contract) bool {
 }
 
 // isRPCType 判断是否为 RPC 类型。
-func isRPCType(t contracts3.ContractType) bool {
-	return t == contracts3.ContractGRPC || t == contracts3.ContractThrift
+func isRPCType(t model.ContractType) bool {
+	return t == model.ContractGRPC || t == model.ContractThrift
 }
 
 // rpcMatch 匹配 RPC 契约（通过 service/method 名称）。
-func rpcMatch(a, b contracts3.Contract) bool {
+func rpcMatch(a, b model.Contract) bool {
 	aSvc, aMethod := extractRPCInfo(a)
 	bSvc, bMethod := extractRPCInfo(b)
 	return aSvc == bSvc && aMethod == bMethod
 }
 
 // extractRPCInfo 从契约中提取 service 和 method 名称。
-func extractRPCInfo(c contracts3.Contract) (service, method string) {
+func extractRPCInfo(c model.Contract) (service, method string) {
 	if s, ok := c.Meta[basetypes.MetaService].(string); ok {
 		service = s
 	}
@@ -184,12 +184,12 @@ func metaMatch(a, b map[string]any) bool {
 // --- RPC canonical join ---
 
 // rpcServiceMethod 从契约中提取规范化的 service 和 method 名称。
-func rpcServiceMethod(c contracts3.Contract) (service, method string) {
+func rpcServiceMethod(c model.Contract) (service, method string) {
 	return extractRPCInfo(c)
 }
 
 // canonicalRPCSignature 返回 RPC 契约的规范签名（小写 service/method）。
-func canonicalRPCSignature(c contracts3.Contract) string {
+func canonicalRPCSignature(c model.Contract) string {
 	svc, method := rpcServiceMethod(c)
 	return strings.ToLower(svc) + "/" + strings.ToLower(method)
 }
@@ -206,8 +206,8 @@ func joinRPCCanonical(result *MatchResult) {
 	}
 
 	// 筛选未匹配的 RPC 提供方与消费方
-	var unmatchedProviders []contracts3.Contract
-	var unmatchedConsumers []contracts3.Contract
+	var unmatchedProviders []model.Contract
+	var unmatchedConsumers []model.Contract
 	for _, p := range result.OrphanProviders {
 		if isRPCType(p.Type) {
 			unmatchedProviders = append(unmatchedProviders, p)
@@ -224,7 +224,7 @@ func joinRPCCanonical(result *MatchResult) {
 		workspace string
 		signature string
 	}
-	providerIndex := map[rpcCanonicalKey]contracts3.Contract{}
+	providerIndex := map[rpcCanonicalKey]model.Contract{}
 	for _, p := range unmatchedProviders {
 		k := rpcCanonicalKey{
 			workspace: p.EffectiveWorkspace(),
@@ -270,8 +270,8 @@ func joinRPCCanonical(result *MatchResult) {
 		matchedProviders[link.Provider.ID] = true
 		matchedConsumers[link.Consumer.ID] = true
 	}
-	filterOrphans := func(contracts []contracts3.Contract, matched map[string]bool) []contracts3.Contract {
-		out := make([]contracts3.Contract, 0, len(contracts))
+	filterOrphans := func(contracts []model.Contract, matched map[string]bool) []model.Contract {
+		out := make([]model.Contract, 0, len(contracts))
 		for _, c := range contracts {
 			if !matched[c.ID] {
 				out = append(out, c)
@@ -284,16 +284,16 @@ func joinRPCCanonical(result *MatchResult) {
 }
 
 // ContractFromNode 从 graph 的 KindContract 节点重建 Contract。
-func ContractFromNode(n *basetypes.Node) contracts3.Contract {
-	c := contracts3.Contract{ID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+func ContractFromNode(n *basetypes.Node) model.Contract {
+	c := model.Contract{ID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
 	if n.Meta == nil {
 		return c
 	}
 	if v, ok := n.Meta[basetypes.MetaType].(string); ok {
-		c.Type = contracts3.ContractType(v)
+		c.Type = model.ContractType(v)
 	}
 	if v, ok := n.Meta[basetypes.MetaRole].(string); ok {
-		c.Role = contracts3.Role(v)
+		c.Role = model.Role(v)
 	}
 	if v, ok := n.Meta[basetypes.MetaSymbolID].(string); ok {
 		c.SymbolID = v

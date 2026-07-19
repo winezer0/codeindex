@@ -22,13 +22,13 @@
 - `Ecosys` stores the external bucket (`stdlib`, `dep`, `ext`), `PkgName` stores the import path, `Language`/`Version`/`ImportType` are reused from the original target when present, and `ImportType` defaults to `package` for legacy `dep::` / `ext::` fallback targets.
 - Re-running the pass on an already canonical synthetic target is treated as a no-op by recognizing resolved canonical IDs with non-empty `PkgName` plus `Ecosys` and one of `KindModule`/`KindFunction`/`KindMethod`.
 
-- 2026-07-18: codeindex/resolver3/passes/builtins.go no longer parses legacy unc::/meth:: or module:: string layouts. Builtin and import attribution now read canonical ToNode fields via ParseToNode, so pass behavior follows the same ID contract as the rest of resolver3.
+- 2026-07-18: codeindex/resolver3/passes/builtins.go no longer parses legacy func::/meth:: or module:: string layouts. Builtin and import attribution now read canonical ToNode fields via ParseToNode, so pass behavior follows the same ID contract as the rest of resolver3.
 
 - 2026-07-18: codeindex/resolver3/passes/speculative.go and codeindex/resolver3/passes/resolve_guard.go now detect unresolved/external targets from canonical ToNode fields instead of UNRS:: / ext:: / dep:: prefix matching. This keeps speculative dispatch and import-closure guards aligned with the migrated ID contract.
 
-- 2026-07-18: codeindex/resolver3 non-pass resolver code now treats unresolved imports/calls and external targets as canonical ToNode values. esolve.go, lookup_indexes.go, crossrepo/*, and imports/* no longer depend on UNRS::, import::, ext::, dep::, or module:: string slicing in the hot path; they read NodeKind, IsResolved, PkgName, Name, and Ecosys instead.
+- 2026-07-18: codeindex/resolver3 non-pass resolver code now treats unresolved imports/calls and external targets as canonical ToNode values. resolve.go, lookup_indexes.go, crossrepo/*, and imports/* no longer depend on UNRS::, import::, ext::, dep::, or module:: string slicing in the hot path; they read NodeKind, IsResolved, PkgName, Name, and Ecosys instead.
 
-- 2026-07-18: resolver3 main strategy is rebuilt from the archived reference under eferences/mgcodesec, then layered with canonical-ID compatibility only at parse boundaries. Legacy UNRS:: / import:: / module:: behavior remains intact so resolver ranking and workspace gating do not drift during ID migration.
+- 2026-07-18: resolver3 main strategy is rebuilt from the archived reference under references/mgcodesec, then layered with canonical-ID compatibility only at parse boundaries. Legacy UNRS:: / import:: / module:: behavior remains intact so resolver ranking and workspace gating do not drift during ID migration.
 
 ## Canonical ToNode resolver compatibility fixes
 
@@ -42,3 +42,13 @@
 - Added a first-class `via` column to SQLite edges and wired insert, scan, attribute update, lookup, and conditional edge queries to `basetypes.Edge.Via`.
 - Kept legacy `MetaVia` out of the JSON meta blob for new writes; Via is stored as a typed edge column.
 - Added a round-trip assertion covering `Edge.Via` storage and confirming the legacy meta key is not emitted.
+
+## 2026-07-19 contracts rewrite
+
+- Split the contract main path into `contracts3/extract`, `contracts3/commit`, and `contracts3/resolve`.
+- `extract` now works from the current file `ExtractionResult` and source bytes instead of reading the global graph.
+- `commit` writes `KindContract` nodes plus local `provides/consumes` edges and stores the canonical contract ID in `MetaContractID`.
+- `resolve` rebuilds a temporary registry from graph contract nodes, using incoming contract edges to recover scoped `SymbolID` values after identity rewriting.
+- Kept the `contracts3` root package as the compatibility model layer for this step, so existing extractor and matcher packages do not need a simultaneous import migration.
+- Continued the split by moving Contract/Role/Registry/ID helpers into `contracts3/model`; `contracts3` root now exposes compatibility aliases plus the legacy extractor registry.
+- Removed `Indexer3.contractRegistry` as long-lived state. Phase3 now treats graph `KindContract` nodes and contract edges as the source of truth.

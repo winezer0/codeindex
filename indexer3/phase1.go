@@ -107,7 +107,7 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 	idx.applyCoverageDomains(relPath, lang, src, result)
 
 	if idx.config.EnableContracts {
-		idx.synthesizeContracts(relPath, src, result)
+		idx.extractContracts(relPath, lang, src, result)
 	}
 
 	idx.detectEntrypoints(relPath, lang, result)

@@ -3,7 +3,7 @@ package bind
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/codeindex/contracts3/model"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -13,7 +13,7 @@ type GRPCResolver struct {
 }
 
 // Resolve 从 contract Meta[basetypes.MetaService] + Meta[basetypes.MetaMethod] 出发匹配候选符号。
-func (r *GRPCResolver) Resolve(c contracts3.Contract, candidates []NodeInfo) (string, float64, bool) {
+func (r *GRPCResolver) Resolve(c model.Contract, candidates []NodeInfo) (string, float64, bool) {
 	serviceName, _ := c.Meta[basetypes.MetaService].(string)
 	if serviceName == "" {
 		return "", 0, false

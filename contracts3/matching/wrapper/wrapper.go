@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/codeindex/contracts3/model"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -19,14 +19,14 @@ import (
 //   - 标识符匹配 → 调用方也是 Wrapper，加入队列
 //
 // 3. 重复直到没有新 Wrapper（最多 8 轮）
-func InlineWrappers(contracts []contracts3.Contract, getInEdges func(string) []*basetypes.Edge, getNode func(string) *basetypes.Node, readSource func(*basetypes.Node) ([]byte, bool)) []contracts3.Contract {
+func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*basetypes.Edge, getNode func(string) *basetypes.Node, readSource func(*basetypes.Node) ([]byte, bool)) []model.Contract {
 	if len(contracts) == 0 {
 		return nil
 	}
 
 	var wrappers []string
 	for _, c := range contracts {
-		if c.Type == contracts3.ContractHTTP && c.Role == contracts3.RoleConsumer && c.SymbolID != "" {
+		if c.Type == model.ContractHTTP && c.Role == model.RoleConsumer && c.SymbolID != "" {
 			if path, ok := c.Meta[basetypes.MetaPath].(string); ok && isWrapperPath(path) {
 				wrappers = append(wrappers, c.SymbolID)
 			}
@@ -42,7 +42,7 @@ func InlineWrappers(contracts []contracts3.Contract, getInEdges func(string) []*
 		seen[w] = true
 	}
 
-	var added []contracts3.Contract
+	var added []model.Contract
 	maxPasses := 8
 
 	for pass := 0; pass < maxPasses && len(wrappers) > 0; pass++ {
@@ -68,15 +68,15 @@ func InlineWrappers(contracts []contracts3.Contract, getInEdges func(string) []*
 					if method == "" {
 						method = "GET"
 					}
-					contractID, canonicalPath, paramNames := contracts3.MakeHTTPContractID(method, arg.value)
+					contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, arg.value)
 					meta := map[string]any{"path": canonicalPath, "framework": "inlined-wrapper", "wrapper": wrapperID}
 					if len(paramNames) > 0 {
 						meta[basetypes.MetaPathParams] = paramNames
 					}
-					added = append(added, contracts3.Contract{
+					added = append(added, model.Contract{
 						ID:         contractID,
-						Type:       contracts3.ContractHTTP,
-						Role:       contracts3.RoleConsumer,
+						Type:       model.ContractHTTP,
+						Role:       model.RoleConsumer,
 						SymbolID:   caller.ID,
 						FilePath:   caller.FilePath,
 						Line:       edge.Line,
@@ -165,7 +165,7 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 
 // InlineWrappersFromStore 基于 memstore.Store 直接展开 Wrapper 契约。
 // 与 InlineWrappers 功能相同，但直接接受 memstore.Store 参数，内部实现回调逻辑。
-func InlineWrappersFromStore(contracts []contracts3.Contract, store memstore.Store) []contracts3.Contract {
+func InlineWrappersFromStore(contracts []model.Contract, store memstore.Store) []model.Contract {
 	return InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge { return store.GetInEdges(nodeID) },
 		func(nodeID string) *basetypes.Node { return store.GetNode(nodeID) },

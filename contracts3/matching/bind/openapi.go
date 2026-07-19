@@ -3,7 +3,7 @@ package bind
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/codeindex/contracts3/model"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -13,7 +13,7 @@ type OpenAPIResolver struct {
 }
 
 // Resolve 从 contract Meta 中的 path + method 出发匹配候选符号。
-func (r *OpenAPIResolver) Resolve(c contracts3.Contract, candidates []NodeInfo) (string, float64, bool) {
+func (r *OpenAPIResolver) Resolve(c model.Contract, candidates []NodeInfo) (string, float64, bool) {
 	operationID, _ := c.Meta[basetypes.MetaOperationID].(string)
 	path, _ := c.Meta[basetypes.MetaPath].(string)
 	method, _ := c.Meta[basetypes.MetaMethod].(string)

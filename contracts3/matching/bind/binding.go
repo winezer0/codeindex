@@ -2,13 +2,13 @@
 package bind
 
 import (
-	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/codeindex/contracts3/model"
 )
 
 // Resolver 定义契约绑定解析器接口。
 type Resolver interface {
 	// Resolve 尝试将 unresolved 契约绑定到具体目标。
-	Resolve(c contracts3.Contract, candidates []NodeInfo) (resolved string, confidence float64, ok bool)
+	Resolve(c model.Contract, candidates []NodeInfo) (resolved string, confidence float64, ok bool)
 }
 
 // NodeInfo 描述候选节点。
@@ -22,7 +22,7 @@ type NodeInfo struct {
 }
 
 // ResolveContract 使用解析器尝试绑定契约。
-func ResolveContract(c contracts3.Contract, candidates []NodeInfo, resolvers []Resolver) (string, float64, bool) {
+func ResolveContract(c model.Contract, candidates []NodeInfo, resolvers []Resolver) (string, float64, bool) {
 	for _, r := range resolvers {
 		if resolved, conf, ok := r.Resolve(c, candidates); ok && conf > 0.8 {
 			return resolved, conf, true
@@ -34,7 +34,7 @@ func ResolveContract(c contracts3.Contract, candidates []NodeInfo, resolvers []R
 // NameBasedResolver 基于名称的简单解析器。
 type NameBasedResolver struct{}
 
-func (r NameBasedResolver) Resolve(c contracts3.Contract, candidates []NodeInfo) (string, float64, bool) {
+func (r NameBasedResolver) Resolve(c model.Contract, candidates []NodeInfo) (string, float64, bool) {
 	if c.SymbolID == "" {
 		return "", 0, false
 	}
@@ -47,4 +47,4 @@ func (r NameBasedResolver) Resolve(c contracts3.Contract, candidates []NodeInfo)
 }
 
 // Ensure contracts2 is used
-var _ = contracts3.Contract{}
+var _ = model.Contract{}
