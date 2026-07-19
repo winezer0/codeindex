@@ -44,15 +44,27 @@ func BuiltinExtractors() []Extractor {
 // ExtractFile 浠庡綋鍓嶆枃浠?parser 浜嬪疄鍜?fallback 鎻愬彇鍣ㄤ腑鐢熸垚濂戠害銆?// 杩斿洖鍊间粎鍖呭惈褰撳墠鏂囦欢濂戠害锛屼笉鍐欏叆鍏ㄥ眬 graph銆?
 func ExtractFile(input Input, extractors []Extractor) []model.Contract {
 	store := memstore.NewMemoryStore(input.Nodes, input.Edges)
-	result := &Result{Context: input.Context}
-	result.AddContracts(fromParserEvents(input))
+	result := &Result{}
+	result.AddContracts(applyParserContextToContracts(fromParserEvents(input), input.Context))
 	for _, e := range extractorsOrDefault(extractors) {
 		if !supportsLanguage(e, input.Language, input.FilePath) {
 			continue
 		}
-		result.AddContracts(e.Extract(input.FilePath, input.Source, store))
+		result.AddContracts(applyParserContextToContracts(e.Extract(input.FilePath, input.Source, store), input.Context))
 	}
 	return result.Contracts
+}
+
+func applyParserContextToContracts(contracts []model.Contract, pc *basetypes.ParserContext) []model.Contract {
+	if pc == nil {
+		return contracts
+	}
+	out := make([]model.Contract, 0, len(contracts))
+	for _, c := range contracts {
+		model.ApplyParserContextToContract(&c, pc)
+		out = append(out, c)
+	}
+	return out
 }
 
 func extractorsOrDefault(extractors []Extractor) []Extractor {

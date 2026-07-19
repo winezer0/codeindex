@@ -30,12 +30,12 @@ type RepoConfig struct {
 
 // MultiIndexer orchestrates indexing multiple repositories into a shared graph.
 type MultiIndexer struct {
-	graph             graph_store.Store
-	registry          *tsmgr.Registry
-	logger            *zap.Logger
-	workspaceIndex    map[string]map[string]struct{}
+	graph              graph_store.Store
+	registry           *tsmgr.Registry
+	logger             *zap.Logger
+	workspaceIndex     map[string]map[string]struct{}
 	crossWorkspaceDeps map[string]map[string]struct{}
-	mu                sync.RWMutex
+	mu                 sync.RWMutex
 }
 
 // NewMultiIndexer creates a multi-repo indexer backed by a shared graph.
