@@ -12,9 +12,6 @@ import (
 // This phase reads from and writes to the graph — contracts matching,
 // wrapper inlining, and route prefix joining.
 func (idx *Indexer3) Phase3GraphPasses() {
-	if !idx.config.EnableContracts {
-		return
-	}
 	resolve.Resolve(idx.graph, resolve.Options{
 		RepoPrefix:        idx.repoPrefix,
 		ReadSourceForNode: idx.readSourceForNode,

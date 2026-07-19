@@ -112,7 +112,6 @@ func main() { println("hello") }
 	repo.Config.EnableLSP = false
 	repo.Config.EnableSCIP = false
 	repo.Config.DisableSemanticEnrichment = true
-	repo.Config.EnableContracts = false
 	repo.Config.CrashIsolation = false
 
 	res, err := mi.IndexSingle(t.Context(), repo)

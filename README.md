@@ -224,7 +224,6 @@ func main() {
 
     // 3. 配置索引器
     cfg := indexer3.DefaultConfig()
-    cfg.EnableContracts = true
     cfg.EnableLSP = false       // 需要系统安装 LSP 二进制
 
     logger, _ := zap.NewDevelopment()
@@ -337,7 +336,7 @@ type IndexConfig struct {
     CrashIsolation    bool    // 子进程崩溃隔离
     EnableLSP         bool    // LSP 辅助解析
     EnableSCIP        bool    // SCIP 语义索引
-    EnableContracts   bool    // API 契约提取
+    // Contracts（API 契约提取）已强制启用，无需配置开关
     HTTPClientAliases []string // 自定义 HTTP 客户端函数别名
 }
 ```

@@ -105,7 +105,6 @@ func indexLanguageWithResolver(t *testing.T, root string) []*basetypes.Edge {
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.EnableContracts = false
 	cfg.MaxWorkers = 1
 
 	idx, err := indexer3.New(g, reg, cfg, zap.NewNop())

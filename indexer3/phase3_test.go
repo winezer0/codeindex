@@ -6,14 +6,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/codeindex/contracts4/model"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func TestPhase3GraphPasses_BasicMatching(t *testing.T) {
 	idx := newTestIndexer(t)
-	addContractFact(idx, "provider-contract", "http::GET::/api/users", contracts3.RoleProvider, "provider1", "srv.go")
-	addContractFact(idx, "consumer-contract", "http::GET::/api/users", contracts3.RoleConsumer, "consumer1", "cli.go")
+	addContractFact(idx, "provider-contract", "http::GET::/api/users", model.RoleProvider, "provider1", "srv.go")
+	addContractFact(idx, "consumer-contract", "http::GET::/api/users", model.RoleConsumer, "consumer1", "cli.go")
 
 	idx.Phase3GraphPasses()
 
@@ -37,8 +37,8 @@ func TestPhase3GraphPasses_NoContractFacts(t *testing.T) {
 
 func TestPhase3GraphPasses_OrphanBinding(t *testing.T) {
 	idx := newTestIndexer(t)
-	addContractFact(idx, "provider-contract", "http::POST::/api/users", contracts3.RoleProvider, "srv", "srv.go")
-	addContractFact(idx, "consumer-contract", "http::POST::/api/users", contracts3.RoleConsumer, "", "cli.go")
+	addContractFact(idx, "provider-contract", "http::POST::/api/users", model.RoleProvider, "srv", "srv.go")
+	addContractFact(idx, "consumer-contract", "http::POST::/api/users", model.RoleConsumer, "", "cli.go")
 	idx.graph.AddNode(&basetypes.Node{ID: "target_fn", Kind: basetypes.KindFunction, Name: "PostUser"})
 
 	require.NotPanics(t, func() {
@@ -48,8 +48,8 @@ func TestPhase3GraphPasses_OrphanBinding(t *testing.T) {
 
 func TestPhase3GraphPasses_SelfPairing(t *testing.T) {
 	idx := newTestIndexer(t)
-	addContractFact(idx, "provider-contract", "http::GET::/self", contracts3.RoleProvider, "same", "srv.go")
-	addContractFact(idx, "consumer-contract", "http::GET::/self", contracts3.RoleConsumer, "same", "cli.go")
+	addContractFact(idx, "provider-contract", "http::GET::/self", model.RoleProvider, "same", "srv.go")
+	addContractFact(idx, "consumer-contract", "http::GET::/self", model.RoleConsumer, "same", "cli.go")
 
 	idx.Phase3GraphPasses()
 
@@ -62,7 +62,7 @@ func TestPhase3GraphPasses_SelfPairing(t *testing.T) {
 
 func TestPhase3GraphPasses_WrapperInlining(t *testing.T) {
 	idx := newTestIndexer(t)
-	addContractFact(idx, "consumer-contract", "http::GET::/api/{param}", contracts3.RoleConsumer, "wrapper", "cli.go")
+	addContractFact(idx, "consumer-contract", "http::GET::/api/{param}", model.RoleConsumer, "wrapper", "cli.go")
 
 	require.NotPanics(t, func() {
 		idx.Phase3GraphPasses()
@@ -94,7 +94,7 @@ func TestResolveDiskPath(t *testing.T) {
 	assert.Equal(t, "internal/auth.go", idx.resolveDiskPath("internal/auth.go"))
 }
 
-func addContractFact(idx *Indexer3, nodeID, contractID string, role contracts3.Role, symbolID, filePath string) {
+func addContractFact(idx *Indexer3, nodeID, contractID string, role model.Role, symbolID, filePath string) {
 	idx.graph.AddNode(&basetypes.Node{
 		ID:       nodeID,
 		Kind:     basetypes.KindContract,
@@ -102,7 +102,7 @@ func addContractFact(idx *Indexer3, nodeID, contractID string, role contracts3.R
 		FilePath: filePath,
 		Meta: map[string]any{
 			basetypes.MetaContractID: contractID,
-			basetypes.MetaType:       string(contracts3.ContractHTTP),
+			basetypes.MetaType:       string(model.ContractHTTP),
 			basetypes.MetaRole:       string(role),
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaPath:   contractPath(contractID),
@@ -114,7 +114,7 @@ func addContractFact(idx *Indexer3, nodeID, contractID string, role contracts3.R
 		return
 	}
 	kind := basetypes.EdgeConsumes
-	if role == contracts3.RoleProvider {
+	if role == model.RoleProvider {
 		kind = basetypes.EdgeProvides
 	}
 	idx.graph.AddEdge(&basetypes.Edge{From: symbolID, To: nodeID, Kind: kind, SourceFile: filePath})

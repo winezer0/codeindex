@@ -25,7 +25,6 @@ func indexerJavaAnalyze(t *testing.T, absRoot string) (allEdges []*basetypes.Edg
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.EnableContracts = false
 	cfg.MaxWorkers = 1
 	cfg.RepoPrefix = ""
 

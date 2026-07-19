@@ -32,7 +32,7 @@
 
 - **测试文件**: 指明执行索引的测试 Go 文件路径
 - **测试目录**: 指明索引的目标源代码目录（如 `testdata/go/`）
-- **索引配置**: 列出 `IndexConfig` 的关键开关状态（CrashIsolation / EnableLSP / EnableSCIP / EnableContracts 等）
+- **索引配置**: 列出 `IndexConfig` 的关键开关状态（CrashIsolation / EnableLSP / EnableSCIP 等）
 - **图存储**: 指明使用的存储后端（`graph_memory` 或 `graph_sqlite`）
 - **测试时间**: 记录测试执行的日期
 - **测试结果**: ✅ PASS / ❌ FAIL

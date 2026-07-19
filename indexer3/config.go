@@ -57,8 +57,6 @@ type IndexConfig struct {
 	DisableSemanticEnrichment bool
 	// EnableSCIP 控制是否启用 SCIP 语义索引辅助解析。
 	EnableSCIP bool
-	// EnableContracts 控制是否提取 HTTP/gRPC 合约信息。
-	EnableContracts bool
 	// HTTPClientAliases 是自定义 HTTP 客户端函数别名列表。
 	HTTPClientAliases []string
 }
@@ -76,6 +74,5 @@ func DefaultConfig() IndexConfig {
 		EnableLSP:                 true,
 		DisableSemanticEnrichment: false,
 		EnableSCIP:                true,
-		EnableContracts:           true,
 	}
 }

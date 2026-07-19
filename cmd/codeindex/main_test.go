@@ -298,7 +298,6 @@ func TestBuildConfig(t *testing.T) {
 	assert.True(t, cfg.EnableLSP, "LSP enabled by default")
 	assert.True(t, cfg.EnableSCIP, "SCIP enabled by default")
 	assert.True(t, cfg.CrashIsolation, "crash isolation enabled by default")
-	assert.True(t, cfg.EnableContracts)
 }
 
 func TestBuildConfig_DisableFlags(t *testing.T) {

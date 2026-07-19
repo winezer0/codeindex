@@ -55,6 +55,7 @@
 - `contracts4/extract.Input` now carries `*basetypes.ParserContext`. `extract.Result.AddContract` applies context centrally, mirroring parser `ExtractionResult.AddNode/AddEdge`, so contracts inherit workspace/project/module fields without changing every scanner.
 - `contracts4/commit` persists contract scope fields onto `KindContract` nodes, allowing resolver-side registry rebuilds to retain module/project boundaries.
 - Added Contracts4 regression coverage for cfgscan extractors, commit boundary behavior, resolver scope/context rebuilds, and representative Contracts3/Contracts4 equivalence checks.
+- Indexer3 production contract extraction and phase3 resolution now use Contracts4 directly; remaining Contracts3 imports under Contracts4 are limited to equivalence tests.
 - Removed `Indexer3.contractRegistry` as long-lived state. Phase3 now treats graph `KindContract` nodes and contract edges as the source of truth.
 
 ## 2026-07-19 ParserContext module hints

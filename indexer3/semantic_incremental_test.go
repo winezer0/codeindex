@@ -42,7 +42,6 @@ func newRealIndexer(t *testing.T) *indexer3.Indexer3 {
 	cfg.CrashIsolation = false // 测试环境禁用崩溃隔离
 	cfg.EnableLSP = false      // 测试不启用 LSP（避免拉起外部进程）
 	cfg.EnableSCIP = false     // 测试不启用 SCIP
-	cfg.EnableContracts = false
 
 	g := graph_memory.New()
 	logger := zap.NewNop()

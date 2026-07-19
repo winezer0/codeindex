@@ -3,7 +3,7 @@
 - `codeindex/testdata-indexer` 的全语言测试原本已显式设置 `EnableLSP=false`、`EnableSCIP=false`、`CrashIsolation=false`。
 - 进一步排查 `codeindex/indexer3/phase2_resolve.go` 发现：即使 `EnableLSP=false`，测试流程仍会进入 `semanticMgr.EnrichAll(...)`，只是先调用 `DisableLSP()`；这意味着仍可能经过其他语义 provider 路径。
 - 按用户要求仅修改 `codeindex/testdata-indexer` 相关测试/配置文件，因此未修改生产代码来短路 `EnrichAll`。
-- 测试侧新增统一 helper：集中关闭 `EnableLSP`、`EnableSCIP`、`CrashIsolation`、`EnableContracts`，并通过观测日志断言没有出现 `semantic enrichment completed`，用于回归确认测试未真正启用语义增强完成路径。
+- 测试侧新增统一 helper：集中关闭 `EnableLSP`、`EnableSCIP`、`CrashIsolation`，并通过观测日志断言没有出现 `semantic enrichment completed`，用于回归确认测试未真正启用语义增强完成路径。
 - 若后续需要“从生产逻辑上彻底不进入语义增强流程”，建议在 `indexer3` 内增加基于 `EnableLSP/EnableSCIP` 的总开关短路；该变更不在本次测试侧修复范围内。
 - 2026-07-18 运行 `go test ./testdata-indexer -v -count=1` 通过，并刷新 `codeindex/testdata-indexer/reports/testdata-*-indexer-result.json`。
 - 按 `codeindex/indexer测试用例分析报告编写规范.md` 生成 `reports/testdata-indexer-analysis-report.md`。当前全语言测试只保存最终图结果，未保存 parser-only 快照；因此报告中除 Go resolver diff 外，其他语言的 Parser/Resolver 前后变化只能基于最终边状态、origin 和 unresolved 残留进行人工归纳，不能逐条恢复修改前 To 值。

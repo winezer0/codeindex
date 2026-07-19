@@ -370,7 +370,6 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
-	cfg.EnableContracts = false
 	cfg.MaxWorkers = 1
 
 	reg := tsmgr.NewRegistry()

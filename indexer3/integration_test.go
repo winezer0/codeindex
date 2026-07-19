@@ -109,7 +109,6 @@ func Middleware() {}
 // TestIndexCtx_ContractMatching 验证契约管线运行不 panic。
 func TestIndexCtx_ContractMatching(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.EnableContracts = true
 
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").
