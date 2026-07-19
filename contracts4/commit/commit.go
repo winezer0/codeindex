@@ -6,8 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Append 将 Contract 转换为 KindContract 节点和本文件 provides/consumes 边。
-// 入参 result 为当前文件解析结果，contracts 为提取到的契约；无返回值，直接追加到 result。
+// Append 灏?Contract 杞崲涓?KindContract 鑺傜偣鍜屾湰鏂囦欢 provides/consumes 杈广€?// 鍏ュ弬 result 涓哄綋鍓嶆枃浠惰В鏋愮粨鏋滐紝contracts 涓烘彁鍙栧埌鐨勫绾︼紱鏃犺繑鍥炲€硷紝鐩存帴杩藉姞鍒?result銆?
 func Append(result *basetypes.ExtractionResult, contracts []model.Contract) {
 	if result == nil {
 		return
@@ -40,13 +39,17 @@ func contractNode(c model.Contract) *basetypes.Node {
 		basetypes.MetaContractMeta: c.Meta,
 	}
 	return &basetypes.Node{
-		ID:        c.ID,
-		Kind:      basetypes.KindContract,
-		Name:      c.ID,
-		FilePath:  c.FilePath,
-		StartLine: c.Line,
-		Language:  "contract",
-		Meta:      meta,
+		ID:          c.ID,
+		Kind:        basetypes.KindContract,
+		Name:        c.ID,
+		FilePath:    c.FilePath,
+		StartLine:   c.Line,
+		Language:    "contract",
+		RepoPrefix:  c.RepoPrefix,
+		WorkspaceID: c.WorkspaceID,
+		ProjectID:   c.ProjectID,
+		PkgName:     c.PkgName,
+		Meta:        meta,
 	}
 }
 

@@ -45,10 +45,22 @@
 
 ## 2026-07-19 contracts rewrite
 
-- Split the contract main path into `contracts3/extract`, `contracts3/commit`, and `contracts3/resolve`.
+- Split the contract main path into `contracts4/extract`, `contracts4/commit`, and `contracts4/resolve`.
 - `extract` now works from the current file `ExtractionResult` and source bytes instead of reading the global graph.
 - `commit` writes `KindContract` nodes plus local `provides/consumes` edges and stores the canonical contract ID in `MetaContractID`.
 - `resolve` rebuilds a temporary registry from graph contract nodes, using incoming contract edges to recover scoped `SymbolID` values after identity rewriting.
-- Kept the `contracts3` root package as the compatibility model layer for this step, so existing extractor and matcher packages do not need a simultaneous import migration.
-- Continued the split by moving Contract/Role/Registry/ID helpers into `contracts3/model`; `contracts3` root now exposes compatibility aliases plus the legacy extractor registry.
+- Moved Contract/Role/Registry/ID helpers into `contracts4/model`; `contracts3` root now exposes compatibility aliases plus the legacy extractor registry.
+- Moved source/config scanners, matching, and synthesis implementations into `contracts4/codescan`, `contracts4/cfgscan`, `contracts4/matching`, and `contracts4/synthesis`.
+- `contracts4` uses explicit extractor composition through `extract.BuiltinExtractors()` and does not use the old global extractor registry.
+- `contracts4/extract.Input` now carries `*basetypes.ParserContext`. `extract.Result.AddContract` applies context centrally, mirroring parser `ExtractionResult.AddNode/AddEdge`, so contracts inherit workspace/project/module fields without changing every scanner.
+- `contracts4/commit` persists contract scope fields onto `KindContract` nodes, allowing resolver-side registry rebuilds to retain module/project boundaries.
+- Added Contracts4 regression coverage for cfgscan extractors, commit boundary behavior, resolver scope/context rebuilds, and representative Contracts3/Contracts4 equivalence checks.
 - Removed `Indexer3.contractRegistry` as long-lived state. Phase3 now treats graph `KindContract` nodes and contract edges as the source of truth.
+
+## 2026-07-19 ParserContext module hints
+
+- Phase0 now caches parsed module specs on Indexer3 and normalizes rootPath when Phase0PreScan is called directly.
+- buildParserContext now fills ModuleContext.Dependencies, WorkspacePkgs, PathAliases, and a module import-path-oriented ModuleName.
+- Dependency hints are sourced from existing manifest parsers; npm alias dependencies also add the real package name as a dep hint.
+- Workspace package hints are sourced from PackageIndex packages/directories and Go module import paths; no cross-file binding is performed.
+- TypeScript path aliases are converted from the existing tsalias collection into ParserContext PathAliases for parser import normalization.

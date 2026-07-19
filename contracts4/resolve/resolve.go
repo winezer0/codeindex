@@ -2,25 +2,24 @@
 package resolve
 
 import (
-	"github.com/winezer0/codeindex/contracts3/matching"
-	"github.com/winezer0/codeindex/contracts3/matching/bind"
-	"github.com/winezer0/codeindex/contracts3/matching/prefix"
-	"github.com/winezer0/codeindex/contracts3/matching/wrapper"
-	"github.com/winezer0/codeindex/contracts3/synthesis"
+	"github.com/winezer0/codeindex/contracts4/matching"
+	"github.com/winezer0/codeindex/contracts4/matching/bind"
+	"github.com/winezer0/codeindex/contracts4/matching/prefix"
+	"github.com/winezer0/codeindex/contracts4/matching/wrapper"
 	"github.com/winezer0/codeindex/contracts4/model"
+	"github.com/winezer0/codeindex/contracts4/synthesis"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
-// Options 定义契约解析阶段需要的图外回调。
+// Options 瀹氫箟濂戠害瑙ｆ瀽闃舵闇€瑕佺殑鍥惧鍥炶皟銆?
 type Options struct {
 	RepoPrefix        string
 	ReadSourceForNode func(*basetypes.Node) ([]byte, bool)
 	ReadSourceForPath func(string) []byte
 }
 
-// Resolve 执行全图契约解析并将推导边写入 graph。
-// 返回值是匹配结果，供测试和调用方观察。
+// Resolve 鎵ц鍏ㄥ浘濂戠害瑙ｆ瀽骞跺皢鎺ㄥ杈瑰啓鍏?graph銆?// 杩斿洖鍊兼槸鍖归厤缁撴灉锛屼緵娴嬭瘯鍜岃皟鐢ㄦ柟瑙傚療銆?
 func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 	if g == nil {
 		return matching.MatchResult{}
@@ -35,8 +34,7 @@ func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 	return result
 }
 
-// BuildRegistry 从 graph 中的 KindContract 节点重建临时 Registry。
-// 返回值只用于当前解析轮次，不作为长期状态源。
+// BuildRegistry 浠?graph 涓殑 KindContract 鑺傜偣閲嶅缓涓存椂 Registry銆?// 杩斿洖鍊煎彧鐢ㄤ簬褰撳墠瑙ｆ瀽杞锛屼笉浣滀负闀挎湡鐘舵€佹簮銆?
 func BuildRegistry(g memstore.Store, repoPrefix string) *model.Registry {
 	reg := model.NewRegistry()
 	if g == nil {
@@ -144,6 +142,7 @@ func bindOrphans(g memstore.Store, result matching.MatchResult) {
 }
 
 func nodeCandidates(g memstore.Store) []bind.NodeInfo {
+
 	var candidates []bind.NodeInfo
 	for _, n := range g.AllNodes() {
 		if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindContract {
@@ -185,6 +184,7 @@ func joinPrefixes(g memstore.Store, reg *model.Registry, opts Options) {
 
 func scanFilePaths(g memstore.Store, repoPrefix string) []string {
 	seen := make(map[string]struct{})
+
 	var paths []string
 	for _, n := range contractNodes(g, repoPrefix) {
 		if n == nil || n.FilePath == "" {

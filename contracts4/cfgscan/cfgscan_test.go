@@ -1,0 +1,139 @@
+package cfgscan
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/contracts4/model"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
+)
+
+func TestCfgScanExtractors(t *testing.T) {
+	tests := []struct {
+		name       string
+		extractor  model.Extractor
+		filePath   string
+		source     string
+		wantID     string
+		wantType   model.ContractType
+		wantRole   model.Role
+		wantMeta   map[string]any
+		wantParams []string
+	}{
+		{
+			name:      "Drupal routing yml",
+			extractor: &DrupalExtractor{},
+			filePath:  "example.routing.yml",
+			source: `user_route:
+  path: '/users/{id}'
+  defaults:
+    _controller: '\Drupal\user\Controller\UserController::view'
+  methods: [GET]`,
+			wantID:     "http::GET::/users/{p1}",
+			wantType:   model.ContractHTTP,
+			wantRole:   model.RoleProvider,
+			wantMeta:   map[string]any{"framework": "drupal", "controller": `\Drupal\user\Controller\UserController::view`},
+			wantParams: []string{"id"},
+		},
+		{
+			name:      "Go module dependency",
+			extractor: &GoModExtractor{},
+			filePath:  "go.mod",
+			source: `module example/app
+
+require (
+	github.com/gin-gonic/gin v1.10.0
+)`,
+			wantID:   "NODE::[contract]::[gin]::[]::[0]::[0]::[PkgName:github.com/gin-gonic/gin]",
+			wantType: model.ContractDependency,
+			wantRole: model.RoleConsumer,
+			wantMeta: map[string]any{basetypes.MetaModule: "github.com/gin-gonic/gin", basetypes.MetaVersion: "v1.10.0"},
+		},
+		{
+			name:      "OpenAPI JSON",
+			extractor: &OpenAPIExtractor{},
+			filePath:  "openapi.json",
+			source:    `{"openapi":"3.0.0","paths":{"/users/{id}":{"get":{"operationId":"getUser"}}}}`,
+			wantID:    "http::get::/users/{p1}",
+			wantType:  model.ContractOpenAPI,
+			wantRole:  model.RoleProvider,
+			wantMeta:  map[string]any{basetypes.MetaOperationID: "getUser", basetypes.MetaPath: "/users/{p1}"},
+		},
+		{
+			name:      "OpenAPI YAML",
+			extractor: &OpenAPIExtractor{},
+			filePath:  "openapi.yaml",
+			source: `openapi: 3.0.0
+paths:
+  /users:
+    post:
+      operationId: createUser`,
+			wantID:   "http::post::/users",
+			wantType: model.ContractOpenAPI,
+			wantRole: model.RoleProvider,
+			wantMeta: map[string]any{basetypes.MetaOperationID: "createUser", basetypes.MetaPath: "/users"},
+		},
+		{
+			name:      "Play routes",
+			extractor: &PlayExtractor{},
+			filePath:  "conf/routes",
+			source:    "GET     /users/:id     controllers.UserController.view(id: Long)",
+			wantID:    "http::GET::/users/{p1}",
+			wantType:  model.ContractHTTP,
+			wantRole:  model.RoleProvider,
+			wantMeta:  map[string]any{"framework": "play", "controller": "controllers.UserController.view(id:"},
+		},
+		{
+			name:       "Next app route file",
+			extractor:  &FileBasedExtractor{},
+			filePath:   "app/users/[id]/route.ts",
+			source:     "export function GET() {}",
+			wantID:     "http::ANY::/users/{p1}",
+			wantType:   model.ContractHTTP,
+			wantRole:   model.RoleProvider,
+			wantMeta:   map[string]any{"framework": "next.js-app", "file_pattern": "route"},
+			wantParams: []string{"id"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.extractor.Extract(tt.filePath, []byte(tt.source), memstore.New())
+
+			require.NotEmpty(t, got)
+			require.Equal(t, tt.wantID, got[0].ID)
+			require.Equal(t, tt.wantType, got[0].Type)
+			require.Equal(t, tt.wantRole, got[0].Role)
+			for key, value := range tt.wantMeta {
+				require.Equal(t, value, got[0].Meta[key])
+			}
+			if len(tt.wantParams) > 0 {
+				require.Equal(t, tt.wantParams, got[0].Meta[basetypes.MetaPathParams])
+			}
+		})
+	}
+}
+
+func TestCfgScanExtractors_NoMatch(t *testing.T) {
+	tests := []struct {
+		name      string
+		extractor model.Extractor
+		filePath  string
+		source    string
+	}{
+		{name: "Drupal non routing file", extractor: &DrupalExtractor{}, filePath: "services.yml", source: "services: {}"},
+		{name: "GoMod wrong file", extractor: &GoModExtractor{}, filePath: "main.go", source: "package main"},
+		{name: "OpenAPI invalid JSON", extractor: &OpenAPIExtractor{}, filePath: "openapi.json", source: "{invalid"},
+		{name: "Play non routes file", extractor: &PlayExtractor{}, filePath: "application.conf", source: "play.http.secret.key=x"},
+		{name: "File based unknown path", extractor: &FileBasedExtractor{}, filePath: "src/lib/user.ts", source: "export const x = 1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.extractor.Extract(tt.filePath, []byte(tt.source), memstore.New())
+
+			require.Empty(t, got)
+		})
+	}
+}

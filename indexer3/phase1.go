@@ -73,10 +73,11 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 
 	var result *basetypes.ExtractionResult
 	var parseErrs int
+	pc := idx.buildParserContext(absRoot, relPath, lang)
 
 	if idx.parsePool != nil {
 		idx.parsePoolMu.Lock()
-		cr := idx.parsePool.Submit(relPath, lang, src)
+		cr := idx.parsePool.Submit(relPath, lang, src, pc)
 		idx.parsePoolMu.Unlock()
 
 		if cr.Crashed {
@@ -90,17 +91,20 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 			res.FailedFiles = append(res.FailedFiles, relPath)
 			return
 		}
-		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges}
+		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges, Context: pc}
 		if cr.HasParseErr {
 			parseErrs++
 		}
 	} else {
 		var err error
-		result, err = idx.extractFile(absRoot, relPath, lang, src)
+		result, err = idx.extractFile(relPath, lang, src, pc)
 		if err != nil {
 			res.FailedFiles = append(res.FailedFiles, relPath)
 			return
 		}
+	}
+	if result.Context == nil {
+		result.Context = pc
 	}
 
 	// Per-file post-processing
@@ -113,6 +117,11 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 	idx.detectEntrypoints(relPath, lang, result)
 
 	idx.applyIdentityScope(absRoot, relPath, result)
+	if err := beforeAddBatchScopeCheck(result, pc); err != nil {
+		res.FailedFiles = append(res.FailedFiles, relPath)
+		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+		return
+	}
 
 	idx.graph.AddBatch(result.Nodes, result.Edges)
 
@@ -128,12 +137,12 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 }
 
 // extractFile 对单个文件执行进程内解析。
-func (idx *Indexer3) extractFile(absRoot string, relPath string, lang string, src []byte) (*basetypes.ExtractionResult, error) {
+func (idx *Indexer3) extractFile(relPath string, lang string, src []byte, pc *basetypes.ParserContext) (*basetypes.ExtractionResult, error) {
 	ext, ok := idx.registry.GetByLanguage(lang)
 	if !ok {
 		return nil, fmt.Errorf("no extractor for language %q", lang)
 	}
-	return ext.Extract(relPath, src, idx.buildParserContext(absRoot, relPath, lang))
+	return ext.Extract(relPath, src, pc)
 }
 
 // detectEntrypoints marks framework entry point nodes for dead-code analysis.

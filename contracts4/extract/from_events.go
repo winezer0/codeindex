@@ -15,6 +15,7 @@ func fromParserEvents(input Input) []model.Contract {
 			symbolByEvent[e.To] = e.From
 		}
 	}
+
 	var out []model.Contract
 	for _, n := range input.Nodes {
 		if n == nil {

@@ -2,31 +2,30 @@
 package extract
 
 import (
-	"github.com/winezer0/codeindex/contracts3/cfgscan"
-	"github.com/winezer0/codeindex/contracts3/codescan"
+	"github.com/winezer0/codeindex/contracts4/cfgscan"
+	"github.com/winezer0/codeindex/contracts4/codescan"
 	"github.com/winezer0/codeindex/contracts4/model"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
-// Input 是单文件契约提取输入。
-// 入参包含当前文件源码、语言、parser 已产出的节点和边；提取过程不读取全局 graph。
+// Input 鏄崟鏂囦欢濂戠害鎻愬彇杈撳叆銆?// 鍏ュ弬鍖呭惈褰撳墠鏂囦欢婧愮爜銆佽瑷€銆乸arser 宸蹭骇鍑虹殑鑺傜偣鍜岃竟锛涙彁鍙栬繃绋嬩笉璇诲彇鍏ㄥ眬 graph銆?
 type Input struct {
 	FilePath string
 	Source   []byte
 	Language string
 	Nodes    []*basetypes.Node
 	Edges    []*basetypes.Edge
+	Context  *basetypes.ParserContext
 }
 
-// Extractor 定义本文件契约提取器行为。
+// Extractor 瀹氫箟鏈枃浠跺绾︽彁鍙栧櫒琛屼负銆?
 type Extractor interface {
 	Extract(filePath string, src []byte, store memstore.Store) []model.Contract
 	SupportedLanguages() []string
 }
 
-// BuiltinExtractors 返回内置源码与配置契约提取器。
-// 返回值为新切片，调用方可按需过滤或扩展。
+// BuiltinExtractors 杩斿洖鍐呯疆婧愮爜涓庨厤缃绾︽彁鍙栧櫒銆?// 杩斿洖鍊间负鏂板垏鐗囷紝璋冪敤鏂瑰彲鎸夐渶杩囨护鎴栨墿灞曘€?
 func BuiltinExtractors() []Extractor {
 	return []Extractor{
 		&codescan.HTTPExtractor{},
@@ -42,18 +41,18 @@ func BuiltinExtractors() []Extractor {
 	}
 }
 
-// ExtractFile 从当前文件 parser 事实和 fallback 提取器中生成契约。
-// 返回值仅包含当前文件契约，不写入全局 graph。
+// ExtractFile 浠庡綋鍓嶆枃浠?parser 浜嬪疄鍜?fallback 鎻愬彇鍣ㄤ腑鐢熸垚濂戠害銆?// 杩斿洖鍊间粎鍖呭惈褰撳墠鏂囦欢濂戠害锛屼笉鍐欏叆鍏ㄥ眬 graph銆?
 func ExtractFile(input Input, extractors []Extractor) []model.Contract {
 	store := memstore.NewMemoryStore(input.Nodes, input.Edges)
-	contracts := fromParserEvents(input)
+	result := &Result{Context: input.Context}
+	result.AddContracts(fromParserEvents(input))
 	for _, e := range extractorsOrDefault(extractors) {
 		if !supportsLanguage(e, input.Language, input.FilePath) {
 			continue
 		}
-		contracts = append(contracts, e.Extract(input.FilePath, input.Source, store)...)
+		result.AddContracts(e.Extract(input.FilePath, input.Source, store))
 	}
-	return contracts
+	return result.Contracts
 }
 
 func extractorsOrDefault(extractors []Extractor) []Extractor {

@@ -47,6 +47,7 @@ type Indexer3 struct {
 
 	// Package name index for project-internal import resolution
 	packageIndex *modules.PackageIndex
+	moduleSpecs  []modules.Spec
 
 	// Workspace membership for cross-repo resolution
 	workspaceFn func(repoPrefix string) string

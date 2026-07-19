@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestMakeHTTPContractID_NormalizesPath(t *testing.T) {
@@ -50,4 +51,38 @@ func TestRegistryEvictRepo(t *testing.T) {
 	require.Equal(t, 1, reg.Count())
 	_, ok := reg.ByID("a")
 	require.False(t, ok)
+}
+
+func TestApplyParserContextToContract_FillsFieldsAndMeta(t *testing.T) {
+	contract := Contract{
+		ID:       "http::GET::/users",
+		Type:     ContractHTTP,
+		Role:     RoleProvider,
+		FilePath: "app.go",
+		Meta:     map[string]any{basetypes.MetaModuleName: "custom"},
+	}
+	context := &basetypes.ParserContext{
+		Workspace: &basetypes.WorkspaceContext{
+			Root:        "/workspace",
+			RepoPrefix:  "repo-a",
+			WorkspaceID: "ws-1",
+			ProjectID:   "project-a",
+		},
+		Module: &basetypes.ModuleContext{
+			Root:       "/workspace/app",
+			Language:   "go",
+			ModuleName: "example/app",
+		},
+	}
+
+	ApplyParserContextToContract(&contract, context)
+
+	require.Equal(t, "repo-a", contract.RepoPrefix)
+	require.Equal(t, "ws-1", contract.WorkspaceID)
+	require.Equal(t, "project-a", contract.ProjectID)
+	require.Equal(t, "example/app", contract.PkgName)
+	require.Equal(t, "custom", contract.Meta[basetypes.MetaModuleName])
+	require.Equal(t, "/workspace/app", contract.Meta[basetypes.MetaModuleRoot])
+	require.Equal(t, "go", contract.Meta[basetypes.MetaModuleLanguage])
+	require.Equal(t, "/workspace", contract.Meta[basetypes.MetaWorkspaceRoot])
 }

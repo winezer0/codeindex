@@ -1,4 +1,4 @@
-﻿package indexer3
+package indexer3
 
 import (
 	"os"
@@ -16,9 +16,14 @@ func (idx *Indexer3) Phase0PreScan(absRoot string) {
 	if idx.graph == nil || absRoot == "" {
 		return
 	}
+	root := idx.effectiveAbsRoot(absRoot)
+	if idx.rootPath == "" {
+		idx.rootPath = root
+	}
 
 	// 1. Detect and parse all manifest files
-	specs := scanManifests(absRoot)
+	specs := scanManifests(root)
+	idx.moduleSpecs = specs
 
 	// 2. Build module nodes and dependency edges
 	nodes, edges := modules.BuildGraphArtifacts("", specs)
@@ -30,8 +35,8 @@ func (idx *Indexer3) Phase0PreScan(absRoot string) {
 	}
 
 	// 3. Detect package-manager workspaces
-	if ws := modules.DetectWorkspace(absRoot); ws != nil {
-		members := modules.ResolveWorkspaceMembers(absRoot, ws)
+	if ws := modules.DetectWorkspace(root); ws != nil {
+		members := modules.ResolveWorkspaceMembers(root, ws)
 		wsNode, wsEdges := modules.BuildWorkspaceArtifacts(ws, members)
 		if wsNode != nil {
 			idx.graph.AddNode(wsNode)
@@ -48,7 +53,7 @@ func (idx *Indexer3) Phase0PreScan(absRoot string) {
 	// 4. Pre-load TypeScript path alias collection into cache for Phase 2.
 	//    This avoids re-scanning tsconfig.json files during edge resolution.
 	if idx.tsalias != nil {
-		idx.tsalias.LoadCollection(idx.repoPrefix, idx.rootPath)
+		idx.tsalias.LoadCollection(idx.repoPrefix, root)
 	}
 
 	// 5. Build project package name index for Phase 2 import resolution.
@@ -56,7 +61,7 @@ func (idx *Indexer3) Phase0PreScan(absRoot string) {
 	if idx.packageIndex == nil {
 		idx.packageIndex = modules.NewPackageIndex()
 	}
-	idx.packageIndex.ScanRepo(absRoot)
+	idx.packageIndex.ScanRepo(root)
 	imports.SetPackageIndex(idx.packageIndex)
 }
 

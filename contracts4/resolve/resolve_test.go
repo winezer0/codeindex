@@ -4,16 +4,16 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/contracts3"
 	"github.com/winezer0/codeindex/contracts4/commit"
+	"github.com/winezer0/codeindex/contracts4/model"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
 func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
-	commit.Append(result, []contracts3.Contract{{
-		ID: "http::GET::/users", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
+	commit.Append(result, []model.Contract{{
+		ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
 		SymbolID: "handler", FilePath: "app.go", Line: 3, Confidence: 0.9,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
@@ -28,13 +28,13 @@ func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) 
 	require.Len(t, all, 1)
 	require.Equal(t, "http::GET::/users", all[0].ID)
 	require.Equal(t, "scoped-handler", all[0].SymbolID)
-	require.Equal(t, contracts3.RoleProvider, all[0].Role)
+	require.Equal(t, model.RoleProvider, all[0].Role)
 }
 
 func TestResolve_WritesProviderToConsumerEdge(t *testing.T) {
 	nodes := []*basetypes.Node{
-		contractNode("provider-contract", "http::GET::/users", contracts3.RoleProvider),
-		contractNode("consumer-contract", "http::GET::/users", contracts3.RoleConsumer),
+		contractNode("provider-contract", "http::GET::/users", model.RoleProvider),
+		contractNode("consumer-contract", "http::GET::/users", model.RoleConsumer),
 	}
 	edges := []*basetypes.Edge{
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
@@ -48,12 +48,54 @@ func TestResolve_WritesProviderToConsumerEdge(t *testing.T) {
 	require.NotNil(t, findEdge(store.AllEdges(), "provider-symbol", "consumer-symbol", basetypes.EdgeProvides))
 }
 
-func contractNode(id string, contractID string, role contracts3.Role) *basetypes.Node {
+func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
+	node := contractNode("provider-contract", "http::GET::/users", model.RoleProvider)
+	node.RepoPrefix = "repo-a"
+	node.WorkspaceID = "ws-1"
+	node.ProjectID = "project-a"
+	node.PkgName = "example/app"
+	node.Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaModuleName] = "example/app"
+	node.Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaWorkspaceID] = "ws-1"
+	store := memstore.NewMemoryStore([]*basetypes.Node{node}, []*basetypes.Edge{
+		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
+	})
+
+	reg := BuildRegistry(store, "repo-a")
+	got, ok := reg.ByID("http::GET::/users")
+
+	require.True(t, ok)
+	require.Equal(t, "repo-a", got.RepoPrefix)
+	require.Equal(t, "ws-1", got.WorkspaceID)
+	require.Equal(t, "project-a", got.ProjectID)
+	require.Equal(t, "example/app", got.PkgName)
+	require.Equal(t, "example/app", got.Meta[basetypes.MetaModuleName])
+	require.Equal(t, "ws-1", got.Meta[basetypes.MetaWorkspaceID])
+}
+
+func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
+	provider := contractNode("provider-contract", "http::GET::/users", model.RoleProvider)
+	provider.WorkspaceID = "ws-1"
+	provider.ProjectID = "project-a"
+	consumer := contractNode("consumer-contract", "http::GET::/users", model.RoleConsumer)
+	consumer.WorkspaceID = "ws-1"
+	consumer.ProjectID = "project-b"
+	store := memstore.NewMemoryStore([]*basetypes.Node{provider, consumer}, []*basetypes.Edge{
+		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
+		{From: "consumer-symbol", To: "consumer-contract", Kind: basetypes.EdgeConsumes},
+	})
+
+	result := Resolve(store, Options{})
+
+	require.Empty(t, result.Matched)
+	require.Nil(t, findEdge(store.AllEdges(), "provider-symbol", "consumer-symbol", basetypes.EdgeProvides))
+}
+
+func contractNode(id string, contractID string, role model.Role) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: basetypes.KindContract, Name: contractID, FilePath: "app.go",
 		Meta: map[string]any{
 			basetypes.MetaContractID: contractID,
-			basetypes.MetaType:       string(contracts3.ContractHTTP),
+			basetypes.MetaType:       string(model.ContractHTTP),
 			basetypes.MetaRole:       string(role),
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaPath:   "/users",

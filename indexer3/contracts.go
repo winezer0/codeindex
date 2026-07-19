@@ -17,6 +17,7 @@ func (idx *Indexer3) extractContracts(filePath, lang string, src []byte, result 
 		Language: lang,
 		Nodes:    result.Nodes,
 		Edges:    result.Edges,
+		Context:  result.Context,
 	}, nil)
 	commit.Append(result, contracts)
 }
