@@ -64,7 +64,7 @@ func parseTestdataLanguage(t *testing.T, g graph_store.Store, root string, langu
 		abs := filepath.Join(root, filepath.FromSlash(rel))
 		src, err := os.ReadFile(abs)
 		require.NoError(t, err)
-		res, err := ext.Extract(rel, src)
+		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
 		g.AddBatch(res.Nodes, res.Edges)
 	}

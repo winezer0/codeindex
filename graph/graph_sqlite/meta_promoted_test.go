@@ -125,7 +125,7 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 	if via != basetypes.ViaGRPCStub {
 		t.Fatalf("via column = %q", via)
 	}
-	if strings.Contains(string(blob), basetypes.MetaVia) {
+	if strings.Contains(string(blob), "via") {
 		t.Fatalf("edge meta must not contain legacy via key: %s", string(blob))
 	}
 }

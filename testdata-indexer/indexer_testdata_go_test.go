@@ -88,7 +88,7 @@ func indexerGoParseTestdata(t *testing.T, g graph_store.Store) {
 
 		ext, ok := reg.GetByLanguage("go")
 		require.True(t, ok)
-		res, err := ext.Extract(rel, src)
+		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
 		g.AddBatch(res.Nodes, res.Edges)
 	}

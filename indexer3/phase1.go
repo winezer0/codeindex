@@ -133,7 +133,7 @@ func (idx *Indexer3) extractFile(relPath, lang string, src []byte) (*basetypes.E
 	if !ok {
 		return nil, fmt.Errorf("no extractor for language %q", lang)
 	}
-	return ext.Extract(relPath, src)
+	return ext.Extract(relPath, src, nil)
 }
 
 // detectEntrypoints marks framework entry point nodes for dead-code analysis.
