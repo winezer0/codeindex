@@ -91,7 +91,7 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 			res.FailedFiles = append(res.FailedFiles, relPath)
 			return
 		}
-		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges, Context: pc}
+		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges}
 		if cr.HasParseErr {
 			parseErrs++
 		}
@@ -103,14 +103,10 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 			return
 		}
 	}
-	if result.Context == nil {
-		result.Context = pc
-	}
-
 	// Per-file post-processing
 	idx.applyCoverageDomains(relPath, lang, src, result)
 
-	idx.extractContracts(relPath, lang, src, result)
+	idx.extractContracts(relPath, lang, src, result, pc)
 
 	idx.detectEntrypoints(relPath, lang, result)
 

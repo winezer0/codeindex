@@ -112,3 +112,94 @@ func TestValidateScopedBeforeAddBatchRejectsUnscopedCanonicalNodeID(t *testing.T
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "to.repo_prefix")
 }
+
+func TestValidateScopedBeforeAddBatchRejectsUnpreparedNode(t *testing.T) {
+	pc := testScopeParserContext()
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{
+		ID:        "raw-node-id",
+		Kind:      basetypes.KindFunction,
+		Name:      "Run",
+		FilePath:  "main.go",
+		StartLine: 1,
+	}}}
+
+	err := validateScopedBeforeAddBatch(result, pc)
+
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "repo_prefix")
+}
+
+func TestValidateScopedBeforeAddBatchRejectsUnpreparedEdgeMeta(t *testing.T) {
+	pc := testScopeParserContext()
+	node := preparedScopeNode(pc)
+	edge := &basetypes.Edge{
+		From:       node.ID,
+		To:         basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Call", IsResolved: false}.ToNodeID(),
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "main.go",
+		Line:       1,
+		Origin:     basetypes.OriginASTInferred,
+	}
+	result := &basetypes.ExtractionResult{
+		Nodes: []*basetypes.Node{node},
+		Edges: []*basetypes.Edge{edge},
+	}
+
+	err := validateScopedBeforeAddBatch(result, pc)
+
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "meta.repo_prefix")
+}
+
+func TestValidateScopedBeforeAddBatchRejectsUnpreparedEdgeTarget(t *testing.T) {
+	pc := testScopeParserContext()
+	node := preparedScopeNode(pc)
+	edge := &basetypes.Edge{
+		From:       node.ID,
+		To:         basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Call", IsResolved: false}.ToNodeID(),
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "main.go",
+		Line:       1,
+		Origin:     basetypes.OriginASTInferred,
+	}
+	edge.Meta = map[string]any{
+		basetypes.MetaRepoPrefix:  "repo-a",
+		basetypes.MetaWorkspaceID: "ws-1",
+		basetypes.MetaProjectID:   "proj-1",
+	}
+	result := &basetypes.ExtractionResult{
+		Nodes: []*basetypes.Node{node},
+		Edges: []*basetypes.Edge{edge},
+	}
+
+	err := validateScopedBeforeAddBatch(result, pc)
+
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "to.repo_prefix")
+}
+
+func testScopeParserContext() *basetypes.ParserContext {
+	return &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
+		RepoPrefix:  "repo-a",
+		WorkspaceID: "ws-1",
+		ProjectID:   "proj-1",
+	}}
+}
+
+func preparedScopeNode(pc *basetypes.ParserContext) *basetypes.Node {
+	node := &basetypes.Node{
+		Kind:      basetypes.KindFunction,
+		Name:      "Run",
+		FilePath:  "main.go",
+		StartLine: 1,
+	}
+	node.ID = basetypes.ToNodeIDWithContext(basetypes.ToNode{
+		NodeKind:   node.Kind,
+		Name:       node.Name,
+		FilePath:   node.FilePath,
+		StartLine:  node.StartLine,
+		IsResolved: true,
+	}, pc)
+	basetypes.ApplyParserContextToNode(node, pc)
+	return node
+}

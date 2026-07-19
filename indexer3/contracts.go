@@ -7,7 +7,7 @@ import (
 )
 
 // extractContracts extracts file-local contracts and appends graph nodes/edges to result.
-func (idx *Indexer3) extractContracts(filePath, lang string, src []byte, result *basetypes.ExtractionResult) {
+func (idx *Indexer3) extractContracts(filePath, lang string, src []byte, result *basetypes.ExtractionResult, pc *basetypes.ParserContext) {
 	if result == nil {
 		return
 	}
@@ -17,7 +17,7 @@ func (idx *Indexer3) extractContracts(filePath, lang string, src []byte, result 
 		Language: lang,
 		Nodes:    result.Nodes,
 		Edges:    result.Edges,
-		Context:  result.Context,
+		Context:  pc,
 	}, nil)
 	commit.Append(result, contracts)
 }
