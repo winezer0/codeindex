@@ -171,8 +171,8 @@ func extractMethodSet(n *basetypes.Node, all []*basetypes.Node) map[string]bool 
 }
 
 func sameReceiver(a, b *basetypes.Node) bool {
-	ra, _ := a.Meta["receiver"].(string)
-	rb, _ := b.Meta["receiver"].(string)
+	ra, _ := a.Meta[basetypes.MetaReceiver].(string)
+	rb, _ := b.Meta[basetypes.MetaReceiver].(string)
 	return ra != "" && ra == rb
 }
 

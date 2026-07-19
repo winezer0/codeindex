@@ -17,7 +17,7 @@ import (
 // scanNode. The promoted columns (signature/visibility/doc/external)
 // precede meta.
 const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, end_line, language, repo_prefix, pkg_name, workspace_id, type_name, signature, visibility, doc, is_external, meta`
-const lookupEdgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta`
+const lookupEdgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, via, meta`
 
 // FindNodesByNameContaining returns nodes whose Name contains substr,
 // case-insensitively (SQLite's LIKE is ASCII case-insensitive). An empty

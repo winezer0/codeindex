@@ -44,7 +44,7 @@ func (c ConcurrencyAnnotation) Any() bool {
 //
 // 1. EdgeMemberOf：关联方法/字段/闭包与其所属父类型、外层函数
 // 2. EdgeSpawns：关联调用方与被异步拉起的函数/闭包（协程、异步任务、Promise、线程池等）
-// 3. 字段节点通过 Meta["field_type"] 存储原始声明类型文本
+// 3. 字段节点通过 Meta[basetypes.MetaFieldType] 存储原始声明类型文本
 //
 // 语言支持说明：
 //   - sync_guarded（锁保护标记）：依赖带类型信息的字段节点。

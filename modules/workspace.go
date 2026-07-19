@@ -238,10 +238,10 @@ func BuildWorkspaceArtifacts(m *WorkspaceManifest, members []WorkspaceMember) (*
 		FilePath: filepath.ToSlash(m.ManifestPath),
 		Language: manifestLanguage(m.ManifestPath),
 		Meta: map[string]any{
-			"package_workspace": true,
-			"ecosystem":         string(m.Ecosystem),
-			"manifest":          filepath.ToSlash(m.ManifestPath),
-			"member_count":      len(members),
+			basetypes.MetaPackageWorkspace: true,
+			basetypes.MetaEcosystem:        string(m.Ecosystem),
+			basetypes.MetaManifest:         filepath.ToSlash(m.ManifestPath),
+			basetypes.MetaMemberCount:      len(members),
 		},
 	}
 	edges := make([]*basetypes.Edge, 0, len(members))
@@ -253,8 +253,8 @@ func BuildWorkspaceArtifacts(m *WorkspaceManifest, members []WorkspaceMember) (*
 			SourceFile: filepath.ToSlash(m.ManifestPath),
 			Origin:     basetypes.OriginASTResolved,
 			Meta: map[string]any{
-				"ecosystem":  string(m.Ecosystem),
-				"member_dir": mem.Dir,
+				basetypes.MetaEcosystem: string(m.Ecosystem),
+				basetypes.MetaMemberDir: mem.Dir,
 			},
 		})
 	}

@@ -37,11 +37,11 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 		if e == nil || e.Meta == nil {
 			continue
 		}
-		shape, _ := e.Meta["dyn_shape"].(string)
+		shape, _ := e.Meta[basetypes.MetaDynShape].(string)
 		if shape == "" {
 			continue
 		}
-		key, _ := e.Meta["dyn_key"].(string)
+		key, _ := e.Meta[basetypes.MetaDynKey].(string)
 		if key == "" {
 			continue
 		}
@@ -89,11 +89,11 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 			Confidence:      conf,
 			ConfidenceLabel: "",
 			Meta: map[string]any{
-				basetypes.MetaSpeculative: true,
-				"synthesized_by":          "speculative-dispatch",
-				"provenance":              "heuristic",
-				"candidate_count":         s.n,
-				"dyn_key":                 s.key,
+				basetypes.MetaSpeculative:    true,
+				basetypes.MetaSynthesizedBy:  "speculative-dispatch",
+				basetypes.MetaProvenance:     "heuristic",
+				basetypes.MetaCandidateCount: s.n,
+				basetypes.MetaDynKey:         s.key,
 			},
 		})
 		created++

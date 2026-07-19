@@ -67,7 +67,7 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contracts3.Cont
 	}
 	meta := map[string]any{"path": path, "method": method, "framework": fw, "language": langForFW(fw)}
 	if params, ok := n.Meta[basetypes.MetaPathParams].([]string); ok {
-		meta["path_params"] = params
+		meta[basetypes.MetaPathParams] = params
 	}
 	return &contracts3.Contract{ID: cid, Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Confidence: 0.9}
@@ -88,7 +88,7 @@ func topicContract(n *basetypes.Node, symbolID, filePath string) *contracts3.Con
 	}
 	return &contracts3.Contract{ID: cid, Type: contracts3.ContractTopic, Role: cr,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine,
-		Meta: map[string]any{"topic": topic, "transport": transport}, Confidence: 0.85}
+		Meta: map[string]any{basetypes.MetaTopic: topic, basetypes.MetaTransport: transport}, Confidence: 0.85}
 }
 
 func wsContract(n *basetypes.Node, symbolID, filePath string) *contracts3.Contract {
@@ -99,7 +99,7 @@ func wsContract(n *basetypes.Node, symbolID, filePath string) *contracts3.Contra
 	return &contracts3.Contract{ID: contracts3.MakeContractID(contracts3.ContractWS, path, "", "", ""),
 		Type: contracts3.ContractWS, Role: contracts3.RoleProvider,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine,
-		Meta: map[string]any{"event": path}, Confidence: 0.85}
+		Meta: map[string]any{basetypes.MetaEvent: path}, Confidence: 0.85}
 }
 
 func diContract(n *basetypes.Node, symbolID, filePath string) *contracts3.Contract {
@@ -115,7 +115,7 @@ func diContract(n *basetypes.Node, symbolID, filePath string) *contracts3.Contra
 	return &contracts3.Contract{ID: contracts3.MakeContractID(contracts3.ContractDI, tok, "", "", ""),
 		Type: contracts3.ContractDI, Role: cr,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine,
-		Meta: map[string]any{"token": tok}, Confidence: 0.9}
+		Meta: map[string]any{basetypes.MetaToken: tok}, Confidence: 0.9}
 }
 
 func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *contracts3.Contract {
@@ -127,7 +127,7 @@ func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *con
 	return &contracts3.Contract{ID: contracts3.MakeContractID(contracts3.ContractEnv, key, "", "", src),
 		Type: contracts3.ContractEnv, Role: contracts3.RoleConsumer,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine,
-		Meta: map[string]any{"key": key, "source": src}, Confidence: 0.85}
+		Meta: map[string]any{basetypes.MetaKey: key, basetypes.MetaSource: src}, Confidence: 0.85}
 }
 
 // CommitContract writes a Contract to the graph as a KindContract node + edges.
@@ -137,8 +137,8 @@ func CommitContract(g memstore.Store, c *contracts3.Contract) {
 	}
 	g.AddNode(&basetypes.Node{
 		ID: c.ID, Kind: basetypes.KindContract, Name: c.ID, FilePath: c.FilePath, Language: "contract",
-		Meta: map[string]any{"type": string(c.Type), "role": string(c.Role),
-			"symbol_id": c.SymbolID, "line": c.Line, "confidence": c.Confidence, "contract_meta": c.Meta},
+		Meta: map[string]any{basetypes.MetaType: string(c.Type), basetypes.MetaRole: string(c.Role),
+			basetypes.MetaSymbolID: c.SymbolID, basetypes.MetaLine: c.Line, basetypes.MetaConfidence: c.Confidence, basetypes.MetaContractMeta: c.Meta},
 	})
 	if c.SymbolID == "" {
 		return

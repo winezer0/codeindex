@@ -113,8 +113,8 @@ func (r *Resolver) resolveExternalImport(e *basetypes.Edge, importPath string) b
 			Language: toNode.Language,
 			Ecosys:   toNode.Ecosys,
 			Meta: map[string]any{
-				"synthetic": true,
-				"external":  true,
+				basetypes.MetaSynthetic: true,
+				basetypes.MetaExternal:  true,
 			},
 		})
 	}

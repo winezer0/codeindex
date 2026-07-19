@@ -28,7 +28,7 @@ func ResolveBuiltins(g graph_store.Store) int {
 					Name:     tn.Name,
 					Language: tn.Language,
 					Meta: map[string]any{
-						"builtin": true,
+						basetypes.MetaBuiltin: true,
 					},
 				})
 			}

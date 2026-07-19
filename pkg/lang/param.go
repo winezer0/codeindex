@@ -1,5 +1,7 @@
 package lang
 
+import "github.com/winezer0/parser/basetypes"
+
 // ParamMatchResult 描述调用方实参与被调用方形参的匹配结果。
 type ParamMatchResult int
 
@@ -99,12 +101,12 @@ func IsVariadic(meta map[string]any) bool {
 	if meta == nil {
 		return false
 	}
-	if v, ok := meta["variadic"]; ok {
+	if v, ok := meta[basetypes.MetaVariadic]; ok {
 		if b, ok := v.(bool); ok {
 			return b
 		}
 	}
-	if v, ok := meta["cpp_variadic"]; ok {
+	if v, ok := meta[basetypes.MetaCPPVariadic]; ok {
 		if b, ok := v.(bool); ok {
 			return b
 		}

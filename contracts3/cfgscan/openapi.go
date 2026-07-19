@@ -1,4 +1,4 @@
-﻿// Package openapi 提供 OpenAPI 规范契约提取功能。
+// Package openapi 提供 OpenAPI 规范契约提取功能。
 package cfgscan
 
 import (
@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -66,11 +67,11 @@ func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []contracts3
 				_ = paramNames
 
 				out = append(out, contracts3.Contract{
-					ID:        contractID,
-					Type:      contracts3.ContractOpenAPI,
-					Role:      contracts3.RoleProvider,
-					FilePath:  filePath,
-					Meta:      map[string]any{"path": canonicalPath, "operationId": operationID},
+					ID:         contractID,
+					Type:       contracts3.ContractOpenAPI,
+					Role:       contracts3.RoleProvider,
+					FilePath:   filePath,
+					Meta:       map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaOperationID: operationID},
 					Confidence: 0.95,
 				})
 			}
@@ -135,7 +136,7 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contracts3
 				Type:       contracts3.ContractOpenAPI,
 				Role:       contracts3.RoleProvider,
 				FilePath:   filePath,
-				Meta:       map[string]any{"path": normPath, "operationId": operationID},
+				Meta:       map[string]any{basetypes.MetaPath: normPath, basetypes.MetaOperationID: operationID},
 				Confidence: 0.9,
 			})
 			opIdx++
@@ -156,7 +157,6 @@ func extractPathParams(path string) []string {
 	}
 	return params
 }
-
 
 func init() {
 	contracts3.RegisterExtractor(&OpenAPIExtractor{})

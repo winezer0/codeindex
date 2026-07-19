@@ -24,9 +24,9 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		Meta: map[string]any{
 			basetypes.MetaSignature:  "func F()",
 			basetypes.MetaVisibility: "public",
-			"doc":                    "F docs",
+			basetypes.MetaDoc:        "F docs",
 			basetypes.MetaIsExternal: true,
-			"complexity":             5, // non-promoted — must stay in the blob
+			basetypes.MetaComplexity: 5, // non-promoted — must stay in the blob
 		},
 	})
 
@@ -88,6 +88,49 @@ func TestPromotedColumns_ExternalFalse(t *testing.T) {
 
 // TestPromotedColumns_Migration 验证 ensureNodeColumns 将提升的列
 // 添加到使用升级前模式创建的数据库中。
+
+func TestEdgeViaColumn_RoundTrip(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "via.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+
+	s.AddNode(&basetypes.Node{ID: "a.go::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a.go"})
+	s.AddNode(&basetypes.Node{ID: "a.go::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a.go"})
+	s.AddEdge(&basetypes.Edge{
+		From:       "a.go::A",
+		To:         "a.go::B",
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "a.go",
+		Line:       7,
+		Via:        basetypes.ViaGRPCStub,
+		Meta:       map[string]any{"candidate_count": 1},
+	})
+
+	edges := s.GetOutEdges("a.go::A")
+	if len(edges) != 1 {
+		t.Fatalf("GetOutEdges count = %d", len(edges))
+	}
+	if edges[0].Via != basetypes.ViaGRPCStub {
+		t.Fatalf("edge via = %q", edges[0].Via)
+	}
+
+	var via string
+	var blob []byte
+	row := s.db.QueryRow(`SELECT via, meta FROM edges WHERE from_id=? AND to_id=?`, "a.go::A", "a.go::B")
+	if err := row.Scan(&via, &blob); err != nil {
+		t.Fatal(err)
+	}
+	if via != basetypes.ViaGRPCStub {
+		t.Fatalf("via column = %q", via)
+	}
+	if strings.Contains(string(blob), basetypes.MetaVia) {
+		t.Fatalf("edge meta must not contain legacy via key: %s", string(blob))
+	}
+}
+
+// TestPromotedColumns_Migration verifies ensureNodeColumns on an old schema.
 func TestPromotedColumns_Migration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.sqlite")
 	raw, err := sql.Open("sqlite", path)
@@ -114,7 +157,7 @@ func TestPromotedColumns_Migration(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	s.AddNode(&basetypes.Node{
 		ID: "m", Kind: basetypes.KindFunction, Name: "m", FilePath: "m.go",
-		Meta: map[string]any{"signature": "sig", basetypes.MetaIsExternal: true},
+		Meta: map[string]any{basetypes.MetaSignature: "sig", basetypes.MetaIsExternal: true},
 	})
 	n := s.GetNode("m")
 	if n == nil {

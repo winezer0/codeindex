@@ -34,9 +34,9 @@ func TestPhase2ResolveEdges_InferImplements(t *testing.T) {
 
 	// 创建接口和实现节点
 	idx.graph.AddNode(&basetypes.Node{ID: "iface", Kind: basetypes.KindInterface, Name: "Writer",
-		PkgName: "main", Meta: map[string]any{"methods": []any{"Write"}}})
+		PkgName: "main", Meta: map[string]any{basetypes.MetaMethods: []any{"Write"}}})
 	idx.graph.AddNode(&basetypes.Node{ID: "impl", Kind: basetypes.KindType, Name: "MyWriter",
-		PkgName: "main", Meta: map[string]any{"methods": []any{"Write"}}})
+		PkgName: "main", Meta: map[string]any{basetypes.MetaMethods: []any{"Write"}}})
 
 	idx.Phase2ResolveEdges()
 
@@ -72,7 +72,7 @@ func TestPhase2ResolveEdges_SpeculativeDispatch(t *testing.T) {
 	idx.graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "handler"})
 	idx.graph.AddEdge(&basetypes.Edge{
 		From: "caller", To: "UNRS::handler", Kind: basetypes.EdgeCalls,
-		Meta: map[string]any{"dyn_shape": "computed_member", "dyn_key": "handler"},
+		Meta: map[string]any{basetypes.MetaDynShape: "computed_member", basetypes.MetaDynKey: "handler"},
 	})
 
 	idx.Phase2ResolveEdges()

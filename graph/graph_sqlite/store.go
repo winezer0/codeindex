@@ -163,6 +163,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite node columns: %w", err)
 	}
+	if err := ensureEdgeColumns(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("sqlite edge columns: %w", err)
+	}
 
 	s := &Store{db: db, dbPath: path}
 	// Initialise the bundle cache at construction so its pointer is
@@ -328,10 +332,10 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByLanguage,
 		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
-	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta`
+	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, via, meta`
 
 	prep(&s.stmtInsertEdge,
-		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtOutEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE from_id = ?`)
 	prep(&s.stmtInEdges,
@@ -339,7 +343,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtRepoEdges,
 		`SELECT e.from_id, e.to_id, e.kind, e.source, e.file_path, e.line,
 		        e.confidence, e.confidence_label, e.origin, e.tier,
-		        e.cross_repo, e.meta
+		        e.cross_repo, e.via, e.meta
 		   FROM edges e
 		   JOIN nodes n ON n.id = e.from_id
 		  WHERE n.repo_prefix = ?`)
@@ -355,7 +359,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtUpdateEdgeOrigin,
 		`UPDATE edges SET origin = ?, tier = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET confidence = ?, confidence_label = ?, origin = ?, tier = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`UPDATE edges SET confidence = ?, confidence_label = ?, origin = ?, tier = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 
@@ -421,7 +425,7 @@ func scanEdge(scanner interface {
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
 		&e.Confidence, &e.ConfidenceLabel, &e.Origin, &e.Tier,
-		&crossRepo, &metaBlob,
+		&crossRepo, &e.Via, &metaBlob,
 	)
 	if err != nil {
 		return nil, err
@@ -498,7 +502,7 @@ func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 	_, err = stmt.Exec(
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
 		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier,
-		crossRepo, metaBlob,
+		crossRepo, e.Via, metaBlob,
 	)
 	return err
 }
@@ -611,7 +615,7 @@ func (s *Store) PersistEdgeAttributes(e *basetypes.Edge) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if _, err := s.stmtUpdateEdgeAttrs.Exec(
-		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier, metaBlob,
+		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier, e.Via, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
 	); err != nil {
 		panicOnFatal(err)
@@ -1224,9 +1228,7 @@ func panicOnFatal(err error) {
 // EdgesByKind 按边类型迭代所有匹配边，先全量加载结果切片再迭代释放数据库连接，防止回调内查询死锁
 func (s *Store) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
-		out := s.queryEdgesSQL(`
-SELECT from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
-FROM edges WHERE kind = ?`, string(kind))
+		out := s.queryEdgesSQL(`SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
 		for _, e := range out {
 			if !yield(e) {
 				return
@@ -1253,9 +1255,8 @@ func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 // 该查询逻辑与 graph.IsUnresolvedTarget 工具函数两种判断格式完全对齐
 func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
-		out := s.queryEdgesSQL(`
-	SELECT from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, meta
-	FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
+		out := s.queryEdgesSQL(`SELECT ` + lookupEdgeCols + `
+		FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
 		for _, e := range out {
 			if !yield(e) {
 				return

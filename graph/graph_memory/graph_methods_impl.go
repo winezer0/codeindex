@@ -16,7 +16,7 @@ func (g *Graph) IfaceImplementsRows() []graph_store.IfaceImplementsRow {
 		if n == nil || n.Meta == nil {
 			continue
 		}
-		if _, ok := n.Meta["methods"]; !ok {
+		if _, ok := n.Meta[basetypes.MetaMethods]; !ok {
 			continue
 		}
 		ifaceMeta[n.ID] = n.Meta

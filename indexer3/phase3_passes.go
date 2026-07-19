@@ -47,8 +47,8 @@ func (idx *Indexer3) Phase3GraphPasses() {
 			Confidence: 0.85,
 			Origin:     basetypes.OriginASTInferred,
 			Meta: map[string]any{
-				"contract_id": link.ContractID,
-				"cross_repo":  link.CrossRepo,
+				basetypes.MetaContractID: link.ContractID,
+				basetypes.MetaCrossRepo:  link.CrossRepo,
 			},
 		})
 	}

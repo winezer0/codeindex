@@ -36,3 +36,9 @@
 - 2026-07-18: unresolved call name extraction now falls back from `Name` to `Method`. This covers method-only ToNodes such as TypeScript member calls and repo-prefixed canonical unresolved IDs.
 - 2026-07-18: imported-call rematching now includes transient sources (`SourceImport`, `SourceUnknown`) and is restricted to `EdgeCalls`, preventing import edges from entering call-specific rewrite logic.
 - 2026-07-18: builtin and bare-name passes now accept typed unresolved ToNodes. `KindFunction` can resolve to builtins, while `KindLocal` and `KindParam` can bind to in-scope local or parameter nodes. The previous typed-unresolved skip test was rewritten to assert the new behavior.
+
+## 2026-07-19 edge Via persistence
+
+- Added a first-class `via` column to SQLite edges and wired insert, scan, attribute update, lookup, and conditional edge queries to `basetypes.Edge.Via`.
+- Kept legacy `MetaVia` out of the JSON meta blob for new writes; Via is stored as a typed edge column.
+- Added a round-trip assertion covering `Edge.Via` storage and confirming the legacy meta key is not emitted.

@@ -90,20 +90,20 @@ func parseCppCandidate(n *basetypes.Node) (cppCandSig, bool) {
 	if n == nil || n.Meta == nil {
 		return cppCandSig{}, false
 	}
-	if _, ok := n.Meta["cpp_sig"]; !ok {
+	if _, ok := n.Meta[basetypes.MetaCPPSig]; !ok {
 		return cppCandSig{}, false
 	}
 	c := cppCandSig{node: n}
-	if pt, _ := n.Meta["cpp_param_types"].(string); pt != "" {
+	if pt, _ := n.Meta[basetypes.MetaCPPParamTypes].(string); pt != "" {
 		c.paramTypes = strings.Split(pt, ",")
 	}
-	if ps, _ := n.Meta["cpp_param_shapes"].(string); ps != "" {
+	if ps, _ := n.Meta[basetypes.MetaCPPParamShapes].(string); ps != "" {
 		for _, code := range strings.Split(ps, ",") {
 			c.shapes = append(c.shapes, decodeCppShape(code))
 		}
 	}
-	c.reqParams = cppMetaInt(n.Meta, "cpp_req_params")
-	if _, ok := n.Meta["cpp_variadic"]; ok {
+	c.reqParams = cppMetaInt(n.Meta, basetypes.MetaCPPReqParams)
+	if _, ok := n.Meta[basetypes.MetaCPPVariadic]; ok {
 		c.variadic = true
 	}
 	return c, true

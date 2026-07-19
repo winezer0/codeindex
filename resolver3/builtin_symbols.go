@@ -55,7 +55,7 @@ func ensureBuiltinSymbolNode(g graph_store.Store, tn basetypes.ToNode, nodeID st
 		Name:     tn.Name,
 		Language: tn.Language,
 		Meta: map[string]any{
-			"builtin": true,
+			basetypes.MetaBuiltin: true,
 		},
 	})
 }

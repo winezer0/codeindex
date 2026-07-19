@@ -77,7 +77,7 @@ func BuildGraphArtifacts(filePath string, specs []Spec) ([]*basetypes.Node, []*b
 				"indirect":  s.Indirect,
 			}
 			if s.Replace != "" {
-				meta["replace"] = s.Replace
+				meta[basetypes.MetaReplace] = s.Replace
 			}
 			nodes = append(nodes, &basetypes.Node{
 				ID:       id,
@@ -147,7 +147,7 @@ func LinkImportsIn(g graph_store.Store, importNodes []*basetypes.Node, specs []S
 		if n.Kind != basetypes.KindImport {
 			continue
 		}
-		importPath, _ := n.Meta["path"].(string)
+		importPath, _ := n.Meta[basetypes.MetaPath].(string)
 		if importPath == "" {
 			continue
 		}

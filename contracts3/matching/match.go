@@ -122,10 +122,10 @@ func contractsMatch(a, b contracts3.Contract) bool {
 	}
 	// HTTP: 通过 method + path 匹配
 	if a.Type == contracts3.ContractHTTP {
-		aPath := a.Meta["path"]
-		bPath := b.Meta["path"]
-		aMethod := a.Meta["method"]
-		bMethod := b.Meta["method"]
+		aPath := a.Meta[basetypes.MetaPath]
+		bPath := b.Meta[basetypes.MetaPath]
+		aMethod := a.Meta[basetypes.MetaMethod]
+		bMethod := b.Meta[basetypes.MetaMethod]
 		return aPath == bPath && aMethod == bMethod
 	}
 	// 其他类型：通过 method 和 type name 匹配
@@ -146,13 +146,13 @@ func rpcMatch(a, b contracts3.Contract) bool {
 
 // extractRPCInfo 从契约中提取 service 和 method 名称。
 func extractRPCInfo(c contracts3.Contract) (service, method string) {
-	if s, ok := c.Meta["service"].(string); ok {
+	if s, ok := c.Meta[basetypes.MetaService].(string); ok {
 		service = s
 	}
-	if m, ok := c.Meta["method"].(string); ok {
+	if m, ok := c.Meta[basetypes.MetaMethod].(string); ok {
 		method = m
 	}
-	if m, ok := c.Meta["operation"].(string); ok && method == "" {
+	if m, ok := c.Meta[basetypes.MetaOperation].(string); ok && method == "" {
 		method = m
 	}
 	// 从 ID 解析 service/method（统一格式）
@@ -286,12 +286,28 @@ func joinRPCCanonical(result *MatchResult) {
 // ContractFromNode 从 graph 的 KindContract 节点重建 Contract。
 func ContractFromNode(n *basetypes.Node) contracts3.Contract {
 	c := contracts3.Contract{ID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
-	if n.Meta == nil { return c }
-	if v, ok := n.Meta["type"].(string); ok { c.Type = contracts3.ContractType(v) }
-	if v, ok := n.Meta["role"].(string); ok { c.Role = contracts3.Role(v) }
-	if v, ok := n.Meta["symbol_id"].(string); ok { c.SymbolID = v }
-	if v, ok := n.Meta["line"].(int); ok { c.Line = v } else if v, ok := n.Meta["line"].(int64); ok { c.Line = int(v) }
-	if v, ok := n.Meta["confidence"].(float64); ok { c.Confidence = v }
-	if v, ok := n.Meta["contract_meta"].(map[string]any); ok { c.Meta = v }
+	if n.Meta == nil {
+		return c
+	}
+	if v, ok := n.Meta[basetypes.MetaType].(string); ok {
+		c.Type = contracts3.ContractType(v)
+	}
+	if v, ok := n.Meta[basetypes.MetaRole].(string); ok {
+		c.Role = contracts3.Role(v)
+	}
+	if v, ok := n.Meta[basetypes.MetaSymbolID].(string); ok {
+		c.SymbolID = v
+	}
+	if v, ok := n.Meta[basetypes.MetaLine].(int); ok {
+		c.Line = v
+	} else if v, ok := n.Meta[basetypes.MetaLine].(int64); ok {
+		c.Line = int(v)
+	}
+	if v, ok := n.Meta[basetypes.MetaConfidence].(float64); ok {
+		c.Confidence = v
+	}
+	if v, ok := n.Meta[basetypes.MetaContractMeta].(map[string]any); ok {
+		c.Meta = v
+	}
 	return c
 }

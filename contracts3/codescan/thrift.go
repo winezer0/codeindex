@@ -1,4 +1,4 @@
-﻿// Package thrift 提供 Apache Thrift 服务契约提取功能。
+// Package thrift 提供 Apache Thrift 服务契约提取功能。
 package codescan
 
 import (
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -14,7 +15,9 @@ type ThriftExtractor struct{}
 
 var _ contracts3.Extractor = (*ThriftExtractor)(nil)
 
-func (e *ThriftExtractor) SupportedLanguages() []string { return []string{"thrift", "go", "python", "java"} }
+func (e *ThriftExtractor) SupportedLanguages() []string {
+	return []string{"thrift", "go", "python", "java"}
+}
 
 // clientRe 检测 New<Service>Client 调用模式。
 var clientRe = regexp.MustCompile(`New(\w+)Client\s*\(`)
@@ -33,7 +36,7 @@ func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.St
 				contractID := contracts3.MakeContractID(contracts3.ContractThrift, methodName, methodName, svcName, "")
 				out = append(out, contracts3.Contract{
 					ID: contractID, Type: contracts3.ContractThrift, Role: contracts3.RoleProvider,
-					FilePath: filePath, Meta: map[string]any{"service": svcName, "method": methodName},
+					FilePath: filePath, Meta: map[string]any{basetypes.MetaService: svcName, basetypes.MetaMethod: methodName},
 					Confidence: 0.9,
 				})
 			}
@@ -67,7 +70,7 @@ func (e *ThriftExtractor) extractConsumers(filePath string, src []byte) []contra
 			Role:       contracts3.RoleConsumer,
 			FilePath:   filePath,
 			Line:       lineNum,
-			Meta:       map[string]any{"service": svcName, "kind": "client"},
+			Meta:       map[string]any{basetypes.MetaService: svcName, basetypes.MetaKind: "client"},
 			Confidence: 0.85,
 		})
 	}
@@ -77,4 +80,3 @@ func (e *ThriftExtractor) extractConsumers(filePath string, src []byte) []contra
 func init() {
 	contracts3.RegisterExtractor(&ThriftExtractor{})
 }
-

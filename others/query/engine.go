@@ -114,7 +114,7 @@ func parseStubNode(n *basetypes.Node) (stubNodeInfo, bool) {
 }
 
 // stubNodeSource 从 Node 推断来源。
-// 优先使用 Meta["is_external"]（语义层创建外部节点时设置），
+// 优先使用 Meta[basetypes.MetaIsExternal]（语义层创建外部节点时设置），
 // 降级解析 NodeID 格式（PkgName 存在但 FilePath 缺失）。
 func stubNodeSource(n *basetypes.Node) string {
 	if n == nil {

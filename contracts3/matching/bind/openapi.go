@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // OpenAPIResolver 通过 OpenAPI operationId 匹配 provider 符号。
@@ -13,9 +14,9 @@ type OpenAPIResolver struct {
 
 // Resolve 从 contract Meta 中的 path + method 出发匹配候选符号。
 func (r *OpenAPIResolver) Resolve(c contracts3.Contract, candidates []NodeInfo) (string, float64, bool) {
-	operationID, _ := c.Meta["operationId"].(string)
-	path, _ := c.Meta["path"].(string)
-	method, _ := c.Meta["method"].(string)
+	operationID, _ := c.Meta[basetypes.MetaOperationID].(string)
+	path, _ := c.Meta[basetypes.MetaPath].(string)
+	method, _ := c.Meta[basetypes.MetaMethod].(string)
 
 	var bestID string
 	var bestConf float64

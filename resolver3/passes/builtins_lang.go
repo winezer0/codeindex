@@ -106,7 +106,7 @@ func ensureLanguageBuiltinNode(g graph_store.Store, tn basetypes.ToNode, canonID
 		PkgName:  tn.PkgName,
 		Language: tn.Language,
 		Meta: map[string]any{
-			"builtin": true,
+			basetypes.MetaBuiltin: true,
 		},
 	})
 }
@@ -121,7 +121,7 @@ func callerLanguage(g graph_store.Store, nodeID string) string {
 	}
 	// Fallback: try meta.
 	if n.Meta != nil {
-		if lang, ok := n.Meta["language"].(string); ok {
+		if lang, ok := n.Meta[basetypes.MetaLanguage].(string); ok {
 			return lang
 		}
 	}

@@ -359,7 +359,7 @@ func TestResolveSpeculativeDispatch_WithSpeculativeShape(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "fn", To: makeUnresolvedBareName("Target"), Kind: basetypes.EdgeCalls,
 		SourceFile: "main.go", Meta: map[string]any{
-			"dyn_shape": "computed_member", "dyn_key": "Target",
+			basetypes.MetaDynShape: "computed_member", basetypes.MetaDynKey: "Target",
 		},
 	}
 	g.AddEdge(edge)
@@ -445,8 +445,8 @@ func TestResolveSpeculativeDispatch_TreatsCanonicalUnresolvedAsUnresolved(t *tes
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "main.go",
 		Meta: map[string]any{
-			"dyn_shape": "computed_member",
-			"dyn_key":   "Target",
+			basetypes.MetaDynShape: "computed_member",
+			basetypes.MetaDynKey:   "Target",
 		},
 	}
 	g.AddEdge(edge)

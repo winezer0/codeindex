@@ -1,4 +1,4 @@
-﻿// Package http 提供 HTTP REST 协议契约提取功能。
+// Package http 提供 HTTP REST 协议契约提取功能。
 package codescan
 
 import (
@@ -68,7 +68,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 				"language":  lang,
 			}
 			if len(paramNames) > 0 {
-				meta["path_params"] = paramNames
+				meta[basetypes.MetaPathParams] = paramNames
 			}
 			out = append(out, contracts3.Contract{
 				ID:         contractID,
@@ -255,7 +255,7 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  "reqwest",
-		confidence:  0.85,
+		confidence: 0.85,
 		languages:  []string{"rust"},
 	},
 }
@@ -354,7 +354,7 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 
 			meta := map[string]any{"path": canonicalPath, "alias": alias}
 			if len(paramNames) > 0 {
-				meta["path_params"] = paramNames
+				meta[basetypes.MetaPathParams] = paramNames
 			}
 			out = append(out, contracts3.Contract{
 				ID:         contractID,

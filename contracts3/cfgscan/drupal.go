@@ -1,4 +1,4 @@
-﻿// Package drupal 提供 Drupal 框架 routing.yml 路由契约提取功能。
+// Package drupal 提供 Drupal 框架 routing.yml 路由契约提取功能。
 package cfgscan
 
 import (
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -54,14 +55,14 @@ func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.St
 			"route_name": routeName,
 		}
 		if len(paramNames) > 0 {
-			meta["path_params"] = paramNames
+			meta[basetypes.MetaPathParams] = paramNames
 		}
 		out = append(out, contracts3.Contract{
-			ID:        contractID,
-			Type:      contracts3.ContractHTTP,
-			Role:      contracts3.RoleProvider,
-			FilePath:  filePath,
-			Meta:      meta,
+			ID:         contractID,
+			Type:       contracts3.ContractHTTP,
+			Role:       contracts3.RoleProvider,
+			FilePath:   filePath,
+			Meta:       meta,
 			Confidence: 0.95,
 		})
 	}
@@ -93,7 +94,6 @@ func findMethod(text string, routeStart int) string {
 	}
 	return "GET"
 }
-
 
 func init() {
 	contracts3.RegisterExtractor(&DrupalExtractor{})

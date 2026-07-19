@@ -110,16 +110,16 @@ func TestAddEdge_LineDisambiguates(t *testing.T) {
 func TestAddNode_Replace(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "a::X", Name: "X", Kind: basetypes.KindFunction, FilePath: "a",
-		Meta: map[string]any{"signature": "X()"}}
+		Meta: map[string]any{basetypes.MetaSignature: "X()"}}
 	g.AddNode(n1)
 
 	n2 := &basetypes.Node{ID: "a::X", Name: "X", Kind: basetypes.KindFunction, FilePath: "a",
-		Meta: map[string]any{"signature": "X(arg int)"}}
+		Meta: map[string]any{basetypes.MetaSignature: "X(arg int)"}}
 	g.AddNode(n2)
 
 	got := g.GetNode("a::X")
 	require.NotNil(t, got)
-	assert.Equal(t, "X(arg int)", got.Meta["signature"],
+	assert.Equal(t, "X(arg int)", got.Meta[basetypes.MetaSignature],
 		"replacement must install new pointer")
 	assert.Len(t, g.GetFileNodes("a"), 1, "byFile must not grow on replace")
 	assert.Len(t, g.FindNodesByName("X"), 1, "byName must not grow on replace")

@@ -4,15 +4,16 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // TestMatch_ExactPair 验证同 metadata 的 provider 和 consumer 正确配对。
 func TestMatch_ExactPair(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http::GET::/api-p", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
-		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{"method": "GET", "path": "/api"}})
+		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::GET::/api-c", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
-		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{"method": "GET", "path": "/api"}})
+		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 
 	r := Match(reg)
 	if len(r.Matched) != 1 {
@@ -60,9 +61,9 @@ func TestMatch_OrphanConsumer(t *testing.T) {
 func TestMatch_DifferentPath(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http::GET::/users", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
-		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{"method": "GET", "path": "/users"}})
+		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users"}})
 	reg.Add(contracts3.Contract{ID: "http::GET::/posts", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
-		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{"method": "GET", "path": "/posts"}})
+		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/posts"}})
 
 	r := Match(reg)
 	if len(r.Matched) != 0 {
@@ -80,13 +81,13 @@ func TestMatch_DifferentPath(t *testing.T) {
 func TestMatch_MultiplePairs(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http::GET::/apiProvider", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
-		SymbolID: "srv1", FilePath: "srv.go", Meta: map[string]any{"method": "GET", "path": "/api"}})
+		SymbolID: "srv1", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::GET::/apiConsumer", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
-		SymbolID: "cli1", FilePath: "cli.go", Meta: map[string]any{"method": "GET", "path": "/api"}})
+		SymbolID: "cli1", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::POST::/apiProvider", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
-		SymbolID: "srv2", FilePath: "srv.go", Meta: map[string]any{"method": "POST", "path": "/api"}})
+		SymbolID: "srv2", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "POST", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::POST::/apiConsumer", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
-		SymbolID: "cli2", FilePath: "cli.go", Meta: map[string]any{"method": "POST", "path": "/api"}})
+		SymbolID: "cli2", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "POST", basetypes.MetaPath: "/api"}})
 
 	r := Match(reg)
 	// cli1(GET/api) matches srv1(GET/api), cli2(POST/api) matches srv2(POST/api)
@@ -106,10 +107,10 @@ func TestMatch_CrossRepo(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http::GET::/api-provider", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
 		SymbolID: "srv", FilePath: "srv.go", WorkspaceID: "ws", RepoPrefix: "repo-a",
-		Meta: map[string]any{"method": "GET", "path": "/api"}})
+		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::GET::/api-consumer", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go", WorkspaceID: "ws", RepoPrefix: "repo-b",
-		Meta: map[string]any{"method": "GET", "path": "/api"}})
+		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 
 	r := Match(reg)
 	if len(r.Matched) != 1 {
@@ -151,13 +152,13 @@ func TestMatch_WorkspaceIsolation(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http::GET::/api-ws1", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
 		SymbolID: "srv1", FilePath: "srv1.go", WorkspaceID: "ws1",
-		Meta: map[string]any{"method": "GET", "path": "/api"}})
+		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::GET::/api-ws2", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
 		SymbolID: "srv2", FilePath: "srv2.go", WorkspaceID: "ws2",
-		Meta: map[string]any{"method": "GET", "path": "/api"}})
+		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::GET::/api-consumer", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go", WorkspaceID: "ws1",
-		Meta: map[string]any{"method": "GET", "path": "/api"}})
+		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 
 	r := Match(reg)
 	// consumer in ws1 matches only srv1 (same workspace), not srv2

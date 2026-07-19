@@ -78,39 +78,39 @@ type metaWire struct {
 
 // metaWireKnownKeys are the JSON keys consumed by metaWire's typed fields;
 // everything else is captured into Extra.
-var metaWireKnownKeys = []string{ //TODO 补充到常量定义
+var metaWireKnownKeys = []string{
 	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc, basetypes.MetaIsExternal,
-	basetypes.MetaComplexity, basetypes.MetaLoopDepth, "parse_errors", basetypes.MetaPosition, "line",
-	"confidence", "coverage_pct",
-	"shape", "response_envelope", "path_param_names", "query_params", "status_codes",
-	"candidate_count", "similarity", "score", "count", "clone_tokens",
-	"churn", "coverage", "last_authored", "contract_meta",
+	basetypes.MetaComplexity, basetypes.MetaLoopDepth, basetypes.MetaParseErrors, basetypes.MetaPosition, basetypes.MetaLine,
+	basetypes.MetaConfidence, basetypes.MetaCoveragePct,
+	basetypes.MetaShape, basetypes.MetaResponseEnvelope, basetypes.MetaPathParamNames, basetypes.MetaQueryParams, basetypes.MetaStatusCodes,
+	basetypes.MetaCandidateCount, basetypes.MetaSimilarity, basetypes.MetaScore, basetypes.MetaCount, basetypes.MetaCloneTokens,
+	basetypes.MetaChurn, basetypes.MetaCoverage, basetypes.MetaLastAuthored, basetypes.MetaContractMeta,
 }
 
 // metaFloatKeys are keys whose numeric value must stay float64 even when it
 // happens to be integral (e.g. confidence 1.0 marshals as "1"); without
 // this they would normalise to int and break a .(float64) reader.
 var metaFloatKeys = map[string]bool{
-	"confidence": true, "coverage_pct": true, "score": true,
-	"similarity": true, "churn_rate": true, "rate": true,
+	basetypes.MetaConfidence: true, basetypes.MetaCoveragePct: true, basetypes.MetaScore: true,
+	basetypes.MetaSimilarity: true, basetypes.MetaChurnRate: true, basetypes.MetaRate: true,
 }
 
 // metaInt64Keys are keys whose numeric value must be int64 (unix
 // timestamps), matching readers that assert .(int64).
 var metaInt64Keys = map[string]bool{
-	"timestamp": true, "ts": true,
+	basetypes.MetaTimestamp: true, basetypes.MetaTS: true,
 }
 
 // metaStringSliceKeys are keys whose array value must be []string (JSON
 // arrays decode to []any); readers assert .([]string).
 var metaStringSliceKeys = map[string]bool{
-	"path_param_names": true, "query_params": true, "status_codes": true,
-	"notes": true, "methods": true, "arg_names": true, "repos": true,
+	basetypes.MetaPathParamNames: true, basetypes.MetaQueryParams: true, basetypes.MetaStatusCodes: true,
+	basetypes.MetaNotes: true, basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaRepos: true,
 }
 
 // metaMapSliceKeys are keys whose array value must be []map[string]any.
 var metaMapSliceKeys = map[string]bool{
-	"response_envelope": true,
+	basetypes.MetaResponseEnvelope: true,
 }
 
 // UnmarshalJSON decodes the typed fields and captures every other key into
@@ -146,36 +146,36 @@ func (w *metaWire) toMap() map[string]any {
 	putString(m, basetypes.MetaDoc, w.Doc)
 	putBool(m, basetypes.MetaIsExternal, w.IsExternal)
 	putInt(m, basetypes.MetaComplexity, w.Complexity)
-	putInt(m, "loop_depth", w.LoopDepth)
-	putInt(m, "parse_errors", w.ParseErrors)
-	putInt(m, "position", w.Position)
-	putInt(m, "line", w.Line)
-	putFloat(m, "confidence", w.Confidence)
-	putFloat(m, "coverage_pct", w.CoveragePct)
+	putInt(m, basetypes.MetaLoopDepth, w.LoopDepth)
+	putInt(m, basetypes.MetaParseErrors, w.ParseErrors)
+	putInt(m, basetypes.MetaPosition, w.Position)
+	putInt(m, basetypes.MetaLine, w.Line)
+	putFloat(m, basetypes.MetaConfidence, w.Confidence)
+	putFloat(m, basetypes.MetaCoveragePct, w.CoveragePct)
 	if w.ResponseEnvelope != nil {
-		m["response_envelope"] = w.ResponseEnvelope
+		m[basetypes.MetaResponseEnvelope] = w.ResponseEnvelope
 	}
 	if w.PathParamNames != nil {
-		m["path_param_names"] = w.PathParamNames
+		m[basetypes.MetaPathParamNames] = w.PathParamNames
 	}
 	if w.QueryParams != nil {
-		m["query_params"] = w.QueryParams
+		m[basetypes.MetaQueryParams] = w.QueryParams
 	}
 	if w.StatusCodes != nil {
-		m["status_codes"] = w.StatusCodes
+		m[basetypes.MetaStatusCodes] = w.StatusCodes
 	}
-	putInt(m, "candidate_count", w.CandidateCount)
-	putFloat(m, "similarity", w.Similarity)
-	putFloat(m, "score", w.Score)
-	putInt(m, "count", w.Count)
-	putInt(m, "clone_tokens", w.CloneTokens)
-	putNestedMap(m, "churn", w.Churn)
-	putNestedMap(m, "coverage", w.Coverage)
-	putNestedMap(m, "last_authored", w.LastAuthored)
+	putInt(m, basetypes.MetaCandidateCount, w.CandidateCount)
+	putFloat(m, basetypes.MetaSimilarity, w.Similarity)
+	putFloat(m, basetypes.MetaScore, w.Score)
+	putInt(m, basetypes.MetaCount, w.Count)
+	putInt(m, basetypes.MetaCloneTokens, w.CloneTokens)
+	putNestedMap(m, basetypes.MetaChurn, w.Churn)
+	putNestedMap(m, basetypes.MetaCoverage, w.Coverage)
+	putNestedMap(m, basetypes.MetaLastAuthored, w.LastAuthored)
 	if w.Shape != nil {
-		m["shape"] = w.Shape
+		m[basetypes.MetaShape] = w.Shape
 	}
-	putNestedMap(m, "contract_meta", w.ContractMeta)
+	putNestedMap(m, basetypes.MetaContractMeta, w.ContractMeta)
 	for k, v := range w.Extra {
 		m[k] = v
 	}

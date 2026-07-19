@@ -46,9 +46,9 @@ func TestRepoMemoryEstimate_MetaContributes(t *testing.T) {
 	long := &basetypes.Node{ID: "r/a::l", Kind: basetypes.KindVariable, Name: "l",
 		FilePath: "a", RepoPrefix: "r",
 		Meta: map[string]any{
-			"signature": "func Foo(ctx context.Context, x, y int) (string, error)",
-			"docstring": "A long docstring that takes many bytes to store in memory",
-			"tags":      []string{"public", "deprecated", "hot-path"},
+			basetypes.MetaSignature: "func Foo(ctx context.Context, x, y int) (string, error)",
+			basetypes.MetaDocstring: "A long docstring that takes many bytes to store in memory",
+			basetypes.MetaTags:      []string{"public", "deprecated", "hot-path"},
 		}}
 
 	g.AddNode(short)

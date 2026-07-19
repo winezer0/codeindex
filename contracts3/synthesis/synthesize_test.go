@@ -64,7 +64,7 @@ func TestSynthesize_PubSubEvent(t *testing.T) {
 	// 验证产出了 Topic 类型的 Contract 节点
 	found := false
 	for _, node := range s.AllNodes() {
-		if node.Kind == basetypes.KindContract && node.Meta["type"] == string(contracts3.ContractTopic) {
+		if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaType] == string(contracts3.ContractTopic) {
 			found = true
 			break
 		}
@@ -90,7 +90,7 @@ func TestSynthesize_WebSocketEvent(t *testing.T) {
 	}
 	found := false
 	for _, node := range s.AllNodes() {
-		if node.Kind == basetypes.KindContract && node.Meta["type"] == string(contracts3.ContractWS) {
+		if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaType] == string(contracts3.ContractWS) {
 			found = true
 			break
 		}
@@ -116,7 +116,7 @@ func TestSynthesize_DIEvent(t *testing.T) {
 	}
 	found := false
 	for _, node := range s.AllNodes() {
-		if node.Kind == basetypes.KindContract && node.Meta["type"] == string(contracts3.ContractDI) {
+		if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaType] == string(contracts3.ContractDI) {
 			found = true
 			break
 		}
@@ -138,7 +138,7 @@ func TestSynthesize_ConfigKey(t *testing.T) {
 	}
 	found := false
 	for _, node := range s.AllNodes() {
-		if node.Kind == basetypes.KindContract && node.Meta["type"] == string(contracts3.ContractEnv) {
+		if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaType] == string(contracts3.ContractEnv) {
 			found = true
 			break
 		}

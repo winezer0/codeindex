@@ -33,8 +33,8 @@ func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.To
 			Language: language,
 			Ecosys:   "external",
 			Meta: map[string]any{
-				"synthetic": true,
-				"external":  true,
+				basetypes.MetaSynthetic: true,
+				basetypes.MetaExternal:  true,
 			},
 		})
 	}

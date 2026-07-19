@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS edges (
     origin           TEXT NOT NULL DEFAULT '',
     tier             TEXT NOT NULL DEFAULT '',
     cross_repo       INTEGER NOT NULL DEFAULT 0,
+    via              TEXT NOT NULL DEFAULT '',
     meta             BLOB,
     UNIQUE(from_id, to_id, kind, file_path, line)
 );

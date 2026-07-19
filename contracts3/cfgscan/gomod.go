@@ -1,10 +1,11 @@
-﻿// Package gomod 提供第三方代码包依赖契约提取功能。
+// Package gomod 提供第三方代码包依赖契约提取功能。
 package cfgscan
 
 import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -66,7 +67,7 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Sto
 			contractID := contracts3.MakeContractID(contracts3.ContractDependency, shortName, "", "", modulePath)
 			out = append(out, contracts3.Contract{
 				ID: contractID, Type: contracts3.ContractDependency, Role: contracts3.RoleConsumer,
-				FilePath: filePath, Meta: map[string]any{"module": modulePath, "version": version},
+				FilePath: filePath, Meta: map[string]any{basetypes.MetaModule: modulePath, basetypes.MetaVersion: version},
 				Confidence: 1.0,
 			})
 		}
@@ -74,7 +75,6 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Sto
 
 	return out
 }
-
 
 func init() {
 	contracts3.RegisterExtractor(&GoModExtractor{})

@@ -467,7 +467,7 @@ type DeadCodeCandidator interface {
 
 // IfaceImplementsRow 是 IfaceImplementsScanner 逐行返回的数据载体。
 // 每一条记录对应一条 EdgeImplements 实现关系边：
-// 边的目标节点为接口类型（KindInterface），且该接口节点包含 Meta["methods"] 方法元数据。
+// 边的目标节点为接口类型（KindInterface），且该接口节点包含 Meta[basetypes.MetaMethods] 方法元数据。
 // TypeID：实现接口的具体类型（边的源节点）
 // IfaceID：被实现的接口（边的目标节点）
 // IfaceMeta：接口节点解析后的元数据字典，上层从中读取 methods 方法列表。

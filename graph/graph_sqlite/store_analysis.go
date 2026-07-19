@@ -96,7 +96,7 @@ ORDER BY n.id`
 // --- IfaceImplementsScanner ---------------------------------------------
 
 // IfaceImplementsRows returns one row per EdgeImplements edge whose
-// target is a KindInterface carrying Meta["methods"]. The interface's
+// target is a KindInterface carrying Meta[basetypes.MetaMethods]. The interface's
 // decoded Meta rides on the row (callers pull the "methods" field, which
 // round-trips as []string or []any). Interfaces with no Meta or no
 // "methods" key are elided server-side.
@@ -122,7 +122,7 @@ WHERE e.kind = ? AND n.kind = ? AND n.meta IS NOT NULL`
 		if derr != nil || meta == nil {
 			continue
 		}
-		if _, ok := meta["methods"]; !ok {
+		if _, ok := meta[basetypes.MetaMethods]; !ok {
 			continue
 		}
 		out = append(out, graph_store.IfaceImplementsRow{
@@ -384,7 +384,7 @@ ORDER BY e.id`
 // ThrowerErrorSurface returns one row per thrower (a node with outgoing
 // EdgeThrows edges), aggregating the distinct error targets and the
 // distinct literal error-message strings it emits (KindString nodes with
-// Meta["context"] == "error_msg", linked by EdgeEmits). pathPrefix gates
+// Meta[basetypes.MetaContext] == "error_msg", linked by EdgeEmits). pathPrefix gates
 // the EdgeThrows rows by their stored FilePath prefix. Throws counts the
 // underlying EdgeThrows edges; FilePath / Line seed from the first throws
 // edge, falling back to the thrower node's own coordinates when the edge
@@ -457,7 +457,7 @@ func (s *Store) ThrowerErrorSurface(pathPrefix string) []graph_store.ThrowerErro
 
 	// Pass 2: attach the literal error messages each thrower emits. Join
 	// each thrower's EdgeEmits out-edges to KindString targets and filter
-	// Meta["context"] == "error_msg" Go-side (the context lives in the
+	// Meta[basetypes.MetaContext] == "error_msg" Go-side (the context lives in the
 	// JSON Meta blob).
 	for _, id := range order {
 		acc := accums[id]
@@ -480,7 +480,7 @@ ORDER BY e.id`
 			if derr != nil || meta == nil {
 				continue
 			}
-			ctxLabel, _ := meta["context"].(string)
+			ctxLabel, _ := meta[basetypes.MetaContext].(string)
 			if ctxLabel != "error_msg" {
 				continue
 			}

@@ -1,4 +1,4 @@
-﻿// Package filebased 提供文件系统路由契约提取功能。
+// Package filebased 提供文件系统路由契约提取功能。
 // 现代前端框架的路由由文件路径决定，而非代码内容。
 package cfgscan
 
@@ -50,7 +50,7 @@ func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore
 		"file_pattern": pattern,
 	}
 	if len(paramNames) > 0 {
-		meta["path_params"] = paramNames
+		meta[basetypes.MetaPathParams] = paramNames
 	}
 	return []contracts3.Contract{{
 		ID:         contractID,
@@ -70,10 +70,10 @@ func slashPath(p string) string {
 
 // 正则: 动态段 [param], catch-all [...param], 可选 [[...param]]
 var (
-	nextDynamicRe   = regexp.MustCompile(`\[([^\[\]]+)\]`)
-	nextCatchAllRe  = regexp.MustCompile(`\[\.\.\.([^\[\]]+)\]`)
-	nextOptCatchRe  = regexp.MustCompile(`\[\[\.\.\.([^\[\]]+)\]\]`)
-	remixDynamicRe  = regexp.MustCompile(`^\$(.+)$`)
+	nextDynamicRe  = regexp.MustCompile(`\[([^\[\]]+)\]`)
+	nextCatchAllRe = regexp.MustCompile(`\[\.\.\.([^\[\]]+)\]`)
+	nextOptCatchRe = regexp.MustCompile(`\[\[\.\.\.([^\[\]]+)\]\]`)
+	remixDynamicRe = regexp.MustCompile(`^\$(.+)$`)
 )
 
 // detectFileBasedRoute 检测文件系统路由。
@@ -276,7 +276,6 @@ func isJSExt(name string) bool {
 
 // Ensure basetypes is used.
 var _ = basetypes.KindContract
-
 
 func init() {
 	contracts3.RegisterExtractor(&FileBasedExtractor{})

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // GRPCResolver 通过 gRPC 服务注册模式匹配 provider 符号。
@@ -11,9 +12,9 @@ type GRPCResolver struct {
 	ProtoFiles []string
 }
 
-// Resolve 从 contract Meta["service"] + Meta["method"] 出发匹配候选符号。
+// Resolve 从 contract Meta[basetypes.MetaService] + Meta[basetypes.MetaMethod] 出发匹配候选符号。
 func (r *GRPCResolver) Resolve(c contracts3.Contract, candidates []NodeInfo) (string, float64, bool) {
-	serviceName, _ := c.Meta["service"].(string)
+	serviceName, _ := c.Meta[basetypes.MetaService].(string)
 	if serviceName == "" {
 		return "", 0, false
 	}

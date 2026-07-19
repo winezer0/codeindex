@@ -193,7 +193,7 @@ func edgeOrigin(e *basetypes.Edge) string {
 	if e.Origin != "" {
 		return e.Origin
 	}
-	src, _ := e.Meta["semantic_source"].(string)
+	src, _ := e.Meta[basetypes.MetaSemanticSource].(string)
 	return basetypes.OriginTierByEdge(e.Kind, e.Confidence, src)
 }
 

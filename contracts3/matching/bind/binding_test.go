@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestNameBasedResolver_Fixed(t *testing.T) {
@@ -13,11 +14,11 @@ func TestNameBasedResolver_Fixed(t *testing.T) {
 	}
 
 	tests := []struct {
-		name       string
-		contract   contracts3.Contract
-		wantID     string
-		wantConf   float64
-		wantOK     bool
+		name     string
+		contract contracts3.Contract
+		wantID   string
+		wantConf float64
+		wantOK   bool
 	}{
 		{
 			name:     "exact match returns 0.9 confidence",
@@ -95,7 +96,7 @@ func TestGRPCResolver_ServerInterface(t *testing.T) {
 
 	r := &GRPCResolver{}
 	c := contracts3.Contract{
-		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
+		Meta: map[string]any{basetypes.MetaService: "UserService", basetypes.MetaMethod: "GetUser"},
 	}
 
 	gotID, gotConf, gotOK := r.Resolve(c, candidates)
@@ -118,7 +119,7 @@ func TestGRPCResolver_RegisterCall(t *testing.T) {
 
 	r := &GRPCResolver{}
 	c := contracts3.Contract{
-		Meta: map[string]any{"service": "UserService", "method": "GetUser"},
+		Meta: map[string]any{basetypes.MetaService: "UserService", basetypes.MetaMethod: "GetUser"},
 	}
 
 	gotID, gotConf, gotOK := r.Resolve(c, candidates)
@@ -141,7 +142,7 @@ func TestOpenAPIResolver_OperationID(t *testing.T) {
 
 	r := &OpenAPIResolver{}
 	c := contracts3.Contract{
-		Meta: map[string]any{"operationId": "createUserHandler", "path": "/users", "method": "POST"},
+		Meta: map[string]any{basetypes.MetaOperationID: "createUserHandler", basetypes.MetaPath: "/users", basetypes.MetaMethod: "POST"},
 	}
 
 	gotID, gotConf, gotOK := r.Resolve(c, candidates)

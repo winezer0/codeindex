@@ -32,3 +32,8 @@
 - Remaining dynamic reads/arg_of/annotation/composition references are resolved to conservative synthetic external nodes rather than guessed local symbols. This is a deliberate reporting cleanup for testdata-indexer: high-risk calls still prefer concrete/builtin resolution first.
 - After this pass, supported `testdata-indexer` result JSON files report zero unresolved edges for calls, imports, relations, typed_as, returns, reads, arg_of, annotations, and composition edges.
 - Verification passed again: targeted `go test ./testdata-indexer ...`, full `go test ./... -count=1` in codeindex, and full `go test ./... -count=1` in parser.
+
+- 2026-07-18: Updated `codeindex/TOFIXLIST.md` to reflect the current post-fix state. The list now treats `unresolved=0` as insufficient by itself and tracks remaining quality issues: local imports swallowed by external fallback, synthetic external confidence/origin semantics, contains/imports duplication, candidates metadata, generated output filtering, query-side confidence filtering, and unsupported language strategy.
+
+- 2026-07-18: Simplified the resolver analysis test to `TestIndexer_GoRelationshipAnalysis_NoSemantic`. It indexes only `testdata/go` first, keeps semantic enrichment disabled through the shared test config, and writes `reports/testdata-go-relationship-analysis.json`.
+- The Go-only report is intentionally small and diagnostic: it records file/node/edge coverage, edge-kind stats, relationship query samples for calls/imports/type/dataflow/external/unresolved, and compact resolver findings for external, low-confidence, and unresolved edges.

@@ -1381,7 +1381,7 @@ func testDeadCodeCandidator(t *testing.T, factory Factory) {
 // graph_store.IfaceImplementsScanner capability. Seeds two interfaces (one
 // with methods Meta, one without) plus a type that implements each;
 // the row set must include only the (type, iface) tuple whose target
-// has a Meta["methods"] payload — the no-meta interface drops out.
+// has a Meta[basetypes.MetaMethods] payload — the no-meta interface drops out.
 func testIfaceImplementsScanner(t *testing.T, factory Factory) {
 	t.Helper()
 	s := factory(t)
@@ -1414,7 +1414,7 @@ func testIfaceImplementsScanner(t *testing.T, factory Factory) {
 	if r.IfaceMeta == nil {
 		t.Fatalf("IfaceMeta is nil")
 	}
-	raw, ok := r.IfaceMeta["methods"]
+	raw, ok := r.IfaceMeta[basetypes.MetaMethods]
 	if !ok {
 		t.Fatalf("IfaceMeta missing methods key: %+v", r.IfaceMeta)
 	}
@@ -2003,10 +2003,10 @@ func testNodesByKindsScanner(t *testing.T, factory Factory) {
 		t.Fatalf("Fn1 missing from result")
 		return
 	}
-	if pct, _ := fn1Got.Meta["coverage_pct"].(float64); pct != 42.5 {
-		t.Fatalf("Fn1.Meta.coverage_pct = %v, want 42.5", fn1Got.Meta["coverage_pct"])
+	if pct, _ := fn1Got.Meta[basetypes.MetaCoveragePct].(float64); pct != 42.5 {
+		t.Fatalf("Fn1.Meta.coverage_pct = %v, want 42.5", fn1Got.Meta[basetypes.MetaCoveragePct])
 	}
-	if email, _ := fn1Got.Meta["author_email"].(string); email != "alice@example.com" {
+	if email, _ := fn1Got.Meta[basetypes.MetaAuthorEmail].(string); email != "alice@example.com" {
 		t.Fatalf("Fn1.Meta.author_email = %q, want alice@example.com", email)
 	}
 
@@ -2015,7 +2015,7 @@ func testNodesByKindsScanner(t *testing.T, factory Factory) {
 	if len(gotTodo) != 1 || gotTodo[0].ID != "pkg/a.go::TODO:7" {
 		t.Fatalf("NodesByKinds(todo) = %v, want [pkg/a.go::TODO:7]", sortNodeIDs(gotTodo))
 	}
-	if tag, _ := gotTodo[0].Meta["tag"].(string); tag != "TODO" {
+	if tag, _ := gotTodo[0].Meta[basetypes.MetaTag].(string); tag != "TODO" {
 		t.Fatalf("Todo.Meta.tag = %q, want TODO", tag)
 	}
 
@@ -2023,7 +2023,7 @@ func testNodesByKindsScanner(t *testing.T, factory Factory) {
 	if len(gotFile) != 1 || gotFile[0].ID != "pkg/a.go" {
 		t.Fatalf("NodesByKinds(file) = %v, want [pkg/a.go]", sortNodeIDs(gotFile))
 	}
-	if cgo, _ := gotFile[0].Meta["uses_cgo"].(bool); !cgo {
+	if cgo, _ := gotFile[0].Meta[basetypes.MetaUsesCGO].(bool); !cgo {
 		t.Fatalf("File.Meta.uses_cgo = false, want true")
 	}
 
@@ -3655,7 +3655,7 @@ func testBlameEnrichmentSidecar(t *testing.T, factory Factory) {
 // testContractBridgeRoundTrip verifies the contract-bridge subgraph
 // survives the backend: a KindContractBridge node with its grouped
 // Meta (incl. a []string repo spread), EdgeBridges edges carrying
-// Meta["side"], kind-filtered retrieval, and the EvictFile path the
+// Meta[basetypes.MetaSide], kind-filtered retrieval, and the EvictFile path the
 // bridge re-materialisation pass uses to drop the prior generation.
 func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	t.Helper()
@@ -3677,23 +3677,23 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 		Name: "GET /v1/users", FilePath: bridgeFile,
 		Language: "contract", RepoPrefix: "svc-a",
 		Meta: map[string]any{
-			"contract_type":  "http",
-			"canonical_key":  "GET /v1/users",
-			"repos":          []string{"svc-a", "svc-b"},
-			"provider_count": 1,
-			"consumer_count": 2,
-			"cross_repo":     true,
+			basetypes.MetaContractType:  "http",
+			basetypes.MetaCanonicalKey:  "GET /v1/users",
+			basetypes.MetaRepos:         []string{"svc-a", "svc-b"},
+			basetypes.MetaProviderCount: 1,
+			basetypes.MetaConsumerCount: 2,
+			basetypes.MetaCrossRepo:     true,
 		},
 	})
 	s.AddEdge(&basetypes.Edge{
 		From: "bridge::http::GET::/v1/users", To: "http::GET::/v1/users",
 		Kind: basetypes.EdgeBridges, SourceFile: bridgeFile,
-		Meta: map[string]any{"side": "both"},
+		Meta: map[string]any{basetypes.MetaSide: "both"},
 	})
 	s.AddEdge(&basetypes.Edge{
 		From: "bridge::http::GET::/v1/users", To: "grpc::Users::GetUser",
 		Kind: basetypes.EdgeBridges, SourceFile: bridgeFile,
-		Meta: map[string]any{"side": "consumer"},
+		Meta: map[string]any{basetypes.MetaSide: "consumer"},
 	})
 
 	got := s.GetNode("bridge::http::GET::/v1/users")
@@ -3706,10 +3706,10 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	if got.Meta == nil {
 		t.Fatalf("bridge Meta not preserved")
 	}
-	if got.Meta["canonical_key"] != "GET /v1/users" {
-		t.Fatalf("Meta[canonical_key] = %v", got.Meta["canonical_key"])
+	if got.Meta[basetypes.MetaCanonicalKey] != "GET /v1/users" {
+		t.Fatalf("Meta[canonical_key] = %v", got.Meta[basetypes.MetaCanonicalKey])
 	}
-	switch repos := got.Meta["repos"].(type) {
+	switch repos := got.Meta[basetypes.MetaRepos].(type) {
 	case []string:
 		if len(repos) != 2 || repos[0] != "svc-a" || repos[1] != "svc-b" {
 			t.Fatalf("Meta[repos] = %v", repos)
@@ -3719,7 +3719,7 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 			t.Fatalf("Meta[repos] = %v", repos)
 		}
 	default:
-		t.Fatalf("Meta[repos] has unexpected type %T (%v)", got.Meta["repos"], got.Meta["repos"])
+		t.Fatalf("Meta[repos] has unexpected type %T (%v)", got.Meta[basetypes.MetaRepos], got.Meta[basetypes.MetaRepos])
 	}
 
 	var byKind []*basetypes.Node
@@ -3736,7 +3736,7 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 		if e.Kind != basetypes.EdgeBridges {
 			t.Fatalf("unexpected out-edge kind %q", e.Kind)
 		}
-		side, _ := e.Meta["side"].(string)
+		side, _ := e.Meta[basetypes.MetaSide].(string)
 		sides[e.To] = side
 	}
 	if sides["http::GET::/v1/users"] != "both" || sides["grpc::Users::GetUser"] != "consumer" {

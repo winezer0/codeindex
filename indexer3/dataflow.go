@@ -16,7 +16,7 @@ import (
 // 此 pass 然后：
 //
 //  1. EdgeArgOf — 将现已解析的 To（函数/方法节点）与其传入的 EdgeParamOf 边连接，
-//     找到记录位置（Meta["arg_position"]）处的参数节点，并将边的目标重写为参数节点 ID。
+//     找到记录位置（Meta[basetypes.MetaArgPosition]）处的参数节点，并将边的目标重写为参数节点 ID。
 //     当没有匹配的参数存在时（可变参数位置超过声明数量、外部被调用方的签名不匹配等），
 //     边保持指向函数节点——仍然是一个有用的数据流跳转。
 //
@@ -81,15 +81,15 @@ func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 	if e == nil || e.Meta == nil {
 		return
 	}
-	if _, ok := e.Meta["returns_to_call"]; !ok {
+	if _, ok := e.Meta[basetypes.MetaReturnsToCall]; !ok {
 		return
 	}
-	callLine, _ := intFromMeta(e.Meta, "call_line")
+	callLine, _ := intFromMeta(e.Meta, basetypes.MetaCallLine)
 	if callLine == 0 {
 		callLine = e.Line
 	}
 	callerID := e.From
-	calleeText, _ := e.Meta["callee_target"].(string)
+	calleeText, _ := e.Meta[basetypes.MetaCalleeTarget].(string)
 	resolvedCallee := findCallTarget(g, callerID, callLine, calleeText)
 	if resolvedCallee == "" {
 		return
@@ -169,7 +169,7 @@ func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
 		if n == nil || n.Kind != basetypes.KindParam {
 			continue
 		}
-		p, ok := intFromMeta(n.Meta, "position")
+		p, ok := intFromMeta(n.Meta, basetypes.MetaPosition)
 		if !ok {
 			continue
 		}
@@ -183,7 +183,7 @@ func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
 // argPositionFromMeta 提取记录的参数位置。
 // 元数据的往返可能根据来源（提取器与 JSON 反序列化）产生 int 或 float64，因此两者都接受。
 func argPositionFromMeta(m map[string]any) (int, bool) {
-	return intFromMeta(m, "arg_position")
+	return intFromMeta(m, basetypes.MetaArgPosition)
 }
 
 func intFromMeta(m map[string]any, key string) (int, bool) {

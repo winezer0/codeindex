@@ -68,15 +68,15 @@ func EnrichFromDataflow(g memstore.Store) int {
 		if n.Kind != basetypes.KindContract || n.Meta == nil {
 			continue
 		}
-		sid, _ := n.Meta["symbol_id"].(string)
+		sid, _ := n.Meta[basetypes.MetaSymbolID].(string)
 		si := bySymbol[sid]
 		if si == nil {
 			continue
 		}
-		cm, _ := n.Meta["contract_meta"].(map[string]any)
+		cm, _ := n.Meta[basetypes.MetaContractMeta].(map[string]any)
 		if cm == nil {
 			cm = map[string]any{}
-			n.Meta["contract_meta"] = cm
+			n.Meta[basetypes.MetaContractMeta] = cm
 		}
 		if len(si.respTypes) > 0 {
 			cm["response_type"] = si.respTypes[0]

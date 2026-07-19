@@ -100,7 +100,7 @@ func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 	for _, c := range contracts {
 		if c.Type == contracts3.ContractHTTP {
 			found = true
-			params, ok := c.Meta["path_params"]
+			params, ok := c.Meta[basetypes.MetaPathParams]
 			if !ok || len(params.([]string)) == 0 {
 				t.Fatal("expected path_params in meta for :id param")
 			}
@@ -167,7 +167,7 @@ type Mutation {
 
 // TestGraphQLExtractor_QueryOperation 验证 GraphQL query 操作提取为 consumer。
 func TestGraphQLExtractor_QueryOperation(t *testing.T) {
-src := `package main
+	src := `package main
 const query = ` + "`" + `
 	query GetUser($id: ID!) {
 		user(id: $id) { name email }

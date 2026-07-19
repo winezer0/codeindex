@@ -15,7 +15,7 @@ func TestSynthesis(t *testing.T) {
 	s.AddNode(&basetypes.Node{ID: "app.go", Kind: basetypes.KindFile, Name: "app.go", FilePath: "app.go", Language: "go"})
 	s.AddNode(&basetypes.Node{ID: "fn", Kind: basetypes.KindFunction, Name: "H", FilePath: "app.go", Language: "go", StartLine: 10})
 	s.AddNode(&basetypes.Node{ID: "evt", Kind: basetypes.KindEvent, Name: "/users", FilePath: "app.go", Language: "go", StartLine: 11,
-		Meta: map[string]any{"event_kind": "route", "path": "/users", "http_method": "GET", "framework": "gin", "contract_id": "http::GET::/users"},
+		Meta: map[string]any{basetypes.MetaEventKind: "route", basetypes.MetaPath: "/users", basetypes.MetaHTTPMethod: "GET", basetypes.MetaFramework: "gin", basetypes.MetaContractID: "http::GET::/users"},
 	})
 	s.AddEdge(&basetypes.Edge{From: "fn", To: "evt", Kind: basetypes.EdgeEmits, SourceFile: "app.go", Line: 11})
 
@@ -31,11 +31,11 @@ func TestSynthesis(t *testing.T) {
 func TestMatch(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http::GET::/api", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
-		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{"method": "GET", "path": "/api"}})
+		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::GET::/api", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
-		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{"method": "GET", "path": "/api"}})
+		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 	reg.Add(contracts3.Contract{ID: "http::POST::/api", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
-		SymbolID: "srv2", FilePath: "srv.go", Meta: map[string]any{"method": "POST", "path": "/api"}})
+		SymbolID: "srv2", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "POST", basetypes.MetaPath: "/api"}})
 
 	r := matching.Match(reg)
 	if len(r.Matched) != 1 {
@@ -50,9 +50,9 @@ func TestMatch(t *testing.T) {
 func TestMatch_RPCCrossType(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "grpc::GetUser", Type: contracts3.ContractGRPC, Role: contracts3.RoleProvider,
-		RepoPrefix: "myapp", Meta: map[string]any{"service": "UserService", "method": "GetUser"}})
+		RepoPrefix: "myapp", Meta: map[string]any{basetypes.MetaService: "UserService", basetypes.MetaMethod: "GetUser"}})
 	reg.Add(contracts3.Contract{ID: "thrift::GetUser", Type: contracts3.ContractThrift, Role: contracts3.RoleConsumer,
-		RepoPrefix: "myapp", Meta: map[string]any{"service": "UserService", "method": "GetUser"}})
+		RepoPrefix: "myapp", Meta: map[string]any{basetypes.MetaService: "UserService", basetypes.MetaMethod: "GetUser"}})
 
 	r := matching.Match(reg)
 	if len(r.Matched) != 1 {
@@ -64,9 +64,9 @@ func TestMatch_RPCCrossType(t *testing.T) {
 func TestMatch_WorkspaceIsolation(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http-provider-app1", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
-		RepoPrefix: "app1", Meta: map[string]any{"method": "GET", "path": "/users"}})
+		RepoPrefix: "app1", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users"}})
 	reg.Add(contracts3.Contract{ID: "http-consumer-app2", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
-		RepoPrefix: "app2", Meta: map[string]any{"method": "GET", "path": "/users"}})
+		RepoPrefix: "app2", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users"}})
 
 	r := matching.Match(reg)
 	if len(r.Matched) != 0 {
@@ -82,10 +82,10 @@ func TestMatch_CrossProject(t *testing.T) {
 	reg := contracts3.NewRegistry()
 	reg.Add(contracts3.Contract{ID: "http-provider-proj1", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
 		WorkspaceID: "myapp", ProjectID: "project-a",
-		Meta: map[string]any{"method": "GET", "path": "/users"}})
+		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users"}})
 	reg.Add(contracts3.Contract{ID: "http-consumer-proj2", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer,
 		WorkspaceID: "myapp", ProjectID: "project-b",
-		Meta: map[string]any{"method": "GET", "path": "/users"}})
+		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users"}})
 
 	r := matching.Match(reg)
 	// Different projects should not match

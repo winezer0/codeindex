@@ -15,8 +15,9 @@ import (
 // 算法（BFS 传播）：
 // 1. 种子：路径为 /{param} 的消费者契约是 Wrapper
 // 2. 对每个 Wrapper，遍历调用方，提取第一个参数
-//    - 字面量路径 → 生成新的消费者契约
-//    - 标识符匹配 → 调用方也是 Wrapper，加入队列
+//   - 字面量路径 → 生成新的消费者契约
+//   - 标识符匹配 → 调用方也是 Wrapper，加入队列
+//
 // 3. 重复直到没有新 Wrapper（最多 8 轮）
 func InlineWrappers(contracts []contracts3.Contract, getInEdges func(string) []*basetypes.Edge, getNode func(string) *basetypes.Node, readSource func(*basetypes.Node) ([]byte, bool)) []contracts3.Contract {
 	if len(contracts) == 0 {
@@ -26,7 +27,7 @@ func InlineWrappers(contracts []contracts3.Contract, getInEdges func(string) []*
 	var wrappers []string
 	for _, c := range contracts {
 		if c.Type == contracts3.ContractHTTP && c.Role == contracts3.RoleConsumer && c.SymbolID != "" {
-			if path, ok := c.Meta["path"].(string); ok && isWrapperPath(path) {
+			if path, ok := c.Meta[basetypes.MetaPath].(string); ok && isWrapperPath(path) {
 				wrappers = append(wrappers, c.SymbolID)
 			}
 		}
@@ -70,16 +71,16 @@ func InlineWrappers(contracts []contracts3.Contract, getInEdges func(string) []*
 					contractID, canonicalPath, paramNames := contracts3.MakeHTTPContractID(method, arg.value)
 					meta := map[string]any{"path": canonicalPath, "framework": "inlined-wrapper", "wrapper": wrapperID}
 					if len(paramNames) > 0 {
-						meta["path_params"] = paramNames
+						meta[basetypes.MetaPathParams] = paramNames
 					}
 					added = append(added, contracts3.Contract{
-						ID:        contractID,
-						Type:      contracts3.ContractHTTP,
-						Role:      contracts3.RoleConsumer,
-						SymbolID:  caller.ID,
-						FilePath:  caller.FilePath,
-						Line:      edge.Line,
-						Meta:      meta,
+						ID:         contractID,
+						Type:       contracts3.ContractHTTP,
+						Role:       contracts3.RoleConsumer,
+						SymbolID:   caller.ID,
+						FilePath:   caller.FilePath,
+						Line:       edge.Line,
+						Meta:       meta,
 						Confidence: 0.8,
 					})
 				case argBareParam:
@@ -140,7 +141,7 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 
 	// 字面量路径
 	if strings.HasPrefix(arg, "'") || strings.HasPrefix(arg, `"`) || strings.HasPrefix(arg, "`") {
-		value := strings.Trim(arg, `'"` + "`")
+		value := strings.Trim(arg, `'"`+"`")
 		if strings.HasPrefix(value, "/") {
 			return callArg{kind: argLiteral, value: value}
 		}
@@ -149,7 +150,7 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 	// 匹配 GET /path 格式
 	if idx := strings.Index(arg, "/"); idx >= 0 {
 		path := strings.TrimSpace(arg[idx:])
-		path = strings.Trim(path, `'"` + "`")
+		path = strings.Trim(path, `'"`+"`")
 		method := strings.ToUpper(strings.TrimSpace(arg[:idx]))
 		return callArg{kind: argLiteral, method: method, value: path}
 	}

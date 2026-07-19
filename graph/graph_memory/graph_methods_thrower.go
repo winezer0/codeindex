@@ -55,7 +55,7 @@ func (g *Graph) ThrowerErrorSurface(pathPrefix string) []graph_store.ThrowerErro
 			if n == nil || n.Kind != basetypes.KindString {
 				continue
 			}
-			ctxLabel, _ := n.Meta["context"].(string)
+			ctxLabel, _ := n.Meta[basetypes.MetaContext].(string)
 			if ctxLabel != "error_msg" {
 				continue
 			}

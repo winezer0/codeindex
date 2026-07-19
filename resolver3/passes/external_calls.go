@@ -37,10 +37,10 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 				WorkspaceID: toNode.WorkspaceID,
 				ProjectID:   toNode.ProjectID,
 				Meta: map[string]any{
-					"synthetic":     true,
-					"external_call": true,
-					"import_path":   toNode.PkgName,
-					"ecosystem":     toNode.Ecosys,
+					basetypes.MetaSynthetic:    true,
+					basetypes.MetaExternalCall: true,
+					basetypes.MetaImportPath:   toNode.PkgName,
+					basetypes.MetaEcosystem:    toNode.Ecosys,
 				},
 			})
 		}
@@ -92,11 +92,11 @@ func isCanonicalExternalCallTarget(target string, g graph_store.Store) bool {
 	if node == nil || node.Meta == nil {
 		return false
 	}
-	synthetic, ok := node.Meta["synthetic"].(bool)
+	synthetic, ok := node.Meta[basetypes.MetaSynthetic].(bool)
 	if !ok || !synthetic {
 		return false
 	}
-	externalCall, ok := node.Meta["external_call"].(bool)
+	externalCall, ok := node.Meta[basetypes.MetaExternalCall].(bool)
 	return ok && externalCall
 }
 

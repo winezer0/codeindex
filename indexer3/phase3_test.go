@@ -53,12 +53,12 @@ func TestPhase3GraphPasses_OrphanBinding(t *testing.T) {
 	// 只有 provider 没有 consumer ⇒ 孤儿 provider
 	idx.contractRegistry.Add(contracts3.Contract{
 		ID: "http::POST::/api/users", Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider, SymbolID: "srv",
-		Meta: map[string]any{"path": "/api/users", "method": "POST"},
+		Meta: map[string]any{basetypes.MetaPath: "/api/users", basetypes.MetaMethod: "POST"},
 	})
 	// 只有 consumer 没有 provider ⇒ 孤儿 consumer（SymbolID 为空触发绑定）
 	idx.contractRegistry.Add(contracts3.Contract{
 		ID: "http::POST::/api/users", Type: contracts3.ContractHTTP, Role: contracts3.RoleConsumer, SymbolID: "",
-		Meta: map[string]any{"path": "/api/users", "method": "POST"},
+		Meta: map[string]any{basetypes.MetaPath: "/api/users", basetypes.MetaMethod: "POST"},
 	})
 
 	// 添加可被绑定的目标节点
@@ -113,7 +113,7 @@ func TestScanFilePaths(t *testing.T) {
 
 	idx.graph.AddNode(&basetypes.Node{ID: "n1", Kind: basetypes.KindFile, FilePath: "a.go", RepoPrefix: "test"})
 	idx.graph.AddNode(&basetypes.Node{ID: "n2", Kind: basetypes.KindFile, FilePath: "b.go", RepoPrefix: "test"})
-	idx.graph.AddNode(&basetypes.Node{ID: "n3", Kind: basetypes.KindFile, FilePath: "a.go", RepoPrefix: "test"})  // 重复
+	idx.graph.AddNode(&basetypes.Node{ID: "n3", Kind: basetypes.KindFile, FilePath: "a.go", RepoPrefix: "test"}) // 重复
 
 	paths := idx.scanFilePaths()
 	assert.Len(t, paths, 2, "should deduplicate file paths")

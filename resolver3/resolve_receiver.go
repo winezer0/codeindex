@@ -114,8 +114,8 @@ func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, 
 			TypeName: receiverType,
 			Language: language,
 			Meta: map[string]any{
-				"synthetic": true,
-				"builtin":   true,
+				basetypes.MetaSynthetic: true,
+				basetypes.MetaBuiltin:   true,
 			},
 		})
 	}

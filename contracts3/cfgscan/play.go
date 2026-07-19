@@ -1,4 +1,4 @@
-﻿// Package play 提供 Play Framework routes 文件路由契约提取功能。
+// Package play 提供 Play Framework routes 文件路由契约提取功能。
 package cfgscan
 
 import (
@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -45,21 +46,20 @@ func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Stor
 			"language":   "scala",
 		}
 		if len(paramNames) > 0 {
-			meta["path_params"] = paramNames
+			meta[basetypes.MetaPathParams] = paramNames
 		}
 		out = append(out, contracts3.Contract{
-			ID:        contractID,
-			Type:      contracts3.ContractHTTP,
-			Role:      contracts3.RoleProvider,
-			FilePath:  filePath,
-			Meta:      meta,
+			ID:         contractID,
+			Type:       contracts3.ContractHTTP,
+			Role:       contracts3.RoleProvider,
+			FilePath:   filePath,
+			Meta:       meta,
 			Confidence: 0.95,
 		})
 	}
 
 	return out
 }
-
 
 func init() {
 	contracts3.RegisterExtractor(&PlayExtractor{})

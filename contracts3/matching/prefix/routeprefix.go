@@ -37,10 +37,10 @@ func ApplyPrefix(contracts []contracts3.Contract, prefix string) []contracts3.Co
 		return contracts
 	}
 	for i := range contracts {
-		if oldPath, ok := contracts[i].Meta["path"].(string); ok {
+		if oldPath, ok := contracts[i].Meta[basetypes.MetaPath].(string); ok {
 			newPath := JoinPrefix(prefix, oldPath)
-			contracts[i].Meta["path"] = newPath
-			if method, ok := contracts[i].Meta["method"].(string); ok {
+			contracts[i].Meta[basetypes.MetaPath] = newPath
+			if method, ok := contracts[i].Meta[basetypes.MetaMethod].(string); ok {
 				cid, _, _ := contracts3.MakeHTTPContractID(method, newPath)
 				contracts[i].ID = cid
 			}
@@ -104,7 +104,7 @@ func applyPrefixesToFile(reg *contracts3.Registry, filePath string, prefixes []R
 func applyPrefixesToContract(reg *contracts3.Registry, c contracts3.Contract, prefixes []RouterPrefix) {
 	originalID := c.ID
 	path := ""
-	if p, ok := c.Meta["path"].(string); ok {
+	if p, ok := c.Meta[basetypes.MetaPath].(string); ok {
 		path = p
 	}
 	if path == "" {
@@ -113,12 +113,12 @@ func applyPrefixesToContract(reg *contracts3.Registry, c contracts3.Contract, pr
 	for _, prefix := range prefixes {
 		path = JoinPrefix(normalizePrefix(prefix.Prefix), path)
 	}
-	if path == c.Meta["path"] {
+	if path == c.Meta[basetypes.MetaPath] {
 		return
 	}
 	c.Meta = cloneMeta(c.Meta)
-	c.Meta["path"] = path
-	if method, ok := c.Meta["method"].(string); ok {
+	c.Meta[basetypes.MetaPath] = path
+	if method, ok := c.Meta[basetypes.MetaMethod].(string); ok {
 		c.ID = contracts3.MakeContractID(c.Type, method+" "+path, method, "", path)
 	}
 	reg.ReplaceByID(originalID, []contracts3.Contract{c})

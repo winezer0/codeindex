@@ -93,7 +93,7 @@ func stripConcurrencyArtifacts(result *basetypes.ExtractionResult) {
 // stripPubSubArtifacts 过滤掉消息队列主题/事件节点及相关边。
 // 处理两类节点：
 //   - KindTopic（topic::kafka::orders 等）
-//   - KindEvent 中 Meta["event_kind"]="pubsub" 的 pubsub 事件节点
+//   - KindEvent 中 Meta[basetypes.MetaEventKind]="pubsub" 的 pubsub 事件节点
 //
 // 同时清理相关的 EdgeEmits（目标是被过滤节点）和 EdgeListensOn 边。
 // 当 EnablePubSub=false 时调用。
@@ -137,12 +137,12 @@ func stripPubSubArtifacts(result *basetypes.ExtractionResult) {
 }
 
 // isPubsubEventNode 判断节点是否是 pubsub 域的 KindEvent 节点。
-// pubsub 域与可观测性域（log/metric/trace）共用 KindEvent，通过 Meta["event_kind"] 区分。
+// pubsub 域与可观测性域（log/metric/trace）共用 KindEvent，通过 Meta[basetypes.MetaEventKind] 区分。
 func isPubsubEventNode(n *basetypes.Node) bool {
 	if n == nil || n.Kind != basetypes.KindEvent || n.Meta == nil {
 		return false
 	}
-	kind, _ := n.Meta["event_kind"].(string)
+	kind, _ := n.Meta[basetypes.MetaEventKind].(string)
 	return kind == "pubsub"
 }
 

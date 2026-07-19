@@ -37,24 +37,24 @@ func contractFromNode(n *basetypes.Node) contracts3.Contract {
 	if n.Meta == nil {
 		return c
 	}
-	if v, ok := n.Meta["type"].(string); ok {
+	if v, ok := n.Meta[basetypes.MetaType].(string); ok {
 		c.Type = contracts3.ContractType(v)
 	}
-	if v, ok := n.Meta["role"].(string); ok {
+	if v, ok := n.Meta[basetypes.MetaRole].(string); ok {
 		c.Role = contracts3.Role(v)
 	}
-	if v, ok := n.Meta["symbol_id"].(string); ok {
+	if v, ok := n.Meta[basetypes.MetaSymbolID].(string); ok {
 		c.SymbolID = v
 	}
-	if v, ok := n.Meta["line"].(int); ok {
+	if v, ok := n.Meta[basetypes.MetaLine].(int); ok {
 		c.Line = v
-	} else if v, ok := n.Meta["line"].(int64); ok {
+	} else if v, ok := n.Meta[basetypes.MetaLine].(int64); ok {
 		c.Line = int(v)
 	}
-	if v, ok := n.Meta["confidence"].(float64); ok {
+	if v, ok := n.Meta[basetypes.MetaConfidence].(float64); ok {
 		c.Confidence = v
 	}
-	if v, ok := n.Meta["contract_meta"].(map[string]any); ok {
+	if v, ok := n.Meta[basetypes.MetaContractMeta].(map[string]any); ok {
 		c.Meta = v
 	}
 	return c

@@ -312,11 +312,11 @@ func TestBuildWorkspaceArtifacts(t *testing.T) {
 	if rootNode.ID != "pkgws::npm:." {
 		t.Errorf("root node ID = %q, want pkgws::npm:.", rootNode.ID)
 	}
-	if v, _ := rootNode.Meta["package_workspace"].(bool); !v {
+	if v, _ := rootNode.Meta[basetypes.MetaPackageWorkspace].(bool); !v {
 		t.Errorf("root node should carry package_workspace=true meta")
 	}
-	if v, _ := rootNode.Meta["member_count"].(int); v != 2 {
-		t.Errorf("member_count meta = %v, want 2", rootNode.Meta["member_count"])
+	if v, _ := rootNode.Meta[basetypes.MetaMemberCount].(int); v != 2 {
+		t.Errorf("member_count meta = %v, want 2", rootNode.Meta[basetypes.MetaMemberCount])
 	}
 
 	if len(edges) != 2 {

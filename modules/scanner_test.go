@@ -70,7 +70,7 @@ func TestParseGoMod_Empty(t *testing.T) {
 	}
 }
 
-	func TestModuleNodeID(t *testing.T) {
+func TestModuleNodeID(t *testing.T) {
 	cases := []struct {
 		ecosystem, path, version, want string
 	}{
@@ -113,14 +113,14 @@ func TestBuildGraphArtifacts(t *testing.T) {
 		if n.Kind != basetypes.KindModule {
 			t.Errorf("node kind = %q", n.Kind)
 		}
-		if n.Meta["ecosystem"] != "go" {
-			t.Errorf("ecosystem meta = %v", n.Meta["ecosystem"])
+		if n.Meta[basetypes.MetaEcosystem] != "go" {
+			t.Errorf("ecosystem meta = %v", n.Meta[basetypes.MetaEcosystem])
 		}
 	}
 	// Verify the indirect flag on the zap node.
 	for _, n := range nodes {
-		if n.Meta["path"] == "go.uber.org/zap" {
-			if v, _ := n.Meta["indirect"].(bool); !v {
+		if n.Meta[basetypes.MetaPath] == "go.uber.org/zap" {
+			if v, _ := n.Meta[basetypes.MetaIndirect].(bool); !v {
 				t.Errorf("zap indirect flag missing")
 			}
 		}
@@ -807,19 +807,19 @@ func TestLinkImports_LongestPrefix(t *testing.T) {
 		ID:       "pkg/a.go::import::github.com/spf13/cobra",
 		Kind:     basetypes.KindImport,
 		FilePath: "pkg/a.go",
-		Meta:     map[string]any{"path": "github.com/spf13/cobra"},
+		Meta:     map[string]any{basetypes.MetaPath: "github.com/spf13/cobra"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID:       "pkg/b.go::import::github.com/spf13/cobra/doc",
 		Kind:     basetypes.KindImport,
 		FilePath: "pkg/b.go",
-		Meta:     map[string]any{"path": "github.com/spf13/cobra/doc"},
+		Meta:     map[string]any{basetypes.MetaPath: "github.com/spf13/cobra/doc"},
 	})
 	g.AddNode(&basetypes.Node{
 		ID:       "pkg/c.go::import::own/internal/foo",
 		Kind:     basetypes.KindImport,
 		FilePath: "pkg/c.go",
-		Meta:     map[string]any{"path": "own/internal/foo"},
+		Meta:     map[string]any{basetypes.MetaPath: "own/internal/foo"},
 	})
 
 	specs := []Spec{
@@ -850,7 +850,7 @@ func TestLinkImports_PrefersLongerSpecForVersionedImports(t *testing.T) {
 		ID:       "f::import::github.com/foo/bar/v2/sub",
 		Kind:     basetypes.KindImport,
 		FilePath: "f.go",
-		Meta:     map[string]any{"path": "github.com/foo/bar/v2/sub"},
+		Meta:     map[string]any{basetypes.MetaPath: "github.com/foo/bar/v2/sub"},
 	})
 
 	// Both v1 and v2 exist — the longest match wins.
@@ -877,7 +877,7 @@ func TestLinkImports_SkipsWhenNoMatch(t *testing.T) {
 		ID:       "f::import::stdlib",
 		Kind:     basetypes.KindImport,
 		FilePath: "f.go",
-		Meta:     map[string]any{"path": "fmt"},
+		Meta:     map[string]any{basetypes.MetaPath: "fmt"},
 	})
 
 	specs := []Spec{

@@ -1,4 +1,4 @@
-﻿// Package grpc 提供 gRPC RPC 服务契约提取功能。
+// Package grpc 提供 gRPC RPC 服务契约提取功能。
 package codescan
 
 import (
@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
 )
@@ -55,11 +56,11 @@ func (e *GRPCExtractor) extractProtoProviders(filePath string, src []byte) []con
 			contractID := contracts3.MakeContractID(contracts3.ContractGRPC, methodName, methodName, serviceName, "")
 
 			out = append(out, contracts3.Contract{
-				ID:        contractID,
-				Type:      contracts3.ContractGRPC,
-				Role:      contracts3.RoleProvider,
-				FilePath:  filePath,
-				Meta:      map[string]any{"service": serviceName, "method": methodName},
+				ID:         contractID,
+				Type:       contracts3.ContractGRPC,
+				Role:       contracts3.RoleProvider,
+				FilePath:   filePath,
+				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
 				Confidence: 0.95,
 			})
 		}
@@ -89,13 +90,13 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 
 		contractID := contracts3.MakeContractID(contracts3.ContractGRPC, serviceName, "Register", serviceName, "")
 		out = append(out, contracts3.Contract{
-			ID:        contractID,
-			Type:      contracts3.ContractGRPC,
-			Role:      contracts3.RoleProvider,
-			SymbolID:  symbolID,
-			FilePath:  filePath,
-			Line:      lineNum,
-			Meta:      map[string]any{"service": serviceName, "kind": "registration"},
+			ID:         contractID,
+			Type:       contracts3.ContractGRPC,
+			Role:       contracts3.RoleProvider,
+			SymbolID:   symbolID,
+			FilePath:   filePath,
+			Line:       lineNum,
+			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaKind: "registration"},
 			Confidence: 0.85,
 		})
 	}
@@ -129,13 +130,13 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, stor
 
 			contractID := contracts3.MakeContractID(contracts3.ContractGRPC, methodName, methodName, serviceName, "")
 			out = append(out, contracts3.Contract{
-				ID:        contractID,
-				Type:      contracts3.ContractGRPC,
-				Role:      contracts3.RoleConsumer,
-				SymbolID:  symbolID,
-				FilePath:  filePath,
-				Line:      lineNum,
-				Meta:      map[string]any{"service": serviceName, "method": methodName},
+				ID:         contractID,
+				Type:       contracts3.ContractGRPC,
+				Role:       contracts3.RoleConsumer,
+				SymbolID:   symbolID,
+				FilePath:   filePath,
+				Line:       lineNum,
+				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
 				Confidence: 0.8,
 			})
 		}
@@ -162,13 +163,13 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, stor
 
 			contractID := contracts3.MakeContractID(contracts3.ContractGRPC, methodName, methodName, serviceName, "")
 			out = append(out, contracts3.Contract{
-				ID:        contractID,
-				Type:      contracts3.ContractGRPC,
-				Role:      contracts3.RoleConsumer,
-				SymbolID:  symbolID,
-				FilePath:  filePath,
-				Line:      lineNum,
-				Meta:      map[string]any{"service": serviceName, "method": methodName},
+				ID:         contractID,
+				Type:       contracts3.ContractGRPC,
+				Role:       contracts3.RoleConsumer,
+				SymbolID:   symbolID,
+				FilePath:   filePath,
+				Line:       lineNum,
+				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
 				Confidence: 0.75,
 			})
 		}
@@ -192,13 +193,13 @@ func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, stor
 
 			contractID := contracts3.MakeContractID(contracts3.ContractGRPC, methodName, methodName, serviceName, "")
 			out = append(out, contracts3.Contract{
-				ID:        contractID,
-				Type:      contracts3.ContractGRPC,
-				Role:      contracts3.RoleConsumer,
-				SymbolID:  symbolID,
-				FilePath:  filePath,
-				Line:      lineNum,
-				Meta:      map[string]any{"service": serviceName, "method": methodName},
+				ID:         contractID,
+				Type:       contracts3.ContractGRPC,
+				Role:       contracts3.RoleConsumer,
+				SymbolID:   symbolID,
+				FilePath:   filePath,
+				Line:       lineNum,
+				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
 				Confidence: 0.7,
 			})
 		}
@@ -234,4 +235,3 @@ func max(a, b int) int {
 func init() {
 	contracts3.RegisterExtractor(&GRPCExtractor{})
 }
-

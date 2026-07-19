@@ -1,4 +1,4 @@
-﻿// Package graphql 提供 GraphQL 查询接口契约提取功能。
+// Package graphql 提供 GraphQL 查询接口契约提取功能。
 package codescan
 
 import (
@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
 )
@@ -47,11 +48,11 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.S
 
 			contractID := contracts3.MakeContractID(contracts3.ContractGraphQL, fieldName, fieldName, typeName, "")
 			out = append(out, contracts3.Contract{
-				ID:        contractID,
-				Type:      contracts3.ContractGraphQL,
-				Role:      contracts3.RoleProvider,
-				FilePath:  filePath,
-				Meta:      map[string]any{"type": typeName, "field": fieldName},
+				ID:         contractID,
+				Type:       contracts3.ContractGraphQL,
+				Role:       contracts3.RoleProvider,
+				FilePath:   filePath,
+				Meta:       map[string]any{basetypes.MetaType: typeName, basetypes.MetaField: fieldName},
 				Confidence: 0.9,
 			})
 		}
@@ -67,13 +68,13 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.S
 
 			contractID := contracts3.MakeContractID(contracts3.ContractGraphQL, opName, opName, "", "")
 			out = append(out, contracts3.Contract{
-				ID:        contractID,
-				Type:      contracts3.ContractGraphQL,
-				Role:      contracts3.RoleConsumer,
-				SymbolID:  symbolID,
-				FilePath:  filePath,
-				Line:      lineNum,
-				Meta:      map[string]any{"operation": opName},
+				ID:         contractID,
+				Type:       contracts3.ContractGraphQL,
+				Role:       contracts3.RoleConsumer,
+				SymbolID:   symbolID,
+				FilePath:   filePath,
+				Line:       lineNum,
+				Meta:       map[string]any{basetypes.MetaOperation: opName},
 				Confidence: 0.7,
 			})
 		}
@@ -81,9 +82,6 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.S
 
 	return out
 }
-
-
-
 
 func init() {
 	contracts3.RegisterExtractor(&GraphQLExtractor{})

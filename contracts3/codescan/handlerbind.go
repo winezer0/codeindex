@@ -1,4 +1,4 @@
-﻿// Package handlerbind 提供 Rails Controller-Action 路由绑定契约提取功能。
+// Package handlerbind 提供 Rails Controller-Action 路由绑定契约提取功能。
 // Laravel 路由由 parser PHP RouteProcessor 处理。
 package codescan
 
@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/contracts3"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
@@ -58,7 +59,7 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []contr
 				contractID, canonicalPath, paramNames := contracts3.MakeHTTPContractID(rr.method, rawPath)
 				meta := map[string]any{"path": canonicalPath, "method": rr.method, "controller": resourceName, "action": rr.action, "framework": "rails", "language": "ruby"}
 				if len(paramNames) > 0 {
-					meta["path_params"] = paramNames
+					meta[basetypes.MetaPathParams] = paramNames
 				}
 				out = append(out, contracts3.Contract{
 					ID: contractID, Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
@@ -70,16 +71,22 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []contr
 
 		if strings.HasPrefix(trimmed, "match") {
 			toM := railsToRe.FindStringSubmatch(trimmed)
-			if toM == nil { continue }
+			if toM == nil {
+				continue
+			}
 			path := extractMatchPath(trimmed)
-			if path == "" { continue }
+			if path == "" {
+				continue
+			}
 			method := "ANY"
 			if viaM := railsViaRe.FindStringSubmatch(trimmed); viaM != nil {
 				method = strings.ToUpper(viaM[1])
 			}
 			contractID, canonicalPath, paramNames := contracts3.MakeHTTPContractID(method, path)
 			meta := map[string]any{"path": canonicalPath, "method": method, "controller": toM[1], "action": toM[2], "framework": "rails", "language": "ruby"}
-			if len(paramNames) > 0 { meta["path_params"] = paramNames }
+			if len(paramNames) > 0 {
+				meta[basetypes.MetaPathParams] = paramNames
+			}
 			out = append(out, contracts3.Contract{
 				ID: contractID, Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
 				FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
@@ -88,13 +95,19 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []contr
 		}
 
 		methodM := railsMethodRe.FindStringSubmatch(trimmed)
-		if methodM == nil { continue }
+		if methodM == nil {
+			continue
+		}
 		toM := railsToRe.FindStringSubmatch(trimmed)
-		if toM == nil { continue }
+		if toM == nil {
+			continue
+		}
 		method := strings.ToUpper(methodM[1])
 		contractID, canonicalPath, paramNames := contracts3.MakeHTTPContractID(method, methodM[2])
 		meta := map[string]any{"path": canonicalPath, "method": method, "controller": toM[1], "action": toM[2], "framework": "rails", "language": "ruby"}
-		if len(paramNames) > 0 { meta["path_params"] = paramNames }
+		if len(paramNames) > 0 {
+			meta[basetypes.MetaPathParams] = paramNames
+		}
 		out = append(out, contracts3.Contract{
 			ID: contractID, Type: contracts3.ContractHTTP, Role: contracts3.RoleProvider,
 			FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
@@ -105,18 +118,29 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []contr
 
 func extractMatchPath(trimmed string) string {
 	start := strings.Index(trimmed, "match")
-	if start < 0 { return "" }
+	if start < 0 {
+		return ""
+	}
 	rest := trimmed[start+5:]
 	rest = strings.TrimSpace(rest)
-	if len(rest) < 3 { return "" }
+	if len(rest) < 3 {
+		return ""
+	}
 	quote := rest[0]
-	if quote != '\'' && quote != '"' { return "" }
+	if quote != '\'' && quote != '"' {
+		return ""
+	}
 	end := strings.IndexByte(rest[1:], quote)
-	if end < 0 { return "" }
+	if end < 0 {
+		return ""
+	}
 	return rest[1 : end+1]
 }
 
-func findClosestAction(actions []struct{controller, action string; lineNum int}, line int) int {
+func findClosestAction(actions []struct {
+	controller, action string
+	lineNum            int
+}, line int) int {
 	best, bestDist := -1, 999999
 	for i, a := range actions {
 		dist := line - a.lineNum
