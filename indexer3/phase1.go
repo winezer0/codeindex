@@ -96,7 +96,7 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 		}
 	} else {
 		var err error
-		result, err = idx.extractFile(relPath, lang, src)
+		result, err = idx.extractFile(absRoot, relPath, lang, src)
 		if err != nil {
 			res.FailedFiles = append(res.FailedFiles, relPath)
 			return
@@ -128,12 +128,12 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 }
 
 // extractFile 对单个文件执行进程内解析。
-func (idx *Indexer3) extractFile(relPath, lang string, src []byte) (*basetypes.ExtractionResult, error) {
+func (idx *Indexer3) extractFile(absRoot string, relPath string, lang string, src []byte) (*basetypes.ExtractionResult, error) {
 	ext, ok := idx.registry.GetByLanguage(lang)
 	if !ok {
 		return nil, fmt.Errorf("no extractor for language %q", lang)
 	}
-	return ext.Extract(relPath, src, nil)
+	return ext.Extract(relPath, src, idx.buildParserContext(absRoot, relPath, lang))
 }
 
 // detectEntrypoints marks framework entry point nodes for dead-code analysis.

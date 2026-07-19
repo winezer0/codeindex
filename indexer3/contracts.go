@@ -1,8 +1,8 @@
 package indexer3
 
 import (
-	"github.com/winezer0/codeindex/contracts3/commit"
-	"github.com/winezer0/codeindex/contracts3/extract"
+	"github.com/winezer0/codeindex/contracts4/commit"
+	"github.com/winezer0/codeindex/contracts4/extract"
 	"github.com/winezer0/parser/basetypes"
 )
 

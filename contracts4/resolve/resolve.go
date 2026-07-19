@@ -6,8 +6,8 @@ import (
 	"github.com/winezer0/codeindex/contracts3/matching/bind"
 	"github.com/winezer0/codeindex/contracts3/matching/prefix"
 	"github.com/winezer0/codeindex/contracts3/matching/wrapper"
-	"github.com/winezer0/codeindex/contracts3/model"
 	"github.com/winezer0/codeindex/contracts3/synthesis"
+	"github.com/winezer0/codeindex/contracts4/model"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )

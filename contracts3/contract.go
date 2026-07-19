@@ -2,7 +2,7 @@
 package contracts3
 
 import (
-	"github.com/winezer0/codeindex/contracts3/model"
+	"github.com/winezer0/codeindex/contracts4/model"
 	"github.com/winezer0/parser/memstore"
 )
 

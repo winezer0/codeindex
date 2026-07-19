@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/contracts3"
-	"github.com/winezer0/codeindex/contracts3/commit"
+	"github.com/winezer0/codeindex/contracts4/commit"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )

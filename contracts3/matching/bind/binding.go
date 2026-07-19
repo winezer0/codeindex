@@ -2,7 +2,7 @@
 package bind
 
 import (
-	"github.com/winezer0/codeindex/contracts3/model"
+	"github.com/winezer0/codeindex/contracts4/model"
 )
 
 // Resolver 定义契约绑定解析器接口。

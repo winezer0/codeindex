@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/winezer0/codeindex/contracts3/resolve"
+	"github.com/winezer0/codeindex/contracts4/resolve"
 	"github.com/winezer0/parser/basetypes"
 )
 

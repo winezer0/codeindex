@@ -1,7 +1,7 @@
 package extract
 
 import (
-	"github.com/winezer0/codeindex/contracts3/model"
+	"github.com/winezer0/codeindex/contracts4/model"
 	"github.com/winezer0/parser/basetypes"
 )
 
