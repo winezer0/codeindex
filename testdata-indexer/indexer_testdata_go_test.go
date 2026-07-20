@@ -380,6 +380,10 @@ func indexerGoWriteArtifacts(t *testing.T, outDir string, semanticEdges, resolve
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-resolved.edges.json"), resolvedRaw, 0o644))
 
+	qualityRaw, err := json.MarshalIndent(buildEdgeQualitySummary("go", resolvedEdges), "", "  ")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-quality.json"), qualityRaw, 0o644))
+
 	addedRaw, err := json.MarshalIndent(edgeReports(diff.Added), "", "  ")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-resolved.added_edges.json"), addedRaw, 0o644))

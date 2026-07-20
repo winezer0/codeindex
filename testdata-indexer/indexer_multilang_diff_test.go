@@ -133,6 +133,7 @@ func writeLanguageDiffArtifacts(
 	writeJSONArtifact(t, filepath.Join(outDir, "testdata-"+lang+"-indexer-resolved.edges.json"), resolvedEdges)
 	writeJSONArtifact(t, filepath.Join(outDir, "testdata-"+lang+"-indexer-resolved.diff.json"), diff)
 	writeJSONArtifact(t, filepath.Join(outDir, "testdata-"+lang+"-indexer-resolved.diff_summary.json"), summary)
+	writeJSONArtifact(t, filepath.Join(outDir, "testdata-"+lang+"-indexer-quality.json"), buildEdgeQualitySummary(lang, resolvedEdges))
 }
 
 func writeJSONArtifact(t *testing.T, path string, value any) {

@@ -88,3 +88,9 @@ Go 当前有 2 条 `speculative` `references` 边，均为 `main -> execHandler`
 - 当前质量门限制 `text_matched` / `speculative` 数量不超过本报告记录的语言预算；后续优化应降低预算，而不是扩大预算。
 - resolved edge 报告已通过报告 DTO 输出 `confidence` 字段；下一步重点是处理 `confidence=0` 的结构边展示语义。
 - resolved edge 报告已通过报告 DTO 输出 `confidence_raw` / `confidence_effective` / `confidence_source`。质量门要求 `confidence_effective > 0`。
+
+## 7. 已落地的自动摘要
+
+- `TestIndexer_MultiLanguage_DeltaEdges` 和 `TestIndexer_TestdataGo_DeltaEdges` 现在生成 `testdata-*-indexer-quality.json`。
+- 每个质量摘要包含 `confidence_sources`、`confidence_buckets`、`origins`、`tiers`、`raw_zero`、`effective_zero` 和 `weak_samples`。
+- 当前用于后续优化的主要入口是 `weak_samples`，它直接列出 `text_matched` / `speculative` 边样例，避免继续依赖人工 grep。
