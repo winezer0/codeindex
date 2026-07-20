@@ -1,0 +1,146 @@
+package resolver
+
+import (
+	"path/filepath"
+	"sort"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) {
+	for _, edge := range g.AllEdges() {
+		if edge == nil || !isTypeRelationEdge(edge.Kind) {
+			continue
+		}
+		child := typeNameFromNode(ctx.nodeByID[edge.From])
+		parent := typeNameFromEdgeTarget(ctx, edge.To)
+		if child == "" || parent == "" {
+			continue
+		}
+		ctx.addTypeParent(child, parent)
+	}
+}
+
+func (ctx *ResolverContext) addTypeParent(child, parent string) {
+	child = simpleTypeName(child)
+	parent = simpleTypeName(parent)
+	if child == "" || parent == "" || child == parent {
+		return
+	}
+	parents := ctx.typeParents[child]
+	if parents == nil {
+		parents = map[string]struct{}{}
+		ctx.typeParents[child] = parents
+	}
+	parents[parent] = struct{}{}
+}
+
+func isTypeRelationEdge(kind basetypes.EdgeKind) bool {
+	return kind == basetypes.EdgeExtends || kind == basetypes.EdgeImplements
+}
+
+func typeNameFromNode(node *basetypes.Node) string {
+	if node == nil {
+		return ""
+	}
+	if node.TypeName != "" {
+		return simpleTypeName(node.TypeName)
+	}
+	return simpleTypeName(node.Name)
+}
+
+func typeNameFromEdgeTarget(ctx *ResolverContext, to string) string {
+	if node := ctx.nodeByID[to]; node != nil {
+		return typeNameFromNode(node)
+	}
+	target := basetypes.ParseUnifiedNodeID(to)
+	if target.TypeName != "" {
+		return simpleTypeName(target.TypeName)
+	}
+	return simpleTypeName(target.Name)
+}
+
+func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
+	candidates := typeRelationCandidates(ctx.nodesByName[targetName], e.Kind)
+	if len(candidates) == 0 {
+		return false
+	}
+	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
+	if candidate := relationCandidateInReachableDir(ctx, e, candidates); candidate != nil {
+		setResolvedTypeRelation(e, candidate, 0.9)
+		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidate))
+		return true
+	}
+	if len(candidates) == 1 {
+		setResolvedTypeRelation(e, candidates[0], 0.75)
+		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidates[0]))
+		return true
+	}
+	return false
+}
+
+func typeRelationCandidates(nodes []*basetypes.Node, kind basetypes.EdgeKind) []*basetypes.Node {
+	out := make([]*basetypes.Node, 0, len(nodes))
+	for _, node := range nodes {
+		if node == nil || !typeRelationKindMatches(node.Kind, kind) {
+			continue
+		}
+		out = append(out, node)
+	}
+	return out
+}
+
+func typeRelationKindMatches(nodeKind basetypes.NodeKind, edgeKind basetypes.EdgeKind) bool {
+	if nodeKind == basetypes.KindType {
+		return true
+	}
+	return edgeKind == basetypes.EdgeImplements && nodeKind == basetypes.KindInterface
+}
+
+func relationCandidateInReachableDir(ctx *ResolverContext, e *basetypes.Edge, candidates []*basetypes.Node) *basetypes.Node {
+	callerFile := e.SourceFile
+	if callerFile == "" {
+		callerFile = callerFilePath(ctx.nodeByID[e.From], e)
+	}
+	dirs := ctx.reachableDirsByFile[callerFile]
+	for _, candidate := range candidates {
+		if candidate == nil || candidate.FilePath == "" {
+			continue
+		}
+		dir := filepath.ToSlash(filepath.Dir(candidate.FilePath))
+		if _, ok := dirs[dir]; ok {
+			return candidate
+		}
+	}
+	return nil
+}
+
+func setResolvedTypeRelation(edge *basetypes.Edge, target *basetypes.Node, confidence float64) {
+	edge.To = target.ID
+	edge.Confidence = confidence
+	edge.Origin = basetypes.OriginASTResolved
+}
+
+func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
+	if e == nil || !isTypeRelationEdge(e.Kind) || !basetypes.IsUnresolvedTarget(e.To) {
+		return false
+	}
+	targetName := typeNameFromEdgeTarget(ctx, e.To)
+	if targetName == "" || !r.hasResolvedRelationTarget(ctx, e, targetName) {
+		return false
+	}
+	return r.graph.RemoveEdge(e.From, e.To, e.Kind)
+}
+
+func (r *Resolver) hasResolvedRelationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
+	for _, other := range r.graph.GetOutEdges(edge.From) {
+		if other == nil || other == edge || other.Kind != edge.Kind || basetypes.IsUnresolvedTarget(other.To) {
+			continue
+		}
+		if typeNameFromEdgeTarget(ctx, other.To) == targetName {
+			return true
+		}
+	}
+	return false
+}

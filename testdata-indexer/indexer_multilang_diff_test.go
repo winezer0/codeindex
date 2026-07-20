@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -101,13 +101,13 @@ func indexLanguageWithResolver(t *testing.T, root string) []*basetypes.Edge {
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-	cfg := indexer3.DefaultConfig()
+	cfg := indexer.DefaultConfig()
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
 	cfg.MaxWorkers = 1
 
-	idx, err := indexer3.New(g, reg, cfg, zap.NewNop())
+	idx, err := indexer.New(g, reg, cfg, zap.NewNop())
 	require.NoError(t, err)
 	defer func() { _ = idx.Close() }()
 

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext/repodetect"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -64,17 +64,17 @@ func writeFile(t *testing.T, dir, relPath, content string) {
 	require.NoError(t, os.WriteFile(path, []byte(content), 0644))
 }
 
-func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer3.Indexer3 {
+func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer.Indexer {
 	t.Helper()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-	cfg := indexer3.DefaultConfig()
+	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
 	cfg.DisableSemanticEnrichment = true
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = prefix
-	idx, err := indexer3.New(g, reg, cfg, nil)
+	idx, err := indexer.New(g, reg, cfg, nil)
 	require.NoError(t, err)
 	return idx
 }
@@ -261,13 +261,13 @@ func TestOutputSQLite(t *testing.T) {
 
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-	cfg := indexer3.DefaultConfig()
+	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
 	cfg.DisableSemanticEnrichment = true
 	cfg.CrashIsolation = false
 	cfg.RepoPrefix = "example.com/test"
-	idx, err := indexer3.New(store, reg, cfg, nil)
+	idx, err := indexer.New(store, reg, cfg, nil)
 	require.NoError(t, err)
 
 	result, err := idx.IndexCtx(context.Background(), dir)
@@ -360,7 +360,7 @@ func TestEmptyRepoPath(t *testing.T) {
 }
 
 func TestJSONOutputNilStore(t *testing.T) {
-	result := &indexer3.IndexResult{NodeCount: 0, EdgeCount: 0, FileCount: 0}
+	result := &indexer.IndexResult{NodeCount: 0, EdgeCount: 0, FileCount: 0}
 	err := outputJSON(graph_memory.New(), result, cliArgs{outFile: ""})
 	assert.NoError(t, err)
 }

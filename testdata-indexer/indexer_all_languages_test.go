@@ -12,7 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
@@ -78,7 +78,7 @@ func indexerRun(t *testing.T, absRoot string) (
 	timings.TestdataScan = time.Since(scanStart)
 
 	indexerStart := time.Now()
-	idx, err := indexer3.New(g, reg, cfg, logger)
+	idx, err := indexer.New(g, reg, cfg, logger)
 	require.NoError(t, err)
 	timings.IndexerNew = time.Since(indexerStart)
 	defer func() {

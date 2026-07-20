@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/contracts4/model"
+	"github.com/winezer0/codeindex/contracts/model"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )

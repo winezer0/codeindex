@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/indexer3"
-	"github.com/winezer0/codeindex/resolver3"
+	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -366,7 +366,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	indexerGoParseTestdata(t, g)
 
 	logger := zap.NewNop()
-	cfg := indexer3.DefaultConfig()
+	cfg := indexer.DefaultConfig()
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
@@ -375,7 +375,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 
-	idx, err := indexer3.New(g, reg, cfg, logger)
+	idx, err := indexer.New(g, reg, cfg, logger)
 	require.NoError(t, err)
 	defer func() { _ = idx.Close() }()
 
@@ -398,7 +398,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 			resolverGraph.AddEdge(e)
 		}
 	}
-	r := resolver3.New(resolverGraph)
+	r := resolver.New(resolverGraph)
 	resolverStats := r.ResolveAll()
 	require.NotNil(t, resolverStats)
 	finalEdges := indexerGoCloneEdges(resolverGraph.AllEdges())

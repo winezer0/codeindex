@@ -29,7 +29,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext/repodetect"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -218,7 +218,7 @@ func runSingleRepo(ctx context.Context, repo repodetect.RepoInfo, args cliArgs, 
 	}
 
 	// 创建索引器
-	idx, err := indexer3.New(store, reg, cfg, logger)
+	idx, err := indexer.New(store, reg, cfg, logger)
 	if err != nil {
 		return fmt.Errorf("create indexer: %w", err)
 	}
@@ -271,7 +271,7 @@ func runMultiRepo(ctx context.Context, repos []repodetect.RepoInfo, args cliArgs
 	}
 
 	// 创建 MultiIndexer
-	mi := indexer3.NewMultiIndexer(store, reg, logger)
+	mi := indexer.NewMultiIndexer(store, reg, logger)
 
 	// 注册 workspace
 	workspaceID := repos[0].WorkspaceID
@@ -279,11 +279,11 @@ func runMultiRepo(ctx context.Context, repos []repodetect.RepoInfo, args cliArgs
 		workspaceID = filepath.Base(repos[0].RootPath)
 	}
 	repoPrefixes := make([]string, len(repos))
-	repoConfigs := make([]indexer3.RepoConfig, len(repos))
+	repoConfigs := make([]indexer.RepoConfig, len(repos))
 	for i, r := range repos {
 		repoPrefixes[i] = r.RepoPrefix
 		cfg := buildConfig(args, r)
-		repoConfigs[i] = indexer3.RepoConfig{
+		repoConfigs[i] = indexer.RepoConfig{
 			RootPath:    r.RootPath,
 			RepoPrefix:  r.RepoPrefix,
 			WorkspaceID: workspaceID,
@@ -304,7 +304,7 @@ func runMultiRepo(ctx context.Context, repos []repodetect.RepoInfo, args cliArgs
 	}
 
 	// 合并结果
-	combined := &indexer3.IndexResult{}
+	combined := &indexer.IndexResult{}
 	for _, r := range result.RepoResults {
 		combined.NodeCount += r.NodeCount
 		combined.EdgeCount += r.EdgeCount
@@ -354,8 +354,8 @@ func createStore(args cliArgs) (graph_store.Store, *graph_sqlite.Store, error) {
 }
 
 // buildConfig 根据命令行参数和仓库信息构建索引器配置。
-func buildConfig(args cliArgs, repo repodetect.RepoInfo) indexer3.IndexConfig {
-	cfg := indexer3.DefaultConfig()
+func buildConfig(args cliArgs, repo repodetect.RepoInfo) indexer.IndexConfig {
+	cfg := indexer.DefaultConfig()
 	cfg.MaxWorkers = args.workers
 	cfg.RepoPrefix = repo.RepoPrefix
 	cfg.WorkspaceID = repo.WorkspaceID
@@ -366,7 +366,7 @@ func buildConfig(args cliArgs, repo repodetect.RepoInfo) indexer3.IndexConfig {
 }
 
 // outputJSON 将索引结果序列化为 JSON 并输出。
-func outputJSON(store graph_store.Store, result *indexer3.IndexResult, args cliArgs) error {
+func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliArgs) error {
 	out := indexOutput{
 		Summary: indexSummary{
 			RepoPrefix:      result.RepoPrefix,
@@ -456,7 +456,7 @@ func outputJSON(store graph_store.Store, result *indexer3.IndexResult, args cliA
 }
 
 // outputSQLite 将 SQLite 结果输出（数据已持久化到数据库文件）。
-func outputSQLite(store *graph_sqlite.Store, result *indexer3.IndexResult) error {
+func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error {
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}

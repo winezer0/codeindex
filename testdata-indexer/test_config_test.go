@@ -4,15 +4,15 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/codeindex/indexer"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zaptest/observer"
 )
 
 const semanticEnrichmentCompletedLog = "semantic enrichment completed"
 
-func newTestdataIndexerConfig() indexer3.IndexConfig {
-	cfg := indexer3.DefaultConfig()
+func newTestdataIndexerConfig() indexer.IndexConfig {
+	cfg := indexer.DefaultConfig()
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.DisableSemanticEnrichment = true
