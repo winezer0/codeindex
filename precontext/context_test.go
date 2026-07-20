@@ -81,6 +81,33 @@ func TestScanLayoutDiscoversNestedGitRepo(t *testing.T) {
 	require.Empty(t, byPrefix["example.com/service"].ExcludedRelRoots)
 }
 
+func TestScanLayoutTreatsLocalGoReplaceAsProjectOnly(t *testing.T) {
+	root := t.TempDir()
+	writeContextTestFile(t, root, "go.mod", `module example.com/parent
+
+require example.com/lib v0.0.0
+replace example.com/lib => ./third_party/lib
+`)
+	writeContextTestFile(t, root, "main.go", "package main\n")
+	writeContextTestFile(t, root, "third_party/lib/go.mod", "module example.com/lib\n")
+	writeContextTestFile(t, root, "third_party/lib/lib.go", "package lib\n")
+
+	layout := ScanLayout(ScanInput{RootPath: root})
+
+	require.Empty(t, layout.Errors)
+	require.False(t, layout.IsWorkspace)
+	require.Len(t, layout.Repos, 1)
+	require.Equal(t, "example.com/parent", layout.Repos[0].Repo.RepoPrefix)
+	require.Empty(t, layout.Repos[0].ExcludedRelRoots)
+
+	project, ok := layout.Repos[0].ProjectIndex.LookupRelPath("third_party/lib/lib.go")
+	require.True(t, ok)
+	require.Equal(t, "lib", project.ID)
+	require.Equal(t, "third_party/lib", project.RelRoot)
+	require.Len(t, layout.Repos[0].Manifests, 1)
+	require.Equal(t, "./third_party/lib", layout.Repos[0].Manifests[0].Replace)
+}
+
 func writeContextTestFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	fullPath := filepath.Join(root, filepath.FromSlash(relPath))

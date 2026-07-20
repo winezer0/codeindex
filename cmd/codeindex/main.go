@@ -276,11 +276,8 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 		repoPrefixes[i] = r.Repo.RepoPrefix
 		cfg := buildConfig(args, r)
 		repoConfigs[i] = indexer.RepoConfig{
-			RootPath:    r.Repo.RootPath,
-			RepoPrefix:  r.Repo.RepoPrefix,
-			WorkspaceID: workspaceID,
-			Precontext:  r,
-			Config:      cfg,
+			Precontext: r,
+			Config:     cfg,
 		}
 	}
 	mi.RegisterWorkspace(workspaceID, repoPrefixes)

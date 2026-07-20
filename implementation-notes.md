@@ -134,3 +134,16 @@
 - Restored endpoint path expression handling under `separser/synthesis/endpointresolve`; it now resolves constants from the current file `ExtractionResult` before contract nodes are appended.
 - Restored HTTP route filtering under `separser/synthesis/routeguard`; filtering is limited to HTTP provider contracts so external HTTP consumer URLs are not dropped.
 - `separser/synthesis.ExtractFile` now finalizes contracts by resolving provider paths, regenerating canonical HTTP contract IDs, and filtering definite filesystem/static-resource false positives before returning contracts to `Append`.
+
+## 2026-07-20 local Go replace scope
+
+- Local Go `replace` directives such as `replace example.com/lib => ./third_party/lib` do not create a separate `RepoPrefix` by themselves.
+- A local replace target with its own manifest is treated as a project boundary inside the parent repo context unless it is also an explicit workspace member or has its own nested `.git` boundary.
+- Added regression coverage in `precontext` and `indexer` to ensure local replace targets are indexed under the parent `RepoPrefix` while retaining their own `ProjectID`.
+
+## 2026-07-20 Phase0 entry convergence
+
+- Production indexing now enters Phase0 through `precontext.ScanLayout`; `MultiIndexer` no longer falls back to `precontext.Scan` when a `RepoConfig` lacks `Precontext`.
+- `Phase0PreScan` is kept as a focused compatibility/test helper, but it now derives its context through `ScanLayout` instead of directly scanning a single repo.
+- Tests may still call `precontext.Scan` or construct minimal `precontext.Context` values directly when they do not exercise layout discovery.
+- `RepoConfig` no longer duplicates `RootPath`, `RepoPrefix`, or `WorkspaceID`; multi-repo indexing reads repo identity only from `RepoConfig.Precontext.Repo`.

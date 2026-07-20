@@ -166,11 +166,8 @@ func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) 
 		cfg.WorkspaceID = pc.Repo.WorkspaceID
 		repoPrefixes = append(repoPrefixes, pc.Repo.RepoPrefix)
 		repoConfigs = append(repoConfigs, RepoConfig{
-			RootPath:    pc.Repo.RootPath,
-			RepoPrefix:  pc.Repo.RepoPrefix,
-			WorkspaceID: pc.Repo.WorkspaceID,
-			Precontext:  pc,
-			Config:      cfg,
+			Precontext: pc,
+			Config:     cfg,
 		})
 	}
 	mi.RegisterWorkspace(workspaceID, repoPrefixes)

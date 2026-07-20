@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -51,6 +52,46 @@ func TestIndexCtxIndexesNestedReposWithoutParentDuplication(t *testing.T) {
 	for _, filePath := range repoFiles["example.com/parent"] {
 		require.False(t, strings.Contains(filePath, "service/"), filePath)
 	}
+}
+
+func TestIndexCtxTreatsLocalGoReplaceAsProjectOnly(t *testing.T) {
+	root := t.TempDir()
+	writeNestedRepoFile(t, root, "go.mod", `module example.com/parent
+
+require example.com/lib v0.0.0
+replace example.com/lib => ./third_party/lib
+`)
+	writeNestedRepoFile(t, root, "main.go", "package main\nfunc Parent() {}\n")
+	writeNestedRepoFile(t, root, "third_party/lib/go.mod", "module example.com/lib\n")
+	writeNestedRepoFile(t, root, "third_party/lib/lib.go", "package lib\nfunc LocalLib() {}\n")
+
+	graph := graph_memory.New()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	cfg := DefaultConfig()
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.DisableSemanticEnrichment = true
+	cfg.CrashIsolation = false
+
+	idx, err := New(graph, reg, cfg, zap.NewNop())
+	require.NoError(t, err)
+	defer idx.Close()
+
+	_, err = idx.IndexCtx(context.Background(), root)
+	require.NoError(t, err)
+
+	var localFile *basetypes.Node
+	for _, node := range graph.AllNodes() {
+		if node != nil && node.Kind == basetypes.KindFile && filepath.ToSlash(node.FilePath) == "third_party/lib/lib.go" {
+			localFile = node
+			break
+		}
+	}
+	require.NotNil(t, localFile)
+	require.Equal(t, "example.com/parent", localFile.RepoPrefix)
+	require.Equal(t, "lib", localFile.ProjectID)
+	require.Empty(t, graph.GetRepoNodes("example.com/lib"))
 }
 
 func writeNestedRepoFile(t *testing.T, root, relPath, content string) {

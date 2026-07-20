@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -55,8 +56,14 @@ func CallBackend() {}
 	mi.RegisterWorkspace("myapp", []string{"backend", "frontend"})
 
 	repos := []indexer.RepoConfig{
-		{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "myapp", Config: cfg},
-		{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "myapp", Config: cfg},
+		{
+			Precontext: precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "myapp"}),
+			Config:     cfg,
+		},
+		{
+			Precontext: precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "myapp"}),
+			Config:     cfg,
+		},
 	}
 
 	res, err := mi.IndexAll(t.Context(), repos)
@@ -98,8 +105,14 @@ func FuncB() {}`)
 
 	// 两个不同 workspace
 	repos := []indexer.RepoConfig{
-		{RootPath: pathA, RepoPrefix: "repo-a", WorkspaceID: "ws-a", Config: cfg},
-		{RootPath: pathB, RepoPrefix: "repo-b", WorkspaceID: "ws-b", Config: cfg},
+		{
+			Precontext: precontext.Scan(precontext.ScanInput{RootPath: pathA, RepoPrefix: "repo-a", WorkspaceID: "ws-a"}),
+			Config:     cfg,
+		},
+		{
+			Precontext: precontext.Scan(precontext.ScanInput{RootPath: pathB, RepoPrefix: "repo-b", WorkspaceID: "ws-b"}),
+			Config:     cfg,
+		},
 	}
 
 	res, err := mi.IndexAll(t.Context(), repos)
@@ -129,10 +142,12 @@ func main() { doThing() }
 func doThing() {}`)
 		path := repo.Write(t)
 		repos = append(repos, indexer.RepoConfig{
-			RootPath:    path,
-			RepoPrefix:  "repo" + string(rune('a'+i)),
-			WorkspaceID: "myapp",
-			Config:      cfg,
+			Precontext: precontext.Scan(precontext.ScanInput{
+				RootPath:    path,
+				RepoPrefix:  "repo" + string(rune('a'+i)),
+				WorkspaceID: "myapp",
+			}),
+			Config: cfg,
 		})
 	}
 
@@ -143,7 +158,7 @@ func doThing() {}`)
 	// 串行创建 indexer（避免 semmgr 竞争），串行执行索引
 	for _, rc := range repos {
 		idx, _ := indexer.New(g, reg, rc.Config, zap.NewNop())
-		_, err := idx.IndexCtx(t.Context(), rc.RootPath)
+		_, err := idx.IndexPrecontext(t.Context(), rc.Precontext)
 		require.NoError(t, err)
 	}
 

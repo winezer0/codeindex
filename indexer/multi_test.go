@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -104,10 +105,8 @@ func main() { println("hello") }
 
 	mi := newMultiIndexer(t)
 	repo := indexer.RepoConfig{
-		RootPath:    dir,
-		RepoPrefix:  "test",
-		WorkspaceID: "ws1",
-		Config:      indexer.DefaultConfig(),
+		Precontext: precontext.Scan(precontext.ScanInput{RootPath: dir, RepoPrefix: "test", WorkspaceID: "ws1"}),
+		Config:     indexer.DefaultConfig(),
 	}
 	repo.Config.EnableLSP = false
 	repo.Config.EnableSCIP = false
@@ -119,4 +118,16 @@ func main() { println("hello") }
 	assert.NotNil(t, res)
 	assert.Equal(t, 1, res.FileCount)
 	assert.Greater(t, res.NodeCount, 0)
+}
+
+// TestMultiIndexer_IndexSingleRequiresPrecontext 验证生产多仓库入口不再隐式执行 Phase0。
+func TestMultiIndexer_IndexSingleRequiresPrecontext(t *testing.T) {
+	mi := newMultiIndexer(t)
+	res, err := mi.IndexSingle(t.Context(), indexer.RepoConfig{
+		Config: indexer.DefaultConfig(),
+	})
+
+	require.Error(t, err)
+	assert.Nil(t, res)
+	assert.Contains(t, err.Error(), "missing precontext")
 }

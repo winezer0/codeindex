@@ -20,11 +20,8 @@ import (
 
 // RepoConfig configures indexing for a single repository in multi-repo mode.
 type RepoConfig struct {
-	RootPath    string
-	RepoPrefix  string
-	WorkspaceID string
-	Precontext  *precontext.Context
-	Config      IndexConfig
+	Precontext *precontext.Context
+	Config     IndexConfig
 }
 
 // MultiIndexer orchestrates indexing multiple repositories into a shared graph.
@@ -118,6 +115,9 @@ func (mi *MultiIndexer) CanCrossWorkspace(srcWorkspace, dstWorkspace string) boo
 func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*MultiIndexResult, error) {
 	start := time.Now()
 	res := &MultiIndexResult{}
+	if err := requireRepoPrecontexts(repos); err != nil {
+		return res, err
+	}
 
 	mi.phase0MultiRepo(repos)
 	byWorkspace := mi.groupByWorkspace(repos)
@@ -133,7 +133,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 			for _, rc := range wsRepos {
 				repoRes, err := mi.indexSingleRepo(ctx, rc)
 				if err != nil {
-					errCh <- fmt.Errorf("index repo %s: %w", rc.RepoPrefix, err)
+					errCh <- fmt.Errorf("index repo %s: %w", repoPrefixOf(rc), err)
 					continue
 				}
 				resultCh <- repoRes
@@ -167,13 +167,18 @@ func (mi *MultiIndexer) IndexSingle(ctx context.Context, repo RepoConfig) (*Inde
 }
 
 func (mi *MultiIndexer) indexSingleRepo(ctx context.Context, repo RepoConfig) (*IndexResult, error) {
+	pc := repo.Precontext
+	if pc == nil {
+		return nil, fmt.Errorf("missing precontext")
+	}
+	repoPrefix := pc.Repo.RepoPrefix
 	cfg := repo.Config
-	cfg.RepoPrefix = repo.RepoPrefix
-	cfg.WorkspaceID = repo.WorkspaceID
+	cfg.RepoPrefix = repoPrefix
+	cfg.WorkspaceID = pc.Repo.WorkspaceID
 
 	idx, err := New(mi.graph, mi.registry, cfg, mi.logger)
 	if err != nil {
-		return nil, fmt.Errorf("create indexer for %s: %w", repo.RepoPrefix, err)
+		return nil, fmt.Errorf("create indexer for %s: %w", repoPrefix, err)
 	}
 	defer idx.Close()
 
@@ -181,24 +186,21 @@ func (mi *MultiIndexer) indexSingleRepo(ctx context.Context, repo RepoConfig) (*
 	idx.workspaceFn = func(repoPrefix string) string {
 		return mi.workspaceForRepo(repoPrefix)
 	}
-	pc := repo.Precontext
-	if pc == nil {
-		pc = precontext.Scan(precontext.ScanInput{
-			RootPath:    repo.RootPath,
-			RepoPrefix:  repo.RepoPrefix,
-			WorkspaceID: repo.WorkspaceID,
-		})
-	}
 	return idx.IndexPrecontext(ctx, pc)
 }
 
 func (mi *MultiIndexer) phase0MultiRepo(repos []RepoConfig) {
 	for _, rc := range repos {
-		if rc.WorkspaceID == "" && rc.RepoPrefix != "" {
+		pc := rc.Precontext
+		if pc == nil {
+			continue
+		}
+		repoPrefix := pc.Repo.RepoPrefix
+		if pc.Repo.WorkspaceID == "" && repoPrefix != "" {
 			mi.mu.Lock()
-			if _, exists := mi.workspaceIndex[rc.RepoPrefix]; !exists {
-				mi.workspaceIndex[rc.RepoPrefix] = map[string]struct{}{
-					rc.RepoPrefix: {},
+			if _, exists := mi.workspaceIndex[repoPrefix]; !exists {
+				mi.workspaceIndex[repoPrefix] = map[string]struct{}{
+					repoPrefix: {},
 				}
 			}
 			mi.mu.Unlock()
@@ -211,9 +213,12 @@ func (mi *MultiIndexer) groupByWorkspace(repos []RepoConfig) map[string][]RepoCo
 	defer mi.mu.RUnlock()
 	grouped := make(map[string][]RepoConfig)
 	for _, r := range repos {
-		ws := r.WorkspaceID
+		ws := ""
+		if r.Precontext != nil {
+			ws = r.Precontext.Repo.WorkspaceID
+		}
 		if ws == "" {
-			ws = r.RepoPrefix
+			ws = repoPrefixOf(r)
 		}
 		if ws == "" {
 			ws = "__ungrouped__"
@@ -221,6 +226,24 @@ func (mi *MultiIndexer) groupByWorkspace(repos []RepoConfig) map[string][]RepoCo
 		grouped[ws] = append(grouped[ws], r)
 	}
 	return grouped
+}
+
+// requireRepoPrecontexts 校验多仓库索引配置都携带 Phase0 上下文。
+func requireRepoPrecontexts(repos []RepoConfig) error {
+	for i, repo := range repos {
+		if repo.Precontext == nil {
+			return fmt.Errorf("repo config %d missing precontext", i)
+		}
+	}
+	return nil
+}
+
+// repoPrefixOf 从 Phase0 上下文读取仓库前缀。
+func repoPrefixOf(repo RepoConfig) string {
+	if repo.Precontext == nil {
+		return ""
+	}
+	return repo.Precontext.Repo.RepoPrefix
 }
 
 func (mi *MultiIndexer) runGlobalCrossRepoResolve() int {
