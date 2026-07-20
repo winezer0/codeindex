@@ -1,4 +1,4 @@
-package module
+package modulelink
 
 import (
 	"testing"

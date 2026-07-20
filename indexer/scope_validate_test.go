@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/separser/coverage"
+	"github.com/winezer0/codeindex/separser/resutlfilter"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
@@ -41,7 +41,7 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 	}
 
 	require.NoError(t, validateScopedBeforeAddBatch(result, pc))
-	coverage.Apply("main.go", coverage.Config{
+	resutlfilter.Apply("main.go", resutlfilter.Config{
 		EnableFuncShape:   idx.config.EnableFuncShape,
 		EnableTypeShape:   idx.config.EnableTypeShape,
 		EnableConstants:   idx.config.EnableConstants,

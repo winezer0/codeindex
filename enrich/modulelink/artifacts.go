@@ -1,5 +1,5 @@
 // Package module 将前置模块上下文转换为图产物。
-package module
+package modulelink
 
 import (
 	"path/filepath"

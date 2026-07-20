@@ -1,4 +1,4 @@
-package module
+package modulelink
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"

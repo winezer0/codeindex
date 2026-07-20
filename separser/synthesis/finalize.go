@@ -2,26 +2,26 @@ package synthesis
 
 import (
 	"github.com/winezer0/codeindex/pkg/contractmodel"
-	"github.com/winezer0/codeindex/separser/synthesis/endpointresolve"
-	"github.com/winezer0/codeindex/separser/synthesis/routeguard"
+	endpointresolve2 "github.com/winezer0/codeindex/separser/endpointresolve"
+	"github.com/winezer0/codeindex/separser/routeguard"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // finalizeContracts 对单文件契约执行路径解析和误报过滤。
 func finalizeContracts(input Input, contracts []model.Contract) []model.Contract {
-	resolver := endpointresolve.NewNodeResolver(input.FilePath, input.Nodes)
+	resolver := endpointresolve2.NewNodeResolver(input.FilePath, input.Nodes)
 	contracts = resolveHTTPPaths(contracts, resolver)
 	contracts, _ = routeguard.FilterHTTPPaths(contracts)
 	return contracts
 }
 
-func resolveHTTPPaths(contracts []model.Contract, resolver endpointresolve.Resolver) []model.Contract {
+func resolveHTTPPaths(contracts []model.Contract, resolver endpointresolve2.Resolver) []model.Contract {
 	for i := range contracts {
 		if contracts[i].Type != model.ContractHTTP {
 			continue
 		}
 		raw, _ := contracts[i].Meta[basetypes.MetaPath].(string)
-		resolved := endpointresolve.ResolvePath(raw, resolver)
+		resolved := endpointresolve2.ResolvePath(raw, resolver)
 		if resolved == "" {
 			continue
 		}

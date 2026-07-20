@@ -1,4 +1,4 @@
-package coverage
+package resutlfilter
 
 import (
 	"testing"

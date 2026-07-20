@@ -1,5 +1,5 @@
 // Package coverage 提供单文件解析结果的域开关过滤。
-package coverage
+package resutlfilter
 
 import "github.com/winezer0/parser/basetypes"
 

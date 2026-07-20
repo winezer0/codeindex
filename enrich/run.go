@@ -3,7 +3,7 @@ package enrich
 
 import (
 	"github.com/winezer0/codeindex/enrich/importlink"
-	moduleenrich "github.com/winezer0/codeindex/enrich/module"
+	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"

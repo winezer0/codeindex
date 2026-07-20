@@ -7,8 +7,8 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/winezer0/codeindex/separser/coverage"
 	"github.com/winezer0/codeindex/separser/entrypoints"
+	"github.com/winezer0/codeindex/separser/resutlfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -106,7 +106,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		}
 	}
 	// Per-file post-processing
-	coverage.Apply(relPath, coverage.Config{
+	resutlfilter.Apply(relPath, resutlfilter.Config{
 		EnableFuncShape:   idx.config.EnableFuncShape,
 		EnableTypeShape:   idx.config.EnableTypeShape,
 		EnableConstants:   idx.config.EnableConstants,
