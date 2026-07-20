@@ -33,6 +33,7 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 			EnablePubSub:      true,
 		},
 	}
+	idx.Phase0PreScan(root)
 	pc := idx.buildParserContext(root, "main.go", "go")
 	result, err := idx.extractFile("main.go", "go", src, pc)
 	require.NoError(t, err)
@@ -75,6 +76,7 @@ func TestParseSingleFileChecksScopeBeforeAddBatch(t *testing.T) {
 			EnablePubSub:      true,
 		},
 	}
+	idx.Phase0PreScan(root)
 
 	called := false
 	previous := beforeAddBatchScopeCheck

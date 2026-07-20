@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/codeindex/resolver"
@@ -49,6 +50,7 @@ type Indexer struct {
 
 	// Package name index for project-internal import resolution
 	packageIndex      *packageindex.PackageIndex
+	projectIndex      *projectindex.Index
 	moduleSpecs       []manifest.Spec
 	moduleWorkspace   *workspace.WorkspaceManifest
 	moduleWorkspacePk []workspace.WorkspaceMember

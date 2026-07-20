@@ -18,6 +18,7 @@ func (idx *Indexer) buildParserContext(absRoot, relPath, lang string) *basetypes
 		WorkspaceID:  idx.workspaceID,
 		ModuleSpecs:  idx.moduleSpecs,
 		PackageIndex: idx.packageIndex,
+		ProjectIndex: idx.projectIndex,
 		TSAliasCache: idx.tsalias,
 	})
 }

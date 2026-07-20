@@ -39,6 +39,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 		ConstValues: []*basetypes.ConstValue{{NodeID: oldID, FilePath: node.FilePath, Value: "value"}},
 	}
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
+	idx.Phase0PreScan(root)
 
 	idx.applyIdentityScope(root, "services/order/main.go", result)
 

@@ -3,6 +3,7 @@ package indexer
 import (
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/workspace"
 )
 
@@ -36,4 +37,10 @@ func (idx *Indexer) Phase0PreScan(absRoot string) {
 		idx.packageIndex = packageindex.NewPackageIndex()
 	}
 	idx.packageIndex.ScanRepo(root)
+
+	// 5. Build project boundary index once. Later phases query by path only.
+	if idx.projectIndex == nil {
+		idx.projectIndex = projectindex.New()
+	}
+	idx.projectIndex.ScanRepo(root)
 }

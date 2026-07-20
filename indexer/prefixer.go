@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/projectdetect"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -14,10 +13,21 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 		return
 	}
 
-	projectID := projectdetect.DetectProjectID(filepath.Join(absRoot, relPath))
+	projectID := idx.projectIDForRelPath(relPath)
 	idMap := idx.rewriteScopedNodes(result.Nodes, projectID)
 	idx.rewriteScopedEdges(result.Edges, idMap, projectID)
 	idx.rewriteScopedConstValues(result.ConstValues, idMap)
+}
+
+func (idx *Indexer) projectIDForRelPath(relPath string) string {
+	if idx == nil || idx.projectIndex == nil {
+		return ""
+	}
+	project, ok := idx.projectIndex.LookupRelPath(relPath)
+	if !ok {
+		return ""
+	}
+	return project.ID
 }
 
 func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID string) map[string]string {

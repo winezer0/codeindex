@@ -87,6 +87,8 @@
 - `modules.PackageIndex` is now a compatibility alias over `precontext/packageindex.PackageIndex`, so project package-name context is created outside resolver packages.
 - `enrich/importlink.ResolveProjectInternalImports` now receives `*packageindex.PackageIndex` explicitly. Phase0 builds the context on `indexer`, and Phase2 passes it into the import linker without package-global resolver state.
 - Parser context construction moved into `precontext/parserctx`. `indexer` now only ensures cached context inputs exist and delegates `basetypes.ParserContext` assembly to the precontext package.
+- Project boundary detection now runs in Phase0 through `precontext/projectindex`. Later parser-context assembly and identity scoping query the cached project index by repository-relative path, avoiding repeated marker-directory walks during parsing.
+- Project marker definitions now live in `precontext/projectindex`; the old `pkg/projectdetect` package and per-file `DetectProjectID` helper were removed so later phases cannot silently reintroduce parent-directory probing.
 - Contract registry reconstruction moved into `resolver/contracts`. Contract matching consumes the rebuilt registry for resolver graph passes.
 
 ## 2026-07-20 Phase0 precontext boundary

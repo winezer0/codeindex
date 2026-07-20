@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -22,6 +23,8 @@ func TestBuildUsesContextHints(t *testing.T) {
 
 	pkgIndex := packageindex.NewPackageIndex()
 	require.NoError(t, pkgIndex.ScanRepo(root))
+	projectIndex := projectindex.New()
+	require.NoError(t, projectIndex.ScanRepo(root))
 	cache := tsalias.New()
 
 	pc := Build(Input{
@@ -32,6 +35,7 @@ func TestBuildUsesContextHints(t *testing.T) {
 		WorkspaceID:  "ws-1",
 		ModuleSpecs:  manifest.ScanRoot(root),
 		PackageIndex: pkgIndex,
+		ProjectIndex: projectIndex,
 		TSAliasCache: cache,
 	})
 

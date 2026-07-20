@@ -1,0 +1,151 @@
+// Package projectindex 在 Phase0 构建项目边界索引。
+package projectindex
+
+import (
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+)
+
+// Project 表示仓库内一个已发现的项目边界。
+type Project struct {
+	ID      string
+	Root    string
+	RelRoot string
+}
+
+// Index 保存仓库内项目边界，后续阶段按文件路径查询。
+type Index struct {
+	root     string
+	projects map[string]Project
+	ordered  []string
+	mu       sync.RWMutex
+}
+
+// New 创建空项目边界索引。
+func New() *Index {
+	return &Index{
+		projects: map[string]Project{},
+	}
+}
+
+// ScanRepo 扫描仓库目录，收集项目 marker 所在目录。
+func (idx *Index) ScanRepo(root string) error {
+	idx.mu.Lock()
+	defer idx.mu.Unlock()
+
+	idx.root = root
+	idx.projects = map[string]Project{}
+	idx.ordered = nil
+	if root == "" {
+		return nil
+	}
+
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if !d.IsDir() {
+			return nil
+		}
+		if shouldSkipDir(root, path) {
+			return filepath.SkipDir
+		}
+		if hasProjectMarker(path) {
+			idx.addProjectLocked(root, path)
+		}
+		return nil
+	})
+	idx.rebuildOrderLocked()
+	return err
+}
+
+// LookupRelPath 返回文件所属项目，匹配最长项目根前缀。
+func (idx *Index) LookupRelPath(relPath string) (Project, bool) {
+	if idx == nil {
+		return Project{}, false
+	}
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+
+	relPath = normalizeRel(relPath)
+	for _, relRoot := range idx.ordered {
+		if pathInProject(relPath, relRoot) {
+			project, ok := idx.projects[relRoot]
+			return project, ok
+		}
+	}
+	return Project{}, false
+}
+
+func (idx *Index) addProjectLocked(root, path string) {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return
+	}
+	rel = normalizeRel(rel)
+	idx.projects[rel] = Project{
+		ID:      filepath.Base(path),
+		Root:    path,
+		RelRoot: rel,
+	}
+}
+
+func (idx *Index) rebuildOrderLocked() {
+	idx.ordered = idx.ordered[:0]
+	for rel := range idx.projects {
+		idx.ordered = append(idx.ordered, rel)
+	}
+	sort.Slice(idx.ordered, func(i, j int) bool {
+		return len(idx.ordered[i]) > len(idx.ordered[j])
+	})
+}
+
+func shouldSkipDir(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	rel = normalizeRel(rel)
+	if rel == "." {
+		return false
+	}
+	base := filepath.Base(rel)
+	if strings.HasPrefix(base, ".") {
+		return true
+	}
+	switch base {
+	case "vendor", "node_modules", "dist", "build", ".git", ".idea":
+		return true
+	default:
+		return false
+	}
+}
+
+func hasProjectMarker(dir string) bool {
+	for _, marker := range ProjectMarkers {
+		info, err := os.Stat(filepath.Join(dir, marker))
+		if err == nil && !info.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeRel(path string) string {
+	path = filepath.ToSlash(path)
+	path = strings.TrimPrefix(path, "./")
+	if path == "" {
+		return "."
+	}
+	return path
+}
+
+func pathInProject(relPath, relRoot string) bool {
+	if relRoot == "." {
+		return true
+	}
+	return relPath == relRoot || strings.HasPrefix(relPath, relRoot+"/")
+}

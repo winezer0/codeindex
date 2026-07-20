@@ -2,13 +2,12 @@
 package parserctx
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/projectdetect"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -22,16 +21,17 @@ type Input struct {
 	WorkspaceID  string
 	ModuleSpecs  []manifest.Spec
 	PackageIndex *packageindex.PackageIndex
+	ProjectIndex *projectindex.Index
 	TSAliasCache *tsalias.Cache
 }
 
 // Build 构造单文件 parser 只读上下文。
 func Build(input Input) *basetypes.ParserContext {
 	root := effectiveAbsRoot(input.AbsRoot)
-	fullPath := filepath.Join(root, input.RelPath)
-	projectID := projectdetect.DetectProjectID(fullPath)
-	projectRoot := detectProjectRoot(fullPath)
-	moduleName := detectModuleName(root, input.RelPath, projectID, input.PackageIndex)
+	project := lookupProject(input.ProjectIndex, input.RelPath)
+	projectID := project.ID
+	projectRoot := project.Root
+	moduleName := detectModuleName(input.RelPath, projectID, input.PackageIndex)
 	return &basetypes.ParserContext{
 		Workspace: &basetypes.WorkspaceContext{
 			Root:        root,
@@ -50,6 +50,17 @@ func Build(input Input) *basetypes.ParserContext {
 	}
 }
 
+func lookupProject(idx *projectindex.Index, relPath string) projectindex.Project {
+	if idx == nil {
+		return projectindex.Project{}
+	}
+	project, ok := idx.LookupRelPath(relPath)
+	if !ok {
+		return projectindex.Project{}
+	}
+	return project
+}
+
 func effectiveAbsRoot(absRoot string) string {
 	if absRoot == "" {
 		absRoot = "."
@@ -60,7 +71,7 @@ func effectiveAbsRoot(absRoot string) string {
 	return absRoot
 }
 
-func detectModuleName(root, relPath, fallback string, idx *packageindex.PackageIndex) string {
+func detectModuleName(relPath, fallback string, idx *packageindex.PackageIndex) string {
 	relDir := filepath.ToSlash(filepath.Dir(relPath))
 	if relDir == "." {
 		relDir = ""
@@ -79,7 +90,7 @@ func detectModuleName(root, relPath, fallback string, idx *packageindex.PackageI
 	if fallback != "" {
 		return fallback
 	}
-	return projectdetect.DetectProjectID(filepath.Join(root, relPath))
+	return ""
 }
 
 func dependencies(root string, specs []manifest.Spec) map[string]string {
@@ -189,28 +200,4 @@ func normalizeAliasTarget(aliasMap *tsalias.Map, target string) string {
 		target = filepath.ToSlash(filepath.Join(aliasMap.DirPrefix, target))
 	}
 	return strings.TrimRight(target, "/.\\:")
-}
-
-func detectProjectRoot(filePath string) string {
-	dir := filepath.Dir(filePath)
-	for {
-		if hasProjectMarker(dir) {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
-	}
-}
-
-func hasProjectMarker(dir string) bool {
-	for _, marker := range projectdetect.ProjectMarkers {
-		info, err := os.Stat(filepath.Join(dir, marker))
-		if err == nil && !info.IsDir() {
-			return true
-		}
-	}
-	return false
 }

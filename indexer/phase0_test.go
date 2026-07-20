@@ -89,6 +89,22 @@ func TestPhase0PreScan_AliasPreload(t *testing.T) {
 	assert.NotNil(t, coll, "alias collection should be loaded")
 }
 
+func TestPhase0PreScan_ProjectIndex(t *testing.T) {
+	idx := newTestIndexer(t)
+	dir := t.TempDir()
+	writeFileT(t, dir, "go.mod", "module example.com/root\ngo 1.21\n")
+	writeFileT(t, dir, "services/order/go.mod", "module example.com/order\ngo 1.21\n")
+	writeFileT(t, dir, "services/order/main.go", "package order\n")
+
+	idx.Phase0PreScan(dir)
+
+	require.NotNil(t, idx.projectIndex)
+	project, ok := idx.projectIndex.LookupRelPath("services/order/main.go")
+	require.True(t, ok)
+	assert.Equal(t, "order", project.ID)
+	assert.Equal(t, filepath.Join(dir, "services", "order"), project.Root)
+}
+
 // TestPhase0PreScan_NilGuard 验证 nil graph 不 panic。
 func TestPhase0PreScan_NilGuard(t *testing.T) {
 	idx := &Indexer{}
