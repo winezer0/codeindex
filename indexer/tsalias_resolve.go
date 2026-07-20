@@ -4,14 +4,14 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/codeindex/enrich/tsaliasresolve"
 	"github.com/winezer0/codeindex/precontext/tsalias"
-	"github.com/winezer0/codeindex/resolver/tsaliasresolve"
 	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 
 // resolveTypeScriptAliases resolves TypeScript path aliases for all TypeScript/JavaScript files.
-// This should be called after the main resolution phase in runPostParsePasses.
+// This should be called during Phase 2 enrich before resolver semantic passes.
 func (idx *Indexer) resolveTypeScriptAliases() {
 	if idx.tsalias == nil {
 		return
@@ -89,9 +89,6 @@ func (idx *Indexer) resolveTypeScriptAliases() {
 			resolvedCount++
 		}
 	}
-
-	idx.logger.Info("TypeScript alias resolution completed",
-		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))
 
 	idx.logger.Info("TypeScript alias resolution completed",
 		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))

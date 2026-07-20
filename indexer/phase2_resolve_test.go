@@ -8,8 +8,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestPhase2ResolveEdges_BasicResolution 验证 UNRS 边解析。
-func TestPhase2ResolveEdges_BasicResolution(t *testing.T) {
+// TestPhase3ResolveGraph_BasicResolution 验证 UNRS 边解析。
+func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	idx := newTestIndexer(t)
 
 	// 手动添加 UNRS 边和目标节点
@@ -17,7 +17,7 @@ func TestPhase2ResolveEdges_BasicResolution(t *testing.T) {
 	idx.graph.AddNode(&basetypes.Node{ID: "target1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
 	idx.graph.AddEdge(&basetypes.Edge{From: "fn1", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
 
-	idx.Phase2ResolveEdges()
+	idx.Phase3ResolveGraph()
 
 	// 验证边已解析
 	allEdges := idx.graph.AllEdges()
@@ -28,8 +28,8 @@ func TestPhase2ResolveEdges_BasicResolution(t *testing.T) {
 	}
 }
 
-// TestPhase2ResolveEdges_InferImplements 验证接口推断。
-func TestPhase2ResolveEdges_InferImplements(t *testing.T) {
+// TestPhase3ResolveGraph_InferImplements 验证接口推断。
+func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 	idx := newTestIndexer(t)
 
 	// 创建接口和实现节点
@@ -38,7 +38,7 @@ func TestPhase2ResolveEdges_InferImplements(t *testing.T) {
 	idx.graph.AddNode(&basetypes.Node{ID: "impl", Kind: basetypes.KindType, Name: "MyWriter",
 		PkgName: "main", Meta: map[string]any{basetypes.MetaMethods: []any{"Write"}}})
 
-	idx.Phase2ResolveEdges()
+	idx.Phase3ResolveGraph()
 
 	// 验证推断边已创建
 	edges := idx.graph.AllEdges()
@@ -54,17 +54,17 @@ func TestPhase2ResolveEdges_InferImplements(t *testing.T) {
 	require.True(t, true, "should not panic")
 }
 
-// TestPhase2ResolveEdges_EmptyGraph 验证空图不 panic。
-func TestPhase2ResolveEdges_EmptyGraph(t *testing.T) {
+// TestPhase3ResolveGraph_EmptyGraph 验证空图不 panic。
+func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
 	idx := newTestIndexer(t)
 
 	require.NotPanics(t, func() {
-		idx.Phase2ResolveEdges()
+		idx.Phase3ResolveGraph()
 	})
 }
 
-// TestPhase2ResolveEdges_SpeculativeDispatch 验证推测性分发边创建。
-func TestPhase2ResolveEdges_SpeculativeDispatch(t *testing.T) {
+// TestPhase3ResolveGraph_SpeculativeDispatch 验证推测性分发边创建。
+func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	idx := newTestIndexer(t)
 
 	// 添加 dyn_shape 标记的调用边
@@ -75,15 +75,15 @@ func TestPhase2ResolveEdges_SpeculativeDispatch(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaDynShape: "computed_member", basetypes.MetaDynKey: "handler"},
 	})
 
-	idx.Phase2ResolveEdges()
+	idx.Phase3ResolveGraph()
 
 	// 验证推测边或解析边已创建
 	edges := idx.graph.GetOutEdges("caller")
 	assert.GreaterOrEqual(t, len(edges), 1, "should have resolved or speculative edge")
 }
 
-// TestPhase2ResolveEdges_GuardRollback 验证跨包守卫回退。
-func TestPhase2ResolveEdges_GuardRollback(t *testing.T) {
+// TestPhase3ResolveGraph_GuardRollback 验证跨包守卫回退。
+func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	idx := newTestIndexer(t)
 
 	// 添加不可达的弱置信度边
@@ -94,7 +94,7 @@ func TestPhase2ResolveEdges_GuardRollback(t *testing.T) {
 		Confidence: 0.3, Origin: "text_matched", SourceFile: "pkg1/a.go",
 	})
 
-	idx.Phase2ResolveEdges()
+	idx.Phase3ResolveGraph()
 
 	// 不可达边应被回退（confidence 设为 0）
 	edges := idx.graph.GetOutEdges("fn1")

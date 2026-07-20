@@ -4,15 +4,13 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/winezer0/codeindex/contracts/resolve"
+	"github.com/winezer0/codeindex/resolver/contracts"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Phase3GraphPasses runs graph-wide derivation passes after edge resolution.
-// This phase reads from and writes to the graph — contracts matching,
-// wrapper inlining, and route prefix joining.
-func (idx *Indexer) Phase3GraphPasses() {
-	resolve.Resolve(idx.graph, resolve.Options{
+// resolveContracts 执行 resolver 阶段的契约匹配、包装器内联和路由前缀合并。
+func (idx *Indexer) resolveContracts() {
+	contracts.Resolve(idx.graph, contracts.Options{
 		RepoPrefix:        idx.repoPrefix,
 		ReadSourceForNode: idx.readSourceForNode,
 		ReadSourceForPath: idx.readSourceForPath,

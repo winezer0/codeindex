@@ -45,17 +45,17 @@
 
 ## 2026-07-19 contracts rewrite
 
-- Split the contract main path into `contracts/extract`, `contracts/commit`, and `contracts/resolve`.
-- `extract` now works from the current file `ExtractionResult` and source bytes instead of reading the global graph.
-- `commit` writes `KindContract` nodes plus local `provides/consumes` edges and stores the canonical contract ID in `MetaContractID`.
-- `resolve` rebuilds a temporary registry from graph contract nodes, using incoming contract edges to recover scoped `SymbolID` values after identity rewriting.
-- Moved Contract/Role/Registry/ID helpers into `contracts/model`; `contracts3` root now exposes compatibility aliases plus the legacy extractor registry.
-- Moved source/config scanners, matching, and synthesis implementations into `contracts/codescan`, `contracts/cfgscan`, `contracts/matching`, and `contracts/synthesis`.
-- `contracts` uses explicit extractor composition through `extract.BuiltinExtractors()` and does not use the old global extractor registry.
-- `contracts/extract.Input` now carries `*basetypes.ParserContext`. `extract.Result.AddContract` applies context centrally, mirroring parser `ExtractionResult.AddNode/AddEdge`, so contracts inherit workspace/project/module fields without changing every scanner.
-- `contracts/commit` persists contract scope fields onto `KindContract` nodes, allowing resolver-side registry rebuilds to retain module/project boundaries.
+- Split the contract main path into file-local `separser/synthesis` and graph-wide `resolver/contracts`.
+- `separser/synthesis` works from the current file `ExtractionResult` and source bytes instead of reading the global graph.
+- `separser/synthesis.Append` writes `KindContract` nodes plus local `provides/consumes` edges and stores the canonical contract ID in `MetaContractID`.
+- `resolver/contracts` rebuilds a temporary registry from graph contract nodes, using incoming contract edges to recover scoped `SymbolID` values after identity rewriting.
+- Moved Contract/Role/Registry/ID helpers into `pkg/contractmodel`; graph conversion helpers live in `pkg/contractgraph`.
+- Source/config scanners live in `separser/codescan` and `separser/cfgscan`; matching implementations live under `resolver/contracts/matching`.
+- `separser/synthesis` uses explicit extractor composition through `BuiltinExtractors()` and does not use the old global extractor registry.
+- `separser/synthesis.Input` now carries `*basetypes.ParserContext`. `Result.AddContract` applies context centrally, mirroring parser `ExtractionResult.AddNode/AddEdge`, so contracts inherit workspace/project/module fields without changing every scanner.
+- `separser/synthesis.Append` persists contract scope fields onto `KindContract` nodes, allowing resolver-side registry rebuilds to retain module/project boundaries.
 - Added contracts regression coverage for cfgscan extractors, commit boundary behavior, resolver scope/context rebuilds, and representative Contracts3/contracts equivalence checks.
-- indexer production contract extraction and phase3 resolution now use contracts directly; remaining Contracts3 imports under contracts are limited to equivalence tests.
+- indexer production contract extraction now uses `separser/synthesis`; phase3 contract matching uses `resolver/contracts`.
 - Removed `indexer.contractRegistry` as long-lived state. Phase3 now treats graph `KindContract` nodes and contract edges as the source of truth.
 
 ## 2026-07-19 ParserContext module hints
@@ -83,15 +83,31 @@
 
 ## 2026-07-20 context and resolver split
 
-- TypeScript alias context construction now lives in `context/tsalias` and `context/tsaliascache`; `resolver/tsaliasresolve` and `resolver/tsaliasutil` only consume prepared alias maps.
-- `modules.PackageIndex` is now a compatibility alias over `context/packageindex.PackageIndex`, so project package-name context is created outside resolver packages.
-- `resolver/imports.ResolveProjectInternalImports` now receives `*packageindex.PackageIndex` explicitly. Phase0 builds the context on `indexer`, and Phase2 passes it into the import resolver without package-global resolver state.
-- Parser context construction moved into `context/parserctx`. `indexer` now only ensures cached context inputs exist and delegates `basetypes.ParserContext` assembly to the context package.
-- Contract registry reconstruction moved into `context/contractctx`. `contracts/resolve` now consumes the rebuilt registry for graph passes, while `resolve.BuildRegistry` remains a compatibility wrapper.
+- TypeScript alias context construction now lives in `precontext/tsalias`; `enrich/tsaliasresolve` consumes prepared alias maps during Phase2.
+- `modules.PackageIndex` is now a compatibility alias over `precontext/packageindex.PackageIndex`, so project package-name context is created outside resolver packages.
+- `enrich/importlink.ResolveProjectInternalImports` now receives `*packageindex.PackageIndex` explicitly. Phase0 builds the context on `indexer`, and Phase2 passes it into the import linker without package-global resolver state.
+- Parser context construction moved into `precontext/parserctx`. `indexer` now only ensures cached context inputs exist and delegates `basetypes.ParserContext` assembly to the precontext package.
+- Contract registry reconstruction moved into `resolver/contracts`. Contract matching consumes the rebuilt registry for resolver graph passes.
 
 ## 2026-07-20 Phase0 precontext boundary
 
 - `Phase0PreScan` now only prepares parser precontext: manifest specs, TypeScript aliases, and package index. It no longer adds graph nodes or edges.
-- Dependency module and workspace graph artifacts moved to `indexer/internal/modulegraph` and are materialized at the start of Phase2 from the cached precontext.
-- Import-to-module dependency linking moved out of `precontext/modules` into `resolver/imports` as `LinkModuleImports` / `LinkModuleImportsIn`.
+- Dependency module and workspace graph artifacts moved to `enrich/module` and are materialized during Phase2 from the cached precontext.
+- Import-to-module dependency linking moved out of `precontext/modules` into `enrich/importlink` as `LinkModuleImports` / `LinkModuleImportsIn`.
 - `precontext/modules` now keeps manifest/workspace parsing data and pure module ID helpers only; graph-writing APIs were removed from that package.
+
+## 2026-07-20 enrich phase split
+
+- Added `codeindex/enrich` as Phase2 package root for deterministic graph enhancement before resolver semantic passes.
+- Moved module/workspace graph materialization from `indexer/internal/modulegraph` to `enrich/module`.
+- Moved deterministic import path linking from `resolver/imports` to `enrich/importlink`, keeping resolver focused on UNRS and cross-file semantic resolution.
+- Moved TypeScript alias consumption from `resolver/tsaliasresolve` to `enrich/tsaliasresolve`; `precontext/tsalias` remains the alias-context producer.
+- Split indexer scheduling into `Phase2EnrichGraph` followed by `Phase3ResolveGraph`; the old `Phase2ResolveEdges` and `Phase3GraphPasses` entry points were removed.
+- Removed ordinary import-edge rewriting from `resolver.ResolveAll`; file/module/external import materialization now runs in `enrich/importlink` before resolver builds reachability indexes.
+
+## 2026-07-20 contracts package removal
+
+- Removed the old `codeindex/contracts` package root instead of keeping compatibility aliases.
+- File-level contract extraction and graph append now live in `separser/synthesis`, keeping this work in Phase1.5.
+- Graph-level contract matching, registry rebuild, wrapper inlining, prefix joining, and dataflow-to-contract enrichment now live in `resolver/contracts`, keeping them in Phase3.
+- Shared contract model and graph conversion helpers moved to neutral `pkg/contractmodel` and `pkg/contractgraph` so `separser` and `resolver` do not depend on each other.

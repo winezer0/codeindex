@@ -3,6 +3,7 @@ package resolver
 import (
 	"testing"
 
+	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -74,6 +75,7 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 		},
 	)
 
+	importlink.ResolveFileImports(store)
 	r := New(store)
 	r.ResolveAll()
 
@@ -123,8 +125,7 @@ func TestResolveImport_DirectoryMatch(t *testing.T) {
 		},
 	)
 
-	r := New(store)
-	r.ResolveAll()
+	importlink.ResolveFileImports(store)
 
 	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
 		t.Fatal("import should resolve to directory-matched file node")
@@ -262,8 +263,7 @@ func TestResolveImport_CanonicalImportToNode(t *testing.T) {
 		},
 	)
 
-	r := New(store)
-	r.ResolveAll()
+	importlink.ResolveFileImports(store)
 
 	resolved := findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports)
 	if resolved == nil {
@@ -291,8 +291,7 @@ func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
 		},
 	)
 
-	r := New(store)
-	r.ResolveAll()
+	importlink.ResolveFileImports(store)
 
 	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
 		t.Fatal("resolved canonical import ToNode should still resolve to the file node")

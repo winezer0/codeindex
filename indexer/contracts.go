@@ -1,8 +1,7 @@
 package indexer
 
 import (
-	"github.com/winezer0/codeindex/contracts/commit"
-	"github.com/winezer0/codeindex/contracts/extract"
+	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -11,7 +10,7 @@ func (idx *Indexer) extractContracts(filePath, lang string, src []byte, result *
 	if result == nil {
 		return
 	}
-	contracts := extract.ExtractFile(extract.Input{
+	contracts := synthesis.ExtractFile(synthesis.Input{
 		FilePath: filePath,
 		Source:   src,
 		Language: lang,
@@ -19,5 +18,5 @@ func (idx *Indexer) extractContracts(filePath, lang string, src []byte, result *
 		Edges:    result.Edges,
 		Context:  pc,
 	}, nil)
-	commit.Append(result, contracts)
+	synthesis.Append(result, contracts)
 }

@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/crossrepo"
-	"github.com/winezer0/codeindex/resolver/imports"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -219,8 +219,16 @@ func (mi *MultiIndexer) groupByWorkspace(repos []RepoConfig) map[string][]RepoCo
 func (mi *MultiIndexer) runGlobalCrossRepoResolve() int {
 	total := 0
 	g := mi.graph
-	// Full cross-repo pipeline: UNRS resolution, dataflow, inference, binding,
-	// external calls, builtins, imports, speculative dispatch, and guard.
+	// Phase 2 enrich: import path resolution for cross-repo edges.
+	total += importlink.ResolveRelativeImports(g)
+	total += importlink.ResolveFileImports(g)
+	total += importlink.ResolveNPMImports(g)
+	total += importlink.ResolveWorkspaceImports(g)
+	total += importlink.ResolveGoModuleImports(g)
+	total += importlink.ResolveExternalImports(g)
+
+	// Phase 3 resolver: UNRS resolution, inference, binding,
+	// external calls, builtins, speculative dispatch, and guard.
 	r := resolver.New(g)
 	r.SetWorkspaceMembership(func(repoPrefix string) string {
 		return mi.workspaceForRepo(repoPrefix)
@@ -238,11 +246,6 @@ func (mi *MultiIndexer) runGlobalCrossRepoResolve() int {
 		return mi.workspaceForRepo(repoPrefix)
 	})
 	total += cr.ResolveAll()
-	// Import path resolution for cross-repo edges.
-	total += imports.ResolveRelativeImports(g)
-	total += imports.ResolveNPMImports(g)
-	total += imports.ResolveWorkspaceImports(g)
-	total += imports.ResolveGoModuleImports(g)
 	// Speculative dispatch + guard after cross-repo resolution.
 	total += r.ResolveSpeculativeDispatch()
 	total += passes.GuardCrossPackageCalls(g)

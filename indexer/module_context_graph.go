@@ -1,9 +1,9 @@
 package indexer
 
 import (
-	"github.com/winezer0/codeindex/indexer/internal/modulegraph"
+	"github.com/winezer0/codeindex/enrich/importlink"
+	moduleenrich "github.com/winezer0/codeindex/enrich/module"
 	"github.com/winezer0/codeindex/precontext/modules"
-	"github.com/winezer0/codeindex/resolver/imports"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -14,11 +14,11 @@ func (idx *Indexer) materializeModuleContext() {
 	}
 	idx.materializeDependencySpecs()
 	idx.materializeWorkspaceContext()
-	imports.LinkModuleImportsIn(idx.graph, idx.collectImportNodes(), idx.moduleSpecs, idx.ownModulePath())
+	importlink.LinkModuleImportsIn(idx.graph, idx.collectImportNodes(), idx.moduleSpecs, idx.ownModulePath())
 }
 
 func (idx *Indexer) materializeDependencySpecs() {
-	nodes, edges := modulegraph.BuildGraphArtifacts("", idx.moduleSpecs)
+	nodes, edges := moduleenrich.BuildGraphArtifacts("", idx.moduleSpecs)
 	for _, node := range nodes {
 		idx.graph.AddNode(node)
 	}
@@ -36,7 +36,7 @@ func (idx *Indexer) materializeWorkspaceContext() {
 		return
 	}
 	members := modules.ResolveWorkspaceMembers(idx.rootPath, workspace)
-	node, edges := modulegraph.BuildWorkspaceArtifacts(workspace, members)
+	node, edges := moduleenrich.BuildWorkspaceArtifacts(workspace, members)
 	if node != nil {
 		idx.graph.AddNode(node)
 	}

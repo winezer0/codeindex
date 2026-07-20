@@ -89,10 +89,6 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 }
 
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
-	if importPath, ok := parseImportTarget(e.To); ok {
-		return r.resolveImport(ctx, e, importPath)
-	}
-
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	targetName := toNodeSymbolName(tn)
 	if targetName != "" && !tn.IsResolved {
@@ -121,33 +117,6 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 		return false
 	}
 	return r.resolveByName(ctx, e, target)
-}
-
-func (r *Resolver) resolveImport(ctx *ResolverContext, e *basetypes.Edge, importPath string) bool {
-	if importPath == "" {
-		return false
-	}
-	if file := ctx.findImportFile(e, importPath); file != nil {
-		e.To = file.ID
-		e.Confidence = 0.92
-		e.Origin = basetypes.OriginASTResolved
-		return true
-	}
-	if files := ctx.dirIndex[importPath]; len(files) > 0 {
-		e.To = files[0].ID
-		e.Confidence = 0.9
-		e.Origin = basetypes.OriginASTResolved
-		return true
-	}
-	if last := lastPathComp(importPath); last != "" {
-		if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
-			e.To = files[0].ID
-			e.Confidence = 0.8
-			e.Origin = basetypes.OriginASTResolved
-			return true
-		}
-	}
-	return r.resolveExternalImport(e, importPath)
 }
 
 func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, target string) bool {
@@ -373,10 +342,11 @@ func (r *Resolver) ResolveAllWithContext() int {
 	count := 0
 	var batch []graph_store.EdgeReindex
 	for _, e := range r.graph.AllEdges() {
+		if e.Kind == basetypes.EdgeImports {
+			continue
+		}
 		if !strings.HasPrefix(e.To, unresolvedPrefix) && !isCanonicalUnresolvedTarget(e.To) {
-			if _, ok := parseImportTarget(e.To); !ok {
-				continue
-			}
+			continue
 		}
 		if r.removeDuplicateResolvedTypeEdge(ctx, e) {
 			count++
@@ -412,7 +382,6 @@ func (r *Resolver) ResolveAllWithContext() int {
 	if len(batch) > 0 {
 		r.graph.ReindexEdges(batch)
 	}
-	count += r.resolveModuleLinks(ctx)
 	return count
 }
 

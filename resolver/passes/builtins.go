@@ -48,39 +48,3 @@ func builtinTarget(nodeID string) string {
 	}
 	return targetNode.Name
 }
-
-// ResolveImports resolves import paths to module nodes.
-func ResolveImports(g graph_store.Store) int {
-	count := 0
-	for _, e := range g.AllEdges() {
-		if e.Kind != basetypes.EdgeImports {
-			continue
-		}
-		impPath := importPath(e.To)
-		if impPath == "" {
-			continue
-		}
-		for _, n := range g.AllNodes() {
-			if n == nil || n.Kind != basetypes.KindModule {
-				continue
-			}
-			if n.Name == impPath || n.PkgName == impPath {
-				e.To = n.ID
-				count++
-				break
-			}
-		}
-	}
-	return count
-}
-
-func importPath(edgeTo string) string {
-	targetNode := basetypes.ParseToNode(edgeTo)
-	if targetNode.PkgName != "" {
-		return targetNode.PkgName
-	}
-	if targetNode.Name != "" {
-		return targetNode.Name
-	}
-	return ""
-}

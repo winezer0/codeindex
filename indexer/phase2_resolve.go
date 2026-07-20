@@ -3,9 +3,9 @@ package indexer
 import (
 	"go.uber.org/zap"
 
+	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/crossrepo"
-	"github.com/winezer0/codeindex/resolver/imports"
 	"github.com/winezer0/codeindex/resolver/passes"
 )
 
@@ -13,14 +13,30 @@ func (idx *Indexer) shouldRunSemanticEnrichment() bool {
 	return idx.semanticMgr != nil && !idx.config.DisableSemanticEnrichment
 }
 
-// Phase2ResolveEdges resolves UNRS placeholder edges to concrete graph nodes.
-// Runs after all files are parsed. Includes imports, dataflow materialization,
-// type inference, bare-name binding, and cross-repo resolution.
-func (idx *Indexer) Phase2ResolveEdges() {
+// Phase2EnrichGraph 执行确定性图增强，不解析 UNRS 语义占位符。
+func (idx *Indexer) Phase2EnrichGraph() {
+	if idx == nil || idx.graph == nil {
+		return
+	}
+	idx.materializeModuleContext()
+	idx.resolveTypeScriptAliases()
+	importlink.ResolveRelativeImports(idx.graph)
+	importlink.ResolveFileImports(idx.graph)
+	importlink.ResolveNPMImports(idx.graph)
+	importlink.ResolveWorkspaceImports(idx.graph)
+	importlink.ResolveGoModuleImports(idx.graph)
+	importlink.ResolveProjectInternalImports(idx.graph, idx.packageIndex)
+	importlink.ResolveExternalImports(idx.graph)
+}
+
+// Phase3ResolveGraph 执行跨文件图级解析与 resolver 语义增强。
+func (idx *Indexer) Phase3ResolveGraph() {
+	if idx == nil || idx.graph == nil {
+		return
+	}
 	if idx.resolver == nil {
 		idx.resolver = resolver.New(idx.graph)
 	}
-	idx.materializeModuleContext()
 
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
 		if lspHelper := idx.semanticMgr.BuildLSPHelper(idx.rootPath, idx.repoPrefix); lspHelper != nil {
@@ -36,7 +52,6 @@ func (idx *Indexer) Phase2ResolveEdges() {
 	idx.resolver.RebindReceivers()
 	idx.resolver.SynthesizeExternalCalls()
 	passes.ResolveLanguageBuiltins(idx.resolver.Graph())
-	idx.resolveTypeScriptAliases()
 
 	if idx.resolver != nil && idx.resolver.Graph() != nil {
 		cr := crossrepo.NewCrossRepoResolver(idx.resolver.Graph())
@@ -46,11 +61,6 @@ func (idx *Indexer) Phase2ResolveEdges() {
 		cr.ResolveAll()
 	}
 
-	imports.ResolveRelativeImports(idx.resolver.Graph())
-	imports.ResolveNPMImports(idx.resolver.Graph())
-	imports.ResolveWorkspaceImports(idx.resolver.Graph())
-	imports.ResolveGoModuleImports(idx.resolver.Graph())
-	imports.ResolveProjectInternalImports(idx.resolver.Graph(), idx.packageIndex)
 	idx.resolver.ResolveSpeculativeDispatch()
 	passes.GuardCrossPackageCalls(idx.resolver.Graph())
 
@@ -62,4 +72,6 @@ func (idx *Indexer) Phase2ResolveEdges() {
 			idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)))
 		}
 	}
+
+	idx.resolveContracts()
 }

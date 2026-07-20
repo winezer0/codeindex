@@ -41,7 +41,7 @@ func (r *Resolver) SetWorkspaceMembership(fn WorkspaceMembership) {
 
 func (r *Resolver) Graph() graph_store.Store { return r.graph }
 
-// ResolveAll resolves all UNRS and import edges in the graph.
+// ResolveAll resolves UNRS semantic edges in the graph.
 func (r *Resolver) ResolveAll() int {
 	return r.ResolveAllWithContext()
 }
@@ -54,15 +54,6 @@ func (r *Resolver) InferOverrides() int { return passes.InferOverrides(r.graph) 
 
 // SetLSPHelper injects compiler-grade symbol resolution (noop in resolver).
 func (r *Resolver) SetLSPHelper(h interface{}) { /* noop */ }
-
-// ResolveImports is handled inline in ResolveAll (UNRS::import::* pattern).
-func (r *Resolver) ResolveImports() int { return 0 }
-
-// SynthesizeFrameworks is handled by parser P2 processors in the new architecture.
-func (r *Resolver) SynthesizeFrameworks() int { return 0 }
-
-// ResolveCrossRepo is a separate concern (cross-repo edges are resolved by MultiIndexer).
-func (r *Resolver) ResolveCrossRepo() int { return 0 }
 
 // ResolveSpeculativeDispatch creates speculative dispatch edges for blind-spot call shapes.
 func (r *Resolver) ResolveSpeculativeDispatch() int {

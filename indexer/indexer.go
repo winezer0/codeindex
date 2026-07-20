@@ -175,14 +175,14 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	idx.logPhase("index.phase1_parse", phaseStart)
 
 	phaseStart = time.Now()
-	// Phase 2: 边解析 — UNRS→resolved, 导入, 数据流, 推断
-	idx.Phase2ResolveEdges()
-	idx.logPhase("index.phase2_resolve", phaseStart)
+	// Phase 2: enrich — 确定性 import/module/alias 图增强
+	idx.Phase2EnrichGraph()
+	idx.logPhase("index.phase2_enrich", phaseStart)
 
 	phaseStart = time.Now()
-	// Phase 3: 图级推导 — 契约匹配, 包装器内联, 路由前缀
-	idx.Phase3GraphPasses()
-	idx.logPhase("index.phase3_graph_passes", phaseStart)
+	// Phase 3: resolver — UNRS 解析、跨文件推导、契约匹配
+	idx.Phase3ResolveGraph()
+	idx.logPhase("index.phase3_resolver", phaseStart)
 
 	phaseStart = time.Now()
 	if err := idx.drainShadow(swapRes); err != nil {

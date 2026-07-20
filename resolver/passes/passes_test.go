@@ -3,6 +3,7 @@ package passes
 import (
 	"testing"
 
+	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -156,7 +157,7 @@ func TestResolveBuiltins_RewritesTypedFunctionTarget(t *testing.T) {
 	}
 }
 
-func TestResolveImports_UsesCanonicalImportPath(t *testing.T) {
+func TestImportlinkResolveGoModuleImports_UsesCanonicalImportPath(t *testing.T) {
 	g := newPassStore()
 	moduleID := basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
@@ -177,7 +178,7 @@ func TestResolveImports_UsesCanonicalImportPath(t *testing.T) {
 	edge := &basetypes.Edge{From: "file", To: importTo, Kind: basetypes.EdgeImports}
 	g.AddEdge(edge)
 
-	count := ResolveImports(g)
+	count := importlink.ResolveGoModuleImports(g)
 	if count != 1 {
 		t.Fatalf("expected 1 import rewrite, got %d", count)
 	}

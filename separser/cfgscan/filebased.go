@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/contracts/model"
+	"github.com/winezer0/codeindex/pkg/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
