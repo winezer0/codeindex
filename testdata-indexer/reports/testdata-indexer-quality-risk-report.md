@@ -70,3 +70,9 @@ Go 当前有 2 条 `speculative` `references` 边，均为 `main -> execHandler`
 2. P1：在 resolved edge report 中恢复/补充 `confidence` 字段。
 3. P1：生成自动化 weak-origin 报告，替代人工筛查。
 4. P2：按语言修复真实弱点，优先 C++/Java 继承调用、Go builtin receiver、JS/TS 动态调用数据流。
+
+## 6. 已落地的质量门
+
+- `TestIndexer_MultiLanguage_DeltaEdges` 和 `TestIndexer_TestdataGo_DeltaEdges` 已接入 resolved-edge 质量预算。
+- 当前质量门要求 resolved 边的 `From/To` 不包含 `UNRS::` 或 canonical unresolved target。
+- 当前质量门限制 `text_matched` / `speculative` 数量不超过本报告记录的语言预算；后续优化应降低预算，而不是扩大预算。

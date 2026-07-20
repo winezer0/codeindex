@@ -446,6 +446,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 
 	diff := indexerGoDiffEdges(resolvedEdges, finalEdges)
 	summary := indexerGoSummarizeEdges(diff)
+	requireResolvedQualityBudget(t, "go", finalEdges)
 
 	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
 	indexerGoWriteArtifacts(t, outDir, resolvedEdges, finalEdges, diff, summary)

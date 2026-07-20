@@ -53,6 +53,7 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 			writeLanguageDiffArtifacts(t, outDir, tc.name, parserEdges, resolvedEdges, diff, summary)
 			require.NotEmpty(t, parserEdges)
 			require.NotEmpty(t, resolvedEdges)
+			requireResolvedQualityBudget(t, tc.name, resolvedEdges)
 			if tc.name == "cs" {
 				requireNoGeneratedCSharpEdges(t, resolvedEdges)
 			}
