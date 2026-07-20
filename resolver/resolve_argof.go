@@ -1,6 +1,10 @@
 package resolver
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"path/filepath"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 // resolveArgOfByCallsite 将参数归属边对齐到同一调用点的已解析 calls 目标。
 func (r *Resolver) resolveArgOfByCallsite(e *basetypes.Edge, targetName string) bool {
@@ -31,7 +35,7 @@ func sameCallsite(left, right *basetypes.Edge) bool {
 	if left == nil || right == nil {
 		return false
 	}
-	return left.SourceFile == right.SourceFile && left.Line == right.Line
+	return filepath.ToSlash(left.SourceFile) == filepath.ToSlash(right.SourceFile) && left.Line == right.Line
 }
 
 // resolvedCallTargetMatches 判断调用目标是否已解析并匹配指定符号名。

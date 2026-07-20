@@ -403,6 +403,7 @@ func (r *Resolver) ResolveAllWithContext() int {
 			count++
 		}
 	}
+	count += r.resolveUnresolvedFromEdges(ctx)
 	if len(batch) > 0 {
 		r.graph.ReindexEdges(batch)
 	}

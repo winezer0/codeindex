@@ -416,3 +416,130 @@ func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 		t.Fatal("zero-arg call should resolve to zero-parameter candidate")
 	}
 }
+
+func TestResolveFrom_ValueFlowConstructorType(t *testing.T) {
+	store := newTestStore()
+	from := basetypes.ToNode{
+		NodeKind:   basetypes.KindType,
+		Name:       "InterfaceImpl",
+		Language:   basetypes.LanguageJava,
+		IsResolved: false,
+	}.ToNodeID()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("type_impl", basetypes.KindType, "InterfaceImpl", "cmd_exec/InterfaceImpl.java", "testdata.java.cmd_exec"),
+			makeNode("local_runner", basetypes.KindLocal, "runner", "cmd_exec/FuncCall.java", "testdata.java.cmd_exec"),
+		},
+		[]*basetypes.Edge{
+			{From: from, To: "local_runner", Kind: basetypes.EdgeValueFlow, SourceFile: "cmd_exec/FuncCall.java", Line: 12},
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 from-side resolution, got %d", count)
+	}
+	if findEdge(store, "type_impl", "local_runner", basetypes.EdgeValueFlow) == nil {
+		t.Fatal("constructor value_flow source should resolve to the type node")
+	}
+	if findEdge(store, from, "local_runner", basetypes.EdgeValueFlow) != nil {
+		t.Fatal("old unresolved value_flow source should be removed")
+	}
+}
+
+func TestResolveFrom_ReturnsToFollowsCallsite(t *testing.T) {
+	store := newTestStore()
+	from := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "CombinedOutput",
+		Method:     "CombinedOutput",
+		Language:   basetypes.LanguageGo,
+		IsResolved: false,
+	}.ToNodeID()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Run", "main.go", "pkg"),
+			makeNode("method_combined_output", basetypes.KindMethod, "CombinedOutput", "exec.go", "pkg"),
+			makeNode("local_out", basetypes.KindLocal, "out", "main.go", "pkg"),
+		},
+		[]*basetypes.Edge{
+			{From: "fn_caller", To: "method_combined_output", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 21, Origin: basetypes.OriginASTResolved},
+			{From: from, To: "local_out", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 21},
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 returns_to source resolution, got %d", count)
+	}
+	if findEdge(store, "method_combined_output", "local_out", basetypes.EdgeReturnsTo) == nil {
+		t.Fatal("returns_to source should follow the resolved call target")
+	}
+	if findEdge(store, from, "local_out", basetypes.EdgeReturnsTo) != nil {
+		t.Fatal("old unresolved returns_to source should be removed")
+	}
+}
+
+func TestResolveFrom_ArgOfFollowsCallsite(t *testing.T) {
+	store := newTestStore()
+	from := basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       "RunByInterface",
+		Language:   basetypes.LanguageGo,
+		IsResolved: false,
+	}.ToNodeID()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Handler", "main.go", "pkg"),
+			makeNode("fn_run_by_interface", basetypes.KindFunction, "RunByInterface", "func_call.go", "pkg"),
+			makeNode("method_write", basetypes.KindMethod, "Write", "http.go", "pkg"),
+		},
+		[]*basetypes.Edge{
+			{From: "fn_caller", To: "fn_run_by_interface", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 16, Origin: basetypes.OriginASTResolved},
+			{From: from, To: "method_write", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 16},
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 arg_of source resolution, got %d", count)
+	}
+	if findEdge(store, "fn_run_by_interface", "method_write", basetypes.EdgeArgOf) == nil {
+		t.Fatal("arg_of source should follow the resolved function call")
+	}
+	if findEdge(store, from, "method_write", basetypes.EdgeArgOf) != nil {
+		t.Fatal("old unresolved arg_of source should be removed")
+	}
+}
+
+func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
+	store := newTestStore()
+	from := basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       "cmd.c_str",
+		Language:   basetypes.LanguageCpp,
+		IsResolved: false,
+	}.ToNodeID()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("method_exec", basetypes.KindMethod, "exec", "common/VulnParent.cpp", "common"),
+			makeNode("param_cmd", basetypes.KindParam, "cmd", "common/VulnParent.cpp", "common"),
+			makeNode("builtin_system", basetypes.KindBuiltin, "system", "", ""),
+		},
+		[]*basetypes.Edge{
+			{From: "param_cmd", To: "method_exec", Kind: basetypes.EdgeParamOf, SourceFile: "common/VulnParent.cpp", Line: 5},
+			{From: from, To: "builtin_system", Kind: basetypes.EdgeArgOf, SourceFile: "common/VulnParent.cpp", Line: 6},
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 member expression source resolution, got %d", count)
+	}
+	if findEdge(store, "param_cmd", "builtin_system", basetypes.EdgeArgOf) == nil {
+		t.Fatal("member expression arg_of source should resolve to the base variable")
+	}
+	if findEdge(store, from, "builtin_system", basetypes.EdgeArgOf) != nil {
+		t.Fatal("old unresolved member expression source should be removed")
+	}
+}

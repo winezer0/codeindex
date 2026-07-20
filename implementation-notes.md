@@ -173,3 +173,11 @@
 - Receiver-aware call resolution now fails closed. If a call has `receiver_type` but no matching local owner method or builtin method, resolver emits a weak synthetic method target for that receiver instead of falling back to same-name text matching.
 - `arg_of` resolution now aligns to the resolved `calls` edge on the same source file and line before considering name-based fallback. This keeps parameter ownership consistent for external/static calls such as `SpringApplication.run(...)`.
 - Added `bin/` and `obj/` to built-in excludes so C# and other compiled projects do not index generated build output by default.
+
+## 2026-07-20 dataflow from-side resolution
+
+- Added a resolver pass for dataflow edges whose `From` endpoint is still unresolved after normal target resolution.
+- `arg_of`, `returns_to`, and `value_flow` now follow a resolved `calls` edge at the same normalized source file and line when the unresolved source symbol matches that call target.
+- Constructor-like `value_flow` / `returns_to` sources fall back to a conservative type-node match: same file first, reachable directory second, same repo third, otherwise only a single unique type candidate.
+- Member-expression `arg_of` sources such as C++ `cmd.c_str()` resolve to the same-file base value node (`cmd`) instead of leaving a method-expression placeholder.
+- From-side rewrites use `RemoveEdge` plus `AddEdge` because the graph store only supports target-side reindexing.
