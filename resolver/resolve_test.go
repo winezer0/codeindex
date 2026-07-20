@@ -60,6 +60,44 @@ func TestResolveByName_SamePackage(t *testing.T) {
 	}
 }
 
+// TestResolveByName_AmbiguousFallbackRecordsCandidates 验证 ambiguous fallback 记录候选元数据。
+func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
+	store := newTestStore()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "main.go", ""),
+			makeNode("fn_a", basetypes.KindFunction, "Run", "pkg_a/run.go", "pkg_a"),
+			makeNode("fn_b", basetypes.KindFunction, "Run", "pkg_b/run.go", "pkg_b"),
+		},
+		[]*basetypes.Edge{
+			makeEdge("fn_caller", basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID(), basetypes.EdgeCalls),
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 resolution, got %d", count)
+	}
+
+	resolved := findEdge(store, "fn_caller", "fn_a", basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("expected fallback edge fn_caller to fn_a")
+	}
+	if resolved.Meta[basetypes.MetaCandidateCount] != 2 {
+		t.Fatalf("candidate count = %v, want 2", resolved.Meta[basetypes.MetaCandidateCount])
+	}
+	ids, ok := resolved.Meta[basetypes.MetaCandidateIDs].([]string)
+	if !ok {
+		t.Fatalf("candidate ids type = %T, want []string", resolved.Meta[basetypes.MetaCandidateIDs])
+	}
+	if len(ids) != 2 || ids[0] != "fn_a" || ids[1] != "fn_b" {
+		t.Fatalf("candidate ids = %v, want [fn_a fn_b]", ids)
+	}
+	if resolved.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonAmbiguousFallback {
+		t.Fatalf("resolver reason = %v", resolved.Meta[basetypes.MetaResolverReason])
+	}
+}
+
 func TestResolveByName_ImportReachable(t *testing.T) {
 	store := newTestStore()
 	store.AddBatch(

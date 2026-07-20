@@ -108,6 +108,15 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 		case ".py":
 			pkgName = idx.dirToPkg(relDir)
 			lang = "python"
+		case ".rs":
+			pkgName = idx.rustPackageName(relDir, name)
+			lang = "rust"
+		case ".kt", ".kts":
+			pkgName = scanPackageDeclFile(filepath.Join(absDir, name), "package ", "")
+			lang = "kotlin"
+		case ".php":
+			pkgName = scanPackageDeclFile(filepath.Join(absDir, name), "namespace ", ";")
+			lang = "php"
 		case ".ts", ".tsx", ".js", ".jsx":
 			pkgName = idx.dirToPkg(relDir)
 			lang = "typescript"
@@ -162,6 +171,43 @@ func (idx *PackageIndex) scanJavaFile(path string) string {
 		if line != "" {
 			break
 		}
+	}
+	return ""
+}
+
+// rustPackageName 根据 Rust 文件路径推导模块名。
+func (idx *PackageIndex) rustPackageName(relDir, fileName string) string {
+	base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
+	switch base {
+	case "lib", "main", "mod":
+		return idx.dirToPkg(relDir)
+	default:
+		pkg := idx.dirToPkg(filepath.ToSlash(filepath.Join(relDir, base)))
+		return strings.TrimPrefix(pkg, "src.")
+	}
+}
+
+// scanPackageDeclFile 从带 package/namespace 声明的文件提取包名。
+func scanPackageDeclFile(path, prefix, suffix string) string {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(src), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, "#") || line == "<?php" {
+			continue
+		}
+		if !strings.HasPrefix(line, prefix) {
+			continue
+		}
+		pkg := strings.TrimSpace(strings.TrimPrefix(line, prefix))
+		if suffix != "" {
+			pkg = strings.TrimSuffix(pkg, suffix)
+		}
+		pkg = strings.TrimSuffix(pkg, ";")
+		pkg = strings.TrimSpace(pkg)
+		return strings.ReplaceAll(pkg, "\\", ".")
 	}
 	return ""
 }
@@ -254,23 +300,28 @@ func (idx *PackageIndex) Resolve(callerDir, importPath string) (dir string, ok b
 	}
 
 	// 3. 包名精确匹配
-	if dirs, exists := idx.byPackage[importPath]; exists && len(dirs) > 0 {
-		// 优先同目录
-		for _, d := range dirs {
-			if d == callerDir {
-				return d, true
+	importCandidates := normalizeImportPackageNames(importPath)
+	for _, candidate := range importCandidates {
+		if dirs, exists := idx.byPackage[candidate]; exists && len(dirs) > 0 {
+			// 优先同目录
+			for _, d := range dirs {
+				if d == callerDir {
+					return d, true
+				}
 			}
+			// 其次返回第一个
+			return dirs[0], true
 		}
-		// 其次返回第一个
-		return dirs[0], true
 	}
 
 	// 4. 包名后缀匹配（如 "service" 匹配 "com.example.service"）
 	bestPkg := ""
 	for pkg := range idx.byPackage {
-		if strings.HasSuffix(pkg, "."+importPath) || pkg == importPath {
-			if len(pkg) > len(bestPkg) {
-				bestPkg = pkg
+		for _, candidate := range importCandidates {
+			if strings.HasSuffix(pkg, "."+candidate) || pkg == candidate {
+				if len(pkg) > len(bestPkg) {
+					bestPkg = pkg
+				}
 			}
 		}
 	}
@@ -279,6 +330,37 @@ func (idx *PackageIndex) Resolve(callerDir, importPath string) (dir string, ok b
 	}
 
 	return "", false
+}
+
+// normalizeImportPackageNames 生成跨语言导入包名候选。
+func normalizeImportPackageNames(importPath string) []string {
+	seen := make(map[string]struct{})
+	candidates := make([]string, 0, 4)
+	add := func(value string) {
+		value = strings.TrimSpace(value)
+		value = strings.Trim(value, "\"'`")
+		value = strings.TrimSuffix(value, ";")
+		if value == "" {
+			return
+		}
+		if _, ok := seen[value]; ok {
+			return
+		}
+		seen[value] = struct{}{}
+		candidates = append(candidates, value)
+	}
+
+	add(importPath)
+	normalized := strings.ReplaceAll(importPath, "\\", ".")
+	normalized = strings.ReplaceAll(normalized, "::", ".")
+	normalized = strings.ReplaceAll(normalized, "/", ".")
+	normalized = strings.Trim(normalized, ".")
+	add(normalized)
+
+	for _, prefix := range []string{"crate.", "self.", "super."} {
+		add(strings.TrimPrefix(normalized, prefix))
+	}
+	return candidates
 }
 
 // Packages 返回所有已索引的包名（排序后）。

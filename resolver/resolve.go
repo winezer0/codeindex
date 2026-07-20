@@ -188,6 +188,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, target
 					e.To = c.ID
 					e.Confidence = 0.6
 					e.Origin = basetypes.OriginTextMatched
+					annotateCandidateMeta(e, candidates, "resolve_by_name_workspace")
 					return true
 				}
 			}
@@ -201,6 +202,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, target
 		e.To = c.ID
 		e.Confidence = 0.5
 		e.Origin = basetypes.OriginTextMatched
+		annotateCandidateMeta(e, candidates, "resolve_by_name_fallback")
 		return true
 	}
 	return false
@@ -269,6 +271,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, 
 				e.To = c.ID
 				e.Confidence = 0.7
 				e.Origin = basetypes.OriginTextMatched
+				annotateCandidateMeta(e, candidates, "resolve_imported_call_repo_fallback")
 				return true
 			}
 		}
@@ -288,6 +291,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, 
 					e.To = c.ID
 					e.Confidence = 0.6
 					e.Origin = basetypes.OriginTextMatched
+					annotateCandidateMeta(e, candidates, "resolve_imported_call_workspace")
 					return true
 				}
 			}
@@ -305,6 +309,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, 
 					e.To = c.ID
 					e.Confidence = 0.5
 					e.Origin = basetypes.OriginTextMatched
+					annotateCandidateMeta(e, candidates, "resolve_imported_call_workspace_fallback")
 					return true
 				}
 			}
@@ -314,6 +319,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, 
 	e.To = candidates[0].ID
 	e.Confidence = 0.5
 	e.Origin = basetypes.OriginTextMatched
+	annotateCandidateMeta(e, candidates, "resolve_imported_call_fallback")
 	return true
 }
 

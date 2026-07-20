@@ -18,14 +18,14 @@
 | B6 | 已修复 | `Indexer.Close()` 已增加 `sync.Once`、关闭状态检查和索引/关闭互斥保护。 |
 | B7 | 已修复 | `NodeResolver` 优先按 `WorkspaceID` 索引，缺失时才回退 `RepoPrefix`。 |
 | B8 | 已修复 | `UnresolvedName` 的 `DEBUG` stderr 输出已删除。 |
-| A1 | 仍存在 | `PackageIndex` 语言覆盖仍有限，需专项扩展。 |
+| A1 | 部分修复 | `PackageIndex` 已补充 Rust/PHP/Kotlin 包/模块索引和跨语言导入名归一化；C#/C/C++ 等仍需后续专项扩展。 |
 | A2 / F1 | 需重新评估 | 当前 testdata 质量报告中未见弱来源预算残留，旧 external 分布已过期；全局 fallback 架构仍需专项审计。 |
 | A3 / F2 | 部分缓解 | `text_matched/speculative` 预算已清零；动态 synthetic 分层仍可继续完善。 |
-| A4 | 仍需确认 | 尚未做 `contains/imports` 语义重复专项验证。 |
+| A4 | 已建立质量门 | `testdata-indexer` 已禁止 `contains -> external module`，当前报告未发现该类边。 |
 | A5 | 仍存在 | `matchLongestPrefix` 仍是线性遍历。 |
 | A6 | 仍存在 / 设计权衡 | 契约注册表仍按当前正确性优先策略重建。 |
-| F3 | 仍存在 | 多候选关系元数据尚未统一落地。 |
-| F4 | 仍存在 | 查询侧统一 `min_confidence/include_speculative/only_precise` 过滤尚未落地。 |
+| F3 | 已部分修复 | resolver 与 crossrepo 的 ambiguous text fallback 已记录 `candidate_count`、`candidate_ids`、`candidate_source` 和 `resolver_reason`；其他专项 pass 可继续复用该策略。 |
+| F4 | 已部分修复 | 新增 `graph/edgequery` 查询过滤包，支持 `min_confidence`（按 Origin/Tier 派生分）、`include_speculative`、`only_precise`、Origin/Tier allowlist；后续具体查询 API 可统一复用。 |
 | F5 | 仍存在 | Dart/Groovy/Ruby/Scala 仍为 unsupported，但测试报告已显式说明原因。 |
 
 ---

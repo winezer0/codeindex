@@ -82,6 +82,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
 			cr.rewriteEdge(e, c.ID, 0.8, basetypes.OriginTextMatched)
+			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback")
 			return true
 		}
 	}
@@ -90,6 +91,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 			if sameWorkspace(cr.g, c.ID, wsID) {
 				cr.rewriteEdge(e, c.ID, 0.6, basetypes.OriginTextMatched)
 				e.CrossRepo = true
+				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
 				return true
 			}
 		}
@@ -98,6 +100,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 	if crs := cands[0]; crs != nil {
 		cr.rewriteEdge(e, crs.ID, 0.6, basetypes.OriginTextMatched)
 		e.CrossRepo = true
+		annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
 		return true
 	}
 	return false

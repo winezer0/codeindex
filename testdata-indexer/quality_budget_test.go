@@ -33,6 +33,7 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 			continue
 		}
 		requireNoUnresolvedEndpoint(t, lang, edge)
+		requireNoContainsExternalModule(t, lang, edge)
 		if !isWeakOrigin(edge.Origin) {
 			continue
 		}
@@ -53,6 +54,19 @@ func requireNoUnresolvedEndpoint(t *testing.T, lang string, edge *basetypes.Edge
 	require.NotContains(t, edge.To, "UNRS::", "resolved edge to must not contain UNRS for %s: %s", lang, weakOriginSample(edge))
 	require.False(t, basetypes.IsUnresolvedTarget(edge.From), "resolved edge from must be concrete for %s: %s", lang, weakOriginSample(edge))
 	require.False(t, basetypes.IsUnresolvedTarget(edge.To), "resolved edge to must be concrete for %s: %s", lang, weakOriginSample(edge))
+}
+
+// requireNoContainsExternalModule 验证 contains 不直接指向外部模块。
+func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.Edge) {
+	t.Helper()
+	if edge.Kind != basetypes.EdgeContains {
+		return
+	}
+	target := basetypes.ParseUnifiedNodeID(edge.To)
+	if target.NodeKind != basetypes.KindModule || !basetypes.IsExternalSource(target.Ecosys) {
+		return
+	}
+	require.Failf(t, "contains edge must not target external module", "%s: %s", lang, weakOriginSample(edge))
 }
 
 // isWeakOrigin 判断边来源是否属于质量风险预算。
