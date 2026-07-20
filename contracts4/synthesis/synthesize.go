@@ -2,6 +2,7 @@
 package synthesis
 
 import (
+	"github.com/winezer0/codeindex/contracts4/contractgraph"
 	"github.com/winezer0/codeindex/contracts4/model"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
@@ -65,7 +66,12 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *model.Contract 
 	if cid == "" {
 		cid, _, _ = model.MakeHTTPContractID(method, path)
 	}
-	meta := map[string]any{"path": path, "method": method, "framework": fw, "language": langForFW(fw)}
+	meta := map[string]any{
+		basetypes.MetaPath:      path,
+		basetypes.MetaMethod:    method,
+		basetypes.MetaFramework: fw,
+		basetypes.MetaLanguage:  langForFW(fw),
+	}
 	if params, ok := n.Meta[basetypes.MetaPathParams].([]string); ok {
 		meta[basetypes.MetaPathParams] = params
 	}
@@ -132,22 +138,15 @@ func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *mod
 
 // CommitContract writes a Contract to the graph as a KindContract node + edges.
 func CommitContract(g memstore.Store, c *model.Contract) {
-	if c == nil || c.ID == "" || g.GetNode(c.ID) != nil {
+	if c == nil || c.ID == "" {
 		return
 	}
-	g.AddNode(&basetypes.Node{
-		ID: c.ID, Kind: basetypes.KindContract, Name: c.ID, FilePath: c.FilePath, Language: "contract",
-		Meta: map[string]any{basetypes.MetaType: string(c.Type), basetypes.MetaRole: string(c.Role),
-			basetypes.MetaSymbolID: c.SymbolID, basetypes.MetaLine: c.Line, basetypes.MetaConfidence: c.Confidence, basetypes.MetaContractMeta: c.Meta},
-	})
-	if c.SymbolID == "" {
-		return
+	if g.GetNode(contractgraph.ContractNodeID(*c)) == nil {
+		g.AddNode(contractgraph.Node(*c))
 	}
-	ek := basetypes.EdgeConsumes
-	if c.Role == model.RoleProvider {
-		ek = basetypes.EdgeProvides
+	for _, edge := range contractgraph.SymbolEdges(*c) {
+		g.AddEdge(edge)
 	}
-	g.AddEdge(&basetypes.Edge{From: c.SymbolID, To: c.ID, Kind: ek, SourceFile: c.FilePath, Line: c.Line})
 }
 
 func langForFW(fw string) string {

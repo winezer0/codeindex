@@ -26,11 +26,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/winezer0/codeindex/context/repodetect"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer3"
-	"github.com/winezer0/codeindex/pkg/repodetect"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -66,12 +66,13 @@ type indexOutput struct {
 
 // indexSummary 索引结果摘要。
 type indexSummary struct {
-	RepoPrefix string `json:"repo_prefix,omitempty"`
-	NodeCount  int    `json:"node_count"`
-	EdgeCount  int    `json:"edge_count"`
-	FileCount  int    `json:"file_count"`
-	DurationMs int64  `json:"duration_ms"`
-	IndexedAt  string `json:"indexed_at"`
+	RepoPrefix      string `json:"repo_prefix,omitempty"`
+	NodeCount       int    `json:"node_count"`
+	EdgeCount       int    `json:"edge_count"`
+	FileCount       int    `json:"file_count"`
+	EntryPointCount int    `json:"entry_point_count,omitempty"`
+	DurationMs      int64  `json:"duration_ms"`
+	IndexedAt       string `json:"indexed_at"`
 }
 
 // nodeOutput 节点的 JSON 序列化格式（tag 与 basetypes.Node 一致）。
@@ -308,6 +309,7 @@ func runMultiRepo(ctx context.Context, repos []repodetect.RepoInfo, args cliArgs
 		combined.NodeCount += r.NodeCount
 		combined.EdgeCount += r.EdgeCount
 		combined.FileCount += r.FileCount
+		combined.EntryPointCount += r.EntryPointCount
 		combined.DurationMs += r.DurationMs
 	}
 	combined.DurationMs = result.DurationMs
@@ -367,12 +369,13 @@ func buildConfig(args cliArgs, repo repodetect.RepoInfo) indexer3.IndexConfig {
 func outputJSON(store graph_store.Store, result *indexer3.IndexResult, args cliArgs) error {
 	out := indexOutput{
 		Summary: indexSummary{
-			RepoPrefix: result.RepoPrefix,
-			NodeCount:  result.NodeCount,
-			EdgeCount:  result.EdgeCount,
-			FileCount:  result.FileCount,
-			DurationMs: result.DurationMs,
-			IndexedAt:  time.Now().UTC().Format(time.RFC3339),
+			RepoPrefix:      result.RepoPrefix,
+			NodeCount:       result.NodeCount,
+			EdgeCount:       result.EdgeCount,
+			FileCount:       result.FileCount,
+			EntryPointCount: result.EntryPointCount,
+			DurationMs:      result.DurationMs,
+			IndexedAt:       time.Now().UTC().Format(time.RFC3339),
 		},
 	}
 

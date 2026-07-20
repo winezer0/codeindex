@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/codeindex/context/projectdetect"
 	"github.com/winezer0/codeindex/modules"
-	"github.com/winezer0/codeindex/pkg/projectdetect"
 	"github.com/winezer0/codeindex/resolver3/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )

@@ -42,12 +42,12 @@ func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore
 
 	contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, routePath)
 	meta := map[string]any{
-		"path":         canonicalPath,
-		"method":       method,
-		"framework":    framework,
-		"language":     lang,
-		"route_type":   "file_based",
-		"file_pattern": pattern,
+		basetypes.MetaPath:        canonicalPath,
+		basetypes.MetaMethod:      method,
+		basetypes.MetaFramework:   framework,
+		basetypes.MetaLanguage:    lang,
+		basetypes.MetaRouteType:   "file_based",
+		basetypes.MetaFilePattern: pattern,
 	}
 	if len(paramNames) > 0 {
 		meta[basetypes.MetaPathParams] = paramNames

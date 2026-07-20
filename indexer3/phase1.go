@@ -108,7 +108,7 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 
 	idx.extractContracts(relPath, lang, src, result, pc)
 
-	idx.detectEntrypoints(relPath, lang, result)
+	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 
 	idx.applyIdentityScope(absRoot, relPath, result)
 	if err := beforeAddBatchScopeCheck(result, pc); err != nil {
@@ -122,6 +122,7 @@ func (idx *Indexer3) parseSingleFile(absRoot, relPath string, res *IndexResult) 
 	res.FileCount++
 	res.NodeCount += len(result.Nodes)
 	res.EdgeCount += len(result.Edges)
+	res.EntryPointCount += entryPointCount
 	if parseErrs > 0 {
 		res.Errors = append(res.Errors, IndexError{
 			FilePath: relPath,
@@ -140,9 +141,9 @@ func (idx *Indexer3) extractFile(relPath string, lang string, src []byte, pc *ba
 }
 
 // detectEntrypoints marks framework entry point nodes for dead-code analysis.
-func (idx *Indexer3) detectEntrypoints(relPath, lang string, result *basetypes.ExtractionResult) {
+func (idx *Indexer3) detectEntrypoints(relPath, lang string, src []byte, result *basetypes.ExtractionResult) int {
 	if result == nil {
-		return
+		return 0
 	}
-	entrypoints.Detect(relPath, lang, result.Nodes, result.Edges)
+	return entrypoints.DetectWithSource(relPath, lang, src, result.Nodes, result.Edges)
 }

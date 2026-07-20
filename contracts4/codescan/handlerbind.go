@@ -57,7 +57,14 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []model
 			for _, rr := range railsResourceRoutes {
 				rawPath := "/" + resourceName + rr.suffix
 				contractID, canonicalPath, paramNames := model.MakeHTTPContractID(rr.method, rawPath)
-				meta := map[string]any{"path": canonicalPath, "method": rr.method, "controller": resourceName, "action": rr.action, "framework": "rails", "language": "ruby"}
+				meta := map[string]any{
+					basetypes.MetaPath:       canonicalPath,
+					basetypes.MetaMethod:     rr.method,
+					basetypes.MetaController: resourceName,
+					basetypes.MetaAction:     rr.action,
+					basetypes.MetaFramework:  "rails",
+					basetypes.MetaLanguage:   "ruby",
+				}
 				if len(paramNames) > 0 {
 					meta[basetypes.MetaPathParams] = paramNames
 				}
@@ -83,7 +90,14 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []model
 				method = strings.ToUpper(viaM[1])
 			}
 			contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, path)
-			meta := map[string]any{"path": canonicalPath, "method": method, "controller": toM[1], "action": toM[2], "framework": "rails", "language": "ruby"}
+			meta := map[string]any{
+				basetypes.MetaPath:       canonicalPath,
+				basetypes.MetaMethod:     method,
+				basetypes.MetaController: toM[1],
+				basetypes.MetaAction:     toM[2],
+				basetypes.MetaFramework:  "rails",
+				basetypes.MetaLanguage:   "ruby",
+			}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
 			}
@@ -104,7 +118,14 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte) []model
 		}
 		method := strings.ToUpper(methodM[1])
 		contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, methodM[2])
-		meta := map[string]any{"path": canonicalPath, "method": method, "controller": toM[1], "action": toM[2], "framework": "rails", "language": "ruby"}
+		meta := map[string]any{
+			basetypes.MetaPath:       canonicalPath,
+			basetypes.MetaMethod:     method,
+			basetypes.MetaController: toM[1],
+			basetypes.MetaAction:     toM[2],
+			basetypes.MetaFramework:  "rails",
+			basetypes.MetaLanguage:   "ruby",
+		}
 		if len(paramNames) > 0 {
 			meta[basetypes.MetaPathParams] = paramNames
 		}

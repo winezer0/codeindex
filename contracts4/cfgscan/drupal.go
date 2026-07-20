@@ -47,12 +47,12 @@ func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.St
 
 		contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, path)
 		meta := map[string]any{
-			"path":       canonicalPath,
-			"method":     method,
-			"controller": ctrl,
-			"framework":  "drupal",
-			"language":   "php",
-			"route_name": routeName,
+			basetypes.MetaPath:       canonicalPath,
+			basetypes.MetaMethod:     method,
+			basetypes.MetaController: ctrl,
+			basetypes.MetaFramework:  "drupal",
+			basetypes.MetaLanguage:   "php",
+			basetypes.MetaRouteName:  routeName,
 		}
 		if len(paramNames) > 0 {
 			meta[basetypes.MetaPathParams] = paramNames

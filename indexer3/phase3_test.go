@@ -19,12 +19,12 @@ func TestPhase3GraphPasses_BasicMatching(t *testing.T) {
 
 	found := false
 	for _, e := range idx.graph.AllEdges() {
-		if e.Kind == basetypes.EdgeProvides && e.From == "provider1" && e.To == "consumer1" {
+		if e.Kind == basetypes.EdgeMatches && e.From == "consumer-contract" && e.To == "provider-contract" {
 			found = true
 			break
 		}
 	}
-	assert.True(t, found, "should create provider to consumer edge")
+	assert.True(t, found, "should create consumer contract to provider contract match edge")
 }
 
 func TestPhase3GraphPasses_NoContractFacts(t *testing.T) {
@@ -54,7 +54,7 @@ func TestPhase3GraphPasses_SelfPairing(t *testing.T) {
 	idx.Phase3GraphPasses()
 
 	for _, e := range idx.graph.AllEdges() {
-		if e.Kind == basetypes.EdgeProvides {
+		if e.Kind == basetypes.EdgeMatches {
 			assert.NotEqual(t, e.From, e.To, "should not create self-pairing edge")
 		}
 	}

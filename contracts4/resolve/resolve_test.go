@@ -31,7 +31,7 @@ func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) 
 	require.Equal(t, model.RoleProvider, all[0].Role)
 }
 
-func TestResolve_WritesProviderToConsumerEdge(t *testing.T) {
+func TestResolve_WritesContractMatchEdge(t *testing.T) {
 	nodes := []*basetypes.Node{
 		contractNode("provider-contract", "http::GET::/users", model.RoleProvider),
 		contractNode("consumer-contract", "http::GET::/users", model.RoleConsumer),
@@ -45,7 +45,8 @@ func TestResolve_WritesProviderToConsumerEdge(t *testing.T) {
 	result := Resolve(store, Options{})
 
 	require.Len(t, result.Matched, 1)
-	require.NotNil(t, findEdge(store.AllEdges(), "provider-symbol", "consumer-symbol", basetypes.EdgeProvides))
+	require.NotNil(t, findEdge(store.AllEdges(), "consumer-contract", "provider-contract", basetypes.EdgeMatches))
+	require.Nil(t, findEdge(store.AllEdges(), "provider-symbol", "consumer-symbol", basetypes.EdgeProvides))
 }
 
 func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
@@ -87,7 +88,7 @@ func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 	result := Resolve(store, Options{})
 
 	require.Empty(t, result.Matched)
-	require.Nil(t, findEdge(store.AllEdges(), "provider-symbol", "consumer-symbol", basetypes.EdgeProvides))
+	require.Nil(t, findEdge(store.AllEdges(), "consumer-contract", "provider-contract", basetypes.EdgeMatches))
 }
 
 func contractNode(id string, contractID string, role model.Role) *basetypes.Node {

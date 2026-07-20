@@ -69,7 +69,11 @@ func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*baset
 						method = "GET"
 					}
 					contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, arg.value)
-					meta := map[string]any{"path": canonicalPath, "framework": "inlined-wrapper", "wrapper": wrapperID}
+					meta := map[string]any{
+						basetypes.MetaPath:      canonicalPath,
+						basetypes.MetaFramework: "inlined-wrapper",
+						basetypes.MetaWrapper:   wrapperID,
+					}
 					if len(paramNames) > 0 {
 						meta[basetypes.MetaPathParams] = paramNames
 					}

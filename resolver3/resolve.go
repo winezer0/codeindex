@@ -21,6 +21,7 @@ type ResolverContext struct {
 	workspaceRepos      map[string]map[string]struct{}
 	repoWorkspaces      map[string]string
 	typeParents         map[string]map[string]struct{}
+	paramCountsByNode   map[string]int
 }
 
 type depModuleEntry struct {
@@ -38,6 +39,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		workspaceRepos:      make(map[string]map[string]struct{}),
 		repoWorkspaces:      make(map[string]string),
 		typeParents:         make(map[string]map[string]struct{}),
+		paramCountsByNode:   make(map[string]int),
 	}
 
 	nodes := g.AllNodes()
@@ -72,6 +74,13 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 			repo = n.RepoPrefix
 		}
 		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
+	}
+
+	for e := range g.EdgesByKind(basetypes.EdgeParamOf) {
+		if e == nil || e.To == "" {
+			continue
+		}
+		ctx.paramCountsByNode[e.To]++
 	}
 
 	ctx.buildReachabilityIndex(g)
@@ -149,6 +158,10 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, target
 	caller := r.callerNode(ctx, e)
 	callerRepo := callerPkgName(caller)
 	callerFile := callerFilePath(caller, e)
+	candidates = filterCallCandidates(ctx, e, candidates, languageHint(e, caller))
+	if len(candidates) == 0 {
+		return false
+	}
 
 	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 
@@ -228,6 +241,10 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, 
 	callerNode := r.callerNode(ctx, e)
 	callerRepo := callerPkgName(callerNode)
 	importPath := tn.PkgName
+	candidates = filterCallCandidates(ctx, e, candidates, languageHint(e, callerNode))
+	if len(candidates) == 0 {
+		return false
+	}
 	if callerRepo != "" {
 		for _, c := range candidates {
 			if pkgName(c) != callerRepo && c.RepoPrefix != callerRepo {

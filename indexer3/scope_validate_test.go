@@ -41,7 +41,7 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 
 	require.NoError(t, validateScopedBeforeAddBatch(result, pc))
 	idx.applyCoverageDomains("main.go", "go", src, result)
-	idx.detectEntrypoints("main.go", "go", result)
+	idx.detectEntrypoints("main.go", "go", src, result)
 	idx.applyIdentityScope(root, "main.go", result)
 	require.NoError(t, validateScopedBeforeAddBatch(result, pc))
 }

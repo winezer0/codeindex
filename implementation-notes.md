@@ -65,3 +65,10 @@
 - Dependency hints are sourced from existing manifest parsers; npm alias dependencies also add the real package name as a dep hint.
 - Workspace package hints are sourced from PackageIndex packages/directories and Go module import paths; no cross-file binding is performed.
 - TypeScript path aliases are converted from the existing tsalias collection into ParserContext PathAliases for parser import normalization.
+
+## 2026-07-20 language metadata and resolver split
+
+- Removed the unused `codeindex/pkg/lang` package after splitting its useful data by responsibility.
+- File-extension knowledge moved into `parser/langmeta/detect`; this remains non-semantic parser metadata.
+- JS/Python builtin instance-method knowledge moved into `parser/langmeta/builtin`; resolver can reuse the existing builtin registry instead of a second table.
+- Resolver-only call arity matching now lives inside `codeindex/resolver3` and filters same-name callable candidates using `Edge.ArgCount`, `ToNode.ArgCount`, `Node.ArgCount`, and `EdgeParamOf` counts.

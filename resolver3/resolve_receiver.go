@@ -17,7 +17,8 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	if receiverType == "" || methodName == "" {
 		return false
 	}
-	if candidate := receiverMatchedCandidate(ctx, ctx.nodesByName[methodName], receiverType); candidate != nil {
+	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
+	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType); candidate != nil {
 		e.To = candidate.ID
 		e.Confidence = 0.93
 		e.Origin = basetypes.OriginASTResolved

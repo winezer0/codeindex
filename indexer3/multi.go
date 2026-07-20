@@ -154,6 +154,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		res.TotalNodes += r.NodeCount
 		res.TotalEdges += r.EdgeCount
 		res.TotalFiles += r.FileCount
+		res.TotalEntryPoints += r.EntryPointCount
 	}
 
 	res.CrossRepoResolved = mi.runGlobalCrossRepoResolve()
@@ -268,6 +269,7 @@ type MultiIndexResult struct {
 	TotalNodes        int
 	TotalEdges        int
 	TotalFiles        int
+	TotalEntryPoints  int
 	CrossRepoResolved int
 	DurationMs        int64
 	Errors            []error

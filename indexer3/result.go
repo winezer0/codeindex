@@ -12,6 +12,8 @@ type IndexResult struct {
 	EdgeCount int `json:"edge_count"`
 	// FileCount 是本次索引检测到的语言文件总数（包含已跳过的文件）。
 	FileCount int `json:"file_count"`
+	// EntryPointCount 是本次索引标记出的框架入口点数量。
+	EntryPointCount int `json:"entry_point_count,omitempty"`
 	// StaleFileCount 是增量索引中实际被重新索引的文件数，全量索引该字段为 0。
 	StaleFileCount int `json:"stale_file_count,omitempty"`
 	// FailedFiles 记录解析失败（即使重试后仍失败）的文件路径列表。

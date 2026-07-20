@@ -34,6 +34,7 @@ const (
 // Contract 鎻忚堪涓€涓湰鍦版垨璺ㄦ枃浠剁殑濂戠害浜嬪疄銆?
 type Contract struct {
 	ID          string         `json:"id"`
+	NodeID      string         `json:"node_id,omitempty"`
 	Type        ContractType   `json:"type"`
 	Role        Role           `json:"role"`
 	SymbolID    string         `json:"symbol_id"`

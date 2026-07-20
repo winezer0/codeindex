@@ -17,12 +17,11 @@ func TestAppend_WritesContractNodeAndProvidesEdge(t *testing.T) {
 	}})
 
 	require.Len(t, result.Nodes, 1)
-	require.Len(t, result.Edges, 1)
+	require.Len(t, result.Edges, 2)
 	require.Equal(t, basetypes.KindContract, result.Nodes[0].Kind)
 	require.Equal(t, "http::GET::/users", result.Nodes[0].Meta[basetypes.MetaContractID])
-	require.Equal(t, basetypes.EdgeProvides, result.Edges[0].Kind)
-	require.Equal(t, "handler", result.Edges[0].From)
-	require.Equal(t, "http::GET::/users", result.Edges[0].To)
+	require.NotNil(t, findEdge(result.Edges, "handler", "http::GET::/users", basetypes.EdgeProvides))
+	require.NotNil(t, findEdge(result.Edges, "handler", "http::GET::/users", basetypes.EdgeHandlesRoute))
 }
 
 func TestAppend_WritesContractScopeFields(t *testing.T) {
@@ -65,6 +64,15 @@ func TestAppend_WritesConsumerEdge(t *testing.T) {
 	require.Equal(t, "client", result.Edges[0].From)
 	require.Equal(t, "http::GET::/users", result.Edges[0].To)
 	require.Equal(t, 0.8, result.Edges[0].Confidence)
+}
+
+func findEdge(edges []*basetypes.Edge, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+	for _, edge := range edges {
+		if edge != nil && edge.From == from && edge.To == to && edge.Kind == kind {
+			return edge
+		}
+	}
+	return nil
 }
 
 func TestAppend_SkipsNilResultAndEmptyID(t *testing.T) {

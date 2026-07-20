@@ -357,3 +357,63 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 		t.Fatal("SourceImport resolved target should rewrite to workspace method")
 	}
 }
+
+func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
+	store := newTestStore()
+	one := 1
+	two := 2
+	store.AddBatch(
+		[]*basetypes.Node{
+			{ID: "fn_caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "pkg", Language: basetypes.LanguageGo},
+			{ID: "fn_a_one", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/one.go", PkgName: "pkg", Language: basetypes.LanguageGo, ArgCount: &one},
+			{ID: "fn_b_two", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/two.go", PkgName: "pkg", Language: basetypes.LanguageGo, ArgCount: &two},
+		},
+		[]*basetypes.Edge{
+			{
+				From:     "fn_caller",
+				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", ArgCount: &two, IsResolved: false}.ToNodeID(),
+				Kind:     basetypes.EdgeCalls,
+				ArgCount: &two,
+			},
+		},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected 1 resolution, got %d", count)
+	}
+	if findEdge(store, "fn_caller", "fn_b_two", basetypes.EdgeCalls) == nil {
+		t.Fatal("call with two args should resolve to two-parameter candidate")
+	}
+	if findEdge(store, "fn_caller", "fn_a_one", basetypes.EdgeCalls) != nil {
+		t.Fatal("call with two args must not resolve to one-parameter candidate")
+	}
+}
+
+func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
+	store := newTestStore()
+	zero := 0
+	one := 1
+	store.AddBatch(
+		[]*basetypes.Node{
+			{ID: "fn_caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "pkg", Language: basetypes.LanguageGo},
+			{ID: "fn_a_one", Kind: basetypes.KindFunction, Name: "Open", FilePath: "pkg/one.go", PkgName: "pkg", Language: basetypes.LanguageGo, ArgCount: &one},
+			{ID: "fn_b_zero", Kind: basetypes.KindFunction, Name: "Open", FilePath: "pkg/zero.go", PkgName: "pkg", Language: basetypes.LanguageGo, ArgCount: &zero},
+		},
+		[]*basetypes.Edge{
+			{
+				From:     "fn_caller",
+				To:       basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Open", ArgCount: &zero, IsResolved: false}.ToNodeID(),
+				Kind:     basetypes.EdgeCalls,
+				ArgCount: &zero,
+			},
+		},
+	)
+
+	r := New(store)
+	r.ResolveAll()
+	if findEdge(store, "fn_caller", "fn_b_zero", basetypes.EdgeCalls) == nil {
+		t.Fatal("zero-arg call should resolve to zero-parameter candidate")
+	}
+}

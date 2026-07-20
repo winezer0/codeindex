@@ -285,7 +285,7 @@ func joinRPCCanonical(result *MatchResult) {
 
 // ContractFromNode 从 graph 的 KindContract 节点重建 Contract。
 func ContractFromNode(n *basetypes.Node) model.Contract {
-	c := model.Contract{ID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+	c := model.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
 	if n.Meta == nil {
 		return c
 	}

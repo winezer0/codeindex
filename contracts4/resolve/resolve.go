@@ -2,6 +2,7 @@
 package resolve
 
 import (
+	"github.com/winezer0/codeindex/contracts4/contractgraph"
 	"github.com/winezer0/codeindex/contracts4/matching"
 	"github.com/winezer0/codeindex/contracts4/matching/bind"
 	"github.com/winezer0/codeindex/contracts4/matching/prefix"
@@ -60,7 +61,7 @@ func contractNodes(g memstore.Store, repoPrefix string) []*basetypes.Node {
 }
 
 func contractFromNode(n *basetypes.Node) model.Contract {
-	c := model.Contract{ID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+	c := model.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
 	if n.Meta == nil {
 		return c
 	}
@@ -109,25 +110,11 @@ func attachSymbolFromEdges(g memstore.Store, contractNodeID string, c *model.Con
 
 func commitMatchedEdges(g memstore.Store, result matching.MatchResult) {
 	for _, link := range result.Matched {
-		if link.Provider.SymbolID == "" || link.Consumer.SymbolID == "" {
+		edge := contractgraph.MatchEdge(link.Provider, link.Consumer, link.CrossRepo)
+		if edge == nil {
 			continue
 		}
-		if link.Provider.SymbolID == link.Consumer.SymbolID {
-			continue
-		}
-		g.AddEdge(&basetypes.Edge{
-			From:       link.Provider.SymbolID,
-			To:         link.Consumer.SymbolID,
-			Kind:       basetypes.EdgeProvides,
-			SourceFile: link.Provider.FilePath,
-			Line:       link.Provider.Line,
-			Confidence: 0.85,
-			Origin:     basetypes.OriginASTInferred,
-			Meta: map[string]any{
-				basetypes.MetaContractID: link.ContractID,
-				basetypes.MetaCrossRepo:  link.CrossRepo,
-			},
-		})
+		g.AddEdge(edge)
 	}
 }
 

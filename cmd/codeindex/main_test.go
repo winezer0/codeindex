@@ -9,10 +9,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/context/repodetect"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/indexer3"
-	"github.com/winezer0/codeindex/pkg/repodetect"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )

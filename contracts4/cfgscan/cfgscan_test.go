@@ -33,7 +33,7 @@ func TestCfgScanExtractors(t *testing.T) {
 			wantID:     "http::GET::/users/{p1}",
 			wantType:   model.ContractHTTP,
 			wantRole:   model.RoleProvider,
-			wantMeta:   map[string]any{"framework": "drupal", "controller": `\Drupal\user\Controller\UserController::view`},
+			wantMeta:   map[string]any{basetypes.MetaFramework: "drupal", basetypes.MetaController: `\Drupal\user\Controller\UserController::view`},
 			wantParams: []string{"id"},
 		},
 		{
@@ -82,7 +82,7 @@ paths:
 			wantID:    "http::GET::/users/{p1}",
 			wantType:  model.ContractHTTP,
 			wantRole:  model.RoleProvider,
-			wantMeta:  map[string]any{"framework": "play", "controller": "controllers.UserController.view(id:"},
+			wantMeta:  map[string]any{basetypes.MetaFramework: "play", basetypes.MetaController: "controllers.UserController.view(id:"},
 		},
 		{
 			name:       "Next app route file",
@@ -92,7 +92,7 @@ paths:
 			wantID:     "http::ANY::/users/{p1}",
 			wantType:   model.ContractHTTP,
 			wantRole:   model.RoleProvider,
-			wantMeta:   map[string]any{"framework": "next.js-app", "file_pattern": "route"},
+			wantMeta:   map[string]any{basetypes.MetaFramework: "next.js-app", basetypes.MetaFilePattern: "route"},
 			wantParams: []string{"id"},
 		},
 	}

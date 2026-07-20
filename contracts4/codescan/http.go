@@ -62,10 +62,10 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 			symbolID := model.FindEnclosingSymbol(fileNodes, model.LineAtOffset(lines, m[0]))
 
 			meta := map[string]any{
-				"method":    method,
-				"path":      canonicalPath,
-				"framework": pat.framework,
-				"language":  lang,
+				basetypes.MetaMethod:    method,
+				basetypes.MetaPath:      canonicalPath,
+				basetypes.MetaFramework: pat.framework,
+				basetypes.MetaLanguage:  lang,
 			}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
@@ -352,7 +352,7 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 			lineNum := model.LineAtOffset(lines, m[0])
 			symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
 
-			meta := map[string]any{"path": canonicalPath, "alias": alias}
+			meta := map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaAlias: alias}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
 			}
