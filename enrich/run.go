@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
-	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"go.uber.org/zap"
@@ -19,7 +19,7 @@ type Input struct {
 	Specs        []manifest.Spec
 	Workspace    *workspace.WorkspaceManifest
 	Members      []workspace.WorkspaceMember
-	PackageIndex *packageindex.PackageIndex
+	PackageIndex *pkgindex.PackageIndex
 	TSAliasCache *tsalias.Cache
 	RepoPrefix   string
 	RootPath     string
@@ -51,7 +51,7 @@ func Run(input Input) int {
 }
 
 // ResolveImports 执行 import 路径到图节点的确定性链接。
-func ResolveImports(g graph_store.Store, idx *packageindex.PackageIndex) int {
+func ResolveImports(g graph_store.Store, idx *pkgindex.PackageIndex) int {
 	if g == nil {
 		return 0
 	}
@@ -68,7 +68,7 @@ func ResolveImports(g graph_store.Store, idx *packageindex.PackageIndex) int {
 	return total
 }
 
-func ownModulePath(idx *packageindex.PackageIndex) string {
+func ownModulePath(idx *pkgindex.PackageIndex) string {
 	if idx == nil {
 		return ""
 	}

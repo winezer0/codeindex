@@ -1,4 +1,4 @@
-package packageindex
+package pkgindex
 
 import (
 	"os"

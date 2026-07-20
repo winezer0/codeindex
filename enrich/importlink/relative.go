@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -109,7 +109,7 @@ func ResolveWorkspaceImports(g graph_store.Store) int {
 	return resolved
 }
 
-func ResolveProjectInternalImports(g graph_store.Store, idx *packageindex.PackageIndex) int {
+func ResolveProjectInternalImports(g graph_store.Store, idx *pkgindex.PackageIndex) int {
 	if g == nil || idx == nil {
 		return 0
 	}

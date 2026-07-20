@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/precontext/manifest"
-	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
-	"github.com/winezer0/codeindex/precontext/repo"
+	"github.com/winezer0/codeindex/precontext/repoindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
 )
@@ -26,7 +26,7 @@ type Context struct {
 	Workspace        *workspace.WorkspaceManifest
 	Members          []workspace.WorkspaceMember
 	ExcludedRelRoots []string
-	PackageIndex     *packageindex.PackageIndex
+	PackageIndex     *pkgindex.PackageIndex
 	ProjectIndex     *projectindex.Index
 	TSAliasCache     *tsalias.Cache
 	Errors           []error
@@ -37,7 +37,7 @@ type ScanInput struct {
 	RootPath     string
 	RepoPrefix   string
 	WorkspaceID  string
-	PackageIndex *packageindex.PackageIndex
+	PackageIndex *pkgindex.PackageIndex
 	ProjectIndex *projectindex.Index
 	TSAliasCache *tsalias.Cache
 }
@@ -47,7 +47,7 @@ func Scan(input ScanInput) *Context {
 	root := effectiveRoot(input.RootPath)
 	repoPrefix := input.RepoPrefix
 	if root != "" && repoPrefix == "" {
-		if detected, err := repo.DetectRepo(root); err == nil {
+		if detected, err := repoindex.DetectRepo(root); err == nil {
 			repoPrefix = detected
 		}
 	}
@@ -97,7 +97,7 @@ func (ctx *Context) loadTSAlias(root string) {
 
 func (ctx *Context) scanPackageIndex(root string) {
 	if ctx.PackageIndex == nil {
-		ctx.PackageIndex = packageindex.NewPackageIndex()
+		ctx.PackageIndex = pkgindex.NewPackageIndex()
 	}
 	if err := ctx.PackageIndex.ScanRepo(root); err != nil {
 		ctx.Errors = append(ctx.Errors, err)

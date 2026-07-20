@@ -1,4 +1,4 @@
-package repo
+package repoindex
 
 import (
 	"os"

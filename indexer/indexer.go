@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/precontext"
-	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/tsmgr"
@@ -274,6 +274,6 @@ func (idx *Indexer) Graph() graph_store.Store { return idx.graph }
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
 
 // PackageIndex 返回包名索引，供测试中检查。
-func (idx *Indexer) PackageIndex() *packageindex.PackageIndex {
+func (idx *Indexer) PackageIndex() *pkgindex.PackageIndex {
 	return idx.prectx.PackageIndex
 }

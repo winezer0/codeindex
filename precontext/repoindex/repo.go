@@ -9,7 +9,7 @@
 //
 // 多仓库模式：当根路径是 package manager workspace 时，
 // DetectMultiRepos 展开为多个 RepoConfig，每个成员自动推导独立前缀。
-package repo
+package repoindex
 
 import (
 	"bytes"

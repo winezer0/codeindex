@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext/manifest"
-	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -132,4 +132,4 @@ func writeFileT(t *testing.T, dir, name, content string) {
 }
 
 // Ensure packageindex package is referenced
-var _ = packageindex.NewPackageIndex
+var _ = pkgindex.NewPackageIndex

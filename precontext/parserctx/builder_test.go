@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/precontext/manifest"
-	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
@@ -21,7 +21,7 @@ func TestBuildUsesContextHints(t *testing.T) {
 	writeTestFile(t, root, "internal/service/service.go", "package service\n")
 	writeTestFile(t, root, "src/app/util.ts", "export const x = 1\n")
 
-	pkgIndex := packageindex.NewPackageIndex()
+	pkgIndex := pkgindex.NewPackageIndex()
 	require.NoError(t, pkgIndex.ScanRepo(root))
 	projectIndex := projectindex.New()
 	require.NoError(t, projectIndex.ScanRepo(root))

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/precontext/repo"
+	"github.com/winezer0/codeindex/precontext/repoindex"
 )
 
 // Layout 表示 Phase0 对索引根目录完成 repo 布局发现后的上下文集合。
@@ -25,7 +25,7 @@ func ScanLayout(input ScanInput) *Layout {
 		return layout
 	}
 
-	detected, err := repo.DetectLayout(root)
+	detected, err := repoindex.DetectLayout(root)
 	if err != nil {
 		layout.Errors = append(layout.Errors, err)
 		return layout

@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/precontext/manifest"
-	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
@@ -20,7 +20,7 @@ type Input struct {
 	RepoPrefix   string
 	WorkspaceID  string
 	ModuleSpecs  []manifest.Spec
-	PackageIndex *packageindex.PackageIndex
+	PackageIndex *pkgindex.PackageIndex
 	ProjectIndex *projectindex.Index
 	TSAliasCache *tsalias.Cache
 }
@@ -71,7 +71,7 @@ func effectiveAbsRoot(absRoot string) string {
 	return absRoot
 }
 
-func detectModuleName(relPath, fallback string, idx *packageindex.PackageIndex) string {
+func detectModuleName(relPath, fallback string, idx *pkgindex.PackageIndex) string {
 	relDir := filepath.ToSlash(filepath.Dir(relPath))
 	if relDir == "." {
 		relDir = ""
@@ -118,7 +118,7 @@ func isLocalModuleReplacement(path string) bool {
 	return strings.HasPrefix(path, ".") || strings.HasPrefix(path, "/") || strings.HasPrefix(path, "\\")
 }
 
-func workspacePkgs(idx *packageindex.PackageIndex) map[string]bool {
+func workspacePkgs(idx *pkgindex.PackageIndex) map[string]bool {
 	pkgs := map[string]bool{}
 	if idx == nil {
 		return pkgs
