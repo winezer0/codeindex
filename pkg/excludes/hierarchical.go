@@ -86,7 +86,7 @@ func (h *Hierarchical) dirMatcher(dir string) *Matcher {
 		patterns = append(patterns, readIgnoreFile(filepath.Join(dir, name))...)
 	}
 	if len(patterns) > 0 {
-		m = New(patterns)
+		m = NewMatcher(patterns)
 	}
 
 	h.mu.Lock()

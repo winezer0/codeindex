@@ -20,6 +20,7 @@ func (idx *Indexer3) Phase2ResolveEdges() {
 	if idx.resolver == nil {
 		idx.resolver = resolver3.New(idx.graph)
 	}
+	idx.materializeModuleContext()
 
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
 		if lspHelper := idx.semanticMgr.BuildLSPHelper(idx.rootPath, idx.repoPrefix); lspHelper != nil {
@@ -45,15 +46,11 @@ func (idx *Indexer3) Phase2ResolveEdges() {
 		cr.ResolveAll()
 	}
 
-	if idx.packageIndex != nil {
-		imports.SetPackageIndex(idx.packageIndex)
-	}
-
 	imports.ResolveRelativeImports(idx.resolver.Graph())
 	imports.ResolveNPMImports(idx.resolver.Graph())
 	imports.ResolveWorkspaceImports(idx.resolver.Graph())
 	imports.ResolveGoModuleImports(idx.resolver.Graph())
-	imports.ResolveProjectInternalImports(idx.resolver.Graph())
+	imports.ResolveProjectInternalImports(idx.resolver.Graph(), idx.packageIndex)
 	idx.resolver.ResolveSpeculativeDispatch()
 	passes.GuardCrossPackageCalls(idx.resolver.Graph())
 

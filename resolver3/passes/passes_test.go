@@ -214,12 +214,21 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 		Name:       "Println",
 		PkgName:    "fmt",
 		Language:   "go",
-		Ecosys:     basetypes.SourceStd,
 		ImportType: basetypes.ImportTypePackage,
 		IsResolved: true,
 	}.ToNodeID()
 	if edge.To != want {
 		t.Fatalf("unexpected synthesized target: got %s want %s", edge.To, want)
+	}
+	node := g.GetNode(edge.To)
+	if node == nil {
+		t.Fatal("expected synthesized node")
+	}
+	if node.Meta[basetypes.MetaSynthetic] != true {
+		t.Fatal("expected synthetic node meta")
+	}
+	if node.Meta[basetypes.MetaSource] != basetypes.SourceStd {
+		t.Fatalf("expected source std meta, got %v", node.Meta[basetypes.MetaSource])
 	}
 }
 
@@ -232,7 +241,6 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 		Method:      "Do",
 		PkgName:     "github.com/acme/sdk",
 		Language:    "go",
-		Ecosys:      "dep",
 		Version:     "v1.2.3",
 		ImportType:  basetypes.ImportTypePackage,
 		RepoPrefix:  "repo-a",
@@ -264,8 +272,8 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if parsed.PkgName != "github.com/acme/sdk" {
 		t.Fatalf("expected pkg github.com/acme/sdk, got %q", parsed.PkgName)
 	}
-	if parsed.Ecosys != "dep" {
-		t.Fatalf("expected ecosys dep, got %q", parsed.Ecosys)
+	if parsed.Ecosys != "" {
+		t.Fatalf("expected empty ecosys, got %q", parsed.Ecosys)
 	}
 	if parsed.Language != "go" {
 		t.Fatalf("expected language go, got %q", parsed.Language)
@@ -291,6 +299,12 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	}
 	if node.Kind != basetypes.KindMethod {
 		t.Fatalf("expected node kind method, got %s", node.Kind)
+	}
+	if node.Meta[basetypes.MetaSynthetic] != true {
+		t.Fatal("expected synthetic node meta")
+	}
+	if node.Meta[basetypes.MetaSource] != basetypes.SourceDep {
+		t.Fatalf("expected source dep meta, got %v", node.Meta[basetypes.MetaSource])
 	}
 }
 

@@ -2,6 +2,7 @@
 package resolve
 
 import (
+	"github.com/winezer0/codeindex/contracts4/contractctx"
 	"github.com/winezer0/codeindex/contracts4/contractgraph"
 	"github.com/winezer0/codeindex/contracts4/matching"
 	"github.com/winezer0/codeindex/contracts4/matching/bind"
@@ -26,7 +27,7 @@ func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 		return matching.MatchResult{}
 	}
 	synthesis.EnrichFromDataflow(g)
-	reg := BuildRegistry(g, opts.RepoPrefix)
+	reg := contractctx.BuildRegistry(g, opts.RepoPrefix)
 	result := matching.Match(reg)
 	commitMatchedEdges(g, result)
 	bindOrphans(g, result)
@@ -37,75 +38,7 @@ func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 
 // BuildRegistry 浠?graph 涓殑 KindContract 鑺傜偣閲嶅缓涓存椂 Registry銆?// 杩斿洖鍊煎彧鐢ㄤ簬褰撳墠瑙ｆ瀽杞锛屼笉浣滀负闀挎湡鐘舵€佹簮銆?
 func BuildRegistry(g memstore.Store, repoPrefix string) *model.Registry {
-	reg := model.NewRegistry()
-	if g == nil {
-		return reg
-	}
-	for _, n := range contractNodes(g, repoPrefix) {
-		if n == nil || n.Kind != basetypes.KindContract {
-			continue
-		}
-		if c := contractFromNode(n); c.ID != "" {
-			attachSymbolFromEdges(g, n.ID, &c)
-			reg.Add(c)
-		}
-	}
-	return reg
-}
-
-func contractNodes(g memstore.Store, repoPrefix string) []*basetypes.Node {
-	if repoPrefix == "" {
-		return g.AllNodes()
-	}
-	return g.GetRepoNodes(repoPrefix)
-}
-
-func contractFromNode(n *basetypes.Node) model.Contract {
-	c := model.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
-	if n.Meta == nil {
-		return c
-	}
-	if id, ok := n.Meta[basetypes.MetaContractID].(string); ok && id != "" {
-		c.ID = id
-	}
-	if v, ok := n.Meta[basetypes.MetaType].(string); ok {
-		c.Type = model.ContractType(v)
-	}
-	if v, ok := n.Meta[basetypes.MetaRole].(string); ok {
-		c.Role = model.Role(v)
-	}
-	if v, ok := n.Meta[basetypes.MetaSymbolID].(string); ok {
-		c.SymbolID = v
-	}
-	if v, ok := n.Meta[basetypes.MetaLine].(int); ok {
-		c.Line = v
-	}
-	if v, ok := n.Meta[basetypes.MetaConfidence].(float64); ok {
-		c.Confidence = v
-	}
-	if v, ok := n.Meta[basetypes.MetaContractMeta].(map[string]any); ok {
-		c.Meta = v
-	}
-	c.WorkspaceID = n.WorkspaceID
-	c.ProjectID = n.ProjectID
-	c.PkgName = n.PkgName
-	return c
-}
-
-func attachSymbolFromEdges(g memstore.Store, contractNodeID string, c *model.Contract) {
-	for _, e := range g.GetInEdges(contractNodeID) {
-		if e == nil {
-			continue
-		}
-		switch e.Kind {
-		case basetypes.EdgeProvides:
-			c.SymbolID = e.From
-			c.Role = model.RoleProvider
-		case basetypes.EdgeConsumes:
-			c.SymbolID = e.From
-			c.Role = model.RoleConsumer
-		}
-	}
+	return contractctx.BuildRegistry(g, repoPrefix)
 }
 
 func commitMatchedEdges(g memstore.Store, result matching.MatchResult) {
@@ -173,7 +106,7 @@ func scanFilePaths(g memstore.Store, repoPrefix string) []string {
 	seen := make(map[string]struct{})
 
 	var paths []string
-	for _, n := range contractNodes(g, repoPrefix) {
+	for _, n := range contractctx.ContractNodes(g, repoPrefix) {
 		if n == nil || n.FilePath == "" {
 			continue
 		}

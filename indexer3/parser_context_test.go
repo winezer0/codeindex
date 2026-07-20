@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/resolver3/tsaliasutil"
+	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -24,7 +24,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 		repoPrefix:  "repo-a",
 		workspaceID: "ws-1",
 		rootPath:    root,
-		tsalias:     tsaliasutil.New(),
+		tsalias:     tsalias.New(),
 	}
 	idx.Phase0PreScan(root)
 

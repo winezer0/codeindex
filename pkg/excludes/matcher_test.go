@@ -12,7 +12,7 @@ func TestMatcher_Nil(t *testing.T) {
 }
 
 func TestMatcher_Builtin(t *testing.T) {
-	m := New(Builtin)
+	m := NewMatcher(Builtin)
 	cases := []struct {
 		path string
 		want bool
@@ -39,7 +39,7 @@ func TestMatcher_Builtin(t *testing.T) {
 
 func TestMatcher_Negation(t *testing.T) {
 	// Exclude all of dist, except dist/keep
-	m := New([]string{"dist/", "!dist/keep/**"})
+	m := NewMatcher([]string{"dist/", "!dist/keep/**"})
 	if !m.MatchRel("dist/junk.txt") {
 		t.Error("dist/junk.txt should be excluded")
 	}
@@ -49,7 +49,7 @@ func TestMatcher_Negation(t *testing.T) {
 }
 
 func TestMatcher_CommentsAndEmpty(t *testing.T) {
-	m := New([]string{"", "# comment", "foo/"})
+	m := NewMatcher([]string{"", "# comment", "foo/"})
 	pats := m.Patterns()
 	if len(pats) != 1 || pats[0] != "foo/" {
 		t.Errorf("expected [foo/], got %v", pats)

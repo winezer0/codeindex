@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/winezer0/codeindex/entrypoints"
+	"github.com/winezer0/codeindex/separser/entrypoints"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -145,5 +145,5 @@ func (idx *Indexer3) detectEntrypoints(relPath, lang string, src []byte, result 
 	if result == nil {
 		return 0
 	}
-	return entrypoints.DetectWithSource(relPath, lang, src, result.Nodes, result.Edges)
+	return entrypoints.Detect(relPath, lang, src, result)
 }

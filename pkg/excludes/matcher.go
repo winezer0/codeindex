@@ -15,12 +15,12 @@ type Matcher struct {
 	patterns []string
 }
 
-// New 编译给定的模式列表为一个 Matcher。nil/空列表是合法的，且不会匹配任何内容。
+// NewMatcher 编译给定的模式列表为一个 Matcher。nil/空列表是合法的，且不会匹配任何内容。
 //
 // 模式会被转换为 Unicode NFC 格式，以便命名非 ASCII 目录的模式
 // 能够匹配文件系统遍历产生的任意 Unicode 形式的路径 —— MatchRel 在测试前也会
 // 将候选路径转换为相同格式。
-func New(patterns []string) *Matcher {
+func NewMatcher(patterns []string) *Matcher {
 	cleaned := make([]string, 0, len(patterns))
 	for _, p := range patterns {
 		p = strings.TrimSpace(p)
@@ -47,7 +47,7 @@ func (m *Matcher) Patterns() []string {
 
 // MatchRel 报告一个仓库根目录相对路径是否被排除。
 // 路径分隔符会被规范化为正斜杠，路径也会在匹配前转换为 Unicode NFC ——
-// 与 New 规范化模式的方式一致 —— 因此无论操作系统提供的是分解形式（macOS NFD）
+// 与 NewMatcher 规范化模式的方式一致 —— 因此无论操作系统提供的是分解形式（macOS NFD）
 // 还是预组合形式（Linux / git NFC），非 ASCII 路径组件都能与其模式正确比较。
 func (m *Matcher) MatchRel(relPath string) bool {
 	if m == nil || m.ign == nil {

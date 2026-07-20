@@ -26,11 +26,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/winezer0/codeindex/context/repodetect"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer3"
+	"github.com/winezer0/codeindex/precontext/repodetect"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"

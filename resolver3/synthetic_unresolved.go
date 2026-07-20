@@ -18,10 +18,10 @@ func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.To
 		Method:     tn.Method,
 		PkgName:    tn.PkgName,
 		Language:   language,
-		Ecosys:     "external",
 		ArgCount:   tn.ArgCount,
 		IsResolved: true,
 	}
+	source := basetypes.SourceUnknown
 	nodeID := toNode.ToNodeID()
 	if r.graph.GetNode(nodeID) == nil {
 		r.graph.AddNode(&basetypes.Node{
@@ -31,16 +31,13 @@ func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.To
 			TypeName: tn.TypeName,
 			PkgName:  tn.PkgName,
 			Language: language,
-			Ecosys:   "external",
-			Meta: map[string]any{
-				basetypes.MetaSynthetic: true,
-				basetypes.MetaExternal:  true,
-			},
+			Meta:     syntheticNodeMeta(source, nil),
 		})
 	}
 	e.To = nodeID
+	e.Source = source
 	e.Confidence = 0.6
-	e.Origin = basetypes.OriginASTResolved
+	e.Origin = basetypes.OriginASTInferred
 	return true
 }
 

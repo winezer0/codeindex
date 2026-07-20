@@ -223,7 +223,7 @@ func (e *Engine) EnableConcurrency()
 | `DeadCode(opts)` | 死代码候选 | 优先 `e.dcc.DeadCodeCandidates`，降级 Go 层全图扫描（无入边节点） |
 | `Hotspots(opts)` | 热点节点（高影响） | 优先 `e.pr.PageRank`，降级 `e.ndeg` 度数排序 |
 | `OrphanNodes(opts)` | 零出边/零入边节点 | `e.ndeg.NodeDegreeCounts` 找 InCount=0 或 OutCount=0 |
-| `EntryPoints(opts)` | 入口点节点 | 查 `Meta["entry_point_kind"]` 非空（entrypoints 打的标） |
+| `EntryPoints(opts)` | 入口点节点 | 查 `Meta["entry_points"]` 非空（entrypoints 打的标，第一个元素为主入口） |
 | `UnresolvedTargets(opts)` | 未解析目标报告 | 扫 `UNRS::`/`ext::`/`grpc::` 前缀节点 |
 | `ConnectivityReport()` | 连通性健康报告 | `e.ndeg` 聚合 + 可选 zeroedge 分类 |
 
@@ -515,7 +515,7 @@ rules:
 | 6.1 | `DeadCode`（优先 DeadCodeCandidator，降级 Go 层） | 死代码候选正确 |
 | 6.2 | `Hotspots`（优先 PageRanker，降级度数） | 热点排序正确 |
 | 6.3 | `OrphanNodes`（NodeDegreeAggregator） | 零度节点正确 |
-| 6.4 | `EntryPoints`（Meta["entry_point_kind"] 非空） | 入口点正确 |
+| 6.4 | `EntryPoints`（Meta["entry_points"] 非空） | 入口点正确 |
 | 6.5 | `UnresolvedTargets`（前缀扫描） | 未解析目标报告正确 |
 | 6.6 | `ConnectivityReport` | 连通性健康报告正确 |
 
@@ -583,7 +583,7 @@ rules:
 - `dataflow_test.go`：source→param→func→return→sink 污染路径
 - `hierarchy_test.go`：Interface←Impl1/Impl2 + Base←Derived + override 链
 - `closure_test.go`：file→import→import 传递依赖
-- `audit_test.go`：含死代码节点 + 高入度热点 + entry_point_kind 标记节点
+- `audit_test.go`：含死代码节点 + 高入度热点 + entry_points  标记节点
 
 ### 10.3 验收准则
 
@@ -626,7 +626,7 @@ rules:
 | 虚调用目标集（动态派发风险） | `VirtualCallTargets(call)` | EdgeCalls+EdgeImplements |
 | 死代码攻击面收敛 | `DeadCode()` | DeadCodeCandidator |
 | 热点识别（核心模块） | `Hotspots()` | PageRanker |
-| 入口点审计 | `EntryPoints()` | Meta["entry_point_kind"] 非空 |
+| 入口点审计 | `EntryPoints()` | Meta["entry_points"] 非空 |
 | 未解析目标报告 | `UnresolvedTargets()` | 前缀扫描 |
 | 模块依赖审计 | `ImportClosure(files)` | EdgeImports+Calls |
 | 孤立节点检测 | `OrphanNodes()` | NodeDegreeAggregator |

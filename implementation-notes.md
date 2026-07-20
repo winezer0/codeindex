@@ -72,3 +72,26 @@
 - File-extension knowledge moved into `parser/langmeta/detect`; this remains non-semantic parser metadata.
 - JS/Python builtin instance-method knowledge moved into `parser/langmeta/builtin`; resolver can reuse the existing builtin registry instead of a second table.
 - Resolver-only call arity matching now lives inside `codeindex/resolver3` and filters same-name callable candidates using `Edge.ArgCount`, `ToNode.ArgCount`, `Node.ArgCount`, and `EdgeParamOf` counts.
+- 2026-07-20: Converged resolver synthetic target metadata. Resolver-generated placeholder nodes no longer write Ecosys=external or new MetaExternal=true; external/import source is represented by Edge.Source and synthetic node shape is represented by Node.Meta[MetaSynthetic] plus Node.Meta[MetaSource]. Synthetic fallback origins were downgraded from st_resolved to st_inferred where targets are resolver placeholders.
+- Updated the Go relationship analysis report to classify external relationships from Edge.Source instead of ToNode.Ecosys. The refreshed Go report now shows stdlib imports as source=std, empty ecosystem, and origin=ast_inferred.
+
+## 2026-07-20 entry point audit edges
+
+- Entry point detection now writes both node metadata and graph topology. Nodes keep `Meta["entry_points"]` as the multi-identity list, while each detected identity also creates a `framework_entry` edge.
+- Added `basetypes.EdgeFrameworkEntry` and `basetypes.ViaFrameworkEntry`. `Via` records the stable generation channel (`framework.entry`); the specific entry identity remains in edge/node `Meta["entry_points"]`.
+- Each file gets a synthetic `KindBuiltin` runtime node per entry identity. The edge direction is runtime node -> entry node, so audit queries can find entry points from incoming edges and structural dead-code checks can treat them as reachable when `framework_entry` is allowed.
+
+## 2026-07-20 context and resolver split
+
+- TypeScript alias context construction now lives in `context/tsalias` and `context/tsaliascache`; `resolver3/tsaliasresolve` and `resolver3/tsaliasutil` only consume prepared alias maps.
+- `modules.PackageIndex` is now a compatibility alias over `context/packageindex.PackageIndex`, so project package-name context is created outside resolver packages.
+- `resolver3/imports.ResolveProjectInternalImports` now receives `*packageindex.PackageIndex` explicitly. Phase0 builds the context on `Indexer3`, and Phase2 passes it into the import resolver without package-global resolver state.
+- Parser context construction moved into `context/parserctx`. `indexer3` now only ensures cached context inputs exist and delegates `basetypes.ParserContext` assembly to the context package.
+- Contract registry reconstruction moved into `context/contractctx`. `contracts4/resolve` now consumes the rebuilt registry for graph passes, while `resolve.BuildRegistry` remains a compatibility wrapper.
+
+## 2026-07-20 Phase0 precontext boundary
+
+- `Phase0PreScan` now only prepares parser precontext: manifest specs, TypeScript aliases, and package index. It no longer adds graph nodes or edges.
+- Dependency module and workspace graph artifacts moved to `indexer3/internal/modulegraph` and are materialized at the start of Phase2 from the cached precontext.
+- Import-to-module dependency linking moved out of `precontext/modules` into `resolver3/imports` as `LinkModuleImports` / `LinkModuleImportsIn`.
+- `precontext/modules` now keeps manifest/workspace parsing data and pure module ID helpers only; graph-writing APIs were removed from that package.

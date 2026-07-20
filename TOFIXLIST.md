@@ -141,7 +141,7 @@
 ## 当前推荐顺序
 
 1. P0-3：防止本地 import/include/use 被 external fallback 吞掉。
-2. P0-4：实现低可信 synthetic external 分层，避免 resolved 质量失真。
+2. P0-4：实现低可信 synthetic 分层，避免 resolved 质量失真。
 3. P1-4：清理 contains/imports 语义重复。
 4. P1-5：多候选关系记录 candidates。
 5. P1-6：过滤 generated/build 输出目录。

@@ -1,0 +1,51 @@
+package parserctx
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/tsalias"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestBuildUsesContextHints(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "go.mod", "module example.com/app\n\nrequire github.com/acme/lib v1.2.3\n")
+	writeTestFile(t, root, "package.json", `{"dependencies":{"shared":"npm:@acme/shared-lib@1.4.0"}}`)
+	writeTestFile(t, root, "tsconfig.json", `{"compilerOptions":{"baseUrl":".","paths":{"@app/*":["src/app/*"]}}}`)
+	writeTestFile(t, root, "internal/service/service.go", "package service\n")
+	writeTestFile(t, root, "src/app/util.ts", "export const x = 1\n")
+
+	pkgIndex := packageindex.NewPackageIndex()
+	require.NoError(t, pkgIndex.ScanRepo(root))
+	cache := tsalias.New()
+
+	pc := Build(Input{
+		AbsRoot:      root,
+		RelPath:      "src/app/util.ts",
+		Language:     basetypes.LanguageTypeScript,
+		RepoPrefix:   "repo-a",
+		WorkspaceID:  "ws-1",
+		PackageIndex: pkgIndex,
+		TSAliasCache: cache,
+	})
+
+	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
+	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
+	require.Equal(t, "example.com/app/src/app", pc.Module.ModuleName)
+	require.Equal(t, "v1.2.3", pc.Module.Dependencies["github.com/acme/lib"])
+	require.Equal(t, "npm:@acme/shared-lib@1.4.0", pc.Module.Dependencies["@acme/shared-lib"])
+	require.True(t, pc.Module.WorkspacePkgs["example.com/app/internal/service"])
+	require.True(t, pc.Module.WorkspacePkgs["src/app"])
+	require.Equal(t, "src/app", pc.Module.PathAliases["@app"])
+}
+
+func writeTestFile(t *testing.T, root, relPath, content string) {
+	t.Helper()
+	fullPath := filepath.Join(root, filepath.FromSlash(relPath))
+	require.NoError(t, os.MkdirAll(filepath.Dir(fullPath), 0o755))
+	require.NoError(t, os.WriteFile(fullPath, []byte(content), 0o644))
+}

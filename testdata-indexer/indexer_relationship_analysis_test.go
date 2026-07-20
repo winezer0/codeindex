@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -64,6 +63,7 @@ type analysisCount struct {
 
 type goRelationshipSample struct {
 	Kind       string  `json:"kind"`
+	Source     string  `json:"source,omitempty"`
 	SourceFile string  `json:"sourceFile"`
 	Line       int     `json:"line"`
 	From       string  `json:"from"`
@@ -152,7 +152,7 @@ func buildGoRelationshipQueries(edges []*basetypes.Edge) []goRelationshipQuery {
 		newGoRelationshipQuery("imports", "kind=imports", edges, hasGoKind(basetypes.EdgeImports)),
 		newGoRelationshipQuery("type_relations", "kind in [implements,typed_as,returns]", edges, isGoTypeRelationEdge),
 		newGoRelationshipQuery("dataflow", "kind in [reads,writes,arg_of,value_flow]", edges, isGoDataflowEdge),
-		newGoRelationshipQuery("external", "to.ecosys=external", edges, isGoSyntheticExternalEdge),
+		newGoRelationshipQuery("external", "source in [std,dep,rpc,miss]", edges, isGoSyntheticExternalEdge),
 		newGoRelationshipQuery("unresolved", "to starts with UNRS", edges, isGoUnresolvedEdge),
 	}
 }
@@ -255,6 +255,7 @@ func newGoRelationshipSample(e *basetypes.Edge) goRelationshipSample {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	return goRelationshipSample{
 		Kind:       string(e.Kind),
+		Source:     e.Source,
 		SourceFile: e.SourceFile,
 		Line:       e.Line,
 		From:       e.From,
@@ -302,8 +303,7 @@ func isGoSyntheticExternalEdge(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
 	}
-	tn := basetypes.ParseUnifiedNodeID(e.To)
-	return tn.Ecosys == "external" || strings.Contains(e.To, "[Ecosys:external]")
+	return basetypes.IsExternalSource(e.Source)
 }
 
 func isGoLowConfidenceEdge(e *basetypes.Edge) bool {

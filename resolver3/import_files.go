@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 var importProbeExts = []string{"", ".go", ".ts", ".tsx", ".js", ".jsx", ".py", ".php", ".kt", ".java", ".cs", ".c", ".h", ".cpp", ".hpp", ".rs"}
@@ -91,12 +92,12 @@ func (ctx *ResolverContext) exactFilePath(path string) *basetypes.Node {
 }
 
 func (r *Resolver) resolveExternalImport(e *basetypes.Edge, importPath string) bool {
+	source := externalImportSource(e, importPath)
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ShortModuleName(importPath),
 		PkgName:    importPath,
 		Language:   edgeLanguage(e),
-		Ecosys:     "external",
 		ImportType: "package",
 		IsResolved: true,
 	}
@@ -111,15 +112,26 @@ func (r *Resolver) resolveExternalImport(e *basetypes.Edge, importPath string) b
 			Name:     toNode.Name,
 			PkgName:  importPath,
 			Language: toNode.Language,
-			Ecosys:   toNode.Ecosys,
-			Meta: map[string]any{
-				basetypes.MetaSynthetic: true,
-				basetypes.MetaExternal:  true,
-			},
+			Meta:     syntheticNodeMeta(source, nil),
 		})
 	}
 	e.To = nodeID
+	e.Source = source
 	e.Confidence = 0.7
-	e.Origin = basetypes.OriginASTResolved
+	e.Origin = basetypes.OriginASTInferred
 	return true
+}
+
+func externalImportSource(e *basetypes.Edge, importPath string) string {
+	if stdlib.IsStdLib(edgeLanguage(e), importPath) {
+		return basetypes.SourceStd
+	}
+	source := basetypes.NormalizeImportSource(e.Source)
+	if basetypes.IsExternalSource(source) {
+		return source
+	}
+	if source == basetypes.SourceImport {
+		return basetypes.SourceDep
+	}
+	return basetypes.SourceUnknown
 }

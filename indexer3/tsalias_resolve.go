@@ -4,7 +4,8 @@ import (
 	"path"
 	"strings"
 
-	"github.com/winezer0/codeindex/resolver3/tsalias"
+	"github.com/winezer0/codeindex/precontext/tsalias"
+	"github.com/winezer0/codeindex/resolver3/tsaliasresolve"
 	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
@@ -137,7 +138,7 @@ func (idx *Indexer3) resolveTSModulePath(modulePath, srcDir string, aliasMap *ts
 		return ""
 	}
 
-	repoRel := tsalias.Resolve(aliasMap, modulePath)
+	repoRel := tsaliasresolve.Resolve(aliasMap, modulePath)
 	if repoRel == "" {
 		return ""
 	}

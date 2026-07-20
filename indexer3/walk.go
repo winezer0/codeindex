@@ -39,7 +39,7 @@ func (idx *Indexer3) walkRepo(absRoot string) (walkResult, error) {
 		all := make([]string, 0, len(excludes.Builtin)+len(idx.config.ExcludePatterns))
 		all = append(all, excludes.Builtin...)
 		all = append(all, idx.config.ExcludePatterns...)
-		idx.excludeMatcher = excludes.New(all)
+		idx.excludeMatcher = excludes.NewMatcher(all)
 	})
 
 	// 按需初始化层级 ignore 文件 matcher

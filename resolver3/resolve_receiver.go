@@ -114,10 +114,9 @@ func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, 
 			PkgName:  spec.pkgName,
 			TypeName: receiverType,
 			Language: language,
-			Meta: map[string]any{
-				basetypes.MetaSynthetic: true,
-				basetypes.MetaBuiltin:   true,
-			},
+			Meta: syntheticNodeMeta(basetypes.SourceStd, map[string]any{
+				basetypes.MetaBuiltin: true,
+			}),
 		})
 	}
 	e.To = nodeID

@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/modules"
-	"github.com/winezer0/codeindex/resolver3/tsaliasutil"
+	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -27,7 +27,7 @@ func newTestIndexer(t *testing.T) *Indexer3 {
 	return idx
 }
 
-// TestPhase0PreScan_GoMod 验证 go.mod 扫描产出依赖节点。
+// TestPhase0PreScan_GoMod 验证 go.mod 扫描只缓存模块上下文。
 func TestPhase0PreScan_GoMod(t *testing.T) {
 	idx := newTestIndexer(t)
 	dir := t.TempDir()
@@ -35,16 +35,10 @@ func TestPhase0PreScan_GoMod(t *testing.T) {
 
 	idx.Phase0PreScan(dir)
 
-	allNodes := idx.graph.AllNodes()
-	foundDep := false
-	for _, n := range allNodes {
-		// BuildGraphArtifacts uses shortName, so the node name is "gin"
-		if n.Name == "gin" || n.Name == "github.com/gin-gonic/gin" {
-			foundDep = true
-			break
-		}
-	}
-	assert.True(t, foundDep, "should create dependency node from go.mod")
+	require.Len(t, idx.moduleSpecs, 1)
+	assert.Equal(t, "github.com/gin-gonic/gin", idx.moduleSpecs[0].Path)
+	assert.Empty(t, idx.graph.AllNodes(), "phase0 should not write graph nodes")
+	assert.Empty(t, idx.graph.AllEdges(), "phase0 should not write graph edges")
 }
 
 // TestPhase0PreScan_NoManifests 验证无清单文件时不 panic。
@@ -77,7 +71,7 @@ func TestPhase0PreScan_PackageIndex(t *testing.T) {
 // TestPhase0PreScan_AliasPreload 验证 TS 别名预加载。
 func TestPhase0PreScan_AliasPreload(t *testing.T) {
 	idx := newTestIndexer(t)
-	idx.tsalias = tsaliasutil.New()
+	idx.tsalias = tsalias.New()
 	dir := t.TempDir()
 
 	writeFileT(t, dir, "tsconfig.json", `{

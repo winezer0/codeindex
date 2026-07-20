@@ -5,15 +5,9 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/modules"
+	"github.com/winezer0/codeindex/precontext/packageindex"
 	"github.com/winezer0/parser/basetypes"
 )
-
-var pkgIndex *modules.PackageIndex
-
-func SetPackageIndex(idx *modules.PackageIndex) {
-	pkgIndex = idx
-}
 
 func ResolveRelativeImports(g graph_store.Store) int {
 	if g == nil {
@@ -115,8 +109,8 @@ func ResolveWorkspaceImports(g graph_store.Store) int {
 	return resolved
 }
 
-func ResolveProjectInternalImports(g graph_store.Store) int {
-	if g == nil || pkgIndex == nil {
+func ResolveProjectInternalImports(g graph_store.Store, idx *packageindex.PackageIndex) int {
+	if g == nil || idx == nil {
 		return 0
 	}
 	resolved := 0
@@ -137,7 +131,7 @@ func ResolveProjectInternalImports(g graph_store.Store) int {
 		if callerNode != nil && callerNode.FilePath != "" {
 			callerDir = filepath.Dir(callerNode.FilePath)
 		}
-		if dir, ok := pkgIndex.Resolve(callerDir, importPath); ok {
+		if dir, ok := idx.Resolve(callerDir, importPath); ok {
 			if n := findFileInDir(g, dir); n != nil {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 				e.To = n.ID

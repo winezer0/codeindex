@@ -32,16 +32,13 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 				Name:        toNode.Name,
 				PkgName:     toNode.PkgName,
 				Language:    toNode.Language,
-				Ecosys:      toNode.Ecosys,
 				RepoPrefix:  toNode.RepoPrefix,
 				WorkspaceID: toNode.WorkspaceID,
 				ProjectID:   toNode.ProjectID,
-				Meta: map[string]any{
-					basetypes.MetaSynthetic:    true,
+				Meta: syntheticExternalCallMeta(e.Source, map[string]any{
 					basetypes.MetaExternalCall: true,
 					basetypes.MetaImportPath:   toNode.PkgName,
-					basetypes.MetaEcosystem:    toNode.Ecosys,
-				},
+				}),
 			})
 		}
 		oldTo := e.To
@@ -58,7 +55,7 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 }
 
 func buildExternalCallToNode(e *basetypes.Edge) (basetypes.ToNode, bool) {
-	ecosystem, importPath := parseExternalTarget(e.To, e.Source)
+	_, importPath := parseExternalTarget(e.To, e.Source)
 	if importPath == "" {
 		return basetypes.ToNode{}, false
 	}
@@ -69,7 +66,6 @@ func buildExternalCallToNode(e *basetypes.Edge) (basetypes.ToNode, bool) {
 		Name:        externalCallName(oldTo, importPath),
 		PkgName:     importPath,
 		Language:    externalCallLanguage(oldTo),
-		Ecosys:      externalCallEcosystem(oldTo, ecosystem),
 		Version:     oldTo.Version,
 		ImportType:  externalCallImportType(oldTo),
 		RepoPrefix:  oldTo.RepoPrefix,
@@ -80,9 +76,21 @@ func buildExternalCallToNode(e *basetypes.Edge) (basetypes.ToNode, bool) {
 	return toNode, true
 }
 
+func syntheticExternalCallMeta(source string, extra map[string]any) map[string]any {
+	source = basetypes.NormalizeImportSource(source)
+	meta := map[string]any{
+		basetypes.MetaSynthetic: true,
+		basetypes.MetaSource:    source,
+	}
+	for k, v := range extra {
+		meta[k] = v
+	}
+	return meta
+}
+
 func isCanonicalExternalCallTarget(target string, g graph_store.Store) bool {
 	tn := basetypes.ParseToNode(target)
-	if !tn.IsResolved || tn.PkgName == "" || tn.Ecosys == "" {
+	if !tn.IsResolved || tn.PkgName == "" {
 		return false
 	}
 	if tn.NodeKind != basetypes.KindModule && tn.NodeKind != basetypes.KindFunction && tn.NodeKind != basetypes.KindMethod {
@@ -123,14 +131,7 @@ func externalCallLanguage(oldTo basetypes.ToNode) string {
 	if oldTo.Language != "" {
 		return oldTo.Language
 	}
-	return "external"
-}
-
-func externalCallEcosystem(oldTo basetypes.ToNode, fallback string) string {
-	if oldTo.Ecosys != "" {
-		return oldTo.Ecosys
-	}
-	return fallback
+	return ""
 }
 
 func externalCallImportType(oldTo basetypes.ToNode) string {
@@ -141,10 +142,6 @@ func externalCallImportType(oldTo basetypes.ToNode) string {
 }
 
 func isExternalTarget(to, source string) bool {
-	toNode := basetypes.ParseToNode(to)
-	if toNode.Ecosys != "" && (toNode.PkgName != "" || toNode.Name != "") {
-		return true
-	}
 	return basetypes.IsExternalSource(source)
 }
 

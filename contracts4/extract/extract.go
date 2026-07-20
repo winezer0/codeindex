@@ -2,9 +2,9 @@
 package extract
 
 import (
-	"github.com/winezer0/codeindex/contracts4/cfgscan"
-	"github.com/winezer0/codeindex/contracts4/codescan"
 	"github.com/winezer0/codeindex/contracts4/model"
+	cfgscan2 "github.com/winezer0/codeindex/separser/cfgscan"
+	codescan2 "github.com/winezer0/codeindex/separser/codescan"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -28,16 +28,16 @@ type Extractor interface {
 // BuiltinExtractors 杩斿洖鍐呯疆婧愮爜涓庨厤缃绾︽彁鍙栧櫒銆?// 杩斿洖鍊间负鏂板垏鐗囷紝璋冪敤鏂瑰彲鎸夐渶杩囨护鎴栨墿灞曘€?
 func BuiltinExtractors() []Extractor {
 	return []Extractor{
-		&codescan.HTTPExtractor{},
-		&codescan.GRPCExtractor{},
-		&codescan.GraphQLExtractor{},
-		&codescan.ThriftExtractor{},
-		&codescan.HandlerBindExtractor{},
-		&cfgscan.DrupalExtractor{},
-		&cfgscan.FileBasedExtractor{},
-		&cfgscan.GoModExtractor{},
-		&cfgscan.OpenAPIExtractor{},
-		&cfgscan.PlayExtractor{},
+		&codescan2.HTTPExtractor{},
+		&codescan2.GRPCExtractor{},
+		&codescan2.GraphQLExtractor{},
+		&codescan2.ThriftExtractor{},
+		&codescan2.HandlerBindExtractor{},
+		&cfgscan2.DrupalExtractor{},
+		&cfgscan2.FileBasedExtractor{},
+		&cfgscan2.GoModExtractor{},
+		&cfgscan2.OpenAPIExtractor{},
+		&cfgscan2.PlayExtractor{},
 	}
 }
 

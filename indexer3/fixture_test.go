@@ -5,7 +5,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer3"
-	"github.com/winezer0/codeindex/modules"
+	"github.com/winezer0/codeindex/precontext/modules"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )

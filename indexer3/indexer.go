@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/modules"
 	"github.com/winezer0/codeindex/pkg/excludes"
+	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/packageindex"
+	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/resolver3"
-	"github.com/winezer0/codeindex/resolver3/tsaliasutil"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semmgr"
@@ -43,10 +44,10 @@ type Indexer3 struct {
 	parsePoolMu sync.Mutex
 
 	// TypeScript path alias resolution
-	tsalias *tsaliasutil.Resolver
+	tsalias *tsalias.Cache
 
 	// Package name index for project-internal import resolution
-	packageIndex *modules.PackageIndex
+	packageIndex *packageindex.PackageIndex
 	moduleSpecs  []modules.Spec
 
 	// Workspace membership for cross-repo resolution
@@ -99,7 +100,7 @@ func New(
 	// Build exclude matcher (lazy, via excludeOnce)
 	if len(cfg.ExcludePatterns) > 0 {
 		idx.excludeOnce.Do(func() {
-			idx.excludeMatcher = excludes.New(cfg.ExcludePatterns)
+			idx.excludeMatcher = excludes.NewMatcher(cfg.ExcludePatterns)
 		})
 	}
 
@@ -129,7 +130,7 @@ func New(
 
 	phaseStart = time.Now()
 	// TypeScript path alias resolver (always enabled)
-	idx.tsalias = tsaliasutil.New()
+	idx.tsalias = tsalias.New()
 	idx.logPhase("new.ts_alias_resolver", phaseStart)
 
 	return idx, nil
@@ -225,6 +226,6 @@ func (idx *Indexer3) Graph() graph_store.Store { return idx.graph }
 func (idx *Indexer3) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
 
 // PackageIndex 返回包名索引，供测试中检查。
-func (idx *Indexer3) PackageIndex() *modules.PackageIndex {
+func (idx *Indexer3) PackageIndex() *packageindex.PackageIndex {
 	return idx.packageIndex
 }
