@@ -20,10 +20,11 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 }
 
 func (idx *Indexer) projectIDForRelPath(relPath string) string {
-	if idx == nil || idx.projectIndex == nil {
+	ctx := idx.prectx
+	if ctx.ProjectIndex == nil {
 		return ""
 	}
-	project, ok := idx.projectIndex.LookupRelPath(relPath)
+	project, ok := ctx.ProjectIndex.LookupRelPath(relPath)
 	if !ok {
 		return ""
 	}
@@ -47,8 +48,9 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID string
 }
 
 func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID string) {
-	node.RepoPrefix = idx.repoPrefix
-	node.WorkspaceID = idx.workspaceID
+	repo := idx.prectx.Repo
+	node.RepoPrefix = repo.RepoPrefix
+	node.WorkspaceID = repo.WorkspaceID
 	if node.ProjectID == "" {
 		node.ProjectID = projectID
 	}
@@ -84,11 +86,12 @@ func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[stri
 	if toNode.ID == "" {
 		return
 	}
+	repo := idx.prectx.Repo
 	if toNode.RepoPrefix == "" {
-		toNode.RepoPrefix = idx.repoPrefix
+		toNode.RepoPrefix = repo.RepoPrefix
 	}
 	if toNode.WorkspaceID == "" {
-		toNode.WorkspaceID = idx.workspaceID
+		toNode.WorkspaceID = repo.WorkspaceID
 	}
 	if toNode.ProjectID == "" {
 		toNode.ProjectID = projectID

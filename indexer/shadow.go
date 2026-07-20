@@ -52,12 +52,13 @@ type shadowSwapResult struct {
 // 返回 shadowSwapResult.active=false 时，调用方无需做任何清理。
 // 返回 active=true 时，调用方有责任在 IndexCtx 返回前（无论是否出错）调用 restoreShadow 或 drainShadow。
 func (idx *Indexer) maybeShadowSwap(fileCount int) shadowSwapResult {
+	repoPrefix := idx.prectx.Repo.RepoPrefix
 	bl, blOK := idx.graph.(graph_store.BulkLoader)
 	firstIndex := idx.indexCount.Load() == 0
 	belowMax := fileCount <= shadowMaxFileCount()
 
 	idx.logger.Info("indexer: shadow-swap decision",
-		zap.String("repo", idx.repoPrefix),
+		zap.String("repo", repoPrefix),
 		zap.Bool("bulk_loader", blOK),
 		zap.Bool("first_index", firstIndex),
 		zap.Int("files", fileCount),
@@ -72,9 +73,9 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) shadowSwapResult {
 
 	// 热重启安全：驱逐该 repo 的旧数据，确保 BulkLoad INSERT-only 路径不会冲突。
 	if idx.graph.NodeCount() > 0 {
-		if n, e := idx.graph.EvictRepo(idx.repoPrefix); n > 0 || e > 0 {
+		if n, e := idx.graph.EvictRepo(repoPrefix); n > 0 || e > 0 {
 			idx.logger.Info("indexer: evicted stale repo rows before bulk reload (warm restart)",
-				zap.String("repo", idx.repoPrefix),
+				zap.String("repo", repoPrefix),
 				zap.Int("nodes", n), zap.Int("edges", e))
 		}
 	}
@@ -122,11 +123,12 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 	if !res.active {
 		return nil
 	}
+	repoPrefix := idx.prectx.Repo.RepoPrefix
 
 	const chunkSize = 100_000
 
 	idx.logger.Info("indexer: drain start (shadow → disk)",
-		zap.String("repo", idx.repoPrefix),
+		zap.String("repo", repoPrefix),
 		zap.Int("shadow_nodes", res.shadow.NodeCount()),
 		zap.Int("shadow_edges", res.shadow.EdgeCount()),
 	)
@@ -172,7 +174,7 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 	}
 
 	idx.logger.Info("indexer: drain complete",
-		zap.String("repo", idx.repoPrefix),
+		zap.String("repo", repoPrefix),
 	)
 
 	// 恢复 idx.graph 到磁盘存储

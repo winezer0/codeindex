@@ -67,9 +67,12 @@ func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 		Nodes: []*basetypes.Node{node},
 		Edges: []*basetypes.Edge{{From: oldID, To: externalID, Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep}},
 	}
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))
 	idx := &Indexer{repoPrefix: "repo-a", workspaceID: "workspace-a"}
+	idx.Phase0PreScan(root)
 
-	idx.applyIdentityScope(t.TempDir(), "main.go", result)
+	idx.applyIdentityScope(root, "main.go", result)
 
 	require.Equal(t, externalID, result.Edges[0].To)
 }

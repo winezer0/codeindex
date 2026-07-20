@@ -16,15 +16,16 @@ func (idx *Indexer) Phase2EnrichGraph() {
 	if idx == nil || idx.graph == nil {
 		return
 	}
+	ctx := idx.prectx
 	enrich.Run(enrich.Input{
 		Graph:        idx.graph,
-		Specs:        idx.moduleSpecs,
-		Workspace:    idx.moduleWorkspace,
-		Members:      idx.moduleWorkspacePk,
-		PackageIndex: idx.packageIndex,
-		TSAliasCache: idx.tsalias,
-		RepoPrefix:   idx.repoPrefix,
-		RootPath:     idx.rootPath,
+		Specs:        ctx.Manifests,
+		Workspace:    ctx.Workspace,
+		Members:      ctx.Members,
+		PackageIndex: ctx.PackageIndex,
+		TSAliasCache: ctx.TSAliasCache,
+		RepoPrefix:   ctx.Repo.RepoPrefix,
+		RootPath:     ctx.Repo.RootPath,
 		Logger:       idx.logger,
 	})
 }
@@ -35,8 +36,9 @@ func (idx *Indexer) Phase3ResolveGraph() {
 		return
 	}
 	var lspHelper any
+	repo := idx.prectx.Repo
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
-		lspHelper = idx.semanticMgr.BuildLSPHelper(idx.rootPath, idx.repoPrefix)
+		lspHelper = idx.semanticMgr.BuildLSPHelper(repo.RootPath, repo.RepoPrefix)
 	}
 
 	res := resolverpipeline.Run(resolverpipeline.Input{
@@ -48,7 +50,7 @@ func (idx *Indexer) Phase3ResolveGraph() {
 	idx.resolver = res.Resolver
 
 	if idx.shouldRunSemanticEnrichment() {
-		roots := map[string]string{idx.config.RepoPrefix: idx.rootPath}
+		roots := map[string]string{repo.RepoPrefix: repo.RootPath}
 		if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
 			idx.logger.Warn("semantic enrichment failed", zap.Error(err))
 		} else if len(results) > 0 {
@@ -58,7 +60,7 @@ func (idx *Indexer) Phase3ResolveGraph() {
 
 	resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Graph:      idx.graph,
-		RepoPrefix: idx.repoPrefix,
-		RootPath:   idx.rootPath,
+		RepoPrefix: repo.RepoPrefix,
+		RootPath:   repo.RootPath,
 	})
 }

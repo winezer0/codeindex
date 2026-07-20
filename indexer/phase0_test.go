@@ -10,7 +10,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
-	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -35,8 +34,9 @@ func TestPhase0PreScan_GoMod(t *testing.T) {
 
 	idx.Phase0PreScan(dir)
 
-	require.Len(t, idx.moduleSpecs, 1)
-	assert.Equal(t, "github.com/gin-gonic/gin", idx.moduleSpecs[0].Path)
+	require.NotNil(t, idx.prectx)
+	require.Len(t, idx.prectx.Manifests, 1)
+	assert.Equal(t, "github.com/gin-gonic/gin", idx.prectx.Manifests[0].Path)
 	assert.Empty(t, idx.graph.AllNodes(), "phase0 should not write graph nodes")
 	assert.Empty(t, idx.graph.AllEdges(), "phase0 should not write graph edges")
 }
@@ -71,7 +71,6 @@ func TestPhase0PreScan_PackageIndex(t *testing.T) {
 // TestPhase0PreScan_AliasPreload 验证 TS 别名预加载。
 func TestPhase0PreScan_AliasPreload(t *testing.T) {
 	idx := newTestIndexer(t)
-	idx.tsalias = tsalias.New()
 	dir := t.TempDir()
 
 	writeFileT(t, dir, "tsconfig.json", `{
@@ -85,7 +84,8 @@ func TestPhase0PreScan_AliasPreload(t *testing.T) {
 	idx.rootPath = dir
 	idx.Phase0PreScan(dir)
 
-	coll := idx.tsalias.LoadCollection("frontend", dir)
+	require.NotNil(t, idx.prectx)
+	coll := idx.prectx.TSAliasCache.LoadCollection("frontend", dir)
 	assert.NotNil(t, coll, "alias collection should be loaded")
 }
 
@@ -98,8 +98,9 @@ func TestPhase0PreScan_ProjectIndex(t *testing.T) {
 
 	idx.Phase0PreScan(dir)
 
-	require.NotNil(t, idx.projectIndex)
-	project, ok := idx.projectIndex.LookupRelPath("services/order/main.go")
+	require.NotNil(t, idx.prectx)
+	require.NotNil(t, idx.prectx.ProjectIndex)
+	project, ok := idx.prectx.ProjectIndex.LookupRelPath("services/order/main.go")
 	require.True(t, ok)
 	assert.Equal(t, "order", project.ID)
 	assert.Equal(t, filepath.Join(dir, "services", "order"), project.Root)

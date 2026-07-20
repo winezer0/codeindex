@@ -11,11 +11,8 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
-	"github.com/winezer0/codeindex/precontext/manifest"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/packageindex"
-	"github.com/winezer0/codeindex/precontext/projectindex"
-	"github.com/winezer0/codeindex/precontext/tsalias"
-	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/tsmgr"
@@ -45,15 +42,8 @@ type Indexer struct {
 	parseQuar   *crashpool.Quarantine
 	parsePoolMu sync.Mutex
 
-	// TypeScript path alias resolution
-	tsalias *tsalias.Cache
-
-	// Package name index for project-internal import resolution
-	packageIndex      *packageindex.PackageIndex
-	projectIndex      *projectindex.Index
-	moduleSpecs       []manifest.Spec
-	moduleWorkspace   *workspace.WorkspaceManifest
-	moduleWorkspacePk []workspace.WorkspaceMember
+	// Phase0 parser precontext
+	prectx *precontext.Context
 
 	// Workspace membership for cross-repo resolution
 	workspaceFn func(repoPrefix string) string
@@ -132,11 +122,6 @@ func New(
 		idx.semanticMgr.RegisterBuiltinProviders()
 	}
 	idx.logPhase("new.semantic_manager", phaseStart)
-
-	phaseStart = time.Now()
-	// TypeScript path alias resolver (always enabled)
-	idx.tsalias = tsalias.New()
-	idx.logPhase("new.ts_alias_resolver", phaseStart)
 
 	return idx, nil
 }
@@ -232,5 +217,5 @@ func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
 
 // PackageIndex 返回包名索引，供测试中检查。
 func (idx *Indexer) PackageIndex() *packageindex.PackageIndex {
-	return idx.packageIndex
+	return idx.prectx.PackageIndex
 }

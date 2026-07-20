@@ -12,6 +12,7 @@ import (
 
 func TestResolveContracts_BasicMatching(t *testing.T) {
 	idx := newTestIndexer(t)
+	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "provider-contract", "http::GET::/api/users", model.RoleProvider, "provider1", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::GET::/api/users", model.RoleConsumer, "consumer1", "cli.go")
 
@@ -29,6 +30,7 @@ func TestResolveContracts_BasicMatching(t *testing.T) {
 
 func TestResolveContracts_NoContractFacts(t *testing.T) {
 	idx := newTestIndexer(t)
+	useMinimalPrecontext(t, idx)
 
 	require.NotPanics(t, func() {
 		resolveTestContracts(idx)
@@ -37,6 +39,7 @@ func TestResolveContracts_NoContractFacts(t *testing.T) {
 
 func TestResolveContracts_OrphanBinding(t *testing.T) {
 	idx := newTestIndexer(t)
+	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "provider-contract", "http::POST::/api/users", model.RoleProvider, "srv", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::POST::/api/users", model.RoleConsumer, "", "cli.go")
 	idx.graph.AddNode(&basetypes.Node{ID: "target_fn", Kind: basetypes.KindFunction, Name: "PostUser"})
@@ -48,6 +51,7 @@ func TestResolveContracts_OrphanBinding(t *testing.T) {
 
 func TestResolveContracts_SelfPairing(t *testing.T) {
 	idx := newTestIndexer(t)
+	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "provider-contract", "http::GET::/self", model.RoleProvider, "same", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::GET::/self", model.RoleConsumer, "same", "cli.go")
 
@@ -62,6 +66,7 @@ func TestResolveContracts_SelfPairing(t *testing.T) {
 
 func TestResolveContracts_WrapperInlining(t *testing.T) {
 	idx := newTestIndexer(t)
+	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "consumer-contract", "http::GET::/api/{param}", model.RoleConsumer, "wrapper", "cli.go")
 
 	require.NotPanics(t, func() {
@@ -96,10 +101,11 @@ func addContractFact(idx *Indexer, nodeID, contractID string, role model.Role, s
 }
 
 func resolveTestContracts(idx *Indexer) {
+	repo := idx.prectx.Repo
 	resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Graph:      idx.graph,
-		RepoPrefix: idx.repoPrefix,
-		RootPath:   idx.rootPath,
+		RepoPrefix: repo.RepoPrefix,
+		RootPath:   repo.RootPath,
 	})
 }
 

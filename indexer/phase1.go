@@ -75,7 +75,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	var result *basetypes.ExtractionResult
 	var parseErrs int
-	pc := idx.buildParserContext(absRoot, relPath, lang)
+	pc := idx.buildParserContext(relPath, lang)
 
 	if idx.parsePool != nil {
 		idx.parsePoolMu.Lock()

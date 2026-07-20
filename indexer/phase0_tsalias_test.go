@@ -39,12 +39,13 @@ func TestPhase0PreLoadsTsAlias(t *testing.T) {
 	idx.Phase0PreScan(dir)
 
 	// 验证缓存已填充
-	coll := idx.tsalias.LoadCollection("", dir)
+	require.NotNil(t, idx.prectx)
+	coll := idx.prectx.TSAliasCache.LoadCollection("", dir)
 	require.NotNil(t, coll, "Phase 0 should have pre-loaded tsalias collection")
 	assert.Greater(t, len(coll.Maps()), 0, "should have at least one alias map scope")
 
 	// 验证 Phase 0 的加载在 Phase 2 中可被复用（缓存命中）
-	coll2 := idx.tsalias.LoadCollection("", dir)
+	coll2 := idx.prectx.TSAliasCache.LoadCollection("", dir)
 	assert.Same(t, coll, coll2, "Phase 2 should use cached collection from Phase 0")
 }
 
@@ -90,9 +91,9 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 	// Phase 2: TS 别名解析
 	tsaliaslink.Resolve(tsaliaslink.Input{
 		Graph:      idx.graph,
-		Cache:      idx.tsalias,
-		RepoPrefix: idx.repoPrefix,
-		RootPath:   idx.rootPath,
+		Cache:      idx.prectx.TSAliasCache,
+		RepoPrefix: idx.prectx.Repo.RepoPrefix,
+		RootPath:   idx.prectx.Repo.RootPath,
 		Logger:     idx.logger,
 	})
 

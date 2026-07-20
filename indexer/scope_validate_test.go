@@ -34,7 +34,7 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 		},
 	}
 	idx.Phase0PreScan(root)
-	pc := idx.buildParserContext(root, "main.go", "go")
+	pc := idx.buildParserContext("main.go", "go")
 	result, err := idx.extractFile("main.go", "go", src, pc)
 	require.NoError(t, err)
 	if result.Tree != nil {

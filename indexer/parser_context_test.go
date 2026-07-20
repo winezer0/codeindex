@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/precontext/tsalias"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -24,11 +24,10 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 		repoPrefix:  "repo-a",
 		workspaceID: "ws-1",
 		rootPath:    root,
-		tsalias:     tsalias.New(),
 	}
 	idx.Phase0PreScan(root)
 
-	pc := idx.buildParserContext(root, "src/app/util.ts", basetypes.LanguageTypeScript)
+	pc := idx.buildParserContext("src/app/util.ts", basetypes.LanguageTypeScript)
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
 	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
 	require.Equal(t, "example.com/app/src/app", pc.Module.ModuleName)
@@ -46,7 +45,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	require.Equal(t, basetypes.SourceDep, pc.ClassifyImportSource("github.com/acme/lib/pkg"))
 }
 
-func TestBuildParserContextWithoutPhase0DoesNotBuildPackageIndex(t *testing.T) {
+func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
 	root := t.TempDir()
 	writeParserContextTestFile(t, root, "go.mod", "module example.com/app\n\nrequire github.com/acme/lib v1.2.3\n")
 	writeParserContextTestFile(t, root, "pkg/foo/foo.go", "package foo\n")
@@ -56,9 +55,16 @@ func TestBuildParserContextWithoutPhase0DoesNotBuildPackageIndex(t *testing.T) {
 		workspaceID: "ws-1",
 		rootPath:    root,
 	}
-	pc := idx.buildParserContext(root, "pkg/foo/foo.go", basetypes.LanguageGo)
+	idx.prectx = &precontext.Context{Repo: precontext.RepoContext{
+		RootPath:    root,
+		RepoPrefix:  "repo-a",
+		WorkspaceID: "ws-1",
+	}}
+
+	pc := idx.buildParserContext("pkg/foo/foo.go", basetypes.LanguageGo)
+	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
+	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
 	require.Empty(t, pc.Module.Dependencies)
-	require.Nil(t, idx.packageIndex)
 	require.Empty(t, pc.Module.WorkspacePkgs)
 }
 

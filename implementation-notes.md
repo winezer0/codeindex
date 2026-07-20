@@ -89,6 +89,7 @@
 - Parser context construction moved into `precontext/parserctx`. `indexer` now only ensures cached context inputs exist and delegates `basetypes.ParserContext` assembly to the precontext package.
 - Project boundary detection now runs in Phase0 through `precontext/projectindex`. Later parser-context assembly and identity scoping query the cached project index by repository-relative path, avoiding repeated marker-directory walks during parsing.
 - Project marker definitions now live in `precontext/projectindex`; the old `pkg/projectdetect` package and per-file `DetectProjectID` helper were removed so later phases cannot silently reintroduce parent-directory probing.
+- Added root-level `precontext.Context` as the Phase0 aggregate. It carries `RepoContext{RootPath, RepoPrefix, WorkspaceID}` plus manifest, workspace, package, project, and TypeScript alias contexts; `indexer` now stores this as `prectx` instead of separate Phase0 fields. Tests may inject a minimal `prectx.Repo` when they do not exercise full Phase0 scanning.
 - Contract registry reconstruction moved into `resolver/contracts`. Contract matching consumes the rebuilt registry for resolver graph passes.
 
 ## 2026-07-20 Phase0 precontext boundary
@@ -126,7 +127,7 @@
 - Added `enrich.Run` / `enrich.ResolveImports` and `resolver/pipeline.Run` so single-repo and multi-repo indexing share the same Phase2/Phase3 orchestration instead of maintaining duplicate pass lists.
 - Moved resolver-stage contract source reading and contract matching invocation to `resolver/pipeline.ResolveContracts`; `indexer` only passes graph/root/repo context.
 - Moved file-level contract extraction invocation to `separser/synthesis.AppendFile`, removing the `indexer` contract extraction helper.
-- Removed `buildParserContext` package-index fallback. Phase0 is now the only place that builds `PackageIndex`; direct parser-context construction without Phase0 keeps dependency hints but does not scan package directories.
+- Removed `buildParserContext` package-index fallback. Phase0 is now the only production path that builds `PackageIndex`; focused tests may construct minimal `precontext.Context` values directly.
 
 ## 2026-07-20 separser endpoint guard hookup
 
