@@ -1,4 +1,4 @@
-package tsaliasresolve
+package tsaliaslink
 
 import (
 	"os"
@@ -10,57 +10,57 @@ import (
 	"github.com/winezer0/codeindex/precontext/tsalias"
 )
 
-func TestResolve_WildcardAlias(t *testing.T) {
+func TestResolveAliasPath_WildcardAlias(t *testing.T) {
 	m := &tsalias.Map{
 		Entries: []tsalias.Alias{
 			{AliasPrefix: "@/", TargetPrefix: "src/", HasWildcard: true},
 		},
 	}
-	assert.Equal(t, "src/lib/foo", Resolve(m, "@/lib/foo"))
+	assert.Equal(t, "src/lib/foo", resolveAliasPath(m, "@/lib/foo"))
 }
 
-func TestResolve_ExactAlias(t *testing.T) {
+func TestResolveAliasPath_ExactAlias(t *testing.T) {
 	m := &tsalias.Map{
 		Entries: []tsalias.Alias{
 			{AliasPrefix: "$utils", TargetPrefix: "src/util/index.ts"},
 		},
 	}
-	assert.Equal(t, "src/util/index", Resolve(m, "$utils"))
-	assert.Equal(t, "", Resolve(m, "$utils/format"))
+	assert.Equal(t, "src/util/index", resolveAliasPath(m, "$utils"))
+	assert.Equal(t, "", resolveAliasPath(m, "$utils/format"))
 }
 
-func TestResolve_BaseURLPrepended(t *testing.T) {
+func TestResolveAliasPath_BaseURLPrepended(t *testing.T) {
 	m := &tsalias.Map{
 		BaseURL: "src",
 		Entries: []tsalias.Alias{
 			{AliasPrefix: "@/", TargetPrefix: "", HasWildcard: true},
 		},
 	}
-	assert.Equal(t, "src/lib/foo", Resolve(m, "@/lib/foo"))
+	assert.Equal(t, "src/lib/foo", resolveAliasPath(m, "@/lib/foo"))
 }
 
-func TestResolve_LongestPrefixWins(t *testing.T) {
+func TestResolveAliasPath_LongestPrefixWins(t *testing.T) {
 	m := &tsalias.Map{
 		Entries: []tsalias.Alias{
 			{AliasPrefix: "@components/", TargetPrefix: "src/components/", HasWildcard: true},
 			{AliasPrefix: "@/", TargetPrefix: "src/", HasWildcard: true},
 		},
 	}
-	assert.Equal(t, "src/components/Button", Resolve(m, "@components/Button"))
-	assert.Equal(t, "src/Button", Resolve(m, "@/Button"))
+	assert.Equal(t, "src/components/Button", resolveAliasPath(m, "@components/Button"))
+	assert.Equal(t, "src/Button", resolveAliasPath(m, "@/Button"))
 }
 
-func TestResolve_NoMatch(t *testing.T) {
+func TestResolveAliasPath_NoMatch(t *testing.T) {
 	m := &tsalias.Map{
 		Entries: []tsalias.Alias{
 			{AliasPrefix: "@/", TargetPrefix: "src/", HasWildcard: true},
 		},
 	}
-	assert.Equal(t, "", Resolve(m, "react"))
-	assert.Equal(t, "", Resolve(nil, "@/foo"))
+	assert.Equal(t, "", resolveAliasPath(m, "react"))
+	assert.Equal(t, "", resolveAliasPath(nil, "@/foo"))
 }
 
-func TestResolve_LoadedContextUsesDiskGroundedTarget(t *testing.T) {
+func TestResolveAliasPath_LoadedContextUsesDiskGroundedTarget(t *testing.T) {
 	root := t.TempDir()
 	cfg := `{
   "compilerOptions": {
@@ -80,9 +80,9 @@ func TestResolve_LoadedContextUsesDiskGroundedTarget(t *testing.T) {
 	m := col.FindForFile("app.ts")
 	require.NotNil(t, m)
 
-	assert.Equal(t, "src/Button", Resolve(m, "@/Button"))
-	assert.Equal(t, "src/config", Resolve(m, "$config"))
-	assert.Equal(t, "", Resolve(m, "react"))
+	assert.Equal(t, "src/Button", resolveAliasPath(m, "@/Button"))
+	assert.Equal(t, "src/config", resolveAliasPath(m, "$config"))
+	assert.Equal(t, "", resolveAliasPath(m, "react"))
 }
 
 func writeResolveFile(t *testing.T, path, content string) {

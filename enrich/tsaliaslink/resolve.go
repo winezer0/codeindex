@@ -5,7 +5,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/winezer0/codeindex/enrich/tsaliasresolve"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
@@ -150,7 +149,7 @@ func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoP
 		return ""
 	}
 
-	repoRel := tsaliasresolve.Resolve(aliasMap, modulePath)
+	repoRel := resolveAliasPath(aliasMap, modulePath)
 	if repoRel == "" {
 		return ""
 	}

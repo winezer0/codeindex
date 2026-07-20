@@ -83,7 +83,7 @@
 
 ## 2026-07-20 context and resolver split
 
-- TypeScript alias context construction now lives in `precontext/tsalias`; `enrich/tsaliasresolve` consumes prepared alias maps during Phase2.
+- TypeScript alias context construction now lives in `precontext/tsalias`; `enrich/tsaliaslink` consumes prepared alias maps during Phase2.
 - `modules.PackageIndex` is now a compatibility alias over `precontext/packageindex.PackageIndex`, so project package-name context is created outside resolver packages.
 - `enrich/importlink.ResolveProjectInternalImports` now receives `*packageindex.PackageIndex` explicitly. Phase0 builds the context on `indexer`, and Phase2 passes it into the import linker without package-global resolver state.
 - Parser context construction moved into `precontext/parserctx`. `indexer` now only ensures cached context inputs exist and delegates `basetypes.ParserContext` assembly to the precontext package.
@@ -101,7 +101,7 @@
 - Added `codeindex/enrich` as Phase2 package root for deterministic graph enhancement before resolver semantic passes.
 - Moved module/workspace graph materialization from `indexer/internal/modulegraph` to `enrich/module`.
 - Moved deterministic import path linking from `resolver/imports` to `enrich/importlink`, keeping resolver focused on UNRS and cross-file semantic resolution.
-- Moved TypeScript alias consumption from `resolver/tsaliasresolve` to `enrich/tsaliasresolve`; `precontext/tsalias` remains the alias-context producer.
+- Moved TypeScript alias consumption from resolver into `enrich/tsaliaslink`; `precontext/tsalias` remains the alias-context producer.
 - Split indexer scheduling into `Phase2EnrichGraph` followed by `Phase3ResolveGraph`; the old `Phase2ResolveEdges` and `Phase3GraphPasses` entry points were removed.
 - Removed ordinary import-edge rewriting from `resolver.ResolveAll`; file/module/external import materialization now runs in `enrich/importlink` before resolver builds reachability indexes.
 
@@ -114,7 +114,7 @@
 
 ## 2026-07-20 indexer orchestration cleanup
 
-- Moved TypeScript alias import-edge rewriting from `indexer` to `enrich/tsaliaslink`. `precontext/tsalias` remains context creation, `enrich/tsaliasresolve` remains pure alias target resolution, and `enrich/tsaliaslink` owns graph consumption.
+- Moved TypeScript alias import-edge rewriting from `indexer` to `enrich/tsaliaslink`. `precontext/tsalias` remains context creation; alias target resolution was folded into `enrich/tsaliaslink` because it only serves graph import-edge linking.
 - Moved module/workspace graph materialization behind `enrich/module.Materialize`; `indexer` now passes Phase0 contexts and no longer loops over module nodes/edges directly.
 - Phase0 now captures package-manager workspace context once and Phase2 consumes that cached context, avoiding workspace filesystem scanning during enrich.
 - Moved dataflow parameter materialization from `indexer` to `resolver/dataflow`, because it depends on already-resolved `EdgeCalls` after `Resolver.ResolveAll`.

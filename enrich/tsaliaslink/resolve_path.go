@@ -1,5 +1,4 @@
-// Package tsaliasresolve 消费 TypeScript 路径别名上下文并解析导入目标。
-package tsaliasresolve
+package tsaliaslink
 
 import (
 	"os"
@@ -9,8 +8,8 @@ import (
 	"github.com/winezer0/codeindex/precontext/tsalias"
 )
 
-// Resolve 使用别名上下文将 modulePath 解析为仓库相对路径。
-func Resolve(m *tsalias.Map, modulePath string) string {
+// resolveAliasPath 使用别名上下文将 modulePath 解析为仓库相对路径。
+func resolveAliasPath(m *tsalias.Map, modulePath string) string {
 	if m == nil || modulePath == "" {
 		return ""
 	}
