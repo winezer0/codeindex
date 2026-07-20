@@ -58,6 +58,9 @@ func typeNameFromEdgeTarget(ctx *ResolverContext, to string) string {
 	if target.TypeName != "" {
 		return simpleTypeName(target.TypeName)
 	}
+	if target.Name == "" && target.PkgName != "" {
+		return simpleTypeName(target.PkgName)
+	}
 	return simpleTypeName(target.Name)
 }
 

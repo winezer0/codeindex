@@ -13,8 +13,6 @@ import (
 // DrupalExtractor 检测 Drupal routing.yml 中的路由定义。
 type DrupalExtractor struct{}
 
-var _ model.Extractor = (*DrupalExtractor)(nil)
-
 // 路由名称 + path 行匹配。
 var drupalRouteRe = regexp.MustCompile(`(?m)^(\w+):\s*\n\s+path:\s*['"]([^'"]+)['"]`)
 

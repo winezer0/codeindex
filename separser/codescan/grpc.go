@@ -1,4 +1,4 @@
-// Package grpc 提供 gRPC RPC 服务契约提取功能。
+// Package codescan 提供源代码补充契约扫描器。
 package codescan
 
 import (
@@ -15,8 +15,6 @@ import (
 // GRPCExtractor 提取 gRPC 服务契约。
 type GRPCExtractor struct{}
 
-var _ model.Extractor = (*GRPCExtractor)(nil)
-
 // SupportedLanguages 返回支持的语言列表。
 func (e *GRPCExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "protobuf"}
@@ -25,69 +23,81 @@ func (e *GRPCExtractor) SupportedLanguages() []string {
 // Extract 扫描源码中的 gRPC 模式并返回契约。
 func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
-	var out []model.Contract
-
 	if strings.HasSuffix(filePath, ".proto") {
-		out = append(out, e.extractProtoProviders(filePath, src)...)
+		lang = "protobuf"
 	}
 
+	var out []model.Contract
+	if lang == "protobuf" {
+		out = append(out, extractProtoProviders(filePath, string(src))...)
+	}
 	out = append(out, e.extractServerRegistrations(lang, filePath, src, store)...)
 	out = append(out, e.extractConsumers(lang, filePath, src, store)...)
-
 	return out
 }
 
-// extractProtoProviders 从 .proto 文件提取服务定义。
-func (e *GRPCExtractor) extractProtoProviders(filePath string, src []byte) []model.Contract {
+type protoServiceSpec struct {
+	name string
+	body string
+}
+
+func extractProtoProviders(filePath, text string) []model.Contract {
 	var out []model.Contract
-	text := string(src)
-
-	// 解析 service 块?
-	serviceRe := regexp.MustCompile(`service\s+(\w+)\s*\{`)
-	rpcRe := regexp.MustCompile(`rpc\s+(\w+)\s*\(\s*(?:stream\s+)?(\w+)\s*\)\s+returns\s+\(\s*(?:stream\s+)?(\w+)\s*\)`)
-
-	services := serviceRe.FindAllStringSubmatchIndex(text, -1)
-	for _, svcMatch := range services {
-		serviceName := text[svcMatch[2]:svcMatch[3]]
-
-		// 查找该 service 内的所有 rpc
-		for _, rpcMatch := range rpcRe.FindAllStringSubmatchIndex(text, -1) {
-			methodName := text[rpcMatch[2]:rpcMatch[3]]
-			contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, serviceName, "")
-
+	for _, service := range parseProtoServices(text) {
+		for _, methodName := range parseProtoMethods(service.body) {
+			contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, service.name, "")
 			out = append(out, model.Contract{
 				ID:         contractID,
 				Type:       model.ContractGRPC,
 				Role:       model.RoleProvider,
 				FilePath:   filePath,
-				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
+				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
 				Confidence: 0.95,
 			})
 		}
 	}
-
 	return out
 }
 
-// extractServerRegistrations 提取 Go 服务端注册调用。
+func parseProtoServices(text string) []protoServiceSpec {
+	serviceRe := regexp.MustCompile(`service\s+(\w+)\s*\{`)
+	var services []protoServiceSpec
+	for _, m := range serviceRe.FindAllStringSubmatchIndex(text, -1) {
+		name := text[m[2]:m[3]]
+		bodyStart := m[1]
+		bodyEnd := findClosingBrace(text, bodyStart-1)
+		if bodyEnd <= bodyStart {
+			continue
+		}
+		services = append(services, protoServiceSpec{name: name, body: text[bodyStart:bodyEnd]})
+	}
+	return services
+}
+
+func parseProtoMethods(body string) []string {
+	rpcRe := regexp.MustCompile(`rpc\s+(\w+)\s*\(\s*(?:stream\s+)?\w+\s*\)\s+returns\s+\(\s*(?:stream\s+)?\w+\s*\)`)
+	var methods []string
+	for _, m := range rpcRe.FindAllStringSubmatchIndex(body, -1) {
+		methods = append(methods, body[m[2]:m[3]])
+	}
+	return methods
+}
+
 func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.Store) []model.Contract {
 	if lang != "go" {
 		return nil
 	}
 
-	var out []model.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := store.GetFileNodes(filePath)
-	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
-
-	// 匹配 Register<service>Server 调用两种风格
+	fileNodes := sortedFileNodes(store, filePath)
 	regRe := regexp.MustCompile(`Register(\w+)Server\s*\(`)
-	for _, m := range regRe.FindAllStringIndex(text, -1) {
+
+	var out []model.Contract
+	for _, m := range regRe.FindAllStringSubmatchIndex(text, -1) {
 		serviceName := text[m[2]:m[3]]
 		lineNum := model.LineAtOffset(lines, m[0])
 		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
-
 		contractID := model.MakeContractID(model.ContractGRPC, serviceName, "Register", serviceName, "")
 		out = append(out, model.Contract{
 			ID:         contractID,
@@ -100,129 +110,127 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 			Confidence: 0.85,
 		})
 	}
-
 	return out
 }
 
-// extractConsumers 提取 gRPC 客户端调用。
 func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.Store) []model.Contract {
-	var out []model.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
+	fileNodes := sortedFileNodes(store, filePath)
 
-	// Go: client.Method( 模式
-	if lang == "go" {
-		fileNodes := store.GetFileNodes(filePath)
-		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
-
-		callRe := regexp.MustCompile(`(\w+)\.(\w+)\(\s*(?:ctx|in)`)
-		for _, m := range callRe.FindAllStringSubmatchIndex(text, -1) {
-			serviceName := text[m[2]:m[3]]
-			methodName := text[m[4]:m[5]]
-
-			// 杩囨护鎺夐潪 gRPC 鐨勮皟鐢?
-			if !isGrpcClientCall(serviceName, text, m[0]) {
-				continue
-			}
-
-			lineNum := model.LineAtOffset(lines, m[0])
-			symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
-
-			contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, serviceName, "")
-			out = append(out, model.Contract{
-				ID:         contractID,
-				Type:       model.ContractGRPC,
-				Role:       model.RoleConsumer,
-				SymbolID:   symbolID,
-				FilePath:   filePath,
-				Line:       lineNum,
-				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
-				Confidence: 0.8,
-			})
-		}
-		return out
+	switch lang {
+	case "go":
+		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcGoClientServices(text), 0.82)
+	case "typescript", "javascript":
+		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcTSClientServices(text), 0.78)
+	case "python":
+		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcPythonClientServices(text), 0.75)
+	default:
+		return nil
 	}
+}
 
-	// TypeScript: client.method( 模式 (grpc-web / @grpc/grpc-js)
-	if lang == "typescript" || lang == "javascript" {
-		fileNodes := store.GetFileNodes(filePath)
-		sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
+func grpcGoClientServices(text string) map[string]string {
+	re := regexp.MustCompile(`(?m)(\w+)\s*(?::=|=)\s*(?:[\w.]+\.)?New(\w+)Client\s*\(`)
+	services := rpcClientServices(text, re)
+	mergeRPCClientServices(services, text, regexp.MustCompile(`(?m)var\s+(\w+)\s+(?:[\w.]+\.)?(\w+Client)\b`))
+	return services
+}
 
-		// client.request(new Request()) 鎴?client.method(request)
-		tsRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(\s*(?:new\s+\w+Request|request)`)
-		for _, m := range tsRe.FindAllStringSubmatchIndex(text, -1) {
-			serviceName := text[m[2]:m[3]]
-			methodName := text[m[4]:m[5]]
+func grpcTSClientServices(text string) map[string]string {
+	re := regexp.MustCompile(`(?m)(?:const|let|var)?\s*(\w+)\s*=\s*new\s+(\w+Client)\s*\(`)
+	return rpcClientServices(text, re)
+}
 
-			if !isTsGrpcCall(serviceName, text, m[0]) {
-				continue
-			}
+func grpcPythonClientServices(text string) map[string]string {
+	re := regexp.MustCompile(`(?m)(\w+)\s*=\s*(?:[\w.]+_grpc\.)?(\w+Stub)\s*\(`)
+	return rpcClientServices(text, re)
+}
 
-			lineNum := model.LineAtOffset(lines, m[0])
-			symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+func rpcClientServices(text string, re *regexp.Regexp) map[string]string {
+	services := make(map[string]string)
+	mergeRPCClientServices(services, text, re)
+	return services
+}
 
-			contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, serviceName, "")
-			out = append(out, model.Contract{
-				ID:         contractID,
-				Type:       model.ContractGRPC,
-				Role:       model.RoleConsumer,
-				SymbolID:   symbolID,
-				FilePath:   filePath,
-				Line:       lineNum,
-				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
-				Confidence: 0.75,
-			})
-		}
+func mergeRPCClientServices(services map[string]string, text string, re *regexp.Regexp) {
+	for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
+		services[text[m[2]:m[3]]] = normalizeClientService(text[m[4]:m[5]])
 	}
+}
 
-	// Python: stub.method(request) 模式（gRPC stub 方法调用）
-	if lang == "python" {
-		fileNodes := store.GetFileNodes(filePath)
-
-		pyRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(\s*(?:request|in_)`)
-		for _, m := range pyRe.FindAllStringSubmatchIndex(text, -1) {
-			serviceName := text[m[2]:m[3]]
-			methodName := text[m[4]:m[5]]
-
-			if !isPythonGrpcCall(serviceName, text, m[0]) {
-				continue
-			}
-
-			lineNum := model.LineAtOffset(lines, m[0])
-			symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
-
-			contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, serviceName, "")
-			out = append(out, model.Contract{
-				ID:         contractID,
-				Type:       model.ContractGRPC,
-				Role:       model.RoleConsumer,
-				SymbolID:   symbolID,
-				FilePath:   filePath,
-				Line:       lineNum,
-				Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
-				Confidence: 0.7,
-			})
+func grpcMethodConsumers(
+	filePath string,
+	text string,
+	lines []string,
+	fileNodes []*basetypes.Node,
+	clientServices map[string]string,
+	confidence float64,
+) []model.Contract {
+	callRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(`)
+	seen := make(map[string]struct{})
+	var out []model.Contract
+	for _, m := range callRe.FindAllStringSubmatchIndex(text, -1) {
+		receiver := text[m[2]:m[3]]
+		methodName := text[m[4]:m[5]]
+		serviceName, ok := clientServices[receiver]
+		if !ok {
+			serviceName, ok = inferGrpcServiceFromReceiver(receiver, text, m[0])
 		}
+		if !ok || methodName == "" {
+			continue
+		}
+		lineNum := model.LineAtOffset(lines, m[0])
+		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+		key := serviceName + "." + methodName + "." + symbolID
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, serviceName, "")
+		out = append(out, model.Contract{
+			ID:         contractID,
+			Type:       model.ContractGRPC,
+			Role:       model.RoleConsumer,
+			SymbolID:   symbolID,
+			FilePath:   filePath,
+			Line:       lineNum,
+			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
+			Confidence: confidence,
+		})
 	}
-
 	return out
+}
+
+func inferGrpcServiceFromReceiver(receiver, text string, offset int) (string, bool) {
+	if !isGrpcClientCall(receiver, text, offset) {
+		return "", false
+	}
+	service := normalizeClientService(receiver)
+	if service == receiver {
+		return "", false
+	}
+	if !startsWithUpper(service) {
+		return "", false
+	}
+	return service, true
+}
+
+func startsWithUpper(value string) bool {
+	return value != "" && value[0] >= 'A' && value[0] <= 'Z'
 }
 
 func isGrpcClientCall(serviceName string, text string, offset int) bool {
-	prefix := text[max(0, offset-50):offset]
-	return strings.Contains(prefix, "New") || strings.Contains(prefix, "Client")
+	prefix := text[max(0, offset-60):offset]
+	return strings.Contains(prefix, "New") || strings.Contains(prefix, "Client") ||
+		strings.Contains(prefix, "Stub") || strings.Contains(prefix, "grpc") ||
+		strings.Contains(prefix, "proto")
 }
 
-func isTsGrpcCall(serviceName string, text string, offset int) bool {
-	prefix := text[max(0, offset-60):offset]
-	return strings.Contains(prefix, "client") || strings.Contains(prefix, "Client") ||
-		strings.Contains(prefix, "grpc") || strings.Contains(prefix, "proto")
-}
-
-func isPythonGrpcCall(serviceName string, text string, offset int) bool {
-	prefix := text[max(0, offset-60):offset]
-	return strings.Contains(prefix, "stub") || strings.Contains(prefix, "Stub") ||
-		strings.Contains(prefix, "grpc") || strings.Contains(prefix, "channel")
+func sortedFileNodes(store memstore.Store, filePath string) []*basetypes.Node {
+	fileNodes := store.GetFileNodes(filePath)
+	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
+	return fileNodes
 }
 
 func max(a, b int) int {

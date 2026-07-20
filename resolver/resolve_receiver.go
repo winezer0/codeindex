@@ -14,6 +14,9 @@ type builtinMethodSpec struct {
 
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {
 	receiverType := edgeReceiverType(e)
+	if receiverType == "" {
+		receiverType = r.inferReceiverVariableType(ctx, e)
+	}
 	if receiverType == "" || methodName == "" {
 		return false
 	}
@@ -28,6 +31,182 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 		return r.resolveBuiltinMethod(e, receiverType, methodName, spec)
 	}
 	return false
+}
+
+// hasReceiverHint 判断调用边是否携带显式 receiver 信息。
+func hasReceiverHint(e *basetypes.Edge) bool {
+	if edgeReceiverType(e) != "" {
+		return true
+	}
+	if e == nil || e.Meta == nil {
+		return false
+	}
+	receiver, _ := e.Meta[basetypes.MetaReceiver].(string)
+	return strings.TrimSpace(receiver) != ""
+}
+
+// inferReceiverVariableType 通过同函数局部变量定义推断显式 receiver 类型。
+func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.Edge) string {
+	receiver := edgeReceiverName(e)
+	if receiver == "" {
+		return ""
+	}
+	local := r.receiverLocalNode(ctx, e, receiver)
+	if local == nil {
+		return ""
+	}
+	if typeName := r.localTypedAsType(ctx, local.ID); typeName != "" {
+		return typeName
+	}
+	return r.localConstructorType(ctx, e, local)
+}
+
+// edgeReceiverName 读取成员调用的 receiver 变量名。
+func edgeReceiverName(e *basetypes.Edge) string {
+	if e == nil || e.Meta == nil {
+		return ""
+	}
+	receiver, _ := e.Meta[basetypes.MetaReceiver].(string)
+	return strings.TrimSpace(receiver)
+}
+
+// receiverLocalNode 查找调用源函数内与 receiver 同名的局部变量。
+func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, receiver string) *basetypes.Node {
+	if r == nil || r.graph == nil || ctx == nil || e == nil || receiver == "" {
+		return nil
+	}
+	var best *basetypes.Node
+	bestLine := -1
+	for _, edge := range r.graph.GetInEdges(e.From) {
+		node := receiverMemberLocal(ctx, edge, receiver, e)
+		if node == nil {
+			continue
+		}
+		line := node.StartLine
+		if line <= 0 {
+			line = edge.Line
+		}
+		if best == nil || (line <= e.Line && line > bestLine) {
+			best = node
+			bestLine = line
+		}
+	}
+	return best
+}
+
+// receiverMemberLocal 判断 member_of 入边是否指向指定 receiver 局部变量。
+func receiverMemberLocal(ctx *ResolverContext, edge *basetypes.Edge, receiver string, call *basetypes.Edge) *basetypes.Node {
+	if edge == nil || edge.Kind != basetypes.EdgeMemberOf || edge.From == "" {
+		return nil
+	}
+	node := ctx.nodeByID[edge.From]
+	if node == nil || node.Name != receiver || node.FilePath != call.SourceFile {
+		return nil
+	}
+	if node.Kind != basetypes.KindLocal && node.Kind != basetypes.KindVariable {
+		return nil
+	}
+	return node
+}
+
+// localTypedAsType 从局部变量 typed_as 边读取类型名。
+func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string {
+	for _, edge := range r.graph.GetOutEdges(localID) {
+		if edge == nil || edge.Kind != basetypes.EdgeTypedAs {
+			continue
+		}
+		if typeName := typeNameFromEdgeTarget(ctx, edge.To); typeName != "" {
+			return typeName
+		}
+	}
+	return ""
+}
+
+// localConstructorType 从局部变量声明同行的构造调用推断类型名。
+func (r *Resolver) localConstructorType(ctx *ResolverContext, call *basetypes.Edge, local *basetypes.Node) string {
+	if local == nil || call == nil {
+		return ""
+	}
+	for _, edge := range r.graph.GetOutEdges(call.From) {
+		if edge == nil || edge.Line != local.StartLine {
+			continue
+		}
+		if edge.Kind == basetypes.EdgeInstantiates {
+			return typeNameFromEdgeTarget(ctx, edge.To)
+		}
+		if edge.Kind != basetypes.EdgeCalls || !edgeHasBoolMeta(edge, basetypes.MetaIsConstructor) {
+			continue
+		}
+		if typeName := resolvedEdgeTargetName(ctx, edge); typeName != "" {
+			return typeName
+		}
+	}
+	return ""
+}
+
+// edgeHasBoolMeta 判断边元数据布尔标记是否为 true。
+func edgeHasBoolMeta(edge *basetypes.Edge, key string) bool {
+	if edge == nil || edge.Meta == nil {
+		return false
+	}
+	value, _ := edge.Meta[key].(bool)
+	return value
+}
+
+// resolveImplicitReceiverCall 通过调用源方法所属类型解析隐式 this 方法调用。
+func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {
+	receiverType := r.implicitReceiverType(ctx, e)
+	if receiverType == "" || methodName == "" {
+		return false
+	}
+	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
+	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType); candidate != nil {
+		e.To = candidate.ID
+		e.Confidence = 0.91
+		e.Origin = basetypes.OriginASTResolved
+		return true
+	}
+	return false
+}
+
+// resolvedEdgeTargetName 从已解析边目标中提取方法或函数名。
+func resolvedEdgeTargetName(ctx *ResolverContext, e *basetypes.Edge) string {
+	if ctx == nil || e == nil {
+		return ""
+	}
+	if node := ctx.nodeByID[e.To]; node != nil && node.Name != "" {
+		return node.Name
+	}
+	tn := basetypes.ParseUnifiedNodeID(e.To)
+	return toNodeSymbolName(tn)
+}
+
+// implicitReceiverType 获取裸方法调用所在方法的接收者类型。
+func (r *Resolver) implicitReceiverType(ctx *ResolverContext, e *basetypes.Edge) string {
+	caller := r.callerNode(ctx, e)
+	if caller == nil || caller.Kind != basetypes.KindMethod {
+		return ""
+	}
+	if caller.TypeName != "" {
+		return simpleTypeName(caller.TypeName)
+	}
+	return r.memberOwnerType(ctx, caller.ID)
+}
+
+// memberOwnerType 通过 member_of 边查找方法所属类型名称。
+func (r *Resolver) memberOwnerType(ctx *ResolverContext, methodID string) string {
+	if r == nil || r.graph == nil || ctx == nil || methodID == "" {
+		return ""
+	}
+	for _, edge := range r.graph.GetOutEdges(methodID) {
+		if edge == nil || edge.Kind != basetypes.EdgeMemberOf {
+			continue
+		}
+		if typeName := typeNameFromNode(ctx.nodeByID[edge.To]); typeName != "" {
+			return typeName
+		}
+	}
+	return ""
 }
 
 func edgeReceiverType(e *basetypes.Edge) string {
@@ -188,6 +367,9 @@ func simpleTypeName(name string) string {
 	}
 	if idx := strings.LastIndex(name, "."); idx >= 0 {
 		name = name[idx+1:]
+	}
+	if idx := strings.LastIndex(name, "::"); idx >= 0 {
+		name = name[idx+2:]
 	}
 	return strings.TrimSpace(name)
 }

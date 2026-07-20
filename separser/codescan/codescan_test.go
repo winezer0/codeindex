@@ -146,6 +146,29 @@ func hello() {}`
 	}
 }
 
+func TestGRPCExtractor_ConsumerUsesConstructorService(t *testing.T) {
+	src := `package main
+func call(ctx context.Context, conn *grpc.ClientConn) {
+	userClient := pb.NewUserServiceClient(conn)
+	userClient.GetUser(ctx, req)
+}`
+	store := memstore.New()
+	store.AddNode(&basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
+
+	contracts := (&GRPCExtractor{}).Extract("client.go", []byte(src), store)
+	got := findTestContract(contracts, model.ContractGRPC, model.RoleConsumer)
+
+	if got == nil {
+		t.Fatal("expected gRPC consumer contract")
+	}
+	if got.Meta[basetypes.MetaService] != "UserService" {
+		t.Fatalf("expected service UserService, got %#v", got.Meta[basetypes.MetaService])
+	}
+	if got.Meta[basetypes.MetaMethod] != "GetUser" {
+		t.Fatalf("expected method GetUser, got %#v", got.Meta[basetypes.MetaMethod])
+	}
+}
+
 // TestGraphQLExtractor_Schema 验证 GraphQL schema 定义提取。
 func TestGraphQLExtractor_Schema(t *testing.T) {
 	src := `type Query {
@@ -183,7 +206,7 @@ func fetchUser() {}
 
 	found := false
 	for _, c := range contracts {
-		if c.Role == model.RoleConsumer {
+		if c.Role == model.RoleConsumer && c.Meta[basetypes.MetaField] == "user" && c.Meta[basetypes.MetaType] == "Query" {
 			found = true
 		}
 	}
@@ -204,4 +227,57 @@ func hello() {}`
 	if len(contracts) != 0 {
 		t.Fatalf("expected 0 GraphQL contracts, got %d", len(contracts))
 	}
+}
+
+func TestThriftExtractor_ConsumerMethodCall(t *testing.T) {
+	src := `package main
+func call(ctx context.Context) {
+	client := thrift.NewUserServiceClient(transport)
+	client.GetUser(ctx, req)
+}`
+	store := memstore.New()
+	store.AddNode(&basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
+
+	contracts := (&ThriftExtractor{}).Extract("client.go", []byte(src), store)
+	got := findTestContract(contracts, model.ContractThrift, model.RoleConsumer)
+
+	if got == nil {
+		t.Fatal("expected Thrift consumer contract")
+	}
+	if got.Meta[basetypes.MetaService] != "UserService" {
+		t.Fatalf("expected service UserService, got %#v", got.Meta[basetypes.MetaService])
+	}
+	if got.Meta[basetypes.MetaMethod] != "GetUser" {
+		t.Fatalf("expected method GetUser, got %#v", got.Meta[basetypes.MetaMethod])
+	}
+}
+
+func TestHandlerBindExtractor_BindsControllerActionSymbol(t *testing.T) {
+	src := `Rails.application.routes.draw do
+  get '/users/:id', to: 'users#show'
+end`
+	store := memstore.New()
+	store.AddNode(&basetypes.Node{
+		ID: "UsersController.show", Kind: basetypes.KindMethod, Name: "show",
+		QualName: "UsersController.show", FilePath: "app/controllers/users_controller.rb",
+	})
+
+	contracts := (&HandlerBindExtractor{}).Extract("config/routes.rb", []byte(src), store)
+	got := findTestContract(contracts, model.ContractHTTP, model.RoleProvider)
+
+	if got == nil {
+		t.Fatal("expected Rails HTTP provider contract")
+	}
+	if got.SymbolID != "UsersController.show" {
+		t.Fatalf("expected controller action symbol, got %s", got.SymbolID)
+	}
+}
+
+func findTestContract(contracts []model.Contract, typ model.ContractType, role model.Role) *model.Contract {
+	for i := range contracts {
+		if contracts[i].Type == typ && contracts[i].Role == role {
+			return &contracts[i]
+		}
+	}
+	return nil
 }

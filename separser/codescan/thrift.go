@@ -1,4 +1,4 @@
-// Package thrift 提供 Apache Thrift 服务契约提取功能。
+// Package codescan 提供源代码补充契约扫描器。
 package codescan
 
 import (
@@ -13,64 +13,148 @@ import (
 // ThriftExtractor 检测 Thrift 服务定义和调用。
 type ThriftExtractor struct{}
 
-var _ model.Extractor = (*ThriftExtractor)(nil)
-
+// SupportedLanguages 返回支持的语言列表。
 func (e *ThriftExtractor) SupportedLanguages() []string {
-	return []string{"thrift", "go", "python", "java"}
+	return []string{"thrift", "go", "python", "java", "typescript", "javascript"}
 }
 
-// clientRe 检测 New<Service>Client 调用模式。
-var clientRe = regexp.MustCompile(`New(\w+)Client\s*\(`)
-
+// Extract 扫描源码中的 Thrift 模式并返回契约。
 func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	var out []model.Contract
 	text := string(src)
-
 	if strings.HasSuffix(filePath, ".thrift") {
-		svcRe := regexp.MustCompile(`service\s+(\w+)(?:\s+extends\s+([\w.]+))?\s*\{`)
-		rpcRe := regexp.MustCompile(`(?m)^\s*(?:oneway\s+)?[\w.]+\s+(\w+)\s*\(`)
-		for _, svc := range svcRe.FindAllStringSubmatchIndex(text, -1) {
-			svcName := text[svc[2]:svc[3]]
-			for _, rpc := range rpcRe.FindAllStringSubmatchIndex(text, -1) {
-				methodName := text[rpc[2]:rpc[3]]
-				contractID := model.MakeContractID(model.ContractThrift, methodName, methodName, svcName, "")
-				out = append(out, model.Contract{
-					ID: contractID, Type: model.ContractThrift, Role: model.RoleProvider,
-					FilePath: filePath, Meta: map[string]any{basetypes.MetaService: svcName, basetypes.MetaMethod: methodName},
-					Confidence: 0.9,
-				})
-			}
-		}
+		out = append(out, extractThriftProviders(filePath, text)...)
 	}
-
-	out = append(out, e.extractConsumers(filePath, src)...)
+	out = append(out, e.extractConsumers(filePath, text, store)...)
 	return out
 }
 
-// extractConsumers 扫描源码中的 New<Service>Client 调用并生成 consumer 契约。
-func (e *ThriftExtractor) extractConsumers(filePath string, src []byte) []model.Contract {
-	ext := strings.ToLower(filePath)
-	if !strings.HasSuffix(ext, ".go") && !strings.HasSuffix(ext, ".py") &&
-		!strings.HasSuffix(ext, ".java") && !strings.HasSuffix(ext, ".ts") &&
-		!strings.HasSuffix(ext, ".js") {
+type thriftServiceSpec struct {
+	name string
+	body string
+}
+
+func extractThriftProviders(filePath, text string) []model.Contract {
+	var out []model.Contract
+	for _, service := range parseThriftServices(text) {
+		for _, methodName := range parseThriftMethods(service.body) {
+			contractID := model.MakeContractID(model.ContractThrift, methodName, methodName, service.name, "")
+			out = append(out, model.Contract{
+				ID:         contractID,
+				Type:       model.ContractThrift,
+				Role:       model.RoleProvider,
+				FilePath:   filePath,
+				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
+				Confidence: 0.9,
+			})
+		}
+	}
+	return out
+}
+
+func parseThriftServices(text string) []thriftServiceSpec {
+	serviceRe := regexp.MustCompile(`service\s+(\w+)(?:\s+extends\s+[\w.]+)?\s*\{`)
+	var services []thriftServiceSpec
+	for _, m := range serviceRe.FindAllStringSubmatchIndex(text, -1) {
+		name := text[m[2]:m[3]]
+		bodyStart := m[1]
+		bodyEnd := findClosingBrace(text, bodyStart-1)
+		if bodyEnd <= bodyStart {
+			continue
+		}
+		services = append(services, thriftServiceSpec{name: name, body: text[bodyStart:bodyEnd]})
+	}
+	return services
+}
+
+func parseThriftMethods(body string) []string {
+	methodRe := regexp.MustCompile(`(?m)^\s*(?:oneway\s+)?[\w.<>]+\s+(\w+)\s*\(`)
+	var methods []string
+	for _, m := range methodRe.FindAllStringSubmatchIndex(body, -1) {
+		methods = append(methods, body[m[2]:m[3]])
+	}
+	return methods
+}
+
+func findClosingBrace(text string, openOffset int) int {
+	depth := 0
+	for i := openOffset; i < len(text); i++ {
+		if text[i] == '{' {
+			depth++
+		}
+		if text[i] == '}' {
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore.Store) []model.Contract {
+	if !isThriftConsumerFile(filePath) {
 		return nil
 	}
 
-	var out []model.Contract
-	text := string(src)
 	lines := strings.Split(text, "\n")
+	fileNodes := store.GetFileNodes(filePath)
+	clientServices := thriftClientServices(text)
+	return thriftMethodConsumers(filePath, text, lines, fileNodes, clientServices)
+}
 
-	for _, m := range clientRe.FindAllStringSubmatchIndex(text, -1) {
-		svcName := text[m[2]:m[3]]
+func isThriftConsumerFile(filePath string) bool {
+	ext := strings.ToLower(filePath)
+	return strings.HasSuffix(ext, ".go") || strings.HasSuffix(ext, ".py") ||
+		strings.HasSuffix(ext, ".java") || strings.HasSuffix(ext, ".ts") ||
+		strings.HasSuffix(ext, ".js")
+}
+
+func thriftClientServices(text string) map[string]string {
+	services := make(map[string]string)
+	for _, m := range thriftClientCtorRe.FindAllStringSubmatchIndex(text, -1) {
+		varName := text[m[2]:m[3]]
+		serviceName := normalizeClientService(text[m[4]:m[5]])
+		services[varName] = serviceName
+	}
+	return services
+}
+
+var thriftClientCtorRe = regexp.MustCompile(`(?m)(\w+)\s*(?::=|=)\s*(?:new\s+)?(?:[\w.]+\.)?(?:New)?(\w+Client)\s*\(`)
+
+func thriftMethodConsumers(
+	filePath string,
+	text string,
+	lines []string,
+	fileNodes []*basetypes.Node,
+	clientServices map[string]string,
+) []model.Contract {
+	callRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(`)
+	seen := make(map[string]struct{})
+	var out []model.Contract
+	for _, m := range callRe.FindAllStringSubmatchIndex(text, -1) {
+		receiver := text[m[2]:m[3]]
+		methodName := text[m[4]:m[5]]
+		serviceName, ok := clientServices[receiver]
+		if !ok || methodName == "" || methodName == "Close" {
+			continue
+		}
 		lineNum := model.LineAtOffset(lines, m[0])
-		contractID := model.MakeContractID(model.ContractThrift, svcName, "", svcName, "")
+		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+		key := serviceName + "." + methodName + "." + symbolID
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		contractID := model.MakeContractID(model.ContractThrift, methodName, methodName, serviceName, "")
 		out = append(out, model.Contract{
 			ID:         contractID,
 			Type:       model.ContractThrift,
 			Role:       model.RoleConsumer,
+			SymbolID:   symbolID,
 			FilePath:   filePath,
 			Line:       lineNum,
-			Meta:       map[string]any{basetypes.MetaService: svcName, basetypes.MetaKind: "client"},
+			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
 			Confidence: 0.85,
 		})
 	}

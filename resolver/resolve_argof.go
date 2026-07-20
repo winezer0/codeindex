@@ -19,7 +19,7 @@ func (r *Resolver) resolveArgOfByCallsite(e *basetypes.Edge, targetName string) 
 			continue
 		}
 		if e.To == call.To {
-			return false
+			return promoteEdgeResolutionFromCall(e, call)
 		}
 		e.To = call.To
 		e.Source = call.Source
@@ -49,4 +49,15 @@ func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
 		method = tn.Name
 	}
 	return method == targetName
+}
+
+// promoteEdgeResolutionFromCall 将同调用点数据流边的置信度来源提升到已解析调用边。
+func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
+	if edge == nil || call == nil || edge.Origin == call.Origin {
+		return false
+	}
+	edge.Source = call.Source
+	edge.Confidence = call.Confidence
+	edge.Origin = call.Origin
+	return true
 }

@@ -357,6 +357,46 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 	}
 }
 
+func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
+	store := newTestStore()
+	toNode := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "Write",
+		Method:     "Write",
+		PkgName:    "net/http",
+		TypeName:   "ResponseWriter",
+		Language:   basetypes.LanguageGo,
+		IsResolved: true,
+	}
+	targetID := toNode.ToNodeID()
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Handler", "main.go", "svc"),
+			makeNode("local_write", basetypes.KindMethod, "Write", "writer.go", "svc"),
+		},
+		[]*basetypes.Edge{
+			{
+				From:   "fn_caller",
+				To:     targetID,
+				Kind:   basetypes.EdgeCalls,
+				Source: basetypes.SourceStd,
+				Origin: basetypes.OriginASTResolved,
+			},
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 0 {
+		t.Fatalf("expected 0 rewrites, got %d", count)
+	}
+	if findEdge(store, "fn_caller", targetID, basetypes.EdgeCalls) == nil {
+		t.Fatal("structured stdlib receiver call should be preserved")
+	}
+	if findEdge(store, "fn_caller", "local_write", basetypes.EdgeCalls) != nil {
+		t.Fatal("stdlib receiver call must not rewrite to local same-name method")
+	}
+}
+
 func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 	store := newTestStore()
 	one := 1

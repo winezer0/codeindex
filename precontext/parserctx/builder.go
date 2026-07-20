@@ -43,7 +43,7 @@ func Build(input Input) *basetypes.ParserContext {
 			Root:          projectRoot,
 			Language:      input.Language,
 			ModuleName:    moduleName,
-			Dependencies:  dependencies(root, input.ModuleSpecs),
+			Dependencies:  dependencies(input.ModuleSpecs),
 			WorkspacePkgs: workspacePkgs(input.PackageIndex),
 			PathAliases:   pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
 		},
@@ -93,7 +93,7 @@ func detectModuleName(relPath, fallback string, idx *pkgindex.PackageIndex) stri
 	return ""
 }
 
-func dependencies(root string, specs []manifest.Spec) map[string]string {
+func dependencies(specs []manifest.Spec) map[string]string {
 	deps := make(map[string]string, len(specs))
 	for _, spec := range specs {
 		addDependencyHint(deps, spec)

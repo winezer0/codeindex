@@ -129,7 +129,21 @@ func contractsMatch(a, b model.Contract) bool {
 		return aPath == bPath && aMethod == bMethod
 	}
 	// 其他类型：通过 method 和 type name 匹配
+	if a.Type == model.ContractGraphQL {
+		return graphqlMatch(a, b)
+	}
 	return metaMatch(a.Meta, b.Meta)
+}
+
+func graphqlMatch(a, b model.Contract) bool {
+	aField, _ := a.Meta[basetypes.MetaField].(string)
+	bField, _ := b.Meta[basetypes.MetaField].(string)
+	if aField == "" || bField == "" || aField != bField {
+		return false
+	}
+	aType, _ := a.Meta[basetypes.MetaType].(string)
+	bType, _ := b.Meta[basetypes.MetaType].(string)
+	return aType == "" || bType == "" || aType == bType
 }
 
 // isRPCType 判断是否为 RPC 类型。

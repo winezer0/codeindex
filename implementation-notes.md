@@ -181,3 +181,13 @@
 - Constructor-like `value_flow` / `returns_to` sources fall back to a conservative type-node match: same file first, reachable directory second, same repo third, otherwise only a single unique type candidate.
 - Member-expression `arg_of` sources such as C++ `cmd.c_str()` resolve to the same-file base value node (`cmd`) instead of leaving a method-expression placeholder.
 - From-side rewrites use `RemoveEdge` plus `AddEdge` because the graph store only supports target-side reindexing.
+
+## 2026-07-20 bug report triage pass
+
+- Removed the production stderr debug print from `repoutils.UnresolvedName`.
+- `callerWorkspace` no longer falls back to `PkgName`; missing workspace identity now returns an empty workspace and lets the caller use its existing degraded behavior.
+- Removed the unused `root` parameter from parser context dependency collection.
+- `endpointresolve.NodeResolver` now indexes by `WorkspaceID` when present and falls back to `RepoPrefix` only for legacy nodes without workspace metadata.
+- Simplified Python package index scanning to one directory-derived rule. Python has no standard `package` declaration, so the old report's package-declaration expectation is not implemented as production behavior.
+- Removed the `projectindex.rebuildOrderLocked` helper so order rebuilding stays inside `ScanRepo` while the write lock is visibly held.
+- Added `Indexer` close-state guards: `Close` is idempotent, new indexing calls fail after close, and close waits for in-flight indexing through an RW lock before releasing parser and semantic resources.

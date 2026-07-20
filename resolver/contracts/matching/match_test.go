@@ -181,3 +181,19 @@ func TestMatch_IgnoresUnknownRole(t *testing.T) {
 		t.Fatalf("expected 0 matches for unknown role, got %d", len(r.Matched))
 	}
 }
+
+func TestMatch_GraphQLFieldMatch(t *testing.T) {
+	reg := model.NewRegistry()
+	reg.Add(model.Contract{ID: "graphql-provider", Type: model.ContractGraphQL, Role: model.RoleProvider,
+		SymbolID: "resolver", FilePath: "schema.graphql", Meta: map[string]any{basetypes.MetaType: "Query", basetypes.MetaField: "user"}})
+	reg.Add(model.Contract{ID: "graphql-consumer", Type: model.ContractGraphQL, Role: model.RoleConsumer,
+		SymbolID: "client", FilePath: "client.go", Meta: map[string]any{basetypes.MetaType: "Query", basetypes.MetaField: "user", basetypes.MetaOperation: "GetUser"}})
+
+	r := Match(reg)
+	if len(r.Matched) != 1 {
+		t.Fatalf("expected 1 GraphQL match, got %d", len(r.Matched))
+	}
+	if r.Matched[0].Provider.SymbolID != "resolver" {
+		t.Fatalf("expected resolver provider, got %s", r.Matched[0].Provider.SymbolID)
+	}
+}

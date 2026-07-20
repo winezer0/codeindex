@@ -96,6 +96,8 @@ func isConfigLikePath(filePath string) bool {
 		return true
 	case hasSuffix(filePath, ".json"), hasSuffix(filePath, ".proto"):
 		return true
+	case hasSuffix(filePath, ".graphql"), hasSuffix(filePath, ".gql"):
+		return true
 	case hasSuffix(filePath, ".thrift"), hasSuffix(filePath, "go.mod"):
 		return true
 	default:

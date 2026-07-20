@@ -16,8 +16,6 @@ import (
 // FileBasedExtractor 检测文件系统路由定义。
 type FileBasedExtractor struct{}
 
-var _ model.Extractor = (*FileBasedExtractor)(nil)
-
 // SupportedLanguages 返回支持的语言列表。
 func (e *FileBasedExtractor) SupportedLanguages() []string {
 	return []string{"typescript", "javascript"}

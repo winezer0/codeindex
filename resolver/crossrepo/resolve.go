@@ -155,7 +155,7 @@ func callerWorkspace(g graph_store.Store, nodeID string, wsFn func(string) strin
 	if wsFn != nil && n.RepoPrefix != "" {
 		return wsFn(n.RepoPrefix)
 	}
-	return n.PkgName
+	return ""
 }
 
 func sameWorkspace(g graph_store.Store, nodeID, wsID string) bool {

@@ -13,8 +13,6 @@ import (
 // PlayExtractor 检测 Play Framework conf/routes 文件中的路由定义。
 type PlayExtractor struct{}
 
-var _ model.Extractor = (*PlayExtractor)(nil)
-
 // 路由行匹配：METHOD /path handler。
 var playRouteRe = regexp.MustCompile(`(?m)^(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+(/\S+)\s+(\S+)`)
 

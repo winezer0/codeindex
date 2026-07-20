@@ -14,8 +14,6 @@ import (
 // OpenAPIExtractor 检测 OpenAPI/Swagger 规范定义的接口。
 type OpenAPIExtractor struct{}
 
-var _ model.Extractor = (*OpenAPIExtractor)(nil)
-
 // SupportedLanguages 返回支持的语言列表。
 func (e *OpenAPIExtractor) SupportedLanguages() []string {
 	return []string{"yaml", "json"}

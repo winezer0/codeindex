@@ -57,6 +57,11 @@ type Indexer struct {
 	// Search index upgrade
 	upgradeOnce sync.Once
 
+	closeMu   sync.RWMutex
+	closeOnce sync.Once
+	closed    atomic.Bool
+	closeErr  error
+
 	rootPath string
 }
 
@@ -128,6 +133,11 @@ func New(
 
 // IndexCtx 对 absRoot 仓库执行全量索引，按 Phase 0→1→2→3 流水线编排。
 func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult, error) {
+	if err := idx.beginIndex(); err != nil {
+		return nil, err
+	}
+	defer idx.endIndex()
+
 	layout := precontext.ScanLayout(precontext.ScanInput{
 		RootPath:    absRoot,
 		RepoPrefix:  idx.repoPrefix,
@@ -180,6 +190,11 @@ func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) 
 
 // IndexPrecontext 使用已完成的 Phase0 前置上下文执行 parser 到 resolver 管线。
 func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context) (*IndexResult, error) {
+	if err := idx.beginIndex(); err != nil {
+		return nil, err
+	}
+	defer idx.endIndex()
+
 	start := time.Now()
 	phaseStart := start
 	if pc == nil {
@@ -245,26 +260,47 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 
 // Close 释放索引器持有的资源，包括解析池和语义增强管理器
 func (idx *Indexer) Close() error {
-	var errs []error
+	idx.closeOnce.Do(func() {
+		idx.closeMu.Lock()
+		defer idx.closeMu.Unlock()
 
-	idx.parsePoolMu.Lock()
-	if idx.parsePool != nil {
-		idx.parsePool.Close()
-		idx.parsePool = nil
-	}
-	idx.parsePoolMu.Unlock()
+		idx.closed.Store(true)
+		var errs []error
 
-	if idx.semanticMgr != nil {
-		if err := idx.semanticMgr.Close(); err != nil {
-			errs = append(errs, fmt.Errorf("semantic manager: %w", err))
+		idx.parsePoolMu.Lock()
+		if idx.parsePool != nil {
+			idx.parsePool.Close()
+			idx.parsePool = nil
 		}
-		idx.semanticMgr = nil
-	}
+		idx.parsePoolMu.Unlock()
 
-	if len(errs) > 0 {
-		return fmt.Errorf("indexer close errors: %v", errs)
+		if idx.semanticMgr != nil {
+			if err := idx.semanticMgr.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("semantic manager: %w", err))
+			}
+			idx.semanticMgr = nil
+		}
+
+		if len(errs) > 0 {
+			idx.closeErr = fmt.Errorf("indexer close errors: %v", errs)
+		}
+	})
+	return idx.closeErr
+}
+
+// beginIndex 标记索引流程开始并阻止关闭中的资源释放。
+func (idx *Indexer) beginIndex() error {
+	idx.closeMu.RLock()
+	if idx.closed.Load() {
+		idx.closeMu.RUnlock()
+		return fmt.Errorf("indexer is closed")
 	}
 	return nil
+}
+
+// endIndex 释放索引流程持有的关闭保护。
+func (idx *Indexer) endIndex() {
+	idx.closeMu.RUnlock()
 }
 
 // Graph 返回底层图存储，供测试中检查

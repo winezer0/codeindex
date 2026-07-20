@@ -106,14 +106,8 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 			pkgName = idx.scanJavaFile(filepath.Join(absDir, name))
 			lang = "java"
 		case ".py":
-			if name == "__init__.py" {
-				// Use directory name as package name, not "__init__"
-				pkgName = idx.dirToPkg(relDir)
-				lang = "python"
-			} else {
-				pkgName = idx.dirToPkg(relDir)
-				lang = "python"
-			}
+			pkgName = idx.dirToPkg(relDir)
+			lang = "python"
 		case ".ts", ".tsx", ".js", ".jsx":
 			pkgName = idx.dirToPkg(relDir)
 			lang = "typescript"

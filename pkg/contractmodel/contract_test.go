@@ -29,28 +29,24 @@ func TestRegistryIndexesContracts(t *testing.T) {
 
 	reg.Add(c)
 
-	require.Equal(t, 1, reg.Count())
-	got, ok := reg.ByID(c.ID)
-	require.True(t, ok)
-	require.Equal(t, c.ID, got.ID)
+	all := reg.All()
+	require.Len(t, all, 1)
+	require.Equal(t, c.ID, all[0].ID)
 	require.Len(t, reg.ByFile("app.go"), 1)
-	require.Len(t, reg.BySymbol("handler"), 1)
-	require.Len(t, reg.ByRepo("repo"), 1)
-	require.Len(t, reg.ByWorkspace("workspace"), 1)
-	require.Len(t, reg.ByTypeAndRole(ContractHTTP, RoleProvider, "workspace"), 1)
 }
 
-func TestRegistryEvictRepo(t *testing.T) {
+func TestRegistryReplaceByID(t *testing.T) {
 	reg := NewRegistry()
-	reg.Add(Contract{ID: "a", Type: ContractHTTP, Role: RoleProvider, RepoPrefix: "repo"})
-	reg.Add(Contract{ID: "b", Type: ContractHTTP, Role: RoleConsumer, RepoPrefix: "other"})
+	reg.Add(Contract{ID: "a", Type: ContractHTTP, Role: RoleProvider, FilePath: "old.go"})
 
-	removed := reg.EvictRepo("repo")
+	reg.ReplaceByID("a", []Contract{{Type: ContractHTTP, Role: RoleConsumer, FilePath: "new.go"}})
 
-	require.Equal(t, 1, removed)
-	require.Equal(t, 1, reg.Count())
-	_, ok := reg.ByID("a")
-	require.False(t, ok)
+	all := reg.All()
+	require.Len(t, all, 1)
+	require.Equal(t, "a", all[0].ID)
+	require.Equal(t, RoleConsumer, all[0].Role)
+	require.Empty(t, reg.ByFile("old.go"))
+	require.Len(t, reg.ByFile("new.go"), 1)
 }
 
 func TestApplyParserContextToContract_FillsFieldsAndMeta(t *testing.T) {

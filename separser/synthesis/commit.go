@@ -2,7 +2,6 @@
 package synthesis
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractgraph"
 	"github.com/winezer0/codeindex/pkg/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -21,8 +20,8 @@ func appendOne(result *basetypes.ExtractionResult, c model.Contract) {
 	if c.ID == "" {
 		return
 	}
-	result.AddNode(contractgraph.Node(c))
-	for _, edge := range contractgraph.SymbolEdges(c) {
+	result.AddNode(contractNode(c))
+	for _, edge := range contractSymbolEdges(c) {
 		result.AddEdge(edge)
 	}
 }

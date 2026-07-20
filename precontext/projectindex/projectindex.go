@@ -58,7 +58,13 @@ func (idx *Index) ScanRepo(root string) error {
 		}
 		return nil
 	})
-	idx.rebuildOrderLocked()
+	idx.ordered = idx.ordered[:0]
+	for rel := range idx.projects {
+		idx.ordered = append(idx.ordered, rel)
+	}
+	sort.Slice(idx.ordered, func(i, j int) bool {
+		return len(idx.ordered[i]) > len(idx.ordered[j])
+	})
 	return err
 }
 
@@ -91,16 +97,6 @@ func (idx *Index) addProjectLocked(root, path string) {
 		Root:    path,
 		RelRoot: rel,
 	}
-}
-
-func (idx *Index) rebuildOrderLocked() {
-	idx.ordered = idx.ordered[:0]
-	for rel := range idx.projects {
-		idx.ordered = append(idx.ordered, rel)
-	}
-	sort.Slice(idx.ordered, func(i, j int) bool {
-		return len(idx.ordered[i]) > len(idx.ordered[j])
-	})
 }
 
 func shouldSkipDir(root, path string) bool {

@@ -17,6 +17,9 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 		if e == nil || !isExternalTarget(e.To, e.Source) {
 			continue
 		}
+		if isStructuredStdlibReceiverCall(e) {
+			continue
+		}
 		if isCanonicalExternalCallTarget(e.To, g) {
 			continue
 		}
@@ -52,6 +55,18 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 		g.ReindexEdges(reindexBatch)
 	}
 	return synthesized
+}
+
+// isStructuredStdlibReceiverCall 判断标准库 receiver 方法调用是否已具备结构化目标。
+func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
+	if e == nil || e.Source != basetypes.SourceStd {
+		return false
+	}
+	toNode := basetypes.ParseToNode(e.To)
+	if !toNode.IsResolved || toNode.PkgName == "" || toNode.TypeName == "" {
+		return false
+	}
+	return toNode.Method != "" || toNode.NodeKind == basetypes.KindMethod
 }
 
 func buildExternalCallToNode(e *basetypes.Edge) (basetypes.ToNode, bool) {

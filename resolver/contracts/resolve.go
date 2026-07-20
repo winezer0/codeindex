@@ -2,10 +2,8 @@
 package contracts
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractgraph"
 	"github.com/winezer0/codeindex/pkg/contractmodel"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
-	"github.com/winezer0/codeindex/resolver/contracts/matching/bind"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/prefix"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/wrapper"
 	"github.com/winezer0/parser/basetypes"
@@ -25,48 +23,23 @@ func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 		return matching.MatchResult{}
 	}
 	EnrichFromDataflow(g)
+	bindHandlerSymbols(g, opts.RepoPrefix)
 	reg := BuildRegistry(g, opts.RepoPrefix)
-	result := matching.Match(reg)
-	commitMatchedEdges(g, result)
-	bindOrphans(g, result)
 	inlineWrappers(g, reg, opts)
 	joinPrefixes(g, reg, opts)
+	result := matching.Match(reg)
+	commitMatchedEdges(g, result)
 	return result
 }
 
 func commitMatchedEdges(g memstore.Store, result matching.MatchResult) {
 	for _, link := range result.Matched {
-		edge := contractgraph.MatchEdge(link.Provider, link.Consumer, link.CrossRepo)
+		edge := matchEdge(link.Provider, link.Consumer, link.CrossRepo)
 		if edge == nil {
 			continue
 		}
 		g.AddEdge(edge)
 	}
-}
-
-func bindOrphans(g memstore.Store, result matching.MatchResult) {
-	candidates := nodeCandidates(g)
-	for _, orphan := range result.OrphanConsumers {
-		if orphan.SymbolID != "" {
-			continue
-		}
-		bind.ResolveContract(orphan, candidates, []bind.Resolver{bind.NameBasedResolver{}})
-	}
-}
-
-func nodeCandidates(g memstore.Store) []bind.NodeInfo {
-
-	var candidates []bind.NodeInfo
-	for _, n := range g.AllNodes() {
-		if n == nil || n.Kind == basetypes.KindFile || n.Kind == basetypes.KindContract {
-			continue
-		}
-		candidates = append(candidates, bind.NodeInfo{
-			ID: n.ID, Name: n.Name, Kind: string(n.Kind),
-			FilePath: n.FilePath, Line: n.StartLine, Meta: n.Meta,
-		})
-	}
-	return candidates
 }
 
 func inlineWrappers(g memstore.Store, reg *model.Registry, opts Options) {

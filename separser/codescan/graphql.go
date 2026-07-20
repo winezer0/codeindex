@@ -1,4 +1,4 @@
-// Package graphql 提供 GraphQL 查询接口契约提取功能。
+// Package codescan 提供源代码补充契约扫描器。
 package codescan
 
 import (
@@ -15,37 +15,43 @@ import (
 // GraphQLExtractor 检测 GraphQL schema 定义和查询操作。
 type GraphQLExtractor struct{}
 
-var _ model.Extractor = (*GraphQLExtractor)(nil)
-
 // SupportedLanguages 返回支持的语言列表。
 func (e *GraphQLExtractor) SupportedLanguages() []string {
-	return []string{"go", "typescript", "javascript", "python", "java", "kotlin"}
+	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "graphql"}
 }
 
 // Extract 扫描源码中的 GraphQL 模式并返回契约。
 func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
+	if strings.HasSuffix(filePath, ".graphql") || strings.HasSuffix(filePath, ".gql") {
+		lang = "graphql"
+	}
 	if lang == "" {
 		return nil
 	}
 
-	var out []model.Contract
 	text := string(src)
 	lines := strings.Split(text, "\n")
 	fileNodes := store.GetFileNodes(filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
-	// GraphQL schema definition
-	schemaRe := regexp.MustCompile(`(?s)type\s+(Query|Mutation|Subscription)\s*\{([^}]*)\}`)
-	typeRe := regexp.MustCompile(`(?m)^\s+(\w+)\s*[\(:]`)
+	out := extractGraphQLProviders(filePath, text)
+	if lang == "go" || lang == "typescript" || lang == "javascript" {
+		out = append(out, extractGraphQLConsumers(filePath, text, lines, fileNodes)...)
+	}
+	return out
+}
 
+func extractGraphQLProviders(filePath, text string) []model.Contract {
+	schemaRe := regexp.MustCompile(`(?s)type\s+(Query|Mutation|Subscription)\s*\{([^}]*)\}`)
+	fieldRe := regexp.MustCompile(`(?m)^\s+(\w+)\s*[\(:]`)
+
+	var out []model.Contract
 	for _, schemaMatch := range schemaRe.FindAllStringSubmatchIndex(text, -1) {
 		typeName := text[schemaMatch[2]:schemaMatch[3]]
 		body := text[schemaMatch[4]:schemaMatch[5]]
-
-		for _, fieldMatch := range typeRe.FindAllStringSubmatchIndex(body, -1) {
+		for _, fieldMatch := range fieldRe.FindAllStringSubmatchIndex(body, -1) {
 			fieldName := body[fieldMatch[2]:fieldMatch[3]]
-
 			contractID := model.MakeContractID(model.ContractGraphQL, fieldName, fieldName, typeName, "")
 			out = append(out, model.Contract{
 				ID:         contractID,
@@ -57,16 +63,25 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.S
 			})
 		}
 	}
+	return out
+}
 
-	// GraphQL query/mutation 娑堣垂鏂?
-	if lang == "go" || lang == "typescript" || lang == "javascript" {
-		queryRe := regexp.MustCompile(`(?:query|mutation|subscription)\s+(\w+)`)
-		for _, m := range queryRe.FindAllStringSubmatchIndex(text, -1) {
-			opName := text[m[2]:m[3]]
-			lineNum := model.LineAtOffset(lines, m[0])
-			symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+func extractGraphQLConsumers(filePath, text string, lines []string, fileNodes []*basetypes.Node) []model.Contract {
+	queryRe := regexp.MustCompile(`(?s)\b(query|mutation|subscription)\s+(\w+)[^{]*\{([^}]*)\}`)
 
-			contractID := model.MakeContractID(model.ContractGraphQL, opName, opName, "", "")
+	var out []model.Contract
+	for _, m := range queryRe.FindAllStringSubmatchIndex(text, -1) {
+		opKind := normalizeGraphQLOperation(text[m[2]:m[3]])
+		opName := text[m[4]:m[5]]
+		fields := selectedGraphQLFields(text[m[6]:m[7]])
+		if len(fields) == 0 {
+			fields = []string{opName}
+		}
+
+		lineNum := model.LineAtOffset(lines, m[0])
+		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+		for _, fieldName := range fields {
+			contractID := model.MakeContractID(model.ContractGraphQL, fieldName, fieldName, opKind, "")
 			out = append(out, model.Contract{
 				ID:         contractID,
 				Type:       model.ContractGraphQL,
@@ -74,11 +89,109 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.S
 				SymbolID:   symbolID,
 				FilePath:   filePath,
 				Line:       lineNum,
-				Meta:       map[string]any{basetypes.MetaOperation: opName},
-				Confidence: 0.7,
+				Meta:       map[string]any{basetypes.MetaOperation: opName, basetypes.MetaType: opKind, basetypes.MetaField: fieldName},
+				Confidence: 0.75,
 			})
 		}
 	}
-
 	return out
+}
+
+func normalizeGraphQLOperation(op string) string {
+	switch strings.ToLower(op) {
+	case "mutation":
+		return "Mutation"
+	case "subscription":
+		return "Subscription"
+	default:
+		return "Query"
+	}
+}
+
+func selectedGraphQLFields(body string) []string {
+	var fields []string
+	depth := 0
+	for i := 0; i < len(body); i++ {
+		switch body[i] {
+		case '{':
+			depth++
+			continue
+		case '}':
+			if depth > 0 {
+				depth--
+			}
+			continue
+		}
+		if depth != 0 || !isGraphQLIdentStart(body[i]) {
+			continue
+		}
+		name, next := readGraphQLIdent(body, i)
+		fieldName, end := resolveGraphQLAlias(body, name, next)
+		fields = append(fields, fieldName)
+		i = skipGraphQLSelection(body, end)
+	}
+	return fields
+}
+
+func resolveGraphQLAlias(body, name string, offset int) (string, int) {
+	next := skipGraphQLSpaces(body, offset)
+	if next >= len(body) || body[next] != ':' {
+		return name, offset
+	}
+	next = skipGraphQLSpaces(body, next+1)
+	if next >= len(body) || !isGraphQLIdentStart(body[next]) {
+		return name, offset
+	}
+	return readGraphQLIdent(body, next)
+}
+
+func readGraphQLIdent(s string, offset int) (string, int) {
+	end := offset + 1
+	for end < len(s) && isGraphQLIdentPart(s[end]) {
+		end++
+	}
+	return s[offset:end], end
+}
+
+func skipGraphQLSelection(s string, offset int) int {
+	i := skipGraphQLSpaces(s, offset)
+	if i < len(s) && s[i] == '(' {
+		i = skipBalancedGraphQL(s, i, '(', ')')
+	}
+	i = skipGraphQLSpaces(s, i)
+	if i < len(s) && s[i] == '{' {
+		i = skipBalancedGraphQL(s, i, '{', '}')
+	}
+	return i
+}
+
+func skipBalancedGraphQL(s string, offset int, open, close byte) int {
+	depth := 0
+	for i := offset; i < len(s); i++ {
+		if s[i] == open {
+			depth++
+		}
+		if s[i] == close {
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return len(s) - 1
+}
+
+func skipGraphQLSpaces(s string, offset int) int {
+	for offset < len(s) && (s[offset] == ' ' || s[offset] == '\t' || s[offset] == '\n' || s[offset] == '\r') {
+		offset++
+	}
+	return offset
+}
+
+func isGraphQLIdentStart(ch byte) bool {
+	return ch == '_' || (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')
+}
+
+func isGraphQLIdentPart(ch byte) bool {
+	return isGraphQLIdentStart(ch) || (ch >= '0' && ch <= '9')
 }

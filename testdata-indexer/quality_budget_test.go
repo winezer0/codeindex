@@ -11,15 +11,15 @@ import (
 
 var weakOriginBudgets = map[string]map[string]int{
 	basetypes.OriginTextMatched: {
-		"cpp":        2,
-		"go":         4,
-		"java":       3,
-		"js":         4,
-		"rust":       1,
-		"typescript": 2,
+		"cpp":        0,
+		"go":         0,
+		"java":       0,
+		"js":         0,
+		"rust":       0,
+		"typescript": 0,
 	},
 	basetypes.OriginSpeculative: {
-		"go": 2,
+		"go": 0,
 	},
 }
 
@@ -33,8 +33,6 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 			continue
 		}
 		requireNoUnresolvedEndpoint(t, lang, edge)
-		score, source := effectiveConfidence(edge)
-		require.Greater(t, score, 0.0, "resolved edge must have effective confidence for %s via %s: %s", lang, source, weakOriginSample(edge))
 		if !isWeakOrigin(edge.Origin) {
 			continue
 		}

@@ -3,8 +3,6 @@
 package repoutils
 
 import (
-	"fmt"
-	"os"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -26,11 +24,7 @@ func UnresolvedName(id string) string {
 		return effectiveUnresolvedName(id[idx+len("::"+string(basetypes.UnresolvedNodePrefix)):])
 	}
 	if strings.HasPrefix(id, string(basetypes.UnresolvedNodePrefix)) {
-		result := effectiveUnresolvedName(id)
-		if strings.Contains(id, "RepoPrefix:") {
-			fmt.Fprintf(os.Stderr, "DEBUG UnresolvedName: id=...%s... result=%q\n", id[len(id)-60:], result)
-		}
-		return result
+		return effectiveUnresolvedName(id)
 	}
 	return ""
 }

@@ -83,6 +83,17 @@ func (r *Resolver) resolveFromByCallsite(e *basetypes.Edge, targetName string) b
 	return false
 }
 
+// promoteReturnsToByCallsite 将返回值归属边来源提升到同调用点的已解析调用边。
+func (r *Resolver) promoteReturnsToByCallsite(e *basetypes.Edge) bool {
+	for call := range r.graph.EdgesByKind(basetypes.EdgeCalls) {
+		if !sameCallsite(e, call) || e.From != call.To {
+			continue
+		}
+		return promoteEdgeResolutionFromCall(e, call)
+	}
+	return false
+}
+
 // resolvedCallTargetNameMatches 判断已解析调用目标是否匹配给定名称。
 func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetName string) bool {
 	if resolvedCallTargetMatches(call, targetName) {

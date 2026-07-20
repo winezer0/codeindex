@@ -9,10 +9,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
+type testExtractor interface {
+	Extract(filePath string, src []byte, store memstore.Store) []model.Contract
+	SupportedLanguages() []string
+}
+
 func TestCfgScanExtractors(t *testing.T) {
 	tests := []struct {
 		name       string
-		extractor  model.Extractor
+		extractor  testExtractor
 		filePath   string
 		source     string
 		wantID     string
@@ -118,7 +123,7 @@ paths:
 func TestCfgScanExtractors_NoMatch(t *testing.T) {
 	tests := []struct {
 		name      string
-		extractor model.Extractor
+		extractor testExtractor
 		filePath  string
 		source    string
 	}{

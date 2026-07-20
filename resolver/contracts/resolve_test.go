@@ -62,7 +62,7 @@ func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 	})
 
 	reg := BuildRegistry(store, "repo-a")
-	got, ok := reg.ByID("http::GET::/users")
+	got, ok := contractByID(reg.All(), "http::GET::/users")
 
 	require.True(t, ok)
 	require.Equal(t, "repo-a", got.RepoPrefix)
@@ -89,6 +89,27 @@ func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 
 	require.Empty(t, result.Matched)
 	require.Nil(t, findEdge(store.AllEdges(), "consumer-contract", "provider-contract", basetypes.EdgeMatches))
+}
+
+func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
+	route := contractNode("route-contract", "http::GET::/users/{p1}", model.RoleProvider)
+	route.Meta[basetypes.MetaSymbolID] = ""
+	route.Meta[basetypes.MetaContractMeta] = map[string]any{
+		basetypes.MetaPath:       "/users/{p1}",
+		basetypes.MetaMethod:     "GET",
+		basetypes.MetaController: "users",
+		basetypes.MetaAction:     "show",
+	}
+	action := &basetypes.Node{
+		ID: "UsersController.show", Kind: basetypes.KindMethod, Name: "show",
+		QualName: "UsersController.show", FilePath: "app/controllers/users_controller.rb",
+	}
+	store := memstore.NewMemoryStore([]*basetypes.Node{route, action}, nil)
+
+	Resolve(store, Options{})
+
+	require.Equal(t, "UsersController.show", route.Meta[basetypes.MetaSymbolID])
+	require.NotNil(t, findEdge(store.AllEdges(), "UsersController.show", "route-contract", basetypes.EdgeProvides))
 }
 
 func contractNode(id string, contractID string, role model.Role) *basetypes.Node {

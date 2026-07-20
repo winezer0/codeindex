@@ -309,6 +309,40 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	}
 }
 
+func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Handler", "main.go"))
+	toID := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "Write",
+		Method:     "Write",
+		PkgName:    "net/http",
+		TypeName:   "ResponseWriter",
+		Language:   basetypes.LanguageGo,
+		IsResolved: true,
+	}.ToNodeID()
+	edge := &basetypes.Edge{
+		From:       "fn",
+		To:         toID,
+		Kind:       basetypes.EdgeCalls,
+		Source:     basetypes.SourceStd,
+		SourceFile: "main.go",
+		Origin:     basetypes.OriginASTResolved,
+	}
+	g.AddEdge(edge)
+
+	count := SynthesizeExternalCalls(g)
+	if count != 0 {
+		t.Fatalf("expected 0 synthesized edges, got %d", count)
+	}
+	if edge.To != toID {
+		t.Fatalf("structured stdlib receiver target changed: got %s want %s", edge.To, toID)
+	}
+	if edge.Origin != basetypes.OriginASTResolved {
+		t.Fatalf("expected ast_resolved origin, got %s", edge.Origin)
+	}
+}
+
 func TestInferImplements_Basic(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("MyType", basetypes.KindType, "MyType", "types.go"))

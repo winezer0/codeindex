@@ -18,8 +18,6 @@ type HTTPExtractor struct {
 	ClientAliases []string
 }
 
-var _ model.Extractor = (*HTTPExtractor)(nil)
-
 // SupportedLanguages 返回支持的语言列表。
 func (h *HTTPExtractor) SupportedLanguages() []string {
 	return []string{

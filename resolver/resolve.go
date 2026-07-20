@@ -104,16 +104,21 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 			}
 			return r.resolveSyntheticUnresolved(e, tn, targetName)
 		}
-		if e.Kind == basetypes.EdgeCalls && edgeReceiverType(e) != "" {
+		if e.Kind == basetypes.EdgeCalls && hasReceiverHint(e) {
 			if r.resolveReceiverCall(ctx, e, targetName) {
 				return true
 			}
-			return r.resolveUnmatchedReceiverCall(e, tn, targetName)
+			if edgeReceiverType(e) != "" {
+				return r.resolveUnmatchedReceiverCall(e, tn, targetName)
+			}
 		}
 		if tn.PkgName != "" {
 			if r.resolveImportedCall(ctx, e, tn) {
 				return true
 			}
+		}
+		if e.Kind == basetypes.EdgeCalls && r.resolveImplicitReceiverCall(ctx, e, targetName) {
+			return true
 		}
 		if r.resolveByName(ctx, e, targetName) {
 			return true
@@ -385,9 +390,25 @@ func (r *Resolver) ResolveAllWithContext() int {
 		if !tn.IsResolved {
 			continue
 		}
+		if shouldPreserveResolvedExternalCall(e, tn) {
+			continue
+		}
 		oldTo := e.To
 		if r.resolveImportedCall(ctx, e, tn) {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			count++
+		}
+	}
+	for _, e := range r.graph.AllEdges() {
+		if e.Kind != basetypes.EdgeCalls || e.Origin != basetypes.OriginTextMatched {
+			continue
+		}
+		targetName := resolvedEdgeTargetName(ctx, e)
+		oldTo := e.To
+		if r.resolveReceiverCall(ctx, e, targetName) || r.resolveImplicitReceiverCall(ctx, e, targetName) {
+			if e.To != oldTo {
+				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			}
 			count++
 		}
 	}
@@ -396,10 +417,23 @@ func (r *Resolver) ResolveAllWithContext() int {
 			continue
 		}
 		tn := basetypes.ParseUnifiedNodeID(e.To)
-		targetName := toNodeSymbolName(tn)
+		targetName := resolvedEdgeTargetName(ctx, e)
+		if targetName == "" {
+			targetName = toNodeSymbolName(tn)
+		}
 		oldTo := e.To
 		if r.resolveArgOfByCallsite(e, targetName) {
-			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			if e.To != oldTo {
+				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			}
+			count++
+		}
+	}
+	for _, e := range r.graph.AllEdges() {
+		if e.Kind != basetypes.EdgeReturnsTo || e.Origin != basetypes.OriginTextMatched {
+			continue
+		}
+		if r.promoteReturnsToByCallsite(e) {
 			count++
 		}
 	}

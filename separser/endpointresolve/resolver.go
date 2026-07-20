@@ -36,6 +36,10 @@ func (r *NodeResolver) AddNode(n *basetypes.Node) {
 		return
 	}
 	r.nodesByFile[n.FilePath] = append(r.nodesByFile[n.FilePath], n)
+	if n.WorkspaceID != "" {
+		r.nodesByWorkspace[n.WorkspaceID] = append(r.nodesByWorkspace[n.WorkspaceID], n)
+		return
+	}
 	r.nodesByWorkspace[n.RepoPrefix] = append(r.nodesByWorkspace[n.RepoPrefix], n)
 }
 

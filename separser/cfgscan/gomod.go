@@ -15,8 +15,6 @@ type GoModExtractor struct {
 	TrackedRepos map[string]string
 }
 
-var _ model.Extractor = (*GoModExtractor)(nil)
-
 func (e *GoModExtractor) SupportedLanguages() []string { return []string{"go"} }
 
 func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {

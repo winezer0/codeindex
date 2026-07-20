@@ -162,6 +162,236 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	}
 }
 
+// TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod 验证裸方法调用可按当前方法所属类型继承链解析。
+func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testing.T) {
+	store := newTestStore()
+	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.java", PkgName: "common"}
+	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec"}
+	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
+	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", PkgName: "common", TypeName: "VulnParent"}
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
+
+	store.AddBatch(
+		[]*basetypes.Node{parent, child, caller, target},
+		[]*basetypes.Edge{
+			{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
+			callEdge,
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected implicit receiver resolution, got %d", count)
+	}
+	resolved := findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("implicit receiver call should resolve to inherited parent method")
+	}
+	if resolved.Origin != basetypes.OriginASTResolved {
+		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
+	}
+}
+
+// TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget 验证 import 型 extends 目标可参与继承解析。
+func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing.T) {
+	store := newTestStore()
+	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec"}
+	mid := &basetypes.Node{ID: "type_mid", Kind: basetypes.KindType, Name: "VulnChild", FilePath: "common/VulnChild.java", PkgName: "common"}
+	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
+	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", PkgName: "common", TypeName: "VulnParent"}
+	midImport := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "testdata.java.common.VulnChild", IsResolved: true}.ToNodeID()
+	parentImport := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "testdata.java.common.VulnParent", IsResolved: true}.ToNodeID()
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
+
+	store.AddBatch(
+		[]*basetypes.Node{child, mid, caller, target},
+		[]*basetypes.Edge{
+			{From: child.ID, To: midImport, Kind: basetypes.EdgeExtends},
+			{From: mid.ID, To: parentImport, Kind: basetypes.EdgeExtends},
+			makeEdge(caller.ID, callTarget, basetypes.EdgeCalls),
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected import extends implicit receiver resolution, got %d", count)
+	}
+	if findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls) == nil {
+		t.Fatal("import extends target should resolve inherited method")
+	}
+}
+
+// TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner 验证缺少 TypeName 时可通过 member_of 找到所属类型。
+func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
+	store := newTestStore()
+	owner := &basetypes.Node{ID: "type_impl", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
+	target := &basetypes.Node{ID: "method_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
+	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageCpp, IsResolved: false}.ToNodeID()
+
+	store.AddBatch(
+		[]*basetypes.Node{owner, target, caller},
+		[]*basetypes.Edge{
+			{From: caller.ID, To: owner.ID, Kind: basetypes.EdgeMemberOf},
+			makeEdge(caller.ID, callTarget, basetypes.EdgeCalls),
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected member_of implicit receiver resolution, got %d", count)
+	}
+	if findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls) == nil {
+		t.Fatal("member_of owner should provide implicit receiver type")
+	}
+}
+
+// TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge 验证已绑定的弱调用边可被隐式 receiver 证明并升级。
+func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T) {
+	store := newTestStore()
+	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.cpp", PkgName: "common"}
+	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
+	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
+	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.cpp", PkgName: "common", TypeName: "VulnParent"}
+	callEdge := makeEdge(caller.ID, target.ID, basetypes.EdgeCalls)
+	callEdge.Origin = basetypes.OriginTextMatched
+	callEdge.Confidence = 0.5
+
+	store.AddBatch(
+		[]*basetypes.Node{parent, child, caller, target},
+		[]*basetypes.Edge{
+			{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
+			callEdge,
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected text matched call promotion, got %d", count)
+	}
+	resolved := findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("promoted call edge should remain on the inherited parent method")
+	}
+	if resolved.Origin != basetypes.OriginASTResolved {
+		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
+	}
+	if resolved.Confidence < 0.9 {
+		t.Fatalf("expected promoted confidence, got %v", resolved.Confidence)
+	}
+}
+
+// TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod 验证变量 receiver 可由构造调用推断类型。
+func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *testing.T) {
+	store := newTestStore()
+	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.js", PkgName: "common"}
+	childType := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "VulnChild", FilePath: "common/VulnChild.js", PkgName: "common"}
+	caller := &basetypes.Node{ID: "method_run_child", Kind: basetypes.KindMethod, Name: "runByChild", FilePath: "FuncCall.js", PkgName: "", TypeName: "FuncCall"}
+	local := &basetypes.Node{ID: "local_child", Kind: basetypes.KindLocal, Name: "child", FilePath: "FuncCall.js", StartLine: 6}
+	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.js", PkgName: "common", TypeName: "VulnParent"}
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJavaScript, IsResolved: false}.ToNodeID()
+	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
+	callEdge.SourceFile = "FuncCall.js"
+	callEdge.Line = 7
+	callEdge.Meta = map[string]any{basetypes.MetaReceiver: "child"}
+	ctorEdge := makeEdge(caller.ID, childType.ID, basetypes.EdgeCalls)
+	ctorEdge.SourceFile = "FuncCall.js"
+	ctorEdge.Line = 6
+	ctorEdge.Meta = map[string]any{basetypes.MetaIsConstructor: true}
+
+	store.AddBatch(
+		[]*basetypes.Node{parent, childType, caller, local, target},
+		[]*basetypes.Edge{
+			{From: childType.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
+			{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "FuncCall.js", Line: 6},
+			ctorEdge,
+			callEdge,
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected receiver variable constructor resolution, got %d", count)
+	}
+	if findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls) == nil {
+		t.Fatal("receiver variable should resolve to inherited parent method")
+	}
+}
+
+// TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod 验证 instantiates 可推断 receiver 类型。
+func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t *testing.T) {
+	store := newTestStore()
+	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.ts", PkgName: "common"}
+	childType := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "VulnChild", FilePath: "common/VulnChild.ts", PkgName: "common"}
+	caller := &basetypes.Node{ID: "method_run_child", Kind: basetypes.KindMethod, Name: "runByChild", FilePath: "FuncCall.ts", TypeName: "FuncCall"}
+	local := &basetypes.Node{ID: "local_child", Kind: basetypes.KindLocal, Name: "child", FilePath: "FuncCall.ts", StartLine: 7}
+	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.ts", PkgName: "common", TypeName: "VulnParent"}
+	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageTypeScript, IsResolved: false}.ToNodeID()
+	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
+	callEdge.SourceFile = "FuncCall.ts"
+	callEdge.Line = 8
+	callEdge.Meta = map[string]any{basetypes.MetaReceiver: "child"}
+
+	store.AddBatch(
+		[]*basetypes.Node{parent, childType, caller, local, target},
+		[]*basetypes.Edge{
+			{From: childType.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
+			{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "FuncCall.ts", Line: 7},
+			{From: caller.ID, To: childType.ID, Kind: basetypes.EdgeInstantiates, SourceFile: "FuncCall.ts", Line: 7},
+			callEdge,
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected receiver variable instantiation resolution, got %d", count)
+	}
+	if findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls) == nil {
+		t.Fatal("instantiated receiver variable should resolve inherited method")
+	}
+}
+
+// TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge 验证变量 receiver 可升级已绑定弱调用边。
+func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T) {
+	store := newTestStore()
+	caller := &basetypes.Node{ID: "method_run_iface", Kind: basetypes.KindMethod, Name: "runByInterface", FilePath: "FuncCall.js", TypeName: "FuncCall"}
+	local := &basetypes.Node{ID: "local_runner", Kind: basetypes.KindLocal, Name: "runner", FilePath: "FuncCall.js", StartLine: 11}
+	implType := &basetypes.Node{ID: "type_impl", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.js", PkgName: "cmd_exec"}
+	target := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.js", PkgName: "cmd_exec", TypeName: "InterfaceImpl"}
+	callEdge := makeEdge(caller.ID, target.ID, basetypes.EdgeCalls)
+	callEdge.SourceFile = "FuncCall.js"
+	callEdge.Line = 12
+	callEdge.Origin = basetypes.OriginTextMatched
+	callEdge.Confidence = 0.5
+	callEdge.Meta = map[string]any{basetypes.MetaReceiver: "runner"}
+	ctorEdge := makeEdge(caller.ID, implType.ID, basetypes.EdgeCalls)
+	ctorEdge.SourceFile = "FuncCall.js"
+	ctorEdge.Line = 11
+	ctorEdge.Meta = map[string]any{basetypes.MetaIsConstructor: true}
+
+	store.AddBatch(
+		[]*basetypes.Node{caller, local, implType, target},
+		[]*basetypes.Edge{
+			{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "FuncCall.js", Line: 11},
+			ctorEdge,
+			callEdge,
+		},
+	)
+
+	count := New(store).ResolveAll()
+	if count != 1 {
+		t.Fatalf("expected receiver variable promotion, got %d", count)
+	}
+	resolved := findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("promoted receiver variable edge should keep target")
+	}
+	if resolved.Origin != basetypes.OriginASTResolved {
+		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
+	}
+}
+
 // TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent ???? receiver ???????????
 func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testing.T) {
 	store := newTestStore()

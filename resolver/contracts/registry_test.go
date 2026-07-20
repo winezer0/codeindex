@@ -44,7 +44,7 @@ func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
 	})
 
 	reg := BuildRegistry(store, "repo-a")
-	got, ok := reg.ByID("http::GET::/users")
+	got, ok := contractByID(reg.All(), "http::GET::/users")
 
 	require.True(t, ok)
 	require.Equal(t, "repo-a", got.RepoPrefix)
@@ -53,4 +53,13 @@ func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
 	require.Equal(t, "example/app", got.PkgName)
 	require.Equal(t, "example/app", got.Meta[basetypes.MetaModuleName])
 	require.Equal(t, "ws-1", got.Meta[basetypes.MetaWorkspaceID])
+}
+
+func contractByID(contracts []model.Contract, id string) (model.Contract, bool) {
+	for _, contract := range contracts {
+		if contract.ID == id {
+			return contract, true
+		}
+	}
+	return model.Contract{}, false
 }

@@ -80,6 +80,21 @@ func TestCrossRepoCall_DifferentWorkspace(t *testing.T) {
 	assert.NotEqual(t, "repo_a/pkg.Process", edge.To)
 }
 
+// TestCallerWorkspace_DoesNotFallbackToPackageName 验证包名不会被当作 workspace ID。
+func TestCallerWorkspace_DoesNotFallbackToPackageName(t *testing.T) {
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{
+		ID:      "repo_b/pkg.Caller",
+		Kind:    basetypes.KindFunction,
+		Name:    "Caller",
+		PkgName: "repo_b",
+	})
+
+	got := callerWorkspace(g, "repo_b/pkg.Caller", nil)
+
+	assert.Empty(t, got)
+}
+
 // TestScopeCache 验证候选缓存的去重和 workspace 过滤。
 func TestScopeCache(t *testing.T) {
 	g := graph_memory.New()
