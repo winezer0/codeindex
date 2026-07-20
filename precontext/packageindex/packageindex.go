@@ -1,7 +1,7 @@
 // Package packageindex 提供项目包名索引功能。
 //
 // PackageIndex 建立逻辑包名到物理目录路径的映射，
-// 用于 resolver3 层的 import 路径到文件节点精确匹配。
+// 用于 resolver 层的 import 路径到文件节点精确匹配。
 package packageindex
 
 import (

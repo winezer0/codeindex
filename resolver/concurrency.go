@@ -1,4 +1,4 @@
-// Package resolver3 — concurrency safety annotation module.
+// Package resolver — concurrency safety annotation module.
 package resolver
 
 import (

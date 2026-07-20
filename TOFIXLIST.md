@@ -35,7 +35,7 @@
 | --- | --- | --- | --- |
 | F1 | done | 修复 Java 诊断测试把 `UNRS::` 误判为 resolved，以及 From/调用点匹配不准的问题 | Java 诊断不再输出虚假的 100% resolved |
 | F2 | done | 修复 Java/Kotlin `Runtime.getRuntime().exec(...)` 误解析到本地 `VulnParent.exec` | `TestIndexer_RuntimeExecDoesNotSelfResolve` 通过 |
-| F3 | done | 实现 receiver-aware resolver：带 `receiver_type` 的方法调用不回退到本地同名方法 | `go test ./resolver3 -count=1` 通过 |
+| F3 | done | 实现 receiver-aware resolver：带 `receiver_type` 的方法调用不回退到本地同名方法 | `go test ./resolver -count=1` 通过 |
 | F4 | done | 补 Java/Kotlin `Runtime.exec` 等标准库 builtin 映射 | Runtime 调用解析为 builtin 节点 |
 | F5 | done | 修复 PHP `(new VulnChild())->run($cmd)` 误解析到 `InterfaceImpl.run` | `TestIndexer_PHPNewReceiverDoesNotResolveToSiblingOverride` 通过 |
 | F6 | done | all-language 测试矩阵显式区分 supported / unsupported | Dart/Groovy/Ruby/Scala 不再以 0 节点混入正常覆盖统计 |

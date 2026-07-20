@@ -1,7 +1,7 @@
 # graph 包可移除功能整理（最终版）
 
 > 基于 `codeindex/` 全项目（排除 `graph/` 自引用和 `_test.go`）的调用链深度分析。
-> "无外部调用" = 核心管线（indexer3/resolver3/contracts3）无任何调用。
+> "无外部调用" = 核心管线（indexer/resolver/contracts3）无任何调用。
 
 ---
 
@@ -112,7 +112,7 @@ BuildSymbolIndex()     → 无
 UpsertSymbolFTS()      → 无
 ```
 
-**结论**：`indexer3` 管线从未写入 FTS 索引。`others/query/` 是实验性独立工具，非核心管线。**可整组移除。**
+**结论**：`indexer` 管线从未写入 FTS 索引。`others/query/` 是实验性独立工具，非核心管线。**可整组移除。**
 
 ---
 
@@ -128,7 +128,7 @@ UpsertSymbolFTS()      → 无
 
 **深度追踪**：`others/query/engine.go` 通过类型断言探测 `DeadCodeCandidator` 接口（`ok` 检查），但**从未调用 `DeadCodeCandidates()` 方法**。
 
-多个模块有同名 `Candidates` 函数（`resolver3/crossrepo/cache.go` 的候选缓存、`dataflow.go` 的 `ResolveCandidates`），**均与 `DeadCodeCandidates` 无关。**
+多个模块有同名 `Candidates` 函数（`resolver/crossrepo/cache.go` 的候选缓存、`dataflow.go` 的 `ResolveCandidates`），**均与 `DeadCodeCandidates` 无关。**
 
 **结论：无外部生产调用。**
 
@@ -166,7 +166,7 @@ UpsertSymbolFTS()      → 无
 | `graph_sqlite/store_aggregators.go` | SQLite 实现 |
 | `graph_store/iface_optional.go` | `CrossRepoCandidateSearcher` 接口 + `CrossRepoCandidateRow` 结构体 |
 
-**结论**：当前跨仓库解析（`resolver3/crossrepo/`）使用自己的 `scopeCache` 机制，未调用此接口。**无外部生产调用。**
+**结论**：当前跨仓库解析（`resolver/crossrepo/`）使用自己的 `scopeCache` 机制，未调用此接口。**无外部生产调用。**
 
 ---
 
@@ -230,14 +230,14 @@ UpsertSymbolFTS()      → 无
 | `SetEdgeProvenanceBatch` | `Store` | 批量边溯源更新 |
 | `EvictFile` | `Store` | 按文件驱逐 |
 | `SetEdgeProvenance` | `Store` | 单条边溯源更新（仅 `references/` 旧版代码调用） |
-| `EdgesWithUnresolvedTarget` | `Store` | ⚠ `resolver3` 使用 `AllEdges` + 字符串 `HasPrefix` 代替 |
+| `EdgesWithUnresolvedTarget` | `Store` | ⚠ `resolver` 使用 `AllEdges` + 字符串 `HasPrefix` 代替 |
 
 ### 非接口无外部调用的方法
 
 | 方法 | 文件 | 备注 |
 |------|------|------|
 | `NodeDegreeCounts` | `graph_methods_node.go` | 节点度数统计 |
-| `DrainNodes` / `DrainEdges` | `graph_methods_edges.go` | ⚠ 但 `indexer3/shadow.go` 在影子 Graph 上调用了它们（不是 Store 接口） |
+| `DrainNodes` / `DrainEdges` | `graph_methods_edges.go` | ⚠ 但 `indexer/shadow.go` 在影子 Graph 上调用了它们（不是 Store 接口） |
 
 ---
 
@@ -247,29 +247,29 @@ UpsertSymbolFTS()      → 无
 
 | 方法 | 调用位置 | 用途 |
 |------|----------|------|
-| `GetNode` | `resolver3/passes/*`, `indexer3/phase3_passes.go:82`, `indexer3/dataflow.go`, `contracts3/matching/wrapper/wrapper.go:170` | 节点查询 |
-| `GetInEdges` | `resolver3/passes/*`, `indexer3/dataflow.go:164`, `wrapper/wrapper.go:169` | 入边查询 |
-| `GetOutEdges` | `resolver3/passes/*`, `indexer3/dataflow.go:107` | 出边查询 |
-| `FindNodesByName` | `resolver3/*`（cache/resolve/imports/passes）, `others/query/engine.go` | 名称查节点 |
-| `AllNodes` | `resolver3/resolve.go:57` | 构建解析上下文 |
-| `AllEdges` | `resolver3/resolve.go:320,345` | 边解析遍历 |
-| `AddBatch` | `indexer3/phase1.go:117`, `indexer3/shadow.go:189,195` | 批量写入 |
-| `AddNode` | `indexer3/phase0.go`, `resolver3/passes/builtins*.go`, `tsalias_resolve.go` | 添加节点 |
-| `AddEdge` | `indexer3/*`, `resolver3/passes/*` | 添加边 |
-| `ReindexEdge` | `indexer3/tsalias_resolve.go:87` | 边重索引 |
-| `ReindexEdges` | `resolver3/resolve.go:332,361` | 批量边重索引 |
-| `RemoveEdge` | `indexer3/dataflow.go:73,98` | 数据流边重写 |
-| `ReindexEdge` | `resolver3/crossrepo/resolve.go:121`, `passes/builtins_lang.go:100` | 单条边重索引 |
-| `EvictRepo` | `indexer3/shadow.go:75` | 影子交换驱逐 |
-| `NodeCount` / `EdgeCount` | `indexer3/shadow.go:74,130,131` | 统计 |
-| `ResolveMutex` | `resolver3/resolver.go:23` | 解析锁 |
-| `GetRepoNodes` | `indexer3/phase0.go:100`, `phase3_passes.go:54,116` | 仓库节点查询 |
-| `GetRepoEdges` | `indexer3/phase3_passes.go:74` | 契约阶段全量边 |
-| `GetNodeByQualName` | `resolver3/crossrepo/cache.go:40`, `others/query/engine.go:168` | 限定名查节点 |
-| `GetNodesByIDs` | `resolver3/passes/rebind_receivers.go:55` | 批量ID查节点 |
-| `GetFileNodes` | `resolver3/passes/file_edges.go:21` | 文件内节点查询 |
-| `EdgesByKind` | `resolver3/passes/*`, `indexer3/dataflow.go:34,37` | 按边类型迭代 |
-| `NodesByKind` | `resolver3/resolve.go:69,78`, `resolver3/passes/*` | 按节点类型迭代 |
+| `GetNode` | `resolver/passes/*`, `indexer/phase3_passes.go:82`, `indexer/dataflow.go`, `contracts3/matching/wrapper/wrapper.go:170` | 节点查询 |
+| `GetInEdges` | `resolver/passes/*`, `indexer/dataflow.go:164`, `wrapper/wrapper.go:169` | 入边查询 |
+| `GetOutEdges` | `resolver/passes/*`, `indexer/dataflow.go:107` | 出边查询 |
+| `FindNodesByName` | `resolver/*`（cache/resolve/imports/passes）, `others/query/engine.go` | 名称查节点 |
+| `AllNodes` | `resolver/resolve.go:57` | 构建解析上下文 |
+| `AllEdges` | `resolver/resolve.go:320,345` | 边解析遍历 |
+| `AddBatch` | `indexer/phase1.go:117`, `indexer/shadow.go:189,195` | 批量写入 |
+| `AddNode` | `indexer/phase0.go`, `resolver/passes/builtins*.go`, `tsalias_resolve.go` | 添加节点 |
+| `AddEdge` | `indexer/*`, `resolver/passes/*` | 添加边 |
+| `ReindexEdge` | `indexer/tsalias_resolve.go:87` | 边重索引 |
+| `ReindexEdges` | `resolver/resolve.go:332,361` | 批量边重索引 |
+| `RemoveEdge` | `indexer/dataflow.go:73,98` | 数据流边重写 |
+| `ReindexEdge` | `resolver/crossrepo/resolve.go:121`, `passes/builtins_lang.go:100` | 单条边重索引 |
+| `EvictRepo` | `indexer/shadow.go:75` | 影子交换驱逐 |
+| `NodeCount` / `EdgeCount` | `indexer/shadow.go:74,130,131` | 统计 |
+| `ResolveMutex` | `resolver/resolver.go:23` | 解析锁 |
+| `GetRepoNodes` | `indexer/phase0.go:100`, `phase3_passes.go:54,116` | 仓库节点查询 |
+| `GetRepoEdges` | `indexer/phase3_passes.go:74` | 契约阶段全量边 |
+| `GetNodeByQualName` | `resolver/crossrepo/cache.go:40`, `others/query/engine.go:168` | 限定名查节点 |
+| `GetNodesByIDs` | `resolver/passes/rebind_receivers.go:55` | 批量ID查节点 |
+| `GetFileNodes` | `resolver/passes/file_edges.go:21` | 文件内节点查询 |
+| `EdgesByKind` | `resolver/passes/*`, `indexer/dataflow.go:34,37` | 按边类型迭代 |
+| `NodesByKind` | `resolver/resolve.go:69,78`, `resolver/passes/*` | 按节点类型迭代 |
 
 ---
 
@@ -341,5 +341,5 @@ UpsertSymbolFTS()      → 无
 ### 编写说明
 
 - "外部调用"指 `codeindex/` 下 `graph/` 包自身**之外**的生产代码（非 `_test.go`）调用。
-- `others/query/` 是实验性独立工具，不在核心管线中（`indexer3` → `resolver3` → `contracts3`）。
+- `others/query/` 是实验性独立工具，不在核心管线中（`indexer` → `resolver` → `contracts3`）。
 - `storetest/storetest.go` 是契约测试辅助函数，不计入"生产调用"。

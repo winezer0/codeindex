@@ -1,4 +1,4 @@
-// Package resolver3 resolves UNRS graph edges to concrete nodes.
+// Package resolver resolves UNRS graph edges to concrete nodes.
 // Self-contained — no dependency on resolver2.
 package resolver
 
@@ -52,7 +52,7 @@ func (r *Resolver) InferImplements() int { return passes.InferImplements(r.graph
 // InferOverrides detects method overrides from parent types.
 func (r *Resolver) InferOverrides() int { return passes.InferOverrides(r.graph) }
 
-// SetLSPHelper injects compiler-grade symbol resolution (noop in resolver3).
+// SetLSPHelper injects compiler-grade symbol resolution (noop in resolver).
 func (r *Resolver) SetLSPHelper(h interface{}) { /* noop */ }
 
 // ResolveImports is handled inline in ResolveAll (UNRS::import::* pattern).

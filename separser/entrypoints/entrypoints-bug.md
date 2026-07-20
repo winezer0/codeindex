@@ -4,7 +4,7 @@
 
 `entrypoints` 负责检测框架入口点（被框架运行时调用、非业务代码直接调用的符号/文件），防止死代码分析误判。支持 Alembic / Next.js / ASP.NET / Spring-JAX-RS 四种框架。
 
-调用点：`indexer3/phase1.go:147`，在单文件 AST 解析后立刻执行。
+调用点：`indexer/phase1.go:147`，在单文件 AST 解析后立刻执行。
 
 ---
 
@@ -143,7 +143,7 @@ default:
 
 **建议**：
 - 增加内容检查（如是否包含 `IHostBuilder` / `WebApplication`）
-- 或结合 `contracts4/cfgscan` 的 ASP.NET 检测结果
+- 或结合 `contracts/cfgscan` 的 ASP.NET 检测结果
 
 ---
 
@@ -223,7 +223,7 @@ const (
 
 ## BUG-009：返回值被调用方丢弃 (低)
 
-**位置**：`indexer3/phase1.go:147`
+**位置**：`indexer/phase1.go:147`
 
 **现象**：
 

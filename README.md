@@ -27,13 +27,13 @@
 
 ```
 ┌─────────────────────────────────────────────────────────┐
-│                    indexer3 (Layer 4)                    │
+│                    indexer (Layer 4)                    │
 │                   纯调度器 — 管线编排                      │
 ├─────────────────────────────────────────────────────────┤
 │                   contracts3 (Layer 3)                   │
 │            契约引擎 — API 端点检测与配对                    │
 ├─────────────────────────────────────────────────────────┤
-│                    resolver3 (Layer 2)                   │
+│                    resolver (Layer 2)                   │
 │           图边解析引擎 — UNRS 占位符 → 具体节点             │
 ├─────────────────────────────────────────────────────────┤
 │                     parser (Layer 1)                     │
@@ -44,9 +44,9 @@
 | 层级 | 职责 | 输入 | 输出 |
 |------|------|------|------|
 | **parser** | 单文件 Tree-sitter AST 分析 | 源码字节 | `ExtractionResult{Nodes, Edges}` |
-| **resolver3** | 跨文件引用解析、UNRS 占位符解析 | 图 + UNRS 边 | 解析后的边（指向具体节点） |
+| **resolver** | 跨文件引用解析、UNRS 占位符解析 | 图 + UNRS 边 | 解析后的边（指向具体节点） |
 | **contracts3** | API 契约检测、provider/consumer 配对 | 图事件节点 | `Contract` + `CrossLink` |
-| **indexer3** | Phase 0→1→2→3 管线编排 | 仓库路径 | 完整的代码语义图 |
+| **indexer** | Phase 0→1→2→3 管线编排 | 仓库路径 | 完整的代码语义图 |
 
 ### 2.2 管线流程
 
@@ -141,10 +141,10 @@ contracts3/
 - OpenAPI 规范路径
 - 依赖注入（Spring/NestJS/Guice）
 
-### 3.2 resolver3 — 图边解析引擎
+### 3.2 resolver — 图边解析引擎
 
 ```
-resolver3/
+resolver/
 ├── resolver.go              核心协调器 + ResolveAll 入口
 ├── resolve.go               ResolverContext 索引 + 分层解析
 ├── lookup_indexes.go        reachability index + directory lookup
@@ -174,11 +174,11 @@ resolver3/
 └── concurrency.go           并发安全注解
 ```
 
-### 3.3 indexer3 — 调度器
+### 3.3 indexer — 调度器
 
 ```
-indexer3/
-├── indexer.go               Indexer3 结构体 + New + IndexCtx + 生命周期
+indexer/
+├── indexer.go               indexer 结构体 + New + IndexCtx + 生命周期
 ├── phase0.go                Phase 0 预备扫描（模块/workspace/别名）
 ├── phase2_resolve.go        Phase 2 边解析管线编排
 ├── phase3_passes.go         Phase 3 契约图级推导
@@ -209,7 +209,7 @@ import (
     "log"
 
     "github.com/winezer0/codeindex/graph/graph_memory"
-    "github.com/winezer0/codeindex/indexer3"
+    "github.com/winezer0/codeindex/indexer"
     "github.com/winezer0/parser/tsmgr"
     "go.uber.org/zap"
 )
@@ -223,13 +223,13 @@ func main() {
     reg.RegisterAll()
 
     // 3. 配置索引器
-    cfg := indexer3.DefaultConfig()
+    cfg := indexer.DefaultConfig()
     cfg.EnableLSP = false       // 需要系统安装 LSP 二进制
 
     logger, _ := zap.NewDevelopment()
 
     // 4. 创建索引器
-    idx, err := indexer3.New(g, reg, cfg, logger)
+    idx, err := indexer.New(g, reg, cfg, logger)
     if err != nil {
         log.Fatal(err)
     }
@@ -256,7 +256,7 @@ func main() {
     logger, _ := zap.NewDevelopment()
 
     // 创建多仓库索引器
-    mi := indexer3.NewMultiIndexer(g, reg, logger)
+    mi := indexer.NewMultiIndexer(g, reg, logger)
 
     // 注册 workspace 及成员
     mi.RegisterWorkspace("myapp", []string{"frontend", "backend", "shared"})
@@ -265,7 +265,7 @@ func main() {
     mi.SetCrossWorkspaceDeps("myapp", "lib")
 
     // 配置各仓库
-    repos := []indexer3.RepoConfig{
+    repos := []indexer.RepoConfig{
         {RootPath: "/repos/frontend", RepoPrefix: "frontend", WorkspaceID: "myapp"},
         {RootPath: "/repos/backend", RepoPrefix: "backend", WorkspaceID: "myapp"},
         {RootPath: "/repos/shared", RepoPrefix: "shared", WorkspaceID: "myapp"},
@@ -297,7 +297,7 @@ func main() {
     g := graph_memory.New()  // 或 store 直接作为 Store
 
     // 其余流程同 4.1
-    idx, _ := indexer3.New(g, reg, cfg, logger)
+    idx, _ := indexer.New(g, reg, cfg, logger)
     result, _ := idx.IndexCtx(ctx, "/path/to/repo")
 }
 ```
@@ -351,8 +351,8 @@ type IndexConfig struct {
 |--------|------|------|
 | `calls` | 函数调用关系 | parser 提取 |
 | `imports` | 导入依赖关系 | parser 提取 |
-| `implements` | 接口实现关系 | resolver3 推断 |
-| `overrides` | 方法重写关系 | resolver3 推断 |
+| `implements` | 接口实现关系 | resolver 推断 |
+| `overrides` | 方法重写关系 | resolver 推断 |
 | `member_of` | 符号→所属类型 | parser 提取 |
 | `param_of` | 参数→函数 | parser 提取 + dataflow |
 | `arg_of` | 实参→形参 | parser 数据流 |
@@ -395,11 +395,11 @@ type IndexConfig struct {
 # 运行全部测试
 go test ./...
 
-# 仅运行 indexer3 测试
-go test ./indexer3/... -v
+# 仅运行 indexer 测试
+go test ./indexer/... -v
 
 # 运行跨仓库测试
-go go test ./resolver3/crossrepo/... -v
+go go test ./resolver/crossrepo/... -v
 
 # 运行契约引擎测试
 go test ./contracts3/... -v
