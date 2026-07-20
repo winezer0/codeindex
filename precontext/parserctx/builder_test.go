@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
@@ -29,6 +30,7 @@ func TestBuildUsesContextHints(t *testing.T) {
 		Language:     basetypes.LanguageTypeScript,
 		RepoPrefix:   "repo-a",
 		WorkspaceID:  "ws-1",
+		ModuleSpecs:  manifest.ScanRoot(root),
 		PackageIndex: pkgIndex,
 		TSAliasCache: cache,
 	})

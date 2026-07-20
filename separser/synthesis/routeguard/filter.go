@@ -1,4 +1,4 @@
-package guard
+package routeguard
 
 import (
 	"github.com/winezer0/codeindex/pkg/contractmodel"
@@ -8,6 +8,9 @@ import (
 // ShouldFilter 判断单个契约是否应被过滤。
 // 入参 c 为待检查契约；返回 true 表示 path 不是 HTTP 路由。
 func ShouldFilter(c model.Contract) bool {
+	if c.Type != model.ContractHTTP || c.Role != model.RoleProvider {
+		return false
+	}
 	path, ok := c.Meta[basetypes.MetaPath].(string)
 	if !ok {
 		return false

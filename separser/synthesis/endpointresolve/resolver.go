@@ -1,4 +1,4 @@
-package endpoint
+package endpointresolve
 
 import (
 	"github.com/winezer0/parser/basetypes"
@@ -12,16 +12,22 @@ const metaConstValue = "const_value"
 
 // NodeResolver 基于图节点的 const 查找解析器。
 type NodeResolver struct {
+	filePath         string
 	nodesByFile      map[string][]*basetypes.Node
 	nodesByWorkspace map[string][]*basetypes.Node
 }
 
-// NewNodeResolver 创建节点解析器。
-func NewNodeResolver() *NodeResolver {
-	return &NodeResolver{
+// NewNodeResolver 创建当前文件作用域内的节点解析器。
+func NewNodeResolver(filePath string, nodes []*basetypes.Node) *NodeResolver {
+	r := &NodeResolver{
+		filePath:         filePath,
 		nodesByFile:      make(map[string][]*basetypes.Node),
 		nodesByWorkspace: make(map[string][]*basetypes.Node),
 	}
+	for _, n := range nodes {
+		r.AddNode(n)
+	}
+	return r
 }
 
 // AddNode 添加节点到解析器索引。
@@ -33,10 +39,13 @@ func (r *NodeResolver) AddNode(n *basetypes.Node) {
 	r.nodesByWorkspace[n.RepoPrefix] = append(r.nodesByWorkspace[n.RepoPrefix], n)
 }
 
-// ResolveConst 查找标识符对应的常量值。
-// 优先查找同文件，然后查找全仓库。
-// 返回常量声明中等号右边的字符串值。
-func (r *NodeResolver) ResolveConst(name, filePath string) (value string, ok bool) {
+// ResolveConst 查找当前文件作用域内标识符对应的常量值。
+func (r *NodeResolver) ResolveConst(name string) (value string, ok bool) {
+	return r.ResolveConstInFile(name, r.filePath)
+}
+
+// ResolveConstInFile 查找标识符对应的常量值，优先同文件，然后同次解析结果兜底。
+func (r *NodeResolver) ResolveConstInFile(name, filePath string) (value string, ok bool) {
 	// 优先同文件查找
 	if nodes, exists := r.nodesByFile[filePath]; exists {
 		if v, found := searchNodes(name, nodes); found {

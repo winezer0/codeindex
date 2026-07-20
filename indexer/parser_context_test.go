@@ -57,7 +57,7 @@ func TestBuildParserContextWithoutPhase0DoesNotBuildPackageIndex(t *testing.T) {
 		rootPath:    root,
 	}
 	pc := idx.buildParserContext(root, "pkg/foo/foo.go", basetypes.LanguageGo)
-	require.Equal(t, "v1.2.3", pc.Module.Dependencies["github.com/acme/lib"])
+	require.Empty(t, pc.Module.Dependencies)
 	require.Nil(t, idx.packageIndex)
 	require.Empty(t, pc.Module.WorkspacePkgs)
 }

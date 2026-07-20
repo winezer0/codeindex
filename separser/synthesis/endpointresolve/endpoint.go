@@ -1,5 +1,5 @@
-// Package endpoint 提供端点路径解析功能，处理 const 引用和复合字面量。
-package endpoint
+// Package endpointresolve 提供文件级端点路径表达式解析功能。
+package endpointresolve
 
 import (
 	"strings"

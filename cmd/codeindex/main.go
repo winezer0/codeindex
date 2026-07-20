@@ -30,7 +30,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/precontext/repodetect"
+	"github.com/winezer0/codeindex/pkg/repodetect"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"

@@ -26,7 +26,7 @@ type Result struct {
 	Resolved int
 }
 
-// Run 执行跨文件图级解析，不包含外部语义增强。
+// Run 执行本仓库跨文件图级解析，不包含外部语义增强。
 func Run(input Input) Result {
 	if input.Graph == nil {
 		return Result{}
@@ -64,4 +64,20 @@ func Run(input Input) Result {
 	total += r.ResolveSpeculativeDispatch()
 	total += passes.GuardCrossPackageCalls(r.Graph())
 	return Result{Resolver: r, Resolved: total}
+}
+
+// RunCrossRepoFinalize 执行多仓库全局解析收尾，仅处理跨仓库绑定和全局守卫。
+func RunCrossRepoFinalize(input Input) Result {
+	if input.Graph == nil {
+		return Result{}
+	}
+	cr := crossrepo.NewCrossRepoResolver(input.Graph)
+	if input.WorkspaceMembership != nil {
+		cr.SetWorkspaceMembership(func(repoPrefix string) string {
+			return input.WorkspaceMembership(repoPrefix)
+		})
+	}
+	total := cr.ResolveAll()
+	total += passes.GuardCrossPackageCalls(input.Graph)
+	return Result{Resolver: input.Resolver, Resolved: total}
 }

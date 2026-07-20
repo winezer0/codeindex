@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/precontext/projectdetect"
+	"github.com/winezer0/codeindex/pkg/projectdetect"
 	"github.com/winezer0/parser/basetypes"
 )
 

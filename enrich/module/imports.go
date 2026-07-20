@@ -1,4 +1,4 @@
-package importlink
+package module
 
 import (
 	"sort"

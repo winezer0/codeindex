@@ -125,3 +125,9 @@
 - Moved resolver-stage contract source reading and contract matching invocation to `resolver/pipeline.ResolveContracts`; `indexer` only passes graph/root/repo context.
 - Moved file-level contract extraction invocation to `separser/synthesis.AppendFile`, removing the `indexer` contract extraction helper.
 - Removed `buildParserContext` package-index fallback. Phase0 is now the only place that builds `PackageIndex`; direct parser-context construction without Phase0 keeps dependency hints but does not scan package directories.
+
+## 2026-07-20 separser endpoint guard hookup
+
+- Restored endpoint path expression handling under `separser/synthesis/endpointresolve`; it now resolves constants from the current file `ExtractionResult` before contract nodes are appended.
+- Restored HTTP route filtering under `separser/synthesis/routeguard`; filtering is limited to HTTP provider contracts so external HTTP consumer URLs are not dropped.
+- `separser/synthesis.ExtractFile` now finalizes contracts by resolving provider paths, regenerating canonical HTTP contract IDs, and filtering definite filesystem/static-resource false positives before returning contracts to `Append`.

@@ -219,9 +219,8 @@ func (mi *MultiIndexer) runGlobalCrossRepoResolve() int {
 	// Phase 2 enrich: import path resolution for cross-repo edges.
 	total += enrich.ResolveImports(g, nil)
 
-	// Phase 3 resolver: UNRS resolution, inference, binding,
-	// external calls, builtins, speculative dispatch, and guard.
-	res := resolverpipeline.Run(resolverpipeline.Input{
+	// Phase 3 global finalize: cross-repo binding plus global guard only.
+	res := resolverpipeline.RunCrossRepoFinalize(resolverpipeline.Input{
 		Graph: g,
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)

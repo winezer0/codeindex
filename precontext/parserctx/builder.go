@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/codeindex/pkg/projectdetect"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
-	"github.com/winezer0/codeindex/precontext/projectdetect"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -83,9 +83,6 @@ func detectModuleName(root, relPath, fallback string, idx *packageindex.PackageI
 }
 
 func dependencies(root string, specs []manifest.Spec) map[string]string {
-	if len(specs) == 0 {
-		specs = manifest.ScanRoot(root)
-	}
 	deps := make(map[string]string, len(specs))
 	for _, spec := range specs {
 		addDependencyHint(deps, spec)

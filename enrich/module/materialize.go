@@ -1,7 +1,6 @@
 package module
 
 import (
-	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
@@ -25,7 +24,7 @@ func Materialize(input MaterializeInput) {
 	}
 	materializeDependencySpecs(input.Graph, input.ManifestSource, input.Specs)
 	materializeWorkspaceContext(input.Graph, input.Workspace, input.Members)
-	importlink.LinkModuleImportsIn(input.Graph, collectImportNodes(input.Graph), input.Specs, input.OwnModulePath)
+	LinkModuleImportsIn(input.Graph, collectImportNodes(input.Graph), input.Specs, input.OwnModulePath)
 }
 
 func materializeDependencySpecs(g graph_store.Store, filePath string, specs []manifest.Spec) {

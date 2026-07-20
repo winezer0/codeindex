@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/pkg/contractmodel"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/memstore"
 )
 
 func TestExtractFile_FromParserRouteEvent(t *testing.T) {
@@ -107,4 +108,78 @@ func getUsers(c *gin.Context) {}
 	require.Equal(t, "project-a", got[0].ProjectID)
 	require.Equal(t, "example/app", got[0].PkgName)
 	require.Equal(t, "example/app", got[0].Meta[basetypes.MetaModuleName])
+}
+
+func TestExtractFile_ResolvesHTTPPathConstantBeforeFiltering(t *testing.T) {
+	nodes := []*basetypes.Node{{
+		ID: "routePath", Kind: basetypes.KindConstant, Name: "routePath", FilePath: "app.go",
+		Meta: map[string]any{basetypes.MetaValue: "/api/users/{id}"},
+	}}
+	extractor := staticExtractor{contracts: []model.Contract{{
+		ID: "http::GET::routePath", Type: model.ContractHTTP, Role: model.RoleProvider,
+		FilePath: "app.go", Meta: map[string]any{basetypes.MetaPath: "routePath", basetypes.MetaMethod: "GET"},
+	}}}
+
+	got := ExtractFile(Input{
+		FilePath: "app.go",
+		Source:   []byte("const routePath = \"/api/users/{id}\""),
+		Language: "go",
+		Nodes:    nodes,
+	}, []Extractor{extractor})
+
+	require.Len(t, got, 1)
+	require.Equal(t, "http::GET::/api/users/{p1}", got[0].ID)
+	require.Equal(t, "/api/users/{p1}", got[0].Meta[basetypes.MetaPath])
+	require.Equal(t, []string{"id"}, got[0].Meta[basetypes.MetaPathParams])
+}
+
+func TestExtractFile_FiltersNonHTTPProviderPath(t *testing.T) {
+	extractor := staticExtractor{contracts: []model.Contract{{
+		ID: "http::GET::/static/app.js", Type: model.ContractHTTP, Role: model.RoleProvider,
+		FilePath: "app.go", Meta: map[string]any{basetypes.MetaPath: "/static/app.js", basetypes.MetaMethod: "GET"},
+	}}}
+
+	got := ExtractFile(Input{FilePath: "app.go", Language: "go"}, []Extractor{extractor})
+
+	require.Empty(t, got)
+}
+
+func TestExtractFile_KeepsHTTPConsumerURL(t *testing.T) {
+	extractor := staticExtractor{contracts: []model.Contract{{
+		ID: "http::GET::https://api.example.com/users", Type: model.ContractHTTP, Role: model.RoleConsumer,
+		FilePath: "client.go", Meta: map[string]any{basetypes.MetaPath: "https://api.example.com/users", basetypes.MetaMethod: "GET"},
+	}}}
+
+	got := ExtractFile(Input{FilePath: "client.go", Language: "go"}, []Extractor{extractor})
+
+	require.Len(t, got, 1)
+	require.Equal(t, model.RoleConsumer, got[0].Role)
+}
+
+func TestExtractFile_ResolvesHTTPConsumerURLConstant(t *testing.T) {
+	nodes := []*basetypes.Node{{
+		ID: "apiURL", Kind: basetypes.KindConstant, Name: "apiURL", FilePath: "client.go",
+		Meta: map[string]any{basetypes.MetaValue: "https://api.example.com/users"},
+	}}
+	extractor := staticExtractor{contracts: []model.Contract{{
+		ID: "http::GET::apiURL", Type: model.ContractHTTP, Role: model.RoleConsumer,
+		FilePath: "client.go", Meta: map[string]any{basetypes.MetaPath: "apiURL", basetypes.MetaMethod: "GET"},
+	}}}
+
+	got := ExtractFile(Input{FilePath: "client.go", Language: "go", Nodes: nodes}, []Extractor{extractor})
+
+	require.Len(t, got, 1)
+	require.Equal(t, "/users", got[0].Meta[basetypes.MetaPath])
+}
+
+type staticExtractor struct {
+	contracts []model.Contract
+}
+
+func (e staticExtractor) Extract(_ string, _ []byte, _ memstore.Store) []model.Contract {
+	return e.contracts
+}
+
+func (e staticExtractor) SupportedLanguages() []string {
+	return nil
 }

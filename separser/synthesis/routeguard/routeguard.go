@@ -1,5 +1,5 @@
 // Package routeguard 提供路径分类功能，区分 HTTP 路由路径与文件系统/配置路径。
-package guard
+package routeguard
 
 import (
 	"regexp"
@@ -42,6 +42,9 @@ func IsHTTPPathWithConfidence(path string) float64 {
 
 	if isDefinitelyHTTP(path) {
 		return 1
+	}
+	if strings.HasPrefix(path, "/") {
+		return 0.7
 	}
 
 	return fuzzyScore(path)
