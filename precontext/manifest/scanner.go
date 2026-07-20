@@ -1,7 +1,9 @@
-// Package modules 解析依赖清单并产出模块前置上下文。
-package modules
+// Package manifest 解析依赖清单并产出模块前置上下文。
+package manifest
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -16,6 +18,29 @@ type Spec struct {
 	Replace   string
 	Line      int
 	Alias     string
+}
+
+// ScanRoot 扫描仓库根目录中的已知依赖清单并返回依赖描述。
+func ScanRoot(absRoot string) []Spec {
+	var allSpecs []Spec
+	if data, err := os.ReadFile(filepath.Join(absRoot, "go.mod")); err == nil {
+		allSpecs = append(allSpecs, ParseGoMod(data)...)
+	}
+	if data, err := os.ReadFile(filepath.Join(absRoot, "package.json")); err == nil {
+		allSpecs = append(allSpecs, ParsePackageJSON(data)...)
+	}
+	if data, err := os.ReadFile(filepath.Join(absRoot, "requirements.txt")); err == nil {
+		allSpecs = append(allSpecs, ParseRequirementsTxt(data)...)
+	} else if data, err := os.ReadFile(filepath.Join(absRoot, "pyproject.toml")); err == nil {
+		allSpecs = append(allSpecs, ParsePyProject(data)...)
+	}
+	if data, err := os.ReadFile(filepath.Join(absRoot, "Cargo.toml")); err == nil {
+		allSpecs = append(allSpecs, ParseCargoToml(data)...)
+	}
+	if data, err := os.ReadFile(filepath.Join(absRoot, "pom.xml")); err == nil {
+		allSpecs = append(allSpecs, ParsePomXML(data)...)
+	}
+	return allSpecs
 }
 
 // ModuleNodeID 生成模块节点的规范 ToNode ID。

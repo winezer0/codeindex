@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -87,7 +88,13 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 	g.AddEdge(edge2)
 
 	// Phase 2: TS 别名解析
-	idx.resolveTypeScriptAliases()
+	tsaliaslink.Resolve(tsaliaslink.Input{
+		Graph:      idx.graph,
+		Cache:      idx.tsalias,
+		RepoPrefix: idx.repoPrefix,
+		RootPath:   idx.rootPath,
+		Logger:     idx.logger,
+	})
 
 	// 验证 edge1 (@/lib/helper) 被解析到 src/lib/helper.ts 文件节点
 	resolved := false

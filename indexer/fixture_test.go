@@ -5,7 +5,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/packageindex"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -105,5 +105,5 @@ func DefaultConfig() indexer.IndexConfig {
 	return cfg
 }
 
-// Ensure modules import is used.
-var _ = modules.NewPackageIndex
+// Ensure packageindex import is used.
+var _ = packageindex.NewPackageIndex

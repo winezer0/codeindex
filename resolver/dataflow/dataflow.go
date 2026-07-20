@@ -1,4 +1,5 @@
-package indexer
+// Package dataflow 提供 resolver 阶段的数据流边重写 pass。
+package dataflow
 
 import (
 	"strings"
@@ -7,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// materializeDataflowParams 在常规调用解析器 pass 之后运行，
+// MaterializeParams 在常规调用解析器 pass 之后运行，
 // 将 EdgeArgOf 和 EdgeReturnsTo 边携带的占位符目标提升到具体的图 ID。
 //
 // Go 数据流提取器（见 internal/parser/languages/go_dataflow.go）发出这些边时，
@@ -27,8 +28,10 @@ import (
 // 两条重写路径都使用 graph.RemoveEdge + graph.AddEdge，
 // 使分片存储桶/倒排索引与新的（From, To, Kind, Line）元组保持一致。
 // 元数据不再与其状态匹配的边会被剥离数据流标记，这样再次运行此 pass 变成无操作。
-func (idx *Indexer) materializeDataflowParams() {
-	g := idx.graph
+func MaterializeParams(g graph_store.Store) {
+	if g == nil {
+		return
+	}
 	// Collect rewrites first to avoid modifying the graph during EdgesByKind iteration.
 	var argEdges, retEdges []*basetypes.Edge
 	for e := range g.EdgesByKind(basetypes.EdgeArgOf) {

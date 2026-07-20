@@ -46,7 +46,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	require.Equal(t, basetypes.SourceDep, pc.ClassifyImportSource("github.com/acme/lib/pkg"))
 }
 
-func TestBuildParserContextFallsBackWithoutPhase0(t *testing.T) {
+func TestBuildParserContextWithoutPhase0DoesNotBuildPackageIndex(t *testing.T) {
 	root := t.TempDir()
 	writeParserContextTestFile(t, root, "go.mod", "module example.com/app\n\nrequire github.com/acme/lib v1.2.3\n")
 	writeParserContextTestFile(t, root, "pkg/foo/foo.go", "package foo\n")
@@ -57,9 +57,9 @@ func TestBuildParserContextFallsBackWithoutPhase0(t *testing.T) {
 		rootPath:    root,
 	}
 	pc := idx.buildParserContext(root, "pkg/foo/foo.go", basetypes.LanguageGo)
-	require.Equal(t, "example.com/app/pkg/foo", pc.Module.ModuleName)
 	require.Equal(t, "v1.2.3", pc.Module.Dependencies["github.com/acme/lib"])
-	require.True(t, pc.Module.WorkspacePkgs["example.com/app/pkg/foo"])
+	require.Nil(t, idx.packageIndex)
+	require.Empty(t, pc.Module.WorkspacePkgs)
 }
 
 func writeParserContextTestFile(t *testing.T, root, relPath, content string) {

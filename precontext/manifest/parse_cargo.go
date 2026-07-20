@@ -1,4 +1,4 @@
-package modules
+package manifest
 
 import (
 	"sort"

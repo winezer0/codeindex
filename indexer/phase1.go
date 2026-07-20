@@ -7,7 +7,9 @@ import (
 	"runtime"
 	"sync"
 
+	"github.com/winezer0/codeindex/separser/coverage"
 	"github.com/winezer0/codeindex/separser/entrypoints"
+	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -104,9 +106,15 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		}
 	}
 	// Per-file post-processing
-	idx.applyCoverageDomains(relPath, lang, src, result)
+	coverage.Apply(relPath, coverage.Config{
+		EnableFuncShape:   idx.config.EnableFuncShape,
+		EnableTypeShape:   idx.config.EnableTypeShape,
+		EnableConstants:   idx.config.EnableConstants,
+		EnableConcurrency: idx.config.EnableConcurrency,
+		EnablePubSub:      idx.config.EnablePubSub,
+	}, result)
 
-	idx.extractContracts(relPath, lang, src, result, pc)
+	synthesis.AppendFile(relPath, lang, src, result, pc)
 
 	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 

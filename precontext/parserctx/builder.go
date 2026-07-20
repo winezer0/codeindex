@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	modules2 "github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
 	"github.com/winezer0/codeindex/precontext/projectdetect"
 	"github.com/winezer0/codeindex/precontext/tsalias"
@@ -20,7 +20,7 @@ type Input struct {
 	Language     string
 	RepoPrefix   string
 	WorkspaceID  string
-	ModuleSpecs  []modules2.Spec
+	ModuleSpecs  []manifest.Spec
 	PackageIndex *packageindex.PackageIndex
 	TSAliasCache *tsalias.Cache
 }
@@ -82,9 +82,9 @@ func detectModuleName(root, relPath, fallback string, idx *packageindex.PackageI
 	return projectdetect.DetectProjectID(filepath.Join(root, relPath))
 }
 
-func dependencies(root string, specs []modules2.Spec) map[string]string {
+func dependencies(root string, specs []manifest.Spec) map[string]string {
 	if len(specs) == 0 {
-		specs = scanManifests(root)
+		specs = manifest.ScanRoot(root)
 	}
 	deps := make(map[string]string, len(specs))
 	for _, spec := range specs {
@@ -93,31 +93,7 @@ func dependencies(root string, specs []modules2.Spec) map[string]string {
 	return deps
 }
 
-func scanManifests(absRoot string) []modules2.Spec {
-	var allSpecs []modules2.Spec
-
-	if data, err := os.ReadFile(filepath.Join(absRoot, "go.mod")); err == nil {
-		allSpecs = append(allSpecs, modules2.ParseGoMod(data)...)
-	}
-	if data, err := os.ReadFile(filepath.Join(absRoot, "package.json")); err == nil {
-		allSpecs = append(allSpecs, modules2.ParsePackageJSON(data)...)
-	}
-	if data, err := os.ReadFile(filepath.Join(absRoot, "requirements.txt")); err == nil {
-		allSpecs = append(allSpecs, modules2.ParseRequirementsTxt(data)...)
-	} else if data, err := os.ReadFile(filepath.Join(absRoot, "pyproject.toml")); err == nil {
-		allSpecs = append(allSpecs, modules2.ParsePyProject(data)...)
-	}
-	if data, err := os.ReadFile(filepath.Join(absRoot, "Cargo.toml")); err == nil {
-		allSpecs = append(allSpecs, modules2.ParseCargoToml(data)...)
-	}
-	if data, err := os.ReadFile(filepath.Join(absRoot, "pom.xml")); err == nil {
-		allSpecs = append(allSpecs, modules2.ParsePomXML(data)...)
-	}
-
-	return allSpecs
-}
-
-func addDependencyHint(deps map[string]string, spec modules2.Spec) {
+func addDependencyHint(deps map[string]string, spec manifest.Spec) {
 	if spec.Path == "" {
 		return
 	}

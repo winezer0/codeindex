@@ -1,12 +1,12 @@
-﻿package indexer
+package indexer
 
 import (
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/pkg/contractmodel"
+	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -15,7 +15,7 @@ func TestResolveContracts_BasicMatching(t *testing.T) {
 	addContractFact(idx, "provider-contract", "http::GET::/api/users", model.RoleProvider, "provider1", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::GET::/api/users", model.RoleConsumer, "consumer1", "cli.go")
 
-	idx.resolveContracts()
+	resolveTestContracts(idx)
 
 	found := false
 	for _, e := range idx.graph.AllEdges() {
@@ -31,7 +31,7 @@ func TestResolveContracts_NoContractFacts(t *testing.T) {
 	idx := newTestIndexer(t)
 
 	require.NotPanics(t, func() {
-		idx.resolveContracts()
+		resolveTestContracts(idx)
 	})
 }
 
@@ -42,7 +42,7 @@ func TestResolveContracts_OrphanBinding(t *testing.T) {
 	idx.graph.AddNode(&basetypes.Node{ID: "target_fn", Kind: basetypes.KindFunction, Name: "PostUser"})
 
 	require.NotPanics(t, func() {
-		idx.resolveContracts()
+		resolveTestContracts(idx)
 	})
 }
 
@@ -51,7 +51,7 @@ func TestResolveContracts_SelfPairing(t *testing.T) {
 	addContractFact(idx, "provider-contract", "http::GET::/self", model.RoleProvider, "same", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::GET::/self", model.RoleConsumer, "same", "cli.go")
 
-	idx.resolveContracts()
+	resolveTestContracts(idx)
 
 	for _, e := range idx.graph.AllEdges() {
 		if e.Kind == basetypes.EdgeMatches {
@@ -65,33 +65,8 @@ func TestResolveContracts_WrapperInlining(t *testing.T) {
 	addContractFact(idx, "consumer-contract", "http::GET::/api/{param}", model.RoleConsumer, "wrapper", "cli.go")
 
 	require.NotPanics(t, func() {
-		idx.resolveContracts()
+		resolveTestContracts(idx)
 	})
-}
-
-func TestScanFilePaths(t *testing.T) {
-	idx := newTestIndexer(t)
-	idx.repoPrefix = "test"
-
-	idx.graph.AddNode(&basetypes.Node{ID: "n1", Kind: basetypes.KindFile, FilePath: "a.go", RepoPrefix: "test"})
-	idx.graph.AddNode(&basetypes.Node{ID: "n2", Kind: basetypes.KindFile, FilePath: "b.go", RepoPrefix: "test"})
-	idx.graph.AddNode(&basetypes.Node{ID: "n3", Kind: basetypes.KindFile, FilePath: "a.go", RepoPrefix: "test"})
-
-	paths := idx.scanFilePaths()
-	assert.Len(t, paths, 2, "should deduplicate file paths")
-}
-
-func TestResolveDiskPath(t *testing.T) {
-	idx := newTestIndexer(t)
-
-	idx.rootPath = filepath.FromSlash("/repos/myapp")
-	expected := filepath.Join(idx.rootPath, "internal/auth.go")
-	assert.Equal(t, expected, idx.resolveDiskPath("internal/auth.go"))
-	assert.Contains(t, idx.resolveDiskPath("internal/auth.go"), "internal")
-	assert.Contains(t, idx.resolveDiskPath("internal/auth.go"), "auth.go")
-
-	idx.rootPath = ""
-	assert.Equal(t, "internal/auth.go", idx.resolveDiskPath("internal/auth.go"))
 }
 
 func addContractFact(idx *Indexer, nodeID, contractID string, role model.Role, symbolID, filePath string) {
@@ -118,6 +93,14 @@ func addContractFact(idx *Indexer, nodeID, contractID string, role model.Role, s
 		kind = basetypes.EdgeProvides
 	}
 	idx.graph.AddEdge(&basetypes.Edge{From: symbolID, To: nodeID, Kind: kind, SourceFile: filePath})
+}
+
+func resolveTestContracts(idx *Indexer) {
+	resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
+		Graph:      idx.graph,
+		RepoPrefix: idx.repoPrefix,
+		RootPath:   idx.rootPath,
+	})
 }
 
 func contractMethod(contractID string) string {

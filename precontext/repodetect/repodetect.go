@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/workspace"
 )
 
 // RepoInfo 单个仓库的发现信息。
@@ -80,7 +80,7 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 	}
 
 	// 检查是否是 workspace 根目录
-	ws := modules.DetectWorkspace(absRoot)
+	ws := workspace.Detect(absRoot)
 
 	if ws == nil {
 		// 非 workspace → 单仓库
@@ -98,7 +98,7 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 	}
 
 	// 是 workspace → 展开成员
-	members := modules.ResolveWorkspaceMembers(absRoot, ws)
+	members := workspace.ResolveMembers(absRoot, ws)
 	if len(members) <= 1 {
 		// 有效成员 ≤1，按单仓库处理
 		prefix, err := DetectRepo(absRoot)
@@ -137,7 +137,7 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 
 // deriveMemberPrefix 从 workspace 成员推导其独立 repoPrefix。
 // 优先从成员的 manifest 文件读取 name，回退到目录名。
-func deriveMemberPrefix(m modules.WorkspaceMember, absPath string) string {
+func deriveMemberPrefix(m workspace.WorkspaceMember, absPath string) string {
 	// 尝试从成员的 package.json name 字段获取
 	if pkgJSONPath := filepath.Join(absPath, "package.json"); fileExists(pkgJSONPath) {
 		if name := readPackageJSONName(pkgJSONPath); name != "" {

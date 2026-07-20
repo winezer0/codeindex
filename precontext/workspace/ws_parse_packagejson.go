@@ -1,4 +1,4 @@
-package modules
+package workspace
 
 import "encoding/json"
 

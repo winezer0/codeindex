@@ -1,31 +1,45 @@
-package indexer
+// Package tsaliaslink 消费 TypeScript 路径别名上下文并重写 import 边。
+package tsaliaslink
 
 import (
 	"path"
 	"strings"
 
 	"github.com/winezer0/codeindex/enrich/tsaliasresolve"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
 )
 
-// resolveTypeScriptAliases resolves TypeScript path aliases for all TypeScript/JavaScript files.
-// This should be called during Phase 2 enrich before resolver semantic passes.
-func (idx *Indexer) resolveTypeScriptAliases() {
-	if idx.tsalias == nil {
-		return
+// Input 表示 TypeScript 路径别名链接所需的图与上下文。
+type Input struct {
+	Graph      graph_store.Store
+	Cache      *tsalias.Cache
+	RepoPrefix string
+	RootPath   string
+	Logger     *zap.Logger
+}
+
+// Resolve 使用 TypeScript 路径别名上下文重写 import 边。
+func Resolve(input Input) int {
+	if input.Graph == nil || input.Cache == nil {
+		return 0
+	}
+	logger := input.Logger
+	if logger == nil {
+		logger = zap.NewNop()
 	}
 
 	// Load tsalias collection for this repo
-	coll := idx.tsalias.LoadCollection(idx.repoPrefix, idx.rootPath)
+	coll := input.Cache.LoadCollection(input.RepoPrefix, input.RootPath)
 	if coll == nil {
-		idx.logger.Debug("no tsconfig.json or jsconfig.json found, skipping TypeScript alias resolution")
-		return
+		logger.Debug("no tsconfig.json or jsconfig.json found, skipping TypeScript alias resolution")
+		return 0
 	}
 
-	idx.logger.Info("resolving TypeScript path aliases",
-		zap.String("repoPrefix", idx.repoPrefix))
+	logger.Info("resolving TypeScript path aliases",
+		zap.String("repoPrefix", input.RepoPrefix))
 
 	// Iterate over all TypeScript/JavaScript files and resolve their imports
 	tsExtensions := map[string]bool{
@@ -38,7 +52,7 @@ func (idx *Indexer) resolveTypeScriptAliases() {
 	}
 
 	var files []string
-	for _, node := range idx.graph.AllNodes() {
+	for _, node := range input.Graph.AllNodes() {
 		if node.Kind == basetypes.KindFile {
 			ext := path.Ext(node.FilePath)
 			if tsExtensions[ext] {
@@ -48,19 +62,19 @@ func (idx *Indexer) resolveTypeScriptAliases() {
 	}
 
 	if len(files) == 0 {
-		idx.logger.Debug("no TypeScript/JavaScript files found")
-		return
+		logger.Debug("no TypeScript/JavaScript files found")
+		return 0
 	}
 
 	var resolvedCount int
 	for _, filePath := range files {
-		aliasMap, _ := idx.tsalias.FindForFile(filePath, idx.repoPrefix, idx.rootPath)
+		aliasMap, _ := input.Cache.FindForFile(filePath, input.RepoPrefix, input.RootPath)
 		if aliasMap == nil {
 			continue
 		}
 		// Resolve all unresolved import edges for this file.
 		srcDir := path.Dir(filePath)
-		for _, e := range idx.graph.AllEdges() {
+		for _, e := range input.Graph.AllEdges() {
 			if e.Kind != basetypes.EdgeImports || e.SourceFile != filePath {
 				continue
 			}
@@ -71,12 +85,12 @@ func (idx *Indexer) resolveTypeScriptAliases() {
 				target = strings.TrimPrefix(target, "import::")
 				target = strings.TrimPrefix(target, "import:")
 			}
-			resolved := idx.resolveTSModulePath(target, srcDir, aliasMap)
+			resolved := resolveTSModulePath(target, srcDir, aliasMap, input.RepoPrefix)
 			if resolved == "" {
 				continue
 			}
 			// Find the target file node.
-			targetNode := idx.findFileNode(resolved)
+			targetNode := findFileNode(input.Graph, resolved)
 			if targetNode == nil {
 				continue
 			}
@@ -85,20 +99,21 @@ func (idx *Indexer) resolveTypeScriptAliases() {
 			e.To = targetNode.ID
 			e.Confidence = 0.9
 			e.Origin = basetypes.OriginASTResolved
-			idx.graph.ReindexEdge(e, oldTo)
+			input.Graph.ReindexEdge(e, oldTo)
 			resolvedCount++
 		}
 	}
 
-	idx.logger.Info("TypeScript alias resolution completed",
+	logger.Info("TypeScript alias resolution completed",
 		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))
+	return resolvedCount
 }
 
 // findFileNode finds a file node by its repo-relative path.
 // Probes common source file extensions for extensionless alias targets.
-func (idx *Indexer) findFileNode(filePath string) *basetypes.Node {
+func findFileNode(g graph_store.Store, filePath string) *basetypes.Node {
 	// Direct match first.
-	for _, n := range idx.graph.AllNodes() {
+	for _, n := range g.AllNodes() {
 		if n.Kind == basetypes.KindFile && n.FilePath == filePath {
 			return n
 		}
@@ -106,7 +121,7 @@ func (idx *Indexer) findFileNode(filePath string) *basetypes.Node {
 	// Extension probe for alias targets (TypeScript allows omitting extensions).
 	exts := []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"}
 	for _, ext := range exts {
-		for _, n := range idx.graph.AllNodes() {
+		for _, n := range g.AllNodes() {
 			if n.Kind == basetypes.KindFile && n.FilePath == filePath+ext {
 				return n
 			}
@@ -116,7 +131,7 @@ func (idx *Indexer) findFileNode(filePath string) *basetypes.Node {
 }
 
 // resolveTSModulePath resolves a TypeScript module path using tsalias.
-func (idx *Indexer) resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map) string {
+func resolveTSModulePath(modulePath, srcDir string, aliasMap *tsalias.Map, repoPrefix string) string {
 	if modulePath == "" {
 		return ""
 	}
@@ -124,8 +139,8 @@ func (idx *Indexer) resolveTSModulePath(modulePath, srcDir string, aliasMap *tsa
 	// Relative paths
 	if strings.HasPrefix(modulePath, "./") || strings.HasPrefix(modulePath, "../") {
 		joined := path.Clean(path.Join(srcDir, modulePath))
-		if idx.repoPrefix != "" {
-			joined = path.Join(idx.repoPrefix, joined)
+		if repoPrefix != "" {
+			joined = path.Join(repoPrefix, joined)
 		}
 		return joined
 	}
@@ -141,8 +156,8 @@ func (idx *Indexer) resolveTSModulePath(modulePath, srcDir string, aliasMap *tsa
 	}
 
 	nodePath := repoRel
-	if idx.repoPrefix != "" {
-		nodePath = path.Join(idx.repoPrefix, repoRel)
+	if repoPrefix != "" {
+		nodePath = path.Join(repoPrefix, repoRel)
 	}
 	return nodePath
 }

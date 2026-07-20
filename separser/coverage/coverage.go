@@ -1,23 +1,29 @@
-package indexer
+// Package coverage 提供单文件解析结果的域开关过滤。
+package coverage
 
-import (
-	"path/filepath"
-
-	"github.com/winezer0/parser/basetypes"
-)
+import "github.com/winezer0/parser/basetypes"
 
 // defaultTodoTags 已移除：TODOs coverage 域已裁剪
 // defaultTodoMaxText 已移除：TODOs coverage 域已裁剪
 
-// applyCoverageDomains 根据配置对文件的 ExtractionResult 追加 Coverage 域节点/边，
+// Config 表示解析结果域过滤开关。
+type Config struct {
+	EnableFuncShape   bool
+	EnableTypeShape   bool
+	EnableConstants   bool
+	EnableConcurrency bool
+	EnablePubSub      bool
+}
+
+// Apply 根据配置对文件的 ExtractionResult 追加 Coverage 域节点/边，
 // 或过滤掉未启用的 Coverage 域产生的节点/边。
 //
 // 调用时机：每个文件的 extractFile 成功返回后，在 applyRepoPrefix 之前。
 // filePath 是相对于仓库根目录的正斜杠路径（未加前缀）。
-// lang 是该文件检测到的语言。
-// src 是文件原始字节内容（未经 BOM 剥离等变换）。
-func (idx *Indexer) applyCoverageDomains(filePath string, lang string, src []byte, result *basetypes.ExtractionResult) {
-	filePath = filepath.ToSlash(filePath)
+func Apply(filePath string, cfg Config, result *basetypes.ExtractionResult) {
+	if result == nil {
+		return
+	}
 
 	// 注意：以下 Coverage 域已移除：
 	// - todos（TODO/FIXME/HACK 注释追踪）
@@ -26,21 +32,21 @@ func (idx *Indexer) applyCoverageDomains(filePath string, lang string, src []byt
 
 	// --- function_shape / type_shape / constants / concurrency ---
 	// 这些域的节点/边由各语言 extractor 直接生成，Coverage 层仅在配置禁用时过滤掉它们。
-	if !idx.config.EnableFuncShape {
+	if !cfg.EnableFuncShape {
 		stripFuncShapeArtifacts(result)
 	}
-	if !idx.config.EnableTypeShape {
+	if !cfg.EnableTypeShape {
 		stripTypeShapeArtifacts(result)
 	}
-	if !idx.config.EnableConstants {
+	if !cfg.EnableConstants {
 		stripConstantArtifacts(result)
 	}
-	if !idx.config.EnableConcurrency {
+	if !cfg.EnableConcurrency {
 		stripConcurrencyArtifacts(result)
 	}
 
 	// --- pubsub：KindTopic 和 KindEvent[pubsub] 节点由 extractor 生成，Coverage 层按需过滤 ---
-	if !idx.config.EnablePubSub {
+	if !cfg.EnablePubSub {
 		stripPubSubArtifacts(result)
 	}
 }

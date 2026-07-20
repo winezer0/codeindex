@@ -93,8 +93,8 @@
 
 - `Phase0PreScan` now only prepares parser precontext: manifest specs, TypeScript aliases, and package index. It no longer adds graph nodes or edges.
 - Dependency module and workspace graph artifacts moved to `enrich/module` and are materialized during Phase2 from the cached precontext.
-- Import-to-module dependency linking moved out of `precontext/modules` into `enrich/importlink` as `LinkModuleImports` / `LinkModuleImportsIn`.
-- `precontext/modules` now keeps manifest/workspace parsing data and pure module ID helpers only; graph-writing APIs were removed from that package.
+- Import-to-module dependency linking moved out of precontext parsing packages into `enrich/importlink` as `LinkModuleImports` / `LinkModuleImportsIn`.
+- `precontext/manifest` now owns dependency manifest parsing and module ID helpers; `precontext/workspace` owns package-manager workspace parsing. Graph-writing APIs remain in enrich packages.
 
 ## 2026-07-20 enrich phase split
 
@@ -111,3 +111,17 @@
 - File-level contract extraction and graph append now live in `separser/synthesis`, keeping this work in Phase1.5.
 - Graph-level contract matching, registry rebuild, wrapper inlining, prefix joining, and dataflow-to-contract enrichment now live in `resolver/contracts`, keeping them in Phase3.
 - Shared contract model and graph conversion helpers moved to neutral `pkg/contractmodel` and `pkg/contractgraph` so `separser` and `resolver` do not depend on each other.
+
+## 2026-07-20 indexer orchestration cleanup
+
+- Moved TypeScript alias import-edge rewriting from `indexer` to `enrich/tsaliaslink`. `precontext/tsalias` remains context creation, `enrich/tsaliasresolve` remains pure alias target resolution, and `enrich/tsaliaslink` owns graph consumption.
+- Moved module/workspace graph materialization behind `enrich/module.Materialize`; `indexer` now passes Phase0 contexts and no longer loops over module nodes/edges directly.
+- Phase0 now captures package-manager workspace context once and Phase2 consumes that cached context, avoiding workspace filesystem scanning during enrich.
+- Moved dataflow parameter materialization from `indexer` to `resolver/dataflow`, because it depends on already-resolved `EdgeCalls` after `Resolver.ResolveAll`.
+- Split `precontext/modules` into `precontext/manifest` for dependency manifest parsing and `precontext/workspace` for package-manager workspace parsing. The old `modules.PackageIndex` compatibility alias was removed; callers use `precontext/packageindex` directly.
+- Added `precontext/manifest.ScanRoot` and removed duplicate manifest scanning from `indexer` and `parserctx`.
+- Moved pre-graph coverage/result filtering from `indexer` to `separser/coverage`; this remains a single-file `ExtractionResult` filter, not an enrich graph pass.
+- Added `enrich.Run` / `enrich.ResolveImports` and `resolver/pipeline.Run` so single-repo and multi-repo indexing share the same Phase2/Phase3 orchestration instead of maintaining duplicate pass lists.
+- Moved resolver-stage contract source reading and contract matching invocation to `resolver/pipeline.ResolveContracts`; `indexer` only passes graph/root/repo context.
+- Moved file-level contract extraction invocation to `separser/synthesis.AppendFile`, removing the `indexer` contract extraction helper.
+- Removed `buildParserContext` package-index fallback. Phase0 is now the only place that builds `PackageIndex`; direct parser-context construction without Phase0 keeps dependency hints but does not scan package directories.

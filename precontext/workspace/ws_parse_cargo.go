@@ -1,4 +1,4 @@
-package modules
+package workspace
 
 import "github.com/pelletier/go-toml/v2"
 

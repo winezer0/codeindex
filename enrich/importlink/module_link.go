@@ -5,12 +5,12 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // LinkModuleImports 遍历图中所有导入节点并生成外部模块依赖边。
-func LinkModuleImports(g graph_store.Store, specs []modules.Spec, ownModulePath string) int {
+func LinkModuleImports(g graph_store.Store, specs []manifest.Spec, ownModulePath string) int {
 	if g == nil {
 		return 0
 	}
@@ -18,7 +18,7 @@ func LinkModuleImports(g graph_store.Store, specs []modules.Spec, ownModulePath 
 }
 
 // LinkModuleImportsIn 为指定导入节点集合生成外部模块依赖边。
-func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, specs []modules.Spec, ownModulePath string) int {
+func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) int {
 	if g == nil || len(specs) == 0 || len(importNodes) == 0 {
 		return 0
 	}
@@ -39,7 +39,7 @@ func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, spe
 		spec := specByPath[matched]
 		g.AddEdge(&basetypes.Edge{
 			From:       node.ID,
-			To:         modules.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version),
+			To:         manifest.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version),
 			Kind:       basetypes.EdgeDependsOnModule,
 			SourceFile: node.FilePath,
 			Line:       node.StartLine,
@@ -50,8 +50,8 @@ func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, spe
 	return emitted
 }
 
-func moduleSpecIndex(specs []modules.Spec) (map[string]modules.Spec, []string) {
-	specByPath := make(map[string]modules.Spec, len(specs))
+func moduleSpecIndex(specs []manifest.Spec) (map[string]manifest.Spec, []string) {
+	specByPath := make(map[string]manifest.Spec, len(specs))
 	paths := make([]string, 0, len(specs))
 	for _, spec := range specs {
 		if _, ok := specByPath[spec.Path]; ok {

@@ -11,9 +11,10 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/pkg/excludes"
-	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
+	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/tsmgr"
@@ -47,8 +48,10 @@ type Indexer struct {
 	tsalias *tsalias.Cache
 
 	// Package name index for project-internal import resolution
-	packageIndex *packageindex.PackageIndex
-	moduleSpecs  []modules.Spec
+	packageIndex      *packageindex.PackageIndex
+	moduleSpecs       []manifest.Spec
+	moduleWorkspace   *workspace.WorkspaceManifest
+	moduleWorkspacePk []workspace.WorkspaceMember
 
 	// Workspace membership for cross-repo resolution
 	workspaceFn func(repoPrefix string) string

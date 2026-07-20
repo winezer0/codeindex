@@ -10,12 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/codeindex/enrich/importlink"
+	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/resolver"
-	"github.com/winezer0/codeindex/resolver/crossrepo"
-	"github.com/winezer0/codeindex/resolver/passes"
-	"github.com/winezer0/parser/basetypes"
+	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -220,35 +217,17 @@ func (mi *MultiIndexer) runGlobalCrossRepoResolve() int {
 	total := 0
 	g := mi.graph
 	// Phase 2 enrich: import path resolution for cross-repo edges.
-	total += importlink.ResolveRelativeImports(g)
-	total += importlink.ResolveFileImports(g)
-	total += importlink.ResolveNPMImports(g)
-	total += importlink.ResolveWorkspaceImports(g)
-	total += importlink.ResolveGoModuleImports(g)
-	total += importlink.ResolveExternalImports(g)
+	total += enrich.ResolveImports(g, nil)
 
 	// Phase 3 resolver: UNRS resolution, inference, binding,
 	// external calls, builtins, speculative dispatch, and guard.
-	r := resolver.New(g)
-	r.SetWorkspaceMembership(func(repoPrefix string) string {
-		return mi.workspaceForRepo(repoPrefix)
+	res := resolverpipeline.Run(resolverpipeline.Input{
+		Graph: g,
+		WorkspaceMembership: func(repoPrefix string) string {
+			return mi.workspaceForRepo(repoPrefix)
+		},
 	})
-	total += r.ResolveAll()
-	total += r.InferImplements()
-	total += r.InferOverrides()
-	total += r.BindBareNames()
-	total += r.RebindReceivers()
-	total += r.SynthesizeExternalCalls()
-	total += passes.ResolveLanguageBuiltins(g)
-	// Cross-repo: directory index, module index, scoped candidates.
-	cr := crossrepo.NewCrossRepoResolver(g)
-	cr.SetWorkspaceMembership(func(repoPrefix string) string {
-		return mi.workspaceForRepo(repoPrefix)
-	})
-	total += cr.ResolveAll()
-	// Speculative dispatch + guard after cross-repo resolution.
-	total += r.ResolveSpeculativeDispatch()
-	total += passes.GuardCrossPackageCalls(g)
+	total += res.Resolved
 	return total
 }
 
@@ -277,5 +256,3 @@ type MultiIndexResult struct {
 	DurationMs        int64
 	Errors            []error
 }
-
-var _ = basetypes.KindFile

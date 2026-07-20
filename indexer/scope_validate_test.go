@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/separser/coverage"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 )
@@ -40,7 +41,13 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 	}
 
 	require.NoError(t, validateScopedBeforeAddBatch(result, pc))
-	idx.applyCoverageDomains("main.go", "go", src, result)
+	coverage.Apply("main.go", coverage.Config{
+		EnableFuncShape:   idx.config.EnableFuncShape,
+		EnableTypeShape:   idx.config.EnableTypeShape,
+		EnableConstants:   idx.config.EnableConstants,
+		EnableConcurrency: idx.config.EnableConcurrency,
+		EnablePubSub:      idx.config.EnablePubSub,
+	}, result)
 	idx.detectEntrypoints("main.go", "go", src, result)
 	idx.applyIdentityScope(root, "main.go", result)
 	require.NoError(t, validateScopedBeforeAddBatch(result, pc))

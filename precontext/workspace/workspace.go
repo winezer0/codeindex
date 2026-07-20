@@ -1,4 +1,4 @@
-package modules
+package workspace
 
 import (
 	"os"
@@ -18,7 +18,7 @@ import (
 // 3. Cargo(Rust)：根目录 Cargo.toml，通过 [workspace] 下 members 配置成员包，
 //    同时支持可选 exclude 排除列表，配置项同样支持通配符格式。
 //
-// 检测逻辑会先识别工作区根配置；再通过 ResolveWorkspaceMembers
+// 检测逻辑会先识别工作区根配置；再通过 ResolveMembers
 // 结合文件系统解析通配符，得到真实的成员配置文件路径。
 
 // WorkspaceEcosystem 用于标识工作区根目录对应的包管理器类型，
@@ -35,7 +35,7 @@ const (
 
 // WorkspaceManifest 表示已识别到的包管理器工作区根配置信息
 // 包含所属包管理器类型、根配置文件相对路径、原始成员匹配规则；
-// 此处仅原样读取配置规则，尚未解析通配符，需调用 ResolveWorkspaceMembers 完成展开
+// 此处仅原样读取配置规则，尚未解析通配符，需调用 ResolveMembers 完成展开
 type WorkspaceManifest struct {
 	Ecosystem WorkspaceEcosystem
 	// ManifestPath 工作区根配置文件的仓库相对路径，例如 package.json、pnpm-workspace.yaml、Cargo.toml
@@ -65,12 +65,12 @@ func memberManifestName(eco WorkspaceEcosystem) string {
 	return "package.json"
 }
 
-// DetectWorkspace 从仓库根目录依次检测各类包管理器工作区配置
+// Detect 从仓库根目录依次检测各类包管理器工作区配置
 // 按 npm/yarn → pnpm → Cargo 的顺序查找，返回首个识别到的工作区信息；
 // 若当前仓库并非工作区根目录，则返回 nil。
 // 同一仓库一般仅使用一种包管理器，因此匹配到第一个结果即终止查找。
 // repoRoot 为文件系统绝对路径。
-func DetectWorkspace(repoRoot string) *WorkspaceManifest {
+func Detect(repoRoot string) *WorkspaceManifest {
 	if repoRoot == "" {
 		return nil
 	}
@@ -108,14 +108,14 @@ func DetectWorkspace(repoRoot string) *WorkspaceManifest {
 	return nil
 }
 
-// ResolveWorkspaceMembers 基于文件系统展开工作区配置中的匹配规则
+// ResolveMembers 基于文件系统展开工作区配置中的匹配规则
 // repoRoot 为仓库根目录绝对路径。遍历目录并筛选出同时满足：匹配成员规则、
 // 包含对应包管理器配置文件的目录，最终封装为工作区成员对象返回。
 // 支持通配符（如 packages/*）与普通目录路径两种写法，命中排除规则的目录会被剔除。
 //
 // 工作区根目录本身不会作为成员返回；即便配置中主动包含根目录，后续生成节点与边时也会自动跳过。
 // 结果按配置文件路径排序，保证多次运行输出结果稳定一致。
-func ResolveWorkspaceMembers(repoRoot string, m *WorkspaceManifest) []WorkspaceMember {
+func ResolveMembers(repoRoot string, m *WorkspaceManifest) []WorkspaceMember {
 	if repoRoot == "" || m == nil {
 		return nil
 	}

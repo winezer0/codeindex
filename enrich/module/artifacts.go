@@ -4,12 +4,13 @@ package module
 import (
 	"path/filepath"
 
-	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/manifest"
+	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // BuildGraphArtifacts 将依赖清单转换为模块节点和依赖边。
-func BuildGraphArtifacts(filePath string, specs []modules.Spec) ([]*basetypes.Node, []*basetypes.Edge) {
+func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.Node, []*basetypes.Edge) {
 	if len(specs) == 0 {
 		return nil, nil
 	}
@@ -18,7 +19,7 @@ func BuildGraphArtifacts(filePath string, specs []modules.Spec) ([]*basetypes.No
 	nodes := make([]*basetypes.Node, 0, len(specs))
 	edges := make([]*basetypes.Edge, 0, len(specs))
 	for _, spec := range specs {
-		id := modules.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version)
+		id := manifest.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version)
 		if _, ok := seen[id]; !ok {
 			seen[id] = struct{}{}
 			nodes = append(nodes, moduleNode(filePath, spec, id))
@@ -28,7 +29,7 @@ func BuildGraphArtifacts(filePath string, specs []modules.Spec) ([]*basetypes.No
 	return nodes, edges
 }
 
-func moduleNode(filePath string, spec modules.Spec, id string) *basetypes.Node {
+func moduleNode(filePath string, spec manifest.Spec, id string) *basetypes.Node {
 	meta := map[string]any{
 		basetypes.MetaEcosystem: spec.Ecosystem,
 		basetypes.MetaPath:      spec.Path,
@@ -48,7 +49,7 @@ func moduleNode(filePath string, spec modules.Spec, id string) *basetypes.Node {
 	}
 }
 
-func dependencyEdge(filePath string, spec modules.Spec, id string) *basetypes.Edge {
+func dependencyEdge(filePath string, spec manifest.Spec, id string) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:       filePath,
 		To:         id,
@@ -60,12 +61,12 @@ func dependencyEdge(filePath string, spec modules.Spec, id string) *basetypes.Ed
 }
 
 // BuildWorkspaceArtifacts 将工作区上下文转换为工作区节点和成员边。
-func BuildWorkspaceArtifacts(m *modules.WorkspaceManifest, members []modules.WorkspaceMember) (*basetypes.Node, []*basetypes.Edge) {
+func BuildWorkspaceArtifacts(m *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) (*basetypes.Node, []*basetypes.Edge) {
 	if m == nil || len(members) == 0 {
 		return nil, nil
 	}
 	rootDir := filepath.ToSlash(filepath.Dir(m.ManifestPath))
-	rootID := modules.WorkspaceRootNodeID(m.Ecosystem, rootDir)
+	rootID := workspace.WorkspaceRootNodeID(m.Ecosystem, rootDir)
 	root := &basetypes.Node{
 		ID:       rootID,
 		Kind:     basetypes.KindPackage,
@@ -86,7 +87,7 @@ func BuildWorkspaceArtifacts(m *modules.WorkspaceManifest, members []modules.Wor
 	return root, edges
 }
 
-func workspaceMemberEdge(rootID string, m *modules.WorkspaceManifest, member modules.WorkspaceMember) *basetypes.Edge {
+func workspaceMemberEdge(rootID string, m *workspace.WorkspaceManifest, member workspace.WorkspaceMember) *basetypes.Edge {
 	return &basetypes.Edge{
 		From:       rootID,
 		To:         member.ManifestPath,

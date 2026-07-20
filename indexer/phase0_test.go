@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/manifest"
+	"github.com/winezer0/codeindex/precontext/packageindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -102,24 +102,8 @@ func TestScanManifests_GoMod(t *testing.T) {
 	dir := t.TempDir()
 	writeFileT(t, dir, "go.mod", "module example.com/test\ngo 1.21\nrequire github.com/gin-gonic/gin v1.9.0\n")
 
-	specs := scanManifests(dir)
+	specs := manifest.ScanRoot(dir)
 	assert.Greater(t, len(specs), 0, "should parse go.mod deps")
-}
-
-// TestCollectImportNodes 验证 import 节点收集。
-func TestCollectImportNodes(t *testing.T) {
-	idx := newTestIndexer(t)
-	idx.repoPrefix = "test"
-
-	// byRepo 索引只包含非空 RepoPrefix 的节点
-	idx.graph.AddNode(&basetypes.Node{ID: "imp1", Kind: basetypes.KindImport, Name: "fmt", RepoPrefix: "test"})
-	idx.graph.AddNode(&basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "main", RepoPrefix: "test"})
-
-	imports := idx.collectImportNodes()
-	assert.Len(t, imports, 1, "should collect only import nodes")
-	if len(imports) > 0 {
-		assert.Equal(t, "imp1", imports[0].ID)
-	}
 }
 
 // writeFileT 写入测试文件
@@ -130,5 +114,5 @@ func writeFileT(t *testing.T, dir, name, content string) {
 	require.NoError(t, os.WriteFile(path, []byte(content), 0644))
 }
 
-// Ensure modules package is referenced
-var _ = modules.NewPackageIndex
+// Ensure packageindex package is referenced
+var _ = packageindex.NewPackageIndex

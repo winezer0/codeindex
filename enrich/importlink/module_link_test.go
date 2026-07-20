@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/precontext/modules"
+	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -14,7 +14,7 @@ func TestLinkModuleImportsLongestPrefix(t *testing.T) {
 	addImportNode(g, "pkg/b.go::import::github.com/spf13/cobra/doc", "pkg/b.go", "github.com/spf13/cobra/doc")
 	addImportNode(g, "pkg/c.go::import::own/internal/foo", "pkg/c.go", "own/internal/foo")
 
-	specs := []modules.Spec{
+	specs := []manifest.Spec{
 		{Ecosystem: "go", Path: "github.com/spf13/cobra", Version: "v1.0.0"},
 		{Ecosystem: "go", Path: "go.uber.org/zap", Version: "v1.27.1"},
 	}
@@ -24,7 +24,7 @@ func TestLinkModuleImportsLongestPrefix(t *testing.T) {
 	if emitted != 2 {
 		t.Fatalf("expected 2 edges, got %d", emitted)
 	}
-	wantTo := modules.ModuleNodeID("go", "github.com/spf13/cobra", "v1.0.0")
+	wantTo := manifest.ModuleNodeID("go", "github.com/spf13/cobra", "v1.0.0")
 	if got := countEdgesTo(g.AllEdges(), wantTo); got != 2 {
 		t.Fatalf("expected 2 edges to %q, got %d", wantTo, got)
 	}
@@ -33,7 +33,7 @@ func TestLinkModuleImportsLongestPrefix(t *testing.T) {
 func TestLinkModuleImportsPrefersLongerSpec(t *testing.T) {
 	g := graph_memory.New()
 	addImportNode(g, "f::import::github.com/foo/bar/v2/sub", "f.go", "github.com/foo/bar/v2/sub")
-	specs := []modules.Spec{
+	specs := []manifest.Spec{
 		{Ecosystem: "go", Path: "github.com/foo/bar", Version: "v1.0.0"},
 		{Ecosystem: "go", Path: "github.com/foo/bar/v2", Version: "v2.1.0"},
 	}
@@ -41,7 +41,7 @@ func TestLinkModuleImportsPrefersLongerSpec(t *testing.T) {
 	if got := LinkModuleImports(g, specs, ""); got != 1 {
 		t.Fatalf("expected 1 edge, got %d", got)
 	}
-	wantTo := modules.ModuleNodeID("go", "github.com/foo/bar/v2", "v2.1.0")
+	wantTo := manifest.ModuleNodeID("go", "github.com/foo/bar/v2", "v2.1.0")
 	if got := countEdgesTo(g.AllEdges(), wantTo); got != 1 {
 		t.Fatalf("expected edge to %q, got %d", wantTo, got)
 	}
@@ -50,7 +50,7 @@ func TestLinkModuleImportsPrefersLongerSpec(t *testing.T) {
 func TestLinkModuleImportsSkipsWhenNoMatch(t *testing.T) {
 	g := graph_memory.New()
 	addImportNode(g, "f::import::stdlib", "f.go", "fmt")
-	specs := []modules.Spec{{Ecosystem: "go", Path: "github.com/foo/bar"}}
+	specs := []manifest.Spec{{Ecosystem: "go", Path: "github.com/foo/bar"}}
 
 	if got := LinkModuleImports(g, specs, ""); got != 0 {
 		t.Fatalf("expected no edges, got %d", got)
