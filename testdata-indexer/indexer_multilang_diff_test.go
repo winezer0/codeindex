@@ -137,6 +137,9 @@ func writeLanguageDiffArtifacts(
 
 func writeJSONArtifact(t *testing.T, path string, value any) {
 	t.Helper()
+	if edges, ok := value.([]*basetypes.Edge); ok {
+		value = edgeReports(edges)
+	}
 	raw, err := json.MarshalIndent(value, "", "  ")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, raw, 0o644))

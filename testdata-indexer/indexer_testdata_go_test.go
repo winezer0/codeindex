@@ -372,15 +372,15 @@ func indexerGoWriteArtifacts(t *testing.T, outDir string, semanticEdges, resolve
 
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 
-	semanticRaw, err := json.MarshalIndent(semanticEdges, "", "  ")
+	semanticRaw, err := json.MarshalIndent(edgeReports(semanticEdges), "", "  ")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-semantic.edges.json"), semanticRaw, 0o644))
 
-	resolvedRaw, err := json.MarshalIndent(resolvedEdges, "", "  ")
+	resolvedRaw, err := json.MarshalIndent(edgeReports(resolvedEdges), "", "  ")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-resolved.edges.json"), resolvedRaw, 0o644))
 
-	addedRaw, err := json.MarshalIndent(diff.Added, "", "  ")
+	addedRaw, err := json.MarshalIndent(edgeReports(diff.Added), "", "  ")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-resolved.added_edges.json"), addedRaw, 0o644))
 
