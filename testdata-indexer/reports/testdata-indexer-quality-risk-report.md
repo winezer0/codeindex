@@ -15,7 +15,8 @@
 | `text_matched` | 16 | Go、JS、Java、C++、TypeScript、Rust | P0 |
 | `speculative` | 2 | Go | P0 |
 | `ast_inferred` | 279 | Go、C、Java、Rust、C++、TypeScript | P1 |
-| `confidence=0` | 多数结构边 | 全部语言 | P1 |
+| `confidence_raw=0` | 661 | 全部语言 | P1 |
+| `confidence_effective=0` | 0 | 无 | 已完成 |
 
 ## 3. P0 问题
 
@@ -46,12 +47,21 @@ Go 当前有 2 条 `speculative` `references` 边，均为 `main -> execHandler`
 
 ### 4.1 resolved 报告 confidence 填充值不足
 
-当前 1024 条 resolved edge 已全部输出 `confidence` 字段。但大量结构化边仍为 `confidence=0`，说明报告字段已可观察，实际置信度填充值还不完整。
+当前 1024 条 resolved edge 已全部输出 `confidence`、`confidence_raw`、`confidence_effective` 和 `confidence_source` 字段。
+
+最新统计：
+
+- `confidence_effective` 覆盖：1024/1024。
+- `confidence_effective=0`：0。
+- `confidence_raw=0`：661。
+- `confidence_source=origin_derived`：661。
+- `confidence_source=raw`：363。
 
 优化建议：
 
 - 增加统计：按语言、边类型、origin、tier、confidence 区间聚合。
-- 对 `confidence=0` 且 `origin` 非空的边，按 `OriginRank` 或 `EdgeTierScore` 补充展示分值，避免报告把“未填值”误读为“低置信”。
+- 对 `confidence_raw=0` 且 `origin` 非空的边，报告层已按 `EdgeTierScore(origin, kind)` 生成 `confidence_effective`，避免把“未填值”误读为“低置信”。
+- 后续生产侧可逐步补齐 raw confidence，但查询/报告分析应优先使用 `confidence_effective`。
 - 将 `text_matched/speculative` 自动列入风险样例，不依赖人工 grep。
 
 ### 4.2 ast_inferred 需要按边类型分桶
@@ -67,7 +77,7 @@ Go 当前有 2 条 `speculative` `references` 边，均为 `main -> execHandler`
 ## 5. 建议执行顺序
 
 1. P0：为 `text_matched` 和 `speculative` 边增加质量断言与白名单分类。
-2. P1：为 `confidence=0` 的结构边补充报告侧展示分值或生成单独统计。
+2. P1：为 `confidence_raw=0` 的结构边继续补充生产侧原始分值，报告侧已经完成展示分值派生。
 3. P1：生成自动化 weak-origin 报告，替代人工筛查。
 4. P2：按语言修复真实弱点，优先 C++/Java 继承调用、Go builtin receiver、JS/TS 动态调用数据流。
 
@@ -77,3 +87,4 @@ Go 当前有 2 条 `speculative` `references` 边，均为 `main -> execHandler`
 - 当前质量门要求 resolved 边的 `From/To` 不包含 `UNRS::` 或 canonical unresolved target。
 - 当前质量门限制 `text_matched` / `speculative` 数量不超过本报告记录的语言预算；后续优化应降低预算，而不是扩大预算。
 - resolved edge 报告已通过报告 DTO 输出 `confidence` 字段；下一步重点是处理 `confidence=0` 的结构边展示语义。
+- resolved edge 报告已通过报告 DTO 输出 `confidence_raw` / `confidence_effective` / `confidence_source`。质量门要求 `confidence_effective > 0`。

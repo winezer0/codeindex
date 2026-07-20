@@ -33,6 +33,8 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 			continue
 		}
 		requireNoUnresolvedEndpoint(t, lang, edge)
+		score, source := effectiveConfidence(edge)
+		require.Greater(t, score, 0.0, "resolved edge must have effective confidence for %s via %s: %s", lang, source, weakOriginSample(edge))
 		if !isWeakOrigin(edge.Origin) {
 			continue
 		}
