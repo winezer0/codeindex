@@ -18,10 +18,11 @@ import (
 )
 
 type langTestCase struct {
-	Name      string
-	Dir       string
-	Ext       string
-	Supported bool
+	Name              string
+	Dir               string
+	Ext               string
+	Supported         bool
+	UnsupportedReason string
 }
 
 type phaseTimings struct {
@@ -38,17 +39,17 @@ func allLangTestCases() []langTestCase {
 		{Name: "c", Dir: "c", Supported: true},
 		{Name: "cpp", Dir: "cpp", Supported: true},
 		{Name: "cs", Dir: "cs", Supported: true},
-		{Name: "dart", Dir: "dart", Supported: false},
+		{Name: "dart", Dir: "dart", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
 		{Name: "go", Dir: "go", Supported: true},
-		{Name: "groovy", Dir: "groovy", Supported: false},
+		{Name: "groovy", Dir: "groovy", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
 		{Name: "java", Dir: "java", Supported: true},
 		{Name: "js", Dir: "js", Supported: true},
 		{Name: "kotlin", Dir: "kotlin", Supported: true},
 		{Name: "php", Dir: "php", Supported: true},
 		{Name: "python", Dir: "python", Supported: true},
-		{Name: "ruby", Dir: "ruby", Supported: false},
+		{Name: "ruby", Dir: "ruby", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
 		{Name: "rust", Dir: "rust", Supported: true},
-		{Name: "scala", Dir: "scala", Supported: false},
+		{Name: "scala", Dir: "scala", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
 		{Name: "ts", Dir: "ts", Supported: true},
 	}
 }
@@ -178,21 +179,23 @@ func TestEdgeTargetResolved(t *testing.T) {
 }
 
 type edgeRecord struct {
-	From       string  `json:"from"`
-	Kind       string  `json:"kind"`
-	To         string  `json:"to"`
-	FilePath   string  `json:"filePath"`
-	Line       int     `json:"line"`
-	Resolved   bool    `json:"resolved"`
-	Origin     string  `json:"origin"`
-	Confidence float64 `json:"confidence"`
+	From       string         `json:"from"`
+	Kind       string         `json:"kind"`
+	To         string         `json:"to"`
+	FilePath   string         `json:"filePath"`
+	Line       int            `json:"line"`
+	Resolved   bool           `json:"resolved"`
+	Origin     string         `json:"origin"`
+	Confidence float64        `json:"confidence"`
+	Meta       map[string]any `json:"meta,omitempty"`
 }
 
 type nodeRecord struct {
-	ID       string `json:"id"`
-	Kind     string `json:"kind"`
-	FilePath string `json:"filePath,omitempty"`
-	Name     string `json:"name,omitempty"`
+	ID       string         `json:"id"`
+	Kind     string         `json:"kind"`
+	FilePath string         `json:"filePath,omitempty"`
+	Name     string         `json:"name,omitempty"`
+	Meta     map[string]any `json:"meta,omitempty"`
 }
 
 type kindStat struct {
@@ -203,18 +206,19 @@ type kindStat struct {
 }
 
 type indexResult struct {
-	Language     string       `json:"language"`
-	Supported    bool         `json:"supported"`
-	FileCount    int          `json:"fileCount"`
-	NodeCount    int          `json:"nodeCount"`
-	EdgeCount    int          `json:"edgeCount"`
-	FailedFiles  int          `json:"failedFiles"`
-	SkippedFiles int          `json:"skippedFiles"`
-	TotalEdges   int          `json:"totalEdges"`
-	TotalNodes   int          `json:"totalNodes"`
-	EdgeStats    []kindStat   `json:"edgeStats"`
-	EdgeDetails  []edgeRecord `json:"edgeDetails,omitempty"`
-	NodeDetails  []nodeRecord `json:"nodeDetails,omitempty"`
+	Language          string       `json:"language"`
+	Supported         bool         `json:"supported"`
+	UnsupportedReason string       `json:"unsupportedReason,omitempty"`
+	FileCount         int          `json:"fileCount"`
+	NodeCount         int          `json:"nodeCount"`
+	EdgeCount         int          `json:"edgeCount"`
+	FailedFiles       int          `json:"failedFiles"`
+	SkippedFiles      int          `json:"skippedFiles"`
+	TotalEdges        int          `json:"totalEdges"`
+	TotalNodes        int          `json:"totalNodes"`
+	EdgeStats         []kindStat   `json:"edgeStats"`
+	EdgeDetails       []edgeRecord `json:"edgeDetails,omitempty"`
+	NodeDetails       []nodeRecord `json:"nodeDetails,omitempty"`
 }
 
 func edgesToRecords(edges []*basetypes.Edge) []edgeRecord {
@@ -232,6 +236,7 @@ func edgesToRecords(edges []*basetypes.Edge) []edgeRecord {
 			Resolved:   edgeTargetResolved(e),
 			Origin:     string(e.Origin),
 			Confidence: e.Confidence,
+			Meta:       e.Meta,
 		})
 	}
 	return out
@@ -248,6 +253,7 @@ func nodesToRecords(nodes []*basetypes.Node) []nodeRecord {
 			Kind:     string(n.Kind),
 			FilePath: n.FilePath,
 			Name:     n.Name,
+			Meta:     n.Meta,
 		})
 	}
 	return out
@@ -314,18 +320,19 @@ func TestIndexer_AllLanguages(t *testing.T) {
 			assertLanguageSupportStatus(t, tc, absRoot, fileCount, nodeCount, edgeCount)
 
 			result := indexResult{
-				Language:     tc.Name,
-				Supported:    tc.Supported,
-				FileCount:    fileCount,
-				NodeCount:    nodeCount,
-				EdgeCount:    edgeCount,
-				FailedFiles:  failedFiles,
-				SkippedFiles: skippedFiles,
-				TotalEdges:   len(edges),
-				TotalNodes:   len(nodes),
-				EdgeStats:    computeEdgeStats(edges),
-				EdgeDetails:  edgesToRecords(edges),
-				NodeDetails:  nodesToRecords(nodes),
+				Language:          tc.Name,
+				Supported:         tc.Supported,
+				UnsupportedReason: tc.UnsupportedReason,
+				FileCount:         fileCount,
+				NodeCount:         nodeCount,
+				EdgeCount:         edgeCount,
+				FailedFiles:       failedFiles,
+				SkippedFiles:      skippedFiles,
+				TotalEdges:        len(edges),
+				TotalNodes:        len(nodes),
+				EdgeStats:         computeEdgeStats(edges),
+				EdgeDetails:       edgesToRecords(edges),
+				NodeDetails:       nodesToRecords(nodes),
 			}
 
 			raw, err := json.MarshalIndent(result, "", "  ")

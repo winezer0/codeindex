@@ -22,17 +22,22 @@ type parserResolverDiffCase struct {
 	language string
 }
 
-// TestIndexer_MultiLanguage_DeltaEdges ????? parser/resolver ?????
+// TestIndexer_MultiLanguage_DeltaEdges 对比多语言 parser/resolver 阶段边差异。
 func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 	repoRoot := indexerGoRepoRootDir(t)
 	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
 
 	cases := []parserResolverDiffCase{
+		{name: "c", dir: "c", language: basetypes.LanguageC},
+		{name: "cpp", dir: "cpp", language: basetypes.LanguageCpp},
+		{name: "cs", dir: "cs", language: basetypes.LanguageCSharp},
 		{name: "java", dir: "java", language: basetypes.LanguageJava},
+		{name: "js", dir: "js", language: basetypes.LanguageJavaScript},
 		{name: "kotlin", dir: "kotlin", language: basetypes.LanguageKotlin},
 		{name: "php", dir: "php", language: basetypes.LanguagePHP},
-		{name: "typescript", dir: "ts", language: basetypes.LanguageTypeScript},
 		{name: "python", dir: "python", language: basetypes.LanguagePython},
+		{name: "rust", dir: "rust", language: basetypes.LanguageRust},
+		{name: "typescript", dir: "ts", language: basetypes.LanguageTypeScript},
 	}
 
 	for _, tc := range cases {
@@ -48,6 +53,9 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 			writeLanguageDiffArtifacts(t, outDir, tc.name, parserEdges, resolvedEdges, diff, summary)
 			require.NotEmpty(t, parserEdges)
 			require.NotEmpty(t, resolvedEdges)
+			if tc.name == "cs" {
+				requireNoGeneratedCSharpEdges(t, resolvedEdges)
+			}
 		})
 	}
 }
@@ -101,11 +109,7 @@ func indexLanguageWithResolver(t *testing.T, root string) []*basetypes.Edge {
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-	cfg := indexer.DefaultConfig()
-	cfg.CrashIsolation = false
-	cfg.EnableLSP = false
-	cfg.EnableSCIP = false
-	cfg.MaxWorkers = 1
+	cfg := newTestdataIndexerConfig()
 
 	idx, err := indexer.New(g, reg, cfg, zap.NewNop())
 	require.NoError(t, err)
@@ -135,4 +139,17 @@ func writeJSONArtifact(t *testing.T, path string, value any) {
 	raw, err := json.MarshalIndent(value, "", "  ")
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
+}
+
+// requireNoGeneratedCSharpEdges 验证 C# resolved 索引结果未包含构建生成目录。
+func requireNoGeneratedCSharpEdges(t *testing.T, edges []*basetypes.Edge) {
+	t.Helper()
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		sourceFile := filepath.ToSlash(edge.SourceFile)
+		require.NotContains(t, sourceFile, "obj/Debug", "generated C# obj output must not be indexed")
+		require.NotContains(t, sourceFile, "bin/Debug", "generated C# bin output must not be indexed")
+	}
 }

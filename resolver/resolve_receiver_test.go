@@ -185,3 +185,50 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	}
 	requireRuntimeBuiltinEdge(t, store.GetOutEdges("fn_caller"), basetypes.LanguageJava)
 }
+
+// TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch 验证未知接收者不会文本匹配到本地同名方法。
+func TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch(t *testing.T) {
+	store := newTestStore()
+	localRun := &basetypes.Node{
+		ID:       "method_local_run",
+		Kind:     basetypes.KindMethod,
+		Name:     "run",
+		FilePath: "cmd_exec/InterfaceImpl.java",
+		PkgName:  "testdata.java.cmd_exec",
+		TypeName: "InterfaceImpl",
+	}
+	callTarget := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "run",
+		Method:     "run",
+		PkgName:    "*",
+		Language:   basetypes.LanguageJava,
+		IsResolved: false,
+	}.ToNodeID()
+	callEdge := makeEdge("fn_main", callTarget, basetypes.EdgeCalls)
+	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "SpringApplication"}
+
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_main", basetypes.KindMethod, "main", "Application.java", "testdata.java"),
+			localRun,
+		},
+		[]*basetypes.Edge{callEdge},
+	)
+
+	r := New(store)
+	count := r.ResolveAll()
+	if count == 0 {
+		t.Fatal("expected synthetic receiver resolution")
+	}
+	if findEdge(store, "fn_main", "method_local_run", basetypes.EdgeCalls) != nil {
+		t.Fatal("SpringApplication.run must not text-match to local InterfaceImpl.run")
+	}
+	for _, edge := range store.GetOutEdges("fn_main") {
+		target := basetypes.ParseUnifiedNodeID(edge.To)
+		if target.TypeName == "SpringApplication" && target.Method == "run" {
+			return
+		}
+	}
+	t.Fatal("expected synthetic SpringApplication.run edge")
+}

@@ -13,6 +13,8 @@ func TestIsVendored(t *testing.T) {
 		{"Pods/AFNetworking/AFNetworking.m", true},
 		{".venv/lib/python3.11/site-packages/requests/__init__.py", true},
 		{"target/classes/Main.class", true},
+		{"bin/Debug/app.dll", true},
+		{"obj/Debug/net8.0/App.g.cs", true},
 		// Repo-prefixed
 		{"myrepo/vendor/lib/x.go", true},
 		{"tuck_app/Pods/sqlite3.c", true},

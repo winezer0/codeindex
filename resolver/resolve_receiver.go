@@ -125,6 +125,51 @@ func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, 
 	return true
 }
 
+// resolveUnmatchedReceiverCall 为无法绑定到本地类型或 builtin 的接收者调用生成弱 synthetic 目标。
+func (r *Resolver) resolveUnmatchedReceiverCall(e *basetypes.Edge, tn basetypes.ToNode, methodName string) bool {
+	receiverType := edgeReceiverType(e)
+	if receiverType == "" || methodName == "" {
+		return false
+	}
+	pkgName := tn.PkgName
+	if pkgName == "" || pkgName == "*" {
+		pkgName = receiverType
+	}
+	language := tn.Language
+	if language == "" {
+		language = resolverCallerLanguage(r.graph, e.From)
+	}
+	toNode := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       methodName,
+		TypeName:   receiverType,
+		Method:     methodName,
+		PkgName:    pkgName,
+		Language:   language,
+		ArgCount:   tn.ArgCount,
+		IsResolved: true,
+	}
+	nodeID := toNode.ToNodeID()
+	if r.graph.GetNode(nodeID) == nil {
+		r.graph.AddNode(&basetypes.Node{
+			ID:       nodeID,
+			Kind:     basetypes.KindMethod,
+			Name:     methodName,
+			TypeName: receiverType,
+			PkgName:  pkgName,
+			Language: language,
+			Meta: syntheticNodeMeta(basetypes.SourceUnknown, map[string]any{
+				basetypes.MetaSynthetic: true,
+			}),
+		})
+	}
+	e.To = nodeID
+	e.Source = basetypes.SourceUnknown
+	e.Confidence = 0.55
+	e.Origin = basetypes.OriginASTInferred
+	return true
+}
+
 func edgeLanguage(e *basetypes.Edge) string {
 	if e == nil {
 		return ""

@@ -26,6 +26,8 @@ var Builtin = []string{
 	".next/",
 	"target/",
 	"build/",
+	"bin/",
+	"obj/",
 	"dist/",
 	// 包管理器和构建目录（非 JS/非 Go 生态）。
 	// 如果没有这些排除项，这些目录会被默认索引，从而用上游代码（如 CocoaPods 的 sqlite3.c —— 15 万+ 行）

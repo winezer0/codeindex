@@ -21,6 +21,8 @@ func TestMatcher_Builtin(t *testing.T) {
 		{"pkg/.git/HEAD", true},
 		{"src/node_modules/foo/index.js", true},
 		{"vendor/lib/x.go", true},
+		{"bin/Debug/app.dll", true},
+		{"obj/Debug/net8.0/App.g.cs", true},
 		{"pkg/foo.go", false},
 		{"README.md", false},
 		{"tmp.tmp", true},

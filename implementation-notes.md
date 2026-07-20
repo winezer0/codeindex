@@ -147,3 +147,29 @@
 - `Phase0PreScan` is kept as a focused compatibility/test helper, but it now derives its context through `ScanLayout` instead of directly scanning a single repo.
 - Tests may still call `precontext.Scan` or construct minimal `precontext.Context` values directly when they do not exercise layout discovery.
 - `RepoConfig` no longer duplicates `RootPath`, `RepoPrefix`, or `WorkspaceID`; multi-repo indexing reads repo identity only from `RepoConfig.Precontext.Repo`.
+
+## 2026-07-20 contract graph boundary split
+
+- Removed `pkg/contractgraph`; graph conversion is no longer a shared package.
+- `separser/synthesis` now owns file-local `Contract` to `KindContract` node and symbol edge conversion.
+- `resolver/contracts` now owns resolver-stage `EdgeMatches` construction.
+- `pkg/contractmodel` keeps the shared `ContractNodeID` helper because both stages need the same contract node identity rule.
+
+## 2026-07-20 contract model cleanup
+
+- Minimized `pkg/contractmodel` to shared contract facts, identity helpers, parser-context helpers, and the registry methods used by production resolver code.
+- Removed `contractmodel.Extractor`; extractor contracts now stay local to `separser`, so the shared model package does not carry Phase1.5 interfaces.
+- Removed the unused `resolver/contracts/matching/bind` package. Contract resolution now runs dataflow enrichment, registry rebuild, wrapper inlining, and route-prefix joining before matching and committing `EdgeMatches`.
+
+## 2026-07-20 contract codescan consumption
+
+- GraphQL fallback extraction now emits consumer facts by selected top-level field with operation type metadata, and resolver matching has a GraphQL-specific `type + field` comparator.
+- Thrift fallback extraction now records method-level consumer calls by mapping client variables to service names before scanning `client.Method(...)`.
+- gRPC fallback extraction now maps generated client constructors and typed client variables back to real service names, avoiding receiver-variable names as service identifiers.
+- Rails handler binding now sets `SymbolID` when controller action nodes are visible during extraction; resolver contracts also adds a graph-level binding pass for routes and controller methods parsed from different files.
+
+## 2026-07-20 receiver fallback and generated output filtering
+
+- Receiver-aware call resolution now fails closed. If a call has `receiver_type` but no matching local owner method or builtin method, resolver emits a weak synthetic method target for that receiver instead of falling back to same-name text matching.
+- `arg_of` resolution now aligns to the resolved `calls` edge on the same source file and line before considering name-based fallback. This keeps parameter ownership consistent for external/static calls such as `SpringApplication.run(...)`.
+- Added `bin/` and `obj/` to built-in excludes so C# and other compiled projects do not index generated build output by default.

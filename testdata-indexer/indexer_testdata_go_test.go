@@ -130,17 +130,30 @@ func indexerGoTrailingSym(id string) string {
 	// 统一格式：通过 ParseUnifiedNodeID 提取 Name
 	if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) || strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
 		tn := basetypes.ParseUnifiedNodeID(id)
+		if tn.Method != "" {
+			return indexerGoTrailingName(tn.Method)
+		}
 		if tn.Name != "" {
-			return tn.Name
+			return indexerGoTrailingName(tn.Name)
+		}
+		if tn.PkgName != "" {
+			return indexerGoTrailingName(tn.PkgName)
 		}
 	}
 	if basetypes.IsUnresolvedTarget(id) {
 		id = basetypes.UnresolvedName(id)
 	}
+	return indexerGoTrailingName(id)
+}
+
+func indexerGoTrailingName(id string) string {
 	if i := strings.LastIndex(id, "::"); i >= 0 {
 		id = id[i+2:]
 	}
 	if i := strings.LastIndex(id, "."); i >= 0 {
+		id = id[i+1:]
+	}
+	if i := strings.LastIndex(id, "/"); i >= 0 {
 		id = id[i+1:]
 	}
 	if i := strings.Index(id, "#"); i >= 0 {
@@ -155,7 +168,7 @@ func indexerGoCoalesceUpgrades(added, removed []*basetypes.Edge) (updated []inde
 		if e == nil {
 			continue
 		}
-		key := indexerGoLooseKey{From: e.From, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
+		key := indexerGoLooseKey{From: indexerGoTrailingSym(e.From), Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
 		removedByLoose[key] = append(removedByLoose[key], e)
 	}
 
@@ -166,7 +179,7 @@ func indexerGoCoalesceUpgrades(added, removed []*basetypes.Edge) (updated []inde
 		if a == nil {
 			continue
 		}
-		key := indexerGoLooseKey{From: a.From, Kind: a.Kind, FilePath: a.SourceFile, Line: a.Line}
+		key := indexerGoLooseKey{From: indexerGoTrailingSym(a.From), Kind: a.Kind, FilePath: a.SourceFile, Line: a.Line}
 		cands := removedByLoose[key]
 		if len(cands) == 0 {
 			continue
@@ -179,11 +192,11 @@ func indexerGoCoalesceUpgrades(added, removed []*basetypes.Edge) (updated []inde
 			if c == nil || usedRemoved[c] {
 				continue
 			}
-			if !indexerGoIsStubTarget(c.To) {
+			score := indexerGoEdgeUpgradeScore(c.To, a.To, wantName)
+			if score <= 0 {
 				continue
 			}
-			score := 0
-			if indexerGoTrailingSym(c.To) == wantName && wantName != "" {
+			if indexerGoIsStubTarget(c.To) {
 				score += 2
 			}
 			if score > bestScore {
@@ -234,6 +247,34 @@ func indexerGoCoalesceUpgrades(added, removed []*basetypes.Edge) (updated []inde
 		return a.To < b.To
 	})
 	return updated, keptAdded, keptRemoved
+}
+
+func indexerGoEdgeUpgradeScore(beforeTo, afterTo, wantName string) int {
+	if beforeTo == afterTo {
+		return 0
+	}
+	beforeName := indexerGoTrailingSym(beforeTo)
+	afterName := indexerGoTrailingSym(afterTo)
+	if beforeName != "" && (beforeName == wantName || beforeName == afterName) {
+		return 3
+	}
+	beforeType := indexerGoTargetTypeOrPackageName(beforeTo)
+	afterType := indexerGoTargetTypeOrPackageName(afterTo)
+	if beforeType != "" && beforeType == afterType {
+		return 2
+	}
+	return 0
+}
+
+func indexerGoTargetTypeOrPackageName(id string) string {
+	tn := basetypes.ParseUnifiedNodeID(id)
+	if tn.TypeName != "" {
+		return tn.TypeName
+	}
+	if tn.PkgName != "" {
+		return indexerGoTrailingName(tn.PkgName)
+	}
+	return ""
 }
 
 func indexerGoDiffEdges(before, after []*basetypes.Edge) indexerGoEdgeDiff {

@@ -165,7 +165,7 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 		if e == nil {
 			continue
 		}
-		lk := edgeLooseKey{From: e.From, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
+		lk := edgeLooseKey{From: trailingSym(e.From), Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
 		removedByLoose[lk] = append(removedByLoose[lk], e)
 	}
 
@@ -176,7 +176,7 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 		if a == nil {
 			continue
 		}
-		lk := edgeLooseKey{From: a.From, Kind: a.Kind, FilePath: a.SourceFile, Line: a.Line}
+		lk := edgeLooseKey{From: trailingSym(a.From), Kind: a.Kind, FilePath: a.SourceFile, Line: a.Line}
 		cands := removedByLoose[lk]
 		if len(cands) == 0 {
 			continue
@@ -189,11 +189,11 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 			if c == nil || usedRemoved[c] {
 				continue
 			}
-			if !isStubTarget(c.To) {
+			score := edgeUpgradeScore(c.To, a.To, wantName)
+			if score <= 0 {
 				continue
 			}
-			score := 0
-			if trailingSym(c.To) == wantName && wantName != "" {
+			if isStubTarget(c.To) {
 				score += 2
 			}
 			if score > bestScore {
@@ -246,6 +246,34 @@ func coalesceUpgrades(added, removed []*basetypes.Edge) (updated []EdgeJSONUpdat
 	return updated, keptAdded, keptRemoved
 }
 
+func edgeUpgradeScore(beforeTo, afterTo, wantName string) int {
+	if beforeTo == afterTo {
+		return 0
+	}
+	beforeName := trailingSym(beforeTo)
+	afterName := trailingSym(afterTo)
+	if beforeName != "" && (beforeName == wantName || beforeName == afterName) {
+		return 3
+	}
+	beforeType := targetTypeOrPackageName(beforeTo)
+	afterType := targetTypeOrPackageName(afterTo)
+	if beforeType != "" && beforeType == afterType {
+		return 2
+	}
+	return 0
+}
+
+func targetTypeOrPackageName(id string) string {
+	tn := basetypes.ParseUnifiedNodeID(id)
+	if tn.TypeName != "" {
+		return tn.TypeName
+	}
+	if tn.PkgName != "" {
+		return trailingSym(tn.PkgName)
+	}
+	return ""
+}
+
 func isStubTarget(to string) bool {
 	if basetypes.IsUnresolvedTarget(to) {
 		return true
@@ -258,17 +286,30 @@ func trailingSym(id string) string {
 	// 统一格式：通过 ParseUnifiedNodeID 提取 Name
 	if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) || strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
 		tn := basetypes.ParseUnifiedNodeID(id)
+		if tn.Method != "" {
+			return trailingName(tn.Method)
+		}
 		if tn.Name != "" {
-			return tn.Name
+			return trailingName(tn.Name)
+		}
+		if tn.PkgName != "" {
+			return trailingName(tn.PkgName)
 		}
 	}
 	if basetypes.IsUnresolvedTarget(id) {
 		id = basetypes.UnresolvedName(id)
 	}
+	return trailingName(id)
+}
+
+func trailingName(id string) string {
 	if i := strings.LastIndex(id, "::"); i >= 0 {
 		id = id[i+2:]
 	}
 	if i := strings.LastIndex(id, "."); i >= 0 {
+		id = id[i+1:]
+	}
+	if i := strings.LastIndex(id, "/"); i >= 0 {
 		id = id[i+1:]
 	}
 	if i := strings.Index(id, "#"); i >= 0 {

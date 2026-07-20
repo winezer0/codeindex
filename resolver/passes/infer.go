@@ -29,33 +29,84 @@ func InferImplements(g graph_store.Store) int {
 
 	// Collect existing implements edges to avoid duplicates.
 	existing := map[basetypes.EdgeKey]bool{}
+	existingByNames := map[edgeNameKey]bool{}
 	for _, e := range g.AllEdges() {
 		if e.Kind == basetypes.EdgeImplements {
 			existing[basetypes.EdgeKey{From: e.From, To: e.To, Kind: e.Kind}] = true
+			if key := edgeNames(g, e); key.from != "" && key.to != "" {
+				existingByNames[key] = true
+			}
 		}
 	}
 
 	for implName, methods := range implMethods {
 		for ifaceName, ifaceM := range ifaceMethods {
+			if len(ifaceM) == 0 {
+				continue
+			}
 			if implementsAll(methods, ifaceM) {
 				from := findNodeID(g, implName)
 				to := findNodeID(g, ifaceName)
 				if from != "" && to != "" {
 					key := basetypes.EdgeKey{From: from, To: to, Kind: basetypes.EdgeImplements}
-					if existing[key] {
+					nameKey := edgeNameKey{from: implName, to: ifaceName}
+					if existing[key] || existingByNames[nameKey] {
 						continue
 					}
 					g.AddEdge(&basetypes.Edge{
 						From: from, To: to, Kind: basetypes.EdgeImplements,
 						Origin: basetypes.OriginASTInferred,
+						Meta:   basetypes.RelationSubtypeMeta(basetypes.RelationSubtypeInferredMethodSet),
 					})
 					existing[key] = true
+					existingByNames[nameKey] = true
 					count++
 				}
 			}
 		}
 	}
 	return count
+}
+
+type edgeNameKey struct {
+	from string
+	to   string
+}
+
+func edgeNames(g graph_store.Store, edge *basetypes.Edge) edgeNameKey {
+	if edge == nil {
+		return edgeNameKey{}
+	}
+	fromNode := g.GetNode(edge.From)
+	fromName := ""
+	if fromNode != nil {
+		fromName = fromNode.Name
+	}
+	return edgeNameKey{from: fromName, to: edgeTargetName(edge.To)}
+}
+
+func edgeTargetName(to string) string {
+	target := basetypes.ParseUnifiedNodeID(to)
+	if target.Name != "" {
+		return target.Name
+	}
+	if target.TypeName != "" {
+		return target.TypeName
+	}
+	if target.PkgName != "" {
+		return trailingPackageName(target.PkgName)
+	}
+	return ""
+}
+
+func trailingPackageName(pkg string) string {
+	if idx := strings.LastIndex(pkg, "."); idx >= 0 {
+		pkg = pkg[idx+1:]
+	}
+	if idx := strings.LastIndex(pkg, "/"); idx >= 0 {
+		pkg = pkg[idx+1:]
+	}
+	return pkg
 }
 
 // InferOverrides detects method overrides from parent types.
@@ -158,12 +209,35 @@ func collectInheritedMethods(n *basetypes.Node, all []*basetypes.Node, g graph_s
 }
 
 func extractMethodSet(n *basetypes.Node, all []*basetypes.Node) map[string]bool {
-	methods := map[string]bool{}
+	methods := methodSetFromMeta(n)
 	for _, c := range all {
 		if c != nil && c.Kind == basetypes.KindMethod {
 			if strings.HasSuffix(c.ID, "::"+n.Name) ||
+				c.TypeName == n.Name ||
 				(n.FilePath != "" && c.FilePath == n.FilePath && sameReceiver(c, n)) {
 				methods[c.Name] = true
+			}
+		}
+	}
+	return methods
+}
+
+func methodSetFromMeta(n *basetypes.Node) map[string]bool {
+	methods := map[string]bool{}
+	if n == nil || n.Meta == nil {
+		return methods
+	}
+	switch values := n.Meta[basetypes.MetaMethods].(type) {
+	case []string:
+		for _, name := range values {
+			if name != "" {
+				methods[name] = true
+			}
+		}
+	case []any:
+		for _, value := range values {
+			if name, ok := value.(string); ok && name != "" {
+				methods[name] = true
 			}
 		}
 	}

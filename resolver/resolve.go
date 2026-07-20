@@ -98,8 +98,17 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 		if r.resolveBuiltinSymbol(e, tn, targetName) {
 			return true
 		}
+		if e.Kind == basetypes.EdgeArgOf {
+			if r.resolveArgOfByCallsite(e, targetName) {
+				return true
+			}
+			return r.resolveSyntheticUnresolved(e, tn, targetName)
+		}
 		if e.Kind == basetypes.EdgeCalls && edgeReceiverType(e) != "" {
-			return r.resolveReceiverCall(ctx, e, targetName)
+			if r.resolveReceiverCall(ctx, e, targetName) {
+				return true
+			}
+			return r.resolveUnmatchedReceiverCall(e, tn, targetName)
 		}
 		if tn.PkgName != "" {
 			if r.resolveImportedCall(ctx, e, tn) {
@@ -201,7 +210,10 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, e *basetypes.Edge, 
 		return false
 	}
 	if e.Kind == basetypes.EdgeCalls && edgeReceiverType(e) != "" {
-		return r.resolveReceiverCall(ctx, e, methodName)
+		if r.resolveReceiverCall(ctx, e, methodName) {
+			return true
+		}
+		return r.resolveUnmatchedReceiverCall(e, tn, methodName)
 	}
 	candidates := ctx.nodesByName[methodName]
 	if len(candidates) == 0 {
@@ -375,6 +387,18 @@ func (r *Resolver) ResolveAllWithContext() int {
 		}
 		oldTo := e.To
 		if r.resolveImportedCall(ctx, e, tn) {
+			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			count++
+		}
+	}
+	for _, e := range r.graph.AllEdges() {
+		if e.Kind != basetypes.EdgeArgOf {
+			continue
+		}
+		tn := basetypes.ParseUnifiedNodeID(e.To)
+		targetName := toNodeSymbolName(tn)
+		oldTo := e.To
+		if r.resolveArgOfByCallsite(e, targetName) {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 			count++
 		}
