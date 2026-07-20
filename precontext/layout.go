@@ -1,0 +1,93 @@
+package precontext
+
+import (
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/winezer0/codeindex/precontext/repo"
+)
+
+// Layout 表示 Phase0 对索引根目录完成 repo 布局发现后的上下文集合。
+type Layout struct {
+	RootPath    string
+	WorkspaceID string
+	IsWorkspace bool
+	Repos       []*Context
+	Errors      []error
+}
+
+// ScanLayout 先发现 repo 布局，再为每个 repo 构建完整 parser 前置上下文。
+func ScanLayout(input ScanInput) *Layout {
+	root := effectiveRoot(input.RootPath)
+	layout := &Layout{RootPath: root}
+	if root == "" {
+		return layout
+	}
+
+	detected, err := repo.DetectLayout(root)
+	if err != nil {
+		layout.Errors = append(layout.Errors, err)
+		return layout
+	}
+
+	layout.IsWorkspace = detected.IsWorkspace
+	layout.Repos = make([]*Context, 0, len(detected.Repos))
+	for _, repoInfo := range detected.Repos {
+		if input.RepoPrefix != "" {
+			repoInfo.RepoPrefix = input.RepoPrefix
+		}
+		if input.WorkspaceID != "" {
+			repoInfo.WorkspaceID = input.WorkspaceID
+		}
+		if layout.WorkspaceID == "" {
+			layout.WorkspaceID = repoInfo.WorkspaceID
+		}
+
+		ctx := Scan(ScanInput{
+			RootPath:     repoInfo.RootPath,
+			RepoPrefix:   repoInfo.RepoPrefix,
+			WorkspaceID:  repoInfo.WorkspaceID,
+			PackageIndex: input.PackageIndex,
+			ProjectIndex: input.ProjectIndex,
+			TSAliasCache: input.TSAliasCache,
+		})
+		layout.Errors = append(layout.Errors, ctx.Errors...)
+		layout.Repos = append(layout.Repos, ctx)
+	}
+	assignNestedExcludes(layout.Repos)
+	return layout
+}
+
+func assignNestedExcludes(repos []*Context) {
+	for _, parent := range repos {
+		parent.ExcludedRelRoots = nestedRelRoots(parent, repos)
+	}
+}
+
+func nestedRelRoots(parent *Context, repos []*Context) []string {
+	if parent == nil || parent.Repo.RootPath == "" {
+		return nil
+	}
+	out := make([]string, 0)
+	for _, child := range repos {
+		rel, ok := nestedRelRoot(parent.Repo.RootPath, child)
+		if ok {
+			out = append(out, rel)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func nestedRelRoot(parentRoot string, child *Context) (string, bool) {
+	if child == nil || child.Repo.RootPath == "" {
+		return "", false
+	}
+	rel, err := filepath.Rel(parentRoot, child.Repo.RootPath)
+	upPrefix := ".." + string(filepath.Separator)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, upPrefix) || filepath.IsAbs(rel) {
+		return "", false
+	}
+	return filepath.ToSlash(rel), true
+}

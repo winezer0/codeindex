@@ -3,6 +3,7 @@ package indexer
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/winezer0/codeindex/pkg/excludes"
 )
@@ -96,6 +97,9 @@ func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 // shouldPruneDir 判断目录是否应该被完全跳过（剪枝）。
 // 它检查全局排除规则和层级 .gortexignore 文件。
 func (idx *Indexer) shouldPruneDir(absPath, absRoot string) bool {
+	if idx.matchPrecontextExcludedRoot(absPath, absRoot) {
+		return true
+	}
 	if idx.excludeMatcher != nil && idx.excludeMatcher.MatchAbsDir(absPath, absRoot, true) {
 		return true
 	}
@@ -107,11 +111,32 @@ func (idx *Indexer) shouldPruneDir(absPath, absRoot string) bool {
 
 // shouldExclude 判断文件（非目录）是否应该被排除。
 func (idx *Indexer) shouldExclude(absPath, absRoot string, isDir bool) bool {
+	if idx.matchPrecontextExcludedRoot(absPath, absRoot) {
+		return true
+	}
 	if idx.excludeMatcher != nil && idx.excludeMatcher.MatchAbsDir(absPath, absRoot, isDir) {
 		return true
 	}
 	if idx.dirIgnoreMatcher != nil && idx.dirIgnoreMatcher.Match(absPath, isDir) {
 		return true
+	}
+	return false
+}
+
+func (idx *Indexer) matchPrecontextExcludedRoot(absPath, absRoot string) bool {
+	if idx == nil || idx.prectx == nil || len(idx.prectx.ExcludedRelRoots) == 0 {
+		return false
+	}
+	rel, err := filepath.Rel(absRoot, absPath)
+	if err != nil {
+		return false
+	}
+	rel = filepath.ToSlash(rel)
+	for _, excluded := range idx.prectx.ExcludedRelRoots {
+		excluded = strings.Trim(filepath.ToSlash(excluded), "/")
+		if excluded != "" && (rel == excluded || strings.HasPrefix(rel, excluded+"/")) {
+			return true
+		}
 	}
 	return false
 }

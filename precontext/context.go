@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/packageindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
+	"github.com/winezer0/codeindex/precontext/repo"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
 )
@@ -20,14 +21,15 @@ type RepoContext struct {
 
 // Context 聚合 Phase0 生成的 parser 前置上下文。
 type Context struct {
-	Repo         RepoContext
-	Manifests    []manifest.Spec
-	Workspace    *workspace.WorkspaceManifest
-	Members      []workspace.WorkspaceMember
-	PackageIndex *packageindex.PackageIndex
-	ProjectIndex *projectindex.Index
-	TSAliasCache *tsalias.Cache
-	Errors       []error
+	Repo             RepoContext
+	Manifests        []manifest.Spec
+	Workspace        *workspace.WorkspaceManifest
+	Members          []workspace.WorkspaceMember
+	ExcludedRelRoots []string
+	PackageIndex     *packageindex.PackageIndex
+	ProjectIndex     *projectindex.Index
+	TSAliasCache     *tsalias.Cache
+	Errors           []error
 }
 
 // ScanInput 表示构建 Phase0 前置上下文所需的输入。
@@ -43,11 +45,21 @@ type ScanInput struct {
 // Scan 扫描仓库根目录并返回完整 Phase0 前置上下文。
 func Scan(input ScanInput) *Context {
 	root := effectiveRoot(input.RootPath)
+	repoPrefix := input.RepoPrefix
+	if root != "" && repoPrefix == "" {
+		if detected, err := repo.DetectRepo(root); err == nil {
+			repoPrefix = detected
+		}
+	}
+	workspaceID := input.WorkspaceID
+	if root != "" && workspaceID == "" {
+		workspaceID = filepath.Base(root)
+	}
 	ctx := &Context{
 		Repo: RepoContext{
 			RootPath:    root,
-			RepoPrefix:  input.RepoPrefix,
-			WorkspaceID: input.WorkspaceID,
+			RepoPrefix:  repoPrefix,
+			WorkspaceID: workspaceID,
 		},
 		PackageIndex: input.PackageIndex,
 		ProjectIndex: input.ProjectIndex,

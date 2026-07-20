@@ -12,7 +12,7 @@
 //	codeindex --repo <path> --output sqlite --out-file result.sqlite
 //
 // 功能：
-//   - 自动发现 repoPrefix（git remote → go.mod → package.json → dirname）
+//   - 自动发现 repoPrefix（go.mod → package.json → Cargo.toml → git remote → dirname）
 //   - 自动检测 workspace monorepo 并展开为多仓库模式
 //   - 支持 JSON 和 SQLite 两种输出格式
 package main
@@ -30,7 +30,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/pkg/repodetect"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -169,24 +169,16 @@ func runIndex(ctx context.Context, args cliArgs) error {
 		return fmt.Errorf("resolve repo path: %w", err)
 	}
 
-	// 自动发现仓库布局
-	detectResult, err := repodetect.DetectMultiRepos(absRepo)
-	if err != nil {
-		return fmt.Errorf("detect repo layout: %w", err)
-	}
-
-	// 如果用户显式传入了 repoPrefix，覆盖自动发现的结果
-	if args.repoPrefix != "" {
-		for i := range detectResult.Repos {
-			detectResult.Repos[i].RepoPrefix = args.repoPrefix
+	layout := precontext.ScanLayout(precontext.ScanInput{
+		RootPath:    absRepo,
+		RepoPrefix:  args.repoPrefix,
+		WorkspaceID: args.workspace,
+	})
+	if len(layout.Repos) == 0 {
+		if len(layout.Errors) > 0 {
+			return fmt.Errorf("scan precontext: %w", layout.Errors[0])
 		}
-	}
-
-	// 如果用户显式传入了 workspace，覆盖自动发现的结果
-	if args.workspace != "" {
-		for i := range detectResult.Repos {
-			detectResult.Repos[i].WorkspaceID = args.workspace
-		}
+		return fmt.Errorf("scan precontext: no repositories discovered")
 	}
 
 	// 创建日志记录器
@@ -196,7 +188,7 @@ func runIndex(ctx context.Context, args cliArgs) error {
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 
-	repos := detectResult.Repos
+	repos := layout.Repos
 
 	if len(repos) == 1 {
 		// 单仓库模式
@@ -208,8 +200,8 @@ func runIndex(ctx context.Context, args cliArgs) error {
 }
 
 // runSingleRepo 执行单仓库索引。
-func runSingleRepo(ctx context.Context, repo repodetect.RepoInfo, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
-	cfg := buildConfig(args, repo)
+func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
+	cfg := buildConfig(args, repoCtx)
 
 	// 根据输出格式选择存储后端
 	store, sqliteStore, err := createStore(args)
@@ -225,14 +217,14 @@ func runSingleRepo(ctx context.Context, repo repodetect.RepoInfo, args cliArgs, 
 	defer idx.Close()
 
 	// 执行索引
-	fmt.Fprintf(os.Stderr, "Indexing repository: %s\n", repo.RootPath)
-	fmt.Fprintf(os.Stderr, "  repo-prefix: %s", repo.RepoPrefix)
-	if repo.WorkspaceID != "" {
-		fmt.Fprintf(os.Stderr, "  workspace: %s", repo.WorkspaceID)
+	fmt.Fprintf(os.Stderr, "Indexing repository: %s\n", repoCtx.Repo.RootPath)
+	fmt.Fprintf(os.Stderr, "  repo-prefix: %s", repoCtx.Repo.RepoPrefix)
+	if repoCtx.Repo.WorkspaceID != "" {
+		fmt.Fprintf(os.Stderr, "  workspace: %s", repoCtx.Repo.WorkspaceID)
 	}
 	fmt.Fprintln(os.Stderr)
 
-	result, err := idx.IndexCtx(ctx, repo.RootPath)
+	result, err := idx.IndexPrecontext(ctx, repoCtx)
 	if err != nil {
 		return fmt.Errorf("index failed: %w", err)
 	}
@@ -254,7 +246,7 @@ func runSingleRepo(ctx context.Context, repo repodetect.RepoInfo, args cliArgs, 
 }
 
 // runMultiRepo 执行多仓库索引（workspace monorepo）。
-func runMultiRepo(ctx context.Context, repos []repodetect.RepoInfo, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
+func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
 	// 多仓库模式必须使用 SQLite 持久化存储（共享图）
 	sqlitePath := args.outFile
 	if sqlitePath == "" {
@@ -274,19 +266,20 @@ func runMultiRepo(ctx context.Context, repos []repodetect.RepoInfo, args cliArgs
 	mi := indexer.NewMultiIndexer(store, reg, logger)
 
 	// 注册 workspace
-	workspaceID := repos[0].WorkspaceID
+	workspaceID := repos[0].Repo.WorkspaceID
 	if workspaceID == "" {
-		workspaceID = filepath.Base(repos[0].RootPath)
+		workspaceID = filepath.Base(repos[0].Repo.RootPath)
 	}
 	repoPrefixes := make([]string, len(repos))
 	repoConfigs := make([]indexer.RepoConfig, len(repos))
 	for i, r := range repos {
-		repoPrefixes[i] = r.RepoPrefix
+		repoPrefixes[i] = r.Repo.RepoPrefix
 		cfg := buildConfig(args, r)
 		repoConfigs[i] = indexer.RepoConfig{
-			RootPath:    r.RootPath,
-			RepoPrefix:  r.RepoPrefix,
+			RootPath:    r.Repo.RootPath,
+			RepoPrefix:  r.Repo.RepoPrefix,
 			WorkspaceID: workspaceID,
+			Precontext:  r,
 			Config:      cfg,
 		}
 	}
@@ -295,7 +288,7 @@ func runMultiRepo(ctx context.Context, repos []repodetect.RepoInfo, args cliArgs
 	// 执行所有仓库索引
 	fmt.Fprintf(os.Stderr, "Indexing workspace %q with %d repos\n", workspaceID, len(repos))
 	for _, r := range repos {
-		fmt.Fprintf(os.Stderr, "  - %s (prefix: %s)\n", r.RootPath, r.RepoPrefix)
+		fmt.Fprintf(os.Stderr, "  - %s (prefix: %s)\n", r.Repo.RootPath, r.Repo.RepoPrefix)
 	}
 
 	result, err := mi.IndexAll(ctx, repoConfigs)
@@ -354,11 +347,11 @@ func createStore(args cliArgs) (graph_store.Store, *graph_sqlite.Store, error) {
 }
 
 // buildConfig 根据命令行参数和仓库信息构建索引器配置。
-func buildConfig(args cliArgs, repo repodetect.RepoInfo) indexer.IndexConfig {
+func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.MaxWorkers = args.workers
-	cfg.RepoPrefix = repo.RepoPrefix
-	cfg.WorkspaceID = repo.WorkspaceID
+	cfg.RepoPrefix = repoCtx.Repo.RepoPrefix
+	cfg.WorkspaceID = repoCtx.Repo.WorkspaceID
 	cfg.EnableLSP = !args.disLSP
 	cfg.EnableSCIP = !args.disSCIP
 	cfg.CrashIsolation = !args.disCrash

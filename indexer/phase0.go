@@ -16,6 +16,8 @@ func (idx *Indexer) Phase0PreScan(absRoot string) {
 		WorkspaceID: idx.workspaceID,
 	})
 	idx.rootPath = idx.prectx.Repo.RootPath
+	idx.repoPrefix = idx.prectx.Repo.RepoPrefix
+	idx.workspaceID = idx.prectx.Repo.WorkspaceID
 	if idx.logger != nil {
 		for _, err := range idx.prectx.Errors {
 			idx.logger.Warn("precontext scan failed", zap.Error(err))

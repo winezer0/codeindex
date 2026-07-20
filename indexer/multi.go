@@ -12,6 +12,7 @@ import (
 
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/precontext"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -22,6 +23,7 @@ type RepoConfig struct {
 	RootPath    string
 	RepoPrefix  string
 	WorkspaceID string
+	Precontext  *precontext.Context
 	Config      IndexConfig
 }
 
@@ -179,7 +181,15 @@ func (mi *MultiIndexer) indexSingleRepo(ctx context.Context, repo RepoConfig) (*
 	idx.workspaceFn = func(repoPrefix string) string {
 		return mi.workspaceForRepo(repoPrefix)
 	}
-	return idx.IndexCtx(ctx, repo.RootPath)
+	pc := repo.Precontext
+	if pc == nil {
+		pc = precontext.Scan(precontext.ScanInput{
+			RootPath:    repo.RootPath,
+			RepoPrefix:  repo.RepoPrefix,
+			WorkspaceID: repo.WorkspaceID,
+		})
+	}
+	return idx.IndexPrecontext(ctx, pc)
 }
 
 func (mi *MultiIndexer) phase0MultiRepo(repos []RepoConfig) {
@@ -254,4 +264,19 @@ type MultiIndexResult struct {
 	CrossRepoResolved int
 	DurationMs        int64
 	Errors            []error
+}
+
+func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *IndexResult {
+	combined := &IndexResult{RepoPrefix: repoPrefix}
+	if result == nil {
+		return combined
+	}
+	for _, repoResult := range result.RepoResults {
+		combined.NodeCount += repoResult.NodeCount
+		combined.EdgeCount += repoResult.EdgeCount
+		combined.FileCount += repoResult.FileCount
+		combined.EntryPointCount += repoResult.EntryPointCount
+	}
+	combined.DurationMs = result.DurationMs
+	return combined
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/pkg/repodetect"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -127,33 +127,30 @@ func TestIndexMultiFileRepo(t *testing.T) {
 
 func TestAutoDiscoverPrefix(t *testing.T) {
 	dir := makeGoFixture(t)
-	prefix, err := repodetect.DetectRepo(dir)
-	require.NoError(t, err)
-	assert.Equal(t, "example.com/test", prefix)
+	ctx := precontext.Scan(precontext.ScanInput{RootPath: dir})
+	assert.Equal(t, "example.com/test", ctx.Repo.RepoPrefix)
 }
 
 func TestAutoDiscoverFallbackDirname(t *testing.T) {
 	dir := t.TempDir()
-	prefix, err := repodetect.DetectRepo(dir)
-	require.NoError(t, err)
-	assert.Equal(t, filepath.Base(dir), prefix)
+	ctx := precontext.Scan(precontext.ScanInput{RootPath: dir})
+	assert.Equal(t, filepath.Base(dir), ctx.Repo.RepoPrefix)
 }
 
 func TestWorkspaceDetection(t *testing.T) {
 	dir, frontendDir, backendDir := makeWorkspaceFixture(t)
-	res, err := repodetect.DetectMultiRepos(dir)
-	require.NoError(t, err)
-	assert.True(t, res.IsWorkspace)
-	require.Len(t, res.Repos, 2)
+	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir})
+	assert.True(t, layout.IsWorkspace)
+	require.Len(t, layout.Repos, 2)
 
 	prefixes := map[string]string{}
-	for _, r := range res.Repos {
-		prefixes[r.RootPath] = r.RepoPrefix
+	for _, r := range layout.Repos {
+		prefixes[r.Repo.RootPath] = r.Repo.RepoPrefix
 	}
 	assert.Equal(t, "frontend", prefixes[frontendDir])
 	assert.Equal(t, "backend", prefixes[backendDir])
-	for _, r := range res.Repos {
-		assert.Equal(t, filepath.Base(dir), r.WorkspaceID)
+	for _, r := range layout.Repos {
+		assert.Equal(t, filepath.Base(dir), r.Repo.WorkspaceID)
 	}
 }
 
@@ -161,13 +158,14 @@ func TestExplicitPrefixOverridesAutoDetect(t *testing.T) {
 	dir := makeGoFixture(t)
 
 	// 自动发现 → go.mod 的 module path
-	autoPrefix, _ := repodetect.DetectRepo(dir)
-	assert.Equal(t, "example.com/test", autoPrefix)
+	autoCtx := precontext.Scan(precontext.ScanInput{RootPath: dir})
+	assert.Equal(t, "example.com/test", autoCtx.Repo.RepoPrefix)
 
 	// 模拟用户显式传入 repo-prefix
 	explicit := "my-custom-prefix"
-	repo := repodetect.RepoInfo{RootPath: dir, RepoPrefix: explicit}
-	assert.Equal(t, explicit, repo.RepoPrefix)
+	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir, RepoPrefix: explicit})
+	require.Len(t, layout.Repos, 1)
+	assert.Equal(t, explicit, layout.Repos[0].Repo.RepoPrefix)
 }
 
 // ── JSON 输出测试 ───────────────────────────────────────────────────────────
@@ -245,7 +243,6 @@ func TestOutputJSON_Stdout(t *testing.T) {
 
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
-	// 无 outFile 时不应报错
 	require.NoError(t, outputJSON(g, result, cliArgs{outFile: ""}))
 }
 
@@ -288,8 +285,7 @@ func TestOutputSQLite(t *testing.T) {
 // ── buildConfig 测试 ────────────────────────────────────────────────────────
 
 func TestBuildConfig(t *testing.T) {
-	repo := repodetect.RepoInfo{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}
-	// 不传 dis-* 时，所有功能默认启用
+	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}}
 	args := cliArgs{workers: 8}
 	cfg := buildConfig(args, repo)
 	assert.Equal(t, 8, cfg.MaxWorkers)
@@ -301,8 +297,7 @@ func TestBuildConfig(t *testing.T) {
 }
 
 func TestBuildConfig_DisableFlags(t *testing.T) {
-	repo := repodetect.RepoInfo{RootPath: "/r", RepoPrefix: "auto-prefix", WorkspaceID: ""}
-	// 传 dis-* 时关闭对应功能
+	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "auto-prefix"}}
 	args := cliArgs{workers: 4, disLSP: true, disSCIP: true, disCrash: true}
 	cfg := buildConfig(args, repo)
 	assert.Equal(t, "auto-prefix", cfg.RepoPrefix)
@@ -316,11 +311,8 @@ func TestBuildConfig_DisableFlags(t *testing.T) {
 
 func TestRunSingleRepo(t *testing.T) {
 	dir := makeGoFixture(t)
-	prefix, err := repodetect.DetectRepo(dir)
-	require.NoError(t, err)
-	assert.Equal(t, "example.com/test", prefix)
-
-	repo := repodetect.RepoInfo{RootPath: dir, RepoPrefix: prefix}
+	repo := precontext.Scan(precontext.ScanInput{RootPath: dir})
+	assert.Equal(t, "example.com/test", repo.Repo.RepoPrefix)
 	args := cliArgs{format: formatJSON, workers: 4}
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
@@ -333,10 +325,9 @@ func TestRunSingleRepo(t *testing.T) {
 
 func TestRunMultiRepo(t *testing.T) {
 	dir, _, _ := makeWorkspaceFixture(t)
-	res, err := repodetect.DetectMultiRepos(dir)
-	require.NoError(t, err)
-	require.True(t, res.IsWorkspace)
-	require.Len(t, res.Repos, 2)
+	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir})
+	require.True(t, layout.IsWorkspace)
+	require.Len(t, layout.Repos, 2)
 
 	outDir := t.TempDir()
 	outPath := filepath.Join(outDir, "multi.sqlite")
@@ -345,7 +336,7 @@ func TestRunMultiRepo(t *testing.T) {
 	reg.RegisterAll()
 	logger := zap.NewNop()
 
-	require.NoError(t, runMultiRepo(context.Background(), res.Repos, args, logger, reg))
+	require.NoError(t, runMultiRepo(context.Background(), layout.Repos, args, logger, reg))
 
 	info, err := os.Stat(outPath)
 	require.NoError(t, err)
@@ -355,8 +346,9 @@ func TestRunMultiRepo(t *testing.T) {
 // ── 边界情况 ────────────────────────────────────────────────────────────────
 
 func TestEmptyRepoPath(t *testing.T) {
-	_, err := repodetect.DetectRepo("")
-	assert.NoError(t, err)
+	layout := precontext.ScanLayout(precontext.ScanInput{})
+	assert.Empty(t, layout.Repos)
+	assert.Empty(t, layout.Errors)
 }
 
 func TestJSONOutputNilStore(t *testing.T) {

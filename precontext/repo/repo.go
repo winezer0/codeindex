@@ -1,4 +1,4 @@
-// Package repodetect 从仓库根路径自动推导 repoPrefix（仓库隔离前缀）。
+// Package repo 从仓库根路径自动推导 repoPrefix（仓库隔离前缀）。
 //
 // 探测优先级（高 → 低）：
 //  1. Git remote origin URL（最可信，反映真实仓库身份）
@@ -9,7 +9,7 @@
 //
 // 多仓库模式：当根路径是 package manager workspace 时，
 // DetectMultiRepos 展开为多个 RepoConfig，每个成员自动推导独立前缀。
-package repodetect
+package repo
 
 import (
 	"bytes"
@@ -42,29 +42,29 @@ type DetectResult struct {
 }
 
 // DetectRepo 探测单仓库的 repoPrefix。
-// 探测顺序：git remote → go.mod → package.json → Cargo.toml → dirname。
+// 探测顺序：go.mod → package.json → Cargo.toml → git remote → dirname。
 func DetectRepo(absRoot string) (string, error) {
 	if absRoot == "" {
 		return "", nil
 	}
 
-	// 1. Git remote origin URL
-	if prefix, err := detectGitRemote(absRoot); err == nil && prefix != "" {
-		return prefix, nil
-	}
-
-	// 2. go.mod module 路径
+	// 1. go.mod module 路径
 	if prefix := detectGoModule(absRoot); prefix != "" {
 		return prefix, nil
 	}
 
-	// 3. package.json name
+	// 2. package.json name
 	if prefix := detectPackageJSONName(absRoot); prefix != "" {
 		return prefix, nil
 	}
 
-	// 4. Cargo.toml package.name
+	// 3. Cargo.toml package.name
 	if prefix := detectCargoName(absRoot); prefix != "" {
+		return prefix, nil
+	}
+
+	// 4. Git remote origin URL
+	if prefix, err := detectGitRemote(absRoot); err == nil && prefix != "" {
 		return prefix, nil
 	}
 

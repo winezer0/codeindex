@@ -40,12 +40,12 @@ func TestPhase0PreLoadsTsAlias(t *testing.T) {
 
 	// 验证缓存已填充
 	require.NotNil(t, idx.prectx)
-	coll := idx.prectx.TSAliasCache.LoadCollection("", dir)
+	coll := idx.prectx.TSAliasCache.LoadCollection(idx.prectx.Repo.RepoPrefix, dir)
 	require.NotNil(t, coll, "Phase 0 should have pre-loaded tsalias collection")
 	assert.Greater(t, len(coll.Maps()), 0, "should have at least one alias map scope")
 
 	// 验证 Phase 0 的加载在 Phase 2 中可被复用（缓存命中）
-	coll2 := idx.prectx.TSAliasCache.LoadCollection("", dir)
+	coll2 := idx.prectx.TSAliasCache.LoadCollection(idx.prectx.Repo.RepoPrefix, dir)
 	assert.Same(t, coll, coll2, "Phase 2 should use cached collection from Phase 0")
 }
 
@@ -73,14 +73,15 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 
 	// Phase 0: 预加载
 	idx.Phase0PreScan(dir)
+	prefix := idx.prectx.Repo.RepoPrefix
 
 	// 手动构造 Phase 1 产出：file nodes + unresolved import edge
-	fileMain := &basetypes.Node{ID: "src/main.ts", Kind: basetypes.KindFile, Name: "main.ts", FilePath: "src/main.ts", Language: "typescript"}
-	fileHelper := &basetypes.Node{ID: "src/lib/helper.ts", Kind: basetypes.KindFile, Name: "helper.ts", FilePath: "src/lib/helper.ts", Language: "typescript"}
-	fnMain := &basetypes.Node{ID: "src/main.ts::main", Kind: basetypes.KindFunction, Name: "main", FilePath: "src/main.ts", Language: "typescript"}
+	fileMain := &basetypes.Node{ID: prefix + "/src/main.ts", Kind: basetypes.KindFile, Name: "main.ts", FilePath: prefix + "/src/main.ts", Language: "typescript"}
+	fileHelper := &basetypes.Node{ID: prefix + "/src/lib/helper.ts", Kind: basetypes.KindFile, Name: "helper.ts", FilePath: prefix + "/src/lib/helper.ts", Language: "typescript"}
+	fnMain := &basetypes.Node{ID: prefix + "/src/main.ts::main", Kind: basetypes.KindFunction, Name: "main", FilePath: prefix + "/src/main.ts", Language: "typescript"}
 	// 模拟 parser 产生的不同 UNRS 格式
-	edge1 := &basetypes.Edge{From: "src/main.ts::main", To: "UNRS::import:@/lib/helper", Kind: basetypes.EdgeImports, SourceFile: "src/main.ts", Line: 1}
-	edge2 := &basetypes.Edge{From: "src/main.ts::main", To: "import:@/deep/util", Kind: basetypes.EdgeImports, SourceFile: "src/main.ts", Line: 3}
+	edge1 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: "UNRS::import:@/lib/helper", Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 1}
+	edge2 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: "import:@/deep/util", Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 3}
 
 	g.AddNode(fileMain)
 	g.AddNode(fileHelper)
@@ -99,9 +100,9 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 
 	// 验证 edge1 (@/lib/helper) 被解析到 src/lib/helper.ts 文件节点
 	resolved := false
-	for _, e := range g.GetOutEdges("src/main.ts::main") {
+	for _, e := range g.GetOutEdges(prefix + "/src/main.ts::main") {
 		target := g.GetNode(e.To)
-		if target != nil && target.FilePath == "src/lib/helper.ts" {
+		if target != nil && target.FilePath == prefix+"/src/lib/helper.ts" {
 			resolved = true
 			assert.Equal(t, 0.9, e.Confidence, "alias resolution confidence should be 0.9")
 			break

@@ -128,18 +128,79 @@ func New(
 
 // IndexCtx 对 absRoot 仓库执行全量索引，按 Phase 0→1→2→3 流水线编排。
 func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult, error) {
+	layout := precontext.ScanLayout(precontext.ScanInput{
+		RootPath:    absRoot,
+		RepoPrefix:  idx.repoPrefix,
+		WorkspaceID: idx.workspaceID,
+	})
+	for _, err := range layout.Errors {
+		idx.logger.Warn("precontext scan failed", zap.Error(err))
+	}
+	if len(layout.Repos) == 0 {
+		return nil, fmt.Errorf("scan precontext: no repositories discovered")
+	}
+	if len(layout.Repos) == 1 {
+		return idx.IndexPrecontext(ctx, layout.Repos[0])
+	}
+	return idx.IndexLayout(ctx, layout)
+}
+
+// IndexLayout 使用已完成的项目布局上下文执行单项目多 repo 索引。
+func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) (*IndexResult, error) {
+	if layout == nil || len(layout.Repos) == 0 {
+		return nil, fmt.Errorf("precontext layout is empty")
+	}
+	workspaceID := layout.WorkspaceID
+	if workspaceID == "" {
+		workspaceID = filepath.Base(layout.RootPath)
+	}
+	mi := NewMultiIndexer(idx.graph, idx.registry, idx.logger)
+	repoPrefixes := make([]string, 0, len(layout.Repos))
+	repoConfigs := make([]RepoConfig, 0, len(layout.Repos))
+	for _, pc := range layout.Repos {
+		if pc.Repo.WorkspaceID == "" {
+			pc.Repo.WorkspaceID = workspaceID
+		}
+		cfg := idx.config
+		cfg.RepoPrefix = pc.Repo.RepoPrefix
+		cfg.WorkspaceID = pc.Repo.WorkspaceID
+		repoPrefixes = append(repoPrefixes, pc.Repo.RepoPrefix)
+		repoConfigs = append(repoConfigs, RepoConfig{
+			RootPath:    pc.Repo.RootPath,
+			RepoPrefix:  pc.Repo.RepoPrefix,
+			WorkspaceID: pc.Repo.WorkspaceID,
+			Precontext:  pc,
+			Config:      cfg,
+		})
+	}
+	mi.RegisterWorkspace(workspaceID, repoPrefixes)
+	result, err := mi.IndexAll(ctx, repoConfigs)
+	if err != nil {
+		return nil, err
+	}
+	return combineMultiIndexResult(result, idx.repoPrefix), nil
+}
+
+// IndexPrecontext 使用已完成的 Phase0 前置上下文执行 parser 到 resolver 管线。
+func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context) (*IndexResult, error) {
 	start := time.Now()
 	phaseStart := start
-	idx.rootPath = absRoot
-
-	if idx.workspaceID == "" {
-		idx.workspaceID = filepath.Base(filepath.Clean(absRoot))
+	if pc == nil {
+		return nil, fmt.Errorf("precontext is nil")
 	}
 
-	res := &IndexResult{RepoPrefix: idx.config.RepoPrefix}
+	idx.prectx = pc
+	absRoot := pc.Repo.RootPath
+	idx.rootPath = absRoot
+	idx.repoPrefix = pc.Repo.RepoPrefix
+	idx.workspaceID = pc.Repo.WorkspaceID
 
-	// Phase 0: 预备扫描 — 模块清单、工作区、别名
-	idx.Phase0PreScan(absRoot)
+	if idx.workspaceID == "" && absRoot != "" {
+		idx.workspaceID = filepath.Base(filepath.Clean(absRoot))
+		idx.prectx.Repo.WorkspaceID = idx.workspaceID
+	}
+
+	res := &IndexResult{RepoPrefix: idx.repoPrefix}
 	idx.logPhase("index.phase0_pre_scan", phaseStart)
 
 	phaseStart = time.Now()

@@ -1,4 +1,4 @@
-package repodetect
+package repo
 
 import (
 	"os"
@@ -205,6 +205,25 @@ func TestDetectRepo_Priority(t *testing.T) {
 	got, err := DetectRepo(dir)
 	assert.NoError(t, err)
 	assert.Equal(t, "github.com/example/gomod-repo", got)
+}
+
+func TestDetectRepo_ManifestBeatsGitRemote(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+
+	dir := t.TempDir()
+	require.NoError(t, exec.Command("git", "-C", dir, "init", "-b", "main").Run())
+	require.NoError(t, exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/upstream/project.git").Run())
+	require.NoError(t, os.WriteFile(
+		filepath.Join(dir, "go.mod"),
+		[]byte("module internal.company/forked-project\ngo 1.21\n"),
+		0644,
+	))
+
+	got, err := DetectRepo(dir)
+	assert.NoError(t, err)
+	assert.Equal(t, "internal.company/forked-project", got)
 }
 
 func TestDetectRepo_FallbackDirname(t *testing.T) {
@@ -437,7 +456,7 @@ func TestDetectRepo_SkipNodeModules(t *testing.T) {
 	// 会探测到没有项目文件，回退到目录名
 	assert.Equal(t, "node_modules", prefix)
 	// 虽然这只是一个目录名，但用户通常不索引 node_modules
-	// 不过这在 repodetect 层面是正确的——探测没有"不应该探测"的概念
+	// 不过这在 repo 探测层面是正确的——探测没有"不应该探测"的概念
 }
 
 // ── SSH URL 变体 ────────────────────────────────────────────────────────────
@@ -470,7 +489,7 @@ func TestDetectGoModule_CRLF(t *testing.T) {
 	assert.Equal(t, "github.com/example/crlf-repo", detectGoModule(dir))
 }
 
-// ── Ensure repodetect does not crash with unreadable files ──────────────────
+// ── Ensure repo detection does not crash with unreadable files ──────────────
 
 func TestDetectRepo_UnreadableDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "locked")
