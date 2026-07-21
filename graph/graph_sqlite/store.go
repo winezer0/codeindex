@@ -287,7 +287,7 @@ func (s *Store) prepare() error {
 	const nodeCols = lookupNodeCols
 
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -392,14 +392,13 @@ func scanNode(scanner interface {
 		n             basetypes.Node
 		metaBlob      []byte
 		sig, vis, doc sql.NullString
-		ext           sql.NullBool
 		argCount      sql.NullInt64
 	)
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language, &n.Source,
 		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.ProjectID, &n.TypeName, &n.Ecosys, &argCount,
-		&sig, &vis, &doc, &ext, &metaBlob,
+		&sig, &vis, &doc, &metaBlob,
 	)
 	if err != nil {
 		return nil, err
@@ -418,7 +417,7 @@ func scanNode(scanner interface {
 	// Restore the promoted columns into Meta. They are authoritative for
 	// rows written after the promotion; a NULL column (legacy gob rows)
 	// is left alone so the blob-carried value survives.
-	restorePromotedMeta(&n, sig, vis, doc, ext)
+	restorePromotedMeta(&n, sig, vis, doc)
 	return &n, nil
 }
 
@@ -471,7 +470,7 @@ func (s *Store) AddNode(n *basetypes.Node) {
 
 // insertNodeLocked 写入节点底层逻辑，编码元数据、提取升级独立字段执行INSERT REPLACE语句；已持有写入锁
 func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
-	sig, vis, doc, ext, blobMeta := extractPromotedMeta(n.Meta)
+	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)
 	metaBlob, err := encodeMeta(blobMeta)
 	if err != nil {
 		return err
@@ -480,7 +479,7 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language, n.Source,
 		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.TypeName, n.Ecosys, n.ArgCount,
-		sig, vis, doc, ext, metaBlob,
+		sig, vis, doc, metaBlob,
 	)
 	return err
 }

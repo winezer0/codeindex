@@ -25,7 +25,6 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 			basetypes.MetaSignature:  "func F()",
 			basetypes.MetaVisibility: "public",
 			basetypes.MetaDoc:        "F docs",
-			basetypes.MetaIsExternal: true,
 			basetypes.MetaComplexity: 5, // non-promoted — must stay in the blob
 		},
 	})
@@ -37,24 +36,19 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 	assertType[string](t, n.Meta, basetypes.MetaSignature, "func F()")
 	assertType[string](t, n.Meta, basetypes.MetaVisibility, "public")
 	assertType[string](t, n.Meta, basetypes.MetaDoc, "F docs")
-	assertType[bool](t, n.Meta, basetypes.MetaIsExternal, true)
 	assertType[int](t, n.Meta, "complexity", 5)
 
 	var sig, vis, doc sql.NullString
-	var ext sql.NullBool
 	var blob []byte
-	row := s.db.QueryRow(`SELECT signature, visibility, doc, is_external, meta FROM nodes WHERE id=?`, "f.go::F")
-	if err := row.Scan(&sig, &vis, &doc, &ext, &blob); err != nil {
+	row := s.db.QueryRow(`SELECT signature, visibility, doc, meta FROM nodes WHERE id=?`, "f.go::F")
+	if err := row.Scan(&sig, &vis, &doc, &blob); err != nil {
 		t.Fatal(err)
 	}
 	if !sig.Valid || sig.String != "func F()" {
 		t.Errorf("signature column = %+v", sig)
 	}
-	if !ext.Valid || !ext.Bool {
-		t.Errorf("external column = %+v", ext)
-	}
 	blobStr := string(blob)
-	for _, k := range []string{basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaIsExternal} {
+	for _, k := range []string{basetypes.MetaSignature, basetypes.MetaVisibility} {
 		if strings.Contains(blobStr, k) {
 			t.Errorf("blob still contains promoted key %q: %s", k, blobStr)
 		}
@@ -66,26 +60,6 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 
 // TestPromotedColumns_ExternalFalse 保护 NULL 与 false 的区别:
 // 存储的 false 必须作为 false 往返, 不能消失。
-func TestPromotedColumns_ExternalFalse(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "p.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = s.Close() }()
-	s.AddNode(&basetypes.Node{
-		ID: "x", Kind: basetypes.KindFunction, Name: "x", FilePath: "x.go",
-		Meta: map[string]any{basetypes.MetaIsExternal: false},
-	})
-	n := s.GetNode("x")
-	if n == nil {
-		t.Fatal("nil")
-	}
-	v, ok := n.Meta[basetypes.MetaIsExternal].(bool)
-	if !ok || v != false {
-		t.Errorf("is_external false: got %v (%T)", n.Meta[basetypes.MetaIsExternal], n.Meta[basetypes.MetaIsExternal])
-	}
-}
-
 // TestPromotedColumns_Migration 验证 ensureNodeColumns 将提升的列
 // 添加到使用升级前模式创建的数据库中。
 
@@ -157,12 +131,11 @@ func TestPromotedColumns_Migration(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	s.AddNode(&basetypes.Node{
 		ID: "m", Kind: basetypes.KindFunction, Name: "m", FilePath: "m.go",
-		Meta: map[string]any{basetypes.MetaSignature: "sig", basetypes.MetaIsExternal: true},
+		Meta: map[string]any{basetypes.MetaSignature: "sig"},
 	})
 	n := s.GetNode("m")
 	if n == nil {
 		t.Fatal("nil after migration")
 	}
 	assertType[string](t, n.Meta, "signature", "sig")
-	assertType[bool](t, n.Meta, basetypes.MetaIsExternal, true)
 }

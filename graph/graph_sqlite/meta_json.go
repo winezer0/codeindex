@@ -37,7 +37,6 @@ type metaWire struct {
 	Signature  *string `json:"signature,omitempty"`
 	Visibility *string `json:"visibility,omitempty"`
 	Doc        *string `json:"doc,omitempty"`
-	IsExternal *bool   `json:"is_external,omitempty"` // ← 与 meta map key 对齐
 
 	// Analyzer / contract scalar keys (node).
 	Complexity  *int     `json:"complexity,omitempty"`
@@ -79,7 +78,7 @@ type metaWire struct {
 // metaWireKnownKeys are the JSON keys consumed by metaWire's typed fields;
 // everything else is captured into Extra.
 var metaWireKnownKeys = []string{
-	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc, basetypes.MetaIsExternal,
+	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc,
 	basetypes.MetaComplexity, basetypes.MetaLoopDepth, basetypes.MetaParseErrors, basetypes.MetaPosition, basetypes.MetaLine,
 	basetypes.MetaConfidence, basetypes.MetaCoveragePct,
 	basetypes.MetaShape, basetypes.MetaResponseEnvelope, basetypes.MetaPathParamNames, basetypes.MetaQueryParams, basetypes.MetaStatusCodes,
@@ -144,7 +143,6 @@ func (w *metaWire) toMap() map[string]any {
 	putString(m, basetypes.MetaSignature, w.Signature)
 	putString(m, basetypes.MetaVisibility, w.Visibility)
 	putString(m, basetypes.MetaDoc, w.Doc)
-	putBool(m, basetypes.MetaIsExternal, w.IsExternal)
 	putInt(m, basetypes.MetaComplexity, w.Complexity)
 	putInt(m, basetypes.MetaLoopDepth, w.LoopDepth)
 	putInt(m, basetypes.MetaParseErrors, w.ParseErrors)
@@ -186,12 +184,6 @@ func (w *metaWire) toMap() map[string]any {
 }
 
 func putString(m map[string]any, k string, v *string) {
-	if v != nil {
-		m[k] = *v
-	}
-}
-
-func putBool(m map[string]any, k string, v *bool) {
 	if v != nil {
 		m[k] = *v
 	}
@@ -372,7 +364,6 @@ var promotedMetaColumns = []struct {
 	{basetypes.MetaSignature, "signature TEXT"},
 	{basetypes.MetaVisibility, "visibility TEXT"},
 	{basetypes.MetaDoc, "doc TEXT"},
-	{basetypes.MetaIsExternal, "is_external INTEGER"},
 	{"pkg_name", "pkg_name TEXT NOT NULL DEFAULT ''"},
 }
 
@@ -440,7 +431,7 @@ func ensureNodeQualIndex(db *sql.DB) error {
 // values and returns the remaining map destined for the JSON blob. m is
 // not mutated; a copy is made only when a promoted key is present and has
 // the expected type (otherwise the value stays in the blob).
-func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, ext sql.NullBool, rest map[string]any) {
+func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, rest map[string]any) {
 	rest = m
 	if len(m) == 0 {
 		return
@@ -473,11 +464,6 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, ext sq
 				doc = sql.NullString{String: s, Valid: true}
 				continue
 			}
-		case basetypes.MetaIsExternal:
-			if b, ok := v.(bool); ok {
-				ext = sql.NullBool{Bool: b, Valid: true}
-				continue
-			}
 		}
 		rest[k] = v
 	}
@@ -487,8 +473,8 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, ext sq
 // restorePromotedMeta writes the non-NULL promoted columns back into the
 // node's Meta. A NULL column is left alone so a legacy gob row's blob value
 // survives.
-func restorePromotedMeta(n *basetypes.Node, sig, vis, doc sql.NullString, ext sql.NullBool) {
-	if !sig.Valid && !vis.Valid && !doc.Valid && !ext.Valid {
+func restorePromotedMeta(n *basetypes.Node, sig, vis, doc sql.NullString) {
+	if !sig.Valid && !vis.Valid && !doc.Valid {
 		return
 	}
 	if n.Meta == nil {
@@ -502,8 +488,5 @@ func restorePromotedMeta(n *basetypes.Node, sig, vis, doc sql.NullString, ext sq
 	}
 	if doc.Valid {
 		n.Meta[basetypes.MetaDoc] = doc.String
-	}
-	if ext.Valid {
-		n.Meta[basetypes.MetaIsExternal] = ext.Bool
 	}
 }

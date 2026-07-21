@@ -276,8 +276,8 @@ func TestStubNodeSourceStructuredFieldWins(t *testing.T) {
 		want string
 	}{
 		{name: "structured external overrides local meta", node: &basetypes.Node{Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}}, want: basetypes.SourceDep},
-		{name: "structured local overrides external meta", node: &basetypes.Node{Source: basetypes.SourceLocal, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceStd, basetypes.MetaIsExternal: true}}, want: basetypes.SourceLocal},
-		{name: "missing structured source ignores external meta", node: &basetypes.Node{Meta: map[string]any{basetypes.MetaSource: basetypes.SourceStd, basetypes.MetaIsExternal: true}}, want: ""},
+		{name: "structured local overrides source meta", node: &basetypes.Node{Source: basetypes.SourceLocal, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceStd}}, want: basetypes.SourceLocal},
+		{name: "missing structured source ignores source meta", node: &basetypes.Node{Meta: map[string]any{basetypes.MetaSource: basetypes.SourceStd}}, want: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

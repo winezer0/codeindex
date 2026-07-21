@@ -40,7 +40,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 		basetypes.MetaSignature:  "func F(x int) error",
 		basetypes.MetaVisibility: "public",
 		basetypes.MetaDoc:        "F does a thing.",
-		basetypes.MetaIsExternal: true,
 		"complexity":             7,
 		"loop_depth":             2,
 		"parse_errors":           0,
@@ -70,7 +69,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	assertType[float64](t, got, "coverage_pct", 83.5)
 	assertType[string](t, got, basetypes.MetaSignature, "func F(x int) error")
 	assertType[string](t, got, basetypes.MetaVisibility, "public")
-	assertType[bool](t, got, basetypes.MetaIsExternal, true)
 	assertType[string](t, got, "some_plugin_flag", "go_linkname")
 	assertType[bool](t, got, "is_generated", false)
 

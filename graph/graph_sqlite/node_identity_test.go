@@ -43,7 +43,7 @@ func TestScopedQualNameIndexMigration(t *testing.T) {
 		file_path TEXT NOT NULL, start_line INTEGER NOT NULL DEFAULT 0, end_line INTEGER NOT NULL DEFAULT 0,
 		language TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', repo_prefix TEXT NOT NULL DEFAULT '',
 		pkg_name TEXT NOT NULL DEFAULT '', workspace_id TEXT NOT NULL DEFAULT '', type_name TEXT NOT NULL DEFAULT '',
-		signature TEXT, visibility TEXT, doc TEXT, is_external INTEGER, meta BLOB
+		signature TEXT, visibility TEXT, doc TEXT, meta BLOB
 	) WITHOUT ROWID;
 	CREATE UNIQUE INDEX nodes_by_qual ON nodes(qual_name) WHERE qual_name <> '';`)
 	require.NoError(t, err)
