@@ -34,6 +34,7 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 		}
 		requireNoUnresolvedEndpoint(t, lang, edge)
 		requireNoContainsExternalModule(t, lang, edge)
+		requireSpeculativeMetadata(t, lang, edge)
 		if !isWeakOrigin(edge.Origin) {
 			continue
 		}
@@ -67,6 +68,17 @@ func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.
 		return
 	}
 	require.Failf(t, "contains edge must not target external module", "%s: %s", lang, weakOriginSample(edge))
+}
+
+// requireSpeculativeMetadata 验证 speculative 边携带可解释元数据。
+func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge) {
+	t.Helper()
+	if edge.Origin != basetypes.OriginSpeculative {
+		return
+	}
+	require.NotNil(t, edge.Meta, "speculative edge must carry meta for %s: %s", lang, weakOriginSample(edge))
+	require.Equal(t, true, edge.Meta[basetypes.MetaSpeculative], "speculative edge must set MetaSpeculative for %s: %s", lang, weakOriginSample(edge))
+	require.NotEmpty(t, edge.Meta[basetypes.MetaResolverReason], "speculative edge must explain resolver_reason for %s: %s", lang, weakOriginSample(edge))
 }
 
 // isWeakOrigin 判断边来源是否属于质量风险预算。

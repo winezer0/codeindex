@@ -1,0 +1,162 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/winezer0/codeindex/graph/edgequery"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/indexer"
+)
+
+// indexOutput 表示 JSON 输出的顶层结构。
+type indexOutput struct {
+	Summary indexSummary `json:"summary"`
+	Nodes   []nodeOutput `json:"nodes"`
+	Edges   []edgeOutput `json:"edges"`
+}
+
+// indexSummary 表示索引结果摘要。
+type indexSummary struct {
+	RepoPrefix      string `json:"repo_prefix,omitempty"`
+	NodeCount       int    `json:"node_count"`
+	EdgeCount       int    `json:"edge_count"`
+	FileCount       int    `json:"file_count"`
+	EntryPointCount int    `json:"entry_point_count,omitempty"`
+	DurationMs      int64  `json:"duration_ms"`
+	IndexedAt       string `json:"indexed_at"`
+}
+
+// nodeOutput 表示节点 JSON 输出结构。
+type nodeOutput struct {
+	ID          string         `json:"id"`
+	Kind        string         `json:"kind"`
+	Name        string         `json:"name"`
+	QualName    string         `json:"qual_name,omitempty"`
+	FilePath    string         `json:"file_path"`
+	StartLine   int            `json:"start_line"`
+	StartCol    int            `json:"start_col,omitempty"`
+	EndLine     int            `json:"end_line,omitempty"`
+	EndCol      int            `json:"end_col,omitempty"`
+	Language    string         `json:"language"`
+	PkgName     string         `json:"pkg_name,omitempty"`
+	TypeName    string         `json:"type_name,omitempty"`
+	RepoPrefix  string         `json:"repo_prefix,omitempty"`
+	WorkspaceID string         `json:"workspace_id,omitempty"`
+	ProjectID   string         `json:"project_id,omitempty"`
+	Meta        map[string]any `json:"meta,omitempty"`
+}
+
+// edgeOutput 表示边 JSON 输出结构。
+type edgeOutput struct {
+	From            string         `json:"from"`
+	To              string         `json:"to"`
+	Kind            string         `json:"kind"`
+	SourceFile      string         `json:"source_file"`
+	Line            int            `json:"line"`
+	ConfidenceLabel string         `json:"confidence_label,omitempty"`
+	Origin          string         `json:"origin,omitempty"`
+	Tier            string         `json:"tier,omitempty"`
+	CrossRepo       bool           `json:"cross_repo,omitempty"`
+	Context         string         `json:"context,omitempty"`
+	ReturnUsage     string         `json:"return_usage,omitempty"`
+	Alias           string         `json:"alias,omitempty"`
+	Meta            map[string]any `json:"meta,omitempty"`
+}
+
+// outputJSON 将索引结果序列化为 JSON。
+func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliArgs) error {
+	out := indexOutput{
+		Summary: indexSummary{
+			RepoPrefix:      result.RepoPrefix,
+			NodeCount:       result.NodeCount,
+			EdgeCount:       result.EdgeCount,
+			FileCount:       result.FileCount,
+			EntryPointCount: result.EntryPointCount,
+			DurationMs:      result.DurationMs,
+			IndexedAt:       time.Now().UTC().Format(time.RFC3339),
+		},
+	}
+
+	nodes := store.AllNodes()
+	out.Nodes = make([]nodeOutput, 0, len(nodes))
+	for _, n := range nodes {
+		if n == nil {
+			continue
+		}
+		out.Nodes = append(out.Nodes, nodeOutput{
+			ID:          n.ID,
+			Kind:        string(n.Kind),
+			Name:        n.Name,
+			QualName:    n.QualName,
+			FilePath:    n.FilePath,
+			StartLine:   n.StartLine,
+			StartCol:    n.StartCol,
+			EndLine:     n.EndLine,
+			EndCol:      n.EndCol,
+			Language:    n.Language,
+			PkgName:     n.PkgName,
+			TypeName:    n.TypeName,
+			RepoPrefix:  n.RepoPrefix,
+			WorkspaceID: n.WorkspaceID,
+			ProjectID:   n.ProjectID,
+			Meta:        n.Meta,
+		})
+	}
+
+	edges := edgequery.AllEdges(store, edgeFilterOptions(args))
+	out.Edges = make([]edgeOutput, 0, len(edges))
+	for _, e := range edges {
+		if e == nil {
+			continue
+		}
+		out.Edges = append(out.Edges, edgeOutput{
+			From:            e.From,
+			To:              e.To,
+			Kind:            string(e.Kind),
+			SourceFile:      e.SourceFile,
+			Line:            e.Line,
+			ConfidenceLabel: e.ConfidenceLabel,
+			Origin:          e.Origin,
+			Tier:            e.Tier,
+			CrossRepo:       e.CrossRepo,
+			Context:         e.Context,
+			ReturnUsage:     e.ReturnUsage,
+			Alias:           e.Alias,
+			Meta:            e.Meta,
+		})
+	}
+
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal JSON: %w", err)
+	}
+	if args.outFile == "" || args.outFile == "-" {
+		fmt.Println(string(data))
+		return nil
+	}
+	if dir := filepath.Dir(args.outFile); dir != "." && dir != "" {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return fmt.Errorf("create output directory: %w", err)
+		}
+	}
+	if err := os.WriteFile(args.outFile, data, 0644); err != nil {
+		return fmt.Errorf("write output file: %w", err)
+	}
+	fmt.Fprintf(os.Stderr, "JSON output written to: %s\n", args.outFile)
+	return nil
+}
+
+// outputSQLite 输出 SQLite 索引结果。
+func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error {
+	if err := store.CheckpointWAL(); err != nil {
+		return fmt.Errorf("sqlite checkpoint: %w", err)
+	}
+	fmt.Fprintf(os.Stderr, "SQLite database written. nodes=%d edges=%d files=%d\n",
+		result.NodeCount, result.EdgeCount, result.FileCount)
+	return nil
+}

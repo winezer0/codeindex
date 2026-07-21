@@ -1,7 +1,6 @@
 package modulelink
 
 import (
-	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -22,7 +21,7 @@ func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, spe
 	if g == nil || len(specs) == 0 || len(importNodes) == 0 {
 		return 0
 	}
-	specByPath, paths := moduleSpecIndex(specs)
+	specByPath, matcher := moduleSpecIndex(specs)
 	emitted := 0
 	for _, node := range importNodes {
 		if node == nil || node.Kind != basetypes.KindImport {
@@ -32,7 +31,7 @@ func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, spe
 		if shouldSkipModuleImport(importPath, ownModulePath) {
 			continue
 		}
-		matched := matchLongestPrefix(importPath, paths)
+		matched := matcher.match(importPath)
 		if matched == "" {
 			continue
 		}
@@ -50,7 +49,7 @@ func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, spe
 	return emitted
 }
 
-func moduleSpecIndex(specs []manifest.Spec) (map[string]manifest.Spec, []string) {
+func moduleSpecIndex(specs []manifest.Spec) (map[string]manifest.Spec, modulePathMatcher) {
 	specByPath := make(map[string]manifest.Spec, len(specs))
 	paths := make([]string, 0, len(specs))
 	for _, spec := range specs {
@@ -60,10 +59,7 @@ func moduleSpecIndex(specs []manifest.Spec) (map[string]manifest.Spec, []string)
 		specByPath[spec.Path] = spec
 		paths = append(paths, spec.Path)
 	}
-	sort.Slice(paths, func(i, j int) bool {
-		return len(paths[i]) > len(paths[j])
-	})
-	return specByPath, paths
+	return specByPath, newModulePathMatcher(paths)
 }
 
 func shouldSkipModuleImport(importPath, ownModulePath string) bool {
@@ -73,11 +69,34 @@ func shouldSkipModuleImport(importPath, ownModulePath string) bool {
 	return ownModulePath != "" && (importPath == ownModulePath || strings.HasPrefix(importPath, ownModulePath+"/"))
 }
 
-func matchLongestPrefix(importPath string, candidates []string) string {
+type modulePathMatcher struct {
+	paths map[string]struct{}
+}
+
+// newModulePathMatcher 构建模块路径前缀匹配器。
+func newModulePathMatcher(candidates []string) modulePathMatcher {
+	paths := make(map[string]struct{}, len(candidates))
 	for _, candidate := range candidates {
-		if importPath == candidate || strings.HasPrefix(importPath, candidate+"/") {
-			return candidate
+		candidate = strings.Trim(candidate, "/")
+		if candidate != "" {
+			paths[candidate] = struct{}{}
 		}
+	}
+	return modulePathMatcher{paths: paths}
+}
+
+// match 返回 importPath 对应的最长模块路径前缀。
+func (m modulePathMatcher) match(importPath string) string {
+	importPath = strings.Trim(importPath, "/")
+	for importPath != "" {
+		if _, ok := m.paths[importPath]; ok {
+			return importPath
+		}
+		idx := strings.LastIndex(importPath, "/")
+		if idx < 0 {
+			break
+		}
+		importPath = importPath[:idx]
 	}
 	return ""
 }

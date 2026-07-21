@@ -117,6 +117,12 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 		case ".php":
 			pkgName = scanPackageDeclFile(filepath.Join(absDir, name), "namespace ", ";")
 			lang = "php"
+		case ".cs":
+			pkgName = scanCSharpNamespaceFile(filepath.Join(absDir, name))
+			lang = "csharp"
+		case ".c", ".h", ".cc", ".hh", ".cpp", ".hpp", ".cxx", ".hxx":
+			pkgName = idx.cIncludePackageName(relDir, name)
+			lang = "cpp"
 		case ".ts", ".tsx", ".js", ".jsx":
 			pkgName = idx.dirToPkg(relDir)
 			lang = "typescript"
@@ -208,6 +214,28 @@ func scanPackageDeclFile(path, prefix, suffix string) string {
 		pkg = strings.TrimSuffix(pkg, ";")
 		pkg = strings.TrimSpace(pkg)
 		return strings.ReplaceAll(pkg, "\\", ".")
+	}
+	return ""
+}
+
+// scanCSharpNamespaceFile 从 C# 源文件提取 namespace 声明。
+func scanCSharpNamespaceFile(path string) string {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(string(src), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, "using ") {
+			continue
+		}
+		if !strings.HasPrefix(line, "namespace ") {
+			continue
+		}
+		ns := strings.TrimSpace(strings.TrimPrefix(line, "namespace "))
+		ns = strings.TrimSuffix(ns, "{")
+		ns = strings.TrimSuffix(ns, ";")
+		return strings.TrimSpace(ns)
 	}
 	return ""
 }
@@ -352,10 +380,12 @@ func normalizeImportPackageNames(importPath string) []string {
 
 	add(importPath)
 	normalized := strings.ReplaceAll(importPath, "\\", ".")
+	normalized = strings.TrimPrefix(normalized, "using ")
 	normalized = strings.ReplaceAll(normalized, "::", ".")
 	normalized = strings.ReplaceAll(normalized, "/", ".")
 	normalized = strings.Trim(normalized, ".")
 	add(normalized)
+	add(trimCIncludeExt(normalized))
 
 	for _, prefix := range []string{"crate.", "self.", "super."} {
 		add(strings.TrimPrefix(normalized, prefix))

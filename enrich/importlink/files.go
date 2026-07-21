@@ -77,11 +77,16 @@ func findImportFile(g graph_store.Store, e *basetypes.Edge, importPath string) *
 			return file
 		}
 	}
-	if file := findFileInImportDir(g, importPath); file != nil {
-		return file
+	if candidates := findFilesInImportDir(g, importPath); len(candidates) > 0 {
+		annotateImportCandidates(e, candidates, "importlink_import_dir")
+		return candidates[0]
 	}
 	if last := lastPathComp(importPath); last != "" {
-		return findFileByLastDirComp(g, last)
+		candidates := findFilesByLastDirComp(g, last)
+		annotateImportCandidates(e, candidates, "importlink_last_dir_component")
+		if len(candidates) > 0 {
+			return candidates[0]
+		}
 	}
 	return nil
 }
@@ -158,31 +163,33 @@ func exactFilePath(g graph_store.Store, path string) *basetypes.Node {
 	return nil
 }
 
-func findFileInImportDir(g graph_store.Store, importPath string) *basetypes.Node {
+func findFilesInImportDir(g graph_store.Store, importPath string) []*basetypes.Node {
 	dir := filepath.ToSlash(importPath)
 	prefix := dir + "/"
+	var candidates []*basetypes.Node
 	for n := range g.NodesByKind(basetypes.KindFile) {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
 		filePath := filepath.ToSlash(n.FilePath)
 		if filePath == dir || strings.HasPrefix(filePath, prefix) {
-			return n
+			candidates = append(candidates, n)
 		}
 	}
-	return nil
+	return candidates
 }
 
-func findFileByLastDirComp(g graph_store.Store, last string) *basetypes.Node {
+func findFilesByLastDirComp(g graph_store.Store, last string) []*basetypes.Node {
+	var candidates []*basetypes.Node
 	for n := range g.NodesByKind(basetypes.KindFile) {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
 		if lastPathComp(filepath.Dir(filepath.ToSlash(n.FilePath))) == last {
-			return n
+			candidates = append(candidates, n)
 		}
 	}
-	return nil
+	return candidates
 }
 
 func lastPathComp(path string) string {

@@ -18,14 +18,14 @@
 | B6 | 已修复 | `Indexer.Close()` 已增加 `sync.Once`、关闭状态检查和索引/关闭互斥保护。 |
 | B7 | 已修复 | `NodeResolver` 优先按 `WorkspaceID` 索引，缺失时才回退 `RepoPrefix`。 |
 | B8 | 已修复 | `UnresolvedName` 的 `DEBUG` stderr 输出已删除。 |
-| A1 | 部分修复 | `PackageIndex` 已补充 Rust/PHP/Kotlin 包/模块索引和跨语言导入名归一化；C#/C/C++ 等仍需后续专项扩展。 |
-| A2 / F1 | 需重新评估 | 当前 testdata 质量报告中未见弱来源预算残留，旧 external 分布已过期；全局 fallback 架构仍需专项审计。 |
-| A3 / F2 | 部分缓解 | `text_matched/speculative` 预算已清零；动态 synthetic 分层仍可继续完善。 |
+| A1 | 已修复本轮范围 | `PackageIndex` 已补充 Rust/PHP/Kotlin/C#/C/C++ include 索引与跨语言导入名归一化；未支持语言仍按 F5 管理。 |
+| A2 / F1 | 已加质量门 | 本地文件解析已先于 external 物化；新增回归测试覆盖 C/C++ header include 命中本地文件后不得被 external 覆盖。 |
+| A3 / F2 | 已加质量门 | `text_matched/speculative` 预算已清零；新增 speculative 边元数据质量门，要求 `speculative=true` 与 `resolver_reason`。 |
 | A4 | 已建立质量门 | `testdata-indexer` 已禁止 `contains -> external module`，当前报告未发现该类边。 |
-| A5 | 仍存在 | `matchLongestPrefix` 仍是线性遍历。 |
+| A5 | 已修复 | `modulelink` 已改为模块路径集合匹配器，按 import 路径逐段回退查找最长前缀，避免每个 import 线性扫描全部候选。 |
 | A6 | 仍存在 / 设计权衡 | 契约注册表仍按当前正确性优先策略重建。 |
-| F3 | 已部分修复 | resolver 与 crossrepo 的 ambiguous text fallback 已记录 `candidate_count`、`candidate_ids`、`candidate_source` 和 `resolver_reason`；其他专项 pass 可继续复用该策略。 |
-| F4 | 已部分修复 | 新增 `graph/edgequery` 查询过滤包，支持 `min_confidence`（按 Origin/Tier 派生分）、`include_speculative`、`only_precise`、Origin/Tier allowlist；后续具体查询 API 可统一复用。 |
+| F3 | 已修复本轮范围 | resolver、crossrepo、importlink 的 ambiguous fallback 已记录 `candidate_count`、`candidate_ids`、`candidate_source` 和 `resolver_reason`。 |
+| F4 | 已接入 CLI | `graph/edgequery` 已支持 `min_confidence`（按 Origin/Tier 派生分）、`include_speculative`、`only_precise`、Origin/Tier allowlist；`cmd/codeindex` JSON 输出已接入对应过滤参数。 |
 | F5 | 仍存在 | Dart/Groovy/Ruby/Scala 仍为 unsupported，但测试报告已显式说明原因。 |
 
 ---

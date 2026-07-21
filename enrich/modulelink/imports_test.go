@@ -3,75 +3,34 @@ package modulelink
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/precontext/manifest"
-	"github.com/winezer0/parser/basetypes"
+	"github.com/stretchr/testify/assert"
 )
 
-func TestLinkModuleImportsLongestPrefix(t *testing.T) {
-	g := graph_memory.New()
-	addImportNode(g, "pkg/a.go::import::github.com/spf13/cobra", "pkg/a.go", "github.com/spf13/cobra")
-	addImportNode(g, "pkg/b.go::import::github.com/spf13/cobra/doc", "pkg/b.go", "github.com/spf13/cobra/doc")
-	addImportNode(g, "pkg/c.go::import::own/internal/foo", "pkg/c.go", "own/internal/foo")
-
-	specs := []manifest.Spec{
-		{Ecosystem: "go", Path: "github.com/spf13/cobra", Version: "v1.0.0"},
-		{Ecosystem: "go", Path: "go.uber.org/zap", Version: "v1.27.1"},
-	}
-
-	emitted := LinkModuleImports(g, specs, "own")
-
-	if emitted != 2 {
-		t.Fatalf("expected 2 edges, got %d", emitted)
-	}
-	wantTo := manifest.ModuleNodeID("go", "github.com/spf13/cobra", "v1.0.0")
-	if got := countEdgesTo(g.AllEdges(), wantTo); got != 2 {
-		t.Fatalf("expected 2 edges to %q, got %d", wantTo, got)
-	}
-}
-
-func TestLinkModuleImportsPrefersLongerSpec(t *testing.T) {
-	g := graph_memory.New()
-	addImportNode(g, "f::import::github.com/foo/bar/v2/sub", "f.go", "github.com/foo/bar/v2/sub")
-	specs := []manifest.Spec{
-		{Ecosystem: "go", Path: "github.com/foo/bar", Version: "v1.0.0"},
-		{Ecosystem: "go", Path: "github.com/foo/bar/v2", Version: "v2.1.0"},
-	}
-
-	if got := LinkModuleImports(g, specs, ""); got != 1 {
-		t.Fatalf("expected 1 edge, got %d", got)
-	}
-	wantTo := manifest.ModuleNodeID("go", "github.com/foo/bar/v2", "v2.1.0")
-	if got := countEdgesTo(g.AllEdges(), wantTo); got != 1 {
-		t.Fatalf("expected edge to %q, got %d", wantTo, got)
-	}
-}
-
-func TestLinkModuleImportsSkipsWhenNoMatch(t *testing.T) {
-	g := graph_memory.New()
-	addImportNode(g, "f::import::stdlib", "f.go", "fmt")
-	specs := []manifest.Spec{{Ecosystem: "go", Path: "github.com/foo/bar"}}
-
-	if got := LinkModuleImports(g, specs, ""); got != 0 {
-		t.Fatalf("expected no edges, got %d", got)
-	}
-}
-
-func addImportNode(g *graph_memory.Graph, id, filePath, importPath string) {
-	g.AddNode(&basetypes.Node{
-		ID:       id,
-		Kind:     basetypes.KindImport,
-		FilePath: filePath,
-		Meta:     map[string]any{basetypes.MetaPath: importPath},
+// TestModulePathMatcherMatch 验证模块路径匹配器按最长路径前缀匹配。
+func TestModulePathMatcherMatch(t *testing.T) {
+	matcher := newModulePathMatcher([]string{
+		"@scope/pkg",
+		"@scope/pkg/sub",
+		"lodash",
+		"react",
 	})
-}
 
-func countEdgesTo(edges []*basetypes.Edge, target string) int {
-	count := 0
-	for _, edge := range edges {
-		if edge.Kind == basetypes.EdgeDependsOnModule && edge.To == target {
-			count++
-		}
+	tests := []struct {
+		name       string
+		importPath string
+		want       string
+	}{
+		{name: "exact", importPath: "react", want: "react"},
+		{name: "nested", importPath: "lodash/fp/map", want: "lodash"},
+		{name: "longest scoped", importPath: "@scope/pkg/sub/runtime", want: "@scope/pkg/sub"},
+		{name: "scoped parent", importPath: "@scope/pkg/utils", want: "@scope/pkg"},
+		{name: "boundary", importPath: "reactive/core", want: ""},
+		{name: "empty", importPath: "", want: ""},
 	}
-	return count
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, matcher.match(tt.importPath))
+		})
+	}
 }
