@@ -108,11 +108,11 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 }
 
 func (cr *CrossRepoResolver) rewriteEdge(e *basetypes.Edge, newTo string, conf float64, origin string) {
-	oldTo := e.To
-	e.To = newTo
+	if !graph_store.RewriteEdgeTarget(cr.g, e, newTo) {
+		return
+	}
 	e.Confidence = conf
 	e.Origin = origin
-	cr.g.ReindexEdge(e, oldTo)
 }
 
 func isResolved(to string) bool {

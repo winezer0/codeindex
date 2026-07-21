@@ -16,7 +16,7 @@ import (
 // every node-shaped SELECT in the package. It must stay in sync with
 // scanNode. The promoted columns (signature/visibility/doc/external)
 // precede meta.
-const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, end_line, language, source, repo_prefix, pkg_name, workspace_id, type_name, signature, visibility, doc, is_external, meta`
+const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, source, repo_prefix, pkg_name, workspace_id, project_id, type_name, ecosys, arg_count, signature, visibility, doc, is_external, meta`
 const lookupEdgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, via, meta`
 
 // FindNodesByNameContaining returns nodes whose Name contains substr,
@@ -40,7 +40,7 @@ func (s *Store) FindNodesByNameContaining(substr string, limit int) []*basetypes
 
 // GetNodesByQualNames returns a map qualName→*Node (first match per
 // qual_name) for the batch — the qual-name twin of FindNodesByNames, used to
-// pre-warm import resolution. Driven by the unique nodes_by_qual index.
+// pre-warm import resolution. Driven by the scoped QualName index.
 func (s *Store) GetNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
 	uniq := dedupeNonEmpty(qualNames)
 	if len(uniq) == 0 {

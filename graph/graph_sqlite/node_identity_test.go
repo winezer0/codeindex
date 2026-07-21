@@ -1,0 +1,70 @@
+package graph_sqlite
+
+import (
+	"database/sql"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// TestNodeStructuredFieldsRoundTrip 验证节点结构化字段完整持久化与读取。
+func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	argCount := 0
+	node := &basetypes.Node{
+		ID: "node", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run",
+		FilePath: "pkg/run.go", StartLine: 3, StartCol: 4, EndLine: 8, EndCol: 9,
+		Language: basetypes.LanguageGo, Ecosys: "go", RepoPrefix: "repo", WorkspaceID: "workspace",
+		ProjectID: "project", ArgCount: &argCount,
+	}
+	store.AddNode(node)
+
+	got := store.GetNode(node.ID)
+	require.NotNil(t, got)
+	require.Equal(t, node.StartCol, got.StartCol)
+	require.Equal(t, node.EndCol, got.EndCol)
+	require.Equal(t, node.ProjectID, got.ProjectID)
+	require.Equal(t, node.Ecosys, got.Ecosys)
+	require.NotNil(t, got.ArgCount)
+	require.Equal(t, 0, *got.ArgCount)
+}
+
+// TestScopedQualNameIndexMigration 验证旧全局唯一索引在打开数据库时迁移。
+func TestScopedQualNameIndexMigration(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.sqlite")
+	database, err := sql.Open("sqlite", path)
+	require.NoError(t, err)
+	_, err = database.Exec(`CREATE TABLE nodes (
+		id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, qual_name TEXT NOT NULL DEFAULT '',
+		file_path TEXT NOT NULL, start_line INTEGER NOT NULL DEFAULT 0, end_line INTEGER NOT NULL DEFAULT 0,
+		language TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', repo_prefix TEXT NOT NULL DEFAULT '',
+		pkg_name TEXT NOT NULL DEFAULT '', workspace_id TEXT NOT NULL DEFAULT '', type_name TEXT NOT NULL DEFAULT '',
+		signature TEXT, visibility TEXT, doc TEXT, is_external INTEGER, meta BLOB
+	) WITHOUT ROWID;
+	CREATE UNIQUE INDEX nodes_by_qual ON nodes(qual_name) WHERE qual_name <> '';`)
+	require.NoError(t, err)
+	require.NoError(t, database.Close())
+
+	store, err := Open(path)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	store.AddNode(&basetypes.Node{ID: "a", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "a.go", Language: basetypes.LanguageGo, RepoPrefix: "a"})
+	store.AddNode(&basetypes.Node{ID: "b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, RepoPrefix: "b"})
+	require.Equal(t, 2, store.NodeCount())
+}
+
+// TestScopedQualNameAllowsIndependentRepositories 验证 QualName 唯一性受工作区和仓库作用域约束。
+func TestScopedQualNameAllowsIndependentRepositories(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	first := &basetypes.Node{ID: "repo-a", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "a.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "a"}
+	second := &basetypes.Node{ID: "repo-b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "b"}
+	store.AddNode(first)
+	store.AddNode(second)
+	require.Equal(t, 2, store.NodeCount())
+}

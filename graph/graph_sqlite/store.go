@@ -163,6 +163,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite node columns: %w", err)
 	}
+	if err := ensureNodeQualIndex(db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("sqlite node qual index: %w", err)
+	}
 	if err := ensureEdgeColumns(db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite edge columns: %w", err)
@@ -283,7 +287,7 @@ func (s *Store) prepare() error {
 	const nodeCols = lookupNodeCols
 
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -389,15 +393,20 @@ func scanNode(scanner interface {
 		metaBlob      []byte
 		sig, vis, doc sql.NullString
 		ext           sql.NullBool
+		argCount      sql.NullInt64
 	)
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
-		&n.StartLine, &n.EndLine, &n.Language, &n.Source,
-		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.TypeName,
+		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language, &n.Source,
+		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.ProjectID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &ext, &metaBlob,
 	)
 	if err != nil {
 		return nil, err
+	}
+	if argCount.Valid {
+		value := int(argCount.Int64)
+		n.ArgCount = &value
 	}
 	if len(metaBlob) > 0 {
 		m, derr := decodeMeta(metaBlob)
@@ -469,8 +478,8 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 	}
 	_, err = stmt.Exec(
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
-		n.StartLine, n.EndLine, n.Language, n.Source,
-		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.TypeName,
+		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language, n.Source,
+		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.TypeName, n.Ecosys, n.ArgCount,
 		sig, vis, doc, ext, metaBlob,
 	)
 	return err

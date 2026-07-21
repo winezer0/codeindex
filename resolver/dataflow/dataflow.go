@@ -72,10 +72,7 @@ func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	if paramID == "" {
 		return
 	}
-	oldTo := e.To
-	g.RemoveEdge(e.From, oldTo, e.Kind)
-	e.To = paramID
-	g.AddEdge(e)
+	graph_store.RewriteEdgeTarget(g, e, paramID)
 }
 
 // rewriteReturnsTo 通过连接来自同一调用方和行的已解析 EdgeCalls 边，

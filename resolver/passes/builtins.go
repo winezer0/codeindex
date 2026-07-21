@@ -20,7 +20,9 @@ func ResolveBuiltins(g graph_store.Store) int {
 		if builtin.IsBuiltin(basetypes.LanguageGo, target) {
 			tn := builtin.MakeToNode(basetypes.LanguageGo, target)
 			canonID := tn.ToNodeID()
-			e.To = canonID
+			if !graph_store.RewriteEdgeTarget(g, e, canonID) {
+				continue
+			}
 			if g.GetNode(canonID) == nil {
 				g.AddNode(&basetypes.Node{
 					ID:       canonID,

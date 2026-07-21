@@ -376,6 +376,17 @@ var promotedMetaColumns = []struct {
 	{"pkg_name", "pkg_name TEXT NOT NULL DEFAULT ''"},
 }
 
+var structuredNodeColumns = []struct {
+	name string
+	ddl  string
+}{
+	{"start_col", "start_col INTEGER NOT NULL DEFAULT 0"},
+	{"end_col", "end_col INTEGER NOT NULL DEFAULT 0"},
+	{"project_id", "project_id TEXT NOT NULL DEFAULT ''"},
+	{"ecosys", "ecosys TEXT NOT NULL DEFAULT ''"},
+	{"arg_count", "arg_count INTEGER"},
+}
+
 // ensureNodeColumns adds the promoted columns to a nodes table created
 // before they existed. A fresh DB already has them from the DDL, so this is
 // a no-op; an older DB is altered in place (ADD COLUMN defaults to NULL).
@@ -402,7 +413,8 @@ func ensureNodeColumns(db *sql.DB) error {
 		return err
 	}
 	_ = rows.Close()
-	for _, c := range promotedMetaColumns {
+	columns := append(structuredNodeColumns, promotedMetaColumns...)
+	for _, c := range columns {
 		if existing[c.name] {
 			continue
 		}
@@ -411,6 +423,17 @@ func ensureNodeColumns(db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+// ensureNodeQualIndex 将全局 QualName 唯一约束迁移为作用域唯一约束。
+func ensureNodeQualIndex(db *sql.DB) error {
+	if _, err := db.Exec(`DROP INDEX IF EXISTS nodes_by_qual`); err != nil {
+		return err
+	}
+	_, err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS nodes_by_scoped_qual
+		ON nodes(workspace_id, repo_prefix, project_id, language, qual_name)
+		WHERE qual_name <> ''`)
+	return err
 }
 
 // extractPromotedMeta splits the promoted keys out of m into typed column

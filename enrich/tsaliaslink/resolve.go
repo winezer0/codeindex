@@ -94,11 +94,11 @@ func Resolve(input Input) int {
 				continue
 			}
 			// Use ReindexEdge to properly update the edge target in graph_memory.
-			oldTo := e.To
-			e.To = targetNode.ID
+			if !graph_store.RewriteEdgeTarget(input.Graph, e, targetNode.ID) {
+				continue
+			}
 			e.Confidence = 0.9
 			e.Origin = basetypes.OriginASTResolved
-			input.Graph.ReindexEdge(e, oldTo)
 			resolvedCount++
 		}
 	}

@@ -33,8 +33,8 @@ package graph_sqlite
 //     (partial index -- empty repo_prefix is
 //     the common case and indexing it would
 //     be pure overhead)
-//     nodes_by_qual      -- GetNodeByQualName, unique so duplicate
-//     qual_names surface as constraint errors
+//     nodes_by_scoped_qual -- QualName 在 workspace/repo/project/language
+//     作用域内唯一，允许不同仓库复用限定名
 //     edges_by_from      -- GetOutEdges (kind included so RemoveEdge
 //     can probe by (from, kind) without a
 //     second hop)
@@ -47,13 +47,18 @@ CREATE TABLE IF NOT EXISTS nodes (
     qual_name     TEXT NOT NULL DEFAULT '',
     file_path     TEXT NOT NULL,
     start_line    INTEGER NOT NULL DEFAULT 0,
+    start_col     INTEGER NOT NULL DEFAULT 0,
     end_line      INTEGER NOT NULL DEFAULT 0,
+    end_col       INTEGER NOT NULL DEFAULT 0,
     language      TEXT NOT NULL DEFAULT '',
     source        TEXT NOT NULL DEFAULT '',
     repo_prefix   TEXT NOT NULL DEFAULT '',
     pkg_name      TEXT NOT NULL DEFAULT '',
     workspace_id  TEXT NOT NULL DEFAULT '',
+    project_id    TEXT NOT NULL DEFAULT '',
     type_name     TEXT NOT NULL DEFAULT '',
+    ecosys        TEXT NOT NULL DEFAULT '',
+    arg_count     INTEGER,
     signature     TEXT,
     visibility    TEXT,
     doc           TEXT,
@@ -65,7 +70,6 @@ CREATE INDEX IF NOT EXISTS nodes_by_name ON nodes(name);
 CREATE INDEX IF NOT EXISTS nodes_by_kind ON nodes(kind);
 CREATE INDEX IF NOT EXISTS nodes_by_file ON nodes(file_path);
 CREATE INDEX IF NOT EXISTS nodes_by_repo ON nodes(repo_prefix) WHERE repo_prefix <> '';
-CREATE UNIQUE INDEX IF NOT EXISTS nodes_by_qual ON nodes(qual_name) WHERE qual_name <> '';
 
 CREATE TABLE IF NOT EXISTS edges (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,

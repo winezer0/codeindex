@@ -21,13 +21,13 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 		if !ok {
 			continue
 		}
-		oldTo := e.To
 		canonID := tn.ToNodeID()
 		ensureLanguageBuiltinNode(g, tn, canonID)
-		e.To = canonID
+		if !graph_store.RewriteEdgeTarget(g, e, canonID) {
+			continue
+		}
 		e.Confidence = resolverconfidence.ExactTarget
 		e.Origin = basetypes.OriginASTResolved
-		g.ReindexEdge(e, oldTo)
 		count++
 	}
 	return count
