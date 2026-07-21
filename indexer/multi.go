@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/codeindex/resolver/contracts"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -157,8 +158,21 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	}
 
 	res.CrossRepoResolved = mi.runGlobalCrossRepoResolve()
+	res.CrossRepoContracts = mi.resolveGlobalContracts()
 	res.DurationMs = time.Since(start).Milliseconds()
 	return res, nil
+}
+
+// resolveGlobalContracts 在共享图上匹配同工作空间内的跨仓库契约。
+func (mi *MultiIndexer) resolveGlobalContracts() int {
+	result := contracts.Resolve(mi.graph, contracts.Options{})
+	count := 0
+	for _, link := range result.Matched {
+		if link.CrossRepo {
+			count++
+		}
+	}
+	return count
 }
 
 // IndexSingle indexes a single repository.
@@ -279,14 +293,15 @@ func (mi *MultiIndexer) Graph() graph_store.Store { return mi.graph }
 
 // MultiIndexResult holds the result of a multi-repo indexing operation.
 type MultiIndexResult struct {
-	RepoResults       []*IndexResult
-	TotalNodes        int
-	TotalEdges        int
-	TotalFiles        int
-	TotalEntryPoints  int
-	CrossRepoResolved int
-	DurationMs        int64
-	Errors            []error
+	RepoResults        []*IndexResult
+	TotalNodes         int
+	TotalEdges         int
+	TotalFiles         int
+	TotalEntryPoints   int
+	CrossRepoResolved  int
+	CrossRepoContracts int
+	DurationMs         int64
+	Errors             []error
 }
 
 func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *IndexResult {

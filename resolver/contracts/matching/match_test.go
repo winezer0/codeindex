@@ -102,6 +102,23 @@ func TestMatch_MultiplePairs(t *testing.T) {
 	}
 }
 
+// TestMatch_PreservesDuplicateContractIDs 验证相同 ContractID 的多个实例不会相互覆盖。
+func TestMatch_PreservesDuplicateContractIDs(t *testing.T) {
+	reg := model.NewRegistry()
+	meta := map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}
+	reg.Add(model.Contract{ID: "http::GET::/api", NodeID: "provider-a", Type: model.ContractHTTP, Role: model.RoleProvider, SymbolID: "handler-a", WorkspaceID: "ws", RepoPrefix: "repo-a", Meta: meta})
+	reg.Add(model.Contract{ID: "http::GET::/api", NodeID: "provider-b", Type: model.ContractHTTP, Role: model.RoleProvider, SymbolID: "handler-b", WorkspaceID: "ws", RepoPrefix: "repo-b", Meta: meta})
+	reg.Add(model.Contract{ID: "http::GET::/api", NodeID: "consumer-a", Type: model.ContractHTTP, Role: model.RoleConsumer, SymbolID: "client-a", WorkspaceID: "ws", RepoPrefix: "repo-c", Meta: meta})
+
+	result := Match(reg)
+	if len(result.Matched) != 2 {
+		t.Fatalf("matched = %d, want 2", len(result.Matched))
+	}
+	if len(result.OrphanProviders) != 0 || len(result.OrphanConsumers) != 0 {
+		t.Fatalf("unexpected orphans: providers=%d consumers=%d", len(result.OrphanProviders), len(result.OrphanConsumers))
+	}
+}
+
 // TestMatch_CrossRepo 验证不同仓库但同 workspace 的配对标记 CrossRepo=true。
 func TestMatch_CrossRepo(t *testing.T) {
 	reg := model.NewRegistry()
@@ -118,6 +135,19 @@ func TestMatch_CrossRepo(t *testing.T) {
 	}
 	if !r.Matched[0].CrossRepo {
 		t.Fatal("expected CrossRepo=true for different repo prefixes")
+	}
+}
+
+// TestMatch_CrossRepoAllowsDifferentProjects 验证微服务仓库可跨 ProjectID 匹配。
+func TestMatch_CrossRepoAllowsDifferentProjects(t *testing.T) {
+	reg := model.NewRegistry()
+	meta := map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}
+	reg.Add(model.Contract{ID: "provider", NodeID: "provider", Type: model.ContractHTTP, Role: model.RoleProvider, WorkspaceID: "ws", ProjectID: "backend", RepoPrefix: "repo-a", Meta: meta})
+	reg.Add(model.Contract{ID: "consumer", NodeID: "consumer", Type: model.ContractHTTP, Role: model.RoleConsumer, WorkspaceID: "ws", ProjectID: "frontend", RepoPrefix: "repo-b", Meta: meta})
+
+	result := Match(reg)
+	if len(result.Matched) != 1 || !result.Matched[0].CrossRepo || !result.Matched[0].CrossProject {
+		t.Fatalf("unexpected cross-project result: %+v", result.Matched)
 	}
 }
 

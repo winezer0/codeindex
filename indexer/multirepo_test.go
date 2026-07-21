@@ -8,6 +8,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -77,6 +78,49 @@ func CallBackend() {}
 
 	frontendNodes := FindNodesByName(g, "CallBackend")
 	assert.GreaterOrEqual(t, len(frontendNodes), 1, "frontend should have CallBackend node")
+}
+
+// TestMultiRepo_HTTPContractsMatchAcrossRepos 验证共享工作空间内 HTTP provider/consumer 契约全局匹配。
+func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.DisableSemanticEnrichment = true
+	backend := NewRepoFixture().SetGoMod("example.com/backend").AddGoFiles(map[string]string{
+		"main.go": "package main\nimport \"net/http\"\nfunc handler(http.ResponseWriter, *http.Request) {}\nfunc main() { http.HandleFunc(\"GET /api/health\", handler) }\n",
+	})
+	frontend := NewRepoFixture().SetGoMod("example.com/frontend").AddGoFiles(map[string]string{
+		"main.go": "package main\nimport \"net/http\"\nfunc check() { _, _ = http.Get(\"http://backend/api/health\") }\n",
+	})
+	backendPath := backend.Write(t)
+	frontendPath := frontend.Write(t)
+	g := graph_memory.New()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	mi := indexer.NewMultiIndexer(g, reg, zap.NewNop())
+	mi.RegisterWorkspace("app", []string{"backend", "frontend"})
+
+	result, err := mi.IndexAll(t.Context(), []indexer.RepoConfig{
+		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "app"}), Config: cfg},
+		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "app"}), Config: cfg},
+	})
+	require.NoError(t, err)
+	if result.CrossRepoContracts == 0 {
+		for _, node := range g.AllNodes() {
+			if node.Kind == basetypes.KindContract {
+				t.Logf("contract id=%s repo=%s workspace=%s meta=%v", node.ID, node.RepoPrefix, node.WorkspaceID, node.Meta)
+			}
+		}
+	}
+	require.GreaterOrEqual(t, result.CrossRepoContracts, 1)
+	matched := false
+	for _, edge := range g.AllEdges() {
+		if edge.Kind == basetypes.EdgeMatches && edge.CrossRepo {
+			matched = true
+			break
+		}
+	}
+	assert.True(t, matched, "expected cross-repo HTTP contract match edge")
 }
 
 // TestMultiRepo_DifferentWorkspaceIsolation 验证跨 workspace 隔离。

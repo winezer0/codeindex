@@ -113,23 +113,12 @@ func parseStubNode(n *basetypes.Node) (stubNodeInfo, bool) {
 	return info, true
 }
 
-// stubNodeSource 从 Node 推断来源。
-// 优先使用 Meta[basetypes.MetaIsExternal]（语义层创建外部节点时设置），
-// 降级解析 NodeID 格式（PkgName 存在但 FilePath 缺失）。
+// stubNodeSource 返回节点的结构化来源。
 func stubNodeSource(n *basetypes.Node) string {
 	if n == nil {
 		return ""
 	}
-	if n.Meta != nil {
-		if external, ok := n.Meta[basetypes.MetaIsExternal].(bool); ok && external {
-			return basetypes.SourceDep
-		}
-	}
-	tn := basetypes.ParseUnifiedNodeID(n.ID)
-	if tn.PkgName != "" && tn.FilePath == "" {
-		return basetypes.SourceDep
-	}
-	return ""
+	return n.Source
 }
 
 // ResolveStub 按完整导入路径 + 符号短名精确解析外部包存根节点 ID（结构化入口）。

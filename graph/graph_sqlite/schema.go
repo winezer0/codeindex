@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     start_line    INTEGER NOT NULL DEFAULT 0,
     end_line      INTEGER NOT NULL DEFAULT 0,
     language      TEXT NOT NULL DEFAULT '',
+    source        TEXT NOT NULL DEFAULT '',
     repo_prefix   TEXT NOT NULL DEFAULT '',
     pkg_name      TEXT NOT NULL DEFAULT '',
     workspace_id  TEXT NOT NULL DEFAULT '',

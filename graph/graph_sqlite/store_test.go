@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/storetest"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func TestSQLiteStoreConformance(t *testing.T) {
@@ -19,4 +20,20 @@ func TestSQLiteStoreConformance(t *testing.T) {
 		t.Cleanup(func() { _ = s.Close() })
 		return s
 	})
+}
+
+// TestNodeSourceRoundTrip 验证节点结构化来源可独立于 Meta 持久化。
+func TestNodeSourceRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s, err := graph_sqlite.Open(filepath.Join(dir, "source.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}})
+	got := s.GetNode("external")
+	if got == nil || got.Source != basetypes.SourceDep {
+		t.Fatalf("Node.Source = %v, want %q", got, basetypes.SourceDep)
+	}
 }

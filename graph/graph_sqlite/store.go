@@ -283,7 +283,7 @@ func (s *Store) prepare() error {
 	const nodeCols = lookupNodeCols
 
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -392,7 +392,7 @@ func scanNode(scanner interface {
 	)
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
-		&n.StartLine, &n.EndLine, &n.Language,
+		&n.StartLine, &n.EndLine, &n.Language, &n.Source,
 		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.TypeName,
 		&sig, &vis, &doc, &ext, &metaBlob,
 	)
@@ -469,7 +469,7 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 	}
 	_, err = stmt.Exec(
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
-		n.StartLine, n.EndLine, n.Language,
+		n.StartLine, n.EndLine, n.Language, n.Source,
 		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.TypeName,
 		sig, vis, doc, ext, metaBlob,
 	)

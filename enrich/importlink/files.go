@@ -214,15 +214,17 @@ func ensureExternalModule(g graph_store.Store, e *basetypes.Edge, importPath str
 	}
 	nodeID := toNode.ToNodeID()
 	if g.GetNode(nodeID) == nil {
+		source := externalImportSource(e, importPath)
 		g.AddNode(&basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindModule,
 			Name:     toNode.Name,
 			PkgName:  importPath,
 			Language: toNode.Language,
+			Source:   source,
 			Meta: map[string]any{
 				basetypes.MetaSynthetic: true,
-				basetypes.MetaSource:    externalImportSource(e, importPath),
+				basetypes.MetaSource:    source,
 			},
 		})
 	}

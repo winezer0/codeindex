@@ -170,7 +170,7 @@ func TestEngine_ResolveNodeID(t *testing.T) {
 func TestResolveNodeID_PackageFuncOnlyMatchesStub(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go", Source: basetypes.SourceStd})
 	e := New(g)
 
 	// package.Func 形式查询：只应匹配存根节点（外部包），不匹配项目内 Command
@@ -194,8 +194,8 @@ func TestResolveNodeID_PackageFuncOnlyMatchesStub(t *testing.T) {
 func TestEngine_ResolveStub_Exact(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: stubNetHTTPGet, Kind: basetypes.KindFunction, Name: "Get", QualName: "net/http.Get", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go", Source: basetypes.SourceStd})
+	g.AddNode(&basetypes.Node{ID: stubNetHTTPGet, Kind: basetypes.KindFunction, Name: "Get", QualName: "net/http.Get", Language: "go", Source: basetypes.SourceStd})
 	e := New(g)
 
 	id, err := e.ResolveStub("os/exec", "Command")
@@ -227,8 +227,8 @@ func TestEngine_ResolveStub_Exact(t *testing.T) {
 // 无法做 StubRest 精确等值，改用后缀匹配：StubRest 以 "exec::Command" 结尾。
 func TestEngine_ResolveStubByAlias(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: stubFmtPrintln, Kind: basetypes.KindFunction, Name: "Println", QualName: "fmt.Println", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go", Source: basetypes.SourceStd})
+	g.AddNode(&basetypes.Node{ID: stubFmtPrintln, Kind: basetypes.KindFunction, Name: "Println", QualName: "fmt.Println", Language: "go", Source: basetypes.SourceStd})
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
 	e := New(g)
 
@@ -258,12 +258,30 @@ func TestEngine_ResolveStubByAlias(t *testing.T) {
 func TestResolveNodeID_PackageFuncDisambiguatesStubs(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "vuln\\main.go::Command", Kind: basetypes.KindFunction, Name: "Command", QualName: "vuln.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go"})
-	g.AddNode(&basetypes.Node{ID: stubOtherPkgCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "other/pkg.Command", Language: "go"})
+	g.AddNode(&basetypes.Node{ID: stubOSExecCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "os/exec.Command", Language: "go", Source: basetypes.SourceStd})
+	g.AddNode(&basetypes.Node{ID: stubOtherPkgCommand, Kind: basetypes.KindFunction, Name: "Command", QualName: "other/pkg.Command", Language: "go", Source: basetypes.SourceDep})
 	e := New(g)
 
 	id, err := e.resolveNodeID("exec.Command")
 	require.NoError(t, err)
 	assert.Equal(t, "os/exec", basetypes.ParseUnifiedNodeID(id).PkgName, "package.Func ??????????????? Command")
 	assert.Equal(t, stubOSExecCommand, id, "后缀 exec::Command 应命中 os/exec 而非 other/pkg")
+}
+
+// TestStubNodeSourceStructuredFieldWins 验证结构化 Source 不受冲突 Meta 影响。
+func TestStubNodeSourceStructuredFieldWins(t *testing.T) {
+	tests := []struct {
+		name string
+		node *basetypes.Node
+		want string
+	}{
+		{name: "structured external overrides local meta", node: &basetypes.Node{Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}}, want: basetypes.SourceDep},
+		{name: "structured local overrides external meta", node: &basetypes.Node{Source: basetypes.SourceLocal, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceStd, basetypes.MetaIsExternal: true}}, want: basetypes.SourceLocal},
+		{name: "missing structured source ignores external meta", node: &basetypes.Node{Meta: map[string]any{basetypes.MetaSource: basetypes.SourceStd, basetypes.MetaIsExternal: true}}, want: ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, stubNodeSource(tt.node))
+		})
+	}
 }

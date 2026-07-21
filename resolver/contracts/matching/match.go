@@ -28,34 +28,35 @@ type MatchResult struct {
 // (Workspace, Project, ID, Role)
 func Match(reg *model.Registry) MatchResult {
 	var result MatchResult
-	providersByID := map[string]model.Contract{}
-	consumersByID := map[string]model.Contract{}
+	var providers []model.Contract
+	var consumers []model.Contract
 	seenLinks := map[[2]string]bool{}
 
 	for _, c := range reg.All() {
 		switch c.Role {
 		case model.RoleProvider:
-			providersByID[c.ID] = c
+			providers = append(providers, c)
 		case model.RoleConsumer:
-			consumersByID[c.ID] = c
+			consumers = append(consumers, c)
 		}
 	}
 
-	for _, consumer := range consumersByID {
-		for _, provider := range providersByID {
+	for _, consumer := range consumers {
+		for _, provider := range providers {
 			// 工作空间隔离：不同 workspace 不匹配
 			if consumer.EffectiveWorkspace() != provider.EffectiveWorkspace() {
 				continue
 			}
-			// 项目隔离：不同 project 不匹配（除非一方无 project 标识）
+			// 同仓库项目隔离；跨仓库微服务允许在同 workspace 内按契约匹配。
 			if consumer.EffectiveProject() != "" && provider.EffectiveProject() != "" &&
-				consumer.EffectiveProject() != provider.EffectiveProject() {
+				consumer.EffectiveProject() != provider.EffectiveProject() &&
+				consumer.RepoPrefix == provider.RepoPrefix {
 				continue
 			}
 			if !contractsMatch(consumer, provider) {
 				continue
 			}
-			linkKey := [2]string{consumer.ID, provider.ID}
+			linkKey := [2]string{contractIdentity(consumer), contractIdentity(provider)}
 			if seenLinks[linkKey] {
 				continue
 			}
@@ -76,16 +77,16 @@ func Match(reg *model.Registry) MatchResult {
 	matchedProviders := map[string]bool{}
 	matchedConsumers := map[string]bool{}
 	for _, link := range result.Matched {
-		matchedProviders[link.Provider.ID] = true
-		matchedConsumers[link.Consumer.ID] = true
+		matchedProviders[contractIdentity(link.Provider)] = true
+		matchedConsumers[contractIdentity(link.Consumer)] = true
 	}
-	for _, p := range providersByID {
-		if !matchedProviders[p.ID] {
+	for _, p := range providers {
+		if !matchedProviders[contractIdentity(p)] {
 			result.OrphanProviders = append(result.OrphanProviders, p)
 		}
 	}
-	for _, c := range consumersByID {
-		if !matchedConsumers[c.ID] {
+	for _, c := range consumers {
+		if !matchedConsumers[contractIdentity(c)] {
 			result.OrphanConsumers = append(result.OrphanConsumers, c)
 		}
 	}
@@ -108,6 +109,14 @@ func Match(reg *model.Registry) MatchResult {
 	})
 
 	return result
+}
+
+// contractIdentity 返回单个契约实例的稳定身份，避免相同 ContractID 相互覆盖。
+func contractIdentity(c model.Contract) string {
+	if c.NodeID != "" {
+		return c.NodeID
+	}
+	return strings.Join([]string{c.RepoPrefix, c.EffectiveWorkspace(), c.EffectiveProject(), c.FilePath, c.SymbolID, c.ID, string(c.Role)}, "\x00")
 }
 
 // contractsMatch 判断两个契约是否匹配。
@@ -281,13 +290,13 @@ func joinRPCCanonical(result *MatchResult) {
 	matchedProviders = map[string]bool{}
 	matchedConsumers = map[string]bool{}
 	for _, link := range result.Matched {
-		matchedProviders[link.Provider.ID] = true
-		matchedConsumers[link.Consumer.ID] = true
+		matchedProviders[contractIdentity(link.Provider)] = true
+		matchedConsumers[contractIdentity(link.Consumer)] = true
 	}
 	filterOrphans := func(contracts []model.Contract, matched map[string]bool) []model.Contract {
 		out := make([]model.Contract, 0, len(contracts))
 		for _, c := range contracts {
-			if !matched[c.ID] {
+			if !matched[contractIdentity(c)] {
 				out = append(out, c)
 			}
 		}

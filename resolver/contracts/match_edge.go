@@ -29,6 +29,7 @@ func matchEdge(provider, consumer model.Contract, crossRepo bool) *basetypes.Edg
 		Line:       provider.Line,
 		Confidence: confidence,
 		Origin:     basetypes.OriginTierByEdge(basetypes.EdgeMatches, confidence, ""),
+		CrossRepo:  crossRepo,
 		Via:        viaContracts,
 		Meta: map[string]any{
 			basetypes.MetaContractID:     provider.ID,
@@ -36,7 +37,6 @@ func matchEdge(provider, consumer model.Contract, crossRepo bool) *basetypes.Edg
 			basetypes.MetaType:           string(provider.Type),
 			basetypes.MetaRole:           string(provider.Role),
 			basetypes.MetaCrossRepo:      crossRepo,
-			basetypes.MetaSource:         "match",
 		},
 	}
 	basetypes.NormalizeEdge(edge)

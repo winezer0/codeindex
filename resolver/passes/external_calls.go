@@ -33,6 +33,7 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 				ID:          nodeID,
 				Kind:        toNode.NodeKind,
 				Name:        toNode.Name,
+				Source:      basetypes.NormalizeImportSource(e.Source),
 				PkgName:     toNode.PkgName,
 				Language:    toNode.Language,
 				RepoPrefix:  toNode.RepoPrefix,
