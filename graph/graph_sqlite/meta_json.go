@@ -349,11 +349,11 @@ func decodeMetaGob(b []byte) (map[string]any, error) {
 
 // -- promoted node columns ------------------------------------------------
 //
-// signature / visibility / doc / external are universal, hot-read node
-// keys. They are lifted into dedicated nullable columns: stripped from the
-// JSON blob on write (extractPromotedMeta) and restored into Meta on read
-// (restorePromotedMeta), so the in-memory map is unchanged while the keys
-// become queryable and the common blob shrinks.
+// signature / visibility / doc are universal, hot-read node keys. They are
+// lifted into dedicated nullable columns: stripped from the JSON blob on write
+// (extractPromotedMeta) and restored into Meta on read (restorePromotedMeta),
+// so the in-memory map is unchanged while the keys become queryable and the
+// common blob shrinks.
 
 var promotedMetaColumns = []struct {
 	name string // DDL 列名同时也是 meta map 键

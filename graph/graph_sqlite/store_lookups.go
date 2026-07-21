@@ -14,8 +14,7 @@ import (
 
 // lookupNodeCols is the canonical node column list (and scan order) for
 // every node-shaped SELECT in the package. It must stay in sync with
-// scanNode. The promoted columns (signature/visibility/doc/external)
-// precede meta.
+// scanNode. The promoted columns (signature/visibility/doc) precede meta.
 const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, source, repo_prefix, pkg_name, workspace_id, project_id, type_name, ecosys, arg_count, signature, visibility, doc, meta`
 const lookupEdgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, via, meta`
 

@@ -36,4 +36,10 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 	if got == nil || got.Source != basetypes.SourceDep {
 		t.Fatalf("Node.Source = %v, want %q", got, basetypes.SourceDep)
 	}
+	if !basetypes.IsExternalSource(got.Source) {
+		t.Fatalf("Node.Source external classification = false, want true")
+	}
+	if got.Meta[basetypes.MetaSource] != basetypes.SourceLocal {
+		t.Fatalf("MetaSource = %v, want conflicting local metadata preserved as non-authoritative", got.Meta[basetypes.MetaSource])
+	}
 }
