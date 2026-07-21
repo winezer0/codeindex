@@ -233,6 +233,52 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 	}
 }
 
+func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	toID := basetypes.ToNode{
+		NodeKind:   basetypes.KindFunction,
+		Name:       "Command",
+		Method:     "Command",
+		PkgName:    "os/exec",
+		Language:   basetypes.LanguageGo,
+		IsResolved: true,
+	}.ToNodeID()
+	edge := &basetypes.Edge{
+		From:       "fn",
+		To:         toID,
+		Kind:       basetypes.EdgeCalls,
+		SourceFile: "main.go",
+		Origin:     basetypes.OriginASTResolved,
+		Confidence: 0.95,
+	}
+	g.AddEdge(edge)
+
+	count := SynthesizeExternalCalls(g)
+	if count != 1 {
+		t.Fatalf("expected 1 synthesized edge, got %d", count)
+	}
+	if edge.Source != basetypes.SourceStd {
+		t.Fatalf("expected inferred source std, got %q", edge.Source)
+	}
+	if edge.Origin != basetypes.OriginASTResolved {
+		t.Fatalf("expected ast_resolved origin to be preserved, got %s", edge.Origin)
+	}
+	if edge.Confidence != 0.95 {
+		t.Fatalf("expected confidence to be preserved, got %f", edge.Confidence)
+	}
+	node := g.GetNode(edge.To)
+	if node == nil {
+		t.Fatal("expected synthesized stdlib node")
+	}
+	if node.Source != basetypes.SourceStd {
+		t.Fatalf("expected node source std, got %q", node.Source)
+	}
+	if node.PkgName != "os/exec" || node.Name != "Command" {
+		t.Fatalf("unexpected synthesized node: pkg=%q name=%q", node.PkgName, node.Name)
+	}
+}
+
 func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
@@ -340,6 +386,16 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	}
 	if edge.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("expected ast_resolved origin, got %s", edge.Origin)
+	}
+	node := g.GetNode(toID)
+	if node == nil {
+		t.Fatal("expected structured stdlib receiver node to exist")
+	}
+	if node.TypeName != "ResponseWriter" {
+		t.Fatalf("expected receiver type ResponseWriter, got %q", node.TypeName)
+	}
+	if node.Source != basetypes.SourceStd {
+		t.Fatalf("expected node source std, got %q", node.Source)
 	}
 }
 

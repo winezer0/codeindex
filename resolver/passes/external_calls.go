@@ -2,7 +2,9 @@ package passes
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
+	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 // SynthesizeExternalCalls creates placeholder nodes for calls to unindexed external packages.
@@ -14,41 +16,27 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 	synthesized := 0
 	var reindexBatch []graph_store.EdgeReindex
 	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
-		if e == nil || !isExternalTarget(e.To, e.Source) {
+		source, ok := externalTargetSource(e)
+		if !ok {
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
+			ensureExternalCallNode(g, e, source)
 			continue
 		}
 		if isCanonicalExternalCallTarget(e.To, g) {
 			continue
 		}
-		toNode, ok := buildExternalCallToNode(e)
+		toNode, ok := buildExternalCallToNode(e, source)
 		if !ok {
 			continue
 		}
 		nodeID := toNode.ToNodeID()
-		if g.GetNode(nodeID) == nil {
-			g.AddNode(&basetypes.Node{
-				ID:          nodeID,
-				Kind:        toNode.NodeKind,
-				Name:        toNode.Name,
-				Source:      basetypes.NormalizeImportSource(e.Source),
-				PkgName:     toNode.PkgName,
-				Language:    toNode.Language,
-				RepoPrefix:  toNode.RepoPrefix,
-				WorkspaceID: toNode.WorkspaceID,
-				ProjectID:   toNode.ProjectID,
-				Meta: syntheticExternalCallMeta(e.Source, map[string]any{
-					basetypes.MetaExternalCall: true,
-					basetypes.MetaImportPath:   toNode.PkgName,
-				}),
-			})
-		}
+		addExternalCallNode(g, toNode, source)
 		oldTo := e.To
 		e.To = nodeID
-		e.Origin = basetypes.OriginTextMatched
-		e.Confidence = 0.5
+		e.Source = source
+		normalizeExternalEdgeProvenance(e)
 		reindexBatch = append(reindexBatch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 		synthesized++
 	}
@@ -60,7 +48,8 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 
 // isStructuredStdlibReceiverCall 判断标准库 receiver 方法调用是否已具备结构化目标。
 func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
-	if e == nil || e.Source != basetypes.SourceStd {
+	source, ok := externalTargetSource(e)
+	if !ok || source != basetypes.SourceStd {
 		return false
 	}
 	toNode := basetypes.ParseToNode(e.To)
@@ -70,8 +59,9 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	return toNode.Method != "" || toNode.NodeKind == basetypes.KindMethod
 }
 
-func buildExternalCallToNode(e *basetypes.Edge) (basetypes.ToNode, bool) {
-	_, importPath := parseExternalTarget(e.To, e.Source)
+// buildExternalCallToNode 构造外部调用占位节点。
+func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode, bool) {
+	_, importPath := parseExternalTarget(e.To, source)
 	if importPath == "" {
 		return basetypes.ToNode{}, false
 	}
@@ -84,12 +74,57 @@ func buildExternalCallToNode(e *basetypes.Edge) (basetypes.ToNode, bool) {
 		Language:    externalCallLanguage(oldTo),
 		Version:     oldTo.Version,
 		ImportType:  externalCallImportType(oldTo),
+		TypeName:    oldTo.TypeName,
 		RepoPrefix:  oldTo.RepoPrefix,
 		WorkspaceID: oldTo.WorkspaceID,
 		ProjectID:   oldTo.ProjectID,
 		IsResolved:  true,
 	}
 	return toNode, true
+}
+
+// ensureExternalCallNode 确保结构化外部调用目标节点已落入图存储。
+func ensureExternalCallNode(g graph_store.Store, e *basetypes.Edge, source string) {
+	toNode := basetypes.ParseToNode(e.To)
+	if !isResolvedImportTarget(toNode) {
+		return
+	}
+	addExternalCallNode(g, toNode, source)
+	e.Source = source
+}
+
+// addExternalCallNode 写入外部调用占位节点。
+func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source string) {
+	nodeID := toNode.ToNodeID()
+	if g.GetNode(nodeID) != nil {
+		return
+	}
+	g.AddNode(&basetypes.Node{
+		ID:          nodeID,
+		Kind:        toNode.NodeKind,
+		Name:        toNode.Name,
+		Source:      basetypes.NormalizeImportSource(source),
+		PkgName:     toNode.PkgName,
+		Language:    toNode.Language,
+		RepoPrefix:  toNode.RepoPrefix,
+		WorkspaceID: toNode.WorkspaceID,
+		ProjectID:   toNode.ProjectID,
+		TypeName:    toNode.TypeName,
+		Meta: syntheticExternalCallMeta(source, map[string]any{
+			basetypes.MetaExternalCall: true,
+			basetypes.MetaImportPath:   toNode.PkgName,
+		}),
+	})
+}
+
+// normalizeExternalEdgeProvenance 补齐合成外部节点边的溯源信息。
+func normalizeExternalEdgeProvenance(e *basetypes.Edge) {
+	if e.Origin == "" {
+		e.Origin = basetypes.OriginTextMatched
+	}
+	if e.Confidence == 0 {
+		e.Confidence = resolverconfidence.GlobalFallback
+	}
 }
 
 func syntheticExternalCallMeta(source string, extra map[string]any) map[string]any {
@@ -158,7 +193,42 @@ func externalCallImportType(oldTo basetypes.ToNode) string {
 }
 
 func isExternalTarget(to, source string) bool {
-	return basetypes.IsExternalSource(source)
+	_, ok := externalTargetSource(&basetypes.Edge{To: to, Source: source})
+	return ok
+}
+
+// externalTargetSource 返回外部调用目标的确定来源。
+func externalTargetSource(e *basetypes.Edge) (string, bool) {
+	if e == nil {
+		return "", false
+	}
+	source := basetypes.NormalizeImportSource(e.Source)
+	if basetypes.IsExternalSource(source) {
+		return source, true
+	}
+	toNode := basetypes.ParseToNode(e.To)
+	if !isResolvedImportTarget(toNode) {
+		return "", false
+	}
+	if basetypes.IsExternalSource(toNode.Ecosys) {
+		return basetypes.NormalizeImportSource(toNode.Ecosys), true
+	}
+	if stdlib.IsStdLib(toNode.Language, toNode.PkgName) {
+		return basetypes.SourceStd, true
+	}
+	return "", false
+}
+
+// isResolvedImportTarget 判断 ToNode 是否为无本地文件的结构化导入目标。
+func isResolvedImportTarget(toNode basetypes.ToNode) bool {
+	if !toNode.IsResolved || toNode.PkgName == "" || toNode.FilePath != "" {
+		return false
+	}
+	switch toNode.NodeKind {
+	case basetypes.KindModule, basetypes.KindFunction, basetypes.KindMethod:
+		return true
+	}
+	return false
 }
 
 func parseExternalTarget(target, source string) (ecosystem, importPath string) {

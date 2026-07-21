@@ -36,7 +36,7 @@ func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.To
 	}
 	e.To = nodeID
 	e.Source = source
-	e.Confidence = 0.6
+	e.Confidence = ConfidenceWorkspaceMatch
 	e.Origin = basetypes.OriginASTInferred
 	return true
 }

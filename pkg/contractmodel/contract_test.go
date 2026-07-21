@@ -15,6 +15,16 @@ func TestMakeHTTPContractID_NormalizesPath(t *testing.T) {
 	require.Equal(t, []string{"id"}, params)
 }
 
+// TestMakeContractIDSeparatesProtocols 验证相同服务方法不会跨协议碰撞。
+func TestMakeContractIDSeparatesProtocols(t *testing.T) {
+	grpcID := MakeContractID(ContractGRPC, "GetUser", "GetUser", "UserService", "")
+	thriftID := MakeContractID(ContractThrift, "GetUser", "GetUser", "UserService", "")
+
+	require.NotEqual(t, grpcID, thriftID)
+	require.Equal(t, "grpc", basetypes.ParseUnifiedNodeID(grpcID).QualName)
+	require.Equal(t, "thrift", basetypes.ParseUnifiedNodeID(thriftID).QualName)
+}
+
 func TestRegistryIndexesContracts(t *testing.T) {
 	reg := NewRegistry()
 	c := Contract{

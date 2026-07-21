@@ -66,7 +66,7 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(r.graph, e, candidate.ID, 0.9, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(r.graph, e, candidate.ID, ConfidenceReceiverType, basetypes.OriginASTResolved)
 }
 
 // resolveFromByCallsite 将数据流来源对齐到同调用点的已解析调用目标。
@@ -112,7 +112,7 @@ func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.E
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(r.graph, e, candidate.ID, 0.85, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(r.graph, e, candidate.ID, ConfidenceReachableImport, basetypes.OriginASTResolved)
 }
 
 // valueFlowTypeCandidate 返回数据流来源类型的唯一安全候选。

@@ -24,6 +24,7 @@ import (
 type Indexer struct {
 	graph      graph_store.Store
 	indexCount atomic.Int32
+	resultMu   sync.Mutex
 
 	registry         *tsmgr.Registry
 	resolver         *resolver.Resolver
@@ -254,6 +255,7 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	idx.logPhase("index.drain_shadow", phaseStart)
 	idx.logPhase("index.total", start)
 
+	res.Resolution = resolver.BuildResolutionReport(idx.graph)
 	res.DurationMs = time.Since(start).Milliseconds()
 	return res, nil
 }

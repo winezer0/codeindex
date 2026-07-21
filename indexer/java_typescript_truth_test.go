@@ -10,7 +10,8 @@ import (
 func TestJavaCrossFileTruth(t *testing.T) {
 	cases := []truthCase{
 		{
-			name: "same name imported class",
+			name:     "same name imported class",
+			language: basetypes.LanguageJava,
 			files: map[string]string{
 				"app/Main.java": `package app;
 import alpha.Service;
@@ -36,7 +37,8 @@ public class Service { public static void execute() {} }
 			},
 		},
 		{
-			name: "receiver type",
+			name:     "receiver type",
+			language: basetypes.LanguageJava,
 			files: map[string]string{
 				"app/Invoker.java": `package app;
 class Invoker { void invoke(Alpha worker) { worker.run(); } }
@@ -62,14 +64,15 @@ class Beta { void run() {} }
 		},
 	}
 
-	runTruthCases(t, cases)
+	runTruthCases(t, cases, map[string]int{basetypes.LanguageJava: 2})
 }
 
 // TestTypeScriptCrossFileTruth 验证 TypeScript 三类高风险跨文件目标。
 func TestTypeScriptCrossFileTruth(t *testing.T) {
 	cases := []truthCase{
 		{
-			name: "same name symbols",
+			name:     "same name symbols",
+			language: basetypes.LanguageTypeScript,
 			files: map[string]string{
 				"main.ts": `import { run } from "./alpha";
 export function main() { run(); }
@@ -90,7 +93,8 @@ export function main() { run(); }
 			},
 		},
 		{
-			name: "receiver type",
+			name:     "receiver type",
+			language: basetypes.LanguageTypeScript,
 			files: map[string]string{
 				"invoke.ts": `import { Alpha } from "./alpha";
 export function invoke(worker: Alpha) { worker.run(); }
@@ -111,7 +115,8 @@ export function invoke(worker: Alpha) { worker.run(); }
 			},
 		},
 		{
-			name: "import alias",
+			name:     "import alias",
+			language: basetypes.LanguageTypeScript,
 			files: map[string]string{
 				"main.ts": `import { execute as runService } from "./service";
 export function main() { runService(); }
@@ -133,5 +138,5 @@ export function main() { runService(); }
 		},
 	}
 
-	runTruthCases(t, cases)
+	runTruthCases(t, cases, map[string]int{basetypes.LanguageTypeScript: 3})
 }

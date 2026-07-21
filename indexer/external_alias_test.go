@@ -1,0 +1,67 @@
+package indexer_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// TestExternalImportAliasDoesNotBindLocalSymbol 验证真实索引流程保持外部 alias 的结构化来源。
+func TestExternalImportAliasDoesNotBindLocalSymbol(t *testing.T) {
+	tests := []struct {
+		name      string
+		mainFile  string
+		mainCode  string
+		localFile string
+		localCode string
+	}{
+		{
+			name:     "typescript",
+			mainFile: "main.ts",
+			mainCode: `import { execute as runService } from "external-sdk";
+export function main() { runService(); }`,
+			localFile: "local.ts",
+			localCode: "export function execute() {}",
+		},
+		{
+			name:     "javascript",
+			mainFile: "main.js",
+			mainCode: `import { execute as runService } from "external-sdk";
+export function main() { runService(); }`,
+			localFile: "local.js",
+			localCode: "export function execute() {}",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := NewRepoFixture().
+				AddFile(tc.mainFile, tc.mainCode).
+				AddFile(tc.localFile, tc.localCode)
+			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
+			var bindingSeen bool
+			for edge := range graph.EdgesByKind(basetypes.EdgeImports) {
+				if bindings, ok := edge.Meta[basetypes.MetaImportBindings].(map[string]string); ok && bindings["runService"] == "execute" {
+					bindingSeen = true
+				}
+			}
+			require.True(t, bindingSeen, "structured import bindings must survive enrichment")
+			mainNode := requireTruthNode(t, graph, truthNode{
+				fileSuffix: tc.mainFile, name: "main", kind: basetypes.KindFunction,
+			})
+			var calls []*basetypes.Edge
+			for _, edge := range graph.GetOutEdges(mainNode.ID) {
+				if edge.Kind == basetypes.EdgeCalls && edge.Line == 2 {
+					calls = append(calls, edge)
+				}
+			}
+			require.Len(t, calls, 1)
+			target := graph.GetNode(calls[0].To)
+			require.NotNil(t, target)
+			require.Equal(t, "execute", target.Name)
+			require.Equal(t, "external-sdk", target.PkgName, "edge=%+v target=%+v", calls[0], target)
+			require.True(t, basetypes.IsExternalSource(calls[0].Source))
+			require.True(t, basetypes.IsExternalSource(target.Source))
+		})
+	}
+}

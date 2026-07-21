@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -54,16 +55,16 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge) bool {
 		return false
 	}
 	if files := cr.dirIdx.matchByDir(importPath); len(files) > 0 {
-		cr.rewriteEdge(e, files[0].ID, 0.9, basetypes.OriginASTResolved)
+		cr.rewriteEdge(e, files[0].ID, resolverconfidence.ReceiverType, basetypes.OriginASTResolved)
 		return true
 	}
 	callerRepo := callerPkgName(cr.g, e.From)
 	if mod := cr.depIdx.Lookup(callerRepo, importPath); mod != nil {
-		cr.rewriteEdge(e, mod.ID, 0.85, basetypes.OriginASTResolved)
+		cr.rewriteEdge(e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved)
 		return true
 	}
 	if files := cr.dirIdx.matchByFilePrefix(importPath); len(files) > 0 {
-		cr.rewriteEdge(e, files[0].ID, 0.7, basetypes.OriginASTResolved)
+		cr.rewriteEdge(e, files[0].ID, resolverconfidence.RepositoryFallback, basetypes.OriginASTResolved)
 		return true
 	}
 	return false
@@ -81,7 +82,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 	callerRepo := callerPkgName(cr.g, e.From)
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
-			cr.rewriteEdge(e, c.ID, 0.8, basetypes.OriginTextMatched)
+			cr.rewriteEdge(e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched)
 			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback")
 			return true
 		}
@@ -89,7 +90,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 	if wsID != "" {
 		for _, c := range cands {
 			if sameWorkspace(cr.g, c.ID, wsID) {
-				cr.rewriteEdge(e, c.ID, 0.6, basetypes.OriginTextMatched)
+				cr.rewriteEdge(e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
 				e.CrossRepo = true
 				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
 				return true
@@ -98,7 +99,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 		return false
 	}
 	if crs := cands[0]; crs != nil {
-		cr.rewriteEdge(e, crs.ID, 0.6, basetypes.OriginTextMatched)
+		cr.rewriteEdge(e, crs.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
 		e.CrossRepo = true
 		annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
 		return true

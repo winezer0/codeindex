@@ -216,8 +216,32 @@
 ## 2026-07-21 truth quality gate
 
 - All language truth suites use a shared runner that reports passed/total/rate and requires a 100% pass rate.
+- Truth assertions now require the complete callsite target set to contain exactly one expected target. Per-language minimum case baselines prevent silent suite shrinkage; CI workflow integration remains intentionally out of scope.
+
+## 2026-07-21 external import alias hardening
+
+- Import-alias state retains import path and structured edge source. An authoritative alias no longer falls through to global same-name matching when its import target is external or unavailable as a file.
+- Resolved external alias targets clear the old unresolved `ToNode.ID` before regenerating the canonical ID.
+- Structured resolved external calls with a package path are preserved during rematching and synthesized with matching `Edge.Source` / `Node.Source`.
+- TypeScript and JavaScript end-to-end fixtures prove an external alias collision cannot bind a local same-name function.
+
+## 2026-07-21 contract protocol end-to-end coverage
+
+- Added contract-only indexing for `.proto`, `.graphql`, and `.gql`: these files run synthesis scanners without pretending an AST parser exists for protobuf or GraphQL.
+- `MakeContractID` now includes the contract protocol in structured `ToNode.QualName`; gRPC and Thrift facts with identical service/method names no longer collide.
+- Thrift consumer fallback now requires Thrift-specific source evidence, preventing generated gRPC `New<Service>Client` calls from being mislabeled as Thrift.
+- Full indexer truth fixtures verify exact GraphQL field and gRPC service/method matches, including decoy providers and a single-target assertion.
+- Parallel Phase1 workers now merge `IndexResult` counters and slices under a short mutex; race testing exposed previously unsynchronized `FileCount`, node/edge totals, entrypoint totals, and error/quarantine updates.
 - The repository has no separate CI workflow configuration; the gate is part of the `indexer` Go test package and therefore runs under the existing `go test ./...` contract.
 ## 2026-07-21 contract and cross-repository truth coverage
 
 - Cross-repository HTTP coverage now asserts exact provider/consumer contract node IDs, edge direction, `CrossRepo`, `Via`, and metadata, plus a same-path/different-method negative target.
 - Different-workspace coverage now indexes a real matching HTTP provider/consumer pair and asserts that no `matches` edge is created.
+- Expanded the remaining eight language truth suites to two exact-target cases per language. The added cases exercise nested/header imports, receiver dispatch, namespace/import aliases, and same-name target disambiguation.
+- Kotlin and Python import extractors now persist `MetaImportedName` and `MetaImportPath` as supplemental binding metadata. Resolver external classification still depends only on structured `Edge.Source`/`Node.Source`.
+- Local import aliases whose structured import target is a module node are resolved by matching candidate file directories (or file basename) against `MetaImportPath`; a same-name decoy regression test verifies the selected target, not merely resolved status.
+- Import-alias path matching now prioritizes normalized directory matches. File-basename fallback is accepted only when exactly one callable candidate remains; partial directory matches and ambiguous basename candidates stay unresolved to avoid false-positive resolution.
+- Alias resolution was separated into `resolver/resolve_alias.go`; this starts reducing the oversized general resolver without changing external classification or `ToNode` identity rules.
+- Split name/imported-call resolution into `resolver/resolve_name.go`, reducing `resolve.go` from 470 to 279 lines. Candidate selection and edge rewriting are isolated in small helpers.
+- Added `resolver/confidence` as the shared evidence-level definition for the root resolver, passes, cross-repository resolution, and contract wrappers. Exact target, import path, receiver type, reachable import, strong evidence, repository, workspace, speculative, and global fallback now have named levels.
+- Added `ResolutionReport` to `IndexResult`. It reports resolved/unresolved relations, structured external relations, low-confidence resolved relations, Origin counts, confidence bands, and resolution rate; import edges are excluded. This is diagnostic coverage rather than a semantic precision claim, and multi-repository results merge the same counters.

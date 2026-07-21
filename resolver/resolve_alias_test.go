@@ -29,18 +29,86 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	}
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "main.ts", 2)
 	store.AddEdge(call)
-	imported, ok := buildResolverContext(store).importedSymbol("main.ts", "runService")
+	ctx := buildResolverContext(store)
+	imported, ok := ctx.importedSymbol("main.ts", "runService")
 	require.True(t, ok)
 	require.Equal(t, "external-sdk", imported.importPath)
-
-	resolved := New(store).ResolveAll()
-
-	require.Greater(t, resolved, 0)
-	resolvedCall := store.GetOutEdges(caller.ID)[1]
+	require.Equal(t, basetypes.SourceDep, imported.source)
+	var resolvedCall *basetypes.Edge
+	for _, edge := range store.GetOutEdges(caller.ID) {
+		if edge.Kind == basetypes.EdgeCalls {
+			resolvedCall = edge
+			break
+		}
+	}
+	require.NotNil(t, resolvedCall)
+	require.True(t, New(store).resolveEdge(ctx, resolvedCall))
 	require.NotEqual(t, local.ID, resolvedCall.To)
 	require.Equal(t, basetypes.SourceDep, resolvedCall.Source)
 	target := basetypes.ParseUnifiedNodeID(resolvedCall.To)
 	require.True(t, target.IsResolved, "target=%s parsed=%+v", resolvedCall.To, target)
 	require.Equal(t, "external-sdk", target.PkgName)
 	require.Equal(t, "execute", target.Name)
+}
+
+// TestResolveLocalImportAliasByPath 验证本地模块别名通过 import path 精确定位同名符号。
+func TestResolveLocalImportAliasByPath(t *testing.T) {
+	store := graph_memory.New()
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: "app/Main.kt"}
+	wanted := &basetypes.Node{ID: "alpha-execute", Kind: basetypes.KindFunction, Name: "execute", FilePath: "alpha/Service.kt"}
+	decoy := &basetypes.Node{ID: "beta-execute", Kind: basetypes.KindFunction, Name: "execute", FilePath: "beta/Service.kt"}
+	store.AddNode(caller)
+	store.AddNode(wanted)
+	store.AddNode(decoy)
+	store.AddEdge(&basetypes.Edge{
+		From: caller.ID, To: "alpha-module", Kind: basetypes.EdgeImports,
+		SourceFile: "app/Main.kt", Source: basetypes.SourceLocal, Alias: "runService",
+		Meta: map[string]any{
+			basetypes.MetaImportedName: "execute",
+			basetypes.MetaImportPath:   "alpha",
+		},
+	})
+	callTarget := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "runService",
+		Language: basetypes.LanguageKotlin, IsResolved: false,
+	}
+	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "app/Main.kt", 2)
+	store.AddEdge(call)
+
+	ctx := buildResolverContext(store)
+	require.True(t, New(store).resolveEdge(ctx, call))
+	require.Equal(t, wanted.ID, call.To)
+	require.NotEqual(t, decoy.ID, call.To)
+	require.False(t, basetypes.IsExternalSource(call.Source))
+	require.Equal(t, basetypes.OriginASTResolved, call.Origin)
+}
+
+// TestUniqueImportPathCandidate 验证目录优先、唯一 basename 降级和歧义拒绝规则。
+func TestUniqueImportPathCandidate(t *testing.T) {
+	exact := &basetypes.Node{ID: "exact", Kind: basetypes.KindFunction, FilePath: "src/alpha/Worker.kt"}
+	baseAlpha := &basetypes.Node{ID: "base-alpha", Kind: basetypes.KindFunction, FilePath: "alpha/Service.kt"}
+	baseBeta := &basetypes.Node{ID: "base-beta", Kind: basetypes.KindFunction, FilePath: "beta/Service.kt"}
+	partial := &basetypes.Node{ID: "partial", Kind: basetypes.KindFunction, FilePath: "src/notalpha/Worker.kt"}
+	tests := []struct {
+		name       string
+		candidates []*basetypes.Node
+		importPath string
+		wantID     string
+	}{
+		{name: "exact directory", candidates: []*basetypes.Node{partial, exact}, importPath: "alpha", wantID: exact.ID},
+		{name: "unique basename fallback", candidates: []*basetypes.Node{baseAlpha}, importPath: "Service", wantID: baseAlpha.ID},
+		{name: "ambiguous basename", candidates: []*basetypes.Node{baseAlpha, baseBeta}, importPath: "Service"},
+		{name: "partial directory rejected", candidates: []*basetypes.Node{partial}, importPath: "alpha"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := uniqueImportPathCandidate(test.candidates, test.importPath)
+			if test.wantID == "" {
+				require.Nil(t, got)
+				return
+			}
+			require.NotNil(t, got)
+			require.Equal(t, test.wantID, got.ID)
+		})
+	}
 }

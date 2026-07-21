@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/pkg/contractmodel"
+	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -85,7 +86,7 @@ func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*baset
 						FilePath:   caller.FilePath,
 						Line:       edge.Line,
 						Meta:       meta,
-						Confidence: 0.8,
+						Confidence: resolverconfidence.StrongEvidence,
 					})
 				case argBareParam:
 					if !seen[caller.ID] {

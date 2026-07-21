@@ -67,3 +67,10 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	_, ok = ctx.importedSymbol("main.ts", "other")
 	assert.False(t, ok)
 }
+
+// TestImportBindingMapAcceptsJSONShape 验证 SQLite JSON 读取后的 binding 映射可恢复。
+func TestImportBindingMapAcceptsJSONShape(t *testing.T) {
+	got := importBindingMap(map[string]any{"runService": "execute", "invalid": 1})
+
+	assert.Equal(t, map[string]string{"runService": "execute"}, got)
+}

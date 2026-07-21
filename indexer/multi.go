@@ -314,6 +314,7 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 		combined.EdgeCount += repoResult.EdgeCount
 		combined.FileCount += repoResult.FileCount
 		combined.EntryPointCount += repoResult.EntryPointCount
+		combined.Resolution.Merge(repoResult.Resolution)
 	}
 	combined.DurationMs = result.DurationMs
 	return combined

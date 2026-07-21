@@ -72,7 +72,11 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 
 // addImportAlias 记录文件内导入别名到原始符号名的映射。
 func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
-	if edge == nil || edge.SourceFile == "" || edge.Alias == "" || edge.Meta == nil {
+	if edge == nil || edge.SourceFile == "" || edge.Meta == nil {
+		return
+	}
+	ctx.addImportBindings(edge)
+	if edge.Alias == "" {
 		return
 	}
 	importedName, _ := edge.Meta[basetypes.MetaImportedName].(string)
@@ -93,6 +97,41 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 		importPath:   importPath,
 		source:       edge.Source,
 		targetFileID: edge.To,
+	}
+}
+
+// addImportBindings 记录主 import 边携带的多 binding 别名。
+func (ctx *ResolverContext) addImportBindings(edge *basetypes.Edge) {
+	bindings := importBindingMap(edge.Meta[basetypes.MetaImportBindings])
+	if len(bindings) == 0 {
+		return
+	}
+	aliases := ctx.importAliasesByFile[edge.SourceFile]
+	if aliases == nil {
+		aliases = make(map[string]importedSymbol)
+		ctx.importAliasesByFile[edge.SourceFile] = aliases
+	}
+	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
+	for alias, name := range bindings {
+		aliases[alias] = importedSymbol{name: name, importPath: importPath, source: edge.Source, targetFileID: edge.To}
+	}
+}
+
+// importBindingMap 兼容内存值与 JSON 反序列化后的 binding 映射。
+func importBindingMap(value any) map[string]string {
+	switch bindings := value.(type) {
+	case map[string]string:
+		return bindings
+	case map[string]any:
+		out := make(map[string]string, len(bindings))
+		for alias, raw := range bindings {
+			if name, ok := raw.(string); ok {
+				out[alias] = name
+			}
+		}
+		return out
+	default:
+		return nil
 	}
 }
 

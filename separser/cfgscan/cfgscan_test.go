@@ -50,7 +50,7 @@ func TestCfgScanExtractors(t *testing.T) {
 require (
 	github.com/gin-gonic/gin v1.10.0
 )`,
-			wantID:   "NODE::[contract]::[gin]::[]::[0]::[0]::[PkgName:github.com/gin-gonic/gin]",
+			wantID:   "NODE::[contract]::[gin]::[]::[0]::[0]::[QualName:dependency]::[PkgName:github.com/gin-gonic/gin]",
 			wantType: model.ContractDependency,
 			wantRole: model.RoleConsumer,
 			wantMeta: map[string]any{basetypes.MetaModule: "github.com/gin-gonic/gin", basetypes.MetaVersion: "v1.10.0"},

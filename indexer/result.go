@@ -4,6 +4,8 @@
 // 不含 clones（代码克隆检测）功能。
 package indexer
 
+import "github.com/winezer0/codeindex/resolver"
+
 // IndexResult 记录一次索引操作的完整结果。
 type IndexResult struct {
 	// NodeCount 是本次索引生成的节点总数。
@@ -33,6 +35,8 @@ type IndexResult struct {
 	Errors []IndexError `json:"errors,omitempty"`
 	// RepoPrefix 是仓库前缀（多仓库模式下有值，单仓库模式为空）。
 	RepoPrefix string `json:"repo_prefix,omitempty"`
+	// Resolution 汇总非 import 关系的解析状态、来源和置信度分层。
+	Resolution resolver.ResolutionReport `json:"resolution"`
 }
 
 // EdgeSanityViolated 报告一种"无边"的异常情况：

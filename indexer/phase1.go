@@ -59,7 +59,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	src, err := os.ReadFile(fullPath)
 	if err != nil {
-		res.FailedFiles = append(res.FailedFiles, relPath)
+		idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
 		return
 	}
 
@@ -69,7 +69,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	lang, _ := idx.effectiveLanguage(relPath, src)
 	if lang == "" {
-		res.SkippedFiles++
+		idx.updateIndexResult(func() { res.SkippedFiles++ })
 		return
 	}
 
@@ -77,20 +77,24 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	var parseErrs int
 	pc := idx.buildParserContext(relPath, lang)
 
-	if idx.parsePool != nil {
+	if isContractOnlyLanguage(lang) {
+		result = &basetypes.ExtractionResult{}
+	} else if idx.parsePool != nil {
 		idx.parsePoolMu.Lock()
 		cr := idx.parsePool.Submit(relPath, lang, src, pc)
 		idx.parsePoolMu.Unlock()
 
 		if cr.Crashed {
 			if idx.parseQuar != nil {
+				idx.parsePoolMu.Lock()
 				idx.parseQuar.Add(relPath, cr.Err, 0)
+				idx.parsePoolMu.Unlock()
 			}
-			res.QuarantinedFiles++
+			idx.updateIndexResult(func() { res.QuarantinedFiles++ })
 			return
 		}
 		if cr.Panicked || cr.Err != "" {
-			res.FailedFiles = append(res.FailedFiles, relPath)
+			idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
 			return
 		}
 		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges}
@@ -101,7 +105,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		var err error
 		result, err = idx.extractFile(relPath, lang, src, pc)
 		if err != nil {
-			res.FailedFiles = append(res.FailedFiles, relPath)
+			idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
 			return
 		}
 	}
@@ -120,23 +124,34 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	idx.applyIdentityScope(absRoot, relPath, result)
 	if err := beforeAddBatchScopeCheck(result, pc); err != nil {
-		res.FailedFiles = append(res.FailedFiles, relPath)
-		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+		idx.updateIndexResult(func() {
+			res.FailedFiles = append(res.FailedFiles, relPath)
+			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+		})
 		return
 	}
 
 	idx.graph.AddBatch(result.Nodes, result.Edges)
 
-	res.FileCount++
-	res.NodeCount += len(result.Nodes)
-	res.EdgeCount += len(result.Edges)
-	res.EntryPointCount += entryPointCount
-	if parseErrs > 0 {
-		res.Errors = append(res.Errors, IndexError{
-			FilePath: relPath,
-			Error:    fmt.Sprintf("%d parse error(s)", parseErrs),
-		})
-	}
+	idx.updateIndexResult(func() {
+		res.FileCount++
+		res.NodeCount += len(result.Nodes)
+		res.EdgeCount += len(result.Edges)
+		res.EntryPointCount += entryPointCount
+		if parseErrs > 0 {
+			res.Errors = append(res.Errors, IndexError{
+				FilePath: relPath,
+				Error:    fmt.Sprintf("%d parse error(s)", parseErrs),
+			})
+		}
+	})
+}
+
+// updateIndexResult 串行合并并行文件任务的索引统计。
+func (idx *Indexer) updateIndexResult(update func()) {
+	idx.resultMu.Lock()
+	defer idx.resultMu.Unlock()
+	update()
 }
 
 // extractFile 对单个文件执行进程内解析。

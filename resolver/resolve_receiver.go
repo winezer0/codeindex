@@ -23,7 +23,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType); candidate != nil {
 		e.To = candidate.ID
-		e.Confidence = 0.93
+		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
 		return true
 	}
@@ -162,7 +162,7 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType); candidate != nil {
 		e.To = candidate.ID
-		e.Confidence = 0.91
+		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
 		return true
 	}
@@ -299,7 +299,7 @@ func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, 
 		})
 	}
 	e.To = nodeID
-	e.Confidence = 0.9
+	e.Confidence = ConfidenceReceiverType
 	e.Origin = basetypes.OriginASTResolved
 	return true
 }
@@ -344,7 +344,7 @@ func (r *Resolver) resolveUnmatchedReceiverCall(e *basetypes.Edge, tn basetypes.
 	}
 	e.To = nodeID
 	e.Source = basetypes.SourceUnknown
-	e.Confidence = 0.55
+	e.Confidence = ConfidenceSpeculative
 	e.Origin = basetypes.OriginASTInferred
 	return true
 }

@@ -252,6 +252,20 @@ func call(ctx context.Context) {
 	}
 }
 
+// TestThriftExtractor_IgnoresGRPCGeneratedClient 验证通用 Client 名称不造成跨协议误报。
+func TestThriftExtractor_IgnoresGRPCGeneratedClient(t *testing.T) {
+	src := `package client
+func call(conn Conn) {
+    userClient := pb.NewUserServiceClient(conn)
+    userClient.GetUser(ctx, req)
+}`
+	contracts := (&ThriftExtractor{}).Extract("client.go", []byte(src), memstore.New())
+
+	if got := findTestContract(contracts, model.ContractThrift, model.RoleConsumer); got != nil {
+		t.Fatalf("unexpected Thrift consumer: %+v", got)
+	}
+}
+
 func TestHandlerBindExtractor_BindsControllerActionSymbol(t *testing.T) {
 	src := `Rails.application.routes.draw do
   get '/users/:id', to: 'users#show'

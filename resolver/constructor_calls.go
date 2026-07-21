@@ -29,7 +29,7 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 		Line:       e.Line,
 		Source:     e.Source,
 		Origin:     basetypes.OriginASTResolved,
-		Confidence: 0.9,
+		Confidence: ConfidenceReceiverType,
 	})
 	return true
 }

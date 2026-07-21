@@ -153,6 +153,9 @@ func (idx *Indexer) effectiveLanguage(path string, src []byte) (string, bool) {
 	if lang, ok := idx.registry.DetectLanguageContent(path, src); ok {
 		return lang, true
 	}
+	if lang, ok := contractSourceLanguage(path); ok {
+		return lang, true
+	}
 	if len(src) == 0 {
 		if prefix := readSniffPrefix(path); prefix != nil {
 			if lang, ok := idx.registry.DetectLanguageContent(path, prefix); ok {

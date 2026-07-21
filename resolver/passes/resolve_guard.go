@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -16,7 +17,7 @@ func GuardCrossPackageCalls(g graph_store.Store) int {
 	}
 	rolledBack := 0
 	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
-		if e == nil || e.Confidence >= 0.8 || e.Confidence == 0 {
+		if e == nil || e.Confidence >= resolverconfidence.StrongEvidence || e.Confidence == 0 {
 			continue
 		}
 		if !isBareNameTarget(e.To) {

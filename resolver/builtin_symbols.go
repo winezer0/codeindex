@@ -30,7 +30,7 @@ func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, 
 	nodeID := toNode.ToNodeID()
 	ensureBuiltinSymbolNode(r.graph, toNode, nodeID)
 	e.To = nodeID
-	e.Confidence = 0.95
+	e.Confidence = ConfidenceExactTarget
 	e.Origin = basetypes.OriginASTResolved
 	return true
 }

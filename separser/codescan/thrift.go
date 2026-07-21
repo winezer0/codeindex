@@ -93,7 +93,7 @@ func findClosingBrace(text string, openOffset int) int {
 }
 
 func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore.Store) []model.Contract {
-	if !isThriftConsumerFile(filePath) {
+	if !isThriftConsumerFile(filePath) || !hasThriftConsumerEvidence(text) {
 		return nil
 	}
 
@@ -102,6 +102,17 @@ func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore
 	clientServices := thriftClientServices(text)
 	return thriftMethodConsumers(filePath, text, lines, fileNodes, clientServices)
 }
+
+// hasThriftConsumerEvidence 排除仅符合通用 Client 构造形状的非 Thrift 源码。
+func hasThriftConsumerEvidence(text string) bool {
+	lower := strings.ToLower(text)
+	if strings.Contains(lower, "thrift") {
+		return true
+	}
+	return thriftNestedClientRe.MatchString(text)
+}
+
+var thriftNestedClientRe = regexp.MustCompile(`\b\w+Service\.Client\s*\(`)
 
 func isThriftConsumerFile(filePath string) bool {
 	ext := strings.ToLower(filePath)

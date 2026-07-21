@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 )
@@ -24,7 +25,7 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 		canonID := tn.ToNodeID()
 		ensureLanguageBuiltinNode(g, tn, canonID)
 		e.To = canonID
-		e.Confidence = 0.95
+		e.Confidence = resolverconfidence.ExactTarget
 		e.Origin = basetypes.OriginASTResolved
 		g.ReindexEdge(e, oldTo)
 		count++

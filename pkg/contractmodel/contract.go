@@ -69,6 +69,7 @@ func MakeContractID(source ContractType, name, method, typeName, pkg string) str
 	return basetypes.ToNode{
 		NodeKind:   basetypes.KindContract,
 		Name:       name,
+		QualName:   string(source),
 		Method:     method,
 		TypeName:   typeName,
 		PkgName:    pkg,

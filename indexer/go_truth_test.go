@@ -30,6 +30,7 @@ type truthRelation struct {
 
 type truthCase struct {
 	name     string
+	language string
 	files    map[string]string
 	goModule string
 	expected truthRelation
@@ -40,6 +41,7 @@ func TestGoCrossFileTruth(t *testing.T) {
 	cases := []truthCase{
 		{
 			name:     "same name symbols",
+			language: basetypes.LanguageGo,
 			goModule: "example.com/truth",
 			files: map[string]string{
 				"cmd/main.go": `package main
@@ -67,6 +69,7 @@ func Run() {}
 		},
 		{
 			name:     "receiver type",
+			language: basetypes.LanguageGo,
 			goModule: "example.com/truth",
 			files: map[string]string{
 				"invoke.go": `package truth
@@ -95,6 +98,7 @@ func (*Beta) Run() {}
 		},
 		{
 			name:     "import alias",
+			language: basetypes.LanguageGo,
 			goModule: "example.com/truth",
 			files: map[string]string{
 				"cmd/main.go": `package main
@@ -122,12 +126,19 @@ func Execute() {}
 		},
 	}
 
-	runTruthCases(t, cases)
+	runTruthCases(t, cases, map[string]int{basetypes.LanguageGo: 3})
 }
 
 // runTruthCases 执行真值用例并以 100% 通过率作为质量门。
-func runTruthCases(t *testing.T, cases []truthCase) {
+func runTruthCases(t *testing.T, cases []truthCase, minimums map[string]int) {
 	t.Helper()
+	counts := make(map[string]int)
+	for _, tc := range cases {
+		counts[tc.language]++
+	}
+	for language, minimum := range minimums {
+		require.GreaterOrEqual(t, counts[language], minimum, "%s truth baseline regressed", language)
+	}
 	passed := 0
 	for _, tc := range cases {
 		if t.Run(tc.name, func(t *testing.T) {
@@ -154,22 +165,33 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 	t.Helper()
 	from := requireTruthNode(t, graph, expected.from)
 	to := requireTruthNode(t, graph, expected.to)
-	matched := make([]*basetypes.Edge, 0, 1)
+	callsite := make([]*basetypes.Edge, 0, 1)
 	for _, edge := range graph.GetOutEdges(from.ID) {
 		if edge == nil || edge.Kind != expected.kind || edge.Line != expected.line {
 			continue
 		}
-		if edge.To == to.ID {
-			matched = append(matched, edge)
-		}
+		callsite = append(callsite, edge)
 	}
-	require.Len(t, matched, 1, "%s must have one exact edge; outgoing=%v", expected.name, truthEdgeSummaries(graph.GetOutEdges(from.ID)))
-	require.Equal(t, expected.origin, matched[0].Origin)
-	require.False(t, basetypes.IsExternalSource(matched[0].Source))
+	require.Len(t, callsite, 1, "%s must have one complete callsite target; outgoing=%v", expected.name, truthEdgeSummaries(graph.GetOutEdges(from.ID)))
+	require.Equal(t, to.ID, callsite[0].To, "imports=%v", truthImportSummaries(graph.AllEdges(), from.FilePath))
+	require.Equal(t, expected.origin, callsite[0].Origin)
+	require.False(t, basetypes.IsExternalSource(callsite[0].Source))
 	for _, forbidden := range expected.forbidden {
 		wrong := requireTruthNode(t, graph, forbidden)
 		requireNoTruthTarget(t, graph, from.ID, wrong.ID, expected.kind, expected.line)
 	}
+}
+
+// truthImportSummaries 生成调用文件的 import binding 诊断信息。
+func truthImportSummaries(edges []*basetypes.Edge, filePath string) []string {
+	var out []string
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeImports || filepath.ToSlash(edge.SourceFile) != filepath.ToSlash(filePath) {
+			continue
+		}
+		out = append(out, fmt.Sprintf("alias=%s source=%s to=%s meta=%v", edge.Alias, edge.Source, edge.To, edge.Meta))
+	}
+	return out
 }
 
 // truthEdgeSummaries 生成真值断言失败时的紧凑边信息。
