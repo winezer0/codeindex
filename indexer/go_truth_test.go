@@ -1,0 +1,215 @@
+package indexer_test
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type truthNode struct {
+	fileSuffix string
+	name       string
+	kind       basetypes.NodeKind
+	typeName   string
+}
+
+type truthRelation struct {
+	name      string
+	from      truthNode
+	to        truthNode
+	kind      basetypes.EdgeKind
+	line      int
+	origin    string
+	forbidden []truthNode
+}
+
+type truthCase struct {
+	name     string
+	files    map[string]string
+	goModule string
+	expected truthRelation
+}
+
+// TestGoCrossFileTruth 验证 Go 高风险跨文件关系的精确目标。
+func TestGoCrossFileTruth(t *testing.T) {
+	cases := []truthCase{
+		{
+			name:     "same name symbols",
+			goModule: "example.com/truth",
+			files: map[string]string{
+				"cmd/main.go": `package main
+import "example.com/truth/alpha"
+func main() { alpha.Run() }
+`,
+				"alpha/run.go": `package alpha
+func Run() {}
+`,
+				"beta/run.go": `package beta
+func Run() {}
+`,
+			},
+			expected: truthRelation{
+				name:   "main calls alpha.Run",
+				from:   truthNode{fileSuffix: "cmd/main.go", name: "main", kind: basetypes.KindFunction},
+				to:     truthNode{fileSuffix: "alpha/run.go", name: "Run", kind: basetypes.KindFunction},
+				kind:   basetypes.EdgeCalls,
+				line:   3,
+				origin: basetypes.OriginASTResolved,
+				forbidden: []truthNode{
+					{fileSuffix: "beta/run.go", name: "Run", kind: basetypes.KindFunction},
+				},
+			},
+		},
+		{
+			name:     "receiver type",
+			goModule: "example.com/truth",
+			files: map[string]string{
+				"invoke.go": `package truth
+func Invoke(worker *Alpha) { worker.Run() }
+`,
+				"alpha.go": `package truth
+type Alpha struct{}
+func (*Alpha) Run() {}
+`,
+				"beta.go": `package truth
+type Beta struct{}
+func (*Beta) Run() {}
+`,
+			},
+			expected: truthRelation{
+				name:   "Invoke calls Alpha.Run",
+				from:   truthNode{fileSuffix: "invoke.go", name: "Invoke", kind: basetypes.KindFunction},
+				to:     truthNode{fileSuffix: "alpha.go", name: "Run", kind: basetypes.KindMethod, typeName: "Alpha"},
+				kind:   basetypes.EdgeCalls,
+				line:   2,
+				origin: basetypes.OriginASTResolved,
+				forbidden: []truthNode{
+					{fileSuffix: "beta.go", name: "Run", kind: basetypes.KindMethod, typeName: "Beta"},
+				},
+			},
+		},
+		{
+			name:     "import alias",
+			goModule: "example.com/truth",
+			files: map[string]string{
+				"cmd/main.go": `package main
+import svc "example.com/truth/internal/service"
+func main() { svc.Execute() }
+`,
+				"internal/service/service.go": `package service
+func Execute() {}
+`,
+				"internal/other/service.go": `package other
+func Execute() {}
+`,
+			},
+			expected: truthRelation{
+				name:   "alias resolves service.Execute",
+				from:   truthNode{fileSuffix: "cmd/main.go", name: "main", kind: basetypes.KindFunction},
+				to:     truthNode{fileSuffix: "internal/service/service.go", name: "Execute", kind: basetypes.KindFunction},
+				kind:   basetypes.EdgeCalls,
+				line:   3,
+				origin: basetypes.OriginASTResolved,
+				forbidden: []truthNode{
+					{fileSuffix: "internal/other/service.go", name: "Execute", kind: basetypes.KindFunction},
+				},
+			},
+		},
+	}
+
+	runTruthCases(t, cases)
+}
+
+// runTruthCases 执行真值用例并以 100% 通过率作为质量门。
+func runTruthCases(t *testing.T, cases []truthCase) {
+	t.Helper()
+	passed := 0
+	for _, tc := range cases {
+		if t.Run(tc.name, func(t *testing.T) {
+			fixture := NewRepoFixture()
+			if tc.goModule != "" {
+				fixture.SetGoMod(tc.goModule)
+			}
+			for path, content := range tc.files {
+				fixture.AddFile(path, content)
+			}
+			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
+			requireTruthRelation(t, graph, tc.expected)
+		}) {
+			passed++
+		}
+	}
+	rate := float64(passed) / float64(len(cases))
+	t.Logf("truth quality gate: passed=%d total=%d rate=%.2f%%", passed, len(cases), rate*100)
+	require.Equal(t, len(cases), passed, "truth quality gate requires 100%% pass rate")
+}
+
+// requireTruthRelation 验证关系精确指向唯一真值目标且不指向禁止候选。
+func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthRelation) {
+	t.Helper()
+	from := requireTruthNode(t, graph, expected.from)
+	to := requireTruthNode(t, graph, expected.to)
+	matched := make([]*basetypes.Edge, 0, 1)
+	for _, edge := range graph.GetOutEdges(from.ID) {
+		if edge == nil || edge.Kind != expected.kind || edge.Line != expected.line {
+			continue
+		}
+		if edge.To == to.ID {
+			matched = append(matched, edge)
+		}
+	}
+	require.Len(t, matched, 1, "%s must have one exact edge; outgoing=%v", expected.name, truthEdgeSummaries(graph.GetOutEdges(from.ID)))
+	require.Equal(t, expected.origin, matched[0].Origin)
+	require.False(t, basetypes.IsExternalSource(matched[0].Source))
+	for _, forbidden := range expected.forbidden {
+		wrong := requireTruthNode(t, graph, forbidden)
+		requireNoTruthTarget(t, graph, from.ID, wrong.ID, expected.kind, expected.line)
+	}
+}
+
+// truthEdgeSummaries 生成真值断言失败时的紧凑边信息。
+func truthEdgeSummaries(edges []*basetypes.Edge) []string {
+	out := make([]string, 0, len(edges))
+	for _, edge := range edges {
+		if edge != nil {
+			out = append(out, fmt.Sprintf("%s:%d -> %s origin=%s", edge.Kind, edge.Line, edge.To, edge.Origin))
+		}
+	}
+	return out
+}
+
+// requireTruthNode 按稳定语义属性定位唯一节点。
+func requireTruthNode(t *testing.T, graph graph_store.Store, expected truthNode) *basetypes.Node {
+	t.Helper()
+	var matches []*basetypes.Node
+	for _, node := range graph.AllNodes() {
+		if node == nil || node.Name != expected.name || node.Kind != expected.kind {
+			continue
+		}
+		path := filepath.ToSlash(node.FilePath)
+		if !strings.HasSuffix(path, filepath.ToSlash(expected.fileSuffix)) {
+			continue
+		}
+		if expected.typeName != "" && node.TypeName != expected.typeName {
+			continue
+		}
+		matches = append(matches, node)
+	}
+	require.Len(t, matches, 1, "truth node must be unique: %+v", expected)
+	return matches[0]
+}
+
+// requireNoTruthTarget 验证指定调用点不存在指向错误候选的边。
+func requireNoTruthTarget(t *testing.T, graph graph_store.Store, fromID, wrongID string, kind basetypes.EdgeKind, line int) {
+	t.Helper()
+	for _, edge := range graph.GetOutEdges(fromID) {
+		if edge != nil && edge.Kind == kind && edge.Line == line && edge.To == wrongID {
+			t.Fatalf("callsite resolved to forbidden target %s", wrongID)
+		}
+	}
+}

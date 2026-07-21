@@ -87,7 +87,7 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	cfg.EnableSCIP = false
 	cfg.DisableSemanticEnrichment = true
 	backend := NewRepoFixture().SetGoMod("example.com/backend").AddGoFiles(map[string]string{
-		"main.go": "package main\nimport \"net/http\"\nfunc handler(http.ResponseWriter, *http.Request) {}\nfunc main() { http.HandleFunc(\"GET /api/health\", handler) }\n",
+		"main.go": "package main\nimport \"net/http\"\nfunc handler(http.ResponseWriter, *http.Request) {}\nfunc other(http.ResponseWriter, *http.Request) {}\nfunc main() { http.HandleFunc(\"GET /api/health\", handler); http.HandleFunc(\"POST /api/health\", other) }\n",
 	})
 	frontend := NewRepoFixture().SetGoMod("example.com/frontend").AddGoFiles(map[string]string{
 		"main.go": "package main\nimport \"net/http\"\nfunc check() { _, _ = http.Get(\"http://backend/api/health\") }\n",
@@ -112,15 +112,16 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 			}
 		}
 	}
-	require.GreaterOrEqual(t, result.CrossRepoContracts, 1)
-	matched := false
-	for _, edge := range g.AllEdges() {
-		if edge.Kind == basetypes.EdgeMatches && edge.CrossRepo {
-			matched = true
-			break
-		}
-	}
-	assert.True(t, matched, "expected cross-repo HTTP contract match edge")
+	require.Equal(t, 1, result.CrossRepoContracts)
+	provider := requireContractTruthNode(t, g, "backend", "provider", "http::GET::/api/health")
+	consumer := requireContractTruthNode(t, g, "frontend", "consumer", "http::GET::/api/health")
+	decoy := requireContractTruthNode(t, g, "backend", "provider", "http::POST::/api/health")
+	match := FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches)
+	require.NotNil(t, match)
+	require.True(t, match.CrossRepo)
+	require.Equal(t, "contracts", match.Via)
+	require.Equal(t, true, match.Meta[basetypes.MetaCrossRepo])
+	require.Nil(t, FindExactEdge(g, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
 
 // TestMultiRepo_DifferentWorkspaceIsolation 验证跨 workspace 隔离。
@@ -131,13 +132,18 @@ func TestMultiRepo_DifferentWorkspaceIsolation(t *testing.T) {
 		SetGoMod("example.com/repo-a").
 		AddFile("main.go", `package main
 
-func FuncA() {}`)
+import "net/http"
+
+func FuncA(http.ResponseWriter, *http.Request) {}
+func main() { http.HandleFunc("GET /api/shared", FuncA) }`)
 
 	repoB := NewRepoFixture().
 		SetGoMod("example.com/repo-b").
 		AddFile("main.go", `package main
 
-func FuncB() {}`)
+import "net/http"
+
+func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 
 	pathA := repoA.Write(t)
 	pathB := repoB.Write(t)
@@ -168,6 +174,25 @@ func FuncB() {}`)
 	funcB := FindNodesByName(g, "FuncB")
 	assert.GreaterOrEqual(t, len(funcA), 1)
 	assert.GreaterOrEqual(t, len(funcB), 1)
+	requireContractTruthNode(t, g, "repo-a", "provider", "http::GET::/api/shared")
+	requireContractTruthNode(t, g, "repo-b", "consumer", "http::GET::/api/shared")
+	require.Empty(t, FindEdgesByKind(g, basetypes.EdgeMatches), "different workspaces must not create contract matches")
+}
+
+// requireContractTruthNode 按仓库、角色和规范契约 ID 定位唯一契约节点。
+func requireContractTruthNode(t *testing.T, g *graph_memory.Graph, repo, role, contractID string) *basetypes.Node {
+	t.Helper()
+	var matches []*basetypes.Node
+	for _, node := range g.AllNodes() {
+		if node == nil || node.Kind != basetypes.KindContract || node.RepoPrefix != repo {
+			continue
+		}
+		if node.Meta[basetypes.MetaRole] == role && node.Meta[basetypes.MetaContractID] == contractID {
+			matches = append(matches, node)
+		}
+	}
+	require.Len(t, matches, 1, "contract truth node must be unique: repo=%s role=%s id=%s", repo, role, contractID)
+	return matches[0]
 }
 
 // TestMultiRepo_ConcurrentIndexing 验证多仓库正确索引。

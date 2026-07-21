@@ -8,25 +8,28 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestResolveFileImportsAmbiguousFallbackRecordsCandidates 验证 importlink 兜底记录候选元数据。
-func TestResolveFileImportsAmbiguousFallbackRecordsCandidates(t *testing.T) {
+// TestResolveFileImportsKeepsMultiFileNamespaceAsModule 验证多文件命名空间不任意链接单个文件。
+func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "pkg_a/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_a/common/file.go"})
 	store.AddNode(&basetypes.Node{ID: "pkg_b/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_b/common/file.go"})
 	edge := &basetypes.Edge{
-		From: "caller.go",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "common", IsResolved: false}.ToNodeID(),
-		Kind: basetypes.EdgeImports,
+		From:   "caller.go",
+		To:     basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "common", IsResolved: false}.ToNodeID(),
+		Kind:   basetypes.EdgeImports,
+		Source: basetypes.SourceLocal,
 	}
 	store.AddEdge(edge)
 
-	resolved := ResolveFileImports(store)
+	fileResolved := ResolveFileImports(store)
+	moduleResolved := ResolveExternalImports(store)
 
-	assert.Equal(t, 1, resolved)
-	assert.Contains(t, []string{"pkg_a/common/file.go", "pkg_b/common/file.go"}, edge.To)
-	assert.Equal(t, 2, edge.Meta[basetypes.MetaCandidateCount])
-	assert.Equal(t, []string{"pkg_a/common/file.go", "pkg_b/common/file.go"}, edge.Meta[basetypes.MetaCandidateIDs])
-	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edge.Meta[basetypes.MetaResolverReason])
+	assert.Equal(t, 0, fileResolved)
+	assert.Equal(t, 1, moduleResolved)
+	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
+	assert.Equal(t, basetypes.SourceLocal, edge.Source)
+	assert.Equal(t, basetypes.SourceLocal, store.GetNode(edge.To).Source)
+	assert.NotContains(t, edge.Meta, basetypes.MetaResolverReason)
 }
 
 // TestResolveFileImportsPrefersLocalHeaderBeforeExternal 验证本地头文件优先于 external 物化。
@@ -55,4 +58,44 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 	assert.Equal(t, "include/foo.h", edge.To)
 	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 	assert.NotEqual(t, basetypes.SourceDep, edge.Source)
+}
+
+// TestResolveFileImportsResolvesBareHeaderRelativeToSource 验证无目录前缀的本地头文件按源文件目录解析。
+func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "src/handler.h", Kind: basetypes.KindFile, FilePath: "src/handler.h"})
+	store.AddNode(&basetypes.Node{ID: "other/handler.h", Kind: basetypes.KindFile, FilePath: "other/handler.h"})
+	edge := &basetypes.Edge{
+		From:       "src/handler.cpp",
+		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "handler.h", Name: "handler.h", IsResolved: false}.ToNodeID(),
+		Kind:       basetypes.EdgeImports,
+		Source:     basetypes.SourceLocal,
+		SourceFile: "src/handler.cpp",
+	}
+	store.AddEdge(edge)
+
+	resolved := ResolveFileImports(store)
+
+	assert.Equal(t, 1, resolved)
+	assert.Equal(t, "src/handler.h", edge.To)
+	assert.NotContains(t, edge.Meta, basetypes.MetaResolverReason)
+}
+
+// TestResolveFileImportsResolvesRootRelativeModule 验证根目录文件的点相对导入可链接目标文件。
+func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "service.ts", Kind: basetypes.KindFile, FilePath: "service.ts"})
+	edge := &basetypes.Edge{
+		From:       "main.ts",
+		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "execute", IsResolved: false}.ToNodeID(),
+		Kind:       basetypes.EdgeImports,
+		Source:     basetypes.SourceLocal,
+		SourceFile: "main.ts",
+	}
+	store.AddEdge(edge)
+
+	resolved := ResolveFileImports(store)
+
+	assert.Equal(t, 1, resolved)
+	assert.Equal(t, "service.ts", edge.To)
 }

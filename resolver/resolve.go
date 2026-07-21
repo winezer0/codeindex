@@ -18,6 +18,7 @@ type ResolverContext struct {
 	dirIndex            map[string][]*basetypes.Node
 	depModuleIndex      map[string][]depModuleEntry
 	reachableDirsByFile map[string]map[string]struct{}
+	importAliasesByFile map[string]map[string]importedSymbol
 	workspaceRepos      map[string]map[string]struct{}
 	repoWorkspaces      map[string]string
 	typeParents         map[string]map[string]struct{}
@@ -36,6 +37,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		dirIndex:            make(map[string][]*basetypes.Node),
 		depModuleIndex:      make(map[string][]depModuleEntry),
 		reachableDirsByFile: make(map[string]map[string]struct{}),
+		importAliasesByFile: make(map[string]map[string]importedSymbol),
 		workspaceRepos:      make(map[string]map[string]struct{}),
 		repoWorkspaces:      make(map[string]string),
 		typeParents:         make(map[string]map[string]struct{}),
@@ -92,6 +94,12 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	targetName := toNodeSymbolName(tn)
 	if targetName != "" && !tn.IsResolved {
+		if imported, ok := ctx.importedSymbol(e.SourceFile, targetName); ok {
+			if r.resolveImportedSymbol(ctx, e, imported) {
+				return true
+			}
+			return r.resolveUnmatchedImportedSymbol(e, tn, imported)
+		}
 		if isTypeRelationEdge(e.Kind) {
 			return r.resolveTypeRelation(ctx, e, targetName)
 		}
@@ -131,6 +139,48 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 		return false
 	}
 	return r.resolveByName(ctx, e, target)
+}
+
+// resolveImportedSymbol 按导入边的精确目标文件解析别名符号。
+func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) bool {
+	targetFile := ctx.nodeByID[imported.targetFileID]
+	if targetFile == nil || targetFile.FilePath == "" {
+		return false
+	}
+	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
+	for _, candidate := range candidates {
+		if candidate == nil || candidate.FilePath != targetFile.FilePath {
+			continue
+		}
+		if candidate.Kind != basetypes.KindFunction && candidate.Kind != basetypes.KindMethod {
+			continue
+		}
+		edge.To = candidate.ID
+		edge.Confidence = 0.95
+		edge.Origin = basetypes.OriginASTResolved
+		return true
+	}
+	return false
+}
+
+// resolveUnmatchedImportedSymbol 保留权威 import alias，避免回退到本地同名符号。
+func (r *Resolver) resolveUnmatchedImportedSymbol(edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) bool {
+	target.Name = imported.name
+	if target.Method != "" {
+		target.Method = imported.name
+	}
+	if imported.importPath != "" {
+		target.PkgName = imported.importPath
+	}
+	if basetypes.IsExternalSource(imported.source) {
+		target.IsResolved = true
+		edge.To = target.ToNodeID()
+		edge.Source = basetypes.NormalizeImportSource(imported.source)
+		edge.Confidence = 0.7
+		edge.Origin = basetypes.OriginASTInferred
+		return true
+	}
+	return r.resolveSyntheticUnresolved(edge, target, imported.name)
 }
 
 func (r *Resolver) resolveByName(ctx *ResolverContext, e *basetypes.Edge, target string) bool {
@@ -447,6 +497,7 @@ func (r *Resolver) ResolveAllWithContext() int {
 	if len(batch) > 0 {
 		r.graph.ReindexEdges(batch)
 	}
+	clearResolvedParserMetaAll(r.graph.AllEdges())
 	return count
 }
 

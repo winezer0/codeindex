@@ -24,6 +24,27 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
 }
 
+// clearResolvedParserMeta 清除精确解析后已失效的 parser resolver 标记。
+func clearResolvedParserMeta(e *basetypes.Edge) {
+	if e == nil || e.Origin != basetypes.OriginASTResolved || e.Meta == nil {
+		return
+	}
+	if e.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCrossFileOrDynamic {
+		return
+	}
+	delete(e.Meta, basetypes.MetaResolverReason)
+	if e.Meta[basetypes.MetaResolverScope] == basetypes.ResolverScopeCodeIndex {
+		delete(e.Meta, basetypes.MetaResolverScope)
+	}
+}
+
+// clearResolvedParserMetaAll 按最终解析状态统一清除过期的 parser resolver 标记。
+func clearResolvedParserMetaAll(edges []*basetypes.Edge) {
+	for _, edge := range edges {
+		clearResolvedParserMeta(edge)
+	}
+}
+
 // candidateIDs 提取去重排序后的候选节点ID。
 func candidateIDs(candidates []*basetypes.Node) []string {
 	seen := make(map[string]struct{})

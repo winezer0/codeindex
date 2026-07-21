@@ -191,3 +191,33 @@
 - Simplified Python package index scanning to one directory-derived rule. Python has no standard `package` declaration, so the old report's package-declaration expectation is not implemented as production behavior.
 - Removed the `projectindex.rebuildOrderLocked` helper so order rebuilding stays inside `ScanRepo` while the write lock is visibly held.
 - Added `Indexer` close-state guards: `Close` is idempotent, new indexing calls fail after close, and close waits for in-flight indexing through an RW lock before releasing parser and semantic resources.
+## 2026-07-21 contract metadata and end-to-end assertions
+
+- Generic contract metadata comparison now uses structural equality so slice and nested-map values do not panic.
+- The HTTP integration fixture uses a real `net/http` provider and consumer and asserts `provides`, `consumes`, and `matches` edges.
+- The cross-file integration test now uses two physical files and asserts the exact target node ID and `ast_resolved` origin.
+## 2026-07-21 Go cross-file truth assertions
+
+- Added a reusable semantic truth relation assertion that locates nodes by file, name, kind, and receiver type, then checks the exact target ID, callsite line, origin, source, and forbidden same-name targets.
+- Initial Go truth fixtures cover same-name package functions, receiver-type method dispatch, and explicit import aliases through the complete IndexCtx pipeline.
+- The import-alias fixture exposed a Windows path separator mismatch in resolver reachability keys; imported directory keys are now normalized with `filepath.ToSlash` before candidate matching.
+## 2026-07-21 Java and TypeScript cross-file truth assertions
+
+- Reused the Go truth relation framework for Java imported same-name classes and receiver dispatch.
+- Added TypeScript truth fixtures for same-name imports, receiver dispatch, and named import aliases.
+- Java has no import-alias syntax, so its import-risk fixture validates selection between identical class/member names from different packages.
+- TypeScript named imports now persist `MetaImportedName` on the import edge; resolver builds a file-scoped alias-to-original-name index before resolving calls.
+- Alias bindings retain the resolved import target file ID, preventing same-directory modules with identical exported names from being selected by directory reachability alone.
+- Root-level relative imports such as `./service` now probe the cleaned root-relative path even when `filepath.Dir(SourceFile)` is `.`, allowing import edges to link before alias resolution.
+## 2026-07-21 remaining-language truth fixtures
+
+- Added representative exact cross-file truth fixtures for C, C++, C#, JavaScript, Kotlin, PHP, Python, and Rust.
+- Each fixture includes a same-name wrong candidate and uses the shared exact-target and negative-target assertions.
+## 2026-07-21 truth quality gate
+
+- All language truth suites use a shared runner that reports passed/total/rate and requires a 100% pass rate.
+- The repository has no separate CI workflow configuration; the gate is part of the `indexer` Go test package and therefore runs under the existing `go test ./...` contract.
+## 2026-07-21 contract and cross-repository truth coverage
+
+- Cross-repository HTTP coverage now asserts exact provider/consumer contract node IDs, edge direction, `CrossRepo`, `Via`, and metadata, plus a same-path/different-method negative target.
+- Different-workspace coverage now indexes a real matching HTTP provider/consumer pair and asserts that no `matches` edge is created.

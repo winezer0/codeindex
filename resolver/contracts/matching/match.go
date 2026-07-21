@@ -2,6 +2,7 @@
 package matching
 
 import (
+	"reflect"
 	"sort"
 	"strings"
 
@@ -197,7 +198,7 @@ func metaMatch(a, b map[string]any) bool {
 		return false
 	}
 	for k, v := range a {
-		if b[k] != v {
+		if !reflect.DeepEqual(b[k], v) {
 			return false
 		}
 	}

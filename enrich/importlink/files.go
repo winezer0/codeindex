@@ -77,14 +77,12 @@ func findImportFile(g graph_store.Store, e *basetypes.Edge, importPath string) *
 			return file
 		}
 	}
-	if candidates := findFilesInImportDir(g, importPath); len(candidates) > 0 {
-		annotateImportCandidates(e, candidates, "importlink_import_dir")
+	if candidates := findFilesInImportDir(g, importPath); len(candidates) == 1 {
 		return candidates[0]
 	}
 	if last := lastPathComp(importPath); last != "" {
 		candidates := findFilesByLastDirComp(g, last)
-		annotateImportCandidates(e, candidates, "importlink_last_dir_component")
-		if len(candidates) > 0 {
+		if len(candidates) == 1 {
 			return candidates[0]
 		}
 	}
@@ -93,7 +91,12 @@ func findImportFile(g graph_store.Store, e *basetypes.Edge, importPath string) *
 
 func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 	base := normalizeImportPath(importPath)
-	out := []string{base}
+	var out []string
+	if basetypes.NormalizeImportSource(e.Source) == basetypes.SourceLocal {
+		sourceDir := importSourceDir(e)
+		out = append(out, filepath.ToSlash(filepath.Clean(filepath.Join(sourceDir, base))))
+	}
+	out = append(out, base)
 	if strings.Contains(base, ".") && !strings.Contains(base, "/") {
 		out = append(out, strings.ReplaceAll(base, ".", "/"))
 	}
@@ -237,6 +240,9 @@ func externalImportSource(e *basetypes.Edge, importPath string) string {
 	}
 	source := basetypes.NormalizeImportSource(e.Source)
 	if basetypes.IsExternalSource(source) {
+		return source
+	}
+	if source == basetypes.SourceLocal {
 		return source
 	}
 	if source == basetypes.SourceImport {

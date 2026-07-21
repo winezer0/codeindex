@@ -227,3 +227,40 @@ func TestMatch_GraphQLFieldMatch(t *testing.T) {
 		t.Fatalf("expected resolver provider, got %s", r.Matched[0].Provider.SymbolID)
 	}
 }
+
+// TestMatch_NestedMetadata 验证通用契约匹配安全比较切片和嵌套元数据。
+func TestMatch_NestedMetadata(t *testing.T) {
+	cases := []struct {
+		name         string
+		providerMeta map[string]any
+		consumerMeta map[string]any
+		wantMatches  int
+	}{
+		{
+			name:         "equal nested metadata",
+			providerMeta: map[string]any{"params": []string{"id"}, "schema": map[string]any{"type": "object"}},
+			consumerMeta: map[string]any{"params": []string{"id"}, "schema": map[string]any{"type": "object"}},
+			wantMatches:  1,
+		},
+		{
+			name:         "different nested metadata",
+			providerMeta: map[string]any{"params": []string{"id"}},
+			consumerMeta: map[string]any{"params": []string{"name"}},
+			wantMatches:  0,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reg := model.NewRegistry()
+			reg.Add(model.Contract{ID: "provider", Type: model.ContractTopic, Role: model.RoleProvider, Meta: tc.providerMeta})
+			reg.Add(model.Contract{ID: "consumer", Type: model.ContractTopic, Role: model.RoleConsumer, Meta: tc.consumerMeta})
+
+			result := Match(reg)
+
+			if len(result.Matched) != tc.wantMatches {
+				t.Fatalf("matched = %d, want %d", len(result.Matched), tc.wantMatches)
+			}
+		})
+	}
+}

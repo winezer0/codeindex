@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -50,30 +51,30 @@ func TestIndexCtx_CrossFileReference(t *testing.T) {
 func main() {
 	helper()
 }
+`,
+			"helper.go": `package main
 
-func helper() { doStuff() }
-
-func doStuff() {}
+func helper() {}
 `,
 		})
 
 	g, _, _ := IndexFixture(t, fixture, DefaultConfig())
 
-	// 验证调用链
 	mainNodes := FindNodesByName(g, "main")
 	require.Len(t, mainNodes, 1)
+	helperNodes := FindNodesByName(g, "helper")
+	require.Len(t, helperNodes, 1)
 
-	// main → helper 调用边
-	callEdges := 0
+	var resolvedCall *basetypes.Edge
 	for _, e := range g.GetOutEdges(mainNodes[0].ID) {
-		if e.Kind == basetypes.EdgeCalls {
-			target := g.GetNode(e.To)
-			if target != nil && target.Name == "helper" {
-				callEdges++
-			}
+		if e.Kind == basetypes.EdgeCalls && e.To == helperNodes[0].ID {
+			resolvedCall = e
+			break
 		}
 	}
-	assert.Equal(t, 1, callEdges, "main should call helper once")
+	require.NotNil(t, resolvedCall, "main call must target the exact helper node ID")
+	assert.Equal(t, basetypes.OriginASTResolved, resolvedCall.Origin)
+	assert.False(t, basetypes.IsExternalSource(resolvedCall.Source))
 }
 
 // TestIndexCtx_PackageIndex 验证包名索引构建和 import 解析。
@@ -115,28 +116,59 @@ func TestIndexCtx_ContractMatching(t *testing.T) {
 		AddGoFiles(map[string]string{
 			"handlers/user.go": `package handlers
 
-import "github.com/gin-gonic/gin"
+import "net/http"
 
-func Register(r *gin.Engine) {
-	r.GET("/api/users", getUsers)
+func Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/users", getUsers)
 }
 
-func getUsers(c *gin.Context) { c.JSON(200, nil) }
+func getUsers(http.ResponseWriter, *http.Request) {}
 `,
 			"client/api.go": `package client
 
-import "github.com/gin-gonic/gin"
+import "net/http"
 
-func FetchUsers(c *gin.Context) { c.GET("/api/users") }
+func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 `,
 		})
 
-	// 验证契约管线运行不 panic 且产出节点
-	var res *indexer.IndexResult
-	AssertNoPanic(t, func() {
-		_, _, res = IndexFixture(t, fixture, cfg)
-	})
+	g, _, res := IndexFixture(t, fixture, cfg)
 	assert.Greater(t, res.NodeCount, 0)
+
+	contracts := FindNodesByKind(g, basetypes.KindContract)
+	require.Len(t, contracts, 2)
+	roles := map[string]*basetypes.Node{}
+	for _, contract := range contracts {
+		role, _ := contract.Meta[basetypes.MetaRole].(string)
+		roles[role] = contract
+	}
+	provider := roles["provider"]
+	consumer := roles["consumer"]
+	require.NotNil(t, provider)
+	require.NotNil(t, consumer)
+	require.NotNil(t, FindContractEdge(g, basetypes.EdgeProvides, provider.ID))
+	require.NotNil(t, FindContractEdge(g, basetypes.EdgeConsumes, consumer.ID))
+	require.NotNil(t, FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches))
+}
+
+// FindContractEdge 查找指向指定契约的本地提供或消费边。
+func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID string) *basetypes.Edge {
+	for _, edge := range g.AllEdges() {
+		if edge != nil && edge.Kind == kind && edge.To == contractID {
+			return edge
+		}
+	}
+	return nil
+}
+
+// FindExactEdge 查找两端和类型完全匹配的边。
+func FindExactEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+	for _, edge := range g.GetOutEdges(from) {
+		if edge != nil && edge.To == to && edge.Kind == kind {
+			return edge
+		}
+	}
+	return nil
 }
 
 // TestIndexCtx_EmptyRepo 验证空仓库不 panic。

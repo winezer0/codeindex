@@ -1,0 +1,69 @@
+package resolver
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// TestBuildReachabilityIndexExpandsLocalModule 验证本地命名空间 module 使其目录对导入方可见。
+func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
+	store.AddNode(&basetypes.Node{ID: "member", Kind: basetypes.KindFile, FilePath: "common/member.cs"})
+	store.AddNode(&basetypes.Node{ID: "common-module", Kind: basetypes.KindModule, PkgName: "common", Source: basetypes.SourceLocal})
+	store.AddEdge(&basetypes.Edge{
+		From: "caller", To: "common-module", Kind: basetypes.EdgeImports,
+		Source: basetypes.SourceLocal, SourceFile: "src/main.cs",
+	})
+
+	ctx := buildResolverContext(store)
+
+	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
+	assert.True(t, reachable)
+}
+
+// TestBuildReachabilityIndexNormalizesImportedDirectory 验证导入目录键跨平台统一使用斜杠。
+func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "cmd/main.go"})
+	store.AddNode(&basetypes.Node{ID: "service", Kind: basetypes.KindFile, FilePath: "internal/service/service.go"})
+	store.AddEdge(&basetypes.Edge{
+		From: "caller", To: "service", Kind: basetypes.EdgeImports,
+		Source: basetypes.SourceImport, SourceFile: "cmd/main.go",
+	})
+
+	ctx := buildResolverContext(store)
+
+	_, reachable := ctx.reachableDirsByFile["cmd/main.go"]["internal/service"]
+	assert.True(t, reachable)
+}
+
+// TestBuildReachabilityIndexRecordsImportedSymbolAlias 验证导入符号别名可恢复原始名称。
+func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: "service.ts"})
+	store.AddEdge(&basetypes.Edge{
+		Kind: basetypes.EdgeImports, SourceFile: "main.ts", Alias: "runService", To: "service-file",
+		Source: basetypes.SourceDep,
+		Meta: map[string]any{
+			basetypes.MetaImportedName: "execute",
+			basetypes.MetaImportPath:   "external-sdk",
+		},
+	})
+
+	ctx := buildResolverContext(store)
+
+	got, ok := ctx.importedSymbol("main.ts", "runService")
+	assert.True(t, ok)
+	assert.Equal(t, importedSymbol{
+		name:         "execute",
+		importPath:   "external-sdk",
+		source:       basetypes.SourceDep,
+		targetFileID: "service-file",
+	}, got)
+	_, ok = ctx.importedSymbol("main.ts", "other")
+	assert.False(t, ok)
+}

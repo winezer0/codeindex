@@ -60,6 +60,88 @@ func TestResolveByName_SamePackage(t *testing.T) {
 	}
 }
 
+// TestResolveByName_ExactResolutionClearsParserMeta 验证精确解析清除已失效的 parser 标记。
+func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
+	store := newTestStore()
+	edge := makeEdge(
+		"fn_caller",
+		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(),
+		basetypes.EdgeCalls,
+	)
+	edge.Meta = map[string]any{
+		basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
+		basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
+	}
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "pkg_a/handler.go", "pkg_a"),
+			makeNode("fn_target", basetypes.KindFunction, "Process", "pkg_a/process.go", "pkg_a"),
+		},
+		[]*basetypes.Edge{edge},
+	)
+
+	if count := New(store).ResolveAll(); count != 1 {
+		t.Fatalf("expected 1 resolution, got %d", count)
+	}
+	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
+	if resolved == nil {
+		t.Fatal("expected exact resolved edge")
+	}
+	if _, ok := resolved.Meta[basetypes.MetaResolverReason]; ok {
+		t.Fatalf("exact resolved edge retained resolver reason: %v", resolved.Meta)
+	}
+	if _, ok := resolved.Meta[basetypes.MetaResolverScope]; ok {
+		t.Fatalf("exact resolved edge retained resolver scope: %v", resolved.Meta)
+	}
+}
+
+// TestClearResolvedParserMeta_PreservesWeakReason 验证低置信解析原因不会被清除。
+func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
+	edge := &basetypes.Edge{
+		Origin: basetypes.OriginTextMatched,
+		Meta: map[string]any{
+			basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
+			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
+		},
+	}
+
+	clearResolvedParserMeta(edge)
+
+	if edge.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCrossFileOrDynamic {
+		t.Fatalf("weak resolver reason was removed: %v", edge.Meta)
+	}
+}
+
+// TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge 验证最终收敛覆盖其他阶段已解析的边。
+func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
+	store := newTestStore()
+	edge := &basetypes.Edge{
+		From:   "fn_caller",
+		To:     "fn_target",
+		Kind:   basetypes.EdgeCalls,
+		Origin: basetypes.OriginASTResolved,
+		Meta: map[string]any{
+			basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
+			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
+		},
+	}
+	store.AddBatch(
+		[]*basetypes.Node{
+			makeNode("fn_caller", basetypes.KindFunction, "Caller", "main.go", "pkg"),
+			makeNode("fn_target", basetypes.KindFunction, "Run", "run.go", "pkg"),
+		},
+		[]*basetypes.Edge{edge},
+	)
+
+	if count := New(store).ResolveAll(); count != 0 {
+		t.Fatalf("expected no rewrites, got %d", count)
+	}
+	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
+	if _, ok := resolved.Meta[basetypes.MetaResolverReason]; ok {
+		t.Fatalf("already resolved edge retained resolver reason: %v", resolved.Meta)
+	}
+}
+
 // TestResolveByName_AmbiguousFallbackRecordsCandidates 验证 ambiguous fallback 记录候选元数据。
 func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 	store := newTestStore()

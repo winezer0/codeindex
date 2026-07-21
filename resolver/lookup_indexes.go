@@ -8,11 +8,19 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+type importedSymbol struct {
+	name         string
+	importPath   string
+	source       string
+	targetFileID string
+}
+
 func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 	add := func(callerFile, dir string) {
 		if callerFile == "" || dir == "" {
 			return
 		}
+		dir = filepath.ToSlash(filepath.Clean(dir))
 		set := ctx.reachableDirsByFile[callerFile]
 		if set == nil {
 			set = make(map[string]struct{})
@@ -28,7 +36,14 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 	}
 
 	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+		ctx.addImportAlias(e)
 		if e.To == "" {
+			continue
+		}
+		if modulePath := localImportModulePath(g, e); modulePath != "" {
+			if files := ctx.dirIndex[modulePath]; len(files) > 0 {
+				add(e.SourceFile, filepath.Dir(files[0].FilePath))
+			}
 			continue
 		}
 		importPath, ok := parseImportTarget(e.To)
@@ -53,6 +68,50 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 			add(e.SourceFile, importedDir)
 		}
 	}
+}
+
+// addImportAlias 记录文件内导入别名到原始符号名的映射。
+func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
+	if edge == nil || edge.SourceFile == "" || edge.Alias == "" || edge.Meta == nil {
+		return
+	}
+	importedName, _ := edge.Meta[basetypes.MetaImportedName].(string)
+	if importedName == "" || importedName == edge.Alias {
+		return
+	}
+	aliases := ctx.importAliasesByFile[edge.SourceFile]
+	if aliases == nil {
+		aliases = make(map[string]importedSymbol)
+		ctx.importAliasesByFile[edge.SourceFile] = aliases
+	}
+	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
+	if importPath == "" {
+		importPath = basetypes.ParseUnifiedNodeID(edge.To).PkgName
+	}
+	aliases[edge.Alias] = importedSymbol{
+		name:         importedName,
+		importPath:   importPath,
+		source:       edge.Source,
+		targetFileID: edge.To,
+	}
+}
+
+// importedSymbol 返回文件内导入别名对应的原始符号和目标文件。
+func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbol, bool) {
+	imported, ok := ctx.importAliasesByFile[filePath][name]
+	return imported, ok
+}
+
+// localImportModulePath 返回本地 import module 的包路径。
+func localImportModulePath(g graph_store.Store, edge *basetypes.Edge) string {
+	if edge == nil || basetypes.IsExternalSource(edge.Source) {
+		return ""
+	}
+	target := g.GetNode(edge.To)
+	if target == nil || target.Kind != basetypes.KindModule {
+		return ""
+	}
+	return filepath.ToSlash(target.PkgName)
 }
 
 func (ctx *ResolverContext) findFilesByLastDirComp(last string) []*basetypes.Node {
