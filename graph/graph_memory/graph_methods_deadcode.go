@@ -4,9 +4,11 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// DeadCodeCandidates 内存实现：筛选疑似死代码节点
-// 遍历指定类型节点，过滤掉存在合法入边的节点，最终得到无有效引用的死代码候选节点
-// 内存端采用全量遍历+边过滤逻辑；磁盘后端可通过单条查询批量筛选，避免加载完整入边数据
+// DeadCodeCandidates in-memory implementation: filters suspected dead code nodes.
+// Iterates over nodes of specified kinds, filtering out those with valid in-edges,
+// ultimately yielding dead code candidate nodes with no valid references.
+// The in-memory side uses full traversal plus edge filtering; the disk backend can
+// batch-filter via a single query to avoid loading complete in-edge data.
 func (g *Graph) DeadCodeCandidates(allowedNodeKinds []basetypes.NodeKind, allowedInEdgeKinds map[basetypes.NodeKind][]basetypes.EdgeKind) []*basetypes.Node {
 	if len(allowedNodeKinds) == 0 {
 		return nil

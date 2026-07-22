@@ -2,7 +2,7 @@ package graph_store
 
 import "github.com/winezer0/parser/basetypes"
 
-// RetargetEdge 修改边目标并返回存储重索引描述；目标未变化时返回 false。
+// RetargetEdge modifies the edge target and returns a storage reindex description; returns false when the target is unchanged.
 func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	if edge == nil || newTo == "" || edge.To == newTo {
 		return EdgeReindex{}, false
@@ -12,7 +12,7 @@ func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 	return EdgeReindex{Edge: edge, OldTo: oldTo}, true
 }
 
-// RewriteEdgeTarget 原子表达单条边目标修改和存储重索引。
+// RewriteEdgeTarget atomically expresses single-edge target modification and storage reindexing.
 func RewriteEdgeTarget(store Store, edge *basetypes.Edge, newTo string) bool {
 	reindex, changed := RetargetEdge(edge, newTo)
 	if !changed || store == nil {

@@ -9,7 +9,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestMultiIndexer_RegisterWorkspace 验证 workspace 注册。
+// TestMultiIndexer_RegisterWorkspace verifies workspace registration.
 func TestMultiIndexer_RegisterWorkspace(t *testing.T) {
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
@@ -23,7 +23,7 @@ func TestMultiIndexer_RegisterWorkspace(t *testing.T) {
 	assert.Contains(t, repos, "backend")
 }
 
-// TestMultiIndexer_SameWorkspace 验证同 workspace 判定。
+// TestMultiIndexer_SameWorkspace verifies same-workspace determination.
 func TestMultiIndexer_SameWorkspace(t *testing.T) {
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
@@ -36,7 +36,7 @@ func TestMultiIndexer_SameWorkspace(t *testing.T) {
 	assert.False(t, mi.SameWorkspace("frontend", "utils"))
 }
 
-// TestMultiIndexer_CanCrossWorkspace 验证跨 workspace 依赖。
+// TestMultiIndexer_CanCrossWorkspace verifies cross-workspace dependencies.
 func TestMultiIndexer_CanCrossWorkspace(t *testing.T) {
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
@@ -48,17 +48,17 @@ func TestMultiIndexer_CanCrossWorkspace(t *testing.T) {
 
 	assert.True(t, mi.CanCrossWorkspace("myapp", "lib"))
 	assert.False(t, mi.CanCrossWorkspace("lib", "myapp"))
-	// 同 workspace 始终允许
+	// Same workspace always allowed
 	assert.True(t, mi.CanCrossWorkspace("myapp", "myapp"))
 }
 
-// TestMultiIndexer_WorkspaceForRepo 验证反向查找。
+// TestMultiIndexer_WorkspaceForRepo verifies reverse lookup.
 func TestMultiIndexer_WorkspaceForRepo(t *testing.T) {
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	mi := NewMultiIndexer(g, reg, zap.NewNop())
 
-	// 通过 RegisterWorkspace 注册
+	// Registered via RegisterWorkspace
 	mi.RegisterWorkspace("myapp", []string{"frontend", "backend"})
 
 	ws := mi.workspaceForRepo("frontend")
@@ -68,7 +68,7 @@ func TestMultiIndexer_WorkspaceForRepo(t *testing.T) {
 	assert.Empty(t, ws)
 }
 
-// TestMultiIndexer_EmptyWorkspace 验证空 workspace。
+// TestMultiIndexer_EmptyWorkspace verifies empty workspace.
 func TestMultiIndexer_EmptyWorkspace(t *testing.T) {
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()

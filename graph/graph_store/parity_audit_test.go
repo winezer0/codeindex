@@ -13,35 +13,47 @@ import (
 	"testing"
 )
 
-// 静态规范一致性校验用例，专门用于管控代码图中节点、边枚举常量冗余废弃问题
+// Static spec consistency test cases, dedicated to controlling the redundancy and
+// abandonment of node and edge enumeration constants in the code graph.
 
-// 本次审计检测出6处完全无任何代码引用的孤立枚举常量：
-// 5个关联边类型 EdgeKind
-// 1个节点类型 NodeKind
+// This audit detected 6 orphan enumeration constants with zero code references:
+// 5 associated edge types (EdgeKind)
+// 1 node type (NodeKind)
 //
 //	parity_audit_test.go:77: schema-parity audit found 6 orphan kind(s) — wire emitter or remove from schema:
-//	       EdgeKind.EdgeCoChange 定义文件 internal\graph\edge_kind.go:432
-//	       EdgeKind.EdgeCoveredBy 定义文件 internal\graph\edge_kind.go:237
-//	       EdgeKind.EdgeExecutesProcess 定义文件 internal\graph\edge_kind.go:171
-//	       EdgeKind.EdgeSemanticallyRelated 定义文件 internal\graph\edge_kind.go:420
-//	       EdgeKind.EdgeSimilarTo 定义文件 internal\graph\edge_kind.go:409
-//	       NodeKind.KindBuiltin 定义文件 internal\graph\node_kind.go:68
+//	       EdgeKind.EdgeCoChange declared at internal\graph\edge_kind.go:432
+//	       EdgeKind.EdgeCoveredBy declared at internal\graph\edge_kind.go:237
+//	       EdgeKind.EdgeExecutesProcess declared at internal\graph\edge_kind.go:171
+//	       EdgeKind.EdgeSemanticallyRelated declared at internal\graph\edge_kind.go:420
+//	       EdgeKind.EdgeSimilarTo declared at internal\graph\edge_kind.go:409
+//	       NodeKind.KindBuiltin declared at internal\graph\node_kind.go:68
 
-// 图结构定义与提取器一致性审计
+// Graph schema definition vs. extractor consistency audit.
 //
-// graph 包内部定义了约30种节点类型 NodeKind、55种关联边类型 EdgeKind。
-// 如果缺少回归防护校验，图结构定义会逐渐腐化：新增常量时配套完整注释，但无人对接数据生成逻辑，
-// 该常量会长期残留、失去实际业务用途。历史上曾出现同类问题：KindRelease 常量定义并注释多版本，
-// 却没有任何提取器真正生成过该类型节点。
+// The graph package defines approximately 30 node types (NodeKind) and 55 associated
+// edge types (EdgeKind). Without regression guard checks, the graph schema definitions
+// gradually decay: new constants are added with complete comments, but no one wires up
+// the data generation logic, leaving the constant to linger long past its useful life.
+// A historical example of this class of problem: the KindRelease constant was defined and
+// commented across multiple versions, yet no extractor ever actually emitted a node of
+// that type.
 //
-// TestSchemaParityAudit 会遍历仓库下全部Go源码（排除工作区目录、第三方依赖vendor、编译产物），
-// 强制校验：每一个声明的 NodeKind、EdgeKind 常量，必须在**定义文件之外**至少存在一处代码引用。
+// TestSchemaParityAudit walks all Go source files under the repo (excluding workspace
+// directories, third-party vendor dependencies, and build artifacts) and enforces: every
+// declared NodeKind and EdgeKind constant must have at least one code reference **outside
+// its own declaration file**.
 //
-// 此处“被引用”指：该常量标识符出现在业务源码中，包括解析器、提取器、语义增强器、代码分析器、下游消费逻辑；
-// 测试代码内的引用同样生效——覆盖对应消费逻辑的测试，也可证明该类型具备真实业务用途。
+// "Referenced" here means: the constant identifier appears in business source code,
+// including parsers, extractors, semantic enrichers, code analyzers, and downstream
+// consumption logic. References inside test code also count — tests covering the
+// corresponding consumption logic likewise prove that the type has real business utility.
 //
-// 审计失败时，报错信息会列出孤立常量名称，并标注其定义文件，便于后续处理：要么对接数据生成逻辑，要么直接删除废弃常量。
-// 预留占位常量（当前已定义、数据生成逻辑在下迭代开发）可加入白名单并标注延期理由，将“遗漏未对接”转为“主动延期规划”。
+// When the audit fails, the error message lists the orphan constant names and annotates
+// their declaration files, making it easy to follow up: either wire up the data generation
+// logic or simply delete the abandoned constant. Placeholder constants (currently defined,
+// with data generation logic planned for the next iteration) can be added to a whitelist
+// with a documented deferral reason, turning "overlooked and unwired" into "actively
+// deferred planning".
 func TestSchemaParityAudit(t *testing.T) {
 	repoRoot, err := findRepoRoot()
 	if err != nil {
@@ -84,187 +96,231 @@ func TestSchemaParityAudit(t *testing.T) {
 	}
 }
 
-// reservedKinds 为显式白名单，用于存放已定义、但刻意暂未实现业务生成逻辑的常量。
-// 每条记录都必须附带注释说明原因；不允许因疏漏而遗留在此。
-// 对应处理方案：要么补全生成逻辑，要么直接删除该常量定义。
+// reservedKinds is an explicit whitelist for constants that are defined but whose
+// business generation logic has intentionally not yet been implemented. Every entry
+// must be accompanied by a comment explaining the reason; no constant should remain here
+// simply because of an oversight. Follow-up options: either complete the generation
+// logic or delete the constant definition outright.
 var reservedKinds = map[string]bool{
-	// 以下6个EdgeKind在本项目之前的版本中已定义为孤立常量，保留在whitelist中以备后续业务对接
-	// EdgeCoChange: 基于 Git 提交历史的文件协同变更关系边。
-	// 需要 git log --name-only 的离线统计流程，非索引器主路径产物，
-	// emit site 将作为独立 enricher 在下一轮接入。
+	// The following 6 EdgeKind constants were defined as orphans in previous versions
+	// of this project and are kept in the whitelist for future business wiring.
+	//
+	// EdgeCoChange: file co-change relation edges based on Git commit history.
+	// Requires an offline statistics pipeline via git log --name-only; not a product
+	// of the indexer's main path. The emit site will be added as a standalone enricher
+	// in the next iteration.
 	"EdgeCoChange": true,
-	// EdgeCoveredBy: 函数/方法与测试用例的覆盖率关联边。
-	// 依赖外部覆盖率数据（如 go test -coverprofile、lcov），emit site
-	// 计划以覆盖率 enricher 形式接入，当前仅保留类型常量。
+	// EdgeCoveredBy: coverage association edges linking functions/methods to test cases.
+	// Depends on external coverage data (e.g., go test -coverprofile, lcov). The emit site
+	// is planned to be wired as a coverage enricher; currently only the type constant is
+	// retained.
 	"EdgeCoveredBy": true,
-	// EdgeExecutesProcess: 函数拉起的外部进程关联边，需从目标为进程
-	// 类型节点的 EdgeCalls 自动派生。当前进程节点 emit 尚未就绪，
-	// 派生边相应推迟。
+	// EdgeExecutesProcess: external-process-spawning edges, auto-derived from EdgeCalls
+	// whose target is a process-type node. Process-node emission is not yet ready, so
+	// the derived edge is deferred accordingly.
 	"EdgeExecutesProcess": true,
-	// EdgeSemanticallyRelated: 克隆检测后的图谱扩散平滑关系边。
-	// 依赖 EdgeSimilarTo 的合成结果，emit 与其同一 pipeline，同步延迟。
+	// EdgeSemanticallyRelated: graph diffusion smoothing relation edges produced after
+	// clone detection. Depends on the synthesis result of EdgeSimilarTo; its emit shares
+	// the same pipeline and is deferred in sync.
 	"EdgeSemanticallyRelated": true,
-	// EdgeSimilarTo: 代码克隆检测关系边（MinHash + LSH 流程）。
-	// 节点元数据 clone_sig 已写入，但全局候选对生成与边合成作为独立
-	// pipeline 在后续 sprint 接入，当前仅声明常量与查询路径。
+	// EdgeSimilarTo: code clone detection relation edges (MinHash + LSH pipeline).
+	// Node metadata clone_sig has already been written, but global candidate-pair
+	// generation and edge synthesis are planned as a standalone pipeline in a future
+	// sprint; currently only the constant and query path are declared.
 	"EdgeSimilarTo": true,
-	// KindBuiltin: 语言内置对象节点。当前以存根 ID 前缀 "builtin::"
-	// 方式间接表达，尚未作为正式 NodeKind 由解析器直接 emit；
-	// 待多语言统一存根/内置符号模型后切换为真实节点类型。
+	// KindBuiltin: language built-in object nodes. Currently expressed indirectly via
+	// the stub ID prefix "builtin::", not yet emitted as a formal NodeKind by the
+	// parser. Will be switched to a real node type once the multi-language unified
+	// stub/builtin symbol model is ready.
 	"KindBuiltin": true,
 
-	// ===== 以下为新增孤立常量（2026-07 审计新增 第二批 20 个 EdgeKind） =====
+	// ===== Newly added orphan constants (2026-07 audit, 2nd batch: 20 EdgeKind) =====
 
-	// EdgeReturns: 函数/方法关联至其返回值类型。
-	// 语义边类型常量已声明，待 P2 CallProcessor 增强输出时接入独立 emit。
+	// EdgeReturns: links a function/method to its return-value type.
+	// The semantic edge-type constant is declared; independent emit will be wired
+	// when P2 CallProcessor enhances its output.
 	"EdgeReturns": true,
-	// EdgeTypedAs: 变量、参数、结构体字段、常量关联至其声明的类型。
-	// 类型关联语义明确，待类型绑定增强模块完成 emit 对接。
+	// EdgeTypedAs: links variables, parameters, struct fields, and constants to their
+	// declared type. The type-association semantics are clear; emit wiring will be
+	// done when the type-binding enhancement module is complete.
 	"EdgeTypedAs": true,
-	// EdgeCaptures: 闭包节点关联至其捕获的外部变量/标识符。
-	// 闭包捕获语义已建模，待 ClosureProcessor 深度实现后 emit。
+	// EdgeCaptures: links a closure node to the external variables/identifiers it
+	// captures. Closure-capture semantics are already modeled; emit will follow once
+	// ClosureProcessor is fully implemented.
 	"EdgeCaptures": true,
-	// EdgeAccessesField: 函数/方法与其读写的结构体字段、类成员属性关联。
-	// 由目标为字段节点的 EdgeReads/EdgeWrites 合并生成，字段级解析器未就绪。
+	// EdgeAccessesField: links a function/method to the struct fields or class-member
+	// properties it reads or writes. Synthesized by merging EdgeReads/EdgeWrites whose
+	// target is a field node; the field-level resolver is not yet ready.
 	"EdgeAccessesField": true,
-	// EdgeReadsEnv: 函数/方法与其读取的环境变量关联。
-	// 由目标为环境变量类型的 EdgeReadsConfig 同步生成，环境变量专用解析未就绪。
+	// EdgeReadsEnv: links a function/method to the environment variables it reads.
+	// Synchronized from EdgeReadsConfig whose target is an env-var type; the dedicated
+	// env-var resolver is not yet ready.
 	"EdgeReadsEnv": true,
-	// EdgeGeneratedBy: 自动生成文件与其原始定义文件关联。
-	// 代码生成溯源功能，依赖契约文件解析器（proto/GraphQL/OpenAPI）emit。
+	// EdgeGeneratedBy: links an auto-generated file to its original definition file.
+	// Code-generation provenance feature; depends on contract-file parsers
+	// (proto/GraphQL/OpenAPI) for emit.
 	"EdgeGeneratedBy": true,
-	// EdgeOwns: 团队与文件、目录的归属关联，数据取自 CODEOWNERS。
-	// CODEOWNERS 解析器尚未接入图谱数据流，当前仅保留类型常量。
+	// EdgeOwns: ownership association between teams and files/directories; data sourced
+	// from CODEOWNERS. The CODEOWNERS parser has not yet been wired into the graph data
+	// flow; currently only the type constant is retained.
 	"EdgeOwns": true,
-	// EdgeAuthored: 人员/团队与其最后修改的代码节点关联。
-	// Git blame 离线统计产物，emit 计划作为独立 enricher 接入。
+	// EdgeAuthored: links a person/team to the code nodes they last modified.
+	// A Git blame offline-statistics product; emit is planned as a standalone enricher.
 	"EdgeAuthored": true,
-	// EdgeLicensedAs: 文件与其 SPDX 开源许可证关联。
-	// 合规审计功能，当前仅在常量层声明，待许可证扫描模块开发后 emit。
+	// EdgeLicensedAs: links a file to its SPDX open-source license.
+	// Compliance-audit feature; currently declared only at the constant level. Emit will
+	// follow once the license-scanning module is developed.
 	"EdgeLicensedAs": true,
-	// EdgeMatches: 消费方契约与匹配成功的提供方契约关联。
-	// 跨服务契约匹配查询路径已预留，待契约匹配流程完善后 emit。
+	// EdgeMatches: links a consumer contract to the matching provider contract.
+	// The cross-service contract-matching query path is reserved; emit will follow once
+	// the contract-matching flow is complete.
 	"EdgeMatches": true,
-	// EdgeHandlesRoute: 请求处理函数与路由契约节点关联。
-	// 路由路由专用关联类型，跟随 RouteProcessor 增强输出时 emit。
+	// EdgeHandlesRoute: links a request-handling function to a route contract node.
+	// Dedicated route-association type; emit will follow RouteProcessor output
+	// enhancements.
 	"EdgeHandlesRoute": true,
-	// EdgeProducesTopic: 消息发送函数与目标消息主题节点关联。
-	// 消息中间件发送端语义边，跟随 PubSubProcessor 完善时 emit。
+	// EdgeProducesTopic: links a message-sending function to the destination
+	// message-topic node. Messaging-middleware producer-side semantic edge; emit will
+	// follow PubSubProcessor improvements.
 	"EdgeProducesTopic": true,
-	// EdgeConsumesTopic: 消费函数/方法与订阅的主题节点关联。
-	// 消息中间件消费端语义边，跟随 PubSubProcessor 完善时 emit。
+	// EdgeConsumesTopic: links a consumer function/method to the topic node it
+	// subscribes to. Messaging-middleware consumer-side semantic edge; emit will follow
+	// PubSubProcessor improvements.
 	"EdgeConsumesTopic": true,
-	// EdgeModelsTable: ORM 模型类型/类与其持久化存储的数据表节点关联。
-	// 各语言 ORM 解析器实现进度不一，当前无统一 emit。
+	// EdgeModelsTable: links an ORM model type/class to its persisted data-table node.
+	// ORM parser implementation progress varies across languages; no unified emit
+	// currently exists.
 	"EdgeModelsTable": true,
-	// EdgeRendersChild: 父组件与模板中渲染的子组件关联。
-	// 前端组件依赖树构建，依赖 JSX/TSX/Vue/Svelte 模板增强解析器 emit。
+	// EdgeRendersChild: links a parent component to child components rendered in its
+	// template. Front-end component dependency-tree construction; depends on
+	// JSX/TSX/Vue/Svelte template-enhanced parsers for emit.
 	"EdgeRendersChild": true,
-	// EdgeConfigures: 工作负载资源与 ConfigMap/Secret 关联。
-	// K8s 基础设施图谱边，依赖 K8s 配置清单解析器 emit。
+	// EdgeConfigures: links a workload resource to a ConfigMap/Secret.
+	// K8s infrastructure graph edge; depends on the K8s manifest parser for emit.
 	"EdgeConfigures": true,
-	// EdgeMounts: K8s 工作负载资源与挂载卷来源关联。
-	// K8s 存储卷挂载语义，依赖 K8s 配置清单解析器 emit。
+	// EdgeMounts: links a K8s workload resource to its mounted volume source.
+	// K8s storage-volume mount semantics; depends on the K8s manifest parser for emit.
 	"EdgeMounts": true,
-	// EdgeExposes: 资源或容器镜像与对外暴露的端口关联。
-	// 基础设施端口溯源，依赖 K8s/Dockerfile 配置解析器 emit。
+	// EdgeExposes: links a resource or container image to the ports it exposes.
+	// Infrastructure port provenance; depends on K8s/Dockerfile config parsers for emit.
 	"EdgeExposes": true,
-	// EdgeDependsOn: 基础设施实体间的运行时/编译构建依赖及 dbt 数据溯源。
-	// 多场景通用依赖边，需 K8s/dbt/SQLMesh 解析器分别 emit。
+	// EdgeDependsOn: runtime/build dependencies between infrastructure entities, plus
+	// dbt data provenance. Multi-scenario general-purpose dependency edge; requires
+	// separate emit from K8s/dbt/SQLMesh parsers.
 	"EdgeDependsOn": true,
-	// EdgeUsesEnv: K8s 工作负载或 Docker 镜像与环境变量配置键关联。
-	// 基础设施侧变量声明关联，依赖 K8s/Dockerfile 解析器 emit。
+	// EdgeUsesEnv: links a K8s workload or Docker image to environment-variable config
+	// keys. Infrastructure-side variable-declaration association; depends on
+	// K8s/Dockerfile parsers for emit.
 	"EdgeUsesEnv": true,
 
-	// ===== 以下为新增孤立常量（2026-07 审计新增 第一批） =====
+	// ===== Newly added orphan constants (2026-07 audit, 1st batch) =====
 
-	// EdgeQueries: HTTP/GraphQL/REST接口查询参数适配关联边。
-	// 当前查询参数通过节点元数据 query_params 存储，尚未独立为边类型；
-	// 待查询参数溯源增强时接入独立 emit。
+	// EdgeQueries: HTTP/GraphQL/REST query-parameter adaptation association edges.
+	// Query parameters are currently stored in node metadata query_params and have not
+	// been promoted to a standalone edge type. Independent emit will be wired when
+	// query-parameter provenance enhancement is implemented.
 	"EdgeQueries": true,
-	// EdgeReExports: 模块重导出（re-export）关联边。
-	// TypeScript/JavaScript 的 export * from 场景尚未有独立边类型 emit，
-	// 当前通过转译为 EdgeImports + EdgeDefines 组合表达。
+	// EdgeReExports: module re-export association edges.
+	// The TypeScript/JavaScript "export * from" scenario has no dedicated edge-type
+	// emit yet; it is currently expressed as a combination of EdgeImports + EdgeDefines.
 	"EdgeReExports": true,
-	// EdgeReadsCol: 函数/方法读取数据库列的关联边。
-	// 列级字段溯源功能，与 EdgeWritesCol 配套；列节点 emit 未就绪，同步延迟。
+	// EdgeReadsCol: edges linking a function/method to database columns it reads.
+	// Column-level field provenance feature, paired with EdgeWritesCol. Column-node
+	// emit is not yet ready; deferred in sync.
 	"EdgeReadsCol": true,
-	// EdgeReadsConfig: 函数/方法读取配置项的关联边。
-	// 配置溯源功能，与 EdgeWritesConfig 配套；依赖配置提取器 emit，尚未开发。
+	// EdgeReadsConfig: edges linking a function/method to configuration items it reads.
+	// Configuration provenance feature, paired with EdgeWritesConfig. Depends on the
+	// config extractor for emit; not yet developed.
 	"EdgeReadsConfig": true,
-	// EdgeTogglesFlag: 函数/方法切换特性开关的关联边。
-	// 功能标记（Feature Flag）跟踪，需特性开关解析器 emit 接入后启用。
+	// EdgeTogglesFlag: edges linking a function/method to feature flags it toggles.
+	// Feature-flag tracking; requires the feature-flag parser to be wired for emit
+	// before it can be enabled.
 	"EdgeTogglesFlag": true,
-	// EdgeWritesCol: 函数/方法写入数据库列的关联边。
-	// 列级字段溯源功能，与 EdgeReadsCol 配套；列节点 emit 未就绪，同步延迟。
+	// EdgeWritesCol: edges linking a function/method to database columns it writes.
+	// Column-level field provenance feature, paired with EdgeReadsCol. Column-node
+	// emit is not yet ready; deferred in sync.
 	"EdgeWritesCol": true,
-	// EdgeWritesConfig: 函数/方法写入配置项的关联边。
-	// 配置溯源功能，与 EdgeReadsConfig 配套；依赖配置提取器 emit，尚未开发。
+	// EdgeWritesConfig: edges linking a function/method to configuration items it
+	// writes. Configuration provenance feature, paired with EdgeReadsConfig. Depends on
+	// the config extractor for emit; not yet developed.
 	"EdgeWritesConfig": true,
 
-	// KindAgent: CI/CD Agent/Worker 节点类型。
-	// 后续用于 GitHub Actions/Jenkins/Argo Workflow 等 CI Agent 的代码建模，
-	// 当前 Agent 相关功能通过工作流节点间接表达，尚未独立 emit。
+	// KindAgent: CI/CD Agent/Worker node type.
+	// Will be used for code modeling of CI agents such as GitHub Actions, Jenkins, and
+	// Argo Workflow. Agent-related functionality is currently expressed indirectly via
+	// workflow nodes; no independent emit yet.
 	"KindAgent": true,
-	// KindArtifact: 构建产物/制品的节点类型。
-	// 用于跟踪 Docker 镜像、jar/war 包、npm 包等构建产物与源码的关联关系；
-	// 依赖 CI/CD 管道数据接入，目前无 emit site。
+	// KindArtifact: build artifact / deliverable node type.
+	// Used to track the association between build artifacts (Docker images, jar/war
+	// packages, npm packages, etc.) and source code. Depends on CI/CD pipeline data
+	// ingestion; no emit site currently exists.
 	"KindArtifact": true,
-	// KindColumn: 数据库列/字段的节点类型。
-	// 用于列级字段溯源分析，与 EdgeReadsCol/EdgeWritesCol 配套；
-	// 需要数据库 Schema 解析器 emit，当前仅保留节点类型定义。
+	// KindColumn: database column / field node type.
+	// Used for column-level field provenance analysis, paired with EdgeReadsCol /
+	// EdgeWritesCol. Requires a database Schema parser for emit; currently only the
+	// node-type definition is retained.
 	"KindColumn": true,
-	// KindConfigKey: 配置项的节点类型。
-	// 与 EdgeReadsConfig/EdgeWritesConfig 配套，实现配置溯源分析；
-	// 需要配置文件的统一解析器 emit，当前仅保留定义。
+	// KindConfigKey: configuration item node type.
+	// Paired with EdgeReadsConfig / EdgeWritesConfig to enable configuration provenance
+	// analysis. Requires a unified config-file parser for emit; currently only the
+	// definition is retained.
 	"KindConfigKey": true,
-	// KindDoc: 文档类节点类型。
-	// 用于 Markdown/AsciiDoc/JSDoc/TSDoc 等文档内容的符号建模；
-	// 后续文档提取器可生成独立文档节点并与代码节点建立引用边。
+	// KindDoc: documentation node type.
+	// Used for symbolic modeling of documentation content such as Markdown, AsciiDoc,
+	// JSDoc, and TSDoc. A future documentation extractor can generate standalone
+	// documentation nodes and establish reference edges to code nodes.
 	"KindDoc": true,
-	// KindFixture: 测试夹具/固定数据的节点类型。
-	// 用于标识测试用例的 fixture 函数或数据文件，辅助测试影响分析；
-	// 当前 fixture 无独立节点类型，待测试增强功能开发时接入。
+	// KindFixture: test fixture / fixed-data node type.
+	// Used to identify fixture functions or data files for test cases, aiding test
+	// impact analysis. Fixtures currently have no dedicated node type; will be wired
+	// when test-enhancement features are developed.
 	"KindFixture": true,
-	// KindFlag: 特性开关/功能标记的节点类型。
-	// 与 EdgeTogglesFlag 配套使用，追踪开关定义与读取位置；
-	// 需要 Flag 配置解析器 emit，尚未开发。
+	// KindFlag: feature-flag / feature-toggle node type.
+	// Used with EdgeTogglesFlag to track flag definitions and their read locations.
+	// Requires a Flag config parser for emit; not yet developed.
 	"KindFlag": true,
-	// KindGRPC: gRPC Service 定义节点类型。
-	// 用于 gRPC protobuf service → 实现方法 → 调用链路的端到端建模；
-	// 当前 gRPC 调用解析实际以普通函数节点加 EdgeCalls 表达，未独立 emit。
+	// KindGRPC: gRPC Service definition node type.
+	// Used for end-to-end modeling of gRPC protobuf service → implementation method →
+	// call chain. gRPC call resolution is currently expressed as ordinary function
+	// nodes plus EdgeCalls; no independent emit yet.
 	"KindGRPC": true,
-	// KindImage: Docker/OCI 容器镜像节点类型。
-	// 用于镜像构建链路追踪，与 KindArtifact 配合覆盖容器化部署场景；
-	// 需要容器化部署配置（Dockerfile、K8s manifest）提取器 emit。
+	// KindImage: Docker/OCI container image node type.
+	// Used for image build-chain tracking, combined with KindArtifact to cover
+	// containerized deployment scenarios. Requires containerized-deployment config
+	// (Dockerfile, K8s manifest) extractors for emit.
 	"KindImage": true,
-	// KindKustomization: K8s Kustomize 定制化配置节点类型。
-	// 用于 Kubernetes overlay/base 配置结构建模与变更影响分析；
-	// 依赖 Kustomize/Helm 配置提取器开发，当前无 emit。
+	// KindKustomization: K8s Kustomize customization configuration node type.
+	// Used for Kubernetes overlay/base configuration structure modeling and
+	// change-impact analysis. Depends on Kustomize/Helm config extractor development;
+	// no emit currently exists.
 	"KindKustomization": true,
-	// KindLicense: 软件许可证节点类型。
-	// 跟踪开源许可证合规性，关联代码节点与 LICENSE 文件；
-	// 当前通过文件元数据间接表达，未独立 emit。
+	// KindLicense: software license node type.
+	// Tracks open-source license compliance, associating code nodes with LICENSE
+	// files. Currently expressed indirectly via file metadata; no independent emit yet.
 	"KindLicense": true,
-	// KindMacro: 宏定义节点类型。
-	// C/C++ #define、Rust macro_rules!、Elixir defmacro 等宏定义建模；
-	// 各语言宏提取器实现进度不一，当前无统一 emit。
+	// KindMacro: macro definition node type.
+	// Models macro definitions such as C/C++ #define, Rust macro_rules!, and Elixir
+	// defmacro. Macro-extractor implementation progress varies across languages; no
+	// unified emit currently exists.
 	"KindMacro": true,
-	// KindMigration: 数据库迁移/变更脚本节点类型。
-	// 用于跟踪数据库 Schema 变更历史，与 KindColumn 关联实现字段级溯源；
-	// 依赖 SQL/迁移文件解析器 emit，尚未开发。
+	// KindMigration: database migration / change-script node type.
+	// Used to track database Schema change history, associated with KindColumn for
+	// field-level provenance. Depends on SQL/migration-file parsers for emit; not yet
+	// developed.
 	"KindMigration": true,
-	// KindRelease: 软件版本/发布节点类型。
-	// 用于版本发布与代码的关联分析，辅助版本回溯与发布影响评估；
-	// 无 emit site，计划作为独立 enricher 接入。
+	// KindRelease: software version / release node type.
+	// Used for version-release-to-code association analysis, aiding version rollback
+	// and release-impact assessment. No emit site; planned as a standalone enricher.
 	"KindRelease": true,
-	// KindResource: 基础设施资源/声明式配置节点类型。
-	// 覆盖 K8s CRD、Terraform 资源、AWS CloudFormation 等 IaC 资源建模；
-	// 需要多语言 IaC 解析器 emit，当前仅保留定义。
+	// KindResource: infrastructure resource / declarative-configuration node type.
+	// Covers IaC resource modeling such as K8s CRDs, Terraform resources, and AWS
+	// CloudFormation. Requires multi-language IaC parsers for emit; currently only the
+	// definition is retained.
 	"KindResource": true,
-	// KindTeam: 团队/组织节点类型。
-	// 用于团队与代码仓库/服务所有权的关联映射，辅助组织架构分析；
-	// 依赖外部团队数据源（如 YAML 配置文件、LDAP）emit，尚未开发。
+	// KindTeam: team / organization node type.
+	// Used for association mapping between teams and code repository/service ownership,
+	// aiding organizational-structure analysis. Depends on external team data sources
+	// (e.g., YAML config files, LDAP) for emit; not yet developed.
 	"KindTeam": true,
 }
 

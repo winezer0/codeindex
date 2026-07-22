@@ -8,10 +8,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// EdgesWithUnresolvedTarget 迭代所有目标节点未解析的边
-// 筛选目标地址带有 UNRS:: 前缀的边，是解析器用于筛选待处理边的核心方法
-// 兼容两种编码格式：裸格式 UNRS::<name> 和多仓库复合格式 <repo>::UNRS::<name>
-// 内存实现：遍历全量边并做前缀匹配；磁盘后端会依托目标索引做区间扫描优化性能
+// EdgesWithUnresolvedTarget iterates over all edges whose target is unresolved.
+// Filters edges whose target address carries the UNRS:: prefix; this is the core method
+// the resolver uses to select pending edges. Supports both the bare form UNRS::<name>
+// and the multi-repo composite form <repo>::UNRS::<name>.
+// In-memory implementation: scans all edges and matches by prefix; the on-disk backend
+// uses a target index for range-scan performance.
 func (g *Graph) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		for _, e := range g.AllEdges() {
@@ -28,8 +30,9 @@ func (g *Graph) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	}
 }
 
-// DrainEdges 迭代输出所有边，并逐分片释放图谱内部边存储
-// 语义与 DrainNodes 一致，仅用于持久化交接场景，不建议普通查询使用
+// DrainEdges iterates and yields all edges, releasing the graph's internal edge storage
+// shard by shard. Semantics match DrainNodes; intended for persistence handoff only,
+// not for general queries.
 func (g *Graph) DrainEdges() iter.Seq[*basetypes.Edge] {
 	// Invalidate the AllEdges cache so any subsequent caller doesn't
 	// see drained-shard zombies. The cache holds direct *Edge slice
@@ -60,7 +63,7 @@ func (g *Graph) DrainEdges() iter.Seq[*basetypes.Edge] {
 	}
 }
 
-// GetOutEdges 返回节点的出边
+// GetOutEdges returns the out-edges of a node.
 func (g *Graph) GetOutEdges(nodeID string) []*basetypes.Edge {
 	s := g.shardFor(nodeID)
 	s.mu.RLock()
@@ -71,7 +74,7 @@ func (g *Graph) GetOutEdges(nodeID string) []*basetypes.Edge {
 	return out
 }
 
-// GetInEdges 返回节点的入边
+// GetInEdges returns the in-edges of a node.
 func (g *Graph) GetInEdges(nodeID string) []*basetypes.Edge {
 	s := g.shardFor(nodeID)
 	s.mu.RLock()
@@ -82,10 +85,13 @@ func (g *Graph) GetInEdges(nodeID string) []*basetypes.Edge {
 	return out
 }
 
-// GetOutEdgesByNodeIDs 批量查询节点出边，返回「节点ID → 对应出边列表」映射
-// 内存实现基于单次节点查边接口循环封装，开销与调用方手写循环基本一致；
-// 该批量接口主要为磁盘存储后端设计，可将 N 次单点查询合并为一次批量查询，大幅优化IO
-// 输入为空切片直接返回 nil；自动剔除重复节点ID；不存在的节点不会出现在返回结果中
+// GetOutEdgesByNodeIDs batch-queries out-edges for multiple nodes, returning a
+// node-ID -> out-edge-list map. The in-memory implementation wraps the single-node
+// query in a loop, with cost equivalent to a hand-written caller loop.
+// This batch interface is primarily designed for the on-disk storage backend, which can
+// coalesce N single-point lookups into one batch query for major I/O improvement.
+// Returns nil for an empty input slice; automatically deduplicates node IDs; nodes that
+// do not exist are omitted from the result.
 func (g *Graph) GetOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	if len(ids) == 0 {
 		return nil
@@ -103,8 +109,8 @@ func (g *Graph) GetOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge 
 	return out
 }
 
-// GetInEdgesByNodeIDs 批量查询节点入边，是 GetOutEdgesByNodeIDs 的对等接口
-// 接口规则与使用约定同 GetOutEdgesByNodeIDs
+// GetInEdgesByNodeIDs batch-queries in-edges for multiple nodes; the counterpart of
+// GetOutEdgesByNodeIDs. Usage conventions match GetOutEdgesByNodeIDs.
 func (g *Graph) GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	if len(ids) == 0 {
 		return nil
@@ -122,12 +128,12 @@ func (g *Graph) GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	return out
 }
 
-// evictEdgesLocked 是 EvictFile 与 EvictRepo 共用的边移除核心逻辑
-// 调用方必须持有所有分片的写锁
+// evictEdgesLocked is the shared edge-removal core used by both EvictFile and EvictRepo.
+// The caller must hold the write lock on all shards.
 //
-// 对每个被驱逐节点，会移除其出边与入边记录
-// 为清理未被驱逐端点的反向索引，采用「swap-with-last」算法（交换末尾删除）
-// 每个边的删除开销为 O(1)，远优于旧实现 O(slice-size) 的全量过滤扫描
+// For every evicted node, its out-edge and in-edge records are removed. To clean the
+// reverse index on the non-evicted endpoint, the swap-with-last algorithm is used.
+// Each edge removal is O(1), far better than the old O(slice-size) full-filter scan.
 func (g *Graph) evictEdgesLocked(evictedIDs map[string]string) int {
 	removed := 0
 	defer func() {
@@ -187,38 +193,37 @@ func (g *Graph) evictEdgesLocked(evictedIDs map[string]string) int {
 	return removed
 }
 
-// StructuralParentEdges 查询结构继承/组合关系边（内存参考实现）
-// 全量遍历所有边，仅保留继承、实现、组合三类关系边，
-// 同时要求边两端节点均为类型或接口节点
-//
-// 图谱无数据或无符合条件的边时，统一返回 nil
+// StructuralParentEdges queries structural inheritance / composition edges (in-memory reference).
+// Scans all edges and keeps only extends, implements, and composes relation edges where
+// both endpoints are type or interface nodes. Returns nil when the graph has no data or
+// no matching edges.
 func (g *Graph) StructuralParentEdges() []graph_store.StructuralParentEdgeRow {
 	var out []graph_store.StructuralParentEdgeRow
-	// 遍历全量边集合
+	// Iterate the full edge set
 	for _, e := range g.AllEdges() {
 		if e == nil {
 			continue
 		}
-		// 只放行：继承、实现、组合三种结构关系边
+		// Only allow: extends, implements, composes structural relation edges
 		switch e.Kind {
 		case basetypes.EdgeExtends, basetypes.EdgeImplements, basetypes.EdgeComposes:
 		default:
 			continue
 		}
-		// 读取边的源节点与目标节点
+		// Read the edge's source and target nodes
 		from := g.GetNode(e.From)
 		to := g.GetNode(e.To)
 		if from == nil || to == nil {
 			continue
 		}
-		// 两端节点必须是类型或接口
+		// Both endpoints must be type or interface nodes
 		if from.Kind != basetypes.KindType && from.Kind != basetypes.KindInterface {
 			continue
 		}
 		if to.Kind != basetypes.KindType && to.Kind != basetypes.KindInterface {
 			continue
 		}
-		// 组装结果行
+		// Assemble the result row
 		out = append(out, graph_store.StructuralParentEdgeRow{
 			FromID:   from.ID,
 			ToID:     to.ID,
@@ -230,12 +235,16 @@ func (g *Graph) StructuralParentEdges() []graph_store.StructuralParentEdgeRow {
 	return out
 }
 
-// VerifyEdgeIdentities 校验所有边的身份一致性
-// 遍历全部边，校验源节点出边、目标节点入边指向同一个 *Edge 实例，保证二者身份哈希完全一致
-// 正常场景下 addEdgeToBucket 会在两个容器存入同一份指针，数据必然一致；
-// 若出现不一致，说明代码克隆边对象后直接修改 Origin，且仅更新了单侧邻接表，造成两边溯源信息矛盾
-// 全部校验通过返回 nil；发现第一条异常边时立即返回包含错误信息的异常对象
-// 该方法用于测试校验，确保所有溯源修改都严格走 SetEdgeProvenance 统一入口，杜绝私下篡改
+// VerifyEdgeIdentities validates identity consistency for all edges.
+// Iterates all edges and verifies that the source's out-edge and the target's in-edge
+// point to the same *Edge instance with identical identity hashes.
+// Under normal conditions, addEdgeToBucket stores the same pointer in both containers,
+// so the data is necessarily consistent. Inconsistency indicates that code cloned the
+// edge object and mutated Origin directly, updating only one adjacency view and leaving
+// the two provenance records in conflict.
+// Returns nil when all checks pass; on the first anomalous edge, returns an error
+// containing details. This method is used in tests to ensure all provenance mutations go
+// strictly through the SetEdgeProvenance entry point — no back-channel tampering.
 func (g *Graph) VerifyEdgeIdentities() error {
 	g.lockAllRead()
 	defer g.unlockAllRead()

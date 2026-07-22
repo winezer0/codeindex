@@ -10,7 +10,7 @@ const (
 	contractLanguageProto   = "protobuf"
 )
 
-// contractSourceLanguage 返回无需 AST parser 的契约源文件语言。
+// contractSourceLanguage returns the language of contract source files that do not require an AST parser.
 func contractSourceLanguage(path string) (string, bool) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".graphql", ".gql":
@@ -22,7 +22,7 @@ func contractSourceLanguage(path string) (string, bool) {
 	}
 }
 
-// isContractOnlyLanguage 判断文件是否只运行契约扫描器。
+// isContractOnlyLanguage determines whether a file should only run the contract scanner.
 func isContractOnlyLanguage(language string) bool {
 	return language == contractLanguageGraphQL || language == contractLanguageProto
 }

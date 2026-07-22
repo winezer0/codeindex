@@ -11,7 +11,7 @@ var beforeAddBatchScopeCheck = func(result *basetypes.ExtractionResult, pc *base
 	return nil
 }
 
-// validateScopedBeforeAddBatch 校验写入图前的 parser 结果已携带索引上下文。
+// validateScopedBeforeAddBatch validates that parser results carry indexing context before writing to the graph.
 func validateScopedBeforeAddBatch(result *basetypes.ExtractionResult, pc *basetypes.ParserContext) error {
 	if result == nil || pc == nil || pc.Workspace == nil {
 		return nil

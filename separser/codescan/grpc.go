@@ -1,4 +1,4 @@
-// Package codescan 提供源代码补充契约扫描器。
+// Package codescan provides source code supplementary contract scanners.
 package codescan
 
 import (
@@ -12,15 +12,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// GRPCExtractor 提取 gRPC 服务契约。
+// GRPCExtractor extracts gRPC service contracts.
 type GRPCExtractor struct{}
 
-// SupportedLanguages 返回支持的语言列表。
+// SupportedLanguages returns the list of supported languages.
 func (e *GRPCExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "protobuf"}
 }
 
-// Extract 扫描源码中的 gRPC 模式并返回契约。
+// Extract scans gRPC patterns in source code and returns contracts.
 func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".proto") {

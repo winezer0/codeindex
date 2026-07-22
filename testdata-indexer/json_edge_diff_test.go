@@ -7,8 +7,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestDiffEdges_UpgradedStubToExternalIsUpdated 验证 DiffEdges 能正确识别
-// 未解析边（UNRS 格式）→ 已解析边的升级。
+// TestDiffEdges_UpgradedStubToExternalIsUpdated verifies that DiffEdges correctly identifies
+// the upgrade from unresolved edges (UNRS format) to resolved edges.
 func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {
 	before := []*basetypes.Edge{
 		basetypes.MakeEdge(
@@ -41,7 +41,7 @@ func TestDiffEdges_UpgradedStubToExternalIsUpdated(t *testing.T) {
 	require.Empty(t, diff.Added, "no net-new edges expected")
 	require.Empty(t, diff.Removed, "no orphan edges expected")
 
-	// 验证 Before 为 UNRS 格式，After 为 resolved 格式
+	// Verify Before is UNRS format, After is resolved format
 	require.True(t, basetypes.IsUnresolvedTarget(diff.Updated[0].Before.To),
 		"before.To should be UNRS format, got: %s", diff.Updated[0].Before.To)
 	require.False(t, basetypes.IsUnresolvedTarget(diff.Updated[0].After.To),

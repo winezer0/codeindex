@@ -1,14 +1,19 @@
-// Package graph_sqlite 基于SQLite实现持久化版本 graph.Store 图存储接口
-// 采用纯Go实现 modernc.org/sqlite 驱动，该链路完全无CGO依赖；同时与内存版存储共用一套一致性测试用例（见 internal/graph/storetest）。
+// Package graph_sqlite implements a persistent version of the graph.Store interface backed by SQLite.
+// It uses the pure-Go modernc.org/sqlite driver with zero CGO dependency, and shares
+// the same conformance test suite as the in-memory store (see internal/graph/storetest).
 //
-// 热点查询语句在 Open 打开库时预编译为预处理语句，Close 时统一关闭释放。
-// 所有写操作通过单条Go层互斥锁串行保护：SQLite内部本身会串行写入，上层再加锁可以避免并发8个写入器一致性测试时大量 SQLITE_BUSY 锁竞争报错；
-// 读操作在WAL预写日志模式下仍可并发执行，不受写入锁阻塞。
+// Hot-path queries are precompiled into prepared statements at Open and released together at Close.
+// All write operations are serialized through a single Go-level mutex: SQLite internally serializes writes,
+// and the extra lock avoids massive SQLITE_BUSY contention during concurrent multi-writer consistency tests;
+// read operations under WAL mode can still execute concurrently without being blocked by the write lock.
 //
-// 节点Meta字典统一序列化为JSON存入库（实现代码见 meta_json.go）；空/nil的元数据直接存NULL，空元数据场景不会额外占用行存储开销。
+// Node Meta dictionaries are uniformly serialized to JSON for storage (see meta_json.go);
+// empty/nil metadata is stored as NULL, so the empty-metadata case incurs no extra row storage overhead.
 //
-// EdgeIdentityRevisions 采用内存原子计数器维护：对齐内存存储的单调变更标记，用于感知图溯源信息发生变更；
-// 该计数器不需要进程重启持久化，内存版每次New都会重置，因此约定为进程生命周期内有效。
+// EdgeIdentityRevisions is maintained by an in-memory atomic counter: it aligns with the in-memory store's
+// monotonic change marker and is used to detect changes in graph provenance information;
+// the counter does not need to survive process restarts (the in-memory version resets on each New),
+// so it is defined as valid only for the lifetime of the process.
 package graph_sqlite
 
 import (
@@ -29,39 +34,48 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Store SQLite持久化图存储实现，完整实现 graph_store.Store 接口
+// Store is the SQLite-backed persistent graph store implementation, fully implementing graph_store.Store.
 type Store struct {
-	db *sql.DB // sqlite数据库原生句柄
+	db *sql.DB // native sqlite database handle
 
-	// dbPath 磁盘sqlite文件路径，用于磁盘占用指标采集上报；
-	// WAL预写日志水位指标会暴露在服务健康接口，便于观测日志无限膨胀占满磁盘问题
+	// dbPath is the on-disk sqlite file path, used for disk-usage metric collection;
+	// the WAL prewrite-log watermark metric is exposed on the service health interface
+	// to help observe unbounded log growth filling the disk.
 	dbPath string
 
-	// writeMu 写入互斥锁，所有修改操作串行化
-	// SQLite内部写入本身串行，Go层再加锁将大量SQLITE_BUSY锁等待转化为统一的互斥锁等待，保证并发一致性测试结果稳定可预期
+	// writeMu serializes all modification operations.
+	// SQLite internally serializes writes; the extra Go-level lock converts a flood of
+	// SQLITE_BUSY waits into a single mutex wait, keeping concurrent consistency-test results stable and predictable.
 	writeMu sync.Mutex
 
-	// resolveMu 图解析专用协调锁，由跨仓库/时序/外部解析流程持有，防止多条边修改逻辑交替执行产生错乱
-	// 和writeMu分离：解析流程可以跨多次写入批量持有该锁，不会阻塞业务稳态无关写入操作
+	// resolveMu is the graph-parse coordination lock, held by cross-repo / temporal / external
+	// resolution flows to prevent interleaved edge-modification logic from producing corruption.
+	// Separated from writeMu: a resolution flow can hold it across multiple writes without blocking
+	// steady-state writes unrelated to the resolution.
 	resolveMu sync.Mutex
 
-	edgeIdentityRevs atomic.Int64 // 边溯源变更单调计数器，内存原子变量
+	edgeIdentityRevs atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
 
-	// WAL预写日志后台循环生命周期控制
-	// WAL模式下COMMIT仅追加写入wal文件；页面迁移入主库、wal文件复用需要执行检查点操作。
-	// SQLite默认被动自动检查点只会原地复用wal文件、不会缩小文件体积；
-	// 持续写入且存在长期读连接（连接池+外部进程持有库）时wal文件会持续膨胀维持高位占用。
-	// runCheckpointLoop 定时执行 `PRAGMA wal_checkpoint(TRUNCATE)` 将日志刷入主库并截断缩小文件；内存库无WAL，该字段为nil。
-	stopCheckpoint chan struct{} // Close发送关闭信号终止循环
-	checkpointDone chan struct{} // 循环退出后关闭，用于同步等待循环结束
-	stopOnce       sync.Once     // 保证停止wal循环操作幂等，多次Close不会重复执行
+	// WAL prewrite-log background loop lifecycle control.
+	// In WAL mode COMMIT only appends to the -wal file; page migration into the main DB and -wal
+	// file reuse require a checkpoint. SQLite's default passive auto-checkpoint only reuses the
+	// -wal file in place and never shrinks it; under sustained writes with long-lived read
+	// connections (connection pool + external processes holding the DB) the -wal file keeps
+	// inflating and stays at a high watermark.
+	// runCheckpointLoop periodically runs `PRAGMA wal_checkpoint(TRUNCATE)` to drain the log into
+	// the main DB and truncate the file; in-memory DBs have no WAL, so this field is nil.
+	stopCheckpoint chan struct{} // Close sends the stop signal to terminate the loop
+	checkpointDone chan struct{} // closed after the loop exits, used to synchronize waiting for loop end
+	stopOnce       sync.Once     // makes stopping the WAL loop idempotent; repeated Close calls don't re-execute
 
-	// bundles 基于内容哈希、按包维度缓存的符号查询缓存 SearchSymbolBundles
-	// 查询命中缓存包（内容指纹未变更）直接返回缓存节点+出入边，无需全量遍历节点与关联边；
-	// 首次调用 SetBundleFingerprints 才初始化缓存指针（由分析流程注入）；缓存nil时查询走原始无缓存逻辑
+	// bundles is the content-hash-based, per-package symbol-query cache for SearchSymbolBundles.
+	// A cache hit (content fingerprint unchanged) returns the cached nodes + in/out edges directly
+	// without a full scan of nodes and their edges; the cache pointer is initialized only on the
+	// first call to SetBundleFingerprints (injected by the analysis flow); when the cache is nil
+	// queries fall back to the original uncached logic.
 	bundles *bundleCache
 
-	// 预编译SQL预处理语句，Open阶段一次性编译，Close统一关闭释放
+	// precompiled SQL prepared statements: compiled once at Open, released together at Close.
 	stmtInsertNode         *sql.Stmt
 	stmtGetNode            *sql.Stmt
 	stmtGetNodeByQual      *sql.Stmt
@@ -99,16 +113,21 @@ type Store struct {
 	stmtDeleteNodeByRepo  *sql.Stmt
 }
 
-// 编译期静态断言：*Store 完全实现 graph_store.Store 接口
+// Compile-time static assertion: *Store fully implements graph_store.Store.
 var _ graph_store.Store = (*Store)(nil)
 
-// ResolveMutex 返回图解析流程专用协调互斥锁，用于串行化跨仓库/时序/外部解析的边修改操作
-// 与writeMu写入锁分离：解析流程可跨多次写入持有，不会阻塞稳态无关写入
+// ResolveMutex returns the graph-parse coordination mutex, used to serialize
+// edge-modification operations across cross-repo / temporal / external resolution flows.
+// Separated from writeMu: a resolution flow can hold it across multiple writes without
+// blocking steady-state writes unrelated to the resolution.
 func (s *Store) ResolveMutex() *sync.Mutex { return &s.resolveMu }
 
-// Open 创建/打开指定路径SQLite数据库，执行表结构迁移，预编译所有热点预处理语句
-// 默认开启WAL预写日志、同步模式NORMAL，平衡写入吞吐量与持久化可靠性，是嵌入式SQLite高写入负载标准配置
-// 传入 ":memory:" 打开进程内临时内存库，适合单元测试无需落盘持久化场景
+// Open creates/opens the SQLite database at the given path, runs schema migrations,
+// and precompiles all hot-path prepared statements.
+// WAL prewrite-log and synchronous=NORMAL are enabled by default, balancing write throughput
+// with durability — the standard configuration for embedded SQLite under heavy write load.
+// Passing ":memory:" opens an in-process temporary in-memory DB, suitable for unit tests
+// that do not need on-disk persistence.
 func Open(path string) (*Store, error) {
 	// Pragmas: WAL + synchronous=NORMAL is the standard write-heavy
 	// embedded tradeoff. cache_size(-32768) gives each pooled connection a
@@ -197,13 +216,15 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
-// walCheckpointInterval runCheckpointLoop定时刷写截断WAL日志的周期，5分钟
-// 稳态写入场景下控制日志体积上限，不会频繁触发检查点造成性能损耗；
-// DSN配置journal_size_limit控制两次检查点之间日志最大膨胀尺寸
+// walCheckpointInterval is the period for runCheckpointLoop to periodically flush and
+// truncate the WAL log — 5 minutes. Under steady write load it bounds the log volume
+// without triggering checkpoints so often that performance suffers; the DSN journal_size_limit
+// caps how far the log can inflate between two checkpoints.
 const walCheckpointInterval = 5 * time.Minute
 
-// runCheckpointLoop 后台循环定时执行WAL截断检查点，收到停止信号退出
-// 尽力执行：存在读写占用日志无法完整刷入时仅截断可落盘部分，下一轮周期重试
+// runCheckpointLoop runs a background loop that periodically executes a truncating WAL checkpoint
+// and exits on a stop signal. Best-effort: when a read/write holds the log and it cannot be fully
+// drained, only the truncatable portion is written and the next cycle retries.
 func (s *Store) runCheckpointLoop(interval time.Duration) {
 	defer close(s.checkpointDone)
 	ticker := time.NewTicker(interval)
@@ -218,16 +239,20 @@ func (s *Store) runCheckpointLoop(interval time.Duration) {
 	}
 }
 
-// CheckpointWAL 手动执行PRAGMA wal_checkpoint(TRUNCATE)，将预写日志全部刷入主库并截断wal文件至0大小
-// SQLite默认被动检查点仅复用日志空间不回收磁盘；TRUNCATE模式会释放磁盘空间。
-// 对外暴露接口，支持服务关闭流程、运维命令手动强制刷盘；后台定时器周期调用。执行不加写入锁，SQLite内部协调检查点与写入操作
+// CheckpointWAL manually executes PRAGMA wal_checkpoint(TRUNCATE), draining the entire
+// prewrite log into the main DB and truncating the -wal file to zero size.
+// SQLite's default passive checkpoint only reuses log space without reclaiming disk;
+// TRUNCATE mode releases the disk space. Exposed externally to support graceful shutdown
+// flows and ops commands that force a manual flush; also called periodically by the background
+// timer. Executes without the write lock — SQLite internally coordinates the checkpoint with writes.
 func (s *Store) CheckpointWAL() error {
 	_, err := s.db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
 	return err
 }
 
-// stopCheckpointLoop 发送停止信号并阻塞等待WAL后台循环完全退出，保证Close前无正在执行的检查点事务
-// 幂等方法，多次调用无副作用
+// stopCheckpointLoop sends the stop signal and blocks until the WAL background loop has
+// fully exited, guaranteeing no in-flight checkpoint transaction exists before Close.
+// Idempotent: repeated calls have no side effects.
 func (s *Store) stopCheckpointLoop() {
 	s.stopOnce.Do(func() {
 		if s.stopCheckpoint != nil {
@@ -237,8 +262,9 @@ func (s *Store) stopCheckpointLoop() {
 	})
 }
 
-// Close 关闭所有预处理语句与底层sql.DB数据库句柄
-// 先停止WAL后台循环，执行一次最终截断检查点，优雅退出时回收wal磁盘空间，不会残留膨胀日志文件
+// Close shuts down all prepared statements and the underlying sql.DB handle.
+// It stops the WAL background loop first, then runs one final truncating checkpoint so the
+// graceful shutdown reclaims WAL disk space and leaves no inflated log file behind.
 func (s *Store) Close() error {
 	s.stopCheckpointLoop()
 	if s.checkpointDone != nil { // on-disk store: drain the WAL one last time
@@ -268,7 +294,8 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
-// prepare 预编译全部节点、边、统计、删除相关SQL预处理语句，存储至Store对应字段
+// prepare precompiles all node, edge, stats, and delete SQL prepared statements
+// and stores them in the corresponding Store fields.
 func (s *Store) prepare() error {
 	var err error
 	prep := func(out **sql.Stmt, q string) {
@@ -384,7 +411,8 @@ func (s *Store) prepare() error {
 
 // -- row scanners ---------------------------------------------------------
 
-// scanNode 从单行查询结果扫描并反序列化为 basetypes.Node 结构体，同时解码JSON元数据、恢复升级字段
+// scanNode scans a single query row and deserializes it into a basetypes.Node,
+// decoding the JSON meta blob and restoring promoted columns.
 func scanNode(scanner interface {
 	Scan(...any) error
 }) (*basetypes.Node, error) {
@@ -421,7 +449,8 @@ func scanNode(scanner interface {
 	return &n, nil
 }
 
-// scanEdge 单行结果扫描反序列化为 basetypes.Edge，解码边JSON元数据、转换cross_repo整型标记为布尔值
+// scanEdge scans a single row and deserializes it into a basetypes.Edge,
+// decoding the edge JSON meta blob and converting the cross_repo integer flag to a bool.
 func scanEdge(scanner interface {
 	Scan(...any) error
 }) (*basetypes.Edge, error) {
@@ -451,8 +480,9 @@ func scanEdge(scanner interface {
 
 // -- writes ---------------------------------------------------------------
 
-// AddNode 新增/覆盖写入单个节点，基于ID幂等，重复写入同ID覆盖，行为对齐内存存储
-// 跨服务代理节点为临时远程状态，直接跳过持久化；加全局写入锁执行单条插入语句
+// AddNode inserts or overwrites a single node, idempotent on ID — re-adding the same ID
+// overwrites, matching the in-memory store's behaviour. Cross-service proxy nodes represent
+// transient remote state and are skipped; the insert runs under the global write lock.
 func (s *Store) AddNode(n *basetypes.Node) {
 	if n == nil || n.ID == "" {
 		return
@@ -468,7 +498,8 @@ func (s *Store) AddNode(n *basetypes.Node) {
 	}
 }
 
-// insertNodeLocked 写入节点底层逻辑，编码元数据、提取升级独立字段执行INSERT REPLACE语句；已持有写入锁
+// insertNodeLocked is the low-level node-insert logic: encodes meta, extracts promoted
+// columns, and executes INSERT OR REPLACE. Must hold the write lock.
 func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)
 	metaBlob, err := encodeMeta(blobMeta)
@@ -484,8 +515,9 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 	return err
 }
 
-// AddEdge 新增单条关联边，逻辑主键(from,to,kind,file_path,line)幂等，重复调用无重复写入
-// 关联代理节点的临时边跳过持久化；加写入锁执行INSERT OR IGNORE
+// AddEdge inserts a single edge, idempotent on the logical key (from,to,kind,file_path,line) —
+// repeated calls do not create duplicate rows. Transient edges to proxy nodes are skipped;
+// the insert runs under the write lock via INSERT OR IGNORE.
 func (s *Store) AddEdge(e *basetypes.Edge) {
 	if e == nil {
 		return
@@ -497,7 +529,8 @@ func (s *Store) AddEdge(e *basetypes.Edge) {
 	}
 }
 
-// insertEdgeLocked 边插入底层逻辑，序列化边元数据、转换跨仓库布尔标记为整型，执行插入；已持有写入锁
+// insertEdgeLocked is the low-level edge-insert logic: serializes edge meta, converts the
+// cross-repo bool flag to an integer, and executes the insert. Must hold the write lock.
 func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 	metaBlob, err := encodeMeta(e.Meta)
 	if err != nil {
@@ -515,8 +548,9 @@ func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 	return err
 }
 
-// AddBatch 事务批量写入节点与边，相比单条提交提升10~100倍索引写入性能
-// 开启单事务批量执行，过滤代理节点/代理临时边，全部写入完成统一提交
+// AddBatch transactionally inserts nodes and edges in bulk, yielding 10–100× index-write
+// performance over per-row commits. A single transaction batches all inserts, filters out
+// proxy nodes / transient proxy edges, and commits once at the end.
 func (s *Store) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	if len(nodes) == 0 && len(edges) == 0 {
 		return
@@ -567,8 +601,10 @@ func (s *Store) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	commit = true
 }
 
-// SetEdgeProvenance 修改边溯源origin字段，origin实际发生变更时同步递增变更计数器
-// 先查询库内原始origin避免基于内存副本误更新；加写入锁执行UPDATE，返回是否发生修改
+// SetEdgeProvenance updates the edge's provenance origin field and increments the change
+// counter when the origin actually changes. Looks up the stored origin first to avoid a
+// mistaken update based on an in-memory copy; runs the UPDATE under the write lock and
+// returns whether a change was made.
 func (s *Store) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	if e == nil {
 		return false
@@ -609,8 +645,9 @@ func (s *Store) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	return true
 }
 
-// PersistEdgeAttributes 持久化边全部可变属性：置信度、标签、溯源、层级、元数据
-// 匹配边完整逻辑主键更新整行属性，无匹配行静默忽略；用于完整溯源信息落地持久化
+// PersistEdgeAttributes persists all mutable edge attributes: confidence, label, provenance,
+// tier, and meta. Updates the full row matched by the edge's complete logical key; silently
+// ignores when no matching row exists. Used to land complete provenance information durably.
 func (s *Store) PersistEdgeAttributes(e *basetypes.Edge) {
 	if e == nil {
 		return
@@ -630,7 +667,9 @@ func (s *Store) PersistEdgeAttributes(e *basetypes.Edge) {
 	}
 }
 
-// ReindexEdge 单边目标节点ID变更重建：删除旧主键记录、插入新主键边，保证唯一约束语义与内存存储完全对齐
+// ReindexEdge rebuilds a single edge after its target node ID changes: deletes the old
+// primary-key row and inserts the new-key edge, keeping unique-constraint semantics fully
+// aligned with the in-memory store.
 func (s *Store) ReindexEdge(e *basetypes.Edge, oldTo string) {
 	if e == nil || oldTo == e.To {
 		return
@@ -655,7 +694,8 @@ func (s *Store) ReindexEdge(e *basetypes.Edge, oldTo string) {
 // mutations.
 const reindexChunkSize = 5000
 
-// ReindexEdges 批量重建多条边，按reindexChunkSize分块事务执行，大幅降低大批量边修改的事务开销
+// ReindexEdges rebuilds multiple edges in bulk, executing in chunked transactions of
+// reindexChunkSize to substantially reduce the transaction overhead of large edge mutations.
 func (s *Store) ReindexEdges(batch []graph_store.EdgeReindex) {
 	if len(batch) == 0 {
 		return
@@ -694,7 +734,9 @@ func (s *Store) ReindexEdges(batch []graph_store.EdgeReindex) {
 	}
 }
 
-// SetEdgeProvenanceBatch 批量更新多条边溯源信息，分块事务执行，统计实际发生变更的边总数并递增全局变更计数器
+// SetEdgeProvenanceBatch updates provenance for multiple edges in bulk, executing in chunked
+// transactions, counting the total number of edges that actually changed and incrementing the
+// global change counter.
 func (s *Store) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate) int {
 	if len(batch) == 0 {
 		return 0
@@ -764,7 +806,8 @@ func minInt(a, b int) int {
 	return b
 }
 
-// RemoveEdge 删除指定起点、终点、边类型的全部关联边，返回是否存在删除行
+// RemoveEdge deletes all edges matching the given from, to, and kind; returns whether any
+// rows were deleted.
 func (s *Store) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -781,21 +824,24 @@ func (s *Store) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
 	return n > 0
 }
 
-// EvictFile 驱逐单个文件全部数据：删除该文件所有节点、所有关联该文件节点的边，返回删除节点数、边数
+// EvictFile evicts all data for a single file: deletes every node in the file and every edge
+// touching one of those nodes; returns the counts of removed nodes and edges.
 func (s *Store) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	return s.evictByScopeLocked(s.stmtSelectFileNodeIDs, s.stmtDeleteNodeByFile, filePath)
 }
 
-// EvictRepo 驱逐指定仓库全量数据：删除仓库下所有节点与关联边，返回删除计数
+// EvictRepo evicts all data for a given repository: deletes every node and its edges under
+// the repo prefix; returns the removal counts.
 func (s *Store) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	return s.evictByScopeLocked(s.stmtSelectRepoNodeIDs, s.stmtDeleteNodeByRepo, repoPrefix)
 }
 
-// evictByScopeLocked 文件/仓库驱逐通用底层逻辑：先查范围内全部节点ID、批量删除关联边、最后删除节点；已持有写入锁
+// evictByScopeLocked is the shared file/repo eviction logic: queries all node IDs in scope,
+// batch-deletes touching edges, then deletes the nodes. Must hold the write lock.
 func (s *Store) evictByScopeLocked(selectIDs, deleteNodes *sql.Stmt, scope string) (int, int) {
 	rows, err := selectIDs.Query(scope)
 	if err != nil {
@@ -853,7 +899,7 @@ func (s *Store) evictByScopeLocked(selectIDs, deleteNodes *sql.Stmt, scope strin
 
 // -- reads ---------------------------------------------------------------
 
-// GetNode 根据节点唯一ID查询单个节点，不存在返回nil
+// GetNode looks up a single node by its unique ID; returns nil if not found.
 func (s *Store) GetNode(id string) *basetypes.Node {
 	row := s.stmtGetNode.QueryRow(id)
 	n, err := scanNode(row)
@@ -867,7 +913,7 @@ func (s *Store) GetNode(id string) *basetypes.Node {
 	return n
 }
 
-// GetNodeByQualName 通过完整限定名查询唯一节点，无匹配返回nil
+// GetNodeByQualName looks up the unique node by its fully-qualified name; returns nil if none.
 func (s *Store) GetNodeByQualName(qualName string) *basetypes.Node {
 	if qualName == "" {
 		return nil
@@ -884,32 +930,33 @@ func (s *Store) GetNodeByQualName(qualName string) *basetypes.Node {
 	return n
 }
 
-// FindNodesByName 根据节点名称模糊匹配查询同名全部节点
+// FindNodesByName queries all nodes matching the given name.
 func (s *Store) FindNodesByName(name string) []*basetypes.Node {
 	return s.queryNodes(s.stmtFindByName, name)
 }
 
-// FindNodesByNameInRepo 在指定仓库内查询同名节点
+// FindNodesByNameInRepo queries nodes matching the name within a given repository.
 func (s *Store) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
 	return s.queryNodes(s.stmtFindByNameInRepo, name, repoPrefix)
 }
 
-// GetFileNodes 查询单个文件内全部节点
+// GetFileNodes queries all nodes within a single file.
 func (s *Store) GetFileNodes(filePath string) []*basetypes.Node {
 	return s.queryNodes(s.stmtFileNodes, filePath)
 }
 
-// GetRepoNodes 查询指定仓库下全部节点
+// GetRepoNodes queries all nodes under a given repository prefix.
 func (s *Store) GetRepoNodes(repoPrefix string) []*basetypes.Node {
 	return s.queryNodes(s.stmtRepoNodes, repoPrefix)
 }
 
-// AllNodes 查询库内全部节点，全表扫描
+// AllNodes queries every node in the store (full table scan).
 func (s *Store) AllNodes() []*basetypes.Node {
 	return s.queryNodes(s.stmtAllNodes)
 }
 
-// queryNodes 通用节点查询封装：接收预处理语句与参数，扫描全部行组装节点切片返回
+// queryNodes is the generic node-query wrapper: takes a prepared statement and args,
+// scans all rows, and assembles them into a node slice.
 func (s *Store) queryNodes(stmt *sql.Stmt, args ...any) []*basetypes.Node {
 	rows, err := stmt.Query(args...)
 	if err != nil {
@@ -929,22 +976,23 @@ func (s *Store) queryNodes(stmt *sql.Stmt, args ...any) []*basetypes.Node {
 	return out
 }
 
-// GetOutEdges 查询节点全部出边
+// GetOutEdges queries all outgoing edges of a node.
 func (s *Store) GetOutEdges(nodeID string) []*basetypes.Edge {
 	return s.queryEdges(s.stmtOutEdges, nodeID)
 }
 
-// GetInEdges 查询节点全部入边
+// GetInEdges queries all incoming edges of a node.
 func (s *Store) GetInEdges(nodeID string) []*basetypes.Edge {
 	return s.queryEdges(s.stmtInEdges, nodeID)
 }
 
-// AllEdges 查询库内全部关联边，全表扫描
+// AllEdges queries every edge in the store (full table scan).
 func (s *Store) AllEdges() []*basetypes.Edge {
 	return s.queryEdges(s.stmtAllEdges)
 }
 
-// GetRepoEdges 查询指定仓库全部边，通过节点仓库前缀JOIN一次性查询，替代循环单节点查询大幅提升仓库统计速度
+// GetRepoEdges queries all edges for a given repository in one JOIN by node repo prefix,
+// replacing the per-node loop and substantially speeding up repo statistics.
 func (s *Store) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
 	if repoPrefix == "" {
 		return nil
@@ -952,7 +1000,8 @@ func (s *Store) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
 	return s.queryEdges(s.stmtRepoEdges, repoPrefix)
 }
 
-// queryEdges 通用边查询封装，接收预处理语句与参数，扫描行组装边切片
+// queryEdges is the generic edge-query wrapper: takes a prepared statement and args,
+// scans rows, and assembles them into an edge slice.
 func (s *Store) queryEdges(stmt *sql.Stmt, args ...any) []*basetypes.Edge {
 	rows, err := stmt.Query(args...)
 	if err != nil {
@@ -974,7 +1023,7 @@ func (s *Store) queryEdges(stmt *sql.Stmt, args ...any) []*basetypes.Edge {
 
 // -- counts and stats -----------------------------------------------------
 
-// NodeCount 全库节点总数量统计
+// NodeCount returns the total number of nodes in the store.
 func (s *Store) NodeCount() int {
 	var n int
 	if err := s.stmtNodeCount.QueryRow().Scan(&n); err != nil {
@@ -984,7 +1033,7 @@ func (s *Store) NodeCount() int {
 	return n
 }
 
-// EdgeCount 全库关联边总数量统计
+// EdgeCount returns the total number of edges in the store.
 func (s *Store) EdgeCount() int {
 	var n int
 	if err := s.stmtEdgeCount.QueryRow().Scan(&n); err != nil {
@@ -994,7 +1043,8 @@ func (s *Store) EdgeCount() int {
 	return n
 }
 
-// Stats 获取全库整体统计指标：总节点、总边、按类型分布、按语言分布
+// Stats returns whole-store aggregate statistics: total nodes, total edges, distribution by kind,
+// and distribution by language.
 func (s *Store) Stats() graph_store.GraphStats {
 	st := graph_store.GraphStats{
 		ByKind:     map[string]int{},
@@ -1039,7 +1089,8 @@ func (s *Store) Stats() graph_store.GraphStats {
 	return st
 }
 
-// RepoStats 获取所有仓库维度细分统计数据：每个仓库总节点、总边、类型分布、语言分布
+// RepoStats returns per-repository breakdown statistics: total nodes, total edges, kind
+// distribution, and language distribution for each repository.
 func (s *Store) RepoStats() map[string]graph_store.GraphStats {
 	out := map[string]graph_store.GraphStats{}
 	rows, err := s.stmtRepoStatsNodes.Query()
@@ -1090,7 +1141,7 @@ func (s *Store) RepoStats() map[string]graph_store.GraphStats {
 	return out
 }
 
-// RepoPrefixes 查询所有存在的仓库前缀列表，过滤空前缀
+// RepoPrefixes queries the list of all existing repository prefixes, filtering out empty ones.
 func (s *Store) RepoPrefixes() []string {
 	rows, err := s.stmtRepoPrefixes.Query()
 	if err != nil {
@@ -1112,12 +1163,14 @@ func (s *Store) RepoPrefixes() []string {
 
 // -- provenance verification ---------------------------------------------
 
-// EdgeIdentityRevisions 返回进程内边溯源变更计数器数值
+// EdgeIdentityRevisions returns the in-memory edge provenance change counter value.
 func (s *Store) EdgeIdentityRevisions() int {
 	return int(s.edgeIdentityRevs.Load())
 }
 
-// VerifyEdgeIdentities SQL存储空实现：单条边仅一行数据，天然满足双向邻接表指针一致性约束，无需校验遍历
+// VerifyEdgeIdentities is a no-op for the SQL backend: each edge occupies exactly one row,
+// which inherently satisfies the bidirectional adjacency-list pointer consistency constraint,
+// so no validation traversal is needed.
 func (s *Store) VerifyEdgeIdentities() error { return nil }
 
 // -- memory estimation (advisory) ----------------------------------------
@@ -1132,7 +1185,8 @@ const (
 	perEdgeByteEstimate = 128
 )
 
-// RepoMemoryEstimate 估算单个仓库占用内存参考值，基于单节点/单边固定字节估算
+// RepoMemoryEstimate estimates the memory footprint of a single repository, using a
+// fixed byte estimate per node and per edge.
 func (s *Store) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate {
 	var est estimate.RepoMemoryEstimate
 	var n, e int
@@ -1151,7 +1205,7 @@ func (s *Store) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimat
 	return est
 }
 
-// AllRepoMemoryEstimates 批量获取所有仓库内存占用估算
+// AllRepoMemoryEstimates returns memory-footprint estimates for all repositories in bulk.
 func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate {
 	out := map[string]estimate.RepoMemoryEstimate{}
 	rows, err := s.stmtAllRepoCountsNodes.Query()
@@ -1198,8 +1252,9 @@ func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 
 // -- helpers --------------------------------------------------------------
 
-// panicOnFatal 致命存储错误统一处理：忽略无结果ErrNoRows，其余不可恢复数据库错误直接panic；
-// Store接口无错误返回通道，严重故障不可静默吞掉
+// panicOnFatal handles fatal storage errors uniformly: sql.ErrNoRows is ignored,
+// all other unrecoverable database errors panic. The Store interface has no error
+// return channel, so severe failures must not be silently swallowed.
 func panicOnFatal(err error) {
 	if err == nil {
 		return
@@ -1233,7 +1288,9 @@ func panicOnFatal(err error) {
 // keep the structural advantage that the row count flowing through
 // scanEdge is proportional to the result, not the table.
 
-// EdgesByKind 按边类型迭代所有匹配边，先全量加载结果切片再迭代释放数据库连接，防止回调内查询死锁
+// EdgesByKind iterates all edges of a given kind. It materialises the result slice
+// before iterating so the database connection is released, preventing deadlocks from
+// re-entrant queries inside the callback.
 func (s *Store) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		out := s.queryEdgesSQL(`SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
@@ -1245,7 +1302,8 @@ func (s *Store) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 	}
 }
 
-// NodesByKind 按节点类型迭代匹配节点，预加载结果切片避免连接死锁
+// NodesByKind iterates nodes of a given kind, pre-loading the result slice to avoid
+// connection deadlocks.
 func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
 		out := s.queryNodesSQL(`SELECT `+lookupNodeCols+` FROM nodes WHERE kind = ?`, string(kind))
@@ -1257,10 +1315,13 @@ func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 	}
 }
 
-// EdgesWithUnresolvedTarget 产出所有目标节点为未解析占位桩的关联边，兼容两种未解析ID格式：
-// 1. 纯占位格式 `UNRS::X`：利用to_id B树索引做半开区间范围扫描，直接定位连续的占位边分片，查询效率极高
-// 2. 多仓库复合格式 `<repo>::UNRS::X`：使用LIKE模糊匹配；由于整体未解析边数量很少，扫描开销可忽略
-// 该查询逻辑与 graph.IsUnresolvedTarget 工具函数两种判断格式完全对齐
+// EdgesWithUnresolvedTarget yields all edges whose target is an unresolved placeholder,
+// supporting both unresolved-ID formats:
+// 1. Pure placeholder `UNRS::X`: uses a half-open range scan on the to_id B-tree index to
+//    directly locate the contiguous placeholder edge slice — very efficient.
+// 2. Multi-repo composite `<repo>::UNRS::X`: uses LIKE matching; since the total count of
+//    unresolved edges is small, the scan overhead is negligible.
+// The query logic aligns exactly with the two formats recognised by graph.IsUnresolvedTarget.
 func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		out := s.queryEdgesSQL(`SELECT ` + lookupEdgeCols + `
@@ -1273,9 +1334,11 @@ func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	}
 }
 
-// queryEdgesSQL 执行边结构的SQL查询，将查询结果完整加载到切片后关闭游标再返回；
-// 提前释放底层数据库连接，保证迭代回调内部可以嵌套调用存储接口，不会因连接池仅单连接而死锁。
-// 配套已有接收预处理语句的 queryEdges 工具函数，本方法接收原生SQL字符串，供各类条件迭代器传入内联查询语句使用。
+// queryEdgesSQL executes a SQL query for edges, materialises the full result into a slice,
+// closes the cursor, and returns — releasing the underlying database connection early so that
+// nested store calls inside iteration callbacks cannot deadlock on a single connection.
+// Complements the existing queryEdges helper (which takes a prepared statement); this method
+// takes a raw SQL string, used by the various predicate iterators that pass inline queries.
 func (s *Store) queryEdgesSQL(q string, args ...any) []*basetypes.Edge {
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
@@ -1293,7 +1356,7 @@ func (s *Store) queryEdgesSQL(q string, args ...any) []*basetypes.Edge {
 	return out
 }
 
-// queryNodesSQL 是 queryEdgesSQL 的配套函数，专门用于执行节点类型的原生SQL查询
+// queryNodesSQL is the queryEdgesSQL companion, specialised for raw SQL queries over nodes.
 func (s *Store) queryNodesSQL(q string, args ...any) []*basetypes.Node {
 	rows, err := s.db.Query(q, args...)
 	if err != nil {
@@ -1311,14 +1374,17 @@ func (s *Store) queryNodesSQL(q string, args ...any) []*basetypes.Node {
 	return out
 }
 
-// lookupChunkSize 限制单条SQL IN查询的参数数量上限
-// 新版SQLite默认配置 SQLITE_MAX_VARIABLE_NUMBER 为32766；
-// 本常量设置远低于该阈值，保证执行计划稳定，同时避免超长参数列表导致解析异常
+// lookupChunkSize bounds the number of parameters per SQL IN query.
+// Modern SQLite defaults SQLITE_MAX_VARIABLE_NUMBER to 32766; this constant is set well
+// below that threshold to keep execution plans stable and avoid parse anomalies from very
+// long parameter lists.
 const lookupChunkSize = 5000
 
-// GetNodesByIDs 将N条单ID单点查询合并为向上取整(N/lookupChunkSize)条IN批量查询，SQL形如 `SELECT … FROM nodes WHERE id IN (?, ?, …)`
-// 大规模解析流程会数十万次调用该接口；分片批量查询可将原本数百秒耗时压缩至数秒级别。
-// 内部先对输入ID去重、过滤空ID，再分片执行IN查询，最终返回ID到节点的映射字典。
+// GetNodesByIDs merges N single-ID point queries into ceil(N/lookupChunkSize) batched IN
+// queries of the form `SELECT … FROM nodes WHERE id IN (?, ?, …)`. Large-scale resolution
+// invokes this interface hundreds of thousands of times; chunked batch queries compress what
+// would take hundreds of seconds down to single-digit seconds. Internally it dedupes the
+// input IDs, filters out empty ones, executes chunked IN queries, and returns an ID→node map.
 func (s *Store) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
 	if len(ids) == 0 {
 		return nil
@@ -1356,8 +1422,10 @@ func (s *Store) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
 	return out
 }
 
-// FindNodesByNames 将N次单名称FindNodesByName循环查询合并为IN批量查询，在Go内存中按名称分组归集结果。
-// name字段建有索引，查询为索引定点扫描；对外返回的映射结构与循环调用FindNodesByName手动组装结果完全一致
+// FindNodesByNames merges N single-name FindNodesByName calls into batched IN queries,
+// grouping results by name in Go memory. The name column is indexed, so each query is an
+// index seek; the returned map is structurally identical to assembling results by looping
+// FindNodesByName manually.
 func (s *Store) FindNodesByNames(names []string) map[string][]*basetypes.Node {
 	if len(names) == 0 {
 		return nil
@@ -1395,15 +1463,18 @@ func (s *Store) FindNodesByNames(names []string) map[string][]*basetypes.Node {
 	return out
 }
 
-// BeginBulkLoad 进入批量写入模式，SQLite后端无特殊处理，空实现
+// BeginBulkLoad enters bulk-write mode; the SQLite backend has no special handling — no-op.
 func (s *Store) BeginBulkLoad() {}
 
-// FlushBulk 退出批量写入模式，SQLite后端无特殊刷盘逻辑，直接返回nil
+// FlushBulk exits bulk-write mode; the SQLite backend has no special flush logic — returns nil.
 func (s *Store) FlushBulk() error { return nil }
 
 // -- BulkLoader implementation -------------------------------------------
-// 编译期静态断言：*Store 实现 graph_store.BulkLoader 批量加载接口
-// SQLite的AddBatch本身已按分片单事务执行，同时解析器批量修改API(ReindexEdges、SetEdgeProvenanceBatch)均做了性能分摊优化；
-// 此处BulkLoad相关钩子仅作为标记占位，作用是让索引器切换至内存临时图执行解析：
-// 解析与后置处理全部在纳秒级延迟的内存图完成，最终仅一次AddBatch将完整解析结果落地写入SQLite。
+// Compile-time static assertion: *Store implements graph_store.BulkLoader.
+// AddBatch already runs in chunked single transactions, and the resolver's bulk-modification
+// APIs (ReindexEdges, SetEdgeProvenanceBatch) are already performance-amortised; these
+// BulkLoad hooks exist only as markers that tell the indexer to switch to an in-memory
+// temporary graph for resolution: resolution and post-processing all complete on the
+// nanosecond-latency in-memory graph, and only a single AddBatch lands the full resolved
+// result into SQLite.
 var _ graph_store.BulkLoader = (*Store)(nil)

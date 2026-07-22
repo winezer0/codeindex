@@ -1,4 +1,4 @@
-// Package codescan 提供源代码补充契约扫描器。
+// Package codescan provides source code supplementary contract scanners.
 package codescan
 
 import (
@@ -12,15 +12,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// GraphQLExtractor 检测 GraphQL schema 定义和查询操作。
+// GraphQLExtractor detects GraphQL schema definitions and query operations.
 type GraphQLExtractor struct{}
 
-// SupportedLanguages 返回支持的语言列表。
+// SupportedLanguages returns the list of supported languages.
 func (e *GraphQLExtractor) SupportedLanguages() []string {
 	return []string{"go", "typescript", "javascript", "python", "java", "kotlin", "graphql"}
 }
 
-// Extract 扫描源码中的 GraphQL 模式并返回契约。
+// Extract scans GraphQL patterns in source code and returns contracts.
 func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".graphql") || strings.HasSuffix(filePath, ".gql") {

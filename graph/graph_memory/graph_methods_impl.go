@@ -5,14 +5,15 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// IfaceImplementsRows 内存实现：查询类型与接口的实现关系
-// 先索引包含方法元数据的接口节点，再遍历实现类型的关联边，组装返回类型-接口-接口元数据结果集
+// IfaceImplementsRows memory implementation: queries the implementation relationship between types and interfaces.
+// First indexes interface nodes that contain method metadata, then iterates over the associated edges of implementing types,
+// assembling the result set of type-interface-interface metadata.
 func (g *Graph) IfaceImplementsRows() []graph_store.IfaceImplementsRow {
-	// 1. 构建接口ID → 接口元数据 索引表
-	// 提前缓存接口信息，将后续边遍历复杂度由 O(边数×接口数) 优化为 O(边数)
+	// 1. Build interface ID -> interface metadata index table.
+	// Caching interface info in advance optimizes the subsequent edge traversal complexity from O(edges * interfaces) to O(edges).
 	ifaceMeta := make(map[string]map[string]any)
 	for n := range g.NodesByKind(basetypes.KindInterface) {
-		// 过滤空节点、无元数据、不含 methods 字段的无效接口
+		// Filter out invalid interfaces: nil nodes, nil metadata, or missing methods field.
 		if n == nil || n.Meta == nil {
 			continue
 		}
@@ -22,25 +23,25 @@ func (g *Graph) IfaceImplementsRows() []graph_store.IfaceImplementsRow {
 		ifaceMeta[n.ID] = n.Meta
 	}
 
-	// 无有效接口数据，直接返回 nil
+	// No valid interface data, return nil directly.
 	if len(ifaceMeta) == 0 {
 		return nil
 	}
 
 	var out []graph_store.IfaceImplementsRow
 
-	// 2. 遍历所有「实现」类型的关联边
+	// 2. Iterate over all edges of the "implements" kind.
 	for e := range g.EdgesByKind(basetypes.EdgeImplements) {
 		if e == nil {
 			continue
 		}
-		// 边目标节点必须是已缓存的有效接口
+		// The edge target node must be a cached valid interface.
 		meta, ok := ifaceMeta[e.To]
 		if !ok {
 			continue
 		}
 
-		// 组装结果行：实现类型ID、接口ID、接口完整元数据
+		// Assemble result row: implementing type ID, interface ID, full interface metadata.
 		out = append(out, graph_store.IfaceImplementsRow{
 			TypeID:    e.From,
 			IfaceID:   e.To,

@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// resolveUnresolvedFromEdges 解析数据流边中仍为占位符的 From 端。
+// resolveUnresolvedFromEdges resolves the From endpoint in dataflow edges that is still a placeholder.
 func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) int {
 	if r == nil || r.graph == nil || ctx == nil {
 		return 0
@@ -29,7 +29,7 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) int {
 	return count
 }
 
-// resolveUnresolvedFromEdge 按边类型选择 From 端解析策略。
+// resolveUnresolvedFromEdge selects the From endpoint resolution strategy by edge type.
 func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 	name := unresolvedFromName(e.From)
 	if name == "" {
@@ -56,7 +56,7 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 	}
 }
 
-// resolveArgOfFromMemberBase 将成员调用实参来源落到同文件的基对象变量。
+// resolveArgOfFromMemberBase resolves the member call argument source to the base object variable in the same file.
 func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes.Edge, exprName string) bool {
 	baseName := memberExpressionBase(exprName)
 	if baseName == "" {
@@ -69,7 +69,7 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 	return rewriteEdgeFrom(r.graph, e, candidate.ID, ConfidenceReceiverType, basetypes.OriginASTResolved)
 }
 
-// resolveFromByCallsite 将数据流来源对齐到同调用点的已解析调用目标。
+// resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
 func (r *Resolver) resolveFromByCallsite(e *basetypes.Edge, targetName string) bool {
 	for call := range r.graph.EdgesByKind(basetypes.EdgeCalls) {
 		if !sameCallsite(e, call) {
@@ -83,7 +83,7 @@ func (r *Resolver) resolveFromByCallsite(e *basetypes.Edge, targetName string) b
 	return false
 }
 
-// promoteReturnsToByCallsite 将返回值归属边来源提升到同调用点的已解析调用边。
+// promoteReturnsToByCallsite promotes the returns-to edge source to the resolved call edge at the same callsite.
 func (r *Resolver) promoteReturnsToByCallsite(e *basetypes.Edge) bool {
 	for call := range r.graph.EdgesByKind(basetypes.EdgeCalls) {
 		if !sameCallsite(e, call) || e.From != call.To {
@@ -94,7 +94,7 @@ func (r *Resolver) promoteReturnsToByCallsite(e *basetypes.Edge) bool {
 	return false
 }
 
-// resolvedCallTargetNameMatches 判断已解析调用目标是否匹配给定名称。
+// resolvedCallTargetNameMatches checks whether the resolved call target matches the given name.
 func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetName string) bool {
 	if resolvedCallTargetMatches(call, targetName) {
 		return true
@@ -106,7 +106,7 @@ func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetNam
 	return node.Name == targetName || simpleTypeName(node.TypeName) == targetName
 }
 
-// resolveValueFlowFromType 将构造器式数据流来源解析到明确的类型节点。
+// resolveValueFlowFromType resolves constructor-style dataflow sources to concrete type nodes.
 func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.Edge, typeName string) bool {
 	candidate := valueFlowTypeCandidate(ctx, e, typeName)
 	if candidate == nil {
@@ -115,7 +115,7 @@ func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.E
 	return rewriteEdgeFrom(r.graph, e, candidate.ID, ConfidenceReachableImport, basetypes.OriginASTResolved)
 }
 
-// valueFlowTypeCandidate 返回数据流来源类型的唯一安全候选。
+// valueFlowTypeCandidate returns the unique safe candidate for the dataflow source type.
 func valueFlowTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, typeName string) *basetypes.Node {
 	candidates := typeNodeCandidates(ctx.nodesByName[typeName])
 	if len(candidates) == 0 {
@@ -137,7 +137,7 @@ func valueFlowTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, typeName st
 	return nil
 }
 
-// typeNodeCandidates 过滤可作为构造器来源的类型候选。
+// typeNodeCandidates filters type candidates that can serve as constructor sources.
 func typeNodeCandidates(nodes []*basetypes.Node) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0, len(nodes))
 	for _, node := range nodes {
@@ -151,7 +151,7 @@ func typeNodeCandidates(nodes []*basetypes.Node) []*basetypes.Node {
 	return out
 }
 
-// sameFileCandidate 返回同源文件中的唯一候选。
+// sameFileCandidate returns the unique candidate in the same source file.
 func sameFileCandidate(sourceFile string, candidates []*basetypes.Node) *basetypes.Node {
 	if sourceFile == "" {
 		return nil
@@ -169,7 +169,7 @@ func sameFileCandidate(sourceFile string, candidates []*basetypes.Node) *basetyp
 	return found
 }
 
-// sameRepoCandidate 返回与接收变量同仓库的唯一候选。
+// sameRepoCandidate returns the unique candidate in the same repository as the receiving variable.
 func sameRepoCandidate(anchor *basetypes.Node, candidates []*basetypes.Node) *basetypes.Node {
 	repo := pkgName(anchor)
 	if repo == "" {
@@ -188,7 +188,7 @@ func sameRepoCandidate(anchor *basetypes.Node, candidates []*basetypes.Node) *ba
 	return found
 }
 
-// sameFileValueCandidate 返回同文件中最接近调用点的值节点候选。
+// sameFileValueCandidate returns the value node candidate in the same file that is closest to the call site.
 func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string) *basetypes.Node {
 	var found *basetypes.Node
 	for _, candidate := range ctx.nodesByName[name] {
@@ -208,7 +208,7 @@ func sameFileValueCandidate(ctx *ResolverContext, e *basetypes.Edge, name string
 	return found
 }
 
-// isValueNodeCandidate 判断节点是否可作为表达式值来源。
+// isValueNodeCandidate checks whether the node can serve as an expression value source.
 func isValueNodeCandidate(node *basetypes.Node) bool {
 	if node == nil {
 		return false
@@ -216,7 +216,7 @@ func isValueNodeCandidate(node *basetypes.Node) bool {
 	return node.Kind == basetypes.KindLocal || node.Kind == basetypes.KindParam || node.Kind == basetypes.KindField
 }
 
-// needsFromResolution 判断边的 From 端是否仍为未解析占位符。
+// needsFromResolution checks whether the From endpoint of the edge is still an unresolved placeholder.
 func needsFromResolution(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
@@ -227,14 +227,14 @@ func needsFromResolution(e *basetypes.Edge) bool {
 	return isUnresolvedEndpoint(e.From)
 }
 
-// isUnresolvedEndpoint 判断任意端点 ID 是否为未解析形式。
+// isUnresolvedEndpoint checks whether an arbitrary endpoint ID is in unresolved form.
 func isUnresolvedEndpoint(id string) bool {
 	return strings.HasPrefix(id, unresolvedPrefix) ||
 		basetypes.IsUnresolvedTarget(id) ||
 		isCanonicalUnresolvedTarget(id)
 }
 
-// unresolvedFromName 提取 From 端占位符中的符号名。
+// unresolvedFromName extracts the symbol name from the From endpoint placeholder.
 func unresolvedFromName(from string) string {
 	tn := basetypes.ParseUnifiedNodeID(from)
 	if tn.TypeName != "" {
@@ -249,7 +249,7 @@ func unresolvedFromName(from string) string {
 	return unresolvedSymbolName(strings.TrimPrefix(from, unresolvedPrefix))
 }
 
-// unresolvedSymbolName 保留成员表达式，否则返回简名。
+// unresolvedSymbolName preserves member expressions; otherwise returns the simple name.
 func unresolvedSymbolName(name string) string {
 	if strings.Contains(name, ".") {
 		return strings.TrimPrefix(name, "*.")
@@ -257,7 +257,7 @@ func unresolvedSymbolName(name string) string {
 	return simpleTypeName(name)
 }
 
-// memberExpressionBase 提取成员表达式的基对象名。
+// memberExpressionBase extracts the base object name from a member expression.
 func memberExpressionBase(name string) string {
 	name = strings.TrimPrefix(name, "*.")
 	idx := strings.Index(name, ".")
@@ -267,7 +267,7 @@ func memberExpressionBase(name string) string {
 	return simpleTypeName(name[:idx])
 }
 
-// rewriteEdgeFrom 通过删除再新增安全重写边的 From 端。
+// rewriteEdgeFrom safely rewrites the From endpoint of an edge by deleting and re-adding.
 func rewriteEdgeFrom(g interface {
 	RemoveEdge(string, string, basetypes.EdgeKind) bool
 	AddEdge(*basetypes.Edge)

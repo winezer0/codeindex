@@ -4,24 +4,25 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// addNodeToBucket 将节点写入分组容器，保证幂等性
-// 逻辑：若该ID节点已存在，则直接原地覆盖原有数据；不存在则追加至列表末尾
-// 同步更新位置索引，记录节点所在下标
+// addNodeToBucket writes a node into the group bucket, guaranteeing idempotency.
+// Logic: if a node with the given ID already exists, overwrite the existing data in
+// place; otherwise append it to the end of the list. Updates the position index
+// synchronously to record the node's position.
 func addNodeToBucket(bucket map[string][]*basetypes.Node, idx map[string]map[string]int, key, id string, n *basetypes.Node) {
-	// 先查询位置索引，判断节点是否已存在
+	// Consult the position index first to check whether the node already exists
 	if inner, ok := idx[key]; ok {
 		if pos, exists := inner[id]; exists {
-			// 节点已存在，直接覆盖原有位置数据
+			// Node already exists; overwrite the data at its existing position
 			bucket[key][pos] = n
 			return
 		}
 	}
 
-	// 节点不存在，追加到列表尾部
+	// Node does not exist; append to the tail of the list
 	pos := len(bucket[key])
 	bucket[key] = append(bucket[key], n)
 
-	// 初始化/更新位置索引
+	// Initialize / update the position index
 	inner, ok := idx[key]
 	if !ok {
 		inner = make(map[string]int)
@@ -30,16 +31,18 @@ func addNodeToBucket(bucket map[string][]*basetypes.Node, idx map[string]map[str
 	inner[id] = pos
 }
 
-// removeNodeFromBucket 采用「末尾交换法」从分组容器中删除指定节点
-// 交换后同步更新被移至当前位置节点的索引下标；目标节点不存在则直接返回
-// 当分组内所有节点均被删除时，主动清理容器与辅助索引，释放内存
+// removeNodeFromBucket removes the specified node from the group bucket using the
+// swap-with-last method. After the swap, updates the index position of the node that
+// was moved into the current position. Returns immediately if the target node does not
+// exist. When all nodes in a bucket have been removed, the bucket and its auxiliary
+// index are cleaned up to release memory.
 func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]map[string]int, key, id string) {
-	// 该分组无索引记录，直接返回
+	// No index entry for this bucket; return immediately
 	inner, ok := idx[key]
 	if !ok {
 		return
 	}
-	// 目标节点不存在，直接返回
+	// Target node does not exist; return immediately
 	pos, exists := inner[id]
 	if !exists {
 		return
@@ -48,19 +51,20 @@ func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]ma
 	slice := bucket[key]
 	lastIdx := len(slice) - 1
 
-	// 待删除位置不是列表末尾：将末尾元素交换到当前位置，并更新其索引
+	// Target position is not the tail: swap the last element into the current
+	// position and update its index
 	if pos != lastIdx {
 		swappedNode := slice[lastIdx]
 		slice[pos] = swappedNode
 		inner[swappedNode.ID] = pos
 	}
 
-	// 截断切片，移除原末尾元素（即待删除节点）
+	// Truncate the slice, removing the former tail element (i.e. the target node)
 	slice = slice[:lastIdx]
-	// 删除当前节点的索引记录
+	// Delete the index entry for the current node
 	delete(inner, id)
 
-	// 当前分组已无节点：清理分组索引与数据容器
+	// Current bucket has no remaining nodes: clean up the bucket index and data container
 	if len(inner) == 0 {
 		delete(idx, key)
 		delete(bucket, key)
@@ -69,19 +73,22 @@ func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]ma
 	}
 }
 
-// addEdgeToBucket 将边e加入bucket[key]。若该逻辑标识(edgeKey)已存在，则原地覆盖。
-// 返回值：
+// addEdgeToBucket appends edge e into bucket[key]. If the logical identity (edgeKey)
+// already exists, the slot is overwritten in place.
+// Returns:
 //
-//	inserted：是否为新插入（true=新增，false=覆盖）
-//	originChanged：原地覆盖时，新边与旧边的Origin是否不同（即溯源信息升级）
+//	inserted:   whether this was a new insertion (true = new, false = overwrite)
+//	originChanged: when overwriting in place, whether the new edge's Origin differs
+//	               from the old edge's Origin (i.e. provenance upgrade)
 //
-// keys：并行切片，记录每个位置插入时的edgeKey哈希，用于removeEdgeFromBucket时
+// keys: a parallel slice recording the edgeKey hash at each position's insertion time,
+//       so removeEdgeFromBucket can use it directly without recomputing keyOf on a
+//       possibly-mutated Edge.
 //
-//	无需在可能已变更的Edge上重新计算keyOf，直接取用即可。
-//
-// originChanged的作用：暴露“重添加时溯源升级”而非“原地突变”的路径；
-// 逻辑key不变、槽位复用，但边的身份已变。AddEdge会将此信号汇入图级
-// 身份修订计数器，使重添加路径与显式SetEdgeProvenance调用一样可观测。
+// Purpose of originChanged: exposes the "provenance upgrade on re-add" path rather than
+// the in-place mutation path; the logical key is unchanged, the slot is reused, but the
+// edge's identity has changed. AddEdge feeds this signal into the graph-level identity
+// revision counter, making the re-add path as observable as explicit SetEdgeProvenance calls.
 func addEdgeToBucket(
 	bucket map[string][]*basetypes.Edge,
 	keys map[string][]basetypes.EdgeHash,
@@ -89,28 +96,29 @@ func addEdgeToBucket(
 	key string,
 	e *basetypes.Edge,
 ) (inserted, originChanged bool) {
-	// 计算当前边的逻辑哈希（edgeKey → edgeHash）
+	// Compute the logical hash for the current edge (edgeKey -> edgeHash)
 	h := basetypes.HashEdgeKey(basetypes.EdgeKeyOf(e))
 
-	// 1. 索引已存在 → 检查是否命中
+	// 1. Index already exists -> check for a match
 	if inner, ok := idx[key]; ok {
 		if pos, exists := inner[h]; exists {
-			// 命中：原地覆盖
+			// Match: overwrite in place
 			old := bucket[key][pos]
-			// 仅当旧边非空、且与新边不是同一对象、且Origin不同时，才标记originChanged
+			// Only flag originChanged when the old edge is non-nil, is not the same
+			// object as the new edge, and has a different Origin
 			originChanged = old != nil && old != e && old.Origin != e.Origin
 			bucket[key][pos] = e
-			// keys[key][pos]无需更新：逻辑key不变，哈希不变
+			// keys[key][pos] needs no update: the logical key is unchanged, so the hash is unchanged
 			return false, originChanged
 		}
 	}
 
-	// 2. 未命中：尾部追加
+	// 2. No match: append to tail
 	pos := len(bucket[key])
-	bucket[key] = append(bucket[key], e) // 追加边
-	keys[key] = append(keys[key], h)     // 同步记录哈希（供删除时用）
+	bucket[key] = append(bucket[key], e) // append edge
+	keys[key] = append(keys[key], h)     // record hash synchronously (for use during deletion)
 
-	// 确保索引存在并写入新位置
+	// Ensure the index exists and write the new position
 	inner, ok := idx[key]
 	if !ok {
 		inner = make(map[basetypes.EdgeHash]int)
@@ -121,17 +129,20 @@ func addEdgeToBucket(
 	return true, false
 }
 
-// removeEdgeFromBucket 采用末尾交换法删除指定哈希的关联边，同步维护配套辅助索引与哈希记录
-// 目标边不存在则直接返回 false；删除成功返回 true
-// 重要说明：交换元素时必须使用**插入时原始哈希值**，禁止现场重新计算
-// 原因：解析流程可能修改边的目标节点，实时计算哈希会与历史索引不匹配，引发索引越界崩溃
+// removeEdgeFromBucket removes the edge with the given hash using swap-with-last,
+// maintaining the auxiliary index and hash record. Returns false if the target edge
+// does not exist; returns true on successful removal.
+// Important: when swapping elements, the original insertion-time hash MUST be used —
+// do not recompute it on the fly.
+// Reason: the resolution pipeline may mutate the edge's target node, so a live hash
+// recomputation would not match the historical index, causing an out-of-bounds crash.
 func removeEdgeFromBucket(bucket map[string][]*basetypes.Edge, keys map[string][]basetypes.EdgeHash, idx map[string]map[basetypes.EdgeHash]int, key string, k basetypes.EdgeHash) bool {
-	// 该分组无索引数据，直接返回
+	// No index data for this bucket; return immediately
 	inner, ok := idx[key]
 	if !ok {
 		return false
 	}
-	// 目标边哈希不存在，直接返回
+	// Target edge hash does not exist; return immediately
 	pos, exists := inner[k]
 	if !exists {
 		return false
@@ -141,22 +152,23 @@ func removeEdgeFromBucket(bucket map[string][]*basetypes.Edge, keys map[string][
 	keySlice := keys[key]
 	lastIdx := len(slice) - 1
 
-	// 待删除位置非末尾：交换末尾元素至当前位置，并更新对应索引与哈希记录
+	// Target position is not the tail: swap the last element into the current
+	// position and update the corresponding index and hash record
 	if pos != lastIdx {
 		slice[pos] = slice[lastIdx]
-		// 读取该位置原始入库哈希，而非实时重新计算
+		// Read the original stored hash at this position rather than recomputing it live
 		swappedKey := keySlice[lastIdx]
 		keySlice[pos] = swappedKey
 		inner[swappedKey] = pos
 	}
 
-	// 截断切片，移除原末尾数据（完成删除）
+	// Truncate the slice, removing the former tail (completing the deletion)
 	slice = slice[:lastIdx]
 	keySlice = keySlice[:lastIdx]
-	// 清理当前边的索引记录
+	// Clean up the index entry for the current edge
 	delete(inner, k)
 
-	// 分组内数据已清空，彻底删除分组相关容器释放内存
+	// Bucket data fully cleaned; delete the entire bucket container to release memory
 	if len(inner) == 0 {
 		delete(idx, key)
 		delete(bucket, key)

@@ -14,9 +14,9 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Input 表示一次单文件入口点检测所需的数据。
-// 参数 RelPath 为仓库相对路径，Lang 为语言名，Src 为可选源码内容；
-// 返回值由具体 Detector 写入 Result 中的节点 Meta 和入口边。
+// Input represents the data needed for single-file entry point detection.
+// Parameter RelPath is the repository-relative path, Lang is the language name, Src is optional source code content;
+// The return value is written by the specific Detector into the node Meta and entry edges in Result.
 type Input struct {
 	RelPath string
 	Lang    string
@@ -24,8 +24,8 @@ type Input struct {
 	Result  *basetypes.ExtractionResult
 }
 
-// Detector 定义可注册的框架入口点检测器。
-// Supports 判断语言是否支持，Detect 返回新增入口点标记数量。
+// Detector defines a registrable framework entry point detector.
+// Supports checks if the language is supported, Detect returns the number of newly marked entry points.
 type Detector interface {
 	Supports(lang string) bool
 	Detect(input Input) int
@@ -41,8 +41,8 @@ var (
 	registry   = defaultDetectors()
 )
 
-// Register 注册一个入口点检测器。
-// 参数 d 为检测器实现；nil 检测器会被忽略。
+// Register registers an entry point detector.
+// Parameter d is the detector implementation; nil detectors are ignored.
 func Register(d Detector) {
 	if d == nil {
 		return
@@ -52,9 +52,9 @@ func Register(d Detector) {
 	registry = append(registry, d)
 }
 
-// Detect 使用可选源码运行单文件入口点检测。
-// 参数 relPath 为仓库相对路径，lang 为语言名，src 为文件源码，result 为待补充的提取结果；
-// 返回值为新增入口点标记数量。
+// Detect runs single-file entry point detection using optional source code.
+// Parameter relPath is the repository-relative path, lang is the language name, src is the file source code, result is the extraction result to be supplemented;
+// The return value is the number of newly marked entry points.
 func Detect(relPath, lang string, src []byte, result *basetypes.ExtractionResult) int {
 	if result == nil {
 		return 0
@@ -75,14 +75,14 @@ func Detect(relPath, lang string, src []byte, result *basetypes.ExtractionResult
 	return total
 }
 
-// IsEntryPoint 判断节点是否已被标记为框架入口点。
-// 参数 n 为待检查节点；返回值表示 entry_points  是否非空。
+// IsEntryPoint determines whether a node has been marked as a framework entry point.
+// Parameter n is the node to check; the return value indicates whether entry_points is non-empty.
 func IsEntryPoint(n *basetypes.Node) bool {
 	return EntryPointKind(n) != ""
 }
 
-// EntryPointKind 返回节点的主入口点类型。
-// 参数 n 为待检查节点；返回 entry_points  的第一个元素，空值表示不是入口点。
+// EntryPointKind returns the primary entry point type of a node.
+// Parameter n is the node to check; returns the first element of entry_points, empty value means it is not an entry point.
 func EntryPointKind(n *basetypes.Node) string {
 	kinds := EntryPointKinds(n)
 	if len(kinds) == 0 {
@@ -91,8 +91,8 @@ func EntryPointKind(n *basetypes.Node) string {
 	return kinds[0]
 }
 
-// EntryPointKinds 返回节点的全部入口点类型。
-// 参数 n 为待检查节点；返回值按写入顺序排列。
+// EntryPointKinds returns all entry point types of a node.
+// Parameter n is the node to check; the return value is ordered by write sequence.
 func EntryPointKinds(n *basetypes.Node) []string {
 	if n == nil || n.Meta == nil {
 		return nil

@@ -22,7 +22,7 @@ func TestSQLiteStoreConformance(t *testing.T) {
 	})
 }
 
-// TestNodeSourceRoundTrip 验证节点结构化来源可独立于 Meta 持久化。
+// TestNodeSourceRoundTrip verifies that node structured source persists independently of Meta.
 func TestNodeSourceRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, err := graph_sqlite.Open(filepath.Join(dir, "source.sqlite"))

@@ -1,7 +1,7 @@
-// Package packageindex 提供项目包名索引功能。
+// Package packageindex provides project package name indexing.
 //
-// PackageIndex 建立逻辑包名到物理目录路径的映射，
-// 用于 resolver 层的 import 路径到文件节点精确匹配。
+// PackageIndex builds a mapping from logical package names to physical directory paths,
+// used for precise import-path-to-file-node matching in the resolver layer.
 package pkgindex
 
 import (
@@ -14,29 +14,29 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// PackageMapping 表示单个包名到目录的映射。
+// PackageMapping represents a single package-name-to-directory mapping.
 type PackageMapping struct {
-	PackageName string // 逻辑包名：Go(internal.auth) Java(com.example) TS(src.utils)
-	Directory   string // 仓库相对目录路径：internal/auth
-	Language    string // 语言标识
+	PackageName string // Logical package name: Go(internal.auth) Java(com.example) TS(src.utils)
+	Directory   string // Repository-relative directory path: internal/auth
+	Language    string // Language identifier
 }
 
-// PackageIndex 全局包名索引。
-// 支持逻辑包名到物理目录的反向查找，
-// 用于 import 路径解析时定位目标文件节点。
+// PackageIndex is the global package name index.
+// Supports reverse lookup from logical package name to physical directory,
+// used to locate target file nodes during import path resolution.
 type PackageIndex struct {
-	// byPackage 包名到目录列表（一个包名可能对应多个目录）
+	// byPackage maps package name to directory list (one package name may map to multiple directories)
 	byPackage map[string][]string
-	// byDir 目录到包名
+	// byDir maps directory to package name
 	byDir map[string]string
-	// modulePath Go module 路径（从 go.mod 提取）
+	// modulePath is the Go module path (extracted from go.mod)
 	modulePath string
-	// repoRoot 仓库根目录
+	// repoRoot is the repository root directory
 	repoRoot string
 	mu       sync.RWMutex
 }
 
-// NewPackageIndex 创建空的包名索引。
+// NewPackageIndex creates an empty package name index.
 func NewPackageIndex() *PackageIndex {
 	return &PackageIndex{
 		byPackage: make(map[string][]string),
@@ -44,20 +44,20 @@ func NewPackageIndex() *PackageIndex {
 	}
 }
 
-// ScanRepo 扫描仓库根目录，构建包名索引。
-// 支持 Go/Java/Python/TypeScript/JavaScript。
+// ScanRepo scans the repository root directory and builds the package name index.
+// Supports Go/Java/Python/TypeScript/JavaScript.
 func (idx *PackageIndex) ScanRepo(repoRoot string) error {
 	idx.repoRoot = repoRoot
 	idx.byPackage = make(map[string][]string)
 	idx.byDir = make(map[string]string)
 
-	// 提取 Go module 路径
+	// Extract Go module path
 	idx.modulePath = idx.scanGoMod(repoRoot)
 
-	// 递归遍历文件系统
+	// Walk the filesystem recursively
 	return filepath.WalkDir(repoRoot, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
-			return nil // 跳过不可访问的路径
+			return nil // Skip inaccessible paths
 		}
 		if !d.IsDir() {
 			return nil
@@ -67,7 +67,7 @@ func (idx *PackageIndex) ScanRepo(repoRoot string) error {
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
-		// 跳过隐藏目录和常见非源码目录
+		// Skip hidden directories and common non-source directories
 		base := filepath.Base(rel)
 		if strings.HasPrefix(base, ".") && rel != "." {
 			return filepath.SkipDir
@@ -81,7 +81,7 @@ func (idx *PackageIndex) ScanRepo(repoRoot string) error {
 	})
 }
 
-// scanDir 扫描单个目录，提取包名。
+// scanDir scans a single directory and extracts package names.
 func (idx *PackageIndex) scanDir(absDir, relDir string) {
 	entries, err := os.ReadDir(absDir)
 	if err != nil {
@@ -134,7 +134,7 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 	}
 }
 
-// scanGoFile 从 Go 源文件提取包名。
+// scanGoFile extracts the package name from a Go source file.
 func (idx *PackageIndex) scanGoFile(path string) string {
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -149,7 +149,7 @@ func (idx *PackageIndex) scanGoFile(path string) string {
 		if strings.HasPrefix(line, "package ") {
 			return strings.TrimSpace(strings.TrimPrefix(line, "package "))
 		}
-		// 遇到非 package 声明则停止（package 必须是第一个有效语句）
+		// Stop at non-package declarations (package must be the first meaningful statement)
 		if line != "" {
 			break
 		}
@@ -157,7 +157,7 @@ func (idx *PackageIndex) scanGoFile(path string) string {
 	return ""
 }
 
-// scanJavaFile 从 Java 源文件提取包名。
+// scanJavaFile extracts the package name from a Java source file.
 func (idx *PackageIndex) scanJavaFile(path string) string {
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -173,7 +173,7 @@ func (idx *PackageIndex) scanJavaFile(path string) string {
 			pkg := strings.TrimSpace(strings.TrimPrefix(line, "package "))
 			return strings.TrimSuffix(pkg, ";")
 		}
-		// 遇到非 package/import 声明则停止
+		// Stop at non-package/import declarations
 		if line != "" {
 			break
 		}
@@ -181,7 +181,7 @@ func (idx *PackageIndex) scanJavaFile(path string) string {
 	return ""
 }
 
-// rustPackageName 根据 Rust 文件路径推导模块名。
+// rustPackageName derives a module name from the Rust file path.
 func (idx *PackageIndex) rustPackageName(relDir, fileName string) string {
 	base := strings.TrimSuffix(fileName, filepath.Ext(fileName))
 	switch base {
@@ -193,7 +193,7 @@ func (idx *PackageIndex) rustPackageName(relDir, fileName string) string {
 	}
 }
 
-// scanPackageDeclFile 从带 package/namespace 声明的文件提取包名。
+// scanPackageDeclFile extracts the package name from a file with package/namespace declarations.
 func scanPackageDeclFile(path, prefix, suffix string) string {
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -218,7 +218,7 @@ func scanPackageDeclFile(path, prefix, suffix string) string {
 	return ""
 }
 
-// scanCSharpNamespaceFile 从 C# 源文件提取 namespace 声明。
+// scanCSharpNamespaceFile extracts the namespace declaration from a C# source file.
 func scanCSharpNamespaceFile(path string) string {
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -240,7 +240,7 @@ func scanCSharpNamespaceFile(path string) string {
 	return ""
 }
 
-// scanGoMod 从 go.mod 提取 module 路径。
+// scanGoMod extracts the module path from go.mod.
 func (idx *PackageIndex) scanGoMod(repoRoot string) string {
 	data, err := os.ReadFile(filepath.Join(repoRoot, "go.mod"))
 	if err != nil {
@@ -256,11 +256,11 @@ func (idx *PackageIndex) scanGoMod(repoRoot string) string {
 	return ""
 }
 
-// addMapping 添加包名到目录映射。
+// addMapping adds a package-name-to-directory mapping.
 func (idx *PackageIndex) addMapping(pkgName, dir, lang string) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
-	// 去重
+	// Deduplicate
 	for _, d := range idx.byPackage[pkgName] {
 		if d == dir {
 			return
@@ -270,7 +270,7 @@ func (idx *PackageIndex) addMapping(pkgName, dir, lang string) {
 	idx.byDir[dir] = pkgName
 }
 
-// dirToPkg 将目录路径转换为点号分隔的包名。
+// dirToPkg converts a directory path to a dot-separated package name.
 func (idx *PackageIndex) dirToPkg(dir string) string {
 	if dir == "." || dir == "" {
 		return ""
@@ -281,20 +281,20 @@ func (idx *PackageIndex) dirToPkg(dir string) string {
 	return strings.ReplaceAll(dir, "/", ".")
 }
 
-// Resolve 尝试将导入路径解析为最匹配的目录。
-// callerDir 是调用方的仓库相对目录。
-// importPath 是被导入的路径（可能是绝对导入路径或相对路径）。
+// Resolve attempts to resolve an import path to the best-matching directory.
+// callerDir is the caller's repository-relative directory.
+// importPath is the imported path (may be an absolute import path or a relative path).
 func (idx *PackageIndex) Resolve(callerDir, importPath string) (dir string, ok bool) {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
 
-	// 1. 相对路径直接解析
+	// 1. Resolve relative paths directly
 	if strings.HasPrefix(importPath, "./") || strings.HasPrefix(importPath, "../") {
 		resolved := filepath.ToSlash(filepath.Join(callerDir, importPath))
 		if _, exists := idx.byDir[resolved]; exists {
 			return resolved, true
 		}
-		// 尝试匹配子目录
+		// Try matching subdirectories
 		for d := range idx.byDir {
 			if strings.HasPrefix(d, resolved) {
 				return d, true
@@ -303,18 +303,18 @@ func (idx *PackageIndex) Resolve(callerDir, importPath string) (dir string, ok b
 		return "", false
 	}
 
-	// 2. Go module 路径匹配：modulePath + 后缀
+	// 2. Go module path matching: modulePath + suffix
 	if idx.modulePath != "" {
 		if importPath == idx.modulePath {
 			return ".", true
 		}
 		if strings.HasPrefix(importPath, idx.modulePath+"/") {
 			suffix := strings.TrimPrefix(importPath, idx.modulePath+"/")
-			// 精确匹配
+			// Exact match
 			if _, exists := idx.byDir[suffix]; exists {
 				return suffix, true
 			}
-			// 前缀匹配（匹配最长前缀）
+			// Prefix match (longest prefix wins)
 			bestDir := ""
 			for d := range idx.byDir {
 				if strings.HasPrefix(suffix, d) && len(d) > len(bestDir) {
@@ -327,22 +327,22 @@ func (idx *PackageIndex) Resolve(callerDir, importPath string) (dir string, ok b
 		}
 	}
 
-	// 3. 包名精确匹配
+	// 3. Exact package name match
 	importCandidates := normalizeImportPackageNames(importPath)
 	for _, candidate := range importCandidates {
 		if dirs, exists := idx.byPackage[candidate]; exists && len(dirs) > 0 {
-			// 优先同目录
+			// Prefer same directory
 			for _, d := range dirs {
 				if d == callerDir {
 					return d, true
 				}
 			}
-			// 其次返回第一个
+			// Otherwise return the first match
 			return dirs[0], true
 		}
 	}
 
-	// 4. 包名后缀匹配（如 "service" 匹配 "com.example.service"）
+	// 4. Package name suffix match (e.g. "service" matches "com.example.service")
 	bestPkg := ""
 	for pkg := range idx.byPackage {
 		for _, candidate := range importCandidates {
@@ -360,7 +360,7 @@ func (idx *PackageIndex) Resolve(callerDir, importPath string) (dir string, ok b
 	return "", false
 }
 
-// normalizeImportPackageNames 生成跨语言导入包名候选。
+// normalizeImportPackageNames generates cross-language import package name candidates.
 func normalizeImportPackageNames(importPath string) []string {
 	seen := make(map[string]struct{})
 	candidates := make([]string, 0, 4)
@@ -393,7 +393,7 @@ func normalizeImportPackageNames(importPath string) []string {
 	return candidates
 }
 
-// Packages 返回所有已索引的包名（排序后）。
+// Packages returns all indexed package names (sorted).
 func (idx *PackageIndex) Packages() []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
@@ -405,12 +405,12 @@ func (idx *PackageIndex) Packages() []string {
 	return pkgs
 }
 
-// ModulePath 返回 Go module 路径（如果有）。
+// ModulePath returns the Go module path (if any).
 func (idx *PackageIndex) ModulePath() string {
 	return idx.modulePath
 }
 
-// DirToPackage 反向查询：目录到包名。
+// DirToPackage reverse lookup: directory to package name.
 func (idx *PackageIndex) DirToPackage(dir string) (string, bool) {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()
@@ -418,7 +418,7 @@ func (idx *PackageIndex) DirToPackage(dir string) (string, bool) {
 	return pkg, ok
 }
 
-// PackageToDirs 正向查询：包名到目录列表。
+// PackageToDirs forward lookup: package name to directory list.
 func (idx *PackageIndex) PackageToDirs(pkg string) []string {
 	idx.mu.RLock()
 	defer idx.mu.RUnlock()

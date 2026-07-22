@@ -1,67 +1,67 @@
 package indexer
 
-// TransformRule 定义一条外部命令变换规则，在文件进入解析器之前对其字节内容进行处理。
+// TransformRule defines an external command transform rule that processes file byte content before it enters the parser.
 type TransformRule struct {
-	// Name 是规则的可读名称，仅用于日志记录。
+	// Name is the human-readable name of the rule, used only for logging.
 	Name string
-	// Glob 是匹配文件路径的 glob 模式（如 "**/*.proto"）。
+	// Glob is the glob pattern to match file paths (e.g. "**/*.proto").
 	Glob string
-	// Command 是要运行的外部命令（第一个元素为命令名，其余为参数）。
-	// 命令从 stdin 读取文件内容，将变换后的内容写入 stdout。
+	// Command is the external command to run (first element is the command name, rest are arguments).
+	// The command reads file content from stdin and writes transformed content to stdout.
 	Command []string
-	// Language 若非空，将匹配此规则的文件重新归类为指定语言。
+	// Language, if non-empty, reclassifies files matching this rule as the specified language.
 	Language string
-	// TimeoutSeconds 限制命令运行时间；0 表示使用默认超时（30 秒）。
+	// TimeoutSeconds limits command runtime; 0 means use the default timeout (30 seconds).
 	TimeoutSeconds int
 }
 
-// IndexConfig 是新 indexer 包的配置结构体（精简版）。
-// 与参考版相比裁剪了 clones、npm alias、workspace membership 等配置项。
+// IndexConfig is the configuration struct for the new indexer package (slim version).
+// Compared to the reference version, it trims clones, npm alias, workspace membership, and other config items.
 type IndexConfig struct {
-	// MaxWorkers 是并发解析 worker 数量；0 表示使用 1 个 worker。
+	// MaxWorkers is the number of concurrent parsing workers; 0 means use 1 worker.
 	MaxWorkers int
-	// MaxFileSize 是单个文件的最大字节数，超过此限制的文件将被跳过。
-	// 0 表示无限制。
+	// MaxFileSize is the maximum byte size of a single file; files exceeding this limit are skipped.
+	// 0 means unlimited.
 	MaxFileSize int64
-	// MaxExtractMillis 是单个文件解析的最大时间（毫秒），超时的文件将被跳过。
-	// 0 表示无限制。
+	// MaxExtractMillis is the maximum parsing time (ms) for a single file; timed-out files are skipped.
+	// 0 means unlimited.
 	MaxExtractMillis int64
-	// ExcludePatterns 是要从索引中排除的 glob 模式列表（相对于仓库根目录）。
+	// ExcludePatterns is a list of glob patterns to exclude from indexing (relative to repository root).
 	ExcludePatterns []string
-	// TransformRules 是内容变换规则列表，按声明顺序依次执行。
+	// TransformRules is a list of content transform rules, applied in declared order.
 	TransformRules []TransformRule
 
-	// RepoPrefix 是多仓库模式下的仓库前缀，单仓库模式留空。
-	// 所有节点 ID 和文件路径将以此前缀开头。
+	// RepoPrefix is the repository prefix in multi-repo mode; empty in single-repo mode.
+	// All node IDs and file paths will be prefixed with this value.
 	RepoPrefix string
-	// WorkspaceID 是图的硬边界 slug，标识所属工作区。
+	// WorkspaceID is the hard-boundary slug of the graph, identifying the owning workspace.
 	WorkspaceID string
 
-	// EnableFuncShape 控制是否保留函数参数/泛型参数/闭包节点。
+	// EnableFuncShape controls whether to keep function parameter/generic parameter/closure nodes.
 	EnableFuncShape bool
-	// EnableTypeShape 控制是否保留类型别名/组合边。
+	// EnableTypeShape controls whether to keep type alias/composition edges.
 	EnableTypeShape bool
-	// EnableConstants 控制是否保留常量/枚举成员节点。
+	// EnableConstants controls whether to keep constant/enum member nodes.
 	EnableConstants bool
-	// EnableConcurrency 控制是否保留并发边。
+	// EnableConcurrency controls whether to keep concurrency edges.
 	EnableConcurrency bool
-	// EnablePubSub 控制是否保留消息队列主题节点与相关边。
+	// EnablePubSub controls whether to keep message queue topic nodes and related edges.
 	EnablePubSub bool
 
-	// CrashIsolation 控制是否将 tree-sitter 解析隔离到子进程。
+	// CrashIsolation controls whether to isolate tree-sparsing parsing into a subprocess.
 	CrashIsolation bool
-	// EnableLSP 控制是否启用 LSP 语言服务辅助解析。
+	// EnableLSP controls whether to enable LSP language server-assisted parsing.
 	EnableLSP bool
-	// DisableSemanticEnrichment 控制是否禁用 Phase 2 的语义增强总流程。
-	// 该字段是向后兼容的负向总开关；开启后不调用 semanticMgr.EnrichAll，也不输出完成日志。
+	// DisableSemanticEnrichment controls whether to disable the overall Phase 2 semantic enrichment flow.
+	// This field is a backward-compatible negative master switch; when on, semanticMgr.EnrichAll is not called and no completion log is emitted.
 	DisableSemanticEnrichment bool
-	// EnableSCIP 控制是否启用 SCIP 语义索引辅助解析。
+	// EnableSCIP controls whether to enable SCIP semantic indexing-assisted parsing.
 	EnableSCIP bool
-	// HTTPClientAliases 是自定义 HTTP 客户端函数别名列表。
+	// HTTPClientAliases is a list of custom HTTP client function aliases.
 	HTTPClientAliases []string
 }
 
-// DefaultConfig 返回一个开箱即用的默认配置。
+// DefaultConfig returns a ready-to-use default configuration.
 func DefaultConfig() IndexConfig {
 	return IndexConfig{
 		MaxWorkers:                4,

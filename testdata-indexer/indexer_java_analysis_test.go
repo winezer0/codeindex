@@ -15,7 +15,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// indexerJavaAnalyze 执行 IndexCtx 全流程后收集边，返回所有边的分类统计和明细。
+// indexerJavaAnalyze executes the full IndexCtx pipeline, collects edges, and returns classified statistics and details of all edges.
 func indexerJavaAnalyze(t *testing.T, absRoot string) (allEdges []*basetypes.Edge, nodes []*basetypes.Node) {
 	t.Helper()
 
@@ -107,8 +107,8 @@ func indexerDumpEdges(t *testing.T, edges []*basetypes.Edge) {
 	}
 }
 
-// TestIndexer_Java_CallGraph 运行 IndexCtx 全流程分析 Java testdata，
-// 输出所有边的分类统计和解析结果，不做硬断言（仅记录分析发现）。
+// TestIndexer_Java_CallGraph runs the full IndexCtx pipeline to analyze Java testdata,
+// outputs classified statistics and resolution results of all edges, with no hard assertions (records analysis findings only).
 func TestIndexer_Java_CallGraph(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
@@ -122,7 +122,7 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 	byKind := indexerClassifyEdges(edges)
 	calls := byKind["calls"]
 
-	// ---- 逐条分析每个 call 边 ----
+	// ---- Analyze each call edge one by one ----
 	t.Log("")
 	t.Log("=== 关键调用边分析 ===")
 	type callAnalysis struct {
@@ -130,7 +130,7 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 		sourceFile   string
 		line         int
 		targetMethod string
-		expected     string // 从源代码推断的预期目标
+		expected     string // expected target inferred from source code
 	}
 
 	callsByLine := make(map[string][]*basetypes.Edge)
@@ -140,26 +140,26 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 	}
 
 	analyses := []callAnalysis{
-		// Main.java:5 — Main.main 调用 FuncCall.runByInterface (static)
+		// Main.java:5 — Main.main calls FuncCall.runByInterface (static)
 		{label: "Main.main -> FuncCall.runByInterface", sourceFile: "Main.java", line: 5, expected: "runByInterface"},
-		// CmdController.java:14 — CmdController.exec 调用 "impl".equals(mode)
+		// CmdController.java:14 — CmdController.exec calls "impl".equals(mode)
 		{label: "CmdController.exec -> String.equals", sourceFile: "cmd_exec/CmdController.java", line: 14, expected: "equals"},
-		// CmdController.java:15 — CmdController.exec 调用 funcCall.runByInterface
+		// CmdController.java:15 — CmdController.exec calls funcCall.runByInterface
 		{label: "CmdController.exec -> FuncCall.runByInterface", sourceFile: "cmd_exec/CmdController.java", line: 15, expected: "runByInterface"},
-		// CmdController.java:17 — CmdController.exec 调用 funcCall.runByChild
+		// CmdController.java:17 — CmdController.exec calls funcCall.runByChild
 		{label: "CmdController.exec -> FuncCall.runByChild", sourceFile: "cmd_exec/CmdController.java", line: 17, expected: "runByChild"},
-		// FuncCall.java:9 — FuncCall.runByChild 调用 new VulnChild().run()
+		// FuncCall.java:9 — FuncCall.runByChild calls new VulnChild().run()
 		{label: "FuncCall.runByChild -> VulnChild.run", sourceFile: "FuncCall.java", line: 9, expected: "VulnChild"},
-		// FuncCall.java:14 — FuncCall.runByInterface 调用 runner.run() (接口调度)
+		// FuncCall.java:14 — FuncCall.runByInterface calls runner.run() (interface dispatch)
 		{label: "FuncCall.runByInterface -> runner.run", sourceFile: "FuncCall.java", line: 14, expected: "run"},
-		// InterfaceImpl.java:9 — InterfaceImpl.run 调用 exec() (继承自 VulnParent)
+		// InterfaceImpl.java:9 — InterfaceImpl.run calls exec() (inherited from VulnParent)
 		{label: "InterfaceImpl.run -> VulnParent.exec", sourceFile: "cmd_exec/InterfaceImpl.java", line: 9, expected: "VulnParent"},
-		// VulnChild.java:5 — VulnChild.run 调用 exec() (继承自 VulnParent)
+		// VulnChild.java:5 — VulnChild.run calls exec() (inherited from VulnParent)
 		{label: "VulnChild.run -> VulnParent.exec", sourceFile: "common/VulnChild.java", line: 5, expected: "VulnParent"},
-		// VulnParent.java:6 — VulnParent.exec 调用 Runtime.getRuntime().exec()
+		// VulnParent.java:6 — VulnParent.exec calls Runtime.getRuntime().exec()
 		{label: "VulnParent.exec -> Runtime.getRuntime", sourceFile: "common/VulnParent.java", line: 6, targetMethod: "getRuntime", expected: "Runtime.getRuntime"},
 		{label: "VulnParent.exec -> Runtime.exec", sourceFile: "common/VulnParent.java", line: 6, targetMethod: "exec", expected: "Runtime.exec"},
-		// Application.java:9 — Application.main 调用 SpringApplication.run()
+		// Application.java:9 — Application.main calls SpringApplication.run()
 		{label: "Application.main -> SpringApplication.run", sourceFile: "Application.java", line: 9, expected: "SpringApplication"},
 	}
 
@@ -186,7 +186,7 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 		}
 	}
 
-	// ---- 总结 ----
+	// ---- Summary ----
 	totalCalls := len(calls)
 	resolvedCalls := 0
 	for _, ce := range calls {

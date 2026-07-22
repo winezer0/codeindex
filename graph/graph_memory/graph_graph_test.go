@@ -345,9 +345,9 @@ func TestEvictFile_CleansByRepoIndex_LastNode(t *testing.T) {
 
 // Feature: multi-repo-support, Property 7: Per-repo index correctness
 
-// TestPropertyPerRepoIndexCorrectness 验证 GetRepoNodes 返回恰好
-// 具有匹配 RepoPrefix 的节点, 且所有 GetRepoNodes 的并集等于
-// 所有拥有 RepoPrefix 的节点。
+// TestPropertyPerRepoIndexCorrectness verifies that GetRepoNodes returns exactly
+// nodes with a matching RepoPrefix, and the union of all GetRepoNodes results equals
+// all nodes that have a RepoPrefix.
 func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 	t.Run("TwoRepos", func(t *testing.T) {
 		g := New()
@@ -428,8 +428,8 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 
 // Feature: multi-repo-support, Property 8: Repo eviction completeness
 
-// TestPropertyRepoEvictionCompleteness 验证 EvictRepo 后, 被驱逐前缀的节点/边
-// 全部清除, 且其他仓库保持不变。
+// TestPropertyRepoEvictionCompleteness verifies that after EvictRepo, nodes/edges
+// of the evicted prefix are fully cleared, while other repositories remain unchanged.
 func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 	t.Run("BasicEviction", func(t *testing.T) {
 		g := New()

@@ -1,4 +1,4 @@
-// Package dataflow 提供 resolver 阶段的数据流边重写 pass。
+// Package dataflow provides data-flow edge rewrite passes for the resolver phase.
 package dataflow
 
 import (
@@ -8,26 +8,28 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// MaterializeParams 在常规调用解析器 pass 之后运行，
-// 将 EdgeArgOf 和 EdgeReturnsTo 边携带的占位符目标提升到具体的图 ID。
+// MaterializeParams runs after the normal call resolver pass,
+// promoting placeholder targets carried by EdgeArgOf and EdgeReturnsTo edges to concrete graph IDs.
 //
-// Go 数据流提取器（见 internal/parser/languages/go_dataflow.go）发出这些边时，
-// 引用被调用方的一侧带有 `UNRS::` 文本——与调用解析器已知的提升形式完全相同。
-// Resolver.ResolveAll 运行后，每个占位符侧都被重写为真实的函数/方法节点 ID；
-// 此 pass 然后：
+// The Go dataflow extractor (see internal/parser/languages/go_dataflow.go) emits these edges with
+// the callee side carrying `UNRS::` text — identical to the promotion form known to the call resolver.
+// After Resolver.ResolveAll runs, each placeholder side is rewritten to a real function/method node ID;
+// this pass then:
 //
-//  1. EdgeArgOf — 将现已解析的 To（函数/方法节点）与其传入的 EdgeParamOf 边连接，
-//     找到记录位置（Meta[basetypes.MetaArgPosition]）处的参数节点，并将边的目标重写为参数节点 ID。
-//     当没有匹配的参数存在时（可变参数位置超过声明数量、外部被调用方的签名不匹配等），
-//     边保持指向函数节点——仍然是一个有用的数据流跳转。
+//  1. EdgeArgOf — connects the now-resolved To (function/method node) with its incoming EdgeParamOf edges,
+//     finds the parameter node at the recorded position (Meta[basetypes.MetaArgPosition]), and rewrites
+//     the edge target to the parameter node ID. When no matching parameter exists (variadic position
+//     exceeds declared count, external callee signature mismatch, etc.), the edge remains pointing to
+//     the function node — still a useful dataflow hop.
 //
-//  2. EdgeReturnsTo — 将占位符 From（当前为封闭调用方的函数 ID）与来自同一调用方同一行的
-//     已解析 EdgeCalls 边连接，并将 From 重写为已解析的被调用方。当找不到匹配的调用边时
-//     回退到保留占位符（罕见；通常意味着调用解析器也拒绝提升该调用边）。
+//  2. EdgeReturnsTo — connects the placeholder From (currently the enclosing caller's function ID)
+//     with the resolved EdgeCalls edge from the same caller and line, and rewrites From to the resolved
+//     callee. When no matching call edge is found, falls back to retaining the placeholder (rare;
+//     usually means the call resolver also refused to promote that call edge).
 //
-// 两条重写路径都使用 graph.RemoveEdge + graph.AddEdge，
-// 使分片存储桶/倒排索引与新的（From, To, Kind, Line）元组保持一致。
-// 元数据不再与其状态匹配的边会被剥离数据流标记，这样再次运行此 pass 变成无操作。
+// Both rewrite paths use graph.RemoveEdge + graph.AddEdge to keep shard buckets / inverted indexes
+// consistent with the new (From, To, Kind, Line) tuple. Edges whose metadata no longer matches their
+// state are stripped of dataflow markers, making re-running this pass a no-op.
 func MaterializeParams(g graph_store.Store) {
 	if g == nil {
 		return
@@ -49,9 +51,9 @@ func MaterializeParams(g graph_store.Store) {
 	}
 }
 
-// rewriteArgOf 遍历已解析的被调用方的传入 param_of 边，
-// 并将边的目标从函数节点提升到记录位置处的参数节点。
-// 已经指向参数节点的边保持不变。
+// rewriteArgOf iterates over the incoming param_of edges of the resolved callee,
+// and promotes the edge target from the function node to the parameter node at the recorded position.
+// Edges already pointing to a parameter node remain unchanged.
 func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	if e == nil || e.Meta == nil {
 		return
@@ -75,8 +77,8 @@ func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	graph_store.RewriteEdgeTarget(g, e, paramID)
 }
 
-// rewriteReturnsTo 通过连接来自同一调用方和行的已解析 EdgeCalls 边，
-// 提升占位符 From。
+// rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
+// from the same caller and line.
 func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 	if e == nil || e.Meta == nil {
 		return
@@ -100,9 +102,10 @@ func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 	g.AddEdge(e)
 }
 
-// findCallTarget 返回从 callerID 在给定行发出的 EdgeCalls 边的已解析 To。
-// 当 `calleeText` 非空时，它被用作针对提取时使用的原始未解析目标字符串的决胜条件，
-// 这样当两个调用在同一行时不会提升到错误的调用。否则回退到第一个匹配。
+// findCallTarget returns the resolved To of the EdgeCalls edge emitted from callerID at the given line.
+// When `calleeText` is non-empty, it is used as a tiebreaker against the original unresolved target
+// string used at extraction time, so that when two calls are on the same line, the wrong call is not
+// promoted. Otherwise falls back to the first match.
 func findCallTarget(g graph_store.Store, callerID string, line int, calleeText string) string {
 	out := g.GetOutEdges(callerID)
 	var fallback string
@@ -126,14 +129,15 @@ func findCallTarget(g graph_store.Store, callerID string, line int, calleeText s
 	return fallback
 }
 
-// callTargetMatches 报告已解析调用边的文本形状是否与数据流边记录的 callee_target 匹配。
-// 将已解析 To 的尾部名称与提取时使用的未解析目标名称进行比较。
-// 当同一源行上有多个调用时用作同行决胜条件（例如 `f(g())`）。
+// callTargetMatches reports whether the text shape of a resolved call edge matches the callee_target
+// recorded on the dataflow edge. Compares the trailing name of the resolved To with the unresolved
+// target name used at extraction time. Used as a same-line tiebreaker when multiple calls exist on the
+// same source line (e.g. `f(g())`).
 func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	if call == nil || calleeText == "" {
 		return false
 	}
-	// 从 calleeText 提取符号名（统一格式优先）
+	// Extract symbol name from calleeText (unified format preferred)
 	bare := basetypes.ParseUnifiedNodeID(calleeText).Name
 	if bare == "" {
 		bare = strings.TrimPrefix(calleeText, "UNRS::")
@@ -143,7 +147,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 		return false
 	}
 
-	// 从已解析 To 中提取尾部名称
+	// Extract trailing name from resolved To
 	to := call.To
 	tn := basetypes.ParseUnifiedNodeID(to)
 	if tn.Name != "" {
@@ -158,7 +162,8 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	return to == bare
 }
 
-// paramNodeAtPosition 返回通过 EdgeParamOf 附加到 ownerID 上的、具有记录位置的参数节点 ID。
+// paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
+// with the recorded position.
 func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
 	in := g.GetInEdges(ownerID)
 	for _, e := range in {
@@ -180,8 +185,9 @@ func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
 	return ""
 }
 
-// argPositionFromMeta 提取记录的参数位置。
-// 元数据的往返可能根据来源（提取器与 JSON 反序列化）产生 int 或 float64，因此两者都接受。
+// argPositionFromMeta extracts the recorded argument position.
+// Metadata round-trips may produce int or float64 depending on the source (extractor vs JSON
+// deserialization), so both are accepted.
 func argPositionFromMeta(m map[string]any) (int, bool) {
 	return intFromMeta(m, basetypes.MetaArgPosition)
 }

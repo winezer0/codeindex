@@ -1,7 +1,7 @@
-// Package indexer 提供代码索引引擎，支持单仓库和多仓库模式。
+// Package indexer provides a code indexing engine supporting both single-repo and multi-repo modes.
 //
-// MultiIndexer 编排多个仓库并发写入同一 graph，每个仓库有独立的 repoPrefix 标识，
-// 同一 workspace 内的仓库可以跨仓库解析符号引用。
+// MultiIndexer orchestrates concurrent indexing of multiple repositories into a shared graph, each with an independent repoPrefix identifier;
+// repositories within the same workspace can resolve symbol references across repositories.
 package indexer
 
 import (
@@ -163,7 +163,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	return res, nil
 }
 
-// resolveGlobalContracts 在共享图上匹配同工作空间内的跨仓库契约。
+// resolveGlobalContracts matches cross-repo contracts within the same workspace on the shared graph.
 func (mi *MultiIndexer) resolveGlobalContracts() int {
 	result := contracts.Resolve(mi.graph, contracts.Options{})
 	count := 0
@@ -242,7 +242,7 @@ func (mi *MultiIndexer) groupByWorkspace(repos []RepoConfig) map[string][]RepoCo
 	return grouped
 }
 
-// requireRepoPrecontexts 校验多仓库索引配置都携带 Phase0 上下文。
+// requireRepoPrecontexts validates that all multi-repo indexing configs carry a Phase0 context.
 func requireRepoPrecontexts(repos []RepoConfig) error {
 	for i, repo := range repos {
 		if repo.Precontext == nil {
@@ -252,7 +252,7 @@ func requireRepoPrecontexts(repos []RepoConfig) error {
 	return nil
 }
 
-// repoPrefixOf 从 Phase0 上下文读取仓库前缀。
+// repoPrefixOf reads the repository prefix from the Phase0 context.
 func repoPrefixOf(repo RepoConfig) string {
 	if repo.Precontext == nil {
 		return ""

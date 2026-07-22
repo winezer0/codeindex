@@ -1,4 +1,4 @@
-// Package parserctx 构建解析器使用的只读上下文。
+// Package parserctx builds the read-only context used by the parser.
 package parserctx
 
 import (
@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Input 表示构造单文件 ParserContext 所需的上下文输入。
+// Input represents the context needed to build a per-file ParserContext.
 type Input struct {
 	AbsRoot      string
 	RelPath      string
@@ -25,7 +25,7 @@ type Input struct {
 	TSAliasCache *tsalias.Cache
 }
 
-// Build 构造单文件 parser 只读上下文。
+// Build constructs the read-only context for a single-file parser.
 func Build(input Input) *basetypes.ParserContext {
 	root := effectiveAbsRoot(input.AbsRoot)
 	project := lookupProject(input.ProjectIndex, input.RelPath)

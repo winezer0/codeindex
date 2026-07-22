@@ -7,10 +7,11 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-// TestReplaceFileMtimesPrunesDeleted 是热重启 "没有变化但完全重新追踪" 错误的回归测试:
-// 全索引持久化路径必须替换仓库的 mtime 集合, 而不是合并到其中。
-// 仅 upsert 的持久化会为自上次索引后删除的文件留下行,
-// 热重启协调每次重启都会将它们检测为幻影删除 — 强制进行永不完结的完全重新追踪。
+// TestReplaceFileMtimesPrunesDeleted is a regression test for the hot-restart
+// "no change but full re-track" bug: the full-index persistence path must replace the
+// repository's mtime set, not merge into it. An upsert-only persistence leaves rows for
+// files deleted since the last index, and hot-restart coordination detects them as phantom
+// deletions on every restart — forcing an unending full re-track.
 func TestReplaceFileMtimesPrunesDeleted(t *testing.T) {
 	s := openTestStore(t)
 
@@ -67,9 +68,9 @@ func TestReplaceFileMtimesPrunesDeleted(t *testing.T) {
 	}
 }
 
-// TestDeleteFileMtimes 涵盖增量重建索引的对应功能: 观察者/
-// 增量路径仅删除已删除的路径, 使持久化集合与活跃图保持同步,
-// 无需完全替换。
+// TestDeleteFileMtimes covers the incremental-reindex counterpart: the observer /
+// incremental path only deletes removed paths, keeping the persisted set in sync with the
+// active graph without a full replacement.
 func TestDeleteFileMtimes(t *testing.T) {
 	s := openTestStore(t)
 

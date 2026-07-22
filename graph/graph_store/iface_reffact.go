@@ -1,25 +1,25 @@
 package graph_store
 
-// RefFactsWriter 引用关系事实数据写入接口（可选扩展能力）
-// 将单文件解析后的代码引用关系数据，独立持久化至专用附属数据表
-// 设计思路与符号指纹、文件修改时间相关接口保持一致，空入参不执行操作
+// RefFactsWriter is the reference-relationship fact-data write interface (optional extension).
+// Independently persists code-reference-relationship data from single-file parsing into a dedicated auxiliary data table.
+// Design philosophy is consistent with the symbol-fingerprint and file-modification-time interfaces: empty input performs no operation.
 type RefFactsWriter interface {
-	// 批量写入指定仓库下的代码引用关系数据
+	// BulkSetRefFacts batch-writes code-reference-relationship data for the specified repository.
 	BulkSetRefFacts(repoPrefix string, facts []RefFact) error
-	// 按文件路径批量删除对应引用关系数据
+	// DeleteRefFactsByFiles batch-deletes reference-relationship data by file path.
 	DeleteRefFactsByFiles(repoPrefix string, files []string) error
 }
 
-// RefFactsReader 代码引用关系数据读取接口，与 RefFactsWriter 配套使用
-// 读取指定源码文件对应的持久化引用数据；文件列表为空时，读取该仓库全部数据，用于审计与差异对比
+// RefFactsReader is the code-reference-relationship data read interface, used in tandem with RefFactsWriter.
+// Reads persisted reference data for specified source files; when the file list is empty, reads all data for the repository, used for auditing and diff comparison.
 type RefFactsReader interface {
-	// 按文件路径批量加载引用关系数据
+	// LoadRefFactsByFiles batch-loads reference-relationship data by file path.
 	LoadRefFactsByFiles(repoPrefix string, files []string) ([]RefFact, error)
 
-	// 反向查询：根据目标节点ID，查询所有指向该节点的引用数据，结果按源码文件路径分组
-	// 作用：持久化查询「哪些文件引用了指定代码符号」
-	// 场景说明：目标文件重新索引后，内存中实时入边关系会被清除，但本附属数据会保留；
-	// 增量解析时可依靠该历史数据找回所有引用方文件。
-	// 入参为空时，返回空映射（非 nil）
+	// LoadRefFactsByTargets performs a reverse query: given target node IDs, queries all reference data pointing to those nodes, grouped by source file path.
+	// Purpose: persistently answers "which files reference a given code symbol".
+	// Scenario: after a target file is re-indexed, in-memory live incoming-edge relationships are cleared, but this auxiliary data is retained;
+	// during incremental parsing, this historical data can be used to recover all referencing files.
+	// When input is empty, returns an empty (non-nil) map.
 	LoadRefFactsByTargets(repoPrefix string, targetIDs []string) (map[string][]RefFact, error)
 }

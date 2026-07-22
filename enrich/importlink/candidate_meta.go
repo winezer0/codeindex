@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// annotateImportCandidates 记录 importlink 多候选兜底元数据。
+// annotateImportCandidates records importlink multi-candidate fallback metadata.
 func annotateImportCandidates(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
 	if e == nil {
 		return
@@ -24,7 +24,7 @@ func annotateImportCandidates(e *basetypes.Edge, candidates []*basetypes.Node, s
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
 }
 
-// importCandidateIDs 提取去重排序后的候选文件节点 ID。
+// importCandidateIDs extracts deduplicated and sorted candidate file node IDs.
 func importCandidateIDs(candidates []*basetypes.Node) []string {
 	seen := map[string]struct{}{}
 	ids := make([]string, 0, len(candidates))

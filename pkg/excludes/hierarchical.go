@@ -8,13 +8,14 @@ import (
 	"sync"
 )
 
-// Hierarchical 匹配路径时沿从仓库根到路径父目录的链路，检查每级目录的忽略文件。
-// 与仅读取仓库根目录的 .gitignore 处理不同，任意目录中的忽略文件都会被识别，
-// 其模式锚定在包含该文件的目录 —— <root>/sub/.gortexignore 中的模式仅约束 <root>/sub 下的路径。
+// Hierarchical matches paths by walking the chain from the repository root to the path's parent directory,
+// checking ignore files at each level. Unlike .gitignore handling that only reads the repository root,
+// ignore files in any directory are recognized, with patterns anchored to the directory containing the
+// file — patterns in <root>/sub/.gortexignore only constrain paths under <root>/sub.
 //
-// 每个目录的忽略文件在首次请求时读取并编译一次，然后缓存。
-// 因此全量索引遍历时无论目录树多深，每个目录只支付一次读取开销。
-// Hierarchical 可安全并发使用。
+// Each directory's ignore file is read and compiled once on first request, then cached.
+// So a full-index walk pays the read cost exactly once per directory regardless of tree depth.
+// Hierarchical is safe for concurrent use.
 type Hierarchical struct {
 	root      string
 	filenames []string
@@ -23,9 +24,9 @@ type Hierarchical struct {
 	cache map[string]*Matcher // abs dir -> compiled matcher; nil value = directory has no ignore files
 }
 
-// NewHierarchical 构建以 root 为根的逐级目录忽略匹配器。
-// filenames 是每个目录中会识别的忽略文件基名（如 ".gortexignore"）。
-// 空的文件名列表产生一个不排除任何路径的匹配器。
+// NewHierarchical builds a directory-level ignore matcher rooted at root.
+// filenames are the base names of ignore files recognized in each directory (e.g. ".gortexignore").
+// An empty filename list produces a matcher that excludes nothing.
 func NewHierarchical(root string, filenames ...string) *Hierarchical {
 	if abs, err := filepath.Abs(root); err == nil {
 		root = abs
@@ -37,9 +38,9 @@ func NewHierarchical(root string, filenames ...string) *Hierarchical {
 	}
 }
 
-// Match 报告一个绝对路径是否被根目录与路径父目录之间的任意祖先目录中的忽略文件排除。
-// 当 isDir 为 true 时，路径被视为目录，因此尾部带斜杠的模式会剪除整个子树。
-// 路径在根目录之外时永远不会被排除。
+// Match reports whether an absolute path is excluded by ignore files in any ancestor directory
+// between the root and the path's parent. When isDir is true, the path is treated as a directory,
+// so trailing-slash patterns prune the entire subtree. Paths outside the root are never excluded.
 func (h *Hierarchical) Match(absPath string, isDir bool) bool {
 	if h == nil || len(h.filenames) == 0 {
 		return false
@@ -54,8 +55,9 @@ func (h *Hierarchical) Match(absPath string, isDir bool) bool {
 		return false
 	}
 
-	// 将路径与根目录的忽略匹配器以及路径自身的每个祖先目录（不包括路径本身）进行测试。
-	// 任何排除该路径的级别胜出；文件自身的目录不能排除文件自身。
+	// Test the path against the root's ignore matcher and each ancestor directory of the path itself
+	// (excluding the path's own directory). Any level that excludes the path wins; a file's own
+	// directory cannot exclude the file itself.
 	dir := h.root
 	if h.dirMatcher(dir).MatchAbsDir(absPath, dir, isDir) {
 		return true
@@ -70,9 +72,9 @@ func (h *Hierarchical) Match(absPath string, isDir bool) bool {
 	return false
 }
 
-// dirMatcher 返回一个目录的编译后忽略匹配器，在首次请求时读取并解析其忽略文件。
-// 没有忽略文件（或仅有空文件）的目录会缓存一个 nil 匹配器；
-// *Matcher 方法对 nil 是安全的，因此调用者无需额外判空。
+// dirMatcher returns a compiled ignore matcher for a directory, reading and parsing its ignore
+// file on first request. A directory with no ignore files (or only empty files) caches a nil
+// matcher; *Matcher methods are nil-safe, so callers need not check for nil.
 func (h *Hierarchical) dirMatcher(dir string) *Matcher {
 	h.mu.RLock()
 	m, ok := h.cache[dir]
@@ -95,9 +97,10 @@ func (h *Hierarchical) dirMatcher(dir string) *Matcher {
 	return m
 }
 
-// readIgnoreFile 读取一个忽略文件，返回其非空、非注释行作为 gitignore 语法模式。
-// 文件缺失或不可读返回 nil —— 识别忽略文件是便利功能，而非硬性要求，
-// 因此文件缺失或权限拒绝静默无操作。
+// readIgnoreFile reads an ignore file and returns its non-empty, non-comment lines as
+// gitignore-syntax patterns. A missing or unreadable file returns nil — recognizing ignore
+// files is a convenience, not a hard requirement, so missing files or permission denials
+// silently no-op.
 func readIgnoreFile(path string) []string {
 	f, err := os.Open(path)
 	if err != nil {

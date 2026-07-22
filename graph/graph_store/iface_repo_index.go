@@ -1,36 +1,36 @@
 package graph_store
 
-// RepoIndexState 仓库维度索引新鲜度溯源记录，在全量/增量索引完成后持久化保存
-// 包含：当前图数据对应的Git提交版本、索引执行时工作区是否存在未提交变更、
-// 用于判断是否可跳过全量扫描的Merkle工作区指纹、用于校验索引完整性的节点/边总数、
-// 生成当前图数据所用各语言提取器版本的JSON映射。
+// RepoIndexState is the repository-level index freshness provenance record, persisted after full/incremental indexing completes.
+// Contains: the Git commit version corresponding to the current graph data, whether the workspace had uncommitted changes at indexing time,
+// the Merkle workspace fingerprint used to determine whether a full scan can be skipped, the total node/edge counts used to verify index integrity,
+// and a JSON map of the extractor versions for each language used to generate the current graph data.
 //
-// 该结构体是新鲜度校验层的仓库侧存储载体；单文件侧的新鲜度信息保存在Merkle叶子哈希（加盐文件内容哈希）与文件修改时间账本中。
+// This struct is the repository-side storage carrier for the freshness validation layer; per-file freshness information is stored in Merkle leaf hashes (salted file-content hashes) and the file-modification-time ledger.
 type RepoIndexState struct {
-	RepoPrefix        string // 仓库隔离前缀，区分多仓库
-	IndexedSHA        string // 索引时对应的Git Commit SHA
-	Dirty             bool   // 索引执行时工作区是否存在未提交修改
-	IndexedAt         int64  // 索引完成时间戳，Unix秒级时间
-	WorkspaceFP       string // 索引时刻的工作区Merkle根指纹
-	NodeCount         int    // 当前仓库图内节点总数量
-	EdgeCount         int    // 当前仓库图内关联边总数量
-	ExtractorVersions string // JSON序列化字符串，存储各语言提取器版本映射
+	RepoPrefix        string // Repository isolation prefix, distinguishing multiple repositories
+	IndexedSHA        string // Git Commit SHA corresponding to the index time
+	Dirty             bool   // Whether the workspace had uncommitted modifications at indexing time
+	IndexedAt         int64  // Index completion timestamp, Unix seconds
+	WorkspaceFP       string // Merkle root fingerprint of the workspace at index time
+	NodeCount         int    // Total number of nodes in the current repository graph
+	EdgeCount         int    // Total number of associated edges in the current repository graph
+	ExtractorVersions string // JSON-serialized string storing the per-language extractor version map
 }
 
-// RepoIndexStateWriter 仓库索引状态写入接口，负责持久化单仓库的索引新鲜度信息
-// 不支持持久化状态的存储后端无需实现该接口；索引器会通过类型断言判断，未实现则直接跳过写入，逻辑与文件修改时间账本保持一致。
+// RepoIndexStateWriter is the repository-index-state write interface, responsible for persisting single-repository index freshness information.
+// Storage backends that do not support persisted state need not implement this interface; the indexer uses a type assertion to check, skipping writes directly when unimplemented, consistent with the file-modification-time ledger logic.
 type RepoIndexStateWriter interface {
 	SetRepoIndexState(state RepoIndexState) error
 }
 
-// RepoIndexStateReader 仓库索引状态读取接口，读取指定仓库的索引新鲜度记录
-// 返回布尔值标识是否存在历史记录：false代表该仓库从未执行索引或在该功能上线前完成索引，调用方将其视为“新鲜度未知”，不会阻塞索引流程。
+// RepoIndexStateReader is the repository-index-state read interface, reading the index freshness record for a specified repository.
+// Returns a boolean indicating whether a historical record exists: false means the repository has never been indexed or was indexed before this feature was launched; the caller treats this as "freshness unknown" and does not block the indexing flow.
 type RepoIndexStateReader interface {
 	GetRepoIndexState(repoPrefix string) (RepoIndexState, bool, error)
 }
 
-// DBStatReporter 可选扩展能力接口，用于查询底层数据库文件与预写日志(WAL)的磁盘占用字节大小
-// 指标会暴露在服务健康检查接口中，便于观测WAL日志无限膨胀的问题；内存型存储后端无需实现该接口。
+// DBStatReporter is an optional extension interface for querying the disk usage in bytes of the underlying database file and write-ahead log (WAL).
+// Metrics are exposed through the service health-check interface to facilitate observation of unbounded WAL growth; in-memory storage backends need not implement this interface.
 type DBStatReporter interface {
 	DBStats() (dbBytes, walBytes int64)
 }

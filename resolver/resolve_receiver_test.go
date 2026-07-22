@@ -137,7 +137,7 @@ func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language s
 	t.Fatal("expected Runtime.exec builtin edge")
 }
 
-// TestResolveMethodCall_WithReceiverTypeMatchesParentMethod ???? receiver ????????
+// TestResolveMethodCall_WithReceiverTypeMatchesParentMethod verifies receiver-typed calls can resolve to inherited parent methods.
 func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	store := newTestStore()
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.java"}
@@ -162,7 +162,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	}
 }
 
-// TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod 验证裸方法调用可按当前方法所属类型继承链解析。
+// TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod verifies that bare method calls can resolve by the owning type's inheritance chain.
 func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testing.T) {
 	store := newTestStore()
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.java", PkgName: "common"}
@@ -193,7 +193,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 	}
 }
 
-// TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget 验证 import 型 extends 目标可参与继承解析。
+// TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget verifies that import-type extends targets can participate in inheritance resolution.
 func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing.T) {
 	store := newTestStore()
 	child := &basetypes.Node{ID: "type_child", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.java", PkgName: "cmd_exec"}
@@ -222,7 +222,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing
 	}
 }
 
-// TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner 验证缺少 TypeName 时可通过 member_of 找到所属类型。
+// TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner verifies that when TypeName is missing, the owning type can be found via member_of.
 func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 	store := newTestStore()
 	owner := &basetypes.Node{ID: "type_impl", Kind: basetypes.KindType, Name: "InterfaceImpl", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
@@ -247,7 +247,7 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 	}
 }
 
-// TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge 验证已绑定的弱调用边可被隐式 receiver 证明并升级。
+// TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge verifies that a bound weak call edge can be proven and promoted by an implicit receiver.
 func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T) {
 	store := newTestStore()
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.cpp", PkgName: "common"}
@@ -282,7 +282,7 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 	}
 }
 
-// TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod 验证变量 receiver 可由构造调用推断类型。
+// TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod verifies that a variable receiver can have its type inferred from a constructor call.
 func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *testing.T) {
 	store := newTestStore()
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.js", PkgName: "common"}
@@ -319,7 +319,7 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 	}
 }
 
-// TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod 验证 instantiates 可推断 receiver 类型。
+// TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod verifies that instantiates can infer receiver type.
 func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t *testing.T) {
 	store := newTestStore()
 	parent := &basetypes.Node{ID: "type_parent", Kind: basetypes.KindType, Name: "VulnParent", FilePath: "common/VulnParent.ts", PkgName: "common"}
@@ -352,7 +352,7 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 	}
 }
 
-// TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge 验证变量 receiver 可升级已绑定弱调用边。
+// TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge verifies that a variable receiver can promote a bound weak call edge.
 func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T) {
 	store := newTestStore()
 	caller := &basetypes.Node{ID: "method_run_iface", Kind: basetypes.KindMethod, Name: "runByInterface", FilePath: "FuncCall.js", TypeName: "FuncCall"}
@@ -392,7 +392,7 @@ func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T)
 	}
 }
 
-// TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent ???? receiver ???????????
+// TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent verifies that an unrelated receiver does not match a local parent method.
 func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testing.T) {
 	store := newTestStore()
 	method := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", TypeName: "VulnParent"}
@@ -416,7 +416,7 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	requireRuntimeBuiltinEdge(t, store.GetOutEdges("fn_caller"), basetypes.LanguageJava)
 }
 
-// TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch 验证未知接收者不会文本匹配到本地同名方法。
+// TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch verifies that an unknown receiver does not text-match to a local same-name method.
 func TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch(t *testing.T) {
 	store := newTestStore()
 	localRun := &basetypes.Node{

@@ -36,7 +36,7 @@ type truthCase struct {
 	expected truthRelation
 }
 
-// TestGoCrossFileTruth 验证 Go 高风险跨文件关系的精确目标。
+// TestGoCrossFileTruth verifies the exact targets of high-risk cross-file relationships in Go.
 func TestGoCrossFileTruth(t *testing.T) {
 	cases := []truthCase{
 		{
@@ -129,7 +129,7 @@ func Execute() {}
 	runTruthCases(t, cases, map[string]int{basetypes.LanguageGo: 3})
 }
 
-// runTruthCases 执行真值用例并以 100% 通过率作为质量门。
+// runTruthCases executes truth cases and uses 100% pass rate as a quality gate.
 func runTruthCases(t *testing.T, cases []truthCase, minimums map[string]int) {
 	t.Helper()
 	counts := make(map[string]int)
@@ -160,7 +160,7 @@ func runTruthCases(t *testing.T, cases []truthCase, minimums map[string]int) {
 	require.Equal(t, len(cases), passed, "truth quality gate requires 100%% pass rate")
 }
 
-// requireTruthRelation 验证关系精确指向唯一真值目标且不指向禁止候选。
+// requireTruthRelation verifies that a relationship points exactly to the unique truth target and not to forbidden candidates.
 func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthRelation) {
 	t.Helper()
 	from := requireTruthNode(t, graph, expected.from)
@@ -182,7 +182,7 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 	}
 }
 
-// truthImportSummaries 生成调用文件的 import binding 诊断信息。
+// truthImportSummaries generates import binding diagnostic information for the calling file.
 func truthImportSummaries(edges []*basetypes.Edge, filePath string) []string {
 	var out []string
 	for _, edge := range edges {
@@ -194,7 +194,7 @@ func truthImportSummaries(edges []*basetypes.Edge, filePath string) []string {
 	return out
 }
 
-// truthEdgeSummaries 生成真值断言失败时的紧凑边信息。
+// truthEdgeSummaries generates compact edge information when a truth assertion fails.
 func truthEdgeSummaries(edges []*basetypes.Edge) []string {
 	out := make([]string, 0, len(edges))
 	for _, edge := range edges {
@@ -205,7 +205,7 @@ func truthEdgeSummaries(edges []*basetypes.Edge) []string {
 	return out
 }
 
-// requireTruthNode 按稳定语义属性定位唯一节点。
+// requireTruthNode locates a unique node by stable semantic attributes.
 func requireTruthNode(t *testing.T, graph graph_store.Store, expected truthNode) *basetypes.Node {
 	t.Helper()
 	var matches []*basetypes.Node
@@ -226,7 +226,7 @@ func requireTruthNode(t *testing.T, graph graph_store.Store, expected truthNode)
 	return matches[0]
 }
 
-// requireNoTruthTarget 验证指定调用点不存在指向错误候选的边。
+// requireNoTruthTarget verifies that no edge at the specified call site points to a wrong candidate.
 func requireNoTruthTarget(t *testing.T, graph graph_store.Store, fromID, wrongID string, kind basetypes.EdgeKind, line int) {
 	t.Helper()
 	for _, edge := range graph.GetOutEdges(fromID) {

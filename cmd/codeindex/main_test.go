@@ -79,7 +79,7 @@ func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer.In
 	return idx
 }
 
-// ── 核心索引测试 ────────────────────────────────────────────────────────────
+// ── Core Indexing Tests ────────────────────────────────────────────────────
 
 func TestIndexGoRepo(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -123,7 +123,7 @@ func TestIndexMultiFileRepo(t *testing.T) {
 	assert.True(t, hasFile)
 }
 
-// ── 自动发现测试 ────────────────────────────────────────────────────────────
+// ── Auto-Discovery Tests ───────────────────────────────────────────────────
 
 func TestAutoDiscoverPrefix(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -157,18 +157,18 @@ func TestWorkspaceDetection(t *testing.T) {
 func TestExplicitPrefixOverridesAutoDetect(t *testing.T) {
 	dir := makeGoFixture(t)
 
-	// 自动发现 → go.mod 的 module path
+	// Auto-discovery → module path from go.mod
 	autoCtx := precontext.Scan(precontext.ScanInput{RootPath: dir})
 	assert.Equal(t, "example.com/test", autoCtx.Repo.RepoPrefix)
 
-	// 模拟用户显式传入 repo-prefix
+	// Simulate user explicitly passing repo-prefix
 	explicit := "my-custom-prefix"
 	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir, RepoPrefix: explicit})
 	require.Len(t, layout.Repos, 1)
 	assert.Equal(t, explicit, layout.Repos[0].Repo.RepoPrefix)
 }
 
-// ── JSON 输出测试 ───────────────────────────────────────────────────────────
+// ── JSON Output Tests ──────────────────────────────────────────────────────
 
 func TestOutputJSON_Marshal(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -246,7 +246,7 @@ func TestOutputJSON_Stdout(t *testing.T) {
 	require.NoError(t, outputJSON(g, result, cliArgs{outFile: ""}))
 }
 
-// ── SQLite 输出测试 ─────────────────────────────────────────────────────────
+// ── SQLite Output Tests ────────────────────────────────────────────────────
 
 func TestOutputSQLite(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -282,7 +282,7 @@ func TestOutputSQLite(t *testing.T) {
 	assert.Greater(t, info.Size(), int64(0))
 }
 
-// ── buildConfig 测试 ────────────────────────────────────────────────────────
+// ── buildConfig Tests ──────────────────────────────────────────────────────
 
 func TestBuildConfig(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}}
@@ -307,7 +307,7 @@ func TestBuildConfig_DisableFlags(t *testing.T) {
 	assert.False(t, cfg.CrashIsolation)
 }
 
-// ── runSingleRepo 集成测试 ──────────────────────────────────────────────────
+// ── runSingleRepo Integration Tests ────────────────────────────────────────
 
 func TestRunSingleRepo(t *testing.T) {
 	dir := makeGoFixture(t)
@@ -321,7 +321,7 @@ func TestRunSingleRepo(t *testing.T) {
 	require.NoError(t, runSingleRepo(context.Background(), repo, args, logger, reg))
 }
 
-// ── runMultiRepo 集成测试 ───────────────────────────────────────────────────
+// ── runMultiRepo Integration Tests ─────────────────────────────────────────
 
 func TestRunMultiRepo(t *testing.T) {
 	dir, _, _ := makeWorkspaceFixture(t)
@@ -343,7 +343,7 @@ func TestRunMultiRepo(t *testing.T) {
 	assert.Greater(t, info.Size(), int64(0))
 }
 
-// ── 边界情况 ────────────────────────────────────────────────────────────────
+// ── Edge Cases ─────────────────────────────────────────────────────────────
 
 func TestEmptyRepoPath(t *testing.T) {
 	layout := precontext.ScanLayout(precontext.ScanInput{})

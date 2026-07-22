@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestOtherLanguagesCrossFileTruth 验证其余已支持语言的代表性跨文件精确目标。
+// TestOtherLanguagesCrossFileTruth verifies representative cross-file exact targets for other supported languages.
 func TestOtherLanguagesCrossFileTruth(t *testing.T) {
 	cases := []truthCase{
 		{

@@ -1,4 +1,4 @@
-// Package routeprefix 提供路由前缀检测与拼接功能。
+// Package routeprefix provides route prefix detection and joining.
 package prefix
 
 import (
@@ -6,21 +6,21 @@ import (
 	"strings"
 )
 
-// RouterPrefix 表示从源文件中提取的路由前缀声明。
+// RouterPrefix represents a route prefix declaration extracted from a source file.
 type RouterPrefix struct {
-	Prefix  string // 提取的前缀路径
-	Name    string // 路由器变量名
-	Line    int    // 声明所在行
-	IsMount bool   // 是否是挂载点 (app.use/include_router)
+	Prefix  string // Extracted prefix path
+	Name    string // Router variable name
+	Line    int    // Declaration line number
+	IsMount bool   // Whether it is a mount point (app.use/include_router)
 }
 
-// PrefixDetector 检测文件中的路由器前缀声明。
+// PrefixDetector detects router prefix declarations in files.
 type PrefixDetector interface {
 	Detect(filePath string, src []byte) []RouterPrefix
 	SupportedLanguages() []string
 }
 
-// 预编译正则表达式
+// Precompiled regular expressions
 var (
 	fastAPIRouterRe  = regexp.MustCompile(`(?m)^\s*(?P<name>\w+)\s*=\s*APIRouter\s*\(\s*prefix\s*=\s*["']([^"']+)["']`)
 	fastAPIIncludeRe = regexp.MustCompile(`(?m)include_router\s*\(\s*(?P<name>\w+)\s*,\s*prefix\s*=\s*["']([^"']+)["']`)
@@ -28,10 +28,10 @@ var (
 	nestControllerRe = regexp.MustCompile(`(?m)@Controller\s*\(\s*["']([^"']+)["']`)
 )
 
-// FastAPIDetector 检测 FastAPI 框架的路由前缀声明。
+// FastAPIDetector detects route prefix declarations in the FastAPI framework.
 type FastAPIDetector struct{}
 
-// Detect 从 Python 源码中提取 FastAPI APIRouter 前缀。
+// Detect extracts FastAPI APIRouter prefixes from Python source code.
 func (d FastAPIDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	var results []RouterPrefix
 	lines := strings.Split(string(src), "\n")
@@ -63,13 +63,13 @@ func (d FastAPIDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	return results
 }
 
-// SupportedLanguages 返回 FastAPI 检测器支持的语言。
+// SupportedLanguages returns the languages supported by the FastAPI detector.
 func (d FastAPIDetector) SupportedLanguages() []string { return []string{"python"} }
 
-// ExpressDetector 检测 Express 框架的路由挂载声明。
+// ExpressDetector detects route mount declarations in the Express framework.
 type ExpressDetector struct{}
 
-// Detect 从 JavaScript/TypeScript 源码中提取 app.use 挂载前缀。
+// Detect extracts app.use mount prefixes from JavaScript/TypeScript source code.
 func (d ExpressDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	var results []RouterPrefix
 	lines := strings.Split(string(src), "\n")
@@ -89,13 +89,13 @@ func (d ExpressDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	return results
 }
 
-// SupportedLanguages 返回 Express 检测器支持的语言。
+// SupportedLanguages returns the languages supported by the Express detector.
 func (d ExpressDetector) SupportedLanguages() []string { return []string{"javascript", "typescript"} }
 
-// NestJSDetector 检测 NestJS 框架的 Controller 前缀声明。
+// NestJSDetector detects Controller prefix declarations in the NestJS framework.
 type NestJSDetector struct{}
 
-// Detect 从 TypeScript 源码中提取 @Controller 装饰器前缀。
+// Detect extracts @Controller decorator prefixes from TypeScript source code.
 func (d NestJSDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	var results []RouterPrefix
 	lines := strings.Split(string(src), "\n")
@@ -115,10 +115,10 @@ func (d NestJSDetector) Detect(filePath string, src []byte) []RouterPrefix {
 	return results
 }
 
-// SupportedLanguages 返回 NestJS 检测器支持的语言。
+// SupportedLanguages returns the languages supported by the NestJS detector.
 func (d NestJSDetector) SupportedLanguages() []string { return []string{"typescript"} }
 
-// DefaultDetectors 返回所有内置的前缀检测器。
+// DefaultDetectors returns all built-in prefix detectors.
 func DefaultDetectors() []PrefixDetector {
 	return []PrefixDetector{
 		FastAPIDetector{},
@@ -127,7 +127,7 @@ func DefaultDetectors() []PrefixDetector {
 	}
 }
 
-// countLines 根据字节偏移量计算行号 (1-based)。
+// countLines calculates the line number (1-based) from a byte offset.
 func countLines(lines []string, offset int) int {
 	current := 0
 	for i, line := range lines {
@@ -139,7 +139,7 @@ func countLines(lines []string, offset int) int {
 	return 1
 }
 
-// getMatchGroup 从正则命名组中获取匹配的文本。
+// getMatchGroup retrieves matched text from a named regex group.
 func getMatchGroup(src []byte, match []int, re *regexp.Regexp, name string) string {
 	idx := re.SubexpIndex(name)
 	if idx < 0 || idx*2+1 >= len(match) {
@@ -153,7 +153,7 @@ func getMatchGroup(src []byte, match []int, re *regexp.Regexp, name string) stri
 	return string(src[start:end])
 }
 
-// findClassNameAfterLine 在指定行之后查找第一个类名声明。
+// findClassNameAfterLine finds the first class name declaration after the specified line.
 func findClassNameAfterLine(lines []string, fromLine int) string {
 	classRe := regexp.MustCompile(`class\s+(\w+)`)
 	for i := fromLine - 1; i < len(lines); i++ {
@@ -164,7 +164,7 @@ func findClassNameAfterLine(lines []string, fromLine int) string {
 	return ""
 }
 
-// detectForFile 使用所有检测器分析文件并返回合并结果。
+// detectForFile analyzes a file using all detectors and returns merged results.
 func detectForFile(detectors []PrefixDetector, filePath string, src []byte) []RouterPrefix {
 	var prefixes []RouterPrefix
 	ext := strings.ToLower(filePath)
@@ -176,7 +176,7 @@ func detectForFile(detectors []PrefixDetector, filePath string, src []byte) []Ro
 	return prefixes
 }
 
-// languageMatch 判断文件扩展名是否匹配支持的语言。
+// languageMatch checks whether the file extension matches a supported language.
 func languageMatch(langs []string, ext string) bool {
 	for _, lang := range langs {
 		switch lang {

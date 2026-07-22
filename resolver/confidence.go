@@ -3,20 +3,20 @@ package resolver
 import resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 
 const (
-	// ConfidenceExactTarget 表示同仓库结构化精确目标。
+	// ConfidenceExactTarget represents a structured exact target within the same repository.
 	ConfidenceExactTarget = resolverconfidence.ExactTarget
-	// ConfidenceImportPath 表示 import path 与符号共同确定的目标。
+	// ConfidenceImportPath represents a target determined by both import path and symbol.
 	ConfidenceImportPath = resolverconfidence.ImportPath
-	// ConfidenceReceiverType 表示 receiver type 确定的目标。
+	// ConfidenceReceiverType represents a target determined by receiver type.
 	ConfidenceReceiverType = resolverconfidence.ReceiverType
-	// ConfidenceReachableImport 表示导入可达目录中的目标。
+	// ConfidenceReachableImport represents a target in an import-reachable directory.
 	ConfidenceReachableImport = resolverconfidence.ReachableImport
-	// ConfidenceRepositoryFallback 表示仅由同仓库约束确定的目标。
+	// ConfidenceRepositoryFallback represents a target determined solely by same-repository constraint.
 	ConfidenceRepositoryFallback = resolverconfidence.RepositoryFallback
-	// ConfidenceWorkspaceMatch 表示仅由同工作区约束确定的目标。
+	// ConfidenceWorkspaceMatch represents a target determined solely by same-workspace constraint.
 	ConfidenceWorkspaceMatch = resolverconfidence.WorkspaceMatch
-	// ConfidenceSpeculative 表示带类型或语法提示的推测目标。
+	// ConfidenceSpeculative represents a speculative target with type or syntax hints.
 	ConfidenceSpeculative = resolverconfidence.Speculative
-	// ConfidenceGlobalFallback 表示全局名称降级目标。
+	// ConfidenceGlobalFallback represents a global name fallback target.
 	ConfidenceGlobalFallback = resolverconfidence.GlobalFallback
 )

@@ -5,12 +5,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ReindexEdges 批量执行边重索引操作，为单条 ReindexEdge 的批量版本
-// 内存存储无单次事务开销，直接循环逐条执行；该批量接口主要为磁盘后端设计，
-// 可将多次事务合并为一次提交，大幅降低磁盘IO开销
+// ReindexEdges performs batch edge reindexing; a batch version of the single ReindexEdge.
+// The in-memory store has no per-transaction overhead, so it loops and executes one by one.
+// This batch interface is primarily designed for disk-backed implementations, where multiple
+// transactions can be merged into a single commit to significantly reduce disk I/O.
 func (g *Graph) ReindexEdges(batch []graph_store.EdgeReindex) {
 	for _, r := range batch {
-		// 过滤空边对象，避免空指针异常
+		// Filter out nil edge objects to avoid nil pointer panics.
 		if r.Edge == nil {
 			continue
 		}
@@ -18,14 +19,14 @@ func (g *Graph) ReindexEdges(batch []graph_store.EdgeReindex) {
 	}
 }
 
-// ReindexEdge 边重索引：当边的目标节点 To 被修改后，更新入边索引
-// 典型场景：解析器将未解析标识 UNRS::X 修正为真实目标节点
-// oldTo 为边修改前的原始目标节点ID
+// ReindexEdge edge reindexing: updates the incoming edge index when the edge's target node To is modified.
+// Typical scenario: the resolver corrects an unresolved identifier UNRS::X to the real target node.
+// oldTo is the original target node ID before the edge was modified.
 //
-// 该操作会同步更新三处附属索引：
-// 1. 源节点对应的出边索引（边主键依赖目标节点，因此需要更新）
-// 2. 从旧目标节点的入边索引中移除当前边记录
-// 3. 在新目标节点的入边索引中添加当前边记录
+// This operation synchronously updates three auxiliary indexes:
+// 1. The outgoing edge index of the source node (the edge key depends on the target node, so it must be updated).
+// 2. Remove the current edge record from the incoming edge index of the old target node.
+// 3. Add the current edge record to the incoming edge index of the new target node.
 func (g *Graph) ReindexEdge(e *basetypes.Edge, oldTo string) {
 	if oldTo == e.To {
 		return

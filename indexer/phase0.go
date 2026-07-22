@@ -5,7 +5,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// Phase0PreScan 扫描仓库根目录并准备 parser context 所需的前置上下文。
+// Phase0PreScan scans the repository root directory and prepares the precontext needed by the parser context.
 func (idx *Indexer) Phase0PreScan(absRoot string) {
 	if absRoot == "" {
 		return

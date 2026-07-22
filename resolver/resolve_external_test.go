@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestShouldPreserveResolvedExternalCall 验证结构化外部目标不会被本地同名回退覆盖。
+// TestShouldPreserveResolvedExternalCall verifies that structured external targets are not overwritten by local same-name fallback.
 func TestShouldPreserveResolvedExternalCall(t *testing.T) {
 	tests := []struct {
 		name   string

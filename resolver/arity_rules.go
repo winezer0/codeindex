@@ -2,25 +2,25 @@ package resolver
 
 import "github.com/winezer0/parser/basetypes"
 
-// paramStyle 表示 resolver 按语言选择的参数数量匹配策略。
+// paramStyle represents the parameter count matching strategy selected by resolver per language.
 type paramStyle int
 
 const (
-	// paramFixed 表示调用实参数量必须与声明形参数量完全一致。
+	// paramFixed means the call argument count must exactly match the declared parameter count.
 	paramFixed paramStyle = iota
-	// paramVariadicSuffix 表示最后一个形参可作为变参接收多余实参。
+	// paramVariadicSuffix means the last parameter can receive excess arguments as variadic.
 	paramVariadicSuffix
-	// paramVariadicAny 表示语言运行时允许任意数量实参，resolver 不按数量过滤。
+	// paramVariadicAny means the language runtime allows any number of arguments; resolver does not filter by count.
 	paramVariadicAny
-	// paramKeyword 表示语言支持关键字/动态参数，resolver 不按数量过滤。
+	// paramKeyword means the language supports keyword/dynamic arguments; resolver does not filter by count.
 	paramKeyword
-	// paramDefault 表示声明形参是最大数量，实参数量可少于声明数量。
+	// paramDefault means declared parameters are the maximum count; argument count can be fewer than declared.
 	paramDefault
-	// paramMixed 表示同时支持默认参数和可选变参。
+	// paramMixed means both default parameters and optional variadic are supported.
 	paramMixed
 )
 
-// paramMatchResult 表示调用实参与候选声明形参的数量匹配结果。
+// paramMatchResult represents the count matching result between call arguments and candidate declared parameters.
 type paramMatchResult int
 
 const (
@@ -28,8 +28,8 @@ const (
 	paramMismatch
 )
 
-// languageParamStyles 记录 resolver 内部使用的语言参数匹配规则。
-// 这些规则只影响同名候选排歧，不承担 parser 侧语言元数据职责。
+// languageParamStyles records the language parameter matching rules used internally by the resolver.
+// These rules only affect disambiguation of same-name candidates and do not assume parser-side language metadata duties.
 var languageParamStyles = map[string]paramStyle{
 	basetypes.LanguageC:          paramFixed,
 	basetypes.LanguageRust:       paramFixed,
@@ -50,8 +50,9 @@ var languageParamStyles = map[string]paramStyle{
 	"groovy":                     paramMixed,
 }
 
-// filterCallCandidates 根据调用实参数量过滤明显不匹配的函数/方法候选。
-// 当调用处或声明处缺少参数数量信息时保留候选，避免过度裁剪。
+// filterCallCandidates filters obviously mismatched function/method candidates based on call argument count.
+// Preserves candidates when argument count information is missing at the call site or declaration site
+// to avoid over-pruning.
 func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []*basetypes.Node, lang string) []*basetypes.Node {
 	callArgs, ok := callArgCount(e)
 	if !ok || e.Kind != basetypes.EdgeCalls || len(candidates) == 0 {
@@ -79,8 +80,8 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	return out
 }
 
-// callArgCount 从调用边或未解析 ToNode 中读取调用处实参数量。
-// 返回 ok=false 表示调用处没有可靠数量信息。
+// callArgCount reads the argument count at the call site from the call edge or unresolved ToNode.
+// Returns ok=false when there is no reliable count information at the call site.
 func callArgCount(e *basetypes.Edge) (int, bool) {
 	if e == nil {
 		return 0, false
@@ -95,7 +96,7 @@ func callArgCount(e *basetypes.Edge) (int, bool) {
 	return *tn.ArgCount, *tn.ArgCount >= 0
 }
 
-// declParamCount 从候选节点 ArgCount 或 EdgeParamOf 入边计数中读取声明形参数量。
+// declParamCount reads the declared parameter count from the candidate node's ArgCount or EdgeParamOf inbound edge count.
 func declParamCount(ctx *ResolverContext, n *basetypes.Node) (int, bool) {
 	if n == nil {
 		return 0, false
@@ -110,7 +111,7 @@ func declParamCount(ctx *ResolverContext, n *basetypes.Node) (int, bool) {
 	return count, ok
 }
 
-// matchCallArity 按语言规则判断调用实参数量是否可匹配候选声明。
+// matchCallArity determines whether the call argument count can match the candidate declaration per language rules.
 func matchCallArity(callArgs, declParams int, declVariadic bool, lang string) paramMatchResult {
 	style, ok := languageParamStyles[lang]
 	if !ok {
@@ -149,7 +150,7 @@ func maxArity(callArgs, declParams int) paramMatchResult {
 	return paramMismatch
 }
 
-// minArity 判断调用实参数量是否达到最小必需参数数量。
+// minArity checks whether the call argument count meets the minimum required parameter count.
 func minArity(callArgs, minArgs int) paramMatchResult {
 	if minArgs < 0 {
 		minArgs = 0
@@ -167,12 +168,12 @@ func suffixVariadicArity(callArgs, declParams int, declVariadic bool) paramMatch
 	return minArity(callArgs, declParams-1)
 }
 
-// isCallableCandidate 判断节点是否为可调用候选。
+// isCallableCandidate checks whether the node is a callable candidate.
 func isCallableCandidate(n *basetypes.Node) bool {
 	return n.Kind == basetypes.KindFunction || n.Kind == basetypes.KindMethod
 }
 
-// isVariadicNode 从候选节点 Meta 中读取跨语言变参标记。
+// isVariadicNode reads the cross-language variadic flag from the candidate node's Meta.
 func isVariadicNode(n *basetypes.Node) bool {
 	if n == nil || n.Meta == nil {
 		return false
@@ -185,7 +186,7 @@ func isVariadicNode(n *basetypes.Node) bool {
 	return false
 }
 
-// languageHint 优先使用调用者语言，缺失时回退到 ToNode 语言。
+// languageHint prefers the caller's language, falling back to the ToNode language when missing.
 func languageHint(e *basetypes.Edge, caller *basetypes.Node) string {
 	if caller != nil && caller.Language != "" {
 		return caller.Language

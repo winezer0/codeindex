@@ -4,9 +4,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-// BulkSetConstantValues 内存版实现常量数据批量写入接口
-// 批量存入指定仓库的常量数据（节点ID对应字面值），重复节点会直接覆盖原有数据
-// 传入空数据则不执行任何操作
+// BulkSetConstantValues is the in-memory implementation of the constant-data batch-write
+// interface. Bulk-stores constant data (node ID -> literal value) for the specified repo;
+// duplicate nodes overwrite existing data in place. An empty input performs no operation.
 func (g *Graph) BulkSetConstantValues(repoPrefix string, rows []graph_store.ConstantValueRow) error {
 	if len(rows) == 0 {
 		return nil
@@ -25,32 +25,33 @@ func (g *Graph) BulkSetConstantValues(repoPrefix string, rows []graph_store.Cons
 	return nil
 }
 
-// DeleteConstantValuesByFiles 内存版实现常量数据按文件删除接口
-// 根据指定仓库前缀与文件路径列表，批量删除对应文件下所有常量数据
-// 用于文件重新索引场景，确保旧常量数据被完整清理
+// DeleteConstantValuesByFiles is the in-memory implementation of the constant-data
+// file-scoped delete interface. Batch-deletes all constant data for the specified files
+// under the given repo prefix. Used during file reindexing to ensure old constant data is
+// fully cleaned up.
 func (g *Graph) DeleteConstantValuesByFiles(repoPrefix string, files []string) error {
-	// 文件列表为空，直接返回，不执行操作
+	// Empty file list; return immediately without performing any operation
 	if len(files) == 0 {
 		return nil
 	}
 
-	// 将文件列表转为集合，提升查询匹配效率
+	// Convert the file list to a set for faster lookup
 	fileSet := make(map[string]struct{}, len(files))
 	for _, f := range files {
 		fileSet[f] = struct{}{}
 	}
 
-	// 加专属互斥锁，保证并发安全
+	// Acquire the dedicated mutex for concurrency safety
 	g.constValuesMu.Lock()
 	defer g.constValuesMu.Unlock()
 
-	// 遍历所有常量数据，匹配仓库与文件后执行删除
+	// Iterate all constant data and delete entries matching the repo and file
 	for id, entry := range g.constValues {
-		// 跳过非目标仓库的数据
+		// Skip data not belonging to the target repo
 		if entry.repoPrefix != repoPrefix {
 			continue
 		}
-		// 文件命中则删除该条常量记录
+		// Delete the constant record when the file matches
 		if _, ok := fileSet[entry.filePath]; ok {
 			delete(g.constValues, id)
 		}
@@ -58,22 +59,22 @@ func (g *Graph) DeleteConstantValuesByFiles(repoPrefix string, files []string) e
 	return nil
 }
 
-// ConstantValuesByNodeIDs 内存版实现常量数据查询接口
-// 根据节点ID列表批量查询对应常量值，无匹配数据的节点ID会自动忽略
-// 该方法始终返回非空映射表，且不会返回错误
+// ConstantValuesByNodeIDs is the in-memory implementation of the constant-data query
+// interface. Batch-queries constant values by node ID list; node IDs with no matching
+// data are silently skipped. Always returns a non-nil map and never returns an error.
 func (g *Graph) ConstantValuesByNodeIDs(nodeIDs []string) (map[string]string, error) {
-	// 按传入ID数量预分配结果集容量，优化内存
+	// Pre-allocate result capacity based on the number of input IDs for memory efficiency
 	out := make(map[string]string, len(nodeIDs))
-	// 传入空ID列表，直接返回空映射
+	// Empty ID list; return the empty map immediately
 	if len(nodeIDs) == 0 {
 		return out, nil
 	}
 
-	// 加专属互斥锁，保证并发读写安全
+	// Acquire the dedicated mutex for concurrency-safe reads
 	g.constValuesMu.Lock()
 	defer g.constValuesMu.Unlock()
 
-	// 遍历节点ID，查询并收集常量值
+	// Iterate node IDs and collect constant values
 	for _, id := range nodeIDs {
 		if entry, ok := g.constValues[id]; ok {
 			out[id] = entry.value

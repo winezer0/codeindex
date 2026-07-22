@@ -1,4 +1,4 @@
-// Package codescan 提供源代码补充契约扫描器。
+// Package codescan provides source code supplementary contract scanners.
 package codescan
 
 import "strings"

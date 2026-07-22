@@ -1,4 +1,4 @@
-// Package enrich 编排 Phase2 确定性图增强。
+// Package enrich orchestrates Phase2 deterministic graph enrichment.
 package enrich
 
 import (
@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// Input 表示 Phase2 enrich 所需上下文。
+// Input represents the context required for Phase2 enrich.
 type Input struct {
 	Graph        graph_store.Store
 	Specs        []manifest.Spec
@@ -26,7 +26,7 @@ type Input struct {
 	Logger       *zap.Logger
 }
 
-// Run 执行确定性图增强，不解析 UNRS 语义占位符。
+// Run performs deterministic graph enrichment without resolving UNRS semantic placeholders.
 func Run(input Input) int {
 	if input.Graph == nil {
 		return 0
@@ -50,7 +50,7 @@ func Run(input Input) int {
 	return total
 }
 
-// ResolveImports 执行 import 路径到图节点的确定性链接。
+// ResolveImports performs deterministic linking of import paths to graph nodes.
 func ResolveImports(g graph_store.Store, idx *pkgindex.PackageIndex) int {
 	if g == nil {
 		return 0

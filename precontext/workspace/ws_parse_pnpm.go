@@ -2,10 +2,12 @@ package workspace
 
 import "strings"
 
-// ParsePnpmWorkspaceYAML 解析 pnpm-workspace.yaml 配置文件，读取顶层 packages 列表中的工作区成员规则
-// 本方法采用逐行扫描实现，不依赖 YAML 解析库：该文件结构简单扁平，
-// 既能减少第三方依赖，也可规避不同 YAML 库对块序列、行内序列的解析差异。
-// 若文件中无 packages 配置项，则返回 nil
+// ParsePnpmWorkspaceYAML parses a pnpm-workspace.yaml file and reads the
+// workspace member rules from the top-level packages list.
+// This method uses line-by-line scanning instead of a YAML library: the file
+// structure is simple and flat, which avoids a third-party dependency and
+// sidesteps parsing differences between YAML libraries for block and flow
+// sequences. Returns nil if no packages key is present.
 func ParsePnpmWorkspaceYAML(source []byte) []string {
 	if len(source) == 0 {
 		return nil
@@ -20,7 +22,8 @@ func ParsePnpmWorkspaceYAML(source []byte) []string {
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		// 非缩进行代表顶层配置键，匹配到 packages 则进入对应配置区，其他键则退出
+		// A non-indented line is a top-level key. Matching "packages" enters its
+		// section; any other key exits it.
 		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
 			// The key is the text before the first ':'. Taking the
 			// substring (rather than trimming a trailing ':') keeps

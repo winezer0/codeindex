@@ -8,16 +8,19 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// ParsePyProject 解析 Python 项目的 pyproject.toml 配置文件，提取所有依赖项并转为 Spec 结构体列表
-// 同时兼容两种主流写法：
-// 1. PEP 621 标准格式：[project] 节点下 dependencies 数组声明依赖
-// 2. Poetry 格式：[tool.poetry.dependencies] 节点声明依赖
-// 可选依赖分组 [project.optional-dependencies] 会将分组名称存入 Replace 字段，
-// 复用该字段的设计与 NPM 开发依赖保持一致，便于后续按分组筛选依赖。
+// ParsePyProject parses a Python project's pyproject.toml configuration
+// file, extracting all dependencies into a list of Spec structs.
+// Supports both mainstream styles:
+// 1. PEP 621 standard: dependencies array under [project].
+// 2. Poetry style: [tool.poetry.dependencies] table.
+// Optional-dependency groups ([project.optional-dependencies]) store the
+// group name in the Replace field, reusing the same convention as NPM dev
+// deps so dependencies can be filtered by group later.
 //
-// 版本约束原样保留：不标准化 PEP 440 版本语法、Poetry ^/~ 版本范围；
-// 最终实际锁定版本由锁文件（poetry.lock、uv.lock、requirements.txt）维护，
-// 后续可新增解析器读取锁文件替换为真实版本。
+// Version constraints are preserved as-is: PEP 440 syntax and Poetry ^/~
+// ranges are not normalized. The authoritative locked version is maintained
+// in lock files (poetry.lock, uv.lock, requirements.txt); a future parser
+// can read lock files to substitute the real version.
 func ParsePyProject(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil
@@ -88,12 +91,14 @@ func ParsePyProject(source []byte) []Spec {
 	return specs
 }
 
-// poetryBlock 解析 Poetry 配置中 [tool.poetry.*-dependencies] 节点，转换为 Spec 依赖列表
-// Poetry 是 Python 生态中主流的项目依赖管理 & 打包工具，对标 pip + setuptools + virtualenv
-// 依赖值支持两种形式：纯版本字符串、包含 version 字段的内嵌表。
-// 例如带扩展依赖的写法：requests = { version = "^2.0", extras = ["socks"] }，
-// 会从内嵌表中提取版本信息。
-// kind：用于标记依赖类型，区分生产依赖与开发依赖
+// poetryBlock parses a [tool.poetry.*-dependencies] table from a Poetry
+// configuration and converts it to a Spec dependency list.
+// Poetry is the mainstream Python dependency-management & packaging tool,
+// comparable to pip + setuptools + virtualenv.
+// Dependency values support two forms: a bare version string, or an inline
+// table with a version field (e.g. requests = { version = "^2.0", extras =
+// ["socks"] }) — the version is extracted from the inline table.
+// kind: marks the dependency type, distinguishing production from dev deps.
 func poetryBlock(deps map[string]any, kind string) []Spec {
 	if len(deps) == 0 {
 		return nil
@@ -128,21 +133,25 @@ func poetryBlock(deps map[string]any, kind string) []Spec {
 	return out
 }
 
-// pep508Re 用于解析 PEP 508 格式依赖字符串，分离出包名与版本约束
-// 示例：
-// requests>=2.0   → 包名：requests，版本约束：>=2.0
-// flask[async]==2.0.0 → 包名：flask，版本约束：==2.0.0
-// numpy            → 包名：numpy，版本约束：空
-// 解析时会舍弃环境标记（如 pkg; python_version<'3.9'）和远程链接安装形式（pkg @ https://...），
-// 这类内容仅代表安装环境与来源，不属于依赖图谱所需的核心标识信息。
+// pep508Re splits a PEP 508 dependency string into package name and
+// version constraint.
+// Examples:
+// requests>=2.0   → name: requests, constraint: >=2.0
+// flask[async]==2.0.0 → name: flask, constraint: ==2.0.0
+// numpy            → name: numpy, constraint: (empty)
+// Environment markers (e.g. pkg; python_version<'3.9') and URL-style
+// installs (pkg @ https://...) are discarded — they describe install
+// environment and source, not core identity information for the graph.
 var pep508Re = regexp.MustCompile(`^([A-Za-z0-9_.\-]+)`)
 
-// splitPEP508 解析 PEP 508 规范的 Python 依赖字符串，拆分出包名与版本约束
-// 处理逻辑：
-// 1. 遇到分号 ; 截断，丢弃环境条件标记
-// 2. 遇到空格+@ 截断，丢弃远程链接安装地址
-// 3. 移除方括号 [] 内的扩展组件标识
-// 最后通过正则提取纯包名，剩余部分作为版本约束字符串返回
+// splitPEP508 parses a PEP 508 Python dependency string, splitting it into
+// package name and version constraint.
+// Processing logic:
+// 1. Truncate at ';' to drop environment markers.
+// 2. Truncate at ' @ ' to drop URL-style install addresses.
+// 3. Remove the [...] extras identifier.
+// Finally, a regex extracts the plain package name and the remainder is
+// returned as the version constraint string.
 func splitPEP508(dep string) (name, version string) {
 	dep = strings.TrimSpace(dep)
 	// Drop environment markers and URL specs at the first ';' / ' @ '.

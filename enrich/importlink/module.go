@@ -1,4 +1,4 @@
-// Package importlink 将导入路径确定性链接到文件或模块节点。
+// Package importlink deterministically links import paths to file or module nodes.
 package importlink
 
 import (

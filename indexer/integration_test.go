@@ -10,7 +10,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestIndexCtx_BasicGoProject 验证基本 Go 项目的完整索引管线。
+// TestIndexCtx_BasicGoProject verifies the complete indexing pipeline for a basic Go project.
 func TestIndexCtx_BasicGoProject(t *testing.T) {
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").
@@ -31,17 +31,17 @@ func Help() {}
 
 	g, _, res := IndexFixture(t, fixture, DefaultConfig())
 
-	// 基本结果验证
+	// Basic result validation
 	assert.Equal(t, 2, res.FileCount, "should index 2 files")
 	assert.Greater(t, res.NodeCount, 0, "should have nodes")
 	assert.Greater(t, res.EdgeCount, 0, "should have edges")
 
-	// Phase 1 验证：节点产出
+	// Phase 1 verification: node output
 	AssertNodeExists(t, g, "main", basetypes.KindFunction)
 	AssertNodeExists(t, g, "Help", basetypes.KindFunction)
 }
 
-// TestIndexCtx_CrossFileReference 验证跨文件引用解析。
+// TestIndexCtx_CrossFileReference verifies cross-file reference resolution.
 func TestIndexCtx_CrossFileReference(t *testing.T) {
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").
@@ -77,7 +77,7 @@ func helper() {}
 	assert.False(t, basetypes.IsExternalSource(resolvedCall.Source))
 }
 
-// TestIndexCtx_PackageIndex 验证包名索引构建和 import 解析。
+// TestIndexCtx_PackageIndex verifies package name index construction and import resolution.
 func TestIndexCtx_PackageIndex(t *testing.T) {
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/myapp").
@@ -102,12 +102,12 @@ func Middleware() {}
 
 	g, _, _ := IndexFixture(t, fixture, DefaultConfig())
 
-	// Phase 2: 验证 import 边指向文件节点
+	// Phase 2: verify import edges point to file nodes
 	importEdges := FindEdgesByKind(g, basetypes.EdgeImports)
 	assert.GreaterOrEqual(t, len(importEdges), 1, "should have import edges")
 }
 
-// TestIndexCtx_ContractMatching 验证契约管线运行不 panic。
+// TestIndexCtx_ContractMatching verifies the contract pipeline runs without panic.
 func TestIndexCtx_ContractMatching(t *testing.T) {
 	cfg := DefaultConfig()
 
@@ -151,7 +151,7 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 	require.NotNil(t, FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches))
 }
 
-// FindContractEdge 查找指向指定契约的本地提供或消费边。
+// FindContractEdge finds a local provide or consume edge pointing to the specified contract.
 func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID string) *basetypes.Edge {
 	for _, edge := range g.AllEdges() {
 		if edge != nil && edge.Kind == kind && edge.To == contractID {
@@ -161,7 +161,7 @@ func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID s
 	return nil
 }
 
-// FindExactEdge 查找两端和类型完全匹配的边。
+// FindExactEdge finds an edge with exact match on both endpoints and kind.
 func FindExactEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, edge := range g.GetOutEdges(from) {
 		if edge != nil && edge.To == to && edge.Kind == kind {
@@ -171,7 +171,7 @@ func FindExactEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind
 	return nil
 }
 
-// TestIndexCtx_EmptyRepo 验证空仓库不 panic。
+// TestIndexCtx_EmptyRepo verifies that an empty repository does not panic.
 func TestIndexCtx_EmptyRepo(t *testing.T) {
 	fixture := NewRepoFixture()
 
@@ -183,7 +183,7 @@ func TestIndexCtx_EmptyRepo(t *testing.T) {
 	assert.Equal(t, 0, len(g.AllNodes()))
 }
 
-// TestIndexCtx_SingleFile 验证单文件项目。
+// TestIndexCtx_SingleFile verifies indexing of a single-file project.
 func TestIndexCtx_SingleFile(t *testing.T) {
 	fixture := NewRepoFixture().
 		AddFile("main.go", `package main
@@ -197,7 +197,7 @@ func main() { println("hello") }
 	AssertNodeExists(t, g, "main", basetypes.KindFunction)
 }
 
-// TestIndexCtx_MissingImport 验证缺少 import 不阻塞索引。
+// TestIndexCtx_MissingImport verifies that a missing import does not block indexing.
 func TestIndexCtx_MissingImport(t *testing.T) {
 	fixture := NewRepoFixture().
 		AddFile("main.go", `package main
@@ -207,17 +207,17 @@ func main() {
 }
 `)
 
-	// 不应 panic
+	// Should not panic
 	var res *indexer.IndexResult
 	AssertNoPanic(t, func() {
 		_, _, res = IndexFixture(t, fixture, DefaultConfig())
 	})
 
-	// 仍然成功索引
+	// Still indexes successfully
 	assert.Equal(t, 1, res.FileCount)
 }
 
-// TestIndexCtx_TransformPipeline 验证源码变换管线。
+// TestIndexCtx_TransformPipeline verifies the source code transform pipeline.
 func TestIndexCtx_TransformPipeline(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.TransformRules = []indexer.TransformRule{
@@ -232,6 +232,6 @@ func main() {}
 
 	g, _, _ := IndexFixture(t, fixture, cfg)
 
-	// 变换后应正常产出
+	// Should produce output normally after transform
 	AssertNodeExists(t, g, "main", basetypes.KindFunction)
 }

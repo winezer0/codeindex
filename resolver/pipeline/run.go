@@ -1,4 +1,4 @@
-// Package pipeline 编排 Phase3 resolver 图级解析。
+// Package pipeline orchestrates Phase3 resolver graph-level resolution.
 package pipeline
 
 import (
@@ -12,7 +12,7 @@ import (
 // WorkspaceMembership maps a repo prefix to its workspace ID.
 type WorkspaceMembership func(repoPrefix string) string
 
-// Input 表示 Phase3 resolver 所需上下文。
+// Input represents the context required by the Phase3 resolver.
 type Input struct {
 	Graph               graph_store.Store
 	Resolver            *resolver.Resolver
@@ -20,13 +20,13 @@ type Input struct {
 	LSPHelper           any
 }
 
-// Result 表示 Phase3 resolver 执行结果。
+// Result represents the Phase3 resolver execution result.
 type Result struct {
 	Resolver *resolver.Resolver
 	Resolved int
 }
 
-// Run 执行本仓库跨文件图级解析，不包含外部语义增强。
+// Run executes cross-file graph-level resolution for this repository, excluding external semantic enhancement.
 func Run(input Input) Result {
 	if input.Graph == nil {
 		return Result{}
@@ -66,7 +66,7 @@ func Run(input Input) Result {
 	return Result{Resolver: r, Resolved: total}
 }
 
-// RunCrossRepoFinalize 执行多仓库全局解析收尾，仅处理跨仓库绑定和全局守卫。
+// RunCrossRepoFinalize performs multi-repository global resolution finalization, handling only cross-repo binding and global guards.
 func RunCrossRepoFinalize(input Input) Result {
 	if input.Graph == nil {
 		return Result{}

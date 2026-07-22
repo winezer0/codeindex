@@ -1,4 +1,4 @@
-// Package tsaliascache 缓存仓库级 TypeScript 路径别名上下文。
+// Package tsaliascache caches repository-level TypeScript path-alias context.
 package tsalias
 
 import (
@@ -7,18 +7,18 @@ import (
 	"sync"
 )
 
-// Cache 管理 repo prefix 到 tsalias Collection 的只读缓存。
+// Cache manages a read-only cache from repo prefix to tsalias Collection.
 type Cache struct {
 	cache   map[string]*Collection
 	cacheMu sync.Mutex
 }
 
-// New 创建空的 TypeScript 路径别名上下文缓存。
+// New creates an empty TypeScript path-alias context cache.
 func New() *Cache {
 	return &Cache{cache: make(map[string]*Collection)}
 }
 
-// LoadCollection 加载并缓存仓库的 tsalias 集合。
+// LoadCollection loads and caches the tsalias collection for a repository.
 func (c *Cache) LoadCollection(repoPrefix, rootPath string) *Collection {
 	if c == nil {
 		return nil
@@ -38,7 +38,7 @@ func (c *Cache) LoadCollection(repoPrefix, rootPath string) *Collection {
 	return collection
 }
 
-// FindForFile 查找源文件适用的 tsalias Map，并返回所属 repo prefix。
+// FindForFile finds the tsalias Map applicable to a source file and returns the owning repo prefix.
 func (c *Cache) FindForFile(srcFile, repoPrefix, rootPath string) (*Map, string) {
 	if c == nil || srcFile == "" || rootPath == "" {
 		return nil, ""
@@ -61,7 +61,7 @@ func (c *Cache) FindForFile(srcFile, repoPrefix, rootPath string) (*Map, string)
 	return collection.FindForFile(path.Dir(rel)), repoPrefix
 }
 
-// Clear 清空缓存，供测试和重建上下文时使用。
+// Clear empties the cache, for use in tests and context rebuilds.
 func (c *Cache) Clear() {
 	if c == nil {
 		return

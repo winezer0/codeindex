@@ -4,8 +4,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-// BulkSetReleases 内存实现：版本发布信息批量写入接口
-// 批量存入指定仓库的代码版本发布统计数据，相同节点ID会覆盖原有记录
+// BulkSetReleases in-memory implementation: batch write interface for version release information.
+// Batch-stores code version release statistics for the specified repository;
+// duplicate node IDs overwrite existing records.
 func (g *Graph) BulkSetReleases(repoPrefix string, rows []graph_store.ReleaseEnrichment) error {
 	if len(rows) == 0 {
 		return nil
@@ -22,8 +23,8 @@ func (g *Graph) BulkSetReleases(repoPrefix string, rows []graph_store.ReleaseEnr
 	return nil
 }
 
-// DeleteReleases 内存实现：版本发布信息批量删除接口
-// 根据节点ID列表，批量删除对应代码版本发布数据
+// DeleteReleases in-memory implementation: batch delete interface for version release information.
+// Batch-deletes corresponding code version release data based on a list of node IDs.
 func (g *Graph) DeleteReleases(nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
 		return nil
@@ -38,7 +39,7 @@ func (g *Graph) DeleteReleases(nodeIDs []string) error {
 	return nil
 }
 
-// ReleaseRows 查询版本发布信息；传入空仓库前缀则返回全仓库数据
+// ReleaseRows queries version release information; passing an empty repo prefix returns data for all repositories
 func (g *Graph) ReleaseRows(repoPrefix string) []graph_store.ReleaseEnrichment {
 	g.releaseEnrichMu.Lock()
 	defer g.releaseEnrichMu.Unlock()

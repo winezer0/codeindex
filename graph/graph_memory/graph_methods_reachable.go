@@ -4,9 +4,10 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ReachableForwardByKinds 按指定边类型做正向可达性遍历（内存参考实现）
-// 从初始种子节点开始逐层 BFS 广度优先搜索，仅遍历指定类型的边
-// 内存侧纯基于内存集合与切片实现遍历；磁盘后端可将整段 BFS 逻辑合并为一条可变长度匹配查询优化执行效率
+// ReachableForwardByKinds performs forward reachability traversal by specified edge kinds (in-memory reference implementation).
+// Starting from initial seed nodes, performs layer-by-layer BFS breadth-first search, traversing only edges of specified kinds.
+// The in-memory side implements traversal purely via in-memory sets and slices; the disk backend can merge the entire BFS
+// logic into a single variable-length matching query to optimize execution efficiency.
 func (g *Graph) ReachableForwardByKinds(seeds []string, kinds []basetypes.EdgeKind) map[string]bool {
 	if len(seeds) == 0 {
 		return nil

@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// MaterializeInput 表示模块上下文图增强所需输入。
+// MaterializeInput represents the input required for module context graph enrichment.
 type MaterializeInput struct {
 	Graph          graph_store.Store
 	Specs          []manifest.Spec
@@ -17,7 +17,7 @@ type MaterializeInput struct {
 	ManifestSource string
 }
 
-// Materialize 将 Phase0 前置模块上下文写入图。
+// Materialize writes the Phase0 pre-module context into the graph.
 func Materialize(input MaterializeInput) {
 	if input.Graph == nil {
 		return
@@ -47,7 +47,7 @@ func materializeWorkspaceContext(g graph_store.Store, ws *workspace.WorkspaceMan
 	}
 }
 
-// collectImportNodes 返回图中的所有导入节点。
+// collectImportNodes returns all import nodes in the graph.
 func collectImportNodes(g graph_store.Store) []*basetypes.Node {
 	var nodes []*basetypes.Node
 	for _, node := range g.AllNodes() {

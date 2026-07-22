@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestFilterEdgesDefaultExcludesSpeculative 验证默认查询过滤推测边。
+// TestFilterEdgesDefaultExcludesSpeculative verifies that default query filters out speculative edges.
 func TestFilterEdgesDefaultExcludesSpeculative(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
@@ -21,7 +21,7 @@ func TestFilterEdgesDefaultExcludesSpeculative(t *testing.T) {
 	assert.Equal(t, []*basetypes.Edge{edges[0]}, got)
 }
 
-// TestFilterEdgesIncludeSpeculative 验证显式包含推测边。
+// TestFilterEdgesIncludeSpeculative verifies explicitly including speculative edges.
 func TestFilterEdgesIncludeSpeculative(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
@@ -33,7 +33,7 @@ func TestFilterEdgesIncludeSpeculative(t *testing.T) {
 	assert.Equal(t, edges, got)
 }
 
-// TestFilterEdgesOnlyPrecise 验证 only_precise 只保留 LSP/AST 层级。
+// TestFilterEdgesOnlyPrecise verifies that only_precise retains only LSP/AST tier edges.
 func TestFilterEdgesOnlyPrecise(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved},
@@ -46,7 +46,7 @@ func TestFilterEdgesOnlyPrecise(t *testing.T) {
 	assert.Equal(t, []*basetypes.Edge{edges[0], edges[1]}, got)
 }
 
-// TestFilterEdgesOriginTierAndMinConfidence 验证来源、层级和最小置信分过滤。
+// TestFilterEdgesOriginTierAndMinConfidence verifies origin, tier, and minimum confidence filtering.
 func TestFilterEdgesOriginTierAndMinConfidence(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
@@ -63,7 +63,7 @@ func TestFilterEdgesOriginTierAndMinConfidence(t *testing.T) {
 	assert.Equal(t, []*basetypes.Edge{edges[0], edges[2]}, confidenceFiltered)
 }
 
-// TestOutEdgesUsesReader 验证查询包装器读取并过滤出边。
+// TestOutEdgesUsesReader verifies that the query wrapper reads and filters outgoing edges.
 func TestOutEdgesUsesReader(t *testing.T) {
 	store := graph_memory.New()
 	store.AddEdge(&basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})

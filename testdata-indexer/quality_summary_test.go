@@ -28,7 +28,7 @@ type edgeQualityWeakSample struct {
 	OriginScoreBucket string             `json:"origin_score_bucket"`
 }
 
-// buildEdgeQualitySummary 构建 resolved edge 质量摘要报告。
+// buildEdgeQualitySummary builds a resolved edge quality summary report.
 func buildEdgeQualitySummary(lang string, edges []*basetypes.Edge) edgeQualitySummary {
 	summary := edgeQualitySummary{
 		Language:           lang,
@@ -60,7 +60,7 @@ func buildEdgeQualitySummary(lang string, edges []*basetypes.Edge) edgeQualitySu
 	return summary
 }
 
-// originScoreBucket 返回报告展示来源分值分桶。
+// originScoreBucket returns the origin score bucket for report display.
 func originScoreBucket(score float64) string {
 	switch {
 	case score <= 0:
@@ -76,7 +76,7 @@ func originScoreBucket(score float64) string {
 	}
 }
 
-// buildWeakSample 构建弱来源边样例。
+// buildWeakSample builds a weak-origin edge sample.
 func buildWeakSample(edge *basetypes.Edge, score float64, source string) edgeQualityWeakSample {
 	return edgeQualityWeakSample{
 		Kind:              edge.Kind,

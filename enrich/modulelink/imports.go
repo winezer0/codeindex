@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// LinkModuleImports 遍历图中所有导入节点并生成外部模块依赖边。
+// LinkModuleImports iterates over all import nodes in the graph and generates external module dependency edges.
 func LinkModuleImports(g graph_store.Store, specs []manifest.Spec, ownModulePath string) int {
 	if g == nil {
 		return 0
@@ -16,7 +16,7 @@ func LinkModuleImports(g graph_store.Store, specs []manifest.Spec, ownModulePath
 	return LinkModuleImportsIn(g, g.AllNodes(), specs, ownModulePath)
 }
 
-// LinkModuleImportsIn 为指定导入节点集合生成外部模块依赖边。
+// LinkModuleImportsIn generates external module dependency edges for the specified set of import nodes.
 func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) int {
 	if g == nil || len(specs) == 0 || len(importNodes) == 0 {
 		return 0
@@ -73,7 +73,7 @@ type modulePathMatcher struct {
 	paths map[string]struct{}
 }
 
-// newModulePathMatcher 构建模块路径前缀匹配器。
+// newModulePathMatcher builds a module path prefix matcher.
 func newModulePathMatcher(candidates []string) modulePathMatcher {
 	paths := make(map[string]struct{}, len(candidates))
 	for _, candidate := range candidates {
@@ -85,7 +85,7 @@ func newModulePathMatcher(candidates []string) modulePathMatcher {
 	return modulePathMatcher{paths: paths}
 }
 
-// match 返回 importPath 对应的最长模块路径前缀。
+// match returns the longest module path prefix for the given importPath.
 func (m modulePathMatcher) match(importPath string) string {
 	importPath = strings.Trim(importPath, "/")
 	for importPath != "" {

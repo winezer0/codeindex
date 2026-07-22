@@ -46,7 +46,7 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 	return synthesized
 }
 
-// isStructuredStdlibReceiverCall 判断标准库 receiver 方法调用是否已具备结构化目标。
+// isStructuredStdlibReceiverCall checks whether a stdlib receiver method call already has a structured target.
 func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	source, ok := externalTargetSource(e)
 	if !ok || source != basetypes.SourceStd {
@@ -59,7 +59,7 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	return toNode.Method != "" || toNode.NodeKind == basetypes.KindMethod
 }
 
-// buildExternalCallToNode 构造外部调用占位节点。
+// buildExternalCallToNode constructs a placeholder node for an external call.
 func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode, bool) {
 	_, importPath := parseExternalTarget(e.To, source)
 	if importPath == "" {
@@ -83,7 +83,7 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 	return toNode, true
 }
 
-// ensureExternalCallNode 确保结构化外部调用目标节点已落入图存储。
+// ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
 func ensureExternalCallNode(g graph_store.Store, e *basetypes.Edge, source string) {
 	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
@@ -93,7 +93,7 @@ func ensureExternalCallNode(g graph_store.Store, e *basetypes.Edge, source strin
 	e.Source = source
 }
 
-// addExternalCallNode 写入外部调用占位节点。
+// addExternalCallNode writes the external-call placeholder node.
 func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source string) {
 	nodeID := toNode.ToNodeID()
 	if g.GetNode(nodeID) != nil {
@@ -117,7 +117,7 @@ func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source st
 	})
 }
 
-// normalizeExternalEdgeProvenance 补齐合成外部节点边的溯源信息。
+// normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
 func normalizeExternalEdgeProvenance(e *basetypes.Edge) {
 	if e.Origin == "" {
 		e.Origin = basetypes.OriginTextMatched
@@ -197,7 +197,7 @@ func isExternalTarget(to, source string) bool {
 	return ok
 }
 
-// externalTargetSource 返回外部调用目标的确定来源。
+// externalTargetSource returns the definitive source of an external call target.
 func externalTargetSource(e *basetypes.Edge) (string, bool) {
 	if e == nil {
 		return "", false
@@ -219,7 +219,7 @@ func externalTargetSource(e *basetypes.Edge) (string, bool) {
 	return "", false
 }
 
-// isResolvedImportTarget 判断 ToNode 是否为无本地文件的结构化导入目标。
+// isResolvedImportTarget checks whether the ToNode is a structured import target without a local file.
 func isResolvedImportTarget(toNode basetypes.ToNode) bool {
 	if !toNode.IsResolved || toNode.PkgName == "" || toNode.FilePath != "" {
 		return false

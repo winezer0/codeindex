@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestMatch_ExactPair 验证同 metadata 的 provider 和 consumer 正确配对。
+// TestMatch_ExactPair verifies that providers and consumers with matching metadata are correctly paired.
 func TestMatch_ExactPair(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/api-p", Type: model.ContractHTTP, Role: model.RoleProvider,
@@ -27,7 +27,7 @@ func TestMatch_ExactPair(t *testing.T) {
 	}
 }
 
-// TestMatch_OrphanProvider 验证无 consumer 的 provider 被标记为孤儿。
+// TestMatch_OrphanProvider verifies that providers without consumers are marked as orphans.
 func TestMatch_OrphanProvider(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: model.RoleProvider,
@@ -42,7 +42,7 @@ func TestMatch_OrphanProvider(t *testing.T) {
 	}
 }
 
-// TestMatch_OrphanConsumer 验证无 provider 的 consumer 被标记为孤儿。
+// TestMatch_OrphanConsumer verifies that consumers without providers are marked as orphans.
 func TestMatch_OrphanConsumer(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: model.RoleConsumer,
@@ -57,7 +57,7 @@ func TestMatch_OrphanConsumer(t *testing.T) {
 	}
 }
 
-// TestMatch_DifferentPath 验证不同 method+path 的 HTTP 契约不配对。
+// TestMatch_DifferentPath verifies that HTTP contracts with different method+path do not pair.
 func TestMatch_DifferentPath(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
@@ -77,7 +77,7 @@ func TestMatch_DifferentPath(t *testing.T) {
 	}
 }
 
-// TestMatch_MultiplePairs 验证同组 provider/consumer 配对（按 metadata 匹配）。
+// TestMatch_MultiplePairs verifies same-group provider/consumer pairing (matched by metadata).
 func TestMatch_MultiplePairs(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/apiProvider", Type: model.ContractHTTP, Role: model.RoleProvider,
@@ -102,7 +102,7 @@ func TestMatch_MultiplePairs(t *testing.T) {
 	}
 }
 
-// TestMatch_PreservesDuplicateContractIDs 验证相同 ContractID 的多个实例不会相互覆盖。
+// TestMatch_PreservesDuplicateContractIDs verifies that multiple instances with the same ContractID do not overwrite each other.
 func TestMatch_PreservesDuplicateContractIDs(t *testing.T) {
 	reg := model.NewRegistry()
 	meta := map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}
@@ -119,7 +119,7 @@ func TestMatch_PreservesDuplicateContractIDs(t *testing.T) {
 	}
 }
 
-// TestMatch_CrossRepo 验证不同仓库但同 workspace 的配对标记 CrossRepo=true。
+// TestMatch_CrossRepo verifies that pairs from different repos but same workspace are marked CrossRepo=true.
 func TestMatch_CrossRepo(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/api-provider", Type: model.ContractHTTP, Role: model.RoleProvider,
@@ -138,7 +138,7 @@ func TestMatch_CrossRepo(t *testing.T) {
 	}
 }
 
-// TestMatch_CrossRepoAllowsDifferentProjects 验证微服务仓库可跨 ProjectID 匹配。
+// TestMatch_CrossRepoAllowsDifferentProjects verifies that microservice repositories can match across ProjectIDs.
 func TestMatch_CrossRepoAllowsDifferentProjects(t *testing.T) {
 	reg := model.NewRegistry()
 	meta := map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}
@@ -151,7 +151,7 @@ func TestMatch_CrossRepoAllowsDifferentProjects(t *testing.T) {
 	}
 }
 
-// TestMatch_IntraProject 验证同项目内配对标记 IntraProject=true。
+// TestMatch_IntraProject verifies that same-project pairs are marked IntraProject=true.
 func TestMatch_IntraProject(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: model.RoleProvider,
@@ -168,7 +168,7 @@ func TestMatch_IntraProject(t *testing.T) {
 	}
 }
 
-// TestMatch_EmptyRegistry 验证空注册表不 panic。
+// TestMatch_EmptyRegistry verifies that an empty registry does not panic.
 func TestMatch_EmptyRegistry(t *testing.T) {
 	reg := model.NewRegistry()
 	r := Match(reg)
@@ -177,7 +177,7 @@ func TestMatch_EmptyRegistry(t *testing.T) {
 	}
 }
 
-// TestMatch_WorkspaceIsolation 验证不同 workspace 的契约不配对。
+// TestMatch_WorkspaceIsolation verifies that contracts from different workspaces do not pair.
 func TestMatch_WorkspaceIsolation(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/api-ws1", Type: model.ContractHTTP, Role: model.RoleProvider,
@@ -200,7 +200,7 @@ func TestMatch_WorkspaceIsolation(t *testing.T) {
 	}
 }
 
-// TestMatch_IgnoresUnknownRole 验证非 provider/consumer 角色被忽略。
+// TestMatch_IgnoresUnknownRole verifies that non-provider/consumer roles are ignored.
 func TestMatch_IgnoresUnknownRole(t *testing.T) {
 	reg := model.NewRegistry()
 	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: "unknown",
@@ -228,7 +228,7 @@ func TestMatch_GraphQLFieldMatch(t *testing.T) {
 	}
 }
 
-// TestMatch_NestedMetadata 验证通用契约匹配安全比较切片和嵌套元数据。
+// TestMatch_NestedMetadata verifies that generic contract matching safely compares slices and nested metadata.
 func TestMatch_NestedMetadata(t *testing.T) {
 	cases := []struct {
 		name         string

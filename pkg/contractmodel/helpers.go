@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// FindEnclosingSymbol 查找包含指定行号的最近符号节点。
+// FindEnclosingSymbol finds the nearest symbol node that contains the specified line number.
 func FindEnclosingSymbol(nodes []*basetypes.Node, line int) string {
 	var best *basetypes.Node
 	for _, n := range nodes {
@@ -25,7 +25,7 @@ func FindEnclosingSymbol(nodes []*basetypes.Node, line int) string {
 	return best.ID
 }
 
-// LineAtOffset 根据字节偏移计算 1-based 行号。
+// LineAtOffset calculates the 1-based line number from a byte offset.
 func LineAtOffset(lines []string, offset int) int {
 	pos := 0
 	for i, line := range lines {
@@ -37,7 +37,7 @@ func LineAtOffset(lines []string, offset int) int {
 	return len(lines)
 }
 
-// NormalizeHTTPPath 规范化 HTTP 路径。
+// NormalizeHTTPPath normalizes an HTTP path.
 func NormalizeHTTPPath(path string) string {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -55,7 +55,7 @@ func NormalizeHTTPPath(path string) string {
 	return path
 }
 
-// ApplyParserContextToContract 将 parser 上下文补充到契约字段与元数据。
+// ApplyParserContextToContract supplements contract fields and metadata with parser context.
 func ApplyParserContextToContract(c *Contract, pc *basetypes.ParserContext) {
 	if c == nil || pc == nil {
 		return

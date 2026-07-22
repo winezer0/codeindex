@@ -1,4 +1,4 @@
-// Package endpointresolve 提供文件级端点路径表达式解析功能。
+// Package endpointresolve provides file-level endpoint path expression resolution.
 package endpointresolve
 
 import (
@@ -6,18 +6,18 @@ import (
 	"unicode"
 )
 
-// Resolver 定义路径解析器接口。
+// Resolver defines the path resolver interface.
 type Resolver interface {
-	// ResolveConst 根据标识符名解析常量值。
-	// 返回空字符串表示未找到。
+	// ResolveConst resolves the constant value by identifier name.
+	// Returns empty string if not found.
 	ResolveConst(name string) (value string, ok bool)
 }
 
-// ResolvePath 解析端点路径字符串。
-// 支持三种形式:
-//   - 字符串字面量: "/api/users" → "/api/users"
-//   - 标识符引用: "userPath" → 通过 Resolver 查找常量值
-//   - 复合字面量: 返回原始表达式（作为 fallback）
+// ResolvePath resolves an endpoint path string.
+// Supports three forms:
+//   - String literal: "/api/users" -> "/api/users"
+//   - Identifier reference: "userPath" -> look up constant value via Resolver
+//   - Composite literal: returns the original expression (as fallback)
 func ResolvePath(raw string, resolver Resolver) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -48,8 +48,8 @@ func ResolvePath(raw string, resolver Resolver) string {
 	return trimmed
 }
 
-// unwrapQuote 去除字符串两端的匹配引号并返回解包结果。
-// 支持双引号和单引号，引号不匹配时返回 false。
+// unwrapQuote removes matching quotes from both ends of a string and returns the unwrapped result.
+// Supports double and single quotes; returns false when quotes do not match.
 func unwrapQuote(s string) (string, bool) {
 	if len(s) < 2 {
 		return "", false
@@ -64,8 +64,8 @@ func unwrapQuote(s string) (string, bool) {
 	return "", false
 }
 
-// isIdentifier 判断字符串是否为合法标识符。
-// 标识符由字母、数字、下划线组成，且不以数字开头。
+// isIdentifier determines whether a string is a valid identifier.
+// Identifiers consist of letters, digits, and underscores, and do not start with a digit.
 func isIdentifier(s string) bool {
 	if len(s) == 0 {
 		return false
@@ -84,8 +84,8 @@ func isIdentifier(s string) bool {
 	return true
 }
 
-// isCompositeLiteral 判断表达式是否为复合字面量。
-// 包含结构体构造、取地址、Map 字面量等运算符特征字符。
+// isCompositeLiteral determines whether an expression is a composite literal.
+// Contains operator characteristic characters such as struct construction, address-of, and Map literals.
 func isCompositeLiteral(s string) bool {
 	for _, r := range s {
 		switch r {
@@ -96,8 +96,8 @@ func isCompositeLiteral(s string) bool {
 	return false
 }
 
-// ExtractPathFromArgs 从函数调用参数中提取第一个字符串字面量作为路径。
-// 例如: publish("order.created", data) → "order.created"
+// ExtractPathFromArgs extracts the first string literal from function call arguments as the path.
+// Example: publish("order.created", data) -> "order.created"
 func ExtractPathFromArgs(argsStr string) (path string, ok bool) {
 	start := strings.IndexAny(argsStr, `"'`)
 	if start < 0 {

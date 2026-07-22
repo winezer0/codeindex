@@ -10,27 +10,27 @@ import (
 	"go.uber.org/zap"
 )
 
-// RepoFixture 构建测试用临时仓库。
+// RepoFixture builds a temporary repository for testing.
 type RepoFixture struct {
 	files    map[string]string
 	goMod    string
 	tsConfig string
 }
 
-// NewRepoFixture 创建空夹具。
+// NewRepoFixture creates an empty fixture.
 func NewRepoFixture() *RepoFixture {
 	return &RepoFixture{
 		files: make(map[string]string),
 	}
 }
 
-// AddFile 添加文件到夹具。
+// AddFile adds a file to the fixture.
 func (f *RepoFixture) AddFile(relPath, content string) *RepoFixture {
 	f.files[relPath] = content
 	return f
 }
 
-// AddGoFiles 批量添加 Go 文件。
+// AddGoFiles adds Go files in batch.
 func (f *RepoFixture) AddGoFiles(files map[string]string) *RepoFixture {
 	for path, content := range files {
 		f.files[path] = content
@@ -38,19 +38,19 @@ func (f *RepoFixture) AddGoFiles(files map[string]string) *RepoFixture {
 	return f
 }
 
-// SetGoMod 设置 go.mod 内容。
+// SetGoMod sets the go.mod content.
 func (f *RepoFixture) SetGoMod(modulePath string) *RepoFixture {
 	f.goMod = "module " + modulePath + "\ngo 1.21\n"
 	return f
 }
 
-// SetTSConfig 设置 tsconfig.json 内容。
+// SetTSConfig sets the tsconfig.json content.
 func (f *RepoFixture) SetTSConfig(content string) *RepoFixture {
 	f.tsConfig = content
 	return f
 }
 
-// Write 将夹具写入临时目录并返回根路径。
+// Write writes the fixture to a temporary directory and returns the root path.
 func (f *RepoFixture) Write(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -66,7 +66,7 @@ func (f *RepoFixture) Write(t *testing.T) string {
 	return dir
 }
 
-// NewIndexerForTest 创建测试用 Indexer 实例。
+// NewIndexerForTest creates an Indexer instance for testing.
 func NewIndexerForTest(t *testing.T, cfg indexer.IndexConfig) (*indexer.Indexer, *graph_memory.Graph) {
 	t.Helper()
 	cfg.DisableSemanticEnrichment = true
@@ -82,7 +82,7 @@ func NewIndexerForTest(t *testing.T, cfg indexer.IndexConfig) (*indexer.Indexer,
 	return idx, g
 }
 
-// IndexFixture 执行完整的 IndexCtx 管线并返回结果。
+// IndexFixture executes the complete IndexCtx pipeline and returns the result.
 func IndexFixture(t *testing.T, fixture *RepoFixture, cfg indexer.IndexConfig) (*graph_memory.Graph, *indexer.Indexer, *indexer.IndexResult) {
 	t.Helper()
 	dir := fixture.Write(t)
@@ -95,7 +95,7 @@ func IndexFixture(t *testing.T, fixture *RepoFixture, cfg indexer.IndexConfig) (
 	return g, idx, res
 }
 
-// DefaultConfig 返回开箱即用的测试配置（关闭外部依赖）。
+// DefaultConfig returns a ready-to-use test configuration (with external dependencies disabled).
 func DefaultConfig() indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.EnableLSP = false

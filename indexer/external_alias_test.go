@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestExternalImportAliasDoesNotBindLocalSymbol 验证真实索引流程保持外部 alias 的结构化来源。
+// TestExternalImportAliasDoesNotBindLocalSymbol verifies that the real indexing flow preserves the structured source of external aliases.
 func TestExternalImportAliasDoesNotBindLocalSymbol(t *testing.T) {
 	tests := []struct {
 		name      string

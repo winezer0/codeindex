@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// TestHTTPExtractor_GoStdlibMux 验证 Go 1.22+ stdlib mux 路由检测。
+// TestHTTPExtractor_GoStdlibMux verifies Go 1.22+ stdlib mux route detection.
 func TestHTTPExtractor_GoStdlibMux(t *testing.T) {
 	src := `package main
 import "net/http"
@@ -33,7 +33,7 @@ func main() {
 	}
 }
 
-// TestHTTPExtractor_GinRoute 验证 Gin 框架路由检测。
+// TestHTTPExtractor_GinRoute verifies Gin framework route detection.
 func TestHTTPExtractor_GinRoute(t *testing.T) {
 	src := `package main
 import "github.com/gin-gonic/gin"
@@ -53,7 +53,7 @@ func setup(r *gin.Engine) {
 	}
 }
 
-// TestHTTPExtractor_NoMatch 验证无路由代码不产出契约。
+// TestHTTPExtractor_NoMatch verifies that non-route code produces no contracts.
 func TestHTTPExtractor_NoMatch(t *testing.T) {
 	src := `package main
 func hello() string { return "world" }`
@@ -68,7 +68,7 @@ func hello() string { return "world" }`
 	}
 }
 
-// TestHTTPExtractor_ClientAlias 验证 HTTP 客户端别名检测 consumer 契约。
+// TestHTTPExtractor_ClientAlias verifies HTTP client alias detection for consumer contracts.
 func TestHTTPExtractor_ClientAlias(t *testing.T) {
 	src := `package main
 import "net/http"
@@ -87,7 +87,7 @@ func call() {
 	}
 }
 
-// TestHTTPExtractor_PathParamNormalization 验证路径参数规范化。
+// TestHTTPExtractor_PathParamNormalization verifies path parameter normalization.
 func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 	src := `r.GET("/users/:id", getUser)`
 	store := memstore.New()
@@ -111,7 +111,7 @@ func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 	}
 }
 
-// TestGRPCExtractor_ProtoFile 验证 .proto 文件服务定义提取。
+// TestGRPCExtractor_ProtoFile verifies .proto file service definition extraction.
 func TestGRPCExtractor_ProtoFile(t *testing.T) {
 	src := `syntax = "proto3";
 package users;
@@ -132,7 +132,7 @@ service UserService {
 	}
 }
 
-// TestGRPCExtractor_NoMatch 验证非 gRPC 代码不产出契约。
+// TestGRPCExtractor_NoMatch verifies that non-gRPC code produces no contracts.
 func TestGRPCExtractor_NoMatch(t *testing.T) {
 	src := `package main
 func hello() {}`
@@ -169,7 +169,7 @@ func call(ctx context.Context, conn *grpc.ClientConn) {
 	}
 }
 
-// TestGraphQLExtractor_Schema 验证 GraphQL schema 定义提取。
+// TestGraphQLExtractor_Schema verifies GraphQL schema definition extraction.
 func TestGraphQLExtractor_Schema(t *testing.T) {
 	src := `type Query {
 	users: [User]
@@ -188,7 +188,7 @@ type Mutation {
 	}
 }
 
-// TestGraphQLExtractor_QueryOperation 验证 GraphQL query 操作提取为 consumer。
+// TestGraphQLExtractor_QueryOperation verifies GraphQL query operation extraction as consumer.
 func TestGraphQLExtractor_QueryOperation(t *testing.T) {
 	src := `package main
 const query = ` + "`" + `
@@ -215,7 +215,7 @@ func fetchUser() {}
 	}
 }
 
-// TestGraphQLExtractor_NoMatch 验证非 GraphQL 代码不产出契约。
+// TestGraphQLExtractor_NoMatch verifies that non-GraphQL code produces no contracts.
 func TestGraphQLExtractor_NoMatch(t *testing.T) {
 	src := `package main
 func hello() {}`
@@ -252,7 +252,7 @@ func call(ctx context.Context) {
 	}
 }
 
-// TestThriftExtractor_IgnoresGRPCGeneratedClient 验证通用 Client 名称不造成跨协议误报。
+// TestThriftExtractor_IgnoresGRPCGeneratedClient verifies that generic Client names do not cause cross-protocol false positives.
 func TestThriftExtractor_IgnoresGRPCGeneratedClient(t *testing.T) {
 	src := `package client
 func call(conn Conn) {

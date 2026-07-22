@@ -5,10 +5,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// FileEditingContext 获取文件编辑上下文（内存参考实现）
-// 等价组合查询：获取文件内所有符号 + 逐个查询函数/方法的调用方、调用链，
-// 仅针对函数、方法类节点做边界限定。磁盘后端可将多步查询整合为批量查询，统一返回结果集
-// kinds 参数用于指定被视作调用目标的节点类型（通常为函数、方法）
+// FileEditingContext retrieves the file editing context (in-memory reference implementation).
+// Equivalent composite query: fetches all symbols in the file + queries callers and callees
+// for each function / method, scoped to function- and method-typed nodes only. The on-disk
+// backend can consolidate the multi-step queries into a batch query and return the result set
+// as a whole. The kinds parameter specifies which node types are treated as call targets
+// (typically functions and methods).
 func (g *Graph) FileEditingContext(filePath string, kinds []basetypes.NodeKind) *graph_store.FileEditingContextResult {
 	if filePath == "" {
 		return nil
@@ -105,42 +107,43 @@ func (g *Graph) FileEditingContext(filePath string, kinds []basetypes.NodeKind) 
 	return res
 }
 
-// FileImporters 内存实现：查询指定文件的所有导入方
-// 遍历所有导入类型边，匹配两类导入目标：文件节点、文件内符号节点
-// 内存端为全量遍历过滤；磁盘后端依托索引优化为单次条件查询
+// FileImporters (in-memory): queries all importers of the specified file.
+// Iterates over import-typed edges and matches two import targets: file nodes and
+// symbol nodes within the file. The in-memory side is a full scan-and-filter; the
+// on-disk backend optimizes this to a single conditional query via its index.
 func (g *Graph) FileImporters(filePath string) []graph_store.FileImporterRow {
-	// 文件路径为空，直接返回 nil
+	// Empty file path; return nil immediately
 	if filePath == "" {
 		return nil
 	}
 
 	var out []graph_store.FileImporterRow
-	// 遍历所有导入类型的边
+	// Iterate over all import-typed edges
 	for e := range g.EdgesByKind(basetypes.EdgeImports) {
-		// 过滤空边
+		// Skip nil edges
 		if e == nil {
 			continue
 		}
-		// 获取边目标节点
+		// Get the edge's target node
 		targetNode := g.GetNode(e.To)
 		if targetNode == nil {
 			continue
 		}
 
-		// 匹配规则：兼容两种导入形态
-		// 1. 直接导入文件：目标节点ID = 文件路径
-		// 2. 导入文件内符号：目标节点文件路径 = 目标文件路径
+		// Matching rule: supports both import shapes
+		// 1. Direct file import: target node ID == file path
+		// 2. Symbol-in-file import: target node file path == target file path
 		if targetNode.FilePath != filePath && targetNode.ID != filePath {
 			continue
 		}
 
-		// 获取边来源节点（导入方）
+		// Get the edge's source node (importer)
 		srcNode := g.GetNode(e.From)
 		if srcNode == nil {
 			continue
 		}
 
-		// 组装导入方信息并加入结果集
+		// Assemble importer info and append to result set
 		out = append(out, graph_store.FileImporterRow{
 			FromFile: srcNode.FilePath,
 			FromID:   srcNode.ID,
@@ -151,12 +154,13 @@ func (g *Graph) FileImporters(filePath string) []graph_store.FileImporterRow {
 	return out
 }
 
-// FileImportCounts 内存实现：统计文件被导入次数
-// 遍历所有导入类型边，按目标文件路径分组计数；兼容两种索引形态：
-// 1. 导入文件内符号：取节点 FilePath
-// 2. 直接导入文件节点：节点 ID 即为文件路径
-// 支持作用域范围限制，仅统计指定目标节点；磁盘后端可规避全量边遍历与节点查询，性能更优
-// 非空但内容为空的 scope 直接返回 nil，不会扫描全图数据
+// FileImportCounts (in-memory): counts how many times each file is imported.
+// Iterates import-typed edges and tallies by target file path; supports both index shapes:
+// 1. Importing a symbol within a file: uses the node's FilePath
+// 2. Importing a file node directly: the node ID is the file path
+// Supports scope restriction to only count specified target nodes; the on-disk backend
+// can avoid the full edge scan and node lookups for better performance.
+// A non-nil but empty scope returns nil without scanning the whole graph.
 func (g *Graph) FileImportCounts(scope []string) []graph_store.FileImportCountRow {
 	if scope != nil && len(scope) == 0 {
 		return nil
@@ -207,8 +211,8 @@ func (g *Graph) FileImportCounts(scope []string) []graph_store.FileImportCountRo
 	return out
 }
 
-// GetFileNodes 获取指定文件中定义的所有节点
-// 遍历全部分片，依托文件维度索引汇总数据并返回
+// GetFileNodes returns all nodes defined in the specified file.
+// Traverses all shards and aggregates data via the file-dimension index.
 func (g *Graph) GetFileNodes(filePath string) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, s := range g.shards {
@@ -221,8 +225,9 @@ func (g *Graph) GetFileNodes(filePath string) []*basetypes.Node {
 	return out
 }
 
-// EvictFile 驱逐指定文件：删除该文件下所有节点，以及关联的全部边
-// 单个文件的节点可能分布在多个分片（节点ID哈希结果不同），因此该多分片操作需加全局写锁
+// EvictFile evicts the specified file: deletes all nodes under the file and all associated
+// edges. A single file's nodes may be distributed across multiple shards (because their
+// node IDs hash differently), so this multi-shard operation requires the global write lock.
 func (g *Graph) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 	g.lockAllWrite()
 	defer g.unlockAllWrite()
@@ -235,7 +240,7 @@ func (g *Graph) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 	if len(nodes) == 0 {
 		return 0, 0
 	}
-	// id → source-repo captured BEFORE we delete the node from
+	// id -> source-repo captured BEFORE we delete the node from
 	// s.nodes; evictEdgesLocked needs the repo to debit per-repo
 	// edge counters and the live node would already be gone.
 	evictedIDs := make(map[string]string, len(nodes))
@@ -264,9 +269,10 @@ func (g *Graph) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 	return nodesRemoved, edgesRemoved
 }
 
-// FileSymbolNamesByPaths 按文件路径批量提取文件内符号名称（内存参考实现）
-// 遍历每个指定路径下的所有节点，按节点类型过滤，最终以「文件路径+符号名」为维度输出结果
-// 同一文件内重复出现的同名符号会自动合并为单条记录，避免索引多次写入造成数据冗余
+// FileSymbolNamesByPaths batch-extracts symbol names by file path (in-memory reference).
+// Iterates all nodes under each specified path, filters by node type, and outputs results
+// keyed by (file path + symbol name). Duplicate symbol names within the same file are
+// automatically merged into a single record, avoiding redundant index writes.
 func (g *Graph) FileSymbolNamesByPaths(paths []string, kinds []basetypes.NodeKind) []graph_store.FileSymbolNameRow {
 	if len(paths) == 0 {
 		return nil

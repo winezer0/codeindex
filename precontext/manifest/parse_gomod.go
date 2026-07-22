@@ -6,15 +6,18 @@ import (
 	"strings"
 )
 
-// ParseGoMod 解析 go.mod 文件内容，将每条依赖解析为 Spec 结构体并返回集合
-// 支持解析三种常见语法形式：
-// 1. 单行依赖：require github.com/foo/bar v1.0.0
-// 2. 块级分组依赖：require ( ... )
-// 3. 路径替换规则：replace github.com/foo/bar => ./local/bar
+// ParseGoMod parses go.mod file content, converting each dependency into a
+// Spec struct and returning the collection.
+// Supports three common syntax forms:
+// 1. Single-line: require github.com/foo/bar v1.0.0
+// 2. Block group:  require ( ... )
+// 3. Replace rule:  replace github.com/foo/bar => ./local/bar
 //
-// 自动识别 // indirect 标记并赋值到对应依赖项；忽略注释与空行
-// 容错机制：文件存在语法错误时仍返回已解析出的有效内容
-// 索引器采用尽力解析策略，不会因 go.mod 格式异常终止整体流程
+// Automatically recognizes the // indirect marker and assigns it to the
+// corresponding dependency; ignores comments and blank lines.
+// Fault-tolerant: returns whatever valid content was parsed even when the
+// file contains syntax errors. The indexer follows a best-effort strategy
+// and does not abort the overall flow due to malformed go.mod input.
 func ParseGoMod(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil
@@ -46,9 +49,9 @@ func ParseGoMod(source []byte) []Spec {
 			inReplace = false
 			continue
 		}
-		// 优先收集所有 replace 替换规则，后续根据模块路径匹配，
-		// 将替换路径回填至对应 require 依赖项的 Spec 结构体中。
-		// 同时支持单行写法与块级分组写法。
+		// Collect all replace rules first, then back-fill the replacement
+		// path into the matching require dependency's Spec by module path.
+		// Supports both single-line and block-group syntax.
 		if strings.HasPrefix(line, "replace ") || inReplace {
 			from, to := parseReplace(line)
 			if from != "" {
@@ -85,8 +88,9 @@ func ParseGoMod(source []byte) []Spec {
 		}
 		specs = append(specs, spec)
 	}
-	// 统一为匹配的依赖项回填替换目标路径
-	// 采用全文件遍历完成后再统一处理的方式，保证即便 replace 规则写在 require 声明之后，也能正常关联绑定
+	// Back-fill the replacement target path for all matching dependencies.
+	// Processing happens after the full file is traversed, so replace rules
+	// written after require declarations are still correctly associated.
 	for i := range specs {
 		if to, ok := replaces[specs[i].Path]; ok {
 			specs[i].Replace = to
@@ -95,10 +99,12 @@ func ParseGoMod(source []byte) []Spec {
 	return specs
 }
 
-// parseReplace 从模块替换指令行中提取原模块路径与目标模块路径。
-// 若该行不符合 `原路径 [版本] => 目标路径 [版本]` 标准格式，则返回空字符串。
-// 解析时忽略替换指令中的版本信息，该部分内容无法补充有效图谱信息，
-// 依赖相关版本已由引用指令统一维护。
+// parseReplace extracts the original and target module paths from a replace
+// directive line. Returns empty strings if the line does not match the
+// standard `from [version] => to [version]` format.
+// Version info within the replace directive is ignored — it carries no
+// useful graph information, as dependency versions are tracked by require
+// directives.
 func parseReplace(line string) (from, to string) {
 	line = strings.TrimPrefix(line, "replace ")
 	idx := strings.Index(line, "=>")

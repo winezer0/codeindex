@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestCrossRepoCallAmbiguousFallbackRecordsCandidates 验证跨仓 fallback 记录候选元数据。
+// TestCrossRepoCallAmbiguousFallbackRecordsCandidates verifies that cross-repo fallback records candidate metadata.
 func TestCrossRepoCallAmbiguousFallbackRecordsCandidates(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "repo_a/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", PkgName: "repo_a", WorkspaceID: "myapp"})

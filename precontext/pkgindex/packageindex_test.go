@@ -9,14 +9,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPackageIndex_GoProject 验证 Go 项目的包名索引。
+// TestPackageIndex_GoProject verifies package name indexing for Go projects.
 func TestPackageIndex_GoProject(t *testing.T) {
 	dir := t.TempDir()
 
-	// 创建 go.mod
+	// Create go.mod
 	writeFile(t, dir, "go.mod", "module example.com/myapp\ngo 1.21\n")
 
-	// 创建 Go 文件
+	// Create Go files
 	writeFile(t, dir, "main.go", "package main\nfunc main(){}\n")
 	writeFile(t, dir, "internal/auth/handler.go", "package auth\nfunc Handle(){}\n")
 	writeFile(t, dir, "internal/utils/helper.go", "package utils\nfunc Help(){}\n")
@@ -26,10 +26,10 @@ func TestPackageIndex_GoProject(t *testing.T) {
 	err := idx.ScanRepo(dir)
 	require.NoError(t, err)
 
-	// 验证 module 路径
+	// Verify module path
 	assert.Equal(t, "example.com/myapp", idx.ModulePath())
 
-	// 验证包名→目录映射
+	// Verify package name → directory mapping
 	dirs := idx.PackageToDirs("auth")
 	assert.Contains(t, dirs, "internal/auth")
 
@@ -39,13 +39,13 @@ func TestPackageIndex_GoProject(t *testing.T) {
 	dirs = idx.PackageToDirs("service")
 	assert.Contains(t, dirs, "pkg/service")
 
-	// 反向查询
+	// Reverse lookup
 	pkg, ok := idx.DirToPackage("internal/auth")
 	assert.True(t, ok)
 	assert.Equal(t, "auth", pkg)
 }
 
-// TestPackageIndex_ResolveGoImport 验证 Go import 路径解析。
+// TestPackageIndex_ResolveGoImport verifies Go import path resolution.
 func TestPackageIndex_ResolveGoImport(t *testing.T) {
 	dir := t.TempDir()
 
@@ -56,17 +56,17 @@ func TestPackageIndex_ResolveGoImport(t *testing.T) {
 	idx := NewPackageIndex()
 	require.NoError(t, idx.ScanRepo(dir))
 
-	// Module 路径 + 后缀
+	// Module path + suffix
 	d, ok := idx.Resolve(".", "example.com/myapp/internal/auth")
 	assert.True(t, ok)
 	assert.Equal(t, "internal/auth", d)
 
-	// 不存在的路径
+	// Non-existent path
 	_, ok = idx.Resolve(".", "example.com/myapp/unknown/pkg")
 	assert.False(t, ok)
 }
 
-// TestPackageIndex_JavaProject 验证 Java 包名索引。
+// TestPackageIndex_JavaProject verifies Java package name indexing.
 func TestPackageIndex_JavaProject(t *testing.T) {
 	dir := t.TempDir()
 
@@ -78,7 +78,7 @@ func TestPackageIndex_JavaProject(t *testing.T) {
 	idx := NewPackageIndex()
 	require.NoError(t, idx.ScanRepo(dir))
 
-	// Java 包名使用点号分隔
+	// Java package names use dot separators
 	dirs := idx.PackageToDirs("com.example")
 	assert.Contains(t, dirs, "src/main/java/com/example")
 
@@ -86,7 +86,7 @@ func TestPackageIndex_JavaProject(t *testing.T) {
 	assert.Contains(t, dirs, "src/main/java/com/example/service")
 }
 
-// TestPackageIndex_PythonProject 验证 Python 包名索引。
+// TestPackageIndex_PythonProject verifies Python package name indexing.
 func TestPackageIndex_PythonProject(t *testing.T) {
 	dir := t.TempDir()
 
@@ -101,7 +101,7 @@ func TestPackageIndex_PythonProject(t *testing.T) {
 	assert.Contains(t, dirs, "src/utils")
 }
 
-// TestPackageIndex_RelativeImport 验证相对路径解析。
+// TestPackageIndex_RelativeImport verifies relative path resolution.
 func TestPackageIndex_RelativeImport(t *testing.T) {
 	dir := t.TempDir()
 
@@ -111,13 +111,13 @@ func TestPackageIndex_RelativeImport(t *testing.T) {
 	idx := NewPackageIndex()
 	require.NoError(t, idx.ScanRepo(dir))
 
-	// 相对路径（./pkg/b → pkg/b）
+	// Relative path (./pkg/b → pkg/b)
 	d, ok := idx.Resolve("pkg/a", "../b")
 	assert.True(t, ok)
 	assert.Equal(t, "pkg/b", d)
 }
 
-// writeFile 是测试辅助函数。
+// writeFile is a test helper function.
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)

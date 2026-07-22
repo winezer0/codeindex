@@ -9,14 +9,14 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ContractInput 表示 resolver 契约解析所需上下文。
+// ContractInput represents the context required for resolver contract resolution.
 type ContractInput struct {
 	Graph      graph_store.Store
 	RepoPrefix string
 	RootPath   string
 }
 
-// ResolveContracts 执行 resolver 阶段的契约匹配、包装器内联和路由前缀合并。
+// ResolveContracts executes contract matching, wrapper inlining, and route prefix joining during the resolver phase.
 func ResolveContracts(input ContractInput) {
 	if input.Graph == nil {
 		return

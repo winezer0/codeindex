@@ -1,5 +1,5 @@
-// Package handlerbind 提供 Rails Controller-Action 路由绑定契约提取功能。
-// Laravel 路由由 parser PHP RouteProcessor 处理。
+// Package codescan provides Rails Controller-Action route binding contract extraction.
+// Laravel routes are handled by the parser PHP RouteProcessor.
 package codescan
 
 import (

@@ -1,4 +1,4 @@
-// Package codescan 提供源代码补充契约扫描器。
+// Package codescan provides source code supplementary contract scanners.
 package codescan
 
 import (
@@ -10,15 +10,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// ThriftExtractor 检测 Thrift 服务定义和调用。
+// ThriftExtractor detects Thrift service definitions and calls.
 type ThriftExtractor struct{}
 
-// SupportedLanguages 返回支持的语言列表。
+// SupportedLanguages returns the list of supported languages.
 func (e *ThriftExtractor) SupportedLanguages() []string {
 	return []string{"thrift", "go", "python", "java", "typescript", "javascript"}
 }
 
-// Extract 扫描源码中的 Thrift 模式并返回契约。
+// Extract scans Thrift patterns in source code and returns contracts.
 func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	var out []model.Contract
 	text := string(src)
@@ -103,7 +103,7 @@ func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore
 	return thriftMethodConsumers(filePath, text, lines, fileNodes, clientServices)
 }
 
-// hasThriftConsumerEvidence 排除仅符合通用 Client 构造形状的非 Thrift 源码。
+// hasThriftConsumerEvidence excludes non-Thrift source code that only matches the generic Client construction shape.
 func hasThriftConsumerEvidence(text string) bool {
 	lower := strings.ToLower(text)
 	if strings.Contains(lower, "thrift") {

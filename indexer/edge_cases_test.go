@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestEdgeCases_EmptyGoMain 验证只有 package main 的空文件。
+// TestEdgeCases_EmptyGoMain verifies an empty file with only package main.
 func TestEdgeCases_EmptyGoMain(t *testing.T) {
 	fixture := NewRepoFixture().
 		AddFile("main.go", "package main\n")
@@ -15,12 +15,12 @@ func TestEdgeCases_EmptyGoMain(t *testing.T) {
 	g, _, res := IndexFixture(t, fixture, DefaultConfig())
 
 	assert.Equal(t, 1, res.FileCount)
-	// 至少应该有 KindFile 节点
+	// Should have at least a KindFile node
 	fileNodes := FindNodesByKind(g, basetypes.KindFile)
 	assert.GreaterOrEqual(t, len(fileNodes), 1)
 }
 
-// TestEdgeCases_NoGoMod 验证无 go.mod 的 Go 项目。
+// TestEdgeCases_NoGoMod verifies a Go project without go.mod.
 func TestEdgeCases_NoGoMod(t *testing.T) {
 	fixture := NewRepoFixture().
 		AddFile("main.go", `package main
@@ -30,12 +30,12 @@ func main() {}
 
 	g, _, res := IndexFixture(t, fixture, DefaultConfig())
 
-	// 无 go.mod 也能正常工作
+	// Works fine without go.mod
 	assert.Equal(t, 1, res.FileCount)
 	AssertNodeExists(t, g, "main", basetypes.KindFunction)
 }
 
-// TestEdgeCases_SameNameFunctions 验证同名函数跨文件。
+// TestEdgeCases_SameNameFunctions verifies same-named functions across files.
 func TestEdgeCases_SameNameFunctions(t *testing.T) {
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").
@@ -52,12 +52,12 @@ func Process() {}
 
 	g, _, _ := IndexFixture(t, fixture, DefaultConfig())
 
-	// 同名函数应该分别存在于各自的包中
+	// Same-named functions should exist in their respective packages
 	processNodes := FindNodesByName(g, "Process")
 	assert.GreaterOrEqual(t, len(processNodes), 2, "should have Process in both packages")
 }
 
-// TestEdgeCases_NestedPackages 验证深层嵌套包。
+// TestEdgeCases_NestedPackages verifies deeply nested packages.
 func TestEdgeCases_NestedPackages(t *testing.T) {
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").
@@ -70,7 +70,7 @@ func DeepFunc() {}
 
 	g, idx, _ := IndexFixture(t, fixture, DefaultConfig())
 
-	// 包名索引应该能解析深层路径
+	// Package name index should resolve deep paths
 	dirs, ok := idx.PackageIndex().Resolve(".", "example.com/test/a/b/c/d")
 	assert.True(t, ok, "should resolve deeply nested package")
 	assert.Equal(t, "a/b/c/d", dirs)
@@ -78,7 +78,7 @@ func DeepFunc() {}
 	AssertNodeExists(t, g, "DeepFunc", basetypes.KindFunction)
 }
 
-// TestEdgeCases_ExcludedFiles 验证排除规则生效。
+// TestEdgeCases_ExcludedFiles verifies that exclusion rules take effect.
 func TestEdgeCases_ExcludedFiles(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.ExcludePatterns = []string{"**/generated/**"}
@@ -92,7 +92,7 @@ func TestEdgeCases_ExcludedFiles(t *testing.T) {
 
 	g, _, _ := IndexFixture(t, fixture, cfg)
 
-	// 排除的文件不应产生函数节点
+	// Excluded files should not produce function nodes
 	generatedNodes := FindNodesByName(g, "Handler")
 	for _, n := range generatedNodes {
 		if n.FilePath != "" {
@@ -102,7 +102,7 @@ func TestEdgeCases_ExcludedFiles(t *testing.T) {
 	}
 }
 
-// TestEdgeCases_LargeFileCount 验证较多文件时的索引稳定性。
+// TestEdgeCases_LargeFileCount verifies indexing stability with many files.
 func TestEdgeCases_LargeFileCount(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.MaxWorkers = 2
@@ -110,7 +110,7 @@ func TestEdgeCases_LargeFileCount(t *testing.T) {
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test")
 
-	// 创建 10 个文件，每个文件一个函数
+	// Create 10 files, each with one function
 	for i := 0; i < 10; i++ {
 		name := "pkg" + string(rune('0'+i)) + "/file.go"
 		content := "package pkg" + string(rune('0'+i)) + "\n\nfunc Func" +
@@ -123,11 +123,11 @@ func TestEdgeCases_LargeFileCount(t *testing.T) {
 	assert.Equal(t, 10, res.FileCount, "should index all 10 files")
 	assert.GreaterOrEqual(t, len(g.AllNodes()), 20, "should have file + function nodes")
 
-	// 所有边都应解析
+	// All edges should be resolved
 	AssertAllEdgesResolved(t, g)
 }
 
-// TestEdgeCases_SpecialCharsInPath 验证特殊字符路径。
+// TestEdgeCases_SpecialCharsInPath verifies paths with special characters.
 func TestEdgeCases_SpecialCharsInPath(t *testing.T) {
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").

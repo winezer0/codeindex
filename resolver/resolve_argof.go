@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// resolveArgOfByCallsite 将参数归属边对齐到同一调用点的已解析 calls 目标。
+// resolveArgOfByCallsite aligns argument ownership edges to the resolved calls target at the same callsite.
 func (r *Resolver) resolveArgOfByCallsite(e *basetypes.Edge, targetName string) bool {
 	if r == nil || r.graph == nil || e == nil || targetName == "" {
 		return false
@@ -30,7 +30,7 @@ func (r *Resolver) resolveArgOfByCallsite(e *basetypes.Edge, targetName string) 
 	return false
 }
 
-// sameCallsite 判断两条边是否来自同一源码调用点。
+// sameCallsite checks whether two edges originate from the same source callsite.
 func sameCallsite(left, right *basetypes.Edge) bool {
 	if left == nil || right == nil {
 		return false
@@ -38,7 +38,7 @@ func sameCallsite(left, right *basetypes.Edge) bool {
 	return filepath.ToSlash(left.SourceFile) == filepath.ToSlash(right.SourceFile) && left.Line == right.Line
 }
 
-// resolvedCallTargetMatches 判断调用目标是否已解析并匹配指定符号名。
+// resolvedCallTargetMatches checks whether the call target is resolved and matches the specified symbol name.
 func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
 	if call == nil || basetypes.IsUnresolvedTarget(call.To) {
 		return false
@@ -51,7 +51,7 @@ func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
 	return method == targetName
 }
 
-// promoteEdgeResolutionFromCall 将同调用点数据流边的置信度来源提升到已解析调用边。
+// promoteEdgeResolutionFromCall promotes the confidence and origin of the dataflow edge at the same callsite to the resolved call edge.
 func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
 	if edge == nil || call == nil || edge.Origin == call.Origin {
 		return false

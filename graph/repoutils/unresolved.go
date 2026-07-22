@@ -1,5 +1,5 @@
-// Package repoutils 提供仓库前缀相关的工具函数
-// 包括未解析目标标识判断、仓库前缀提取等通用工具
+// Package repoutils provides utility functions for repository prefix handling,
+// including unresolved target identification and repo prefix extraction.
 package repoutils
 
 import (
@@ -8,17 +8,17 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// IsUnresolvedTarget 判断节点ID是否为未解析占位标识
-// 兼容统一格式 `UNRS::[kind]::...` 和裸格式 `UNRS::<name>`
-// 以及多仓库复合格式 `<repoPrefix>::UNRS::...`
+// IsUnresolvedTarget reports whether the given node ID is an unresolved placeholder.
+// It supports the unified format `UNRS::[kind]::...`, the bare format `UNRS::<name>`,
+// and the multi-repo composite format `<repoPrefix>::UNRS::...`.
 func IsUnresolvedTarget(id string) bool {
 	return strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) ||
 		strings.Contains(id, "::"+string(basetypes.UnresolvedNodePrefix))
 }
 
-// UnresolvedName 从未解析目标ID中提取原始符号名称。
-// 统一格式 ID 通过 ParseUnifiedNodeID 解析后转换为下游路由字符串；
-// 裸 UNRS::<name> 直接返回 <name>。
+// UnresolvedName extracts the original symbol name from an unresolved target ID.
+// Unified-format IDs are parsed via ParseUnifiedNodeID and converted to a downstream
+// routing string; bare UNRS::<name> returns <name> directly.
 func UnresolvedName(id string) string {
 	if idx := strings.Index(id, "::"+string(basetypes.UnresolvedNodePrefix)); idx >= 0 {
 		return effectiveUnresolvedName(id[idx+len("::"+string(basetypes.UnresolvedNodePrefix)):])
@@ -29,21 +29,22 @@ func UnresolvedName(id string) string {
 	return ""
 }
 
-// effectiveUnresolvedName 将统一格式的未解析目标ID转换为下游路由字符串，
-// 或从裸 UNRS::<name> 中提取名称（兼容存量数据）。
+// effectiveUnresolvedName converts a unified-format unresolved target ID into a
+// downstream routing string, or extracts the name from a bare UNRS::<name>
+// (for backward compatibility with existing data).
 func effectiveUnresolvedName(id string) string {
 	tn := basetypes.ParseUnifiedNodeID(id)
 	if tn.NodeKind == "" && tn.Name == "" {
-		// 非统一格式（如存量数据中的 UNRS::key1），直接去除前缀
+		// Non-unified format (e.g. UNRS::key1 in existing data); strip the prefix directly
 		return strings.TrimPrefix(id, "UNRS::")
 	}
 
-	// 字段访问：直接返回字段名
+	// Field access: return the field name directly
 	if tn.NodeKind == "field" {
 		return tn.Name
 	}
 
-	// 方法调用
+	// Method call
 	if tn.NodeKind == "method" {
 		name := tn.Method
 		if name == "" {
@@ -53,13 +54,13 @@ func effectiveUnresolvedName(id string) string {
 			return basetypes.ToNode{NodeKind: tn.NodeKind, TypeName: tn.TypeName, Method: name, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 		}
 		if tn.PkgName != "" {
-			// 包路径限定的外部调用（提取器将 importPath 存入 PkgName）
+			// Package-qualified external call (extractor stores importPath in PkgName)
 			return basetypes.ToNode{NodeKind: tn.NodeKind, Method: name, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 		}
 		return "*." + name
 	}
 
-	// 函数调用，带外部包标识
+	// Function call with external package qualifier
 	if tn.NodeKind == "function" && tn.PkgName != "" {
 		if tn.Name != "" {
 			return basetypes.ToNode{NodeKind: tn.NodeKind, Name: tn.Name, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
@@ -67,20 +68,20 @@ func effectiveUnresolvedName(id string) string {
 		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 	}
 
-	// 导入引用
+	// Import reference
 	if tn.NodeKind == "import" && tn.PkgName != "" {
 		return "import::" + tn.PkgName
 	}
 
-	// 默认：使用符号名
+	// Default: use the symbol name
 	if tn.Name != "" {
 		return tn.Name
 	}
 	return ""
 }
 
-// UnresolvedRepoPrefix 从未解析目标ID中提取仓库前缀
-// 裸格式返回空字符串，多仓库复合格式返回前缀部分
+// UnresolvedRepoPrefix extracts the repository prefix from an unresolved target ID.
+// It returns an empty string for bare format, and the prefix portion for multi-repo composite format.
 func UnresolvedRepoPrefix(id string) string {
 	if idx := strings.Index(id, "::"+string(basetypes.UnresolvedNodePrefix)); idx >= 0 {
 		return id[:idx]

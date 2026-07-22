@@ -4,8 +4,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-// BulkSetCoverage 内存实现：代码覆盖率数据批量写入接口
-// 批量存入指定仓库的代码覆盖率统计数据，相同节点ID会直接覆盖原有记录
+// BulkSetCoverage memory implementation: batch-write interface for code coverage data.
+// Batch-writes coverage statistics for the specified repo; identical node IDs directly overwrite existing records.
 func (g *Graph) BulkSetCoverage(repoPrefix string, rows []graph_store.CoverageEnrichment) error {
 	if len(rows) == 0 {
 		return nil
@@ -22,8 +22,8 @@ func (g *Graph) BulkSetCoverage(repoPrefix string, rows []graph_store.CoverageEn
 	return nil
 }
 
-// DeleteCoverage 内存实现：代码覆盖率数据删除接口
-// 根据节点ID列表批量删除对应覆盖率统计数据
+// DeleteCoverage memory implementation: batch-delete interface for code coverage data.
+// Batch-deletes coverage statistics by node ID list.
 func (g *Graph) DeleteCoverage(nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
 		return nil
@@ -38,8 +38,9 @@ func (g *Graph) DeleteCoverage(nodeIDs []string) error {
 	return nil
 }
 
-// CoverageRows 代码覆盖率数据查询接口（与活跃度查询逻辑一致）
-// 传入空仓库前缀时，返回全仓库所有覆盖率数据；指定仓库则仅返回对应仓库数据
+// CoverageRows query interface for code coverage data (same logic as the activity query).
+// When an empty repo prefix is given, returns coverage data for all repos; when a repo is specified,
+// returns only the corresponding repo's data.
 func (g *Graph) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment {
 	g.coverageEnrichMu.Lock()
 	defer g.coverageEnrichMu.Unlock()

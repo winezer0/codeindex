@@ -2,16 +2,18 @@ package workspace
 
 import "encoding/json"
 
-// ParsePackageJSONWorkspaces 解析 npm/yarn 根目录 package.json，提取工作区成员匹配规则
-// 兼容两种写法：数组形式 "workspaces": ["packages/*"]
-// 以及 Yarn 支持的对象形式 "workspaces": { "packages": ["packages/*"] }
-// 配置文件未声明工作区则返回 nil，表示当前目录并非工作区根目录
+// ParsePackageJSONWorkspaces parses a root package.json and extracts workspace
+// member patterns. Supports both the array form "workspaces": ["packages/*"]
+// and Yarn's object form "workspaces": { "packages": ["packages/*"] }.
+// Returns nil when no workspaces key is declared, indicating the directory
+// is not a workspace root.
 func ParsePackageJSONWorkspaces(source []byte) []string {
 	if len(source) == 0 {
 		return nil
 	}
-	// workspaces 字段存在两种数据结构：字符串数组 / 包含 packages 数组的对象
-	// 先使用原始消息解析，再区分不同格式分别处理，忽略不相关的 nohoist 配置
+	// The workspaces field has two possible shapes: a string array, or an object
+	// containing a packages array. We first parse into a raw message, then try
+	// each shape in turn, ignoring unrelated nohoist configuration.
 	var manifest struct {
 		Workspaces json.RawMessage `json:"workspaces"`
 	}

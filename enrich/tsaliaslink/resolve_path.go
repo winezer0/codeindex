@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/tsalias"
 )
 
-// resolveAliasPath 使用别名上下文将 modulePath 解析为仓库相对路径。
+// resolveAliasPath resolves modulePath to a repo-relative path using alias context.
 func resolveAliasPath(m *tsalias.Map, modulePath string) string {
 	if m == nil || modulePath == "" {
 		return ""

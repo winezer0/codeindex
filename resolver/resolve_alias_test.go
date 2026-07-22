@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestResolveExternalImportAliasDoesNotBindLocalName 验证外部别名不会误绑本地同名函数。
+// TestResolveExternalImportAliasDoesNotBindLocalName verifies that external aliases do not mistakenly bind to local same-name functions.
 func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	store := graph_memory.New()
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: "main.ts"}
@@ -51,7 +51,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.Equal(t, "execute", target.Name)
 }
 
-// TestResolveLocalImportAliasByPath 验证本地模块别名通过 import path 精确定位同名符号。
+// TestResolveLocalImportAliasByPath verifies that local module aliases precisely locate same-name symbols via import path.
 func TestResolveLocalImportAliasByPath(t *testing.T) {
 	store := graph_memory.New()
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: "app/Main.kt"}
@@ -83,7 +83,7 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	require.Equal(t, basetypes.OriginASTResolved, call.Origin)
 }
 
-// TestUniqueImportPathCandidate 验证目录优先、唯一 basename 降级和歧义拒绝规则。
+// TestUniqueImportPathCandidate verifies directory priority, unique basename fallback, and ambiguity rejection rules.
 func TestUniqueImportPathCandidate(t *testing.T) {
 	exact := &basetypes.Node{ID: "exact", Kind: basetypes.KindFunction, FilePath: "src/alpha/Worker.kt"}
 	baseAlpha := &basetypes.Node{ID: "base-alpha", Kind: basetypes.KindFunction, FilePath: "alpha/Service.kt"}

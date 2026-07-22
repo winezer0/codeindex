@@ -356,7 +356,7 @@ func decodeMetaGob(b []byte) (map[string]any, error) {
 // common blob shrinks.
 
 var promotedMetaColumns = []struct {
-	name string // DDL 列名同时也是 meta map 键
+	name string // DDL column name, also serves as the meta map key
 	ddl  string
 }{
 	{"type_name", "type_name TEXT"},
@@ -416,7 +416,7 @@ func ensureNodeColumns(db *sql.DB) error {
 	return nil
 }
 
-// ensureNodeQualIndex 将全局 QualName 唯一约束迁移为作用域唯一约束。
+// ensureNodeQualIndex migrates the global QualName uniqueness constraint to a scoped uniqueness constraint.
 func ensureNodeQualIndex(db *sql.DB) error {
 	if _, err := db.Exec(`DROP INDEX IF EXISTS nodes_by_qual`); err != nil {
 		return err

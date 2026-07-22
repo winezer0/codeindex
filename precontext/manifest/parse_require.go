@@ -6,14 +6,16 @@ import (
 	"strings"
 )
 
-// ParseRequirementsTxt 解析 Pip 依赖清单文件 requirements.txt，
-// 过滤掉注释行与空行，将每一条有效依赖项转换为 Spec 结构体。
-// 每行内容均按照 PEP 508 依赖规范进行解析；
-// 包含 -r other.txt 引入外部文件、-e . 可编辑安装等指令的行会直接忽略，
-// 这类内容属于安装模式指令，并非实际依赖声明。
+// ParseRequirementsTxt parses a Pip requirements.txt manifest file,
+// filtering out comment and blank lines and converting each valid
+// dependency into a Spec struct. Every line is parsed per the PEP 508
+// dependency specification. Lines containing install-mode directives such
+// as -r other.txt (include external file) or -e . (editable install) are
+// ignored — they describe installation behavior, not actual dependencies.
 //
-// 后续可扩展实现递归解析 -r 引入的外部依赖文件，
-// 目前仅解析当前单个文件，已能覆盖绝大多数常规使用场景。
+// A future extension could recursively resolve -r-included external files;
+// for now only the current single file is parsed, which covers the vast
+// majority of real-world use cases.
 func ParseRequirementsTxt(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil

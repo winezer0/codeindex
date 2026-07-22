@@ -4,31 +4,31 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// edgeStructOverhead 单条关联边固定内存开销（单位：字节）
-// 包含：两个字符串指针、边类型、文件路径、行号等基础字段；
-// 同时分摊出边/入边对应的切片头与映射桶开销。
-// 每条边仅存储一份实体，但会同时被源节点出边列表、目标节点入边列表引用，
-// 因此整体折算约 2 倍切片元素 + 映射桶的均摊开销。
+// edgeStructOverhead is the fixed memory overhead per edge (in bytes).
+// Includes: two string pointers, edge type, file path, line number, and other base fields;
+// also amortises the slice header and map bucket overhead for both outgoing and incoming edge collections.
+// Each edge is stored once but is referenced from both the source node's outgoing edge list and the target node's incoming edge list,
+// so the overall amortised cost is roughly 2× the slice element plus map bucket overhead.
 const edgeStructOverhead = 144
 
-// nodeStructOverhead 单个节点固定内存开销，单位：字节
-// 包含节点结构体头部，以及分片内四类二级索引（仓库/文件/名称/限定名）的均摊引用开销
-// 4 组映射表，每组按映射桶+切片元素折算约24字节，合计约100字节
-// 该数值基于5万节点仓库结合 runtime.ReadMemStats 实测调校，估算误差控制在10%以内
+// nodeStructOverhead is the fixed memory overhead per node (in bytes).
+// Includes the node struct header and the amortised reference overhead of four secondary indices (repo/file/name/qualified-name) within the shard.
+// 4 map groups, each amortised to ~24 bytes (bucket + slice element), totalling ~100 bytes.
+// Calibrated against a ~50k-node repo via runtime.ReadMemStats; estimation error stays within 10%.
 const nodeStructOverhead = 240
 
-// EdgeBytes 估算单条关联边 Edge 占用的内存字节数
+// EdgeBytes estimates the memory bytes occupied by a single Edge.
 func EdgeBytes(e *basetypes.Edge) uint64 {
 	if e == nil {
 		return 0
 	}
-	// 累加结构体基础开销 + 各字符串字段实际长度
+	// Accumulate the struct's base overhead plus the actual length of each string field.
 	b := uint64(edgeStructOverhead)
 	b += uint64(len(e.From) + len(e.To) + len(e.Kind) + len(e.SourceFile))
 	return b
 }
 
-// NodeBytes 估算单个 graph.Node 的内存占用。
+// NodeBytes estimates the memory occupancy of a single graph.Node.
 func NodeBytes(n *basetypes.Node) uint64 {
 	if n == nil {
 		return 0
@@ -39,9 +39,9 @@ func NodeBytes(n *basetypes.Node) uint64 {
 	return b
 }
 
-// MetaBytes 估算节点元数据映射表 Node.Meta 的内存占用字节数
-// 仅针对项目实际使用的类型：字符串、布尔、数值、嵌套映射、字符串切片做精准计算
-// 遇到非常规未知类型时，统一使用保守固定值估算，不做递归反射解析
+// MetaBytes estimates the memory bytes occupied by a node's metadata map (Node.Meta).
+// Accurately accounts for the types actually used in the project: string, bool, numeric, nested map, and string slice.
+// For uncommon or unknown types, a conservative fixed fallback is used instead of recursive reflection parsing.
 func MetaBytes(m map[string]any) uint64 {
 	if m == nil {
 		return 0

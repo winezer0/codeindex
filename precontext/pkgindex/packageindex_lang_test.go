@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPackageIndexKotlinProject 验证 Kotlin package 声明索引。
+// TestPackageIndexKotlinProject verifies Kotlin package declaration indexing.
 func TestPackageIndexKotlinProject(t *testing.T) {
 	dir := t.TempDir()
 
@@ -27,7 +27,7 @@ func TestPackageIndexKotlinProject(t *testing.T) {
 	assert.Equal(t, "src/main/kotlin/com/example", resolved)
 }
 
-// TestPackageIndexPHPProject 验证 PHP namespace 声明索引。
+// TestPackageIndexPHPProject verifies PHP namespace declaration indexing.
 func TestPackageIndexPHPProject(t *testing.T) {
 	dir := t.TempDir()
 
@@ -45,7 +45,7 @@ func TestPackageIndexPHPProject(t *testing.T) {
 	assert.Equal(t, "src/Foo/Bar", resolved)
 }
 
-// TestPackageIndexRustProject 验证 Rust crate 模块路径索引。
+// TestPackageIndexRustProject verifies Rust crate module path indexing.
 func TestPackageIndexRustProject(t *testing.T) {
 	dir := t.TempDir()
 
@@ -68,7 +68,7 @@ func TestPackageIndexRustProject(t *testing.T) {
 	assert.Equal(t, "src/cmd_exec", resolved)
 }
 
-// writeLangFile 写入测试源文件。
+// writeLangFile writes a test source file.
 func writeLangFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)

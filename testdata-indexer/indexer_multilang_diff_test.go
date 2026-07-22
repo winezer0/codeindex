@@ -22,7 +22,7 @@ type parserResolverDiffCase struct {
 	language string
 }
 
-// TestIndexer_MultiLanguage_DeltaEdges 对比多语言 parser/resolver 阶段边差异。
+// TestIndexer_MultiLanguage_DeltaEdges compares edge differences between parser and resolver stages across multiple languages.
 func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 	repoRoot := indexerGoRepoRootDir(t)
 	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
@@ -146,7 +146,7 @@ func writeJSONArtifact(t *testing.T, path string, value any) {
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 }
 
-// requireNoGeneratedCSharpEdges 验证 C# resolved 索引结果未包含构建生成目录。
+// requireNoGeneratedCSharpEdges verifies that the C# resolved index result does not include build output directories.
 func requireNoGeneratedCSharpEdges(t *testing.T, edges []*basetypes.Edge) {
 	t.Helper()
 	for _, edge := range edges {

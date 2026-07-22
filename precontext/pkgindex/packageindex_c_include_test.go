@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPackageIndexCIncludeProject 验证 C/C++ include 路径索引。
+// TestPackageIndexCIncludeProject verifies C/C++ include path indexing.
 func TestPackageIndexCIncludeProject(t *testing.T) {
 	dir := t.TempDir()
 
@@ -34,7 +34,7 @@ func TestPackageIndexCIncludeProject(t *testing.T) {
 	assert.Equal(t, "include/common", resolved)
 }
 
-// writeCIncludeFile 写入 C/C++ 测试源文件。
+// writeCIncludeFile writes a C/C++ test source file.
 func writeCIncludeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)

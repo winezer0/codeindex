@@ -20,7 +20,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// Indexer 是构建和维护代码图的主入口点
+// Indexer is the main entry point for building and maintaining the code graph
 type Indexer struct {
 	graph      graph_store.Store
 	indexCount atomic.Int32
@@ -73,7 +73,7 @@ func (idx *Indexer) logPhase(name string, started time.Time) {
 	idx.logger.Debug("indexer phase completed", zap.String("phase", name), zap.Int64("elapsed_ms", time.Since(started).Milliseconds()))
 }
 
-// New 使用给定的图存储、解析器注册表和配置创建新的 Indexer
+// New creates a new Indexer with the given graph store, parser registry, and configuration
 func New(
 	g graph_store.Store,
 	reg *tsmgr.Registry,
@@ -122,7 +122,7 @@ func New(
 	idx.logPhase("new.crash_pool", phaseStart)
 
 	phaseStart = time.Now()
-	// Semantic manager — 两阶段初始化
+	// Semantic manager — two-phase initialization
 	if !cfg.DisableSemanticEnrichment {
 		idx.semanticMgr = semmgr.NewManager(semanticConfigFor(cfg), logger)
 		idx.semanticMgr.RegisterBuiltinProviders()
@@ -132,7 +132,7 @@ func New(
 	return idx, nil
 }
 
-// IndexCtx 对 absRoot 仓库执行全量索引，按 Phase 0→1→2→3 流水线编排。
+// IndexCtx performs a full index of the absRoot repository, orchestrated as a Phase 0→1→2→3 pipeline.
 func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult, error) {
 	if err := idx.beginIndex(); err != nil {
 		return nil, err
@@ -156,7 +156,7 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	return idx.IndexLayout(ctx, layout)
 }
 
-// IndexLayout 使用已完成的项目布局上下文执行单项目多 repo 索引。
+// IndexLayout executes single-project multi-repo indexing using a completed project layout context.
 func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) (*IndexResult, error) {
 	if layout == nil || len(layout.Repos) == 0 {
 		return nil, fmt.Errorf("precontext layout is empty")
@@ -189,7 +189,7 @@ func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) 
 	return combineMultiIndexResult(result, idx.repoPrefix), nil
 }
 
-// IndexPrecontext 使用已完成的 Phase0 前置上下文执行 parser 到 resolver 管线。
+// IndexPrecontext executes the parser-to-resolver pipeline using a completed Phase0 precontext.
 func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context) (*IndexResult, error) {
 	if err := idx.beginIndex(); err != nil {
 		return nil, err
@@ -217,7 +217,7 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	idx.logPhase("index.phase0_pre_scan", phaseStart)
 
 	phaseStart = time.Now()
-	// Phase 1: 文件遍历 + 并行解析 → 节点/边写入图
+	// Phase 1: file walk + parallel parsing → node/edge graph writes
 	wr, err := idx.walkRepo(absRoot)
 	if err != nil {
 		return nil, err
@@ -239,12 +239,12 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	idx.logPhase("index.phase1_parse", phaseStart)
 
 	phaseStart = time.Now()
-	// Phase 2: enrich — 确定性 import/module/alias 图增强
+	// Phase 2: enrich — deterministic import/module/alias graph enhancement
 	idx.Phase2EnrichGraph()
 	idx.logPhase("index.phase2_enrich", phaseStart)
 
 	phaseStart = time.Now()
-	// Phase 3: resolver — UNRS 解析、跨文件推导、契约匹配
+	// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
 	idx.Phase3ResolveGraph()
 	idx.logPhase("index.phase3_resolver", phaseStart)
 
@@ -260,7 +260,7 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	return res, nil
 }
 
-// Close 释放索引器持有的资源，包括解析池和语义增强管理器
+// Close releases resources held by the indexer, including the parse pool and semantic enrichment manager
 func (idx *Indexer) Close() error {
 	idx.closeOnce.Do(func() {
 		idx.closeMu.Lock()
@@ -290,7 +290,7 @@ func (idx *Indexer) Close() error {
 	return idx.closeErr
 }
 
-// beginIndex 标记索引流程开始并阻止关闭中的资源释放。
+// beginIndex marks the start of an indexing operation and blocks resource release during shutdown.
 func (idx *Indexer) beginIndex() error {
 	idx.closeMu.RLock()
 	if idx.closed.Load() {
@@ -300,18 +300,18 @@ func (idx *Indexer) beginIndex() error {
 	return nil
 }
 
-// endIndex 释放索引流程持有的关闭保护。
+// endIndex releases the shutdown protection held by the indexing operation.
 func (idx *Indexer) endIndex() {
 	idx.closeMu.RUnlock()
 }
 
-// Graph 返回底层图存储，供测试中检查
+// Graph returns the underlying graph store for inspection in tests.
 func (idx *Indexer) Graph() graph_store.Store { return idx.graph }
 
-// SemanticMgr 返回语义增强管理器，供测试中检查
+// SemanticMgr returns the semantic enrichment manager for inspection in tests.
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
 
-// PackageIndex 返回包名索引，供测试中检查。
+// PackageIndex returns the package name index for inspection in tests.
 func (idx *Indexer) PackageIndex() *pkgindex.PackageIndex {
 	return idx.prectx.PackageIndex
 }

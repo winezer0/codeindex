@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// annotateCandidateMeta 记录低置信候选解析的候选集元数据。
+// annotateCandidateMeta records candidate set metadata for low-confidence candidate resolution.
 func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
 	if e == nil {
 		return
@@ -24,7 +24,7 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
 }
 
-// clearResolvedParserMeta 清除精确解析后已失效的 parser resolver 标记。
+// clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
 func clearResolvedParserMeta(e *basetypes.Edge) {
 	if e == nil || e.Origin != basetypes.OriginASTResolved || e.Meta == nil {
 		return
@@ -38,14 +38,14 @@ func clearResolvedParserMeta(e *basetypes.Edge) {
 	}
 }
 
-// clearResolvedParserMetaAll 按最终解析状态统一清除过期的 parser resolver 标记。
+// clearResolvedParserMetaAll uniformly clears stale parser resolver markers based on final resolution state.
 func clearResolvedParserMetaAll(edges []*basetypes.Edge) {
 	for _, edge := range edges {
 		clearResolvedParserMeta(edge)
 	}
 }
 
-// candidateIDs 提取去重排序后的候选节点ID。
+// candidateIDs extracts deduplicated and sorted candidate node IDs.
 func candidateIDs(candidates []*basetypes.Node) []string {
 	seen := make(map[string]struct{})
 	ids := make([]string, 0, len(candidates))

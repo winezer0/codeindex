@@ -14,7 +14,7 @@ const (
 	confidenceBandUnset  = "unset"
 )
 
-// ResolutionReport 汇总 resolver 结果质量信号，不将 resolved 数量等同于语义准确率。
+// ResolutionReport aggregates resolver result quality signals; does not equate resolved count with semantic accuracy.
 type ResolutionReport struct {
 	TotalRelations        int
 	ResolvedRelations     int
@@ -25,7 +25,7 @@ type ResolutionReport struct {
 	ByConfidenceBand      map[string]int
 }
 
-// ResolutionRate 返回非 unresolved 关系占比。
+// ResolutionRate returns the proportion of non-unresolved relations.
 func (report ResolutionReport) ResolutionRate() float64 {
 	if report.TotalRelations == 0 {
 		return 1
@@ -33,7 +33,7 @@ func (report ResolutionReport) ResolutionRate() float64 {
 	return float64(report.ResolvedRelations) / float64(report.TotalRelations)
 }
 
-// Merge 合并另一份报告，供多仓库索引汇总使用。
+// Merge combines another report for multi-repository indexing aggregation.
 func (report *ResolutionReport) Merge(other ResolutionReport) {
 	if report.ByOrigin == nil {
 		report.ByOrigin = make(map[string]int)
@@ -50,14 +50,14 @@ func (report *ResolutionReport) Merge(other ResolutionReport) {
 	mergeCounts(report.ByConfidenceBand, other.ByConfidenceBand)
 }
 
-// mergeCounts 合并字符串计数映射。
+// mergeCounts merges string count maps.
 func mergeCounts(target, source map[string]int) {
 	for key, count := range source {
 		target[key] += count
 	}
 }
 
-// BuildResolutionReport 基于结构化边字段汇总解析状态和置信度分布。
+// BuildResolutionReport aggregates resolution status and confidence distribution based on structured edge fields.
 func BuildResolutionReport(graph graph_store.Store) ResolutionReport {
 	report := ResolutionReport{
 		ByOrigin:         make(map[string]int),
@@ -75,7 +75,7 @@ func BuildResolutionReport(graph graph_store.Store) ResolutionReport {
 	return report
 }
 
-// addEdge 将单条非 import 关系计入报告。
+// addEdge counts a single non-import relation into the report.
 func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 	report.TotalRelations++
 	report.ByOrigin[edge.Origin]++
@@ -93,12 +93,12 @@ func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 	}
 }
 
-// isUnresolvedRelation 判断关系目标是否仍是 resolver 占位符。
+// isUnresolvedRelation checks whether the relation target is still a resolver placeholder.
 func isUnresolvedRelation(edge *basetypes.Edge) bool {
 	return strings.HasPrefix(edge.To, unresolvedPrefix) || isCanonicalUnresolvedTarget(edge.To)
 }
 
-// confidenceBand 将置信度映射到统一层级。
+// confidenceBand maps confidence to a unified tier.
 func confidenceBand(confidence float64) string {
 	switch {
 	case confidence >= ConfidenceReachableImport:

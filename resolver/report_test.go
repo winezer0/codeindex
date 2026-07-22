@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestBuildResolutionReport 验证解析状态、结构化 external 和置信度分层统计。
+// TestBuildResolutionReport verifies resolution status, structured external, and confidence tier statistics.
 func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddEdge(&basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Confidence: ConfidenceExactTarget, Origin: basetypes.OriginASTResolved})
@@ -31,7 +31,7 @@ func TestBuildResolutionReport(t *testing.T) {
 	require.Equal(t, 1, report.ByOrigin[basetypes.OriginTextMatched])
 }
 
-// TestResolutionReportEmpty 验证空图报告具有稳定的零值和解析率。
+// TestResolutionReportEmpty verifies that an empty graph report has stable zero values and resolution rate.
 func TestResolutionReportEmpty(t *testing.T) {
 	report := BuildResolutionReport(graph_memory.New())
 	require.Zero(t, report.TotalRelations)
@@ -40,7 +40,7 @@ func TestResolutionReportEmpty(t *testing.T) {
 	require.Empty(t, report.ByConfidenceBand)
 }
 
-// TestResolutionReportMerge 验证多仓库报告按字段和分组稳定合并。
+// TestResolutionReportMerge verifies that multi-repository reports merge stably by field and group.
 func TestResolutionReportMerge(t *testing.T) {
 	report := ResolutionReport{TotalRelations: 1, ResolvedRelations: 1, ByOrigin: map[string]int{"a": 1}}
 	report.Merge(ResolutionReport{TotalRelations: 2, UnresolvedRelations: 2, ByOrigin: map[string]int{"b": 2}, ByConfidenceBand: map[string]int{confidenceBandLow: 2}})

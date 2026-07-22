@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// DetectLayout 探测项目路径下的完整 repo 布局，包含 workspace 成员和嵌套 git repo。
+// DetectLayout detects the complete repo layout under the project path, including workspace members and nested git repos.
 func DetectLayout(absRoot string) (*DetectResult, error) {
 	base, err := DetectMultiRepos(absRoot)
 	if err != nil {

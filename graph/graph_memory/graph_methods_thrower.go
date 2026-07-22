@@ -8,10 +8,11 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ThrowerErrorSurface 异常抛出点表面分析（内存参考实现），对应存储层 ThrowerErrorSurfacer 接口
-// 1. 遍历所有异常抛出类型边，按抛出方做目标节点去重统计；
-// 2. 再遍历每个抛出节点的出边，提取关联错误提示字符串；
-// 磁盘后端可将两轮遍历合并为服务端分组聚合查询，优化查询性能
+// ThrowerErrorSurface exception thrower surface analysis (in-memory reference implementation),
+// corresponding to the storage-layer ThrowerErrorSurfacer interface.
+// 1. Iterates over all exception-throw edges, deduplicating and counting target nodes per thrower;
+// 2. Then iterates over each thrower node's out-edges, extracting associated error message strings;
+// The disk backend can merge both passes into a server-side grouped aggregation query to optimize performance.
 func (g *Graph) ThrowerErrorSurface(pathPrefix string) []graph_store.ThrowerErrorRow {
 	byThrower := map[string]*graph_store.ThrowerErrorRow{}
 	addUnique := func(set []string, v string) []string {

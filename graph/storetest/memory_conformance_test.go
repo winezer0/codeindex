@@ -8,8 +8,10 @@ import (
 	"github.com/winezer0/codeindex/graph/storetest"
 )
 
-// TestMemoryStoreConformance 证明内存 graph_store.Graph（目前唯一的 Store 实现）满足一致性测试套件。
-// 这是标准基线；新后端必须通过相同的测试集。
+// TestMemoryStoreConformance proves that the in-memory graph_store.Graph
+// (currently the only Store implementation) satisfies the conformance
+// test suite. This is the standard baseline; new backends must pass the
+// same test set.
 func TestMemoryStoreConformance(t *testing.T) {
 	storetest.RunConformance(t, func(t *testing.T) graph_store.Store {
 		return graph_memory.New()

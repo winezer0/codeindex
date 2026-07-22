@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ContractType 表示契约协议或资源类型。
+// ContractType represents a contract protocol or resource type.
 type ContractType string
 
 const (
@@ -23,7 +23,7 @@ const (
 	ContractDI         ContractType = "di"
 )
 
-// Role 表示契约在调用关系中的角色。
+// Role represents the role of a contract in a call relationship.
 type Role string
 
 const (
@@ -31,7 +31,7 @@ const (
 	RoleConsumer Role = "consumer"
 )
 
-// Contract 描述一个本地或跨文件的契约事实。
+// Contract describes a local or cross-file contract fact.
 type Contract struct {
 	ID          string         `json:"id"`
 	NodeID      string         `json:"node_id,omitempty"`
@@ -48,7 +48,7 @@ type Contract struct {
 	Confidence  float64        `json:"confidence"`
 }
 
-// EffectiveWorkspace 返回契约匹配使用的 workspace 边界。
+// EffectiveWorkspace returns the workspace boundary used for contract matching.
 func (c Contract) EffectiveWorkspace() string {
 	if c.WorkspaceID != "" {
 		return c.WorkspaceID
@@ -56,7 +56,7 @@ func (c Contract) EffectiveWorkspace() string {
 	return c.RepoPrefix
 }
 
-// EffectiveProject 返回契约匹配使用的 project 边界。
+// EffectiveProject returns the project boundary used for contract matching.
 func (c Contract) EffectiveProject() string {
 	if c.ProjectID != "" {
 		return c.ProjectID
@@ -64,7 +64,7 @@ func (c Contract) EffectiveProject() string {
 	return c.PkgName
 }
 
-// MakeContractID 使用 ToNode 生成规范契约 ID。
+// MakeContractID generates a canonical contract ID using ToNode.
 func MakeContractID(source ContractType, name, method, typeName, pkg string) string {
 	return basetypes.ToNode{
 		NodeKind:   basetypes.KindContract,
@@ -77,32 +77,32 @@ func MakeContractID(source ContractType, name, method, typeName, pkg string) str
 	}.ToNodeID()
 }
 
-// MakeHTTPContractID 返回 HTTP 契约 ID、规范路径和路径参数名。
+// MakeHTTPContractID returns the HTTP contract ID, canonical path, and path parameter names.
 func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPath string, paramNames []string) {
 	canonicalPath, paramNames = basetypes.NormalizeRoutePath(rawPath)
 	contractID = basetypes.BuildContractID("http", method, canonicalPath)
 	return
 }
 
-// Registry 保存 resolver 当前轮次需要的契约集合。
+// Registry holds the set of contracts needed by the current resolver round.
 type Registry struct {
 	mu   sync.RWMutex
 	byID map[string][]Contract
 }
 
-// NewRegistry 创建空契约注册表。
+// NewRegistry creates an empty contract registry.
 func NewRegistry() *Registry {
 	return &Registry{byID: make(map[string][]Contract)}
 }
 
-// Add 添加单个契约。
+// Add adds a single contract.
 func (r *Registry) Add(c Contract) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.byID[c.ID] = append(r.byID[c.ID], c)
 }
 
-// All 返回全部契约副本。
+// All returns a copy of all contracts.
 func (r *Registry) All() []Contract {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -114,7 +114,7 @@ func (r *Registry) All() []Contract {
 	return cloneContracts(out)
 }
 
-// ByFile 返回指定文件的契约列表。
+// ByFile returns the list of contracts for the specified file.
 func (r *Registry) ByFile(filePath string) []Contract {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -130,7 +130,7 @@ func (r *Registry) ByFile(filePath string) []Contract {
 	return out
 }
 
-// ReplaceByID 替换指定规范 ID 下的契约列表。
+// ReplaceByID replaces the contract list under the specified canonical ID.
 func (r *Registry) ReplaceByID(id string, list []Contract) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

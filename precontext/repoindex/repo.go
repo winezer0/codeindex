@@ -1,14 +1,15 @@
-// Package repo 从仓库根路径自动推导 repoPrefix（仓库隔离前缀）。
+// Package repo auto-derives repoPrefix (repo isolation prefix) from the repository root.
 //
-// 探测优先级（高 → 低）：
-//  1. Git remote origin URL（最可信，反映真实仓库身份）
-//  2. go.mod module 声明路径（Go 项目的标准标识）
-//  3. package.json name 字段（npm 项目的包名）
-//  4. Cargo.toml package.name 字段（Rust 项目的包名）
-//  5. 目录名（兜底，取绝对路径的最后一段）
+// Detection priority (high → low):
+//  1. Git remote origin URL (most authoritative, reflects real repo identity)
+//  2. go.mod module path (standard identifier for Go projects)
+//  3. package.json name field (npm project package name)
+//  4. Cargo.toml package.name field (Rust project package name)
+//  5. Directory name (fallback, uses the last segment of the absolute path)
 //
-// 多仓库模式：当根路径是 package manager workspace 时，
-// DetectMultiRepos 展开为多个 RepoConfig，每个成员自动推导独立前缀。
+// Multi-repo mode: when the root is a package manager workspace,
+// DetectMultiRepos expands it into multiple RepoConfig entries,
+// each with an independently derived prefix.
 package repoindex
 
 import (
@@ -22,33 +23,33 @@ import (
 	"github.com/winezer0/codeindex/precontext/workspace"
 )
 
-// RepoInfo 单个仓库的发现信息。
+// RepoInfo holds the discovery info for a single repository.
 type RepoInfo struct {
-	// RootPath 仓库根目录绝对路径。
+	// RootPath is the absolute path of the repository root.
 	RootPath string `json:"root_path"`
-	// RepoPrefix 自动推导的仓库隔离前缀。
-	// 当用户显式传入时，以用户传入值为准。
+	// RepoPrefix is the auto-derived repo isolation prefix.
+	// When explicitly provided by the user, the user value takes precedence.
 	RepoPrefix string `json:"repo_prefix"`
-	// WorkspaceID 所属 workspace 标识（monorepo 展开时填充）。
+	// WorkspaceID identifies the workspace this repo belongs to (filled during monorepo expansion).
 	WorkspaceID string `json:"workspace_id,omitempty"`
 }
 
-// DetectResult 自动发现结果。
+// DetectResult is the auto-discovery result.
 type DetectResult struct {
-	// Repos 仓库列表。len=1 为单仓库，len>1 为多仓库。
+	// Repos is the list of repositories. len=1 means single-repo, len>1 means multi-repo.
 	Repos []RepoInfo `json:"repos"`
-	// IsWorkspace 标记是否作为 workspace 多仓库展开。
+	// IsWorkspace indicates whether this was expanded as a workspace multi-repo.
 	IsWorkspace bool `json:"is_workspace"`
 }
 
-// DetectRepo 探测单仓库的 repoPrefix。
-// 探测顺序：go.mod → package.json → Cargo.toml → git remote → dirname。
+// DetectRepo detects the repoPrefix for a single repository.
+// Detection order: go.mod → package.json → Cargo.toml → git remote → dirname.
 func DetectRepo(absRoot string) (string, error) {
 	if absRoot == "" {
 		return "", nil
 	}
 
-	// 1. go.mod module 路径
+	// 1. go.mod module path
 	if prefix := detectGoModule(absRoot); prefix != "" {
 		return prefix, nil
 	}
@@ -68,22 +69,22 @@ func DetectRepo(absRoot string) (string, error) {
 		return prefix, nil
 	}
 
-	// 5. Fallback: 目录名
+	// 5. Fallback: directory name
 	return filepath.Base(absRoot), nil
 }
 
-// DetectMultiRepos 探测仓库布局，自动展开 workspace monorepo 为多仓库列表。
-// 非 workspace 仓库返回单元素列表。
+// DetectMultiRepos detects the repo layout and automatically expands workspace monorepos into a multi-repo list.
+// Non-workspace repositories return a single-element list.
 func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 	if absRoot == "" {
 		return &DetectResult{}, nil
 	}
 
-	// 检查是否是 workspace 根目录
+	// Check if this is a workspace root
 	ws := workspace.Detect(absRoot)
 
 	if ws == nil {
-		// 非 workspace → 单仓库
+		// Not a workspace → single repo
 		prefix, err := DetectRepo(absRoot)
 		if err != nil {
 			return nil, err
@@ -97,10 +98,10 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 		}, nil
 	}
 
-	// 是 workspace → 展开成员
+	// Is a workspace → expand members
 	members := workspace.ResolveMembers(absRoot, ws)
 	if len(members) <= 1 {
-		// 有效成员 ≤1，按单仓库处理
+		// ≤1 valid members, treat as single repo
 		prefix, err := DetectRepo(absRoot)
 		if err != nil {
 			return nil, err
@@ -115,7 +116,7 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 		}, nil
 	}
 
-	// 展开为多仓库
+	// Expand into multiple repos
 	workspaceName := filepath.Base(absRoot)
 	repos := make([]RepoInfo, 0, len(members))
 	for _, m := range members {
@@ -135,36 +136,36 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 	}, nil
 }
 
-// deriveMemberPrefix 从 workspace 成员推导其独立 repoPrefix。
-// 优先从成员的 manifest 文件读取 name，回退到目录名。
+// deriveMemberPrefix derives an independent repoPrefix for a workspace member.
+// Priority: read name from the member's manifest file, fallback to directory name.
 func deriveMemberPrefix(m workspace.WorkspaceMember, absPath string) string {
-	// 尝试从成员的 package.json name 字段获取
+	// Try to get the name from the member's package.json name field
 	if pkgJSONPath := filepath.Join(absPath, "package.json"); fileExists(pkgJSONPath) {
 		if name := readPackageJSONName(pkgJSONPath); name != "" {
 			return name
 		}
 	}
 
-	// 尝试从成员的 Cargo.toml package.name 字段获取
+	// Try to get the name from the member's Cargo.toml package.name field
 	if cargoPath := filepath.Join(absPath, "Cargo.toml"); fileExists(cargoPath) {
 		if name := readCargoName(cargoPath); name != "" {
 			return name
 		}
 	}
 
-	// 回退到目录名
+	// Fallback to directory name
 	return filepath.Base(m.Dir)
 }
 
-// --- 各探测来源实现 ----------------------------------------------------------
+// --- Detection source implementations ----------------------------------------
 
-// detectGitRemote 执行 git remote get-url origin 并解析为 repoPrefix。
-// git 命令不可用或非 git 仓库时静默返回空字符串。
+// detectGitRemote runs "git remote get-url origin" and parses the result into a repoPrefix.
+// Returns empty string silently if git is unavailable or the directory is not a git repository.
 func detectGitRemote(absRoot string) (string, error) {
 	cmd := exec.Command("git", "-C", absRoot, "remote", "get-url", "origin")
 	out, err := cmd.Output()
 	if err != nil {
-		return "", nil // 静默降级
+		return "", nil // silent fallback
 	}
 	raw := strings.TrimSpace(string(out))
 	if raw == "" {
@@ -173,8 +174,8 @@ func detectGitRemote(absRoot string) (string, error) {
 	return parseGitRemote(raw), nil
 }
 
-// parseGitRemote 将 git remote URL 解析为 org/repo 形式。
-// 支持的 URL 格式：
+// parseGitRemote parses a git remote URL into the org/repo form.
+// Supported URL formats:
 //
 //	https://github.com/org/repo.git        → org/repo
 //	git@github.com:org/repo.git             → org/repo
@@ -185,21 +186,21 @@ func parseGitRemote(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	// 移除 trailing .git
+	// Remove trailing .git
 	raw = strings.TrimSuffix(raw, ".git")
 
-	// 1. 标准 URL 协议格式：ssh:// http:// https:// git:// git+ssh://
+	// 1. Standard URL protocol formats: ssh:// http:// https:// git:// git+ssh://
 	for _, prefix := range []string{"git+ssh://", "git+https://", "ssh://", "https://", "http://", "git://"} {
 		if strings.HasPrefix(raw, prefix) {
 			rest := raw[len(prefix):]
-			// 移除 user@ 部分
+			// Remove user@ part
 			if atIdx := strings.Index(rest, "@"); atIdx >= 0 {
 				rest = rest[atIdx+1:]
 			}
-			// 移除 host:port 部分（遇到第一个 / 为止）
+			// Remove host:port part (up to the first /)
 			if slashIdx := strings.Index(rest, "/"); slashIdx >= 0 {
 				rest = rest[slashIdx+1:]
-				// 取最后两段 path
+				// Take the last two path segments
 				parts := strings.Split(rest, "/")
 				if len(parts) >= 2 {
 					return strings.Join(parts[len(parts)-2:], "/")
@@ -210,9 +211,9 @@ func parseGitRemote(raw string) string {
 		}
 	}
 
-	// 2. SCP 风格 git@github.com:org/repo
+	// 2. SCP-style git@github.com:org/repo
 	if colonIdx := strings.Index(raw, ":"); colonIdx >= 0 {
-		// 替换 : 为 / 并移除 user@ 部分
+		// Replace : with / and remove user@ part
 		scp := raw[:colonIdx] + "/" + raw[colonIdx+1:]
 		if atIdx := strings.Index(scp, "@"); atIdx >= 0 {
 			scp = scp[atIdx+1:]
@@ -224,7 +225,7 @@ func parseGitRemote(raw string) string {
 		return scp
 	}
 
-	// 3. 裸路径（较少见）
+	// 3. Bare path (rare)
 	parts := strings.Split(raw, "/")
 	if len(parts) >= 2 {
 		return strings.Join(parts[len(parts)-2:], "/")
@@ -232,7 +233,7 @@ func parseGitRemote(raw string) string {
 	return raw
 }
 
-// detectGoModule 从 go.mod 提取 module 路径。
+// detectGoModule extracts the module path from go.mod.
 func detectGoModule(absRoot string) string {
 	data, err := os.ReadFile(filepath.Join(absRoot, "go.mod"))
 	if err != nil {
@@ -247,12 +248,12 @@ func detectGoModule(absRoot string) string {
 	return ""
 }
 
-// detectPackageJSONName 从 package.json 读取 name 字段。
+// detectPackageJSONName reads the name field from package.json.
 func detectPackageJSONName(absRoot string) string {
 	return readPackageJSONName(filepath.Join(absRoot, "package.json"))
 }
 
-// readPackageJSONName 读取 package.json 的 name 字段。
+// readPackageJSONName reads the name field from package.json.
 func readPackageJSONName(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -267,18 +268,18 @@ func readPackageJSONName(path string) string {
 	return manifest.Name
 }
 
-// detectCargoName 从 Cargo.toml 读取 package.name 字段。
+// detectCargoName reads the package.name field from Cargo.toml.
 func detectCargoName(absRoot string) string {
 	return readCargoName(filepath.Join(absRoot, "Cargo.toml"))
 }
 
-// readCargoName 读取 Cargo.toml 的 package.name 字段。
+// readCargoName reads the package.name field from Cargo.toml.
 func readCargoName(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}
-	// 逐行扫描 [package] 下的 name = "xxx"
+	// Scan line by line for name = "xxx" under [package]
 	lines := bytes.Split(data, []byte("\n"))
 	inPackage := false
 	for _, line := range lines {
@@ -292,7 +293,7 @@ func readCargoName(path string) string {
 			continue
 		}
 		if inPackage && strings.HasPrefix(trimmed, "name") {
-			// name = "xxx" 或 name = 'xxx'
+			// name = "xxx" or name = 'xxx'
 			if eqIdx := strings.Index(trimmed, "="); eqIdx >= 0 {
 				val := strings.TrimSpace(trimmed[eqIdx+1:])
 				val = strings.Trim(val, "\"'")
@@ -305,7 +306,7 @@ func readCargoName(path string) string {
 	return ""
 }
 
-// fileExists 检查文件是否存在。
+// fileExists checks whether a file exists.
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil

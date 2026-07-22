@@ -8,183 +8,226 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Store 统一持久化与查询后端接口
-// 是项目其他模块与图谱数据交互的标准抽象层，当前唯一实现为内存版 *Graph。
-// 后续计划新增：本地嵌入式磁盘数据库、远程网络客户端两种实现。
-// 该接口作为分层边界，让上层业务代码完全无需感知底层存储类型，实现存储无感切换。
+// Store is the unified persistence and query backend interface.
+// It serves as the standard abstraction layer through which other project modules
+// interact with graph data; the current sole implementation is the in-memory *Graph.
+// Future plans add two more implementations: a local embedded disk database and a
+// remote network client.
+// This interface acts as a layered boundary, allowing upper-layer business code to
+// remain completely unaware of the underlying storage type, enabling transparent
+// storage switching.
 //
-// 接口方法集完全对齐当前 *Graph 对外公开 API，保证接口落地后原有代码无需修改、直接编译运行。
-// 补充设计说明：
+// The method set is fully aligned with the current public API of *Graph, ensuring
+// that existing code requires no modification and compiles and runs directly once
+// the interface is implemented.
+// Supplementary design notes:
 //
-//  1. 切片式查询方法（AllNodes / AllEdges / FindNodesByName 等）
-//     会将结果完整加载到内存。该形式对内存存储友好；后续磁盘/远程存储实现时，
-//     会配套新增迭代器版本，避免一次性加载海量数据造成内存压力。
+//  1. Slice-based query methods (AllNodes / AllEdges / FindNodesByName, etc.)
+//     load the full result set into memory. This form is friendly to in-memory
+//     storage; for subsequent disk/remote storage implementations, iterator-based
+//     versions will be added to avoid the memory pressure of loading massive data
+//     at once.
 //
-//  2. 内存预估相关方法（RepoMemoryEstimate / AllRepoMemoryEstimates）
-//     属于内存存储专属能力。磁盘、远程后端可返回可计算的参考值，调用方仅将结果作为参考依据。
+//  2. Memory estimation methods (RepoMemoryEstimate / AllRepoMemoryEstimates)
+//     are capabilities specific to in-memory storage. Disk and remote backends may
+//     return computable reference values; callers should treat the results as
+//     reference only.
 //
-//  3. ResolveMutex 解析互斥锁
-//     返回存储后端持有的全局互斥锁。跨仓库、时序、外部解析器共用该锁，
-//     保证**边关系修改**、增量索引重写操作串行执行，防止并发数据错乱。
-//     所有存储后端都必须实现该协同锁机制：内存版复用图谱全局锁，磁盘后端单独配备专属写锁。
-//     锁归属存储后端，调用方获取后**禁止擅自解锁**。
+//  3. ResolveMutex — the resolution mutex.
+//     Returns the global mutex held by the storage backend. Cross-repo, temporal,
+//     and external resolvers share this mutex to ensure that **edge relation
+//     modifications** and incremental index rewrites execute serially, preventing
+//     concurrent data corruption. All storage backends must implement this
+//     cooperative locking mechanism: the in-memory version reuses the graph's
+//     global lock, while the disk backend provides its own dedicated write lock.
+//     The lock is owned by the storage backend; callers must **never unlock it**
+//     after obtaining it.
 type Store interface {
-	// ========== 数据写入 / 修改 相关方法 ==========
+	// ========== Data Write / Modify Methods ==========
 
-	// 新增单个节点
+	// AddNode adds a single node.
 	AddNode(n *basetypes.Node)
 
-	// 批量新增节点与边关系
+	// AddBatch adds nodes and edge relations in bulk.
 	AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge)
 
-	// 新增单个边关系
+	// AddEdge adds a single edge relation.
 	AddEdge(e *basetypes.Edge)
 
-	// 更新单条边的解析来源层级，返回是否发生实际变更
+	// SetEdgeProvenance updates the resolution origin level of a single edge;
+	// returns whether an actual change occurred.
 	SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool
 
-	// 单条边重索引：目标节点发生变更时，同步更新索引
+	// ReindexEdge re-indexes a single edge: synchronously updates the index
+	// when the target node changes.
 	ReindexEdge(e *basetypes.Edge, oldTo string)
 
-	// 批量边重索引（单条操作的批量版本）
-	// 磁盘后端可合并事务、降低单次调用开销；内存后端直接循环执行。
-	// 解析器一轮会批量修改上万条边，磁盘后端必须依赖批量接口保证性能。
-	// 调用规则：必须先修改 Edge 内部字段，再传入接口；接口读取修改后状态更新索引。
+	// ReindexEdges re-indexes edges in bulk (batch version of the single-edge
+	// operation). The disk backend can merge transactions to reduce per-call
+	// overhead; the in-memory backend simply loops. A single parser pass may
+	// modify tens of thousands of edges, so the disk backend must rely on the
+	// batch interface for performance. Caller rule: modify the Edge's internal
+	// fields first, then pass it to the interface; the interface reads the
+	// modified state to update the index.
 	ReindexEdges(batch []EdgeReindex)
 
-	// 批量更新多条边的解析来源，返回实际发生变更的数量
+	// SetEdgeProvenanceBatch updates the resolution origin of multiple edges in
+	// bulk; returns the number of edges that actually changed.
 	SetEdgeProvenanceBatch(batch []EdgeProvenanceUpdate) (changed int)
 
-	// 删除指定来源、目标、类型的边关系，返回是否删除成功
+	// RemoveEdge deletes the edge relation with the specified source, target,
+	// and type; returns whether the deletion succeeded.
 	RemoveEdge(from, to string, kind basetypes.EdgeKind) bool
 
-	// 按文件驱逐数据：清理该文件下所有节点与边，返回删除节点数、边数
+	// EvictFile evicts data by file: clears all nodes and edges under the given
+	// file; returns the count of removed nodes and edges.
 	EvictFile(filePath string) (nodesRemoved, edgesRemoved int)
 
-	// 按仓库驱逐数据：清空整个仓库所有数据，返回删除节点数、边数
+	// EvictRepo evicts data by repo: clears all data for the entire repo;
+	// returns the count of removed nodes and edges.
 	EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int)
 
-	// ========== 单点精准查询 ==========
+	// ========== Single-Point Exact Query ==========
 
-	// 根据节点ID查询单个节点
+	// GetNode queries a single node by its ID.
 	GetNode(id string) *basetypes.Node
 
-	// 根据完整限定名查询节点
+	// GetNodeByQualName queries a node by its fully qualified name.
 	GetNodeByQualName(qualName string) *basetypes.Node
 
-	// 批量根据完整限定名查询节点，返回映射表（限定名 → 节点）
-	// 优化导入解析场景：磁盘后端该字段无索引，单条查询性能差，批量查询可合并为一次扫描。
+	// GetNodesByQualNames queries nodes by their fully qualified names in bulk,
+	// returning a map (qualName → node). Optimizes the import resolution scenario:
+	// the disk backend has no index on this field, so single queries are slow;
+	// batch queries can be merged into a single scan.
 	GetNodesByQualNames(qualNames []string) map[string]*basetypes.Node
 
-	// ========== 名称 / 命名空间 模糊/范围查询 ==========
+	// ========== Name / Namespace Fuzzy / Range Query ==========
 
-	// 根据名称查找所有同名节点（全仓库）
+	// FindNodesByName finds all nodes with the given name (across all repos).
 	FindNodesByName(name string) []*basetypes.Node
 
-	// 在指定仓库内，根据名称查找节点
+	// FindNodesByNameInRepo finds nodes by name within the specified repo.
 	FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node
 
-	// 模糊匹配：查询名称包含指定子串的节点（大小写不敏感）
-	// 过滤逻辑下推至存储层，避免全量加载再过滤；支持海量符号场景。
-	// limit：结果集最大条数，传 0 表示不限制；返回顺序由存储实现决定，需有序结果请上层自行排序。
+	// FindNodesByNameContaining performs a fuzzy match: finds nodes whose name
+	// contains the given substring (case-insensitive). The filter logic is pushed
+	// down to the storage layer to avoid loading all data first; supports massive
+	// symbol scenarios. limit: maximum number of results; 0 means no limit. Return
+	// order is determined by the storage implementation; callers needing sorted
+	// results should sort them themselves.
 	FindNodesByNameContaining(substr string, limit int) []*basetypes.Node
 
-	// 查询指定文件内的所有节点
+	// GetFileNodes queries all nodes within the specified file.
 	GetFileNodes(filePath string) []*basetypes.Node
 
-	// 查询指定仓库内的所有节点
+	// GetRepoNodes queries all nodes within the specified repo.
 	GetRepoNodes(repoPrefix string) []*basetypes.Node
 
-	// ========== 边关系 邻接查询（入边/出边） ==========
+	// ========== Edge Relation Adjacency Query (In-Edge / Out-Edge) ==========
 
-	// 查询指定节点的所有出边（当前节点主动引用/调用其他节点）
+	// GetOutEdges queries all out-edges of the specified node (this node actively
+	// references/calls other nodes).
 	GetOutEdges(nodeID string) []*basetypes.Edge
 
-	// 查询指定节点的所有入边（其他节点引用/调用当前节点）
+	// GetInEdges queries all in-edges of the specified node (other nodes
+	// reference/call this node).
 	GetInEdges(nodeID string) []*basetypes.Edge
 
-	// 批量查询一组节点的所有入边，单次网络/存储交互完成，减少往返次数
+	// GetInEdgesByNodeIDs queries all in-edges for a set of nodes in a single
+	// network/storage interaction, reducing round trips.
 	GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge
 
-	// 批量查询一组节点的所有出边，优化批量遍历场景
+	// GetOutEdgesByNodeIDs queries all out-edges for a set of nodes, optimized
+	// for batch traversal scenarios.
 	GetOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge
 
-	// 查询指定仓库下所有边（以源节点所属仓库为准）
-	// 等价于遍历仓库所有节点再取其出边，但封装为单次查询，大幅提升磁盘后端性能。
-	// 仓库前缀为空时不返回任何数据；无所属仓库的节点无法通过该方法查询。
+	// GetRepoEdges queries all edges under the specified repo (based on the
+	// source node's repo). Equivalent to iterating all nodes in the repo and
+	// collecting their out-edges, but encapsulated as a single query that greatly
+	// improves disk backend performance. Returns no data when the repo prefix is
+	// empty; nodes without an assigned repo cannot be queried through this method.
 	GetRepoEdges(repoPrefix string) []*basetypes.Edge
 
-	// ========== 全量批量读取 ==========
+	// ========== Full Bulk Read ==========
 
-	// 获取全局所有节点
+	// AllNodes returns all nodes globally.
 	AllNodes() []*basetypes.Node
 
-	// 获取全局所有边
+	// AllEdges returns all edges globally.
 	AllEdges() []*basetypes.Edge
 
-	// ========== 条件迭代查询（过滤下推，高性能） ==========
-	// 替代传统「全量加载再遍历过滤」写法，将查询条件下沉到存储层执行。
-	// 内存后端遍历内部分类桶；磁盘后端使用专属索引，仅加载符合条件数据。
-	// 解析器每轮会多次全量遍历并丢弃99%以上数据，条件迭代接口可大幅缩减耗时。
-	// 迭代器支持提前终止：消费方返回 false 时，迭代立即停止。
+	// ========== Conditional Iteration Query (Filter Pushdown, High Performance) ==========
+	// Replaces the traditional "load all then iterate and filter" pattern by
+	// pushing query conditions down to the storage layer. The in-memory backend
+	// traverses internal categorized buckets; the disk backend uses dedicated
+	// indexes to load only matching data. Each parser pass performs multiple full
+	// scans and discards over 99% of data; the conditional iteration interface
+	// significantly reduces time. Iterators support early termination: iteration
+	// stops immediately when the consumer returns false.
 
-	// 按边类型迭代所有匹配的边
+	// EdgesByKind iterates over all edges matching the given edge type.
 	EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge]
 
-	// 按节点类型迭代所有匹配的节点
+	// NodesByKind iterates over all nodes matching the given node type.
 	NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node]
 
-	// 迭代所有目标未解析的边（To 前缀为 UNRS::）
-	// 解析器主循环核心接口，磁盘后端依靠索引范围扫描，无需遍历全量表。
+	// EdgesWithUnresolvedTarget iterates over all edges whose target is
+	// unresolved (To prefix is "UNRS::"). Core interface for the parser's main
+	// loop; the disk backend relies on index range scans without needing to
+	// traverse the full table.
 	EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge]
 
-	// ========== 批量单点查询（高并发优化） ==========
-	// 解析器会产生大量单条查询，磁盘后端单条查询延迟高。
-	// 批量接口将大量单次请求合并，极大降低耗时。
+	// ========== Batch Single-Point Query (High-Concurrency Optimization) ==========
+	// The parser generates a large number of single-point queries; the disk
+	// backend has high per-query latency. Batch interfaces merge many individual
+	// requests, significantly reducing latency.
 
-	// 批量根据节点ID查询节点，返回映射（ID → 节点）
-	// 不存在的ID自动省略，无空值；支持传入重复ID，结果自动去重。
+	// GetNodesByIDs queries nodes by their IDs in bulk, returning a map (ID → node).
+	// Non-existent IDs are automatically omitted (no nil values); duplicate IDs
+	// in the input are automatically deduplicated.
 	GetNodesByIDs(ids []string) map[string]*basetypes.Node
 
-	// 批量根据名称查询节点，返回映射（名称 → 同名节点列表）
-	// 无匹配名称自动省略，用于解析器批量预加载名称索引。
+	// FindNodesByNames queries nodes by their names in bulk, returning a map
+	// (name → list of same-named nodes). Names with no matches are automatically
+	// omitted; used by the parser for batch preloading of name indexes.
 	FindNodesByNames(names []string) map[string][]*basetypes.Node
 
-	// ========== 数量 & 统计信息 ==========
+	// ========== Count & Statistics ==========
 
-	// 获取全局节点总数
+	// NodeCount returns the total number of nodes globally.
 	NodeCount() int
 
-	// 获取全局边总数
+	// EdgeCount returns the total number of edges globally.
 	EdgeCount() int
 
-	// 获取全局图谱统计信息
+	// Stats returns global graph statistics.
 	Stats() GraphStats
 
-	// 获取所有仓库独立统计信息
+	// RepoStats returns independent statistics for all repos.
 	RepoStats() map[string]GraphStats
 
-	// 获取所有仓库前缀列表
+	// RepoPrefixes returns the list of all repo prefixes.
 	RepoPrefixes() []string
 
-	// ========== 解析溯源校验 ==========
+	// ========== Resolution Provenance Verification ==========
 
-	// 获取边标识版本号总数
+	// EdgeIdentityRevisions returns the total number of edge identity revisions.
 	EdgeIdentityRevisions() int
 
-	// 校验所有边标识数据完整性
+	// VerifyEdgeIdentities verifies the integrity of all edge identity data.
 	VerifyEdgeIdentities() error
 
-	// ========== 内存占用预估（参考值，内存存储专属） ==========
+	// ========== Memory Usage Estimation (Reference Value, In-Memory Storage Only) ==========
 
-	// 预估单个仓库内存占用
+	// RepoMemoryEstimate estimates the memory usage of a single repo.
 	RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate
 
-	// 预估全仓库内存占用
+	// AllRepoMemoryEstimates estimates the memory usage of all repos.
 	AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate
 
-	// ========== 并发协同锁 ==========
+	// ========== Concurrency Cooperative Lock ==========
 
-	// 获取解析专用互斥锁，用于串行执行边修改、索引重写等操作
+	// ResolveMutex returns the resolution-specific mutex, used to serialize edge
+	// modifications, index rewrites, and similar operations.
 	ResolveMutex() *sync.Mutex
 }

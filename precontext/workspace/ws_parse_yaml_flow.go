@@ -2,8 +2,9 @@ package workspace
 
 import "strings"
 
-// parseYAMLFlowSequence 解析单行 YAML 行内数组格式（如 ["a/*", 'b/*']）并提取内部字符串项
-// 仅适配 pnpm 工作区配置使用的单层字符串列表结构
+// parseYAMLFlowSequence parses a single-line YAML flow sequence (e.g. ["a/*", 'b/*'])
+// and extracts the string items within. It only handles the flat single-level
+// string list structure used by pnpm workspace configuration.
 func parseYAMLFlowSequence(s string) []string {
 	s = strings.TrimSpace(s)
 	s = strings.TrimPrefix(s, "[")

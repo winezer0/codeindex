@@ -4,9 +4,11 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// GetFileSubGraph 获取指定文件对应的子图（节点 + 关联边）
-// 内存侧为参考实现：依托文件索引、节点出/入边索引完成遍历，
-// 逻辑与引擎兜底查询路径一致；封装为统一方法后，磁盘后端可将全量遍历合并为单次查询
+// GetFileSubGraph returns the subgraph (nodes + associated edges) for a given file.
+// The in-memory side is a reference implementation: it traverses using the file index and the
+// node outgoing/incoming edge indexes. The logic matches the engine's fallback query path.
+// Once wrapped as a unified method, disk-backed implementations can merge the full traversal
+// into a single query.
 func (g *Graph) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
 	if filePath == "" {
 		return nil, nil
@@ -52,10 +54,11 @@ func (g *Graph) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 	return nodes, edges
 }
 
-// GetFileSubGraphCounts 统计指定文件子图的节点与边数量
-// 内存侧直接复用 GetFileSubGraph 结果并取边总数；
-// 节点索引查询本身已是常数时间，
-// 该接口主要为对齐存储层能力，磁盘后端可省去实体数据组装，仅返回计数以优化性能
+// GetFileSubGraphCounts returns the node and edge counts of a given file's subgraph.
+// The in-memory side directly reuses the GetFileSubGraph result and takes the total edge count.
+// The node index query itself is already constant-time.
+// This interface primarily exists to align with storage layer capabilities: disk-backed implementations
+// can skip assembling entity data and return only the counts to optimize performance.
 func (g *Graph) GetFileSubGraphCounts(filePath string) ([]*basetypes.Node, int) {
 	nodes, edges := g.GetFileSubGraph(filePath)
 	return nodes, len(edges)

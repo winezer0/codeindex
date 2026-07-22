@@ -5,13 +5,13 @@ import (
 	"unicode"
 )
 
-// Tokenize 将字符串切分为可用于检索的分词，切分规则包含：
-// - 驼峰命名分隔（getUserById → [get, user, by, id]）
-// - 下划线命名分隔（get_user_by_id → [get, user, by, id]）
-// - 路径分隔符（internal/auth/token.go → [internal, auth, token, go]）
-// - 点号分隔符（UserService.FindUser → [user, service, find, user]）
+// Tokenize splits a string into searchable tokens. Splitting rules:
+// - CamelCase boundaries (getUserById → [get, user, by, id])
+// - Underscore separators (get_user_by_id → [get, user, by, id])
+// - Path separators (internal/auth/token.go → [internal, auth, token, go])
+// - Dot separators (UserService.FindUser → [user, service, find, user])
 //
-// 所有分词统一转为小写，长度小于2个字符的分词会被直接丢弃。
+// All tokens are lowercased; tokens shorter than 2 characters are dropped.
 func Tokenize(s string) []string {
 	var tokens []string
 	var current []rune
@@ -56,7 +56,7 @@ func Tokenize(s string) []string {
 	return tokens
 }
 
-// TokenizeQuery 会对搜索查询进行分词，保留所有分词（包括可能有意义的短词，如“go”或“js”）。
+// TokenizeQuery tokenizes a search query, preserving all tokens (including short but meaningful ones like "go" or "js").
 func TokenizeQuery(s string) []string {
 	var tokens []string
 	var current []rune

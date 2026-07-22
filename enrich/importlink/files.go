@@ -11,7 +11,7 @@ import (
 
 var importProbeExts = []string{"", ".go", ".ts", ".tsx", ".js", ".jsx", ".py", ".php", ".kt", ".java", ".cs", ".c", ".h", ".cpp", ".hpp", ".rs"}
 
-// ResolveFileImports 将导入路径确定性链接到已存在的文件节点。
+// ResolveFileImports deterministically links import paths to existing file nodes.
 func ResolveFileImports(g graph_store.Store) int {
 	if g == nil {
 		return 0
@@ -37,7 +37,7 @@ func ResolveFileImports(g graph_store.Store) int {
 	return resolved
 }
 
-// ResolveExternalImports 将仍未链接的外部导入确定性物化为模块节点。
+// ResolveExternalImports deterministically materializes still-unlinked external imports as module nodes.
 func ResolveExternalImports(g graph_store.Store) int {
 	if g == nil {
 		return 0

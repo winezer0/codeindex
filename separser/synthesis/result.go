@@ -2,17 +2,17 @@ package synthesis
 
 import "github.com/winezer0/codeindex/pkg/contractmodel"
 
-// Result 保存单文件契约提取结果。
+// Result holds the single-file contract extraction results.
 type Result struct {
 	Contracts []model.Contract
 }
 
-// AddContract 追加单个契约；Result 只作为最终 sink，不补充 parser 上下文。
+// AddContract appends a single contract; Result only serves as the final sink and does not supplement parser context.
 func (r *Result) AddContract(c model.Contract) {
 	r.Contracts = append(r.Contracts, c)
 }
 
-// AddContracts 追加一组契约；Result 只作为最终 sink，不补充 parser 上下文。
+// AddContracts appends a group of contracts; Result only serves as the final sink and does not supplement parser context.
 func (r *Result) AddContracts(contracts []model.Contract) {
 	for _, c := range contracts {
 		r.AddContract(c)

@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// annotateCandidateMeta 记录跨仓低置信候选解析的候选集元数据。
+// annotateCandidateMeta records candidate set metadata for low-confidence cross-repo candidate resolution.
 func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
 	if e == nil {
 		return
@@ -24,7 +24,7 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
 }
 
-// candidateIDs 提取去重排序后的候选节点ID。
+// candidateIDs extracts deduplicated and sorted candidate node IDs.
 func candidateIDs(candidates []*basetypes.Node) []string {
 	seen := make(map[string]struct{})
 	ids := make([]string, 0, len(candidates))

@@ -4,7 +4,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-// BulkSetBlame 内存实现：代码责任人信息批量写入接口
+// BulkSetBlame in-memory implementation: batch write interface for code blame information
 func (g *Graph) BulkSetBlame(repoPrefix string, rows []graph_store.BlameEnrichment) error {
 	if len(rows) == 0 {
 		return nil
@@ -21,7 +21,7 @@ func (g *Graph) BulkSetBlame(repoPrefix string, rows []graph_store.BlameEnrichme
 	return nil
 }
 
-// DeleteBlame 内存实现：代码责任人信息批量删除接口
+// DeleteBlame in-memory implementation: batch delete interface for code blame information
 func (g *Graph) DeleteBlame(nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
 		return nil
@@ -36,7 +36,7 @@ func (g *Graph) DeleteBlame(nodeIDs []string) error {
 	return nil
 }
 
-// BlameRows 查询代码责任人信息；传入空仓库前缀将返回全仓库数据
+// BlameRows queries code blame information; passing an empty repo prefix returns data for all repositories
 func (g *Graph) BlameRows(repoPrefix string) []graph_store.BlameEnrichment {
 	g.blameEnrichMu.Lock()
 	defer g.blameEnrichMu.Unlock()

@@ -10,14 +10,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// Options 瀹氫箟濂戠害瑙ｆ瀽闃舵闇€瑕佺殑鍥惧鍥炶皟銆?
+// Options defines the graph-level callbacks needed during contract resolution.
 type Options struct {
 	RepoPrefix        string
 	ReadSourceForNode func(*basetypes.Node) ([]byte, bool)
 	ReadSourceForPath func(string) []byte
 }
 
-// Resolve 鎵ц鍏ㄥ浘濂戠害瑙ｆ瀽骞跺皢鎺ㄥ杈瑰啓鍏?graph銆?// 杩斿洖鍊兼槸鍖归厤缁撴灉锛屼緵娴嬭瘯鍜岃皟鐢ㄦ柟瑙傚療銆?
+// Resolve performs full-graph contract resolution and writes derived edges into the graph.
+// Returns the match result for testing and caller observation.
 func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 	if g == nil {
 		return matching.MatchResult{}

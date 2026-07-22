@@ -7,26 +7,27 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// New 创建一个全新的空内存图谱实例
+// New creates a brand-new empty in-memory graph instance.
 func New() *Graph {
 	g := &Graph{}
-	// 初始化所有数据分片
+	// Initialize all data shards
 	for i := range g.shards {
 		g.shards[i] = newShard()
 	}
 	return g
 }
 
-// ResolveMutex 获取图谱全局解析互斥锁
-// 解析器通过该锁保证解析阶段串行执行，避免并发冲突
-// 同一图谱实例衍生的所有解析器，共用这一把全局锁
+// ResolveMutex returns the graph-level global resolution mutex.
+// Resolvers use this lock to serialize the resolution phase and avoid concurrent conflicts.
+// All resolvers derived from the same graph instance share this single global lock.
 func (g *Graph) ResolveMutex() *sync.Mutex {
 	return &g.resolveMu
 }
 
-// AddNode 向图结构插入或更新单个节点，并同步维护所有二级索引
-// 幂等性：重复传入相同ID节点会直接覆盖原有数据，不会产生重复记录
-// 节点文件路径/名称/仓库标识发生变更时，会在分片锁保护下原子迁移索引数据
+// AddNode inserts or updates a single node in the graph and maintains all secondary indexes.
+// Idempotency: re-adding a node with the same ID overwrites the existing data in place,
+// producing no duplicates. When the node's file path / name / repo identifier changes,
+// index data is migrated atomically under the shard lock.
 func (g *Graph) AddNode(n *basetypes.Node) {
 	s := g.shardFor(n.ID)
 	s.mu.Lock()
@@ -34,9 +35,10 @@ func (g *Graph) AddNode(n *basetypes.Node) {
 	s.mu.Unlock()
 }
 
-// addNodeLocked AddNode 核心实现逻辑
-// 调用前提：外部必须已持有当前分片的写锁
-// 主要供 AddBatch 批量接口复用，批量操作时合并锁竞争，提升吞吐
+// addNodeLocked is the core implementation of AddNode.
+// Precondition: the caller must already hold the write lock on the current shard.
+// Primarily reused by the AddBatch interface, which batches operations to coalesce lock
+// contention and improve throughput.
 func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 	prev, hadPrev := s.nodes[n.ID]
 	// Subtract the previous size/count before overwriting; the new
@@ -95,11 +97,14 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 	s.repoNodeAdd(n)
 }
 
-// AddBatch 批量插入节点与边，按分片分组执行，每个分片全程只加一次写锁
-// 优化点：将逐条 AddNode/AddEdge 高频加锁，改为按分片加锁，大幅降低锁竞争
-// 背景：冷启动解析时大量协程阻塞在锁竞争，批量方案提升整体吞吐
-// 注意：跨分片边存在短暂时序差：源分片出边优先写入，目标分片入边稍晚写入
-// warmup 阶段有全局解析锁，业务侧无需依赖跨分片边强原子一致性
+// AddBatch inserts nodes and edges in bulk, grouped by shard, acquiring each shard's
+// write lock only once. Optimization: replaces per-item AddNode/AddEdge lock churn with
+// per-shard locking, greatly reducing lock contention. Background: during cold-start
+// resolution, large numbers of goroutines were blocked on lock contention; the batched
+// approach improves overall throughput. Note: cross-shard edges have a brief temporal
+// ordering gap — the source-shard out-edge is written first, the target-shard in-edge
+// slightly later. The warmup phase holds a global resolution lock, so business logic does
+// not depend on cross-shard edge strong atomic consistency.
 func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	if len(nodes) == 0 && len(edges) == 0 {
 		return
@@ -157,10 +162,11 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	}
 }
 
-// AddEdge 向图结构插入或更新一条有向边
-// 同时锁定「源节点分片」+「目标节点分片」，保证出边、入边数据一致性
-// 幂等性：相同(源、目标、类型、文件、行号)的边会原地覆盖，更新元数据，不产生重复边
-// 解决重启后重复建边的 Bug
+// AddEdge inserts or updates a directed edge in the graph.
+// Locks both the "source node shard" and the "target node shard" to guarantee out-edge /
+// in-edge data consistency. Idempotency: edges with identical (source, target, kind,
+// file, line) overwrite the slot in place, updating metadata without creating duplicates.
+// Fixes the bug of duplicate edge construction after restart.
 func (g *Graph) AddEdge(e *basetypes.Edge) {
 	unlock := g.lockTwoWrite(e.From, e.To)
 	defer unlock()
@@ -190,12 +196,12 @@ func (g *Graph) AddEdge(e *basetypes.Edge) {
 	}
 }
 
-// shardFor 根据节点/边ID获取其所属分片实例
+// shardFor returns the shard instance responsible for the given node / edge ID.
 func (g *Graph) shardFor(id string) *shard {
 	return g.shards[shardIdx(id)]
 }
 
-// GetNode 根据节点ID查询节点，不存在则返回 nil
+// GetNode retrieves a node by ID; returns nil if it does not exist.
 func (g *Graph) GetNode(id string) *basetypes.Node {
 	s := g.shardFor(id)
 	s.mu.RLock()
@@ -203,7 +209,7 @@ func (g *Graph) GetNode(id string) *basetypes.Node {
 	return s.nodes[id]
 }
 
-// NodeCount 统计全图谱节点总数
+// NodeCount returns the total number of nodes in the entire graph.
 func (g *Graph) NodeCount() int {
 	total := 0
 	for _, s := range g.shards {
@@ -214,7 +220,7 @@ func (g *Graph) NodeCount() int {
 	return total
 }
 
-// EdgeCount 统计全图谱出边总数
+// EdgeCount returns the total number of out-edges in the entire graph.
 func (g *Graph) EdgeCount() int {
 	total := 0
 	for _, s := range g.shards {
@@ -227,9 +233,10 @@ func (g *Graph) EdgeCount() int {
 	return total
 }
 
-// AllNodes 获取所有节点的快照
-// 对全部分片加读锁，保证整体数据视图一致性
-// 适用于需要完整、稳定节点集合的场景：数据快照、契约提取等
+// AllNodes returns a snapshot of all nodes.
+// Acquires read locks on all shards to guarantee a consistent overall data view.
+// Suitable for scenarios requiring a complete, stable node set: data snapshots,
+// contract extraction, etc.
 func (g *Graph) AllNodes() []*basetypes.Node {
 	g.lockAllRead()
 	defer g.unlockAllRead()
@@ -246,15 +253,18 @@ func (g *Graph) AllNodes() []*basetypes.Node {
 	return out
 }
 
-// AllEdges 获取全图谱所有出边的快照，内置缓存机制
-// 缓存由版本计数器 edgeMutGen 管控：无增删改操作时，直接复用缓存切片
-// 边发生变更则版本号递增，下次调用重新构建快照并更新缓存
+// AllEdges returns a snapshot of all out-edges in the graph, with a built-in cache.
+// The cache is governed by the version counter edgeMutGen: when no inserts, deletes, or
+// mutations have occurred, the cached slice is reused directly. Any edge change increments
+// the version, and the next call rebuilds the snapshot and updates the cache.
 //
-// 性能背景：千万级边量场景下，单次快照约占用 32MB；冷启动分析阶段原逻辑会多次重复分配，
-// 造成大量堆内存开销，缓存优化后每个版本仅分配一次内存。
+// Performance context: with tens of millions of edges, a single snapshot occupies roughly
+// 32 MB; during cold-start analysis the original logic repeatedly re-allocated, causing
+// massive heap overhead. After caching, only one allocation is made per version.
 //
-// 调用方约束：返回切片必须视为只读，修改切片元素会引发并发竞态；
-// 底层 Edge 实例与图谱共享，允许被 ReindexEdge、SetEdgeProvenance 修改，读取方会实时感知变更。
+// Caller constraint: the returned slice must be treated as read-only — mutating slice
+// elements causes data races. The underlying Edge instances are shared with the graph and
+// may be modified by ReindexEdge and SetEdgeProvenance; readers observe those changes live.
 func (g *Graph) AllEdges() []*basetypes.Edge {
 	curGen := g.edgeMutGen.Load()
 	g.allEdgesCacheMu.Lock()
@@ -285,7 +295,8 @@ func (g *Graph) AllEdges() []*basetypes.Edge {
 	return out
 }
 
-// Stats 按节点类型、编程语言统计图谱汇总指标，返回整体统计数据
+// Stats aggregates graph-wide metrics by node type and programming language,
+// returning the overall statistics.
 func (g *Graph) Stats() graph_store.GraphStats {
 	g.lockAllRead()
 	defer g.unlockAllRead()

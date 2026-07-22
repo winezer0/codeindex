@@ -1,4 +1,4 @@
-// Package tsalias 构建 tsconfig.json / jsconfig.json 中声明的 TypeScript 路径别名上下文。
+// Package tsalias builds the TypeScript path-alias context declared in tsconfig.json / jsconfig.json.
 package tsalias
 
 import (
@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// Alias 是 paths 映射中的一个别名条目。
+// Alias is a single alias entry in a paths mapping.
 type Alias struct {
 	AliasPrefix  string
 	AliasSuffix  string
@@ -21,13 +21,13 @@ type Alias struct {
 	HasWildcard  bool
 }
 
-// AliasTarget 是围绕 * 分割的目标替换值。
+// AliasTarget is the target replacement value split around *.
 type AliasTarget struct {
 	Prefix string
 	Suffix string
 }
 
-// Map 是单个 tsconfig/jsconfig 文件声明的别名上下文。
+// Map is the alias context declared by a single tsconfig/jsconfig file.
 type Map struct {
 	Entries   []Alias
 	BaseURL   string
@@ -35,12 +35,12 @@ type Map struct {
 	RepoRoot  string
 }
 
-// Collection 聚合仓库中发现的所有别名上下文。
+// Collection aggregates all alias contexts discovered in a repository.
 type Collection struct {
 	scopes []*Map
 }
 
-// Maps 返回内部别名映射列表，主要供测试和只读观察使用。
+// Maps returns the internal alias mapping list, primarily for testing and read-only observation.
 func (c *Collection) Maps() []*Map {
 	if c == nil {
 		return nil
@@ -48,7 +48,7 @@ func (c *Collection) Maps() []*Map {
 	return c.scopes
 }
 
-// FindForFile 返回最接近 relPath 的别名上下文。
+// FindForFile returns the alias context closest to relPath.
 func (c *Collection) FindForFile(relPath string) *Map {
 	if c == nil {
 		return nil
@@ -65,7 +65,7 @@ func (c *Collection) FindForFile(relPath string) *Map {
 	return nil
 }
 
-// Load 扫描仓库并构建 TypeScript 路径别名上下文。
+// Load scans a repository and builds the TypeScript path-alias context.
 func Load(repoRoot string) *Collection {
 	if repoRoot == "" {
 		return nil

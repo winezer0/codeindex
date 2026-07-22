@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/repoindex"
 )
 
-// Layout 表示 Phase0 对索引根目录完成 repo 布局发现后的上下文集合。
+// Layout represents the context collection after Phase0 completes repo layout discovery on the index root.
 type Layout struct {
 	RootPath    string
 	WorkspaceID string
@@ -17,7 +17,7 @@ type Layout struct {
 	Errors      []error
 }
 
-// ScanLayout 先发现 repo 布局，再为每个 repo 构建完整 parser 前置上下文。
+// ScanLayout first discovers the repo layout, then builds the complete parser pre-context for each repo.
 func ScanLayout(input ScanInput) *Layout {
 	root := effectiveRoot(input.RootPath)
 	layout := &Layout{RootPath: root}

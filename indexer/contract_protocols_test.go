@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestIndexCtx_GraphQLContractTruth 验证 GraphQL 字段通过完整索引管线精确配对。
+// TestIndexCtx_GraphQLContractTruth verifies that GraphQL fields are precisely matched through the complete indexing pipeline.
 func TestIndexCtx_GraphQLContractTruth(t *testing.T) {
 	fixture := NewRepoFixture().AddFile("schema.graphql", `type Query {
   user(id: ID!): User
@@ -28,7 +28,7 @@ func fetchUser() {}
 	require.Nil(t, FindExactEdge(graph, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
 
-// TestIndexCtx_GRPCContractTruth 验证 proto provider 与 Go consumer 通过完整索引管线精确配对。
+// TestIndexCtx_GRPCContractTruth verifies that proto providers and Go consumers are precisely matched through the complete indexing pipeline.
 func TestIndexCtx_GRPCContractTruth(t *testing.T) {
 	fixture := NewRepoFixture().AddFile("user.proto", `syntax = "proto3";
 package users;
@@ -50,7 +50,7 @@ func fetch(ctx Context, conn Conn) {
 	require.Nil(t, FindExactEdge(graph, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
 
-// requireExactContractMatch 验证 consumer 只有一个契约匹配目标。
+// requireExactContractMatch verifies that the consumer has exactly one contract match target.
 func requireExactContractMatch(t *testing.T, edges []*basetypes.Edge, providerID string) {
 	t.Helper()
 	var matches []*basetypes.Edge
@@ -63,7 +63,7 @@ func requireExactContractMatch(t *testing.T, edges []*basetypes.Edge, providerID
 	require.Equal(t, providerID, matches[0].To)
 }
 
-// requireContractNode 按协议、角色和字段或方法定位唯一契约节点。
+// requireContractNode locates a unique contract node by protocol, role, and field or method.
 func requireContractNode(t *testing.T, nodes []*basetypes.Node, protocol, role, operation string) *basetypes.Node {
 	t.Helper()
 	var matches []*basetypes.Node

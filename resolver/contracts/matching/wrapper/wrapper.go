@@ -1,4 +1,4 @@
-// Package wrapper 提供 HTTP 客户端 Wrapper 函数链展开功能。
+// Package wrapper provides HTTP client wrapper function chain inlining.
 package wrapper
 
 import (
@@ -12,14 +12,14 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// InlineWrappers 识别 HTTP 客户端 Wrapper 函数并展开为具体的消费者契约。
-// 算法（BFS 传播）：
-// 1. 种子：路径为 /{param} 的消费者契约是 Wrapper
-// 2. 对每个 Wrapper，遍历调用方，提取第一个参数
-//   - 字面量路径 → 生成新的消费者契约
-//   - 标识符匹配 → 调用方也是 Wrapper，加入队列
+// InlineWrappers identifies HTTP client wrapper functions and inlines them into concrete consumer contracts.
+// Algorithm (BFS propagation):
+// 1. Seed: consumer contracts whose path is /{param} are wrappers.
+// 2. For each wrapper, iterate over callers and extract the first argument.
+//   - Literal path → generate a new consumer contract.
+//   - Identifier match → the caller is also a wrapper; add to queue.
 //
-// 3. 重复直到没有新 Wrapper（最多 8 轮）
+// 3. Repeat until no new wrappers (max 8 passes).
 func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*basetypes.Edge, getNode func(string) *basetypes.Node, readSource func(*basetypes.Node) ([]byte, bool)) []model.Contract {
 	if len(contracts) == 0 {
 		return nil
@@ -102,7 +102,7 @@ func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*baset
 	return added
 }
 
-// argKind 表示调用参数类型。
+// argKind represents the call argument type.
 type argKind int
 
 const (
@@ -111,14 +111,14 @@ const (
 	argBareParam
 )
 
-// callArg 表示调用参数。
+// callArg represents a call argument.
 type callArg struct {
 	kind   argKind
 	method string
 	value  string
 }
 
-// isWrapperPath 判断路径是否为参数化 Wrapper 路径。
+// isWrapperPath checks whether the path is a parameterized wrapper path.
 func isWrapperPath(path string) bool {
 	if path == "" {
 		return false
@@ -128,7 +128,7 @@ func isWrapperPath(path string) bool {
 
 var wrapperPathRE = regexp.MustCompile(`^/\{?[a-zA-Z][a-zA-Z0-9_]*\}?$`)
 
-// extractFirstCallArg 从源码提取第一个调用参数。
+// extractFirstCallArg extracts the first call argument from source code.
 func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) callArg {
 	lines := strings.Split(string(src), "\n")
 	if line < 1 || line > len(lines) {
@@ -144,7 +144,7 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 
 	arg := strings.TrimSpace(m[1])
 
-	// 字面量路径
+	// Literal path
 	if strings.HasPrefix(arg, "'") || strings.HasPrefix(arg, `"`) || strings.HasPrefix(arg, "`") {
 		value := strings.Trim(arg, `'"`+"`")
 		if strings.HasPrefix(value, "/") {
@@ -152,7 +152,7 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 		}
 	}
 
-	// 匹配 GET /path 格式
+	// Match GET /path format
 	if idx := strings.Index(arg, "/"); idx >= 0 {
 		path := strings.TrimSpace(arg[idx:])
 		path = strings.Trim(path, `'"`+"`")
@@ -160,7 +160,7 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 		return callArg{kind: argLiteral, method: method, value: path}
 	}
 
-	// 标识符匹配（参数传递）
+	// Identifier match (argument passthrough)
 	if isIdent(arg) {
 		return callArg{kind: argBareParam, value: arg}
 	}
@@ -168,8 +168,9 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 	return callArg{}
 }
 
-// InlineWrappersFromStore 基于 memstore.Store 直接展开 Wrapper 契约。
-// 与 InlineWrappers 功能相同，但直接接受 memstore.Store 参数，内部实现回调逻辑。
+// InlineWrappersFromStore inlines wrapper contracts directly based on memstore.Store.
+// Functionally equivalent to InlineWrappers, but accepts a memstore.Store parameter directly
+// and implements callback logic internally.
 func InlineWrappersFromStore(contracts []model.Contract, store memstore.Store) []model.Contract {
 	return InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge { return store.GetInEdges(nodeID) },

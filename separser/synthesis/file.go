@@ -2,7 +2,7 @@ package synthesis
 
 import "github.com/winezer0/parser/basetypes"
 
-// AppendFile 提取单文件契约并追加到解析结果中。
+// AppendFile extracts single-file contracts and appends them to the parsing result.
 func AppendFile(filePath, lang string, src []byte, result *basetypes.ExtractionResult, pc *basetypes.ParserContext) {
 	if result == nil {
 		return

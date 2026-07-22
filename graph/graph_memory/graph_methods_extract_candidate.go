@@ -7,9 +7,11 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ExtractCandidates 候选节点提取（内存参考实现），对应 ExtractCandidatesScanner 存储接口
-// 遍历所有函数、方法类型节点，在内存中执行多维度阈值过滤
-// 统计指定边类型范围内：唯一上游调用方数量、唯一下游被调用方数量，最终输出符合条件的候选节点行数据
+// ExtractCandidates candidate node extraction (in-memory reference implementation),
+// corresponding to the ExtractCandidatesScanner storage interface.
+// Iterates over all function and method nodes, performing multi-dimensional threshold
+// filtering in memory. Counts unique upstream callers and unique downstream callees
+// within the specified edge kind range, then outputs qualifying candidate node rows.
 func (g *Graph) ExtractCandidates(
 	kinds []basetypes.EdgeKind,
 	minLines, minCallers, minFanOut int,

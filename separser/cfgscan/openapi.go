@@ -1,4 +1,4 @@
-// Package openapi 提供 OpenAPI 规范契约提取功能。
+// Package cfgscan provides OpenAPI specification contract extraction.
 package cfgscan
 
 import (
@@ -11,15 +11,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// OpenAPIExtractor 检测 OpenAPI/Swagger 规范定义的接口。
+// OpenAPIExtractor detects interfaces defined in OpenAPI/Swagger specifications.
 type OpenAPIExtractor struct{}
 
-// SupportedLanguages 返回支持的语言列表。
+// SupportedLanguages returns the list of supported languages.
 func (e *OpenAPIExtractor) SupportedLanguages() []string {
 	return []string{"yaml", "json"}
 }
 
-// Extract 从 OpenAPI 规范文件中提取契约（支持 JSON 和 YAML）。
+// Extract extracts contracts from OpenAPI specification files (supports JSON and YAML).
 func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	ext := strings.ToLower(filePath)
 	if !strings.HasSuffix(ext, ".yaml") && !strings.HasSuffix(ext, ".yml") && !strings.HasSuffix(ext, ".json") {
@@ -33,7 +33,7 @@ func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.S
 	return e.extractJSON(src, filePath)
 }
 
-// extractJSON 浠?JSON 鏍煎紡鐨?OpenAPI 瑙勮寖涓彁鍙栧绾︺€?
+// extractJSON extracts contracts from a JSON format OpenAPI specification.
 func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []model.Contract {
 	var spec map[string]interface{}
 	if err := json.Unmarshal(src, &spec); err != nil {
@@ -85,7 +85,7 @@ var (
 	yamlOperationIDRe = regexp.MustCompile(`(?m)^\s+operationId:\s*["']?(\w+)["']?`)
 )
 
-// extractYAML 从 YAML 格式的 OpenAPI 规范中提取契约（正则解析，无外部依赖）。
+// extractYAML extracts contracts from YAML format OpenAPI specifications (regex parsing, no external dependencies).
 func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []model.Contract {
 	text := string(src)
 	var out []model.Contract
@@ -146,7 +146,7 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []model.Cont
 
 var openapiPathParamRe = regexp.MustCompile(`\{([^}]+)\}`)
 
-// extractPathParams 从路径中提取参数名。
+// extractPathParams extracts parameter names from a path.
 func extractPathParams(path string) []string {
 	matches := openapiPathParamRe.FindAllStringSubmatch(path, -1)
 	var params []string

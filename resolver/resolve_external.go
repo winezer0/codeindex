@@ -2,7 +2,7 @@ package resolver
 
 import "github.com/winezer0/parser/basetypes"
 
-// shouldPreserveResolvedExternalCall 判断已结构化的外部调用是否应保留。
+// shouldPreserveResolvedExternalCall checks whether a structured external call should be preserved.
 func shouldPreserveResolvedExternalCall(edge *basetypes.Edge, target basetypes.ToNode) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return false

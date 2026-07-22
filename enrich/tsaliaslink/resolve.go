@@ -1,4 +1,4 @@
-// Package tsaliaslink 消费 TypeScript 路径别名上下文并重写 import 边。
+// Package tsaliaslink consumes TypeScript path alias context and rewrites import edges.
 package tsaliaslink
 
 import (
@@ -11,7 +11,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// Input 表示 TypeScript 路径别名链接所需的图与上下文。
+// Input represents the graph and context required for TypeScript path alias linking.
 type Input struct {
 	Graph      graph_store.Store
 	Cache      *tsalias.Cache
@@ -20,7 +20,7 @@ type Input struct {
 	Logger     *zap.Logger
 }
 
-// Resolve 使用 TypeScript 路径别名上下文重写 import 边。
+// Resolve rewrites import edges using TypeScript path alias context.
 func Resolve(input Input) int {
 	if input.Graph == nil || input.Cache == nil {
 		return 0

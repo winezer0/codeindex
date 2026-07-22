@@ -8,19 +8,19 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestPhase3ResolveGraph_BasicResolution 验证 UNRS 边解析。
+// TestPhase3ResolveGraph_BasicResolution verifies UNRS edge resolution.
 func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 
-	// 手动添加 UNRS 边和目标节点
+	// Manually add UNRS edge and target node
 	idx.graph.AddNode(&basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "a.go"})
 	idx.graph.AddNode(&basetypes.Node{ID: "target1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
 	idx.graph.AddEdge(&basetypes.Edge{From: "fn1", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
 
 	idx.Phase3ResolveGraph()
 
-	// 验证边已解析
+	// Verify edge is resolved
 	allEdges := idx.graph.AllEdges()
 	for _, e := range allEdges {
 		if e.From == "fn1" {
@@ -29,12 +29,12 @@ func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	}
 }
 
-// TestPhase3ResolveGraph_InferImplements 验证接口推断。
+// TestPhase3ResolveGraph_InferImplements verifies interface inference.
 func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 
-	// 创建接口和实现节点
+	// Create interface and implementation nodes
 	idx.graph.AddNode(&basetypes.Node{ID: "iface", Kind: basetypes.KindInterface, Name: "Writer",
 		PkgName: "main", Meta: map[string]any{basetypes.MetaMethods: []any{"Write"}}})
 	idx.graph.AddNode(&basetypes.Node{ID: "impl", Kind: basetypes.KindType, Name: "MyWriter",
@@ -42,7 +42,7 @@ func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 
 	idx.Phase3ResolveGraph()
 
-	// 验证推断边已创建
+	// Verify inferred edge is created
 	edges := idx.graph.AllEdges()
 	found := false
 	for _, e := range edges {
@@ -51,12 +51,12 @@ func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 			break
 		}
 	}
-	// 注意：推断结果取决于方法集匹配，这里只验证不 panic
+	// Note: inference result depends on method set matching; here we only verify no panic
 	_ = found
 	require.True(t, true, "should not panic")
 }
 
-// TestPhase3ResolveGraph_EmptyGraph 验证空图不 panic。
+// TestPhase3ResolveGraph_EmptyGraph verifies empty graph does not panic.
 func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
@@ -66,12 +66,12 @@ func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
 	})
 }
 
-// TestPhase3ResolveGraph_SpeculativeDispatch 验证推测性分发边创建。
+// TestPhase3ResolveGraph_SpeculativeDispatch verifies speculative dispatch edge creation.
 func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 
-	// 添加 dyn_shape 标记的调用边
+	// Add a call edge marked with dyn_shape
 	idx.graph.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main"})
 	idx.graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "handler"})
 	idx.graph.AddEdge(&basetypes.Edge{
@@ -81,17 +81,17 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 
 	idx.Phase3ResolveGraph()
 
-	// 验证推测边或解析边已创建
+	// Verify speculative or resolved edge is created
 	edges := idx.graph.GetOutEdges("caller")
 	assert.GreaterOrEqual(t, len(edges), 1, "should have resolved or speculative edge")
 }
 
-// TestPhase3ResolveGraph_GuardRollback 验证跨包守卫回退。
+// TestPhase3ResolveGraph_GuardRollback verifies cross-package guard rollback.
 func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
 
-	// 添加不可达的弱置信度边
+	// Add an unreachable weak-confidence edge
 	idx.graph.AddNode(&basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "a", FilePath: "pkg1/a.go", PkgName: "pkg1"})
 	idx.graph.AddNode(&basetypes.Node{ID: "fn2", Kind: basetypes.KindFunction, Name: "b", FilePath: "pkg2/b.go", PkgName: "pkg2"})
 	idx.graph.AddEdge(&basetypes.Edge{
@@ -101,11 +101,11 @@ func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 
 	idx.Phase3ResolveGraph()
 
-	// 不可达边应被回退（confidence 设为 0）
+	// Unreachable edges should be rolled back (confidence set to 0)
 	edges := idx.graph.GetOutEdges("fn1")
 	for _, e := range edges {
 		if e.To == "fn2" {
-			// 可能被回退也可能被保留，取决于 import reachable
+			// May be rolled back or retained, depending on import reachability
 			assert.True(t, e.Confidence >= 0, "confidence should be valid")
 		}
 	}

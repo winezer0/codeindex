@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestPackageIndexCSharpProject 验证 C# namespace 声明索引。
+// TestPackageIndexCSharpProject verifies C# namespace declaration indexing.
 func TestPackageIndexCSharpProject(t *testing.T) {
 	dir := t.TempDir()
 
@@ -32,7 +32,7 @@ func TestPackageIndexCSharpProject(t *testing.T) {
 	assert.Equal(t, "src/App/Services", resolved)
 }
 
-// writeCSharpFile 写入 C# 测试源文件。
+// writeCSharpFile writes a C# test source file.
 func writeCSharpFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)

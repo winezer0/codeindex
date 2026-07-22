@@ -1,4 +1,4 @@
-// Package manifest 解析依赖清单并产出模块前置上下文。
+// Package manifest parses dependency manifests and produces module pre-context.
 package manifest
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Spec 表示从依赖清单文件中解析出的单条依赖信息。
+// Spec represents a single dependency entry parsed from a manifest file.
 type Spec struct {
 	Ecosystem string
 	Path      string
@@ -20,7 +20,7 @@ type Spec struct {
 	Alias     string
 }
 
-// ScanRoot 扫描仓库根目录中的已知依赖清单并返回依赖描述。
+// ScanRoot scans the repository root for known dependency manifests and returns the dependency descriptions.
 func ScanRoot(absRoot string) []Spec {
 	var allSpecs []Spec
 	if data, err := os.ReadFile(filepath.Join(absRoot, "go.mod")); err == nil {
@@ -43,7 +43,7 @@ func ScanRoot(absRoot string) []Spec {
 	return allSpecs
 }
 
-// ModuleNodeID 生成模块节点的规范 ToNode ID。
+// ModuleNodeID generates the canonical ToNode ID for a module node.
 func ModuleNodeID(ecosystem, path, version string) string {
 	return basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,

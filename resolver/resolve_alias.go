@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// resolveImportedSymbol 按导入边的精确目标文件或结构化 import path 解析别名符号。
+// resolveImportedSymbol resolves an alias symbol by the import edge's exact target file or structured import path.
 func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) bool {
 	targetFile := ctx.nodeByID[imported.targetFileID]
 	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
@@ -23,7 +23,7 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	return false
 }
 
-// uniqueCandidateInFile 返回权威目标文件内的唯一可调用候选。
+// uniqueCandidateInFile returns the unique callable candidate within the authoritative target file.
 func uniqueCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
 	if targetFile == nil || targetFile.FilePath == "" {
 		return nil
@@ -33,7 +33,7 @@ func uniqueCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.N
 	})
 }
 
-// uniqueImportPathCandidate 优先返回目录精确匹配，仅在 basename 候选唯一时降级。
+// uniqueImportPathCandidate prefers directory-exact match, falling back only when the basename candidate is unique.
 func uniqueImportPathCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
 	exact := callableCandidates(candidates, func(candidate *basetypes.Node) bool {
 		return dirMatchesImport(filepath.ToSlash(filepath.Dir(candidate.FilePath)), importPath)
@@ -51,7 +51,7 @@ func uniqueImportPathCandidate(candidates []*basetypes.Node, importPath string) 
 	})
 }
 
-// uniqueCallableCandidate 在匹配结果唯一时返回候选，歧义时不解析。
+// uniqueCallableCandidate returns the candidate when the match result is unique; does not resolve on ambiguity.
 func uniqueCallableCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
 	matched := callableCandidates(candidates, matches)
 	if len(matched) != 1 {
@@ -60,7 +60,7 @@ func uniqueCallableCandidate(candidates []*basetypes.Node, matches func(*basetyp
 	return matched[0]
 }
 
-// callableCandidates 返回满足约束的可调用候选。
+// callableCandidates returns callable candidates satisfying the constraint.
 func callableCandidates(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) []*basetypes.Node {
 	matched := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range candidates {
@@ -72,12 +72,12 @@ func callableCandidates(candidates []*basetypes.Node, matches func(*basetypes.No
 	return matched
 }
 
-// isCallableNode 判断节点是否可作为调用关系目标。
+// isCallableNode checks whether the node can serve as a call relationship target.
 func isCallableNode(candidate *basetypes.Node) bool {
 	return candidate.Kind == basetypes.KindFunction || candidate.Kind == basetypes.KindMethod
 }
 
-// resolveAliasCandidate 将唯一 alias 候选写入调用边。
+// resolveAliasCandidate writes the unique alias candidate into the call edge.
 func resolveAliasCandidate(edge *basetypes.Edge, candidate *basetypes.Node, confidence float64) bool {
 	edge.To = candidate.ID
 	edge.Confidence = confidence
@@ -85,7 +85,7 @@ func resolveAliasCandidate(edge *basetypes.Edge, candidate *basetypes.Node, conf
 	return true
 }
 
-// resolveUnmatchedImportedSymbol 保留权威 import alias，避免回退到本地同名符号。
+// resolveUnmatchedImportedSymbol preserves the authoritative import alias to avoid falling back to a local same-name symbol.
 func (r *Resolver) resolveUnmatchedImportedSymbol(edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) bool {
 	target.Name = imported.name
 	if target.Method != "" {

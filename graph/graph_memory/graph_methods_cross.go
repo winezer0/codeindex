@@ -5,10 +5,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// CommunityCrossingsByKind 内存实现：按边类型统计跨社区关联次数
-// 全量遍历边并结合类型过滤，在代码层判断节点所属社区是否不同，统计跨社区连接
-// 与原有热点分析的遍历逻辑保持一致；磁盘后端可在存储层完成过滤与聚合
-// 边类型列表或节点-社区映射为空时返回 nil；无有效跨社区连接也返回 nil，统一前后端行为
+// CommunityCrossingsByKind (in-memory): counts cross-community edge crossings grouped by kind.
+// Scans all edges with a type filter, determines in code whether the two endpoints belong
+// to different communities, and tallies the cross-community connections. Matches the
+// original hotspot-analysis scan logic; the on-disk backend can push filtering and
+// aggregation down into the storage layer. Returns nil when the edge-kind list or the
+// node-community map is empty, or when there are no valid cross-community connections,
+// unifying front-end and back-end behavior.
 func (g *Graph) CommunityCrossingsByKind(kinds []basetypes.EdgeKind, nodeToComm map[string]string) map[string]int {
 	if len(kinds) == 0 || len(nodeToComm) == 0 {
 		return nil
@@ -44,12 +47,13 @@ func (g *Graph) CommunityCrossingsByKind(kinds []basetypes.EdgeKind, nodeToComm 
 	return out
 }
 
-// CrossRepoEdgeCounts 内存实现：跨仓库边数量统计
-// 遍历四类跨仓库边，按「边类型、源仓库、目标仓库」分组汇总计数
-// 内存端采用全量遍历分组统计；磁盘后端可合并为单条聚合查询优化性能
-// 图谱中无跨仓库边时返回 nil，避免空切片分配，统一前后端行为
+// CrossRepoEdgeCounts (in-memory): counts cross-repo edges.
+// Iterates the four cross-repo edge kinds and tallies by (edge kind, source repo, target repo).
+// The in-memory side uses a full-scan grouping; the on-disk backend can merge this into a
+// single aggregate query for performance. Returns nil when the graph has no cross-repo
+// edges, avoiding an empty-slice allocation and unifying front-end and back-end behavior.
 func (g *Graph) CrossRepoEdgeCounts() []graph_store.CrossRepoEdgeRow {
-	// 定义分组聚合的复合键：边类型、源仓库、目标仓库
+	// Define the composite grouping key: edge kind, source repo, target repo
 	type key struct {
 		kind     basetypes.EdgeKind
 		fromRepo string
@@ -85,12 +89,14 @@ func (g *Graph) CrossRepoEdgeCounts() []graph_store.CrossRepoEdgeRow {
 	return out
 }
 
-// CrossRepoCandidates 跨仓库关联边查询（内存参考实现）
-// 全量遍历所有边，按指定边类型过滤，并筛选出两端归属不同仓库的关联关系
-// 返回每条符合条件的边、以及两端节点对应的仓库前缀
+// CrossRepoCandidates queries cross-repo association edges (in-memory reference).
+// Scans all edges, filters by the specified edge kinds, and selects associations where
+// the two endpoints belong to different repos. Returns each qualifying edge along with
+// the repo prefixes of its endpoints.
 //
-// 规则约定：传入空边类型列表直接返回空，与磁盘后端行为保持一致；
-// 单仓库图谱、或节点无仓库前缀的场景，因过滤规则限制不会返回任何数据
+// Convention: an empty edge-kind list returns empty immediately, matching on-disk backend
+// behavior. In a single-repo graph, or when nodes have no repo prefix, the filtering
+// rules suppress all results.
 func (g *Graph) CrossRepoCandidates(baseKinds []basetypes.EdgeKind) []graph_store.CrossRepoCandidateRow {
 	if len(baseKinds) == 0 {
 		return nil

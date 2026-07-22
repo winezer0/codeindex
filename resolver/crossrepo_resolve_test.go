@@ -7,11 +7,11 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestCrossRepoResolution_SameWorkspace 验证同 workspace 内跨仓库符号解析。
+// TestCrossRepoResolution_SameWorkspace verifies cross-repository symbol resolution within the same workspace.
 func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 	g := graph_memory.New()
 
-	// Repo A: 定义函数 Process
+	// Repo A: defines function Process
 	nodeFuncA := &basetypes.Node{
 		ID:       "repo_a/pkg.Process",
 		Kind:     basetypes.KindFunction,
@@ -19,7 +19,7 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 		FilePath: "repo_a/pkg/handler.go",
 		PkgName:  "repo_a",
 	}
-	// Repo B: 调用 Process（跨仓库引用）
+	// Repo B: calls Process (cross-repo reference)
 	nodeCaller := &basetypes.Node{
 		ID:       "repo_b/pkg.Caller",
 		Kind:     basetypes.KindFunction,
@@ -58,7 +58,7 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 	}
 }
 
-// TestCrossRepoResolution_DifferentWorkspace 验证跨 workspace 不解析。
+// TestCrossRepoResolution_DifferentWorkspace verifies that cross-workspace references are not resolved.
 func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 	g := graph_memory.New()
 
@@ -104,7 +104,7 @@ func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 	}
 }
 
-// TestCrossRepoResolution_SameRepoPriority 验证同仓库优先于跨仓库。
+// TestCrossRepoResolution_SameRepoPriority verifies that same-repository takes priority over cross-repository.
 func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 	g := graph_memory.New()
 
@@ -158,7 +158,7 @@ func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 	}
 }
 
-// TestCrossRepoResolution_NoWorkspaceCallback 验证无 callback 时回退到全局匹配。
+// TestCrossRepoResolution_NoWorkspaceCallback verifies that without a callback, it falls back to global matching.
 func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 	g := graph_memory.New()
 
@@ -189,7 +189,7 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 	g.AddEdge(edge)
 
 	r := New(g)
-	// 不设置 workspace membership
+	// Do not set workspace membership
 	r.ResolveAll()
 
 	resolved := findEdgeInGraph(g, "repo_b/pkg.Caller", "repo_a/pkg.Process", basetypes.EdgeCalls)

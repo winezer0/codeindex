@@ -1,4 +1,4 @@
-// Package contracts 构建合同解析所需的临时上下文。
+// Package contracts builds the temporary context required for contract resolution.
 package contracts
 
 import (
@@ -7,8 +7,8 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// BuildRegistry 从 graph 中的 KindContract 节点重建临时 Registry。
-// 返回值只用于当前解析轮次，不作为长期状态源。
+// BuildRegistry rebuilds a temporary Registry from KindContract nodes in the graph.
+// The return value is only used for the current resolution round and is not a long-term state source.
 func BuildRegistry(g memstore.Store, repoPrefix string) *model.Registry {
 	reg := model.NewRegistry()
 	if g == nil {
@@ -26,7 +26,7 @@ func BuildRegistry(g memstore.Store, repoPrefix string) *model.Registry {
 	return reg
 }
 
-// ContractNodes 返回指定仓库范围内的合同候选节点。
+// ContractNodes returns contract candidate nodes within the specified repository scope.
 func ContractNodes(g memstore.Store, repoPrefix string) []*basetypes.Node {
 	if repoPrefix == "" {
 		return g.AllNodes()

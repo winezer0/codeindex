@@ -60,7 +60,7 @@ func TestResolveByName_SamePackage(t *testing.T) {
 	}
 }
 
-// TestResolveByName_ExactResolutionClearsParserMeta 验证精确解析清除已失效的 parser 标记。
+// TestResolveByName_ExactResolutionClearsParserMeta verifies that exact resolution clears stale parser markers.
 func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	store := newTestStore()
 	edge := makeEdge(
@@ -95,7 +95,7 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	}
 }
 
-// TestClearResolvedParserMeta_PreservesWeakReason 验证低置信解析原因不会被清除。
+// TestClearResolvedParserMeta_PreservesWeakReason verifies that low-confidence resolution reasons are not cleared.
 func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 	edge := &basetypes.Edge{
 		Origin: basetypes.OriginTextMatched,
@@ -112,7 +112,7 @@ func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 	}
 }
 
-// TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge 验证最终收敛覆盖其他阶段已解析的边。
+// TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge verifies that final convergence overwrites edges resolved by other phases.
 func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 	store := newTestStore()
 	edge := &basetypes.Edge{
@@ -142,7 +142,7 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 	}
 }
 
-// TestResolveByName_AmbiguousFallbackRecordsCandidates 验证 ambiguous fallback 记录候选元数据。
+// TestResolveByName_AmbiguousFallbackRecordsCandidates verifies that ambiguous fallback records candidate metadata.
 func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 	store := newTestStore()
 	store.AddBatch(

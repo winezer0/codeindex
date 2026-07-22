@@ -10,9 +10,9 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestCheckpointWALBoundsFileAndPreservesData 写入足够行以将页面推入
-// -wal 文件, 然后强制进行 TRUNCATE 检查点, 断言 WAL 被排空
-// （远低于 journal_size_limit 限制）, 且不丢失任何数据。
+// TestCheckpointWALBoundsFileAndPreservesData writes enough rows to push pages into the
+// -wal file, then forces a TRUNCATE checkpoint, asserting the WAL is drained (far below the
+// journal_size_limit cap) and no data is lost.
 func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wal.sqlite")
 	s, err := Open(path)
@@ -54,8 +54,8 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 	}
 }
 
-// TestCloseStopsCheckpointLoop 验证 Close 向循环发出信号并等待其退出,
-// 且两次调用 Close 不会在停止通道上触发 panic。
+// TestCloseStopsCheckpointLoop verifies that Close signals the loop and waits for it to
+// exit, and that calling Close twice does not panic on the stop channel.
 func TestCloseStopsCheckpointLoop(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "wal.sqlite")
 	s, err := Open(path)
@@ -78,8 +78,8 @@ func TestCloseStopsCheckpointLoop(t *testing.T) {
 	s.stopCheckpointLoop()
 }
 
-// TestInMemoryStoreSkipsCheckpointLoop 确认 ":memory:" 存储（没有 WAL）
-// 永远不会生成检查点 goroutine。
+// TestInMemoryStoreSkipsCheckpointLoop confirms that an ":memory:" store (which has no WAL)
+// never spawns the checkpoint goroutine.
 func TestInMemoryStoreSkipsCheckpointLoop(t *testing.T) {
 	s, err := Open(":memory:")
 	if err != nil {

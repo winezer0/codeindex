@@ -1,4 +1,4 @@
-// Package gomod 提供第三方代码包依赖契约提取功能。
+// Package cfgscan provides third-party package dependency contract extraction.
 package cfgscan
 
 import (
@@ -9,9 +9,9 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// GoModExtractor 检测 go.mod 中的 require 指令。
+// GoModExtractor detects require directives in go.mod.
 type GoModExtractor struct {
-	// TrackedRepos 跟踪的仓库名称 → 模块路径映射。
+	// TrackedRepos maps tracked repository names to module paths.
 	TrackedRepos map[string]string
 }
 
@@ -32,7 +32,7 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Sto
 			continue
 		}
 
-		// 跟踪 require 块?
+		// Track require blocks.
 		if strings.HasPrefix(trimmed, "require (") || strings.HasPrefix(trimmed, "require(") {
 			inRequireBlock = true
 			continue

@@ -16,10 +16,10 @@ import (
 )
 
 // =============================================================================
-// 辅助函数
+// Helper functions
 // =============================================================================
 
-// writeFile 向临时目录写入文件
+// writeFile writes a file to a temporary directory
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)
@@ -31,7 +31,7 @@ func writeFile(t *testing.T, dir, name, content string) {
 	}
 }
 
-// newRealIndexer 创建一个 Indexer，启用全部语义增强能力（LSP + 进程内类型解析）
+// newRealIndexer creates an Indexer with full semantic enrichment capabilities enabled (LSP + in-process type resolution)
 func newRealIndexer(t *testing.T) *indexer.Indexer {
 	t.Helper()
 
@@ -39,9 +39,9 @@ func newRealIndexer(t *testing.T) *indexer.Indexer {
 	reg.RegisterAll()
 
 	cfg := indexer.DefaultConfig()
-	cfg.CrashIsolation = false // 测试环境禁用崩溃隔离
-	cfg.EnableLSP = false      // 测试不启用 LSP（避免拉起外部进程）
-	cfg.EnableSCIP = false     // 测试不启用 SCIP
+	cfg.CrashIsolation = false // disable crash isolation in test environment
+	cfg.EnableLSP = false      // do not enable LSP in tests (avoids spawning external processes)
+	cfg.EnableSCIP = false     // do not enable SCIP in tests
 
 	g := graph_memory.New()
 	logger := zap.NewNop()
@@ -56,19 +56,19 @@ func newRealIndexer(t *testing.T) *indexer.Indexer {
 // =============================================================================
 
 // TestIndexFile_RunsIncrementalSemanticEnrichment
-// 使用真实 Indexer + 本地安装的语法服务，验证语义增量增强流程。
+// Verifies the semantic incremental enrichment flow using a real Indexer + locally installed syntax services.
 //
-// 测试覆盖：
-//  1. 全量索引（IndexCtx）执行后，semanticMgr.EnrichAll 被调用
-//  2. semanticMgr.Stats() 返回正确的 Provider 状态
-//  3. 语义增强后，图中的边被确认（confidence → 1.0 / EXTRACTED）
-//  4. 语义增强后，节点元数据被补充
+// Test coverage:
+//  1. After full index (IndexCtx) execution, semanticMgr.EnrichAll is called
+//  2. semanticMgr.Stats() returns correct Provider status
+//  3. After semantic enrichment, edges in the graph are confirmed (confidence → 1.0 / EXTRACTED)
+//  4. After semantic enrichment, node metadata is supplemented
 func TestIndexFile_RunsIncrementalSemanticEnrichment(t *testing.T) {
 	dir := t.TempDir()
 
-	// ── 准备 TypeScript 测试仓库 ──
-	// TypeScript 有 tstypes.DefaultProviders() 注册的进程内类型解析器
-	// 始终可用，不依赖外部 LSP 二进制
+	// ── Prepare TypeScript test repository ──
+	// TypeScript has an in-process type resolver registered by tstypes.DefaultProviders()
+	// always available, does not depend on an external LSP binary
 
 	writeFile(t, dir, "src/interfaces/IHandler.ts", `
 export interface IHandler {
@@ -122,7 +122,7 @@ main();
     "include": ["src"]
 }`)
 
-	// ── 创建 Indexer 并执行全量索引 ──
+	// ── Create Indexer and execute full index ──
 	idx := newRealIndexer(t)
 	defer idx.Close()
 
@@ -139,8 +139,8 @@ main();
 	})
 
 	t.Run("semantic_providers_registered", func(t *testing.T) {
-		// 验证 stats 中有已注册的语义 Provider
-		// tstypes.DefaultProviders 会注册 typescript / java / python 等
+		// Verify that stats contain registered semantic Providers
+		// tstypes.DefaultProviders registers typescript / java / python etc.
 		stats := idx.SemanticMgr().Stats()
 		assert.Greater(t, len(stats), 0, "should have registered providers")
 
@@ -150,7 +150,7 @@ main();
 			t.Logf("provider: name=%s lang=%s status=%s", s.Name, s.Language, s.Status)
 		}
 
-		// typescript-provider 是 tstypes 注册的进程内类型解析器
+		// typescript-provider is the in-process type resolver registered by tstypes
 		assert.True(t, providerNames["typescript-provider"] ||
 			hasProviderForLang(stats, "typescript") ||
 			hasProviderForLang(stats, "javascript"),
@@ -158,15 +158,15 @@ main();
 	})
 
 	t.Run("edges_confirmed", func(t *testing.T) {
-		// 语义增强后，至少某些边的置信度应为 EXTRACTED
+		// After semantic enrichment, at least some edges should have EXTRACTED confidence
 		confirmedCount := 0
 		for _, e := range idx.Graph().AllEdges() {
 			if e.Confidence >= 1.0 && e.ConfidenceLabel == "EXTRACTED" {
 				confirmedCount++
 			}
 		}
-		// 注意：tstypes 的补充型 Provider 不会修改已有边置信度（仅补充 AST 级关系）
-		// 部署了 LSP 的环境才会对 edges 做 ConfirmEdge
+		// Note: tstypes' supplementary Providers do not modify existing edge confidence (only supplement AST-level relations)
+		// Only environments with LSP deployed will perform ConfirmEdge on edges
 		if confirmedCount > 0 {
 			t.Logf("confirmed edges with EXTRACTED label: %d", confirmedCount)
 		}
@@ -177,16 +177,16 @@ main();
 		for _, e := range idx.Graph().AllEdges() {
 			edgeKinds[string(e.Kind)]++
 		}
-		// 验证基础结构关系边存在
+		// Verify basic structural relation edges exist
 		assert.Greater(t, edgeKinds["defines"], 0, "should have defines edges")
 		assert.Greater(t, edgeKinds["calls"], 0, "should have calls edges")
-		// implements / extends 应在 TypeScript 中被识别
+		// implements / extends should be recognized in TypeScript
 		t.Logf("edge kinds: %v", edgeKinds)
 	})
 }
 
 // =============================================================================
-// TestIndexFile_IncrementalEnrichment_Go 验证 Go 语言的语义增强
+// TestIndexFile_IncrementalEnrichment_Go verifies semantic enrichment for Go language
 // =============================================================================
 func TestIndexFile_IncrementalEnrichment_Go(t *testing.T) {
 	dir := t.TempDir()
@@ -230,9 +230,9 @@ func main() {
 		for _, n := range idx.Graph().AllNodes() {
 			nodeKinds[string(n.Kind)]++
 		}
-		// Go 应该解析出 function / method / interface 等节点
+		// Go should parse out function / method / interface and other nodes
 		assert.Greater(t, nodeKinds["function"], 0, "should have function nodes")
-		// interface / method 可能存在取决于提取器实现
+		// interface / method may or may not be present depending on extractor implementation
 		t.Logf("Go node kinds: %v", nodeKinds)
 	})
 
@@ -260,9 +260,9 @@ func main() {
 // TestIndexFile_IncrementalEnrichment_PHP
 // =============================================================================
 
-// TestIndexFile_IncrementalEnrichment_PHP 验证 PHP 文件的索引流程。
-// PHP 目前没有 tstypes 进程内类型解析器（默认注册的是 Java/Python/Ruby/Rust/TS/C#），
-// 若需要 PHP 语义增强，需在 .gortex.yaml 中配置 PHP LSP（如 intelephense）。
+// TestIndexFile_IncrementalEnrichment_PHP verifies the indexing flow for PHP files.
+// PHP currently has no tstypes in-process type resolver (default registrations are Java/Python/Ruby/Rust/TS/C#);
+// to enable PHP semantic enrichment, configure a PHP LSP (e.g. intelephense) in .gortex.yaml.
 func TestIndexFile_IncrementalEnrichment_PHP(t *testing.T) {
 	dir := t.TempDir()
 
@@ -333,12 +333,12 @@ main();
 
 		assert.Greater(t, nodeKinds["method"], 0, "should parse PHP methods")
 		assert.Greater(t, nodeKinds["file"], 0, "should parse PHP files")
-		// implements / extends 关系应该在语法解析阶段产出
+		// implements / extends relations should be produced during the syntax parsing phase
 	})
 }
 
 // =============================================================================
-// 辅助
+// Helpers
 // =============================================================================
 
 func hasProviderForLang(stats []semtypes.ProviderStatus, lang string) bool {

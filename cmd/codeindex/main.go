@@ -1,20 +1,20 @@
-// Package main 是 codeindex 的命令行入口工具。
+// Package main is the CLI entry point for codeindex.
 //
-// 用法：
+// Usage:
 //
-//	# 单仓库模式（自动发现 repoPrefix）
+//	# Single-repo mode (auto-discovers repoPrefix)
 //	codeindex --repo <path> --output json --out-file result.json
 //
-//	# 显式指定 repoPrefix（覆盖自动发现）
+//	# Explicitly specify repoPrefix (overrides auto-discovery)
 //	codeindex --repo <path> --repo-prefix my-org/my-repo --output json
 //
-//	# SQLite 持久化输出
+//	# SQLite persistent output
 //	codeindex --repo <path> --output sqlite --out-file result.sqlite
 //
-// 功能：
-//   - 自动发现 repoPrefix（go.mod → package.json → Cargo.toml → git remote → dirname）
-//   - 自动检测 workspace monorepo 并展开为多仓库模式
-//   - 支持 JSON 和 SQLite 两种输出格式
+// Features:
+//   - Auto-discovers repoPrefix (go.mod → package.json → Cargo.toml → git remote → dirname)
+//   - Auto-detects workspace monorepo and expands to multi-repo mode
+//   - Supports both JSON and SQLite output formats
 package main
 
 import (
@@ -33,7 +33,7 @@ import (
 	"go.uber.org/zap"
 )
 
-// outputFormat 定义支持的输出格式类型。
+// outputFormat defines the supported output format types.
 type outputFormat string
 
 const (
@@ -41,7 +41,7 @@ const (
 	formatSQLite outputFormat = "sqlite"
 )
 
-// cliArgs 表示命令行参数集合。
+// cliArgs represents the set of command-line arguments.
 type cliArgs struct {
 	repoPath           string
 	format             outputFormat
@@ -49,8 +49,8 @@ type cliArgs struct {
 	repoPrefix         string
 	workspace          string
 	workers            int
-	disLSP             bool // --dis-lsp 时禁用 LSP
-	disSCIP            bool // --dis-scip 时禁用 SCIP
+	disLSP             bool // --dis-lsp disables LSP
+	disSCIP            bool // --dis-scip disables SCIP
 	disCrash           bool // --dis-crash disables crash isolation
 	minConfidence      float64
 	includeSpeculative bool
@@ -68,7 +68,7 @@ func main() {
 	}
 }
 
-// parseFlags 解析并校验命令行参数。
+// parseFlags parses and validates command-line arguments.
 func parseFlags() cliArgs {
 	var args cliArgs
 
@@ -102,7 +102,7 @@ func parseFlags() cliArgs {
 		os.Exit(1)
 	}
 
-	// 校验仓库路径存在。
+	// Validate that the repository path exists.
 	if info, err := os.Stat(args.repoPath); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: cannot access repo path %q: %v\n", args.repoPath, err)
 		os.Exit(1)
@@ -114,7 +114,7 @@ func parseFlags() cliArgs {
 	return args
 }
 
-// runIndex 执行索引流程并输出结果。
+// runIndex executes the indexing pipeline and outputs the results.
 func runIndex(ctx context.Context, args cliArgs) error {
 	absRepo, err := filepath.Abs(args.repoPath)
 	if err != nil {
@@ -133,42 +133,42 @@ func runIndex(ctx context.Context, args cliArgs) error {
 		return fmt.Errorf("scan precontext: no repositories discovered")
 	}
 
-	// 创建日志记录器。
+	// Create logger.
 	logger := zap.NewNop()
 
-	// 创建语言提取器注册表。
+	// Create language extractor registry.
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 
 	repos := layout.Repos
 
 	if len(repos) == 1 {
-		// 单仓库模式。
+		// Single-repo mode.
 		return runSingleRepo(ctx, repos[0], args, logger, reg)
 	}
 
-	// 多仓库模式（workspace monorepo）。
+	// Multi-repo mode (workspace monorepo).
 	return runMultiRepo(ctx, repos, args, logger, reg)
 }
 
-// runSingleRepo 执行单仓库索引。
+// runSingleRepo executes single-repo indexing.
 func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
 	cfg := buildConfig(args, repoCtx)
 
-	// 根据输出格式选择存储后端。
+	// Select storage backend based on output format.
 	store, sqliteStore, err := createStore(args)
 	if err != nil {
 		return err
 	}
 
-	// 创建索引器。
+	// Create indexer.
 	idx, err := indexer.New(store, reg, cfg, logger)
 	if err != nil {
 		return fmt.Errorf("create indexer: %w", err)
 	}
 	defer idx.Close()
 
-	// 执行索引。
+	// Execute indexing.
 	fmt.Fprintf(os.Stderr, "Indexing repository: %s\n", repoCtx.Repo.RootPath)
 	fmt.Fprintf(os.Stderr, "  repo-prefix: %s", repoCtx.Repo.RepoPrefix)
 	if repoCtx.Repo.WorkspaceID != "" {
@@ -184,7 +184,7 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 	fmt.Fprintf(os.Stderr, "Index complete: nodes=%d edges=%d files=%d duration=%dms\n",
 		result.NodeCount, result.EdgeCount, result.FileCount, result.DurationMs)
 
-	// 根据格式输出结果。
+	// Output results based on format.
 	switch args.format {
 	case formatJSON:
 		return outputJSON(store, result, args)
@@ -197,9 +197,9 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 	return nil
 }
 
-// runMultiRepo 执行多仓库索引。
+// runMultiRepo executes multi-repo indexing.
 func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
-	// 多仓库模式必须使用 SQLite 持久化存储（共享图）。
+	// Multi-repo mode must use SQLite persistent storage (shared graph).
 	sqlitePath := args.outFile
 	if sqlitePath == "" {
 		sqlitePath = "codeindex.sqlite"
@@ -214,10 +214,10 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 		return fmt.Errorf("open sqlite store: %w", err)
 	}
 
-	// 创建 MultiIndexer。
+	// Create MultiIndexer.
 	mi := indexer.NewMultiIndexer(store, reg, logger)
 
-	// 注册 workspace。
+	// Register workspace.
 	workspaceID := repos[0].Repo.WorkspaceID
 	if workspaceID == "" {
 		workspaceID = filepath.Base(repos[0].Repo.RootPath)
@@ -234,7 +234,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	}
 	mi.RegisterWorkspace(workspaceID, repoPrefixes)
 
-	// 执行所有仓库索引。
+	// Execute indexing for all repos.
 	fmt.Fprintf(os.Stderr, "Indexing workspace %q with %d repos\n", workspaceID, len(repos))
 	for _, r := range repos {
 		fmt.Fprintf(os.Stderr, "  - %s (prefix: %s)\n", r.Repo.RootPath, r.Repo.RepoPrefix)
@@ -245,7 +245,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 		return fmt.Errorf("multi-repo index failed: %w", err)
 	}
 
-	// 合并结果。
+	// Merge results.
 	combined := &indexer.IndexResult{}
 	for _, r := range result.RepoResults {
 		combined.NodeCount += r.NodeCount
@@ -260,7 +260,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 		len(repos), combined.NodeCount, combined.EdgeCount, combined.FileCount,
 		result.CrossRepoResolved, result.DurationMs)
 
-	// 输出结果。
+	// Output results.
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}
@@ -271,7 +271,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	return nil
 }
 
-// createStore 根据输出格式创建存储后端。
+// createStore creates a storage backend based on the output format.
 func createStore(args cliArgs) (graph_store.Store, *graph_sqlite.Store, error) {
 	switch args.format {
 	case formatSQLite:
@@ -295,7 +295,7 @@ func createStore(args cliArgs) (graph_store.Store, *graph_sqlite.Store, error) {
 	return nil, nil, fmt.Errorf("unsupported format: %s", args.format)
 }
 
-// buildConfig 根据命令行参数和仓库信息构建索引配置。
+// buildConfig builds the indexing configuration from CLI args and repo info.
 func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.MaxWorkers = args.workers
@@ -307,7 +307,7 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig 
 	return cfg
 }
 
-// 编译期引用检查。
+// Compile-time reference check.
 var (
 	_ *graph_memory.Graph
 )

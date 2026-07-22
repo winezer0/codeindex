@@ -1,4 +1,4 @@
-// Package drupal 提供 Drupal 框架 routing.yml 路由契约提取功能。
+// Package cfgscan provides Drupal framework routing.yml route contract extraction.
 package cfgscan
 
 import (
@@ -10,24 +10,24 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// DrupalExtractor 检测 Drupal routing.yml 中的路由定义。
+// DrupalExtractor detects route definitions in Drupal routing.yml.
 type DrupalExtractor struct{}
 
-// 路由名称 + path 行匹配。
+// Route name + path line matching.
 var drupalRouteRe = regexp.MustCompile(`(?m)^(\w+):\s*\n\s+path:\s*['"]([^'"]+)['"]`)
 
-// HTTP methods 行匹配。
+// HTTP methods line matching.
 var drupalMethodsRe = regexp.MustCompile(`methods:\s*\[([^\]]+)\]`)
 
-// Controller 行匹配。
+// Controller line matching.
 var drupalControllerRe = regexp.MustCompile(`_controller:\s*['"]([^'"]+)['"]`)
 
-// SupportedLanguages 返回支持的语言列表。
+// SupportedLanguages returns the list of supported languages.
 func (e *DrupalExtractor) SupportedLanguages() []string {
 	return []string{"php"}
 }
 
-// Extract 扫描 Drupal routing.yml 中的路由定义并返回契约。
+// Extract scans route definitions in Drupal routing.yml and returns contracts.
 func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	if !strings.Contains(filePath, ".routing.yml") {
 		return nil
@@ -68,7 +68,7 @@ func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.St
 	return out
 }
 
-// findController 浠庤矾鐢卞畾涔夌殑鍚庣画鏂囨湰涓彁鍙?controller銆?
+// findController extracts the controller from the subsequent text of a route definition.
 func findController(text string, routeStart int) string {
 	segment := text[routeStart:]
 	if m := drupalControllerRe.FindStringSubmatchIndex(segment); m != nil {
@@ -77,7 +77,7 @@ func findController(text string, routeStart int) string {
 	return ""
 }
 
-// findMethod 浠庤矾鐢卞畾涔夌殑鍚庣画鏂囨湰涓彁鍙?HTTP method銆?
+// findMethod extracts the HTTP method from the subsequent text of a route definition.
 func findMethod(text string, routeStart int) string {
 	segment := text[routeStart:]
 	if m := drupalMethodsRe.FindStringSubmatchIndex(segment); m != nil {

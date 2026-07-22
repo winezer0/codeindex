@@ -20,84 +20,84 @@ func newMultiIndexer(t *testing.T) *indexer.MultiIndexer {
 	return indexer.NewMultiIndexer(g, reg, zap.NewNop())
 }
 
-// TestMultiIndexer_RegisterWorkspace 验证 workspace 注册和查询。
+// TestMultiIndexer_RegisterWorkspace verifies workspace registration and querying.
 func TestMultiIndexer_RegisterWorkspace(t *testing.T) {
 	mi := newMultiIndexer(t)
 
-	// 注册 workspace
+	// Register workspace
 	mi.RegisterWorkspace("myapp", []string{"frontend", "backend", "shared"})
 
-	// 验证 workspace 成员查询
+	// Verify workspace member query
 	repos := mi.WorkspaceRepos("myapp")
 	assert.Len(t, repos, 3)
 	assert.Contains(t, repos, "frontend")
 	assert.Contains(t, repos, "backend")
 	assert.Contains(t, repos, "shared")
 
-	// 验证空 workspace
+	// Verify empty workspace
 	assert.Nil(t, mi.WorkspaceRepos("nonexistent"))
 }
 
-// TestMultiIndexer_SameWorkspace 验证同 workspace 判定。
+// TestMultiIndexer_SameWorkspace verifies same-workspace determination.
 func TestMultiIndexer_SameWorkspace(t *testing.T) {
 	mi := newMultiIndexer(t)
 	mi.RegisterWorkspace("myapp", []string{"frontend", "backend"})
 	mi.RegisterWorkspace("other", []string{"service-a"})
 
-	// 同 workspace
+	// Same workspace
 	assert.True(t, mi.SameWorkspace("frontend", "backend"))
 	assert.True(t, mi.SameWorkspace("backend", "frontend"))
 
-	// 不同 workspace
+	// Different workspace
 	assert.False(t, mi.SameWorkspace("frontend", "service-a"))
 
-	// 未注册
+	// Not registered
 	assert.False(t, mi.SameWorkspace("unknown", "frontend"))
 }
 
-// TestMultiIndexer_CanCrossWorkspace 验证跨 workspace 依赖声明。
+// TestMultiIndexer_CanCrossWorkspace verifies cross-workspace dependency declaration.
 func TestMultiIndexer_CanCrossWorkspace(t *testing.T) {
 	mi := newMultiIndexer(t)
 	mi.RegisterWorkspace("myapp", []string{"frontend", "backend"})
 	mi.RegisterWorkspace("lib", []string{"utils"})
 	mi.RegisterWorkspace("external", []string{"third-party"})
 
-	// 声明 myapp 依赖 lib
+	// Declare myapp depends on lib
 	mi.SetCrossWorkspaceDeps("myapp", "lib")
 
-	// 同 workspace 始终允许
+	// Same workspace always allowed
 	assert.True(t, mi.CanCrossWorkspace("myapp", "myapp"))
 
-	// 声明的跨 workspace 依赖允许
+	// Declared cross-workspace dependency allowed
 	assert.True(t, mi.CanCrossWorkspace("myapp", "lib"))
 
-	// 未声明的跨 workspace 不允许
+	// Undeclared cross-workspace not allowed
 	assert.False(t, mi.CanCrossWorkspace("myapp", "external"))
 
-	// 反向未声明也不允许
+	// Reverse direction also not allowed when undeclared
 	assert.False(t, mi.CanCrossWorkspace("lib", "myapp"))
 }
 
-// TestMultiIndexer_workspaceForRepo 验证 repo → workspace 反向查找。
+// TestMultiIndexer_workspaceForRepo verifies repo → workspace reverse lookup.
 func TestMultiIndexer_workspaceForRepo(t *testing.T) {
 	mi := newMultiIndexer(t)
 	mi.RegisterWorkspace("myapp", []string{"frontend", "backend"})
 
-	// workspaceForRepo 通过 workspaceForRepo 方法暴露（小写，包内可测试）
-	// 注意：workspaceForRepo 是包级方法，在 _test 包中不可直接调用
-	// 我们通过 WorkspaceRepos 间接验证
+	// workspaceForRepo is exposed via the workspaceForRepo method (lowercase, testable within package)
+	// Note: workspaceForRepo is a package-level method, not directly callable from _test package
+	// We indirectly verify via WorkspaceRepos
 	repos := mi.WorkspaceRepos("myapp")
 	assert.Contains(t, repos, "frontend")
 }
 
-// TestMultiIndexer_IndexSingle 验证单仓库索引。
+// TestMultiIndexer_IndexSingle verifies single-repository indexing.
 func TestMultiIndexer_IndexSingle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
 	}
 
 	dir := t.TempDir()
-	// 写一个简单的 Go 文件
+	// Write a simple Go file
 	writeFile(t, dir, "go.mod", "module example.com/test\ngo 1.21\n")
 	writeFile(t, dir, "main.go", `package main
 func main() { println("hello") }
@@ -120,7 +120,7 @@ func main() { println("hello") }
 	assert.Greater(t, res.NodeCount, 0)
 }
 
-// TestMultiIndexer_IndexSingleRequiresPrecontext 验证生产多仓库入口不再隐式执行 Phase0。
+// TestMultiIndexer_IndexSingleRequiresPrecontext verifies that the production multi-repo entry point no longer implicitly executes Phase0.
 func TestMultiIndexer_IndexSingleRequiresPrecontext(t *testing.T) {
 	mi := newMultiIndexer(t)
 	res, err := mi.IndexSingle(t.Context(), indexer.RepoConfig{

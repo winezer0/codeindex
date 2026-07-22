@@ -15,7 +15,7 @@ func TestMakeHTTPContractID_NormalizesPath(t *testing.T) {
 	require.Equal(t, []string{"id"}, params)
 }
 
-// TestMakeContractIDSeparatesProtocols 验证相同服务方法不会跨协议碰撞。
+// TestMakeContractIDSeparatesProtocols verifies that identical service methods do not collide across protocols.
 func TestMakeContractIDSeparatesProtocols(t *testing.T) {
 	grpcID := MakeContractID(ContractGRPC, "GetUser", "GetUser", "UserService", "")
 	thriftID := MakeContractID(ContractThrift, "GetUser", "GetUser", "UserService", "")

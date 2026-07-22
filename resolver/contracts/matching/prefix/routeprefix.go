@@ -1,4 +1,4 @@
-// Package routeprefix 提供路由前缀处理功能。
+// Package routeprefix provides route prefix handling.
 package prefix
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// normalizePrefix 确保路由前缀以 '/' 开头。
+// normalizePrefix ensures the route prefix starts with '/'.
 func normalizePrefix(prefix string) string {
 	prefix = strings.TrimSuffix(prefix, "/")
 	if prefix == "" {
@@ -21,7 +21,7 @@ func normalizePrefix(prefix string) string {
 	return prefix
 }
 
-// JoinPrefix 将路由前缀与路径拼接。
+// JoinPrefix joins the route prefix with the path.
 func JoinPrefix(prefix, path string) string {
 	prefix = strings.TrimSuffix(prefix, "/")
 	path = strings.TrimPrefix(path, "/")
@@ -31,7 +31,7 @@ func JoinPrefix(prefix, path string) string {
 	return prefix + "/" + path
 }
 
-// ApplyPrefix 对所有契约应用路由前缀（使用 canonical 路径）。
+// ApplyPrefix applies the route prefix to all contracts (using canonical paths).
 func ApplyPrefix(contracts []model.Contract, prefix string) []model.Contract {
 	if prefix == "" {
 		return contracts
@@ -49,7 +49,7 @@ func ApplyPrefix(contracts []model.Contract, prefix string) []model.Contract {
 	return contracts
 }
 
-// DetectCommonPrefix 从文件路径列表检测共同前缀。
+// DetectCommonPrefix detects the common prefix from a list of file paths.
 func DetectCommonPrefix(paths []string) string {
 	if len(paths) == 0 {
 		return ""
@@ -64,13 +64,13 @@ func DetectCommonPrefix(paths []string) string {
 	return prefix
 }
 
-// ResolveRelativePath 解析相对路径。
+// ResolveRelativePath resolves a relative path.
 func ResolveRelativePath(basePath, relPath string) string {
 	baseDir := filepath.Dir(basePath)
 	return filepath.ToSlash(filepath.Join(baseDir, relPath))
 }
 
-// JoinRouterPrefixes 分析源文件中的路由器前缀声明，更新契约的路径元数据。
+// JoinRouterPrefixes analyzes router prefix declarations in source files and updates contract path metadata.
 func JoinRouterPrefixes(reg *model.Registry, scanFiles []string, srcFor func(filePath string) []byte) {
 	if reg == nil || srcFor == nil {
 		return
@@ -89,7 +89,7 @@ func JoinRouterPrefixes(reg *model.Registry, scanFiles []string, srcFor func(fil
 	}
 }
 
-// applyPrefixesToFile 将检测到的前缀应用到指定文件的全部契约。
+// applyPrefixesToFile applies detected prefixes to all contracts in the specified file.
 func applyPrefixesToFile(reg *model.Registry, filePath string, prefixes []RouterPrefix) {
 	contracts := reg.ByFile(filePath)
 	if len(contracts) == 0 {
@@ -100,7 +100,7 @@ func applyPrefixesToFile(reg *model.Registry, filePath string, prefixes []Router
 	}
 }
 
-// applyPrefixesToContract 对单个契约依次应用所有前缀并回写注册表。
+// applyPrefixesToContract applies all prefixes to a single contract sequentially and writes back to the registry.
 func applyPrefixesToContract(reg *model.Registry, c model.Contract, prefixes []RouterPrefix) {
 	originalID := c.ID
 	path := ""
@@ -124,7 +124,7 @@ func applyPrefixesToContract(reg *model.Registry, c model.Contract, prefixes []R
 	reg.ReplaceByID(originalID, []model.Contract{c})
 }
 
-// cloneMeta 深拷贝 Meta map。
+// cloneMeta deep-copies the Meta map.
 func cloneMeta(meta map[string]any) map[string]any {
 	if meta == nil {
 		return nil

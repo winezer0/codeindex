@@ -7,7 +7,7 @@ import (
 
 const viaContracts = "contracts"
 
-// contractNode 将 Contract 转换为规范 KindContract 节点。
+// contractNode converts a Contract to a canonical KindContract node.
 func contractNode(c model.Contract) *basetypes.Node {
 	nodeID := model.ContractNodeID(c)
 	meta := map[string]any{
@@ -35,7 +35,7 @@ func contractNode(c model.Contract) *basetypes.Node {
 	}
 }
 
-// contractSymbolEdges 为 Contract 构造符号到契约的关系边。
+// contractSymbolEdges constructs symbol-to-contract relationship edges for a Contract.
 func contractSymbolEdges(c model.Contract) []*basetypes.Edge {
 	if c.SymbolID == "" || c.ID == "" {
 		return nil

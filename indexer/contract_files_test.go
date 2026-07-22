@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestContractSourceLanguage 验证 contract-only 扩展名识别不扩散到普通文件。
+// TestContractSourceLanguage verifies that contract-only extension recognition does not spread to ordinary files.
 func TestContractSourceLanguage(t *testing.T) {
 	tests := []struct {
 		path string

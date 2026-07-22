@@ -7,57 +7,68 @@ import (
 	"strings"
 )
 
-// 包管理器工作区 指由根配置文件声明一系列子成员包的项目组织形式，
-// 该概念与本项目中用于仓库分组的 WorkspaceID、跨仓库关联边相互独立。
-// 目前支持三类生态的工作区解析：
+// Package manager workspace refers to a project organization where the root
+// configuration file declares a series of sub-member packages. This concept
+// is independent of WorkspaceID (used for repo grouping) and cross-repo
+// association edges in this project.
 //
-// 1. npm / yarn：根目录 package.json，通过 workspaces 数组声明成员；
-//    也兼容 Yarn 支持的对象写法 { "workspaces": { "packages": [...] } }，
-//    配置项支持通配符路径或普通目录路径。
-// 2. pnpm：通过 pnpm-workspace.yaml 文件，顶层 packages 列表定义工作区成员。
-// 3. Cargo(Rust)：根目录 Cargo.toml，通过 [workspace] 下 members 配置成员包，
-//    同时支持可选 exclude 排除列表，配置项同样支持通配符格式。
+// Currently supports workspace resolution for three ecosystems:
 //
-// 检测逻辑会先识别工作区根配置；再通过 ResolveMembers
-// 结合文件系统解析通配符，得到真实的成员配置文件路径。
+// 1. npm / yarn: root package.json declares members via the workspaces array;
+//    also compatible with Yarn's object form { "workspaces": { "packages": [...] } }.
+//    Entries support glob patterns or plain directory paths.
+// 2. pnpm: the top-level packages list in pnpm-workspace.yaml defines members.
+// 3. Cargo (Rust): root Cargo.toml declares member packages under [workspace].members,
+//    with an optional exclude list. Entries also support glob patterns.
+//
+// Detection first identifies the workspace root configuration; ResolveMembers
+// then expands globs against the filesystem to resolve real member manifest paths.
 
-// WorkspaceEcosystem 用于标识工作区根目录对应的包管理器类型，
-// 该字符串同时作为虚拟根节点唯一标识的命名空间前缀。
+// WorkspaceEcosystem identifies the package manager type for a workspace root.
+// The string also serves as the namespace prefix for the virtual root node's
+// unique identifier.
 type WorkspaceEcosystem string
 
 const (
-	// WorkspaceNPM 同时适配 npm 与 yarn 工作区。
-	// 二者均基于 package.json 的 workspaces 字段实现，且通配符规则一致，因此统一使用该标识。
+	// WorkspaceNPM covers both npm and yarn workspaces.
+	// Both rely on the workspaces field in package.json with identical glob rules,
+	// so they share a single identifier.
 	WorkspaceNPM   WorkspaceEcosystem = "npm"
 	WorkspacePnpm  WorkspaceEcosystem = "pnpm"
 	WorkspaceCargo WorkspaceEcosystem = "cargo"
 )
 
-// WorkspaceManifest 表示已识别到的包管理器工作区根配置信息
-// 包含所属包管理器类型、根配置文件相对路径、原始成员匹配规则；
-// 此处仅原样读取配置规则，尚未解析通配符，需调用 ResolveMembers 完成展开
+// WorkspaceManifest holds the recognized package-manager workspace root info:
+// the ecosystem type, the root config file's relative path, and the raw member
+// patterns. Patterns are read verbatim here; globs are NOT expanded — call
+// ResolveMembers to resolve them.
 type WorkspaceManifest struct {
 	Ecosystem WorkspaceEcosystem
-	// ManifestPath 工作区根配置文件的仓库相对路径，例如 package.json、pnpm-workspace.yaml、Cargo.toml
+	// ManifestPath is the repo-relative path of the workspace root config file,
+	// e.g. package.json, pnpm-workspace.yaml, or Cargo.toml.
 	ManifestPath string
-	// Patterns 工作区声明的成员匹配规则，支持通配符格式（如 packages/*）或普通目录路径（如 apps/web）
+	// Patterns are the member matching rules declared by the workspace, supporting
+	// glob patterns (e.g. packages/*) or plain directory paths (e.g. apps/web).
 	Patterns []string
-	// Exclude 配置需要排除的成员规则
-	// 仅 Cargo 工作区的 [workspace] exclude 配置会填充该字段；npm、pnpm 无排除配置，该字段默认为空
+	// Exclude lists member rules to omit. Only Cargo's [workspace] exclude
+	// populates this field; npm and pnpm have no exclude mechanism, so it stays
+	// empty for them.
 	Exclude []string
 }
 
-// WorkspaceMember 代表解析完成后的工作区子成员包
-// 存储成员包对应的配置文件仓库相对路径（即成员关联边指向的文件节点），以及成员包所在目录的仓库相对路径
+// WorkspaceMember represents a resolved workspace sub-member.
+// It stores the member's manifest repo-relative path (the file node the
+// membership edge points to) and the member directory's repo-relative path.
 type WorkspaceMember struct {
-	// ManifestPath 成员包配置文件的仓库相对路径
-	// npm/pnpm 对应 package.json，Cargo 对应 Cargo.toml
+	// ManifestPath is the repo-relative path of the member's manifest file.
+	// npm/pnpm use package.json; Cargo uses Cargo.toml.
 	ManifestPath string
-	// Dir 成员包所在目录的仓库相对路径
+	// Dir is the repo-relative path of the member's directory.
 	Dir string
 }
 
-// memberManifestName 根据工作区所属包管理器类型，返回成员包根目录对应的配置文件名
+// memberManifestName returns the manifest filename for a member directory
+// based on the workspace ecosystem type.
 func memberManifestName(eco WorkspaceEcosystem) string {
 	if eco == WorkspaceCargo {
 		return "Cargo.toml"
@@ -65,11 +76,11 @@ func memberManifestName(eco WorkspaceEcosystem) string {
 	return "package.json"
 }
 
-// Detect 从仓库根目录依次检测各类包管理器工作区配置
-// 按 npm/yarn → pnpm → Cargo 的顺序查找，返回首个识别到的工作区信息；
-// 若当前仓库并非工作区根目录，则返回 nil。
-// 同一仓库一般仅使用一种包管理器，因此匹配到第一个结果即终止查找。
-// repoRoot 为文件系统绝对路径。
+// Detect scans the repo root for package-manager workspace configurations
+// in order: npm/yarn → pnpm → Cargo. It returns the first match, or nil if
+// the repo is not a workspace root. Most repos use a single package manager,
+// so the search stops at the first hit.
+// repoRoot is an absolute filesystem path.
 func Detect(repoRoot string) *WorkspaceManifest {
 	if repoRoot == "" {
 		return nil
@@ -108,13 +119,15 @@ func Detect(repoRoot string) *WorkspaceManifest {
 	return nil
 }
 
-// ResolveMembers 基于文件系统展开工作区配置中的匹配规则
-// repoRoot 为仓库根目录绝对路径。遍历目录并筛选出同时满足：匹配成员规则、
-// 包含对应包管理器配置文件的目录，最终封装为工作区成员对象返回。
-// 支持通配符（如 packages/*）与普通目录路径两种写法，命中排除规则的目录会被剔除。
+// ResolveMembers expands the workspace patterns against the filesystem.
+// repoRoot is the repo's absolute path. It finds directories that both match
+// a member pattern and contain the ecosystem's manifest file, then wraps them
+// as WorkspaceMember values. Supports globs (e.g. packages/*) and plain
+// directory paths; directories matching an exclude rule are skipped.
 //
-// 工作区根目录本身不会作为成员返回；即便配置中主动包含根目录，后续生成节点与边时也会自动跳过。
-// 结果按配置文件路径排序，保证多次运行输出结果稳定一致。
+// The workspace root itself is never returned as a member — even if explicitly
+// listed, it is skipped when nodes and edges are produced. Results are sorted
+// by manifest path for deterministic output across runs.
 func ResolveMembers(repoRoot string, m *WorkspaceManifest) []WorkspaceMember {
 	if repoRoot == "" || m == nil {
 		return nil
@@ -162,9 +175,11 @@ func ResolveMembers(repoRoot string, m *WorkspaceManifest) []WorkspaceMember {
 	return members
 }
 
-// expandMemberPattern 解析单条成员匹配规则，返回所有匹配的仓库相对目录路径
-// 不含通配符则按纯目录路径处理；包含 *、?、[ 等通配符时，通过文件系统通配匹配展开
-// 仅筛选目录类型，返回路径统一使用斜杠分隔且为仓库相对路径，根目录以 "." 表示
+// expandMemberPattern resolves a single member pattern to matching
+// repo-relative directory paths. Plain paths are treated as literal
+// directories; patterns containing *, ?, or [ are expanded via filesystem
+// glob. Only directories are returned. Paths use forward slashes and are
+// repo-relative; the root directory is represented as ".".
 func expandMemberPattern(repoRoot, pattern string) []string {
 	pattern = strings.TrimSpace(pattern)
 	if pattern == "" {
@@ -204,9 +219,11 @@ func expandMemberPattern(repoRoot, pattern string) []string {
 	return dirs
 }
 
-// WorkspaceRootNodeID 生成工作区根节点的标准唯一标识
-// 统一使用 pkgws:: 作为虚拟命名空间前缀，与现有 module::、ext:: 规范保持一致。
-// 组合包管理器类型+仓库相对根目录，可区分同一仓库内多个嵌套工作区（如 npm 内部嵌套 Cargo 工作区）。
+// WorkspaceRootNodeID builds the canonical unique ID for a workspace root node.
+// It uses pkgws:: as the virtual namespace prefix, consistent with the
+// existing module:: and ext:: conventions. Combining the ecosystem type with
+// the repo-relative root directory distinguishes nested workspaces within the
+// same repo (e.g. a Cargo workspace nested inside an npm workspace).
 func WorkspaceRootNodeID(eco WorkspaceEcosystem, rootDir string) string {
 	rootDir = filepath.ToSlash(strings.TrimSpace(rootDir))
 	if rootDir == "" {
@@ -232,8 +249,8 @@ func cleanPatterns(in []string) []string {
 	return out
 }
 
-// unquoteYAMLScalar 移除 YAML 标量值首尾成对的单引号或双引号
-// 本身无引号的内容直接原样返回
+// unquoteYAMLScalar strips matching surrounding single or double quotes from
+// a YAML scalar value. Values without quotes are returned unchanged.
 func unquoteYAMLScalar(s string) string {
 	if len(s) >= 2 {
 		if (s[0] == '\'' && s[len(s)-1] == '\'') || (s[0] == '"' && s[len(s)-1] == '"') {
@@ -243,13 +260,13 @@ func unquoteYAMLScalar(s string) string {
 	return s
 }
 
-// dirExists 判断指定绝对路径是否存在且为目录
+// dirExists reports whether the given absolute path exists and is a directory.
 func dirExists(absPath string) bool {
 	info, err := os.Stat(absPath)
 	return err == nil && info.IsDir()
 }
 
-// fileExists 判断指定绝对路径是否存在且为普通文件
+// fileExists reports whether the given absolute path exists and is a regular file.
 func fileExists(absPath string) bool {
 	info, err := os.Stat(absPath)
 	return err == nil && !info.IsDir()

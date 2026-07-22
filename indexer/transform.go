@@ -14,46 +14,47 @@ import (
 	"go.uber.org/zap"
 )
 
-// defaultTransformTimeout 限制变换子进程的默认超时时间。
+// defaultTransformTimeout limits the default timeout for transform subprocesses.
 const defaultTransformTimeout = 30 * time.Second
 
-// contentTransform 在解析前重写文件的原始字节（偏移量可能发生变化）。
+// contentTransform rewrites the raw bytes of a file before parsing (offsets may change).
 type contentTransform interface {
 	name() string
 	matches(path string) bool
 	apply(path string, src []byte) ([]byte, error)
-	// asLanguage 返回此变换将匹配文件重新归类为的语言，""表示不重新归类。
+	// asLanguage returns the language this transform reclassifies matched files as, "" means no reclassification.
 	asLanguage() string
 }
 
-// preParseTransform 在解析前重写文件字节，但不改变任何字节的偏移量——
-// 其输出与输入的长度完全相同，因此每个符号的行/列位置相对于原始文件保持不变。
-// 它在偏移量变化的 contentTransforms（BOM 剥离、命令重写）之前运行，
-// 所以 preParseTransform 始终看到原始布局。
+// preParseTransform rewrites file bytes before parsing without changing any byte offsets—
+// its output is exactly the same length as its input, so each symbol's line/column position
+// remains relative to the original file.
+// It runs before offset-changing contentTransforms (BOM stripping, command rewriting),
+// so preParseTransform always sees the original layout.
 type preParseTransform interface {
 	name() string
 	matches(path string) bool
-	// rewrite 返回变换后的字节。它必须返回与 src 相同长度的切片；
-	// pipeline 会丢弃（并记录日志）改变长度的结果，以确保偏移保留保证不会被悄悄破坏。
+	// rewrite returns the transformed bytes. It must return a slice of the same length as src;
+	// the pipeline discards (and logs) length-changing results to ensure the offset-preservation guarantee is not silently broken.
 	rewrite(path string, src []byte) []byte
 }
 
-// transformPipeline 在解析器看到文件之前，按顺序对其字节应用一组内容变换。
-// 偏移保留的 prePass 先运行，然后是偏移变化的变换。
+// transformPipeline applies a set of content transforms to a file's bytes in order before the parser sees it.
+// Offset-preserving prePass runs first, followed by offset-changing transforms.
 type transformPipeline struct {
 	prePass    []preParseTransform
 	transforms []contentTransform
 	logger     *zap.Logger
 }
 
-// newTransformPipeline 构建管道：
-// 始终启用的 BOM 剥离器，然后是每条用户声明的外部命令变换（按配置顺序）。
+// newTransformPipeline builds the pipeline:
+// always-on BOM stripper, followed by each user-declared external command transform (in config order).
 func newTransformPipeline(rules []TransformRule, logger *zap.Logger) *transformPipeline {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
 	p := &transformPipeline{logger: logger}
-	// 偏移保留的预解析槽：将对解析器有害的区域空白化，而不移位位置。
+	// Offset-preserving pre-parse slot: blanks out parser-harming regions without shifting positions.
 	p.prePass = append(p.prePass, csharpPreprocBlankTransform{})
 	p.transforms = append(p.transforms, bomStripTransform{})
 	for _, r := range rules {
@@ -67,20 +68,20 @@ func newTransformPipeline(rules []TransformRule, logger *zap.Logger) *transformP
 	return p
 }
 
-// addPrePass 注册一个偏移保留的预解析变换。
+// addPrePass registers an offset-preserving pre-parse transform.
 func (p *transformPipeline) addPrePass(t preParseTransform) {
 	p.prePass = append(p.prePass, t)
 }
 
-// run 按顺序将每个匹配的变换应用于 src。
-// 出错的变换会被记录日志并跳过——保留前一阶段的字节，因此一个失败的处理器不会丢弃文件。
+// run applies each matching transform to src in order.
+// Failed transforms are logged and skipped—preserving the previous stage's bytes so a failed handler does not discard the file.
 func (p *transformPipeline) run(path string, src []byte) []byte {
 	if p == nil {
 		return src
 	}
 	out := src
-	// 偏移保留的预解析槽先执行：在不移动任何字节的情况下中和对解析器有害的区域，
-	// 因此下面的偏移变化变换仍然看到原始布局，位置保持精确。
+	// Offset-preserving pre-parse slot runs first: neutralizes parser-harming regions without moving any bytes,
+	// so the offset-changing transforms below still see the original layout with positions intact.
 	for _, t := range p.prePass {
 		if !t.matches(path) {
 			continue
@@ -109,8 +110,8 @@ func (p *transformPipeline) run(path string, src []byte) []byte {
 	return out
 }
 
-// languageFor 返回某个变换将 path 重新归类为的语言，或 "" 表示没有变换匹配。
-// 允许扩展名不被原生索引的文件（例如 .pdf）仍然到达提取器。
+// languageFor returns the language a transform reclassifies path as, or "" if no transform matches.
+// Allows files with extensions not natively indexed (e.g. .pdf) to still reach the extractor.
 func (p *transformPipeline) languageFor(path string) string {
 	if p == nil {
 		return ""
@@ -123,11 +124,11 @@ func (p *transformPipeline) languageFor(path string) string {
 	return ""
 }
 
-// sniffPrefixBytes 限制在注册表无法识别扩展名的文件上进行 shebang 探测时读取的前缀大小。
+// sniffPrefixBytes limits the prefix size read for shebang detection on files whose extension is not recognized by the registry.
 const sniffPrefixBytes = 512
 
-// readSniffPrefix 从 path 读取最多 sniffPrefixBytes 字节进行内容探测。
-// 任何错误时返回 nil——调用者将 nil 前缀视为"没有可用内容"，降级为基于名称的检测。
+// readSniffPrefix reads up to sniffPrefixBytes bytes from path for content sniffing.
+// Returns nil on any error—callers treat a nil prefix as "no content available" and fall back to name-based detection.
 func readSniffPrefix(path string) []byte {
 	f, err := os.Open(path)
 	if err != nil {
@@ -142,13 +143,13 @@ func readSniffPrefix(path string) []byte {
 	return buf[:n]
 }
 
-// effectiveLanguage 检测文件的语言：
-// 首先使用原生扩展名映射（当 src 存在时，用内容探测消除歧义扩展名，如 .h、.m）；
-// 然后对未知扩展名的脚本进行 `#!` shebang 回退（当调用者没有内容时读取有界前缀）；
-// 最后是任何将其重新归类的变换规则。
+// effectiveLanguage detects the language of a file:
+// first using native extension mapping (when src is present, uses content sniffing to disambiguate ambiguous extensions like .h, .m);
+// then `#!` shebang fallback for scripts with unknown extensions (reads a bounded prefix when caller has no content);
+// finally any transform rule that reclassifies it.
 //
-// src 可以为 nil——在遍历时和陈旧性检查时没有读取文件的调用者传 nil，
-// 仍然通过有界前缀读取获得 shebang 回退。
+// src may be nil—callers that do not read the file during traversal and staleness checks pass nil,
+// still getting shebang fallback via bounded prefix read.
 func (idx *Indexer) effectiveLanguage(path string, src []byte) (string, bool) {
 	if lang, ok := idx.registry.DetectLanguageContent(path, src); ok {
 		return lang, true
@@ -169,11 +170,11 @@ func (idx *Indexer) effectiveLanguage(path string, src []byte) (string, bool) {
 	return "", false
 }
 
-// --- 内置变换：BOM 剥离 -------------------------------------------------
+// --- Built-in transform: BOM stripping -------------------------------------------------
 
-// bomStripTransform 删除前导的 UTF-8 / UTF-16 字节序标记。
-// BOM 在偏移量 0 处对 tree-sitter 语法来说不是空白，会破坏第一个 token
-// （例如 Go 文件的 `package` 子句），所以剥离它始终是正确的——此变换对每个文件都开启。
+// bomStripTransform removes leading UTF-8 / UTF-16 byte order marks.
+// A BOM at offset 0 is not whitespace to tree-sitter grammar and corrupts the first token
+// (e.g. the `package` clause of a Go file), so stripping it is always correct—this transform is on for every file.
 type bomStripTransform struct{}
 
 func (bomStripTransform) name() string        { return "bom-strip" }
@@ -183,7 +184,7 @@ func (bomStripTransform) apply(_ string, src []byte) ([]byte, error) {
 	return stripBOM(src), nil
 }
 
-// stripBOM 丢弃前导的 UTF-8、UTF-16LE 或 UTF-16BE 字节序标记。
+// stripBOM discards leading UTF-8, UTF-16LE, or UTF-16BE byte order marks.
 func stripBOM(src []byte) []byte {
 	switch {
 	case len(src) >= 3 && src[0] == 0xEF && src[1] == 0xBB && src[2] == 0xBF:
@@ -197,9 +198,9 @@ func stripBOM(src []byte) []byte {
 	}
 }
 
-// --- 用户可插拔：外部命令 --------------------------------------------------
+// --- User-pluggable: external command --------------------------------------------------
 
-// commandTransform 通过外部程序管道处理文件内容：内容从 stdin 输入，变换后的内容从 stdout 输出。
+// commandTransform pipes file content through an external program: content goes in via stdin, transformed content comes out via stdout.
 type commandTransform struct {
 	rname   string
 	glob    string
@@ -235,7 +236,7 @@ func (c *commandTransform) matches(path string) bool {
 	}
 	matched, err := filepath.Match(c.glob, filepath.ToSlash(path))
 	if err != nil {
-		// 无效的 glob 模式：降级为后缀匹配
+		// Invalid glob pattern: fall back to suffix matching
 		return strings.HasSuffix(filepath.ToSlash(path), strings.TrimPrefix(c.glob, "*"))
 	}
 	return matched
@@ -244,7 +245,7 @@ func (c *commandTransform) matches(path string) bool {
 func (c *commandTransform) apply(_ string, src []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
 	defer cancel()
-	// argv 是操作员声明的配置，不是用户派生的输入。
+	// argv is operator-declared configuration, not user-derived input.
 	cmd := exec.CommandContext(ctx, c.argv[0], c.argv[1:]...) //nolint:gosec
 	cmd.Stdin = bytes.NewReader(src)
 	var out, errBuf bytes.Buffer
@@ -259,18 +260,18 @@ func (c *commandTransform) apply(_ string, src []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// --- 内置预解析：C# 条件编译指令空白化 ------------------------------------
+// --- Built-in pre-parse: C# conditional compilation directive blanking ------------------------------------
 
-// csharpPreprocRe 匹配 C# 条件编译指令行——`#if` / `#elif` / `#else` / `#endif`，
-// 它是行上的第一个非空白 token（C# 要求，所以锚定在行首）到行尾。
-// 结构性指令 `#region` / `#pragma` / `#nullable` / `#define` 可以正常解析，故意保留不动。
+// csharpPreprocRe matches C# conditional compilation directive lines—`#if` / `#elif` / `#else` / `#endif`,
+// from the first non-whitespace token on the line (C# requires this, so anchored at line start) to end of line.
+// Structural directives `#region` / `#pragma` / `#nullable` / `#define` parse correctly and are intentionally left untouched.
 var csharpPreprocRe = regexp.MustCompile(`(?m)^[ \t]*#[ \t]*(?:if|elif|else|endif)\b[^\n]*`)
 
-// csharpPreprocBlankTransform 在解析前将 C# 条件编译指令行空白化。
-// tree-sitter C# 语法对某些预处理器形式解析不正确；将指令行空白化（同时保留 #if/#else 两个分支上的保护代码，
-// 这对于索引所有符号而不考虑构建标志的代码图来说是正确的默认值）可以绕过此问题。
-// 替换是逐字符替换为空格，保留制表符和换行符，因此文件长度和每个符号的行/列保持精确：
-// 这是一个偏移保留的预解析变换。
+// csharpPreprocBlankTransform blanks out C# conditional compilation directive lines before parsing.
+// The tree-sitter C# grammar does not parse certain preprocessor forms correctly; blanking directive lines (while preserving guarded code on both #if/#else branches,
+// which is the correct default for a code graph that indexes all symbols regardless of build flags) works around this.
+// Replacement is character-by-character with spaces, preserving tabs and newlines, so file length and each symbol's line/column stay exact:
+// this is an offset-preserving pre-parse transform.
 type csharpPreprocBlankTransform struct{}
 
 func (csharpPreprocBlankTransform) name() string { return "csharp-preproc-blank" }
@@ -283,8 +284,8 @@ func (csharpPreprocBlankTransform) rewrite(_ string, src []byte) []byte {
 	return blankCSharpPreprocDirectives(src)
 }
 
-// blankCSharpPreprocDirectives 将每个条件编译指令行的字符替换为空格（保留制表符和换行符），
-// 保持字节长度相同。当 src 中不含 `#` 时，直接返回 src。
+// blankCSharpPreprocDirectives replaces each conditional compilation directive line's characters with spaces (preserving tabs and newlines),
+// keeping byte length identical. Returns src directly when it contains no `#`.
 func blankCSharpPreprocDirectives(src []byte) []byte {
 	if !bytes.ContainsRune(src, '#') {
 		return src
@@ -293,7 +294,7 @@ func blankCSharpPreprocDirectives(src []byte) []byte {
 		out := make([]byte, len(m))
 		for i, b := range m {
 			if b == '\t' {
-				out[i] = '\t' // 保留制表列
+				out[i] = '\t' // preserve tab columns
 			} else {
 				out[i] = ' '
 			}

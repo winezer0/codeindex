@@ -13,7 +13,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// parseFileBatch 在文件列表上运行并发解析管道。
+// parseFileBatch runs the concurrent parsing pipeline over a list of files.
 func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *IndexResult) {
 	workers := idx.config.MaxWorkers
 	if workers <= 0 {
@@ -53,7 +53,7 @@ func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *Index
 	wg.Wait()
 }
 
-// parseSingleFile 解析单个文件：变换、提取、覆盖域过滤、仓库前缀标记、图写入。
+// parseSingleFile parses a single file: transform, extract, coverage domain filtering, repo prefix tagging, graph write.
 func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	fullPath := filepath.Join(absRoot, relPath)
 
@@ -147,14 +147,14 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	})
 }
 
-// updateIndexResult 串行合并并行文件任务的索引统计。
+// updateIndexResult serially merges indexing statistics from parallel file tasks.
 func (idx *Indexer) updateIndexResult(update func()) {
 	idx.resultMu.Lock()
 	defer idx.resultMu.Unlock()
 	update()
 }
 
-// extractFile 对单个文件执行进程内解析。
+// extractFile performs in-process parsing of a single file.
 func (idx *Indexer) extractFile(relPath string, lang string, src []byte, pc *basetypes.ParserContext) (*basetypes.ExtractionResult, error) {
 	ext, ok := idx.registry.GetByLanguage(lang)
 	if !ok {

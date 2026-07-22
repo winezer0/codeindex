@@ -13,11 +13,11 @@ import (
 	"go.uber.org/zap"
 )
 
-// TestMultiRepo_SameWorkspace 验证同 workspace 跨仓库引用解析。
+// TestMultiRepo_SameWorkspace verifies cross-repo reference resolution within the same workspace.
 func TestMultiRepo_SameWorkspace(t *testing.T) {
 	cfg := DefaultConfig()
 
-	// Repo A: 定义后端 API
+	// Repo A: defines backend API
 	repoA := NewRepoFixture().
 		SetGoMod("example.com/myapp/backend").
 		AddGoFiles(map[string]string{
@@ -33,7 +33,7 @@ func Process() {}
 `,
 		})
 
-	// Repo B: 前端调用后端
+	// Repo B: frontend calls backend
 	repoB := NewRepoFixture().
 		SetGoMod("example.com/myapp/frontend").
 		AddGoFiles(map[string]string{
@@ -48,7 +48,7 @@ func CallBackend() {}
 	backendPath := repoA.Write(t)
 	frontendPath := repoB.Write(t)
 
-	// 构建多仓库索引器
+	// Build multi-repo indexer
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
@@ -72,7 +72,7 @@ func CallBackend() {}
 	assert.Len(t, res.RepoResults, 2, "should index 2 repos")
 	assert.Greater(t, res.TotalNodes, 0)
 
-	// 验证两个 repo 的节点都在图中
+	// Verify both repos' nodes are in the graph
 	backendNodes := FindNodesByName(g, "StartServer")
 	assert.GreaterOrEqual(t, len(backendNodes), 1, "backend should have StartServer node")
 
@@ -80,7 +80,7 @@ func CallBackend() {}
 	assert.GreaterOrEqual(t, len(frontendNodes), 1, "frontend should have CallBackend node")
 }
 
-// TestMultiRepo_HTTPContractsMatchAcrossRepos 验证共享工作空间内 HTTP provider/consumer 契约全局匹配。
+// TestMultiRepo_HTTPContractsMatchAcrossRepos verifies global matching of HTTP provider/consumer contracts within a shared workspace.
 func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.EnableLSP = false
@@ -124,7 +124,7 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	require.Nil(t, FindExactEdge(g, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
 
-// TestMultiRepo_DifferentWorkspaceIsolation 验证跨 workspace 隔离。
+// TestMultiRepo_DifferentWorkspaceIsolation verifies cross-workspace isolation.
 func TestMultiRepo_DifferentWorkspaceIsolation(t *testing.T) {
 	cfg := DefaultConfig()
 
@@ -153,7 +153,7 @@ func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 	reg.RegisterAll()
 	mi := indexer.NewMultiIndexer(g, reg, zap.NewNop())
 
-	// 两个不同 workspace
+	// Two different workspaces
 	repos := []indexer.RepoConfig{
 		{
 			Precontext: precontext.Scan(precontext.ScanInput{RootPath: pathA, RepoPrefix: "repo-a", WorkspaceID: "ws-a"}),
@@ -169,7 +169,7 @@ func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 	require.NoError(t, err)
 	assert.Len(t, res.RepoResults, 2)
 
-	// 两个 repo 的节点都存在于图中
+	// Both repos' nodes exist in the graph
 	funcA := FindNodesByName(g, "FuncA")
 	funcB := FindNodesByName(g, "FuncB")
 	assert.GreaterOrEqual(t, len(funcA), 1)
@@ -179,7 +179,7 @@ func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 	require.Empty(t, FindEdgesByKind(g, basetypes.EdgeMatches), "different workspaces must not create contract matches")
 }
 
-// requireContractTruthNode 按仓库、角色和规范契约 ID 定位唯一契约节点。
+// requireContractTruthNode locates a unique contract node by repository, role, and canonical contract ID.
 func requireContractTruthNode(t *testing.T, g *graph_memory.Graph, repo, role, contractID string) *basetypes.Node {
 	t.Helper()
 	var matches []*basetypes.Node
@@ -195,11 +195,11 @@ func requireContractTruthNode(t *testing.T, g *graph_memory.Graph, repo, role, c
 	return matches[0]
 }
 
-// TestMultiRepo_ConcurrentIndexing 验证多仓库正确索引。
+// TestMultiRepo_ConcurrentIndexing verifies correct indexing of multiple repositories.
 func TestMultiRepo_ConcurrentIndexing(t *testing.T) {
 	cfg := DefaultConfig()
 
-	// 创建 4 个相同结构的 repo
+	// Create 4 repos with identical structure
 	var repos []indexer.RepoConfig
 	for i := 0; i < 4; i++ {
 		repo := NewRepoFixture().
@@ -224,7 +224,7 @@ func doThing() {}`)
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 
-	// 串行创建 indexer（避免 semmgr 竞争），串行执行索引
+	// Create indexers serially (to avoid semmgr contention), execute indexing serially
 	for _, rc := range repos {
 		idx, _ := indexer.New(g, reg, rc.Config, zap.NewNop())
 		_, err := idx.IndexPrecontext(t.Context(), rc.Precontext)

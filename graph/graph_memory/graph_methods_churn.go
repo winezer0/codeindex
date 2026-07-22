@@ -4,24 +4,26 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-// BulkSetChurn 内存实现：代码变更活跃度数据批量写入接口
-// 变更活跃度为纯值类型，直接存储引用即可，无需执行深拷贝
+// BulkSetChurn is the in-memory implementation of the code-churn batch-write interface.
+// Churn data is a plain value type; storing the reference directly is sufficient — no
+// deep copy is needed.
 func (g *Graph) BulkSetChurn(repoPrefix string, rows []graph_store.ChurnEnrichment) error {
-	// 无待写入数据，直接返回
+	// No data to write; return immediately
 	if len(rows) == 0 {
 		return nil
 	}
 
-	// 加专属互斥锁，保障并发安全
+	// Acquire the dedicated mutex for concurrency safety
 	g.churnEnrichMu.Lock()
 	defer g.churnEnrichMu.Unlock()
 
-	// 懒初始化存储映射，预分配容量提升性能
+	// Lazily initialize the storage map, pre-sizing for performance
 	if g.churnEnrich == nil {
 		g.churnEnrich = make(map[string]graph_store.ChurnEnrichment, len(rows))
 	}
 
-	// 遍历写入数据，统一绑定仓库标识，重复节点自动覆盖旧值
+	// Iterate and write data, binding the repo identifier uniformly; duplicate nodes
+	// overwrite old values automatically
 	for _, r := range rows {
 		r.RepoPrefix = repoPrefix
 		g.churnEnrich[r.NodeID] = r
@@ -29,8 +31,8 @@ func (g *Graph) BulkSetChurn(repoPrefix string, rows []graph_store.ChurnEnrichme
 	return nil
 }
 
-// DeleteChurn 内存实现：代码变更活跃度数据删除接口
-// 根据节点ID列表批量删除对应的活跃度统计数据
+// DeleteChurn is the in-memory implementation of the code-churn delete interface.
+// Batch-deletes churn statistics by node ID list.
 func (g *Graph) DeleteChurn(nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
 		return nil
@@ -45,8 +47,8 @@ func (g *Graph) DeleteChurn(nodeIDs []string) error {
 	return nil
 }
 
-// ChurnRows 内存实现：代码变更活跃度数据查询接口
-// 根据仓库前缀查询对应活跃度数据；传入空仓库标识，则返回全仓库所有数据
+// ChurnRows is the in-memory implementation of the code-churn query interface.
+// Queries churn data by repo prefix; an empty repo identifier returns data for all repos.
 func (g *Graph) ChurnRows(repoPrefix string) []graph_store.ChurnEnrichment {
 	g.churnEnrichMu.Lock()
 	defer g.churnEnrichMu.Unlock()

@@ -6,19 +6,22 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// ParseCargoToml 解析 Rust 项目的 Cargo.toml 配置文件中的依赖节点，
-// 将每一个声明的库包转换为 Spec 结构体。
-// 程序会识别三类依赖区块：[dependencies] 正式生产依赖、
-// [dev-dependencies] 与 [dev_dependencies] 仅用于测试的开发依赖、
-// [build-dependencies] 构建脚本依赖。
-// 后两类依赖会按照 NPM、Python 项目的统一约定，
-// 分别将 Replace 字段标记为 dev / build，并将 Indirect 设为 true。
+// ParseCargoToml parses the dependency sections of a Rust project's
+// Cargo.toml configuration file, converting each declared library package
+// into a Spec struct.
+// Recognizes three dependency blocks: [dependencies] for production deps,
+// [dev-dependencies] / [dev_dependencies] for test-only dev deps, and
+// [build-dependencies] for build-script deps.
+// The latter two follow the unified NPM/Python convention: Replace is set
+// to "dev" / "build" respectively, and Indirect is set to true.
 //
-// 依赖项的值支持两种形式：纯版本字符串（如 1.0、^1.0、~1.0、=1.0），
-// 或是包含配置项的内嵌表，例如 serde = { version = "1.0", features = [...] }。
-// 对于基于 Git、本地路径、专属仓库且未指定版本字段的依赖，本函数会直接跳过；
-// 这类依赖取自项目内部工作空间，并非来自 crates.io 带版本号的官方发布包，
-// 不在本依赖图谱的统计范围内。
+// Dependency values support two forms: a bare version string (e.g. 1.0,
+// ^1.0, ~1.0, =1.0) or an inline table with config entries, e.g.
+// serde = { version = "1.0", features = [...] }.
+// Dependencies sourced from Git, local paths, or private registries without
+// an explicit version field are skipped — they come from the project's own
+// workspace rather than versioned crates.io releases, and fall outside the
+// scope of this dependency graph.
 func ParseCargoToml(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil
@@ -34,20 +37,23 @@ func ParseCargoToml(source []byte) []Spec {
 	}
 	var specs []Spec
 	specs = append(specs, cargoBlock(manifest.Dependencies, "")...)
-	// Cargo 标准节点名为 dev-dependencies，部分旧版配置会使用下划线写法，
-	// 两种形式统一识别，并均标记为 Replace="dev"
+	// Cargo's standard node name is dev-dependencies; some legacy configs use
+	// the underscore form. Both are recognized and marked Replace="dev".
 	specs = append(specs, cargoBlock(manifest.DevDependencies, "dev")...)
 	specs = append(specs, cargoBlock(manifest.DevDependenciesU, "dev")...)
 	specs = append(specs, cargoBlock(manifest.BuildDependencies, "build")...)
 	return specs
 }
 
-// cargoBlock 解析 Cargo.toml 单个依赖区块，统一转换为 Spec 依赖列表
-// deps：包名与原始依赖配置的映射集合
-// kind：依赖类型标识，空字符串代表生产依赖，dev/build 分别对应开发依赖、构建依赖
-// 依赖支持两种格式：纯版本字符串、包含 version 字段的内嵌配置表
-// 未指定版本的 Git 依赖、本地路径依赖直接跳过，仅保留带版本的正式库包
-// 最终结果按包名字典序排序，保证输出顺序稳定
+// cargoBlock parses a single Cargo.toml dependency block and converts it
+// into a unified Spec dependency list.
+// deps: mapping of package name to raw dependency config.
+// kind: dependency type identifier — empty string for production deps,
+//       "dev" / "build" for dev / build deps.
+// Supports two formats: bare version string, or inline table with a
+// version field. Git deps and local-path deps without a version are skipped;
+// only versioned library packages are kept.
+// Results are sorted by package name for stable output order.
 func cargoBlock(deps map[string]any, kind string) []Spec {
 	if len(deps) == 0 {
 		return nil
@@ -62,7 +68,8 @@ func cargoBlock(deps map[string]any, kind string) []Spec {
 			if s, ok := v["version"].(string); ok {
 				version = s
 			}
-			// 未指定版本的 Git 依赖、本地路径依赖均属于仓库内部依赖，直接跳过不处理
+			// Git deps and local-path deps without a version are intra-repo
+			// dependencies and are skipped.
 			if version == "" {
 				continue
 			}

@@ -19,7 +19,7 @@ type forbiddenEdgeCase struct {
 	targetType string
 }
 
-// TestIndexer_KnownWrongEdgesDoNotRegress 验证历史错误边不会回归。
+// TestIndexer_KnownWrongEdgesDoNotRegress verifies that historically incorrect edges do not regress.
 func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)

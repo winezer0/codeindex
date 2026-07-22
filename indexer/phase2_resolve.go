@@ -11,7 +11,7 @@ func (idx *Indexer) shouldRunSemanticEnrichment() bool {
 	return idx.semanticMgr != nil && !idx.config.DisableSemanticEnrichment
 }
 
-// Phase2EnrichGraph 执行确定性图增强，不解析 UNRS 语义占位符。
+// Phase2EnrichGraph performs deterministic graph enhancement without resolving UNRS semantic placeholders.
 func (idx *Indexer) Phase2EnrichGraph() {
 	if idx == nil || idx.graph == nil {
 		return
@@ -30,7 +30,7 @@ func (idx *Indexer) Phase2EnrichGraph() {
 	})
 }
 
-// Phase3ResolveGraph 执行跨文件图级解析与 resolver 语义增强。
+// Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
 func (idx *Indexer) Phase3ResolveGraph() {
 	if idx == nil || idx.graph == nil {
 		return

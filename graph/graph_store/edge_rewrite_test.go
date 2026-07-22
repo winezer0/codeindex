@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestRewriteEdgeTargetUpdatesIndexes 验证统一重写同时清理旧入边并建立新入边。
+// TestRewriteEdgeTargetUpdatesIndexes verifies that unified rewriting cleans old in-edges and establishes new in-edges simultaneously.
 func TestRewriteEdgeTargetUpdatesIndexes(t *testing.T) {
 	graph := graph_memory.New()
 	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 2}
@@ -21,7 +21,7 @@ func TestRewriteEdgeTargetUpdatesIndexes(t *testing.T) {
 	require.NoError(t, graph.VerifyEdgeIdentities())
 }
 
-// TestRetargetEdgeNoOp 验证空目标与相同目标不会产生重索引任务。
+// TestRetargetEdgeNoOp verifies that empty or identical targets produce no reindex task.
 func TestRetargetEdgeNoOp(t *testing.T) {
 	edge := &basetypes.Edge{From: "caller", To: "same", Kind: basetypes.EdgeCalls}
 	tests := []struct {

@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestResolveArgOfByCallsiteFollowsResolvedCall 验证参数归属跟随同调用点的 calls 目标。
+// TestResolveArgOfByCallsiteFollowsResolvedCall verifies that argument ownership follows the calls target at the same callsite.
 func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 	store := newTestStore()
 	target := basetypes.ToNode{
@@ -48,7 +48,7 @@ func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 	}
 }
 
-// TestResolveArgOfByCallsitePromotesSameTarget 验证同目标参数归属边同步调用边的来源和置信度。
+// TestResolveArgOfByCallsitePromotesSameTarget verifies that same-target argument ownership edges synchronize the call edge's origin and confidence.
 func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	store := newTestStore()
 	target := basetypes.ToNode{
@@ -91,7 +91,7 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	}
 }
 
-// TestResolveReturnsToByCallsitePromotesSameSource 验证返回归属边同步同调用点调用边的来源和置信度。
+// TestResolveReturnsToByCallsitePromotesSameSource verifies that returns-to edges synchronize the call edge's origin and confidence at the same callsite.
 func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 	store := newTestStore()
 	returnsEdge := makeEdge("method_parent_exec", "local_result", basetypes.EdgeReturnsTo)

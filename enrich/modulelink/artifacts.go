@@ -1,4 +1,4 @@
-// Package module 将前置模块上下文转换为图产物。
+// Package modulelink converts pre-module context into graph artifacts.
 package modulelink
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// BuildGraphArtifacts 将依赖清单转换为模块节点和依赖边。
+// BuildGraphArtifacts converts dependency manifests into module nodes and dependency edges.
 func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.Node, []*basetypes.Edge) {
 	if len(specs) == 0 {
 		return nil, nil
@@ -60,7 +60,7 @@ func dependencyEdge(filePath string, spec manifest.Spec, id string) *basetypes.E
 	}
 }
 
-// BuildWorkspaceArtifacts 将工作区上下文转换为工作区节点和成员边。
+// BuildWorkspaceArtifacts converts workspace context into workspace nodes and member edges.
 func BuildWorkspaceArtifacts(m *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) (*basetypes.Node, []*basetypes.Edge) {
 	if m == nil || len(members) == 0 {
 		return nil, nil

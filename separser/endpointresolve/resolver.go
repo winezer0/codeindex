@@ -4,20 +4,20 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// metaConstName 是节点 Meta 中存储常量名的键。
+// metaConstName is the key for storing constant names in node Meta.
 const metaConstName = "const_name"
 
-// metaConstValue 是节点 Meta 中存储常量值的键。
+// metaConstValue is the key for storing constant values in node Meta.
 const metaConstValue = "const_value"
 
-// NodeResolver 基于图节点的 const 查找解析器。
+// NodeResolver is a const lookup resolver based on graph nodes.
 type NodeResolver struct {
 	filePath         string
 	nodesByFile      map[string][]*basetypes.Node
 	nodesByWorkspace map[string][]*basetypes.Node
 }
 
-// NewNodeResolver 创建当前文件作用域内的节点解析器。
+// NewNodeResolver creates a node resolver within the current file scope.
 func NewNodeResolver(filePath string, nodes []*basetypes.Node) *NodeResolver {
 	r := &NodeResolver{
 		filePath:         filePath,
@@ -30,7 +30,7 @@ func NewNodeResolver(filePath string, nodes []*basetypes.Node) *NodeResolver {
 	return r
 }
 
-// AddNode 添加节点到解析器索引。
+// AddNode adds a node to the resolver index.
 func (r *NodeResolver) AddNode(n *basetypes.Node) {
 	if n == nil {
 		return
@@ -43,20 +43,20 @@ func (r *NodeResolver) AddNode(n *basetypes.Node) {
 	r.nodesByWorkspace[n.RepoPrefix] = append(r.nodesByWorkspace[n.RepoPrefix], n)
 }
 
-// ResolveConst 查找当前文件作用域内标识符对应的常量值。
+// ResolveConst looks up the constant value corresponding to an identifier within the current file scope.
 func (r *NodeResolver) ResolveConst(name string) (value string, ok bool) {
 	return r.ResolveConstInFile(name, r.filePath)
 }
 
-// ResolveConstInFile 查找标识符对应的常量值，优先同文件，然后同次解析结果兜底。
+// ResolveConstInFile looks up the constant value corresponding to an identifier, prioritizing the same file, then falling back to the same parse result.
 func (r *NodeResolver) ResolveConstInFile(name, filePath string) (value string, ok bool) {
-	// 优先同文件查找
+	// Prioritize lookup in the same file
 	if nodes, exists := r.nodesByFile[filePath]; exists {
 		if v, found := searchNodes(name, nodes); found {
 			return v, true
 		}
 	}
-	// 全仓库兜底
+	// Fall back to the entire repository
 	for fp, nodes := range r.nodesByFile {
 		if fp == filePath {
 			continue
@@ -68,13 +68,13 @@ func (r *NodeResolver) ResolveConstInFile(name, filePath string) (value string, 
 	return "", false
 }
 
-// searchNodes 在节点列表中搜索匹配的常量值。
+// searchNodes searches for matching constant values in a node list.
 func searchNodes(name string, nodes []*basetypes.Node) (string, bool) {
 	for _, n := range nodes {
 		if n == nil {
 			continue
 		}
-		// 方式1: Meta 中存储 const_name/const_value
+		// Method 1: const_name/const_value stored in Meta
 		if n.Meta != nil {
 			if cn, ok := n.Meta[metaConstName].(string); ok && cn == name {
 				if cv, ok := n.Meta[metaConstValue].(string); ok {
@@ -82,7 +82,7 @@ func searchNodes(name string, nodes []*basetypes.Node) (string, bool) {
 				}
 			}
 		}
-		// 方式2: KindConstant 节点且 Name 匹配
+		// Method 2: KindConstant node with matching Name
 		if n.Kind == basetypes.KindConstant && n.Name == name {
 			if n.Meta != nil {
 				if cv, ok := n.Meta[metaConstValue].(string); ok {
@@ -93,7 +93,7 @@ func searchNodes(name string, nodes []*basetypes.Node) (string, bool) {
 				}
 			}
 		}
-		// 方式3: KindField 节点且 Name 匹配，带 const value
+		// Method 3: KindField node with matching Name, with const value
 		if n.Kind == basetypes.KindField && n.Name == name {
 			if n.Meta != nil {
 				if cv, ok := n.Meta[metaConstValue].(string); ok {

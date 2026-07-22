@@ -7,20 +7,28 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// numShards 控制代码图谱的写入分片数量，用于分散写入压力
-// 分片规则：通过 FNV 哈希算法将节点 ID 划分至不同分片，各分片拥有独立读写锁
-// 优势：多索引线程并行写入不同节点时，不会竞争同一把锁，大幅提升并发性能
-// 默认值 16 为最优配置：可在主流 8核/12核 机器上均衡负载；同时分片总数较少，
-// 全量遍历类操作（查询所有节点、统计数据、仓库驱逐）执行开销更低
+// numShards controls the number of write shards for the code graph, used to
+// distribute write pressure.
+// Sharding rule: node IDs are assigned to different shards via FNV hashing,
+// and each shard has its own independent read-write lock.
+// Advantage: when multiple index threads write to different nodes in parallel,
+// they do not contend on the same lock, greatly improving concurrency performance.
+// The default value of 16 is optimal: it balances load on mainstream 8-core/12-core
+// machines while keeping the total shard count low enough that full-scan operations
+// (query all nodes, statistics, repo eviction) have lower overhead.
 //
-// 取舍说明：原图谱全局单锁，现拆分为 16 把独立锁。
-// 跨分片操作（源节点与目标节点分属不同分片的加边操作、全量读取）会同时锁定多个分片。
-// 为防止死锁，代码中**必须严格按照分片索引从小到大的顺序加锁**
+// Trade-off: the original graph had a single global lock; it is now split into 16
+// independent locks. Cross-shard operations (e.g., adding an edge where source and
+// target nodes belong to different shards, or full reads) lock multiple shards
+// simultaneously. To prevent deadlocks, the code must always acquire locks in
+// ascending order of shard index.
 const numShards = 16
 
-// shardIdx 基于 FNV-1a 哈希算法计算 ID 对应的分片下标
-// 手动实现哈希逻辑，避免标准库 fnv.New32a() 产生堆对象分配
-// 该方法属于图谱最热执行路径（节点/边增删查均会调用），可显著降低冷启动索引阶段内存分配开销
+// shardIdx computes the shard index for a given ID using the FNV-1a hash algorithm.
+// The hash logic is implemented manually to avoid heap allocation from the
+// standard library fnv.New32a(). This method is on the hottest execution path
+// of the graph (called for every node/edge insert/delete/query), so it
+// significantly reduces memory allocation overhead during cold-start indexing.
 func shardIdx(id string) int {
 	var h uint32 = 2166136261
 	for i := 0; i < len(id); i++ {
@@ -30,53 +38,59 @@ func shardIdx(id string) int {
 	return int(h % numShards)
 }
 
-// shard 表示图谱的一个数据分片。
-// 每个分片负责：
-// - 存储节点哈希归属的子集节点元数据
-// - 源节点在本分片的出边
-// - 目标节点在本分片的入边
-// 分片内的二级索引（byName/byFile 等）仅包含本分片节点；
-// 聚合类查询需遍历所有分片并合并结果。
+// shard represents a single data shard of the graph. Each shard is responsible for:
+// - storing the subset of node metadata whose IDs hash to this shard
+// - out-edges whose source node resides in this shard
+// - in-edges whose target node resides in this shard
+// Secondary indexes within a shard (byName / byFile, etc.) only contain nodes
+// belonging to that shard; aggregate queries must traverse all shards and merge results.
 //
-// 所有切片类型的二级索引都配套一个“Idx”辅助索引，
-// 用于记录条目 ID 在切片中的位置，强制保证两个核心不变量：
+// All slice-based secondary indexes are paired with an "Idx" auxiliary index that
+// records the position of each entry ID within the slice, enforcing two core invariants:
 //
-//  1. 幂等写入：AddNode/AddEdge 先查辅助索引，重复插入直接原地覆盖，
-//     避免重启加载快照后重跑索引流程导致的数据翻倍问题（修复 B1）。
+//  1. Idempotent writes: AddNode / AddEdge first consults the auxiliary index; on
+//     duplicate insertion, the existing slot is overwritten in place, preventing
+//     data doubling when re-running the index pipeline after loading a snapshot (fixes B1).
 //
-//  2. O(1) 删除（swap-with-last）：从大切片中删除节点时，
-//     将末尾元素交换到待删位置再缩容，替代原 O(N) 扫描删除；
-//     迭代顺序会变，但需要稳定序的场景（如快照编码）会提前排序。
+//  2. O(1) removal (swap-with-last): when deleting a node from a large slice, the
+//     last element is swapped into the target position before shrinking, replacing
+//     the original O(N) scan-and-delete. Iteration order changes, but scenarios
+//     requiring stable ordering (e.g., snapshot encoding) sort upfront.
 type shard struct {
 	mu       sync.RWMutex
-	nodes    map[string]*basetypes.Node   // 节点ID → 节点元数据
-	outEdges map[string][]*basetypes.Edge // 源节点ID → 出边列表
-	inEdges  map[string][]*basetypes.Edge // 目标节点ID → 入边列表
-	byFile   map[string][]*basetypes.Node // 文件路径 → 节点列表
-	byName   map[string][]*basetypes.Node // 节点名称 → 节点列表
-	byQual   map[string]*basetypes.Node   // 限定名 → 节点列表
-	byRepo   map[string][]*basetypes.Node // 仓库前缀 → 本分片所属节点
+	nodes    map[string]*basetypes.Node   // node ID -> node metadata
+	outEdges map[string][]*basetypes.Edge // source node ID -> out-edge list
+	inEdges  map[string][]*basetypes.Edge // target node ID -> in-edge list
+	byFile   map[string][]*basetypes.Node // file path -> node list
+	byName   map[string][]*basetypes.Node // node name -> node list
+	byQual   map[string]*basetypes.Node   // qualified name -> node
+	byRepo   map[string][]*basetypes.Node // repo prefix -> nodes belonging to this shard
 
-	// 辅助位置索引：读逻辑不变（仍遍历切片），仅写逻辑依赖这些 map
-	byFileIdx  map[string]map[string]int             // filePath → id → 索引位置
-	byNameIdx  map[string]map[string]int             // name → id → 索引位置
-	byRepoIdx  map[string]map[string]int             // repoPrefix → id → 索引位置
-	outEdgeIdx map[string]map[basetypes.EdgeHash]int // fromID → 边哈希 → 索引位置
-	inEdgeIdx  map[string]map[basetypes.EdgeHash]int // toID → 边哈希 → 索引位置
+	// Auxiliary position indexes: read logic is unchanged (still iterates slices);
+	// only write logic depends on these maps.
+	byFileIdx  map[string]map[string]int             // filePath -> id -> position
+	byNameIdx  map[string]map[string]int             // name -> id -> position
+	byRepoIdx  map[string]map[string]int             // repoPrefix -> id -> position
+	outEdgeIdx map[string]map[basetypes.EdgeHash]int // fromID -> edge hash -> position
+	inEdgeIdx  map[string]map[basetypes.EdgeHash]int // toID -> edge hash -> position
 
-	// 原始边哈希备份：与 outEdges/inEdges 并行存储插入时的哈希。
-	// 解决边重定向（修改 Edge.To）后，swap-with-last 时因实时哈希变更
-	// 导致索引失效、越界 panic 的问题；删除/交换逻辑直接使用原始哈希。
-	outEdgeKeys map[string][]basetypes.EdgeHash // fromID → 位置 → 原始边哈希
-	inEdgeKeys  map[string][]basetypes.EdgeHash // toID → 位置 → 原始边哈希
+	// Original edge-hash backup: stored in parallel with outEdges / inEdges,
+	// capturing the hash at insertion time. Solves the index-invalidating /
+// out-of-bounds panic caused by swap-with-last after an edge redirect
+// (modifying Edge.To), where the live hash had already changed; removal /
+// swap logic uses the original hash directly.
+	outEdgeKeys map[string][]basetypes.EdgeHash // fromID -> position -> original edge hash
+	inEdgeKeys  map[string][]basetypes.EdgeHash // toID -> position -> original edge hash
 
-	// 仓库级内存统计：在分片写锁内维护，避免全量遍历开销。
-	// RepoMemoryEstimate 复杂度从 O(节点+边总数) 降为 O(分片数)。
-	// 边内存归属源节点仓库，与旧版 AllEdges 统计口径一致。
-	repoNodeBytes map[string]uint64 // 仓库前缀 → 节点字节数
-	repoNodeCount map[string]int    // 仓库前缀 → 节点数量
-	repoEdgeBytes map[string]uint64 // 仓库前缀 → 边字节数
-	repoEdgeCount map[string]int    // 仓库前缀 → 边数量
+	// Repo-level memory statistics: maintained under the shard write lock to
+	// avoid full-scan overhead. RepoMemoryEstimate complexity drops from
+	// O(total nodes + total edges) to O(number of shards).
+	// Edge memory is attributed to the source node's repo, consistent with
+	// the legacy AllEdges accounting.
+	repoNodeBytes map[string]uint64 // repo prefix -> node byte count
+	repoNodeCount map[string]int    // repo prefix -> node count
+	repoEdgeBytes map[string]uint64 // repo prefix -> edge byte count
+	repoEdgeCount map[string]int    // repo prefix -> edge count
 }
 
 func newShard() *shard {
@@ -102,20 +116,21 @@ func newShard() *shard {
 	}
 }
 
-// repoNodeAdd 将节点按所属仓库前缀完成统计登记
-// 调用方必须先持有当前分片读写锁
-// 无仓库前缀的节点（单仓库模式、虚拟合成节点）不执行统计，直接返回
+// repoNodeAdd registers a node into the statistics for its repo prefix.
+// The caller must hold the current shard's read-write lock.
+// Nodes without a repo prefix (single-repo mode, virtual synthetic nodes)
+// are skipped and return immediately.
 func (s *shard) repoNodeAdd(n *basetypes.Node) {
 	if n == nil || n.RepoPrefix == "" {
 		return
 	}
-	// 累加节点占用字节数与节点总数
+	// Accumulate node byte count and node total
 	s.repoNodeBytes[n.RepoPrefix] += estimate.NodeBytes(n)
 	s.repoNodeCount[n.RepoPrefix]++
 }
 
-// repoNodeRemove 撤销节点的仓库统计信息，与 repoNodeAdd 成对使用
-// 数值下溢时强制置零，避免无符号整型 uint64 出现数值回绕溢出
+// repoNodeRemove reverses the node's repo statistics; used in pairs with repoNodeAdd.
+// Clamps to zero on underflow to prevent unsigned integer (uint64) wrap-around.
 func (s *shard) repoNodeRemove(n *basetypes.Node) {
 	if n == nil || n.RepoPrefix == "" {
 		return
@@ -135,39 +150,39 @@ func (s *shard) repoNodeRemove(n *basetypes.Node) {
 	}
 }
 
-// repoEdgeAdd 按边的源节点所属仓库前缀，统计边占用内存与数量
-// 直接使用插入时解析得到的源仓库前缀存储，后续修改目标节点、重新索引时
-// 无需再次查询源节点信息，提升执行效率
+// repoEdgeAdd records edge memory and count statistics under the source node's repo prefix.
+// The source repo prefix parsed at insertion time is stored directly; subsequent
+// target mutations and re-indexing do not need to re-query the source node, improving efficiency.
 func (s *shard) repoEdgeAdd(repoPrefix string, e *basetypes.Edge) {
 	if repoPrefix == "" || e == nil {
 		return
 	}
-	// 累加当前仓库的边占用字节数与边总数
+	// Accumulate edge byte count and edge total for the current repo
 	s.repoEdgeBytes[repoPrefix] += estimate.EdgeBytes(e)
 	s.repoEdgeCount[repoPrefix]++
 }
 
-// repoEdgeRemove 撤销 repoEdgeAdd 的统计操作，成对使用
-// 遵循与节点删除一致的归零保护规则，防止无符号整型数值下溢溢出
+// repoEdgeRemove reverses the repoEdgeAdd operation; used in pairs.
+// Followes the same zero-clamp protection as node removal to prevent unsigned integer underflow.
 func (s *shard) repoEdgeRemove(repoPrefix string, e *basetypes.Edge) {
 	if repoPrefix == "" || e == nil {
 		return
 	}
 
 	b := estimate.EdgeBytes(e)
-	// 扣除边占用字节，不足时强制置零，避免 uint64 溢出
+	// Deduct edge byte count; clamp to zero on underflow to prevent uint64 wrap-around
 	if cur := s.repoEdgeBytes[repoPrefix]; cur >= b {
 		s.repoEdgeBytes[repoPrefix] = cur - b
 	} else {
 		s.repoEdgeBytes[repoPrefix] = 0
 	}
 
-	// 边计数递减，保证数值合法
+	// Decrement edge count, ensuring the value stays valid
 	if s.repoEdgeCount[repoPrefix] > 0 {
 		s.repoEdgeCount[repoPrefix]--
 	}
 
-	// 当前仓库边统计数据已清空，删除对应键释放内存
+	// Edge statistics for this repo are fully cleared; delete the key to release memory
 	if s.repoEdgeBytes[repoPrefix] == 0 && s.repoEdgeCount[repoPrefix] == 0 {
 		delete(s.repoEdgeBytes, repoPrefix)
 		delete(s.repoEdgeCount, repoPrefix)

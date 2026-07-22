@@ -6,19 +6,22 @@ import (
 	"strings"
 )
 
-// ParsePomXML 解析 Maven 项目的 pom.xml 配置文件，将每一个 <dependency> 依赖节点转换为 Spec 结构体。
-// Maven 采用坐标格式标识依赖：以 组织ID:项目ID（groupId:artifactId）作为依赖名称，
-// 版本号由独立子节点单独定义。
-// 作用域属性（scope）包含 compile、test、provided、runtime、system、import 等类型，
-// 沿用 NPM 等组件库的统一字段映射规则：
-// compile 为默认生产依赖，不额外标记 Replace 字段；
-// 其余所有作用域均将 Replace 设为对应作用域名称，并将 Indirect 置为 true，
-// 便于后续筛选仅生产环境使用的依赖。
+// ParsePomXML parses a Maven project's pom.xml configuration file,
+// converting each <dependency> node into a Spec struct.
+// Maven uses coordinate format for dependencies: groupId:artifactId serves
+// as the dependency name, with version defined in a separate child node.
+// The scope attribute covers compile, test, provided, runtime, system,
+// import, etc., following the unified field-mapping convention used for NPM
+// and other ecosystems: compile is the default production scope and leaves
+// Replace unset; all other scopes set Replace to the scope name and Indirect
+// to true, enabling downstream filtering for production-only dependencies.
 //
-// 版本字符串中包含的 Maven 变量引用（如 ${project.version}、${spring.version}）会原样保留。
-// 后续可扩展功能，实现解析 <properties> 节点及继承父级配置来替换变量；
-// 当前版本保持逻辑精简，因为 Maven 最终确定的实际版本以锁文件或
-// mvn dependency:tree 命令输出为准，而非 pom.xml 原始配置。
+// Maven variable references in version strings (e.g. ${project.version},
+// ${spring.version}) are preserved as-is. A future extension could resolve
+// the <properties> section and parent POM inheritance to substitute them;
+// the current version keeps logic lean, since the authoritative resolved
+// version comes from lock files or mvn dependency:tree output rather than
+// the raw pom.xml.
 func ParsePomXML(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil
@@ -54,9 +57,10 @@ func ParsePomXML(source []byte) []Spec {
 		}
 		specs = append(specs, spec)
 	}
-	// 统一输出顺序：XML 解析会保留文件原始排版顺序，
-	// 后续去重与生成关联边环节则改为按字母顺序排序，
-	// 保证多次运行结果可对比、差异查看更友好。
+	// Unified output order: XML parsing preserves the file's original
+	// layout order; subsequent deduplication and edge-generation steps
+	// sort alphabetically, making repeated runs comparable and diffs easier
+	// to review.
 	sort.Slice(specs, func(i, j int) bool {
 		return specs[i].Path < specs[j].Path
 	})

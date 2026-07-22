@@ -13,14 +13,14 @@ import (
 	"github.com/winezer0/codeindex/indexer"
 )
 
-// indexOutput 表示 JSON 输出的顶层结构。
+// indexOutput represents the top-level structure of JSON output.
 type indexOutput struct {
 	Summary indexSummary `json:"summary"`
 	Nodes   []nodeOutput `json:"nodes"`
 	Edges   []edgeOutput `json:"edges"`
 }
 
-// indexSummary 表示索引结果摘要。
+// indexSummary represents the indexing result summary.
 type indexSummary struct {
 	RepoPrefix      string `json:"repo_prefix,omitempty"`
 	NodeCount       int    `json:"node_count"`
@@ -31,7 +31,7 @@ type indexSummary struct {
 	IndexedAt       string `json:"indexed_at"`
 }
 
-// nodeOutput 表示节点 JSON 输出结构。
+// nodeOutput represents the node JSON output structure.
 type nodeOutput struct {
 	ID          string         `json:"id"`
 	Kind        string         `json:"kind"`
@@ -51,7 +51,7 @@ type nodeOutput struct {
 	Meta        map[string]any `json:"meta,omitempty"`
 }
 
-// edgeOutput 表示边 JSON 输出结构。
+// edgeOutput represents the edge JSON output structure.
 type edgeOutput struct {
 	From            string         `json:"from"`
 	To              string         `json:"to"`
@@ -68,7 +68,7 @@ type edgeOutput struct {
 	Meta            map[string]any `json:"meta,omitempty"`
 }
 
-// outputJSON 将索引结果序列化为 JSON。
+// outputJSON serializes the indexing results as JSON.
 func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliArgs) error {
 	out := indexOutput{
 		Summary: indexSummary{
@@ -151,7 +151,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 	return nil
 }
 
-// outputSQLite 输出 SQLite 索引结果。
+// outputSQLite outputs the SQLite indexing results.
 func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error {
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)

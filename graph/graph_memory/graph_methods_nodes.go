@@ -7,11 +7,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// NodesByKinds 内存参考实现：多类型节点批量查询
-// 遍历每种节点类型并调用单类型迭代器，整体开销与传统全量节点遍历过滤逻辑一致
-// 该接口核心优化体现在磁盘后端：使用 IN 条件查询替代全量节点拉取，大幅提升性能
-// 提前对节点类型去重，避免重复扫描同一类型节点，行为与磁盘后端保持一致
-// 传入空类型列表直接返回 nil，不访问存储
+// NodesByKinds is the in-memory reference implementation: batch query for multiple node kinds.
+// Iterates over each node kind and delegates to the single-kind iterator; overall cost is
+// equivalent to the traditional full-scan-and-filter approach.
+// The core optimization of this interface appears in the on-disk backend: it uses an IN
+// condition query instead of fetching all nodes, greatly improving performance.
+// Deduplicates node kinds upfront to avoid scanning the same kind twice, matching the
+// on-disk backend behavior. Returns nil for an empty kinds list without touching the store.
 func (g *Graph) NodesByKinds(kinds []basetypes.NodeKind) []*basetypes.Node {
 	if len(kinds) == 0 {
 		return nil
@@ -33,10 +35,11 @@ func (g *Graph) NodesByKinds(kinds []basetypes.NodeKind) []*basetypes.Node {
 	return out
 }
 
-// NodesInFilesByKind 内存参考实现：按文件+节点类型联合查询节点
-// 在指定节点类型基础上，再过滤出属于目标文件列表的节点
-// 内存端逻辑与原有本地遍历过滤逻辑一致；磁盘后端可直接在存储层完成筛选，
-// 避免加载海量全量节点数据，仅返回最终有效结果
+// NodesInFilesByKind is the in-memory reference implementation: query nodes by file + kind.
+// On top of the specified node kinds, further filters to nodes belonging to the target file list.
+// The in-memory side matches the original local scan-and-filter logic; the on-disk backend can
+// push the filtering down into the storage layer, avoiding loading massive amounts of node data
+// and returning only the final matching results.
 func (g *Graph) NodesInFilesByKind(files []string, kinds []basetypes.NodeKind) []*basetypes.Node {
 	if len(files) == 0 || len(kinds) == 0 {
 		return nil
@@ -72,13 +75,17 @@ func (g *Graph) NodesInFilesByKind(files []string, kinds []basetypes.NodeKind) [
 	return out
 }
 
-// DrainNodes 迭代输出所有节点，并逐分片释放图谱内部节点存储
-// 迭代完成后图谱内节点数量清零；专为一次性持久化场景设计
-// 对比 AllNodes：后者会全程持有完整大图内存，本方法每处理完一个分片就释放对应内存
-// 大型工程可逐步回收内存，避免长时间占用 GB 级堆内存，降低 GC 压力
+// DrainNodes iterates and yields all nodes, releasing the graph's internal node storage
+// shard by shard. After iteration the graph's node count is zero; designed exclusively
+// for one-shot persistence scenarios.
+// Contrast with AllNodes: the latter holds the full large graph in memory for its entire
+// lifetime, whereas this method releases memory for each shard as soon as it is processed.
+// For large projects this allows gradual memory reclamation, avoiding prolonged GB-level
+// heap occupancy and reducing GC pressure.
 //
-// 约束：执行期间图谱结构保持合法，仅清空节点映射表，边与其他索引不受影响
-// 可与 DrainEdges 任意顺序调用；两个方法均为破坏性操作，重复调用无数据输出（幂等）
+// Constraint: the graph structure remains valid during execution; only the node map is
+// cleared — edges and other indexes are unaffected. Can be called in any order relative
+// to DrainEdges; both methods are destructive and idempotent (repeated calls yield no data).
 func (g *Graph) DrainNodes() iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
 		for _, s := range g.shards {
@@ -107,10 +114,12 @@ func (g *Graph) DrainNodes() iter.Seq[*basetypes.Node] {
 	}
 }
 
-// GetNodesByQualNames 批量根据全限定名查询节点，是 GetNodeByQualName 的批量版本
-// 仅返回存在对应节点的全限定名，结果中缺失的键代表未找到节点
-// 内存实现依托分片全限定名索引，单次查询复杂度为 O(1)；
-// 该接口主要为对齐存储层接口规范，磁盘后端可将多次单条查询合并为一次批量检索，提升查询效率
+// GetNodesByIDs batch-queries nodes by their qualified names; the batch version of
+// GetNodeByQualName. Only returns qualified names for which a node was found; missing
+// keys in the result indicate nodes that were not found.
+// The in-memory implementation relies on the per-shard qualified-name index, giving O(1)
+// per query. This interface primarily exists to align with the storage-layer contract; the
+// on-disk backend can coalesce multiple single lookups into one batch retrieval for efficiency.
 func (g *Graph) GetNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
 	out := make(map[string]*basetypes.Node, len(qualNames))
 	for _, q := range qualNames {
@@ -133,13 +142,14 @@ func (g *Graph) GetNodesByQualNames(qualNames []string) map[string]*basetypes.No
 	return out
 }
 
-// FindNodesByName 根据短名称查询所有匹配的节点
+// FindNodesByName queries all nodes matching a short name.
 //
-// 实现逻辑：遍历所有分片的名称索引集合
-// 采用两次遍历方案：先统计总数量再统一分配内存，用每分片多一次读锁开销
-// 换取一次性合理大小的内存分配；旧版单轮追加写法会在热点分片上多次触发切片扩容，
-// 冷启动内存分析显示该问题累计产生 5.22GB 内存分配，占比达 14%。
-// 对于 Visit、init、create 这类同名节点数量多的名称，本优化收益尤为明显。
+// Implementation: iterates the name indexes of all shards.
+// Uses a two-pass scheme: first counts the total, then allocates memory once. The extra
+// read-lock round per shard trades for a single right-sized allocation; the old single-pass
+// append approach triggered repeated slice growth on hot shards, which cold-start memory
+// analysis showed cumulatively allocated 5.22 GB — 14% of total. The benefit is especially
+// pronounced for names with many shared nodes such as Visit, init, and create.
 func (g *Graph) FindNodesByName(name string) []*basetypes.Node {
 	total := 0
 	for _, s := range g.shards {
@@ -161,12 +171,14 @@ func (g *Graph) FindNodesByName(name string) []*basetypes.Node {
 	return out
 }
 
-// FindNodesByNameInRepo 在指定仓库内根据短名称查询节点
-// 匹配范围包含：归属当前仓库的节点，以及仓库前缀为空的合成节点/标准库节点
-// 这类空仓库节点按约定与目标仓库视为同一作用域
+// FindNodesByNameInRepo queries nodes by short name within a given repo.
+// Matches: nodes belonging to the target repo, plus synthetic / stdlib nodes whose repo
+// prefix is empty — these empty-repo nodes are by convention treated as the same scope as
+// the target repo.
 //
-// 功能等价于先全量查同名节点再按仓库过滤，但本实现省去中间临时切片，减少内存开销
-// 若仓库前缀为空（单仓库图谱场景），行为与 FindNodesByName 完全一致
+// Functionally equivalent to a full name query followed by repo filtering, but this
+// implementation skips the intermediate temporary slice, reducing memory overhead.
+// When repoPrefix is empty (single-repo graph), behavior is identical to FindNodesByName.
 func (g *Graph) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
 	if repoPrefix == "" {
 		return g.FindNodesByName(name)
@@ -200,13 +212,15 @@ func (g *Graph) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node
 	return out
 }
 
-// FindNodesByNameContaining 模糊查询节点：匹配名称中包含指定子串的节点（不区分大小写）
-// 内存端未维护名称子串索引，因此直接遍历按精确名称分组的索引集合；
-// 该遍历开销与逐个执行精确名称查询的成本基本持平
-// limit 限制返回结果条数，传 0 表示不限制数量
+// FindNodesByNameContaining performs a fuzzy node query: matches nodes whose name contains
+// the specified substring (case-insensitive). The in-memory side maintains no substring
+// index, so it iterates the exact-name-grouped index set directly; the cost is roughly
+// equivalent to running individual exact-name queries one by one.
+// limit caps the number of results; 0 means no limit.
 //
-// 结果顺序说明：单个分片内遍历顺序固定，但跨分片整体顺序不保证稳定，
-// 如需固定有序，需由调用方自行排序处理
+// Result ordering: iteration order within a single shard is deterministic, but the overall
+// cross-shard order is not guaranteed stable. Callers requiring a stable order must sort
+// the results themselves.
 func (g *Graph) FindNodesByNameContaining(substr string, limit int) []*basetypes.Node {
 	if substr == "" {
 		return nil

@@ -8,7 +8,7 @@ const (
 	scoreSourceKindDefault = "kind_default"
 )
 
-// edgeReport 表示测试报告中可观察的边字段。
+// edgeReport represents the observable edge fields in the test report.
 type edgeReport struct {
 	From            string             `json:"from"`
 	To              string             `json:"to"`
@@ -30,7 +30,7 @@ type edgeReport struct {
 	Meta            map[string]any     `json:"meta,omitempty"`
 }
 
-// edgeReports 将内部 Edge 转换为报告 DTO，保留正式 JSON 中隐藏的置信度字段。
+// edgeReports converts internal Edge to report DTO, preserving confidence fields hidden in the official JSON.
 func edgeReports(edges []*basetypes.Edge) []edgeReport {
 	out := make([]edgeReport, 0, len(edges))
 	for _, edge := range edges {
@@ -62,7 +62,7 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 	return out
 }
 
-// originDisplayScore 计算报告展示用来源分值和来源。
+// originDisplayScore calculates the origin score and source for report display.
 func originDisplayScore(edge *basetypes.Edge) (float64, string) {
 	if edge == nil {
 		return 0, scoreSourceKindDefault

@@ -23,7 +23,7 @@ var weakOriginBudgets = map[string]map[string]int{
 	},
 }
 
-// requireResolvedQualityBudget 验证 resolved 边不含未解析端点且弱来源数量不超过预算。
+// requireResolvedQualityBudget verifies that resolved edges contain no unresolved endpoints and weak origin counts are within budget.
 func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.Edge) {
 	t.Helper()
 	counts := map[string]int{}
@@ -48,7 +48,7 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 	}
 }
 
-// requireNoUnresolvedEndpoint 验证边的两端都没有旧式未解析占位符。
+// requireNoUnresolvedEndpoint verifies that neither endpoint of an edge contains legacy unresolved placeholders.
 func requireNoUnresolvedEndpoint(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
 	require.NotContains(t, edge.From, "UNRS::", "resolved edge from must not contain UNRS for %s: %s", lang, weakOriginSample(edge))
@@ -57,7 +57,7 @@ func requireNoUnresolvedEndpoint(t *testing.T, lang string, edge *basetypes.Edge
 	require.False(t, basetypes.IsUnresolvedTarget(edge.To), "resolved edge to must be concrete for %s: %s", lang, weakOriginSample(edge))
 }
 
-// requireNoContainsExternalModule 验证 contains 不直接指向外部模块。
+// requireNoContainsExternalModule verifies that contains does not directly target external modules.
 func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
 	if edge.Kind != basetypes.EdgeContains {
@@ -70,7 +70,7 @@ func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.
 	require.Failf(t, "contains edge must not target external module", "%s: %s", lang, weakOriginSample(edge))
 }
 
-// requireSpeculativeMetadata 验证 speculative 边携带可解释元数据。
+// requireSpeculativeMetadata verifies that speculative edges carry explainable metadata.
 func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
 	if edge.Origin != basetypes.OriginSpeculative {
@@ -81,13 +81,13 @@ func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge)
 	require.NotEmpty(t, edge.Meta[basetypes.MetaResolverReason], "speculative edge must explain resolver_reason for %s: %s", lang, weakOriginSample(edge))
 }
 
-// isWeakOrigin 判断边来源是否属于质量风险预算。
+// isWeakOrigin determines whether an edge origin belongs to the quality risk budget.
 func isWeakOrigin(origin string) bool {
 	_, ok := weakOriginBudgets[origin]
 	return ok
 }
 
-// weakOriginSample 生成弱来源边的紧凑失败样例。
+// weakOriginSample generates a compact failure sample for weak-origin edges.
 func weakOriginSample(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""
@@ -97,7 +97,7 @@ func weakOriginSample(edge *basetypes.Edge) string {
 	return fmt.Sprintf("%s:%d %s %s -> %s origin=%s", edge.SourceFile, edge.Line, edge.Kind, from, to, edge.Origin)
 }
 
-// compactNodeID 压缩节点 ID 以便测试失败信息可读。
+// compactNodeID compresses node IDs for readable test failure messages.
 func compactNodeID(id string) string {
 	if len(id) <= 80 {
 		return id

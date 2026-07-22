@@ -26,7 +26,7 @@ func newTestIndexer(t *testing.T) *Indexer {
 	return idx
 }
 
-// TestPhase0PreScan_GoMod 验证 go.mod 扫描只缓存模块上下文。
+// TestPhase0PreScan_GoMod verifies that go.mod scanning only caches the module context.
 func TestPhase0PreScan_GoMod(t *testing.T) {
 	idx := newTestIndexer(t)
 	dir := t.TempDir()
@@ -41,7 +41,7 @@ func TestPhase0PreScan_GoMod(t *testing.T) {
 	assert.Empty(t, idx.graph.AllEdges(), "phase0 should not write graph edges")
 }
 
-// TestPhase0PreScan_NoManifests 验证无清单文件时不 panic。
+// TestPhase0PreScan_NoManifests verifies no panic when there are no manifest files.
 func TestPhase0PreScan_NoManifests(t *testing.T) {
 	idx := newTestIndexer(t)
 	dir := t.TempDir()
@@ -51,7 +51,7 @@ func TestPhase0PreScan_NoManifests(t *testing.T) {
 	})
 }
 
-// TestPhase0PreScan_PackageIndex 验证包名索引构建。
+// TestPhase0PreScan_PackageIndex verifies package name index construction.
 func TestPhase0PreScan_PackageIndex(t *testing.T) {
 	idx := newTestIndexer(t)
 	dir := t.TempDir()
@@ -68,7 +68,7 @@ func TestPhase0PreScan_PackageIndex(t *testing.T) {
 	assert.Equal(t, "internal/auth", dirs)
 }
 
-// TestPhase0PreScan_AliasPreload 验证 TS 别名预加载。
+// TestPhase0PreScan_AliasPreload verifies TS alias preloading.
 func TestPhase0PreScan_AliasPreload(t *testing.T) {
 	idx := newTestIndexer(t)
 	dir := t.TempDir()
@@ -106,7 +106,7 @@ func TestPhase0PreScan_ProjectIndex(t *testing.T) {
 	assert.Equal(t, filepath.Join(dir, "services", "order"), project.Root)
 }
 
-// TestPhase0PreScan_NilGuard 验证 nil graph 不 panic。
+// TestPhase0PreScan_NilGuard verifies nil graph does not panic.
 func TestPhase0PreScan_NilGuard(t *testing.T) {
 	idx := &Indexer{}
 	require.NotPanics(t, func() {
@@ -114,7 +114,7 @@ func TestPhase0PreScan_NilGuard(t *testing.T) {
 	})
 }
 
-// TestScanManifests_GoMod 验证 go.mod 解析。
+// TestScanManifests_GoMod verifies go.mod parsing.
 func TestScanManifests_GoMod(t *testing.T) {
 	dir := t.TempDir()
 	writeFileT(t, dir, "go.mod", "module example.com/test\ngo 1.21\nrequire github.com/gin-gonic/gin v1.9.0\n")
@@ -123,7 +123,7 @@ func TestScanManifests_GoMod(t *testing.T) {
 	assert.Greater(t, len(specs), 0, "should parse go.mod deps")
 }
 
-// writeFileT 写入测试文件
+// writeFileT writes a test file
 func writeFileT(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)

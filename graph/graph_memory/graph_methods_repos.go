@@ -6,8 +6,9 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// GetRepoNodes 获取指定仓库前缀下的所有节点
-// 每个分片都维护了按仓库分组的节点切片，本方法聚合全部分片数据后返回
+// GetRepoNodes returns all nodes under the specified repo prefix.
+// Each shard maintains a repo-grouped node slice; this method aggregates data across all
+// shards and returns it.
 func (g *Graph) GetRepoNodes(repoPrefix string) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, s := range g.shards {
@@ -20,10 +21,11 @@ func (g *Graph) GetRepoNodes(repoPrefix string) []*basetypes.Node {
 	return out
 }
 
-// GetRepoEdges 获取源节点归属指定仓库的所有边
-// 内存侧实现存储层接口逻辑：直接遍历分片内仓库分组节点，拼接其出边
-// 避免逐个节点调用取边接口产生切片拷贝，性能与原有遍历逻辑持平
-// 空仓库前缀直接返回 nil，调用方应改用 AllEdges 获取全量边
+// GetRepoEdges returns all edges whose source node belongs to the specified repo.
+// In-memory implementation of the storage-layer interface: directly iterates the repo-grouped
+// nodes within each shard and concatenates their out-edges. Avoids per-node edge-fetch slice
+// copies; performance matches the original scan logic. An empty repo prefix returns nil;
+// callers should use AllEdges for the full edge set.
 func (g *Graph) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
 	if repoPrefix == "" {
 		return nil
@@ -41,8 +43,8 @@ func (g *Graph) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
 	return out
 }
 
-// EvictRepo 驱逐指定仓库：删除该仓库所有节点，以及所有关联这些节点的边
-// 返回本次删除的节点总数、边总数
+// EvictRepo evicts the specified repo: deletes all nodes belonging to the repo and all
+// edges associated with those nodes. Returns the total number of nodes and edges removed.
 func (g *Graph) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 	g.lockAllWrite()
 	defer g.unlockAllWrite()
@@ -78,7 +80,7 @@ func (g *Graph) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 	return nodesRemoved, edgesRemoved
 }
 
-// RepoStats 按仓库维度统计节点、边等指标，返回各仓库的统计数据
+// RepoStats aggregates node and edge metrics by repo, returning per-repo statistics.
 func (g *Graph) RepoStats() map[string]graph_store.GraphStats {
 	g.lockAllRead()
 	defer g.unlockAllRead()
@@ -135,11 +137,13 @@ func (g *Graph) RepoStats() map[string]graph_store.GraphStats {
 	return stats
 }
 
-// RepoMemoryEstimate 估算指定仓库的内存占用
-// 累加各分片实时维护的计数器（由增删节点、边、文件/仓库驱逐等操作实时更新）
-// 时间复杂度为 O(分片数)，替代了以往遍历全量节点与边的高开销实现
-// 背景：守护进程状态查询会逐个仓库调用该接口；在488个仓库、190万条边的图谱环境中，
-// 旧版全量遍历实现是服务预热阶段写锁竞争最严重的单点瓶颈
+// RepoMemoryEstimate estimates the memory footprint of the specified repo.
+// Sums the live per-shard counters (maintained in real time by node/edge insertions,
+// deletions, and file/repo evictions). Time complexity is O(number of shards), replacing
+// the previous high-cost full-node-and-edge scan. Background: the daemon status query
+// calls this interface once per repo; in a graph with 488 repos and 1.9 million edges,
+// the old full-scan implementation was the single most contended write-lock bottleneck
+// during service warmup.
 func (g *Graph) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimate {
 	g.lockAllRead()
 	defer g.unlockAllRead()
@@ -154,9 +158,10 @@ func (g *Graph) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimat
 	return est
 }
 
-// AllRepoMemoryEstimates 批量获取所有仓库的内存占用估算数据
-// 单次遍历全部分片、仅加一轮读锁完成汇总
-// 若业务需要循环查询多个仓库（如守护进程状态巡检），优先使用本批量接口，而非逐个调用单仓库查询接口
+// AllRepoMemoryEstimates batch-retrieves memory footprint estimates for all repos.
+// Scans all shards in a single pass with one read-lock round. When business logic needs
+// to query multiple repos in a loop (e.g., daemon status inspection), prefer this batch
+// interface over calling the single-repo query repeatedly.
 func (g *Graph) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate {
 	g.lockAllRead()
 	defer g.unlockAllRead()
@@ -179,7 +184,7 @@ func (g *Graph) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 	return out
 }
 
-// RepoPrefixes 返回图中所有唯一仓库前缀的列表。
+// RepoPrefixes returns a list of all unique repo prefixes in the graph.
 func (g *Graph) RepoPrefixes() []string {
 	seen := make(map[string]struct{})
 	for _, s := range g.shards {

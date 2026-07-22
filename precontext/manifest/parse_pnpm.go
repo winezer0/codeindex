@@ -7,11 +7,12 @@ import (
 	"strings"
 )
 
-// ParsePnpmLock 解析 pnpm v6 及以上版本的锁文件 pnpm-lock.yaml
-// 文件基于标准 YAML 格式，顶层 packages 节点下以 /包名@版本 作为键名。
-// 解析后为每一条依赖生成 Spec 结构体，存储标准包名与对应版本信息。
+// ParsePnpmLock parses the pnpm-lock.yaml lock file (pnpm v6+).
+// The file uses standard YAML format; under the top-level packages node,
+// keys follow the pattern "/<name>@<version>". Each dependency is converted
+// into a Spec struct holding the canonical package name and version.
 //
-// pnpm-lock.yaml 文件结构示例：
+// Example pnpm-lock.yaml structure:
 //
 //	packages:
 //	  /react@18.2.0:
@@ -19,9 +20,11 @@ import (
 //	  /lodash@4.17.21:
 //	    ...
 //
-// 本解析仅提取键名信息，忽略哈希校验值、间接依赖等冗余元数据，
-// 这类数据对依赖图谱构建无作用。采用逐行扫描方式解析，
-// 避免因深层嵌套结构受 YAML 解析库性能与行为影响。
+// This parser extracts only the key information, ignoring redundant
+// metadata such as hashes and indirect-dep flags — none of which contribute
+// to dependency graph construction. Line-scanning is used to avoid the
+// performance and behavioral quirks of YAML libraries on deeply nested
+// structures.
 func ParsePnpmLock(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil
@@ -39,8 +42,9 @@ func ParsePnpmLock(source []byte) []Spec {
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
 			continue
 		}
-		// 顶层无缩进行：用于判定进入/退出 packages 区块
-		// 非缩进行出现其他字段时，代表依赖区块结束
+		// Top-level non-indented line: used to detect entering/leaving the
+		// packages block. When a non-indented line with a different field
+		// appears, the dependency block has ended.
 		if !strings.HasPrefix(raw, " ") && !strings.HasPrefix(raw, "\t") {
 			inPackages = trimmed == "packages:"
 			continue
@@ -49,8 +53,10 @@ func ParsePnpmLock(source []byte) []Spec {
 			continue
 		}
 
-		// 依赖项头部固定为两个空格 + / 开头，过滤非依赖头部行
-		// 每个软件包的块头像 `/<name>@<version>:`，精确缩进两个空格。子键更深。
+		// Dependency entry headers are exactly two spaces + '/' prefix;
+		// non-header lines are filtered out. Each package block header looks
+		// like `/<name>@<version>:` with exactly two-space indentation. Child
+		// keys are indented further.
 		if !strings.HasPrefix(raw, "  /") {
 			continue
 		}

@@ -1,4 +1,4 @@
-// Package synthesis 将文件级补充提取结果合成为契约节点和边。
+// Package synthesis combines file-level supplementary extraction results into contract nodes and edges.
 package synthesis
 
 import (
@@ -9,7 +9,8 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-// Input 鏄崟鏂囦欢濂戠害鎻愬彇杈撳叆銆?// 鍏ュ弬鍖呭惈褰撳墠鏂囦欢婧愮爜銆佽瑷€銆乸arser 宸蹭骇鍑虹殑鑺傜偣鍜岃竟锛涙彁鍙栬繃绋嬩笉璇诲彇鍏ㄥ眬 graph銆?
+// Input is the single-file contract extraction input.
+// It contains the current file source code, language, and the nodes and edges already produced by the parser; the extraction process does not read the global graph.
 type Input struct {
 	FilePath string
 	Source   []byte
@@ -19,13 +20,14 @@ type Input struct {
 	Context  *basetypes.ParserContext
 }
 
-// Extractor 瀹氫箟鏈枃浠跺绾︽彁鍙栧櫒琛屼负銆?
+// Extractor defines the single-file contract extractor behavior.
 type Extractor interface {
 	Extract(filePath string, src []byte, store memstore.Store) []model.Contract
 	SupportedLanguages() []string
 }
 
-// BuiltinExtractors 杩斿洖鍐呯疆婧愮爜涓庨厤缃绾︽彁鍙栧櫒銆?// 杩斿洖鍊间负鏂板垏鐗囷紝璋冪敤鏂瑰彲鎸夐渶杩囨护鎴栨墿灞曘€?
+// BuiltinExtractors returns built-in source code and config contract extractors.
+// The return value is a new slice; callers can filter or extend as needed.
 func BuiltinExtractors() []Extractor {
 	return []Extractor{
 		&codescan.HTTPExtractor{},
@@ -41,7 +43,8 @@ func BuiltinExtractors() []Extractor {
 	}
 }
 
-// ExtractFile 浠庡綋鍓嶆枃浠?parser 浜嬪疄鍜?fallback 鎻愬彇鍣ㄤ腑鐢熸垚濂戠害銆?// 杩斿洖鍊间粎鍖呭惈褰撳墠鏂囦欢濂戠害锛屼笉鍐欏叆鍏ㄥ眬 graph銆?
+// ExtractFile generates contracts from the current file parser events and fallback extractors.
+// The return value only contains the current file contracts; it does not write to the global graph.
 func ExtractFile(input Input, extractors []Extractor) []model.Contract {
 	store := memstore.NewMemoryStore(input.Nodes, input.Edges)
 	result := &Result{}

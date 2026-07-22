@@ -5,9 +5,9 @@ import (
 	"strings"
 )
 
-// PrefixPath 为文件路径添加仓库前缀（仅在多仓库模式下）。
-// 用于将相对路径转换为图存储中使用的路径键。
-// repoPrefix 为空时直接返回 relPath（单仓库模式）。
+// PrefixPath prepends a repository prefix to a file path (multi-repo mode only).
+// It converts a relative path into the path key used by the graph store.
+// When repoPrefix is empty, relPath is returned as-is (single-repo mode).
 func PrefixPath(relPath, repoPrefix string) string {
 	if repoPrefix == "" {
 		return relPath
@@ -19,8 +19,8 @@ func PrefixPath(relPath, repoPrefix string) string {
 	return prefix + relPath
 }
 
-// StripPrefix 从带前缀的路径中去除仓库前缀，返回纯相对路径。
-// 如果路径没有前缀（单仓库模式），直接返回原路径。
+// StripPrefix removes the repository prefix from a prefixed path, returning the pure relative path.
+// If the path has no prefix (single-repo mode), it is returned unchanged.
 func StripPrefix(prefixedPath, repoPrefix string) string {
 	if repoPrefix == "" {
 		return prefixedPath
@@ -29,9 +29,10 @@ func StripPrefix(prefixedPath, repoPrefix string) string {
 	return strings.TrimPrefix(prefixedPath, prefix)
 }
 
-// RelKey 将绝对文件路径转换为相对于 absRoot 的键值。
-// 返回的键使用正斜杠分隔符，在多仓库模式下会追加仓库前缀。
-// 该键用于文件时间戳映射和 Trigram 搜索器的路径索引。
+// RelKey converts an absolute file path into a key relative to absRoot.
+// The returned key uses forward-slash separators and, in multi-repo mode,
+// appends the repository prefix. It is used for file timestamp maps and
+// as the path index for the Trigram searcher.
 func RelKey(absPath, absRoot, repoPrefix string) string {
 	rel, err := filepath.Rel(absRoot, absPath)
 	if err != nil {

@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestModulePathMatcherMatch 验证模块路径匹配器按最长路径前缀匹配。
+// TestModulePathMatcherMatch verifies that the module path matcher matches by longest path prefix.
 func TestModulePathMatcherMatch(t *testing.T) {
 	matcher := newModulePathMatcher([]string{
 		"@scope/pkg",

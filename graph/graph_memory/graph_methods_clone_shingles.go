@@ -1,9 +1,11 @@
 package graph_memory
 
-// BulkSetCloneShingles 内存版实现：符号指纹批量写入接口
-// 批量存入指定仓库下所有节点的指纹数据（节点ID → 指纹数组），直接覆盖原有旧数据。
-// 内部会对传入切片进行深拷贝，避免外部后续修改原切片，导致内存存储数据被篡改。
-// 传入空数据集合则直接结束，不执行任何操作。
+// BulkSetCloneShingles is the in-memory implementation of the symbol-fingerprint
+// batch-write interface. Bulk-stores fingerprint data (node ID -> fingerprint array) for
+// the specified repo, directly overwriting any old data. The internal code deep-copies the
+// incoming slice to prevent later external mutation of the original slice from corrupting
+// the stored data. An empty input collection ends immediately without performing any
+// operation.
 func (g *Graph) BulkSetCloneShingles(repoPrefix string, rows map[string][]uint64) error {
 	if len(rows) == 0 {
 		return nil
@@ -21,8 +23,9 @@ func (g *Graph) BulkSetCloneShingles(repoPrefix string, rows map[string][]uint64
 	return nil
 }
 
-// DeleteCloneShingles 内存实现：符号指纹数据删除接口
-// 根据传入节点ID列表删除对应指纹数据；传入空列表不执行操作，不存在的节点ID自动忽略
+// DeleteCloneShingles is the in-memory implementation of the symbol-fingerprint delete
+// interface. Deletes fingerprint data for the supplied node IDs; an empty list performs
+// no operation and non-existent node IDs are silently skipped.
 func (g *Graph) DeleteCloneShingles(nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
 		return nil
@@ -38,10 +41,11 @@ func (g *Graph) DeleteCloneShingles(nodeIDs []string) error {
 	return nil
 }
 
-// LoadCloneShingles 内存实现：符号指纹数据读取接口
-// 读取指定仓库前缀下的所有节点指纹数据，返回全新映射表。
-// 内部对指纹切片执行深拷贝，避免调用方篡改原始存储数据。
-// 接口永远返回非空映射(无数据则为空map)，且不会返回错误。
+// LoadCloneShingles is the in-memory implementation of the symbol-fingerprint read
+// interface. Reads fingerprint data for all nodes under the specified repo prefix and
+// returns a fresh map. The internal code deep-copies the fingerprint slices to prevent
+// callers from mutating the original stored data. The interface always returns a non-nil
+// map (empty when there is no data) and never returns an error.
 func (g *Graph) LoadCloneShingles(repoPrefix string) (map[string][]uint64, error) {
 	g.cloneShinglesMu.Lock()
 	defer g.cloneShinglesMu.Unlock()

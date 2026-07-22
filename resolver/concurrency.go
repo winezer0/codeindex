@@ -8,53 +8,65 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// 并发安全自动识别模块，
-// 核心作用：基于已构建好的代码关系图，自动分析代码节点的并发特征、识别锁保护、异步跨线程 / 协程执行场景，
-// 输出标准化并发注解，服务于代码导航、调用链分析、变更风险评估、并发安全检测等上层能力。
+// Concurrency safety auto-detection module.
+// Core purpose: based on the built code relation graph, automatically analyze concurrency characteristics
+// of code nodes, identify lock protection and async cross-thread/coroutine execution scenarios,
+// and output standardized concurrency annotations for code navigation, call chain analysis,
+// change risk assessment, concurrency safety detection, and other upper-layer capabilities.
 
-// ConcurrencyAnnotation 并发特性注解
-// 用于标记代码符号两项轻量、高参考价值的并发相关特征，常配合代码导航查询返回调用方信息使用。
-// 两个布尔标识默认均为 false；对应原因字段仅在标识为 true 时才填充内容。
-// 空值结构体可直接挂载到数据中，接口返回时也可按需省略字段，精简报文。
+// ConcurrencyAnnotation represents a concurrency characteristic annotation.
+// Used to mark two lightweight, high-value concurrency-related features of a code symbol,
+// often returned alongside caller information in code navigation queries.
+// Both boolean flags default to false; the corresponding reason fields are only populated when the flag is true.
+// A zero-value struct can be attached directly to data, and fields can be omitted on return to reduce payload size.
 type ConcurrencyAnnotation struct {
-	// SyncGuarded 标识当前符号是否受同步锁保护
-	// 适用场景：方法、依附于方法所属类型的闭包，且其接收者/父类型包含锁字段。
-	// 常见锁类型：Go sync.Mutex/sync.RWMutex、Rust Mutex/RwLock、Java ReentrantLock、C# SemaphoreSlim。
-	// 从这类带锁类型内部发起的调用，默认处于锁保护范围内，用于判断代码修改是否具备并发安全性。
+	// SyncGuarded indicates whether the current symbol is protected by a synchronization lock.
+	// Applicable scenarios: methods, closures attached to the method's owning type, where the
+	// receiver/parent type contains a lock field.
+	// Common lock types: Go sync.Mutex/sync.RWMutex, Rust Mutex/RwLock, Java ReentrantLock, C# SemaphoreSlim.
+	// Calls originating from within such lock-holding types are presumed to be within the lock's
+	// protection scope, used to determine whether code modifications are concurrency-safe.
 	SyncGuarded    bool   `json:"sync_guarded,omitempty"`
 	SyncGuardedWhy string `json:"sync_guarded_why,omitempty"`
 
-	// CrossConcurrent 标识当前符号是否跨并发边界执行
-	// 判定依据：存在 EdgeSpawns 衍生/拉起关系边。
-	// 对应语言场景：Go go协程、JS/TS 异步Promise/Worker、Python 线程/异步函数、Rust 新建线程等。
-	// 该符号内部所有调用，都会运行在与原代码不同的协程/线程中。
+	// CrossConcurrent indicates whether the current symbol executes across a concurrency boundary.
+	// Determination basis: presence of EdgeSpawns derivative/launch relationship edges.
+	// Corresponding language scenarios: Go goroutines, JS/TS async Promise/Worker,
+	// Python threads/async functions, Rust spawned threads, etc.
+	// All calls within this symbol run in a different coroutine/thread than the original code.
 	CrossConcurrent    bool   `json:"cross_concurrent,omitempty"`
 	CrossConcurrentWhy string `json:"cross_concurrent_why,omitempty"`
 }
 
-// Any 判断是否存在任意一项并发标记为启用状态
-// 调用方可通过该方法判断当前注解是否有有效内容，以此决定是否挂载、序列化该结构体
+// Any checks whether any concurrency flag is enabled.
+// Callers use this method to determine whether the annotation has valid content,
+// and decide whether to attach or serialize the struct.
 func (c ConcurrencyAnnotation) Any() bool {
 	return c.SyncGuarded || c.CrossConcurrent
 }
 
-// ClassifyConcurrency 解析并生成代码节点的并发安全注解
-// 该方法基于统一的 Reader 接口实现，可原生适配基础代码图、会话临时视图，无需改动；
-// 不依赖代码解析器，完全复用已有提取器产出的底层数据：
+// ClassifyConcurrency parses and generates concurrency safety annotations for code nodes.
+// This method is built on the unified Reader interface and natively adapts to both the base code graph
+// and session temporary views without modification.
+// It does not depend on the code parser, fully reusing underlying data produced by existing extractors:
 //
-// 1. EdgeMemberOf：关联方法/字段/闭包与其所属父类型、外层函数
-// 2. EdgeSpawns：关联调用方与被异步拉起的函数/闭包（协程、异步任务、Promise、线程池等）
-// 3. 字段节点通过 Meta[basetypes.MetaFieldType] 存储原始声明类型文本
+// 1. EdgeMemberOf: associates methods/fields/closures with their parent type or enclosing function.
+// 2. EdgeSpawns: associates callers with asynchronously launched functions/closures
+//    (goroutines, async tasks, Promises, thread pools, etc.).
+// 3. Field nodes store original declaration type text via Meta[basetypes.MetaFieldType].
 //
-// 语言支持说明：
-//   - sync_guarded（锁保护标记）：依赖带类型信息的字段节点。
-//     Go、Rust、Java、C# 会生成字段节点并填充字段类型，可正常检测接收者类型所持有的锁；
-//     TypeScript、PHP 将类属性视为普通变量、无字段类型信息；Python 不会把实例属性生成为独立节点。
-//     以上三类语言不会生成该标记，保持默认 false，不做猜测推断。
-//   - cross_concurrent（跨并发边界标记）：仅依赖 EdgeSpawns 关系边，
-//     所有能产出该类边的语言均可支持：Go 全量支持；TS、Python、Rust、Kotlin、C# 支持已识别的异步拉起场景。
+// Language support notes:
+//   - sync_guarded (lock protection flag): relies on field nodes with type information.
+//     Go, Rust, Java, C# generate field nodes with field types, enabling detection of locks held
+//     by receiver types. TypeScript and PHP treat class properties as plain variables without field
+//     type information. Python does not generate standalone nodes for instance attributes.
+//     These three language categories do not produce this flag and remain at default false
+//     without speculative inference.
+//   - cross_concurrent (cross-concurrency boundary flag): relies solely on EdgeSpawns relationship edges.
+//     All languages that produce this edge type are supported: Go has full support;
+//     TS, Python, Rust, Kotlin, C# support identified async launch scenarios.
 //
-// 规则：节点不存在/查询不到时，直接返回空值注解
+// Rule: when a node does not exist or cannot be found, returns a zero-value annotation directly.
 func ClassifyConcurrency(r graph_store.Reader, nodeID string) ConcurrencyAnnotation {
 	var ann ConcurrencyAnnotation
 	if r == nil || r.GetNode(nodeID) == nil {
@@ -72,9 +84,11 @@ func ClassifyConcurrency(r graph_store.Reader, nodeID string) ConcurrencyAnnotat
 	return ann
 }
 
-// spawnedAsConcurrent 判断当前节点是否被异步拉起
-// 若存在至少一条 EdgeSpawns 入边，则返回可读说明文本；无则返回空字符串
-// 优先从关系边元数据中获取拉起类型（协程/异步任务/ Promise/ 工作池）并生成对应描述
+// spawnedAsConcurrent checks whether the current node is launched asynchronously.
+// If at least one EdgeSpawns inbound edge exists, returns a human-readable description;
+// otherwise returns an empty string.
+// Prioritizes extracting the launch type (goroutine/async task/Promise/worker pool) from
+// relationship edge metadata and generates the corresponding description.
 func spawnedAsConcurrent(r graph_store.Reader, nodeID string) string {
 	for _, e := range r.GetInEdges(nodeID) {
 		if e.Kind != basetypes.EdgeSpawns {
@@ -97,21 +111,23 @@ func spawnedAsConcurrent(r graph_store.Reader, nodeID string) string {
 	return ""
 }
 
-// receiverLockField 查找方法/闭包所属的接收者/父类型
-// 并返回该类型下第一个锁类型字段名与类型名。
-// 若当前节点不是方法、无法解析接收者类型、或类型中无锁字段，统一返回 ("", "")
+// receiverLockField finds the receiver/parent type that a method/closure belongs to,
+// and returns the first lock-type field name and type name under that type.
+// If the current node is not a method, the receiver type cannot be resolved,
+// or the type has no lock fields, uniformly returns ("", "").
 func receiverLockField(r graph_store.Reader, n *basetypes.Node) (field, typeName string) {
 	if n == nil || (n.Kind != basetypes.KindMethod && n.Kind != basetypes.KindClosure) {
 		return "", ""
 	}
-	// 通过 EdgeMemberOf 归属关系找到所属主体
-	// 闭包的直接归属一般是外层函数，本方法会额外跳转一层，
-	// 确保定义在方法内部的闭包，仍能解析到该方法的接收者类型
+	// Find the owning subject via EdgeMemberOf ownership relationship.
+	// A closure's direct ownership is typically the enclosing function; this method performs
+	// an extra hop to ensure closures defined inside a method can still resolve to that
+	// method's receiver type.
 	typeNode := receiverTypeOf(r, n)
 	if typeNode == nil {
 		return "", ""
 	}
-	// 遍历目标类型的所有入向归属边，筛选其下属字段
+	// Iterate over all inbound ownership edges of the target type, filtering its subordinate fields.
 	for _, e := range r.GetInEdges(typeNode.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
@@ -128,11 +144,12 @@ func receiverLockField(r graph_store.Reader, n *basetypes.Node) (field, typeName
 	return "", ""
 }
 
-// receiverTypeOf 解析方法、闭包所属的类型/接口节点
-// 普通方法：通过 EdgeMemberOf 直接关联到自身接收者类型
-// 闭包：先找到外层包裹的函数/方法；若外层是方法，则再向上跳转一层归属关系，
-// 保证方法内部定义的闭包也能追溯到该方法的接收者类型
-// 仅最多两层跳转查找，未能找到类型/接口节点则返回 nil
+// receiverTypeOf resolves the type/interface node that a method or closure belongs to.
+// Regular methods: directly associated with their own receiver type via EdgeMemberOf.
+// Closures: first finds the enclosing function/method; if the enclosing scope is a method,
+// jumps up one more level of ownership to ensure closures defined inside a method can also
+// trace back to that method's receiver type.
+// Performs at most two hops of lookup; returns nil if no type/interface node is found.
 func receiverTypeOf(r graph_store.Reader, n *basetypes.Node) *basetypes.Node {
 	for _, e := range r.GetOutEdges(n.ID) {
 		if e.Kind != basetypes.EdgeMemberOf {
@@ -161,9 +178,11 @@ func receiverTypeOf(r graph_store.Reader, n *basetypes.Node) *basetypes.Node {
 	return nil
 }
 
-// isLockTypeName 判断字段类型字符串是否为互斥锁类同步原语
-// 匹配规则：只识别末尾基础类型名，自动兼容包/模块命名空间前缀、单层指针/引用符号
-// 支持 Go、Rust、Java、C# 多语言，仅针对能产出带类型字段节点的语言生效
+// isLockTypeName checks whether a field type string is a mutex-style synchronization primitive.
+// Matching rule: only recognizes the trailing base type name, automatically accommodating
+// package/module namespace prefixes and single-level pointer/reference symbols.
+// Supports Go, Rust, Java, C# and other languages; only effective for languages that produce
+// field nodes with type information.
 func isLockTypeName(fieldType string) bool {
 	t := strings.TrimSpace(fieldType)
 	if t == "" {

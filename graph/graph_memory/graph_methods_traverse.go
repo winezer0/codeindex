@@ -5,11 +5,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ClassHierarchyTraverse 类层级遍历（内存参考实现），对应 ClassHierarchyTraverser 存储接口
-// 基于 BFS 广度优先遍历类继承/实现层级，按指定边类型、最大深度做截断；
-// 记录每条路径完整节点链路与途经边类型，磁盘后端可直接替换为变长匹配查询
+// ClassHierarchyTraverse performs class hierarchy traversal (in-memory reference implementation),
+// corresponding to the ClassHierarchyTraverser storage interface.
+// Based on BFS breadth-first traversal of class inheritance/implementation hierarchies, truncated
+// by the specified edge kinds and maximum depth. Records the full node chain and traversed edge
+// kinds for each path. Disk-backed implementations can replace this with variable-length match queries.
 //
-// 方向说明：up 沿出边向上遍历；down 沿入边向下遍历
+// Direction: up traverses outgoing edges upward; down traverses incoming edges downward.
 func (g *Graph) ClassHierarchyTraverse(
 	seedID string,
 	direction string,

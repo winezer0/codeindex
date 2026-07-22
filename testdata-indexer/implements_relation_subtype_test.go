@@ -17,7 +17,7 @@ type implementsSubtypeCase struct {
 	subtype    string
 }
 
-// TestIndexer_ImplementsEdgesCarryRelationSubtype 验证 implements 边带有关系子类型。
+// TestIndexer_ImplementsEdgesCarryRelationSubtype verifies that implements edges carry a relation subtype.
 func TestIndexer_ImplementsEdgesCarryRelationSubtype(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
@@ -39,7 +39,7 @@ func TestIndexer_ImplementsEdgesCarryRelationSubtype(t *testing.T) {
 	}
 }
 
-// TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements 验证空接口/注解不会触发全量 implements 推断。
+// TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements verifies that empty interfaces/annotations do not trigger full implements inference.
 func TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
@@ -56,7 +56,7 @@ func TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements(t *testing.T)
 	}
 }
 
-// TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred 验证显式 implements 不再被方法集推断重复表达。
+// TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred verifies that explicit implements is not duplicated by method-set inference.
 func TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
@@ -76,7 +76,7 @@ func TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred(t *testing.T) {
 	require.Equal(t, 1, count, "explicit Java implements should not be duplicated by method-set inference")
 }
 
-// TestIndexer_GoImplicitImplementsStillInferred 验证 Go 隐式接口实现仍可由方法集推断。
+// TestIndexer_GoImplicitImplementsStillInferred verifies that Go implicit interface implementation can still be inferred by method-set.
 func TestIndexer_GoImplicitImplementsStillInferred(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)

@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/codeindex/graph/edgequery"
 )
 
-// edgeFilterOptions 构建 JSON 输出边过滤参数。
+// edgeFilterOptions builds edge filter parameters for JSON output.
 func edgeFilterOptions(args cliArgs) edgequery.FilterOptions {
 	return edgequery.FilterOptions{
 		MinConfidence:      args.minConfidence,
@@ -17,7 +17,7 @@ func edgeFilterOptions(args cliArgs) edgequery.FilterOptions {
 	}
 }
 
-// splitCSV 拆分逗号分隔的命令行参数。
+// splitCSV splits comma-separated command-line arguments.
 func splitCSV(value string) []string {
 	if strings.TrimSpace(value) == "" {
 		return nil

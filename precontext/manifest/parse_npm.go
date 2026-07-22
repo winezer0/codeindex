@@ -6,20 +6,25 @@ import (
 	"strings"
 )
 
-// ParsePackageJSON 解析 npm 体系下的 package.json 文件
-// 依次读取 dependencies、devDependencies、peerDependencies、optionalDependencies 等依赖区块，
-// 将每一个声明的包解析为 Spec 结构体并返回。
+// ParsePackageJSON parses package.json files in the npm ecosystem.
+// It reads dependency blocks in order: dependencies, devDependencies,
+// peerDependencies, optionalDependencies, parsing each declared package into
+// a Spec struct and returning them.
 //
-// 字段复用说明：
-// 复用 Indirect 字段区分依赖类型：开发依赖、对等依赖、可选依赖均标记为 true；
-// 以此实现统一过滤“仅生产环境依赖”的查询能力，无需额外新增字段。
-// 复用 Replace 字段存储依赖所属区块名称（作为标签）：生产依赖该字段为空，
-// 此举避免为单一生态单独扩展结构体，控制结构复杂度。
+// Field reuse notes:
+// The Indirect field distinguishes dependency types: dev, peer, and optional
+// dependencies are all marked true, enabling unified "production-only"
+// filtering without adding extra fields.
+// The Replace field stores the dependency block name (as a label); production
+// dependencies leave it empty, avoiding per-ecosystem struct expansion and
+// keeping the structure simple.
 //
-// 版本规则：
-// 版本号保留原始字符串，不对 npm 语义化版本范围（^、~、>=、< 等）做标准化转换。
-// 原因：package.json 仅声明版本范围，实际锁定版本存放在锁文件中；
-// 后续可单独解析 package-lock.json、pnpm-lock.yaml 等文件，替换为最终确定版本。
+// Version rules:
+// Version strings are kept as-is; npm semantic version ranges (^, ~, >=, <,
+// etc.) are not normalized. Reason: package.json only declares version
+// ranges, while actual locked versions reside in lock files. Lock files
+// (package-lock.json, pnpm-lock.yaml, etc.) can later be parsed separately
+// to substitute the final resolved version.
 func ParsePackageJSON(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil
@@ -41,15 +46,15 @@ func ParsePackageJSON(source []byte) []Spec {
 	return specs
 }
 
-// ParseNpmAlias 解析 NPM 别名依赖，提取真实包名
-// NPM 支持通过 npm: 前缀为依赖设置别名，格式示例：
-// "shared":  "npm:@acme/shared-lib@1.4.0"  → 真实包名：@acme/shared-lib
-// "lodash4": "npm:lodash@4.17.21"          → 真实包名：lodash
-// "left":    "npm:left-pad"                → 真实包名：left-pad（无版本号）
+// ParseNpmAlias parses NPM alias dependencies and extracts the real package name.
+// NPM supports aliasing a dependency via the npm: prefix, e.g.:
+// "shared":  "npm:@acme/shared-lib@1.4.0"  → real name: @acme/shared-lib
+// "lodash4": "npm:lodash@4.17.21"          → real name: lodash
+// "left":    "npm:left-pad"                → real name: left-pad (no version)
 //
-// 规则说明：
-// 1. 真实包名支持带作用域格式 @scope/name，也支持普通包名
-// 2. 字符串**不含 npm: 前缀**、或解析后真实名称为空时，返回 ok = false
+// Rules:
+// 1. The real package name supports scoped format @scope/name as well as plain names.
+// 2. Returns ok = false when the string lacks the npm: prefix or the resolved name is empty.
 func ParseNpmAlias(value string) (realName string, ok bool) {
 	const prefix = "npm:"
 	if !strings.HasPrefix(value, prefix) {
@@ -59,8 +64,9 @@ func ParseNpmAlias(value string) (realName string, ok bool) {
 	if rest == "" {
 		return "", false
 	}
-	// 去除尾部的@version。开头的@属于包作用域（如@acme/shared-lib），
-	// 因此从第二个字节开始查找版本分隔符@——下标0的字符永远不会作为版本分隔符。
+	// Strip the trailing @version. A leading @ belongs to the package scope
+	// (e.g. @acme/shared-lib), so the version separator @ is searched from the
+	// second byte onward — index 0 is never treated as the version separator.
 	name := rest
 	if at := strings.Index(rest[1:], "@"); at >= 0 {
 		name = rest[:at+1]
@@ -71,10 +77,12 @@ func ParseNpmAlias(value string) (realName string, ok bool) {
 	return name, true
 }
 
-// packageJSONBlock 解析单个依赖区块，批量生成依赖描述结构体
-// deps：当前区块下的包名-版本映射
-// kind：依赖类型标识（devDependencies/peerDependencies/optionalDependencies，生产依赖为空）
-// 返回按包名字典序排序后的依赖列表
+// packageJSONBlock parses a single dependency block and batch-generates
+// dependency description structs.
+// deps: package-name-to-version mapping for the current block.
+// kind: dependency type identifier (devDependencies/peerDependencies/
+//        optionalDependencies; empty for production dependencies).
+// Returns the dependency list sorted by package name.
 func packageJSONBlock(deps map[string]string, kind string) []Spec {
 	if len(deps) == 0 {
 		return nil
@@ -82,40 +90,47 @@ func packageJSONBlock(deps map[string]string, kind string) []Spec {
 	out := make([]Spec, 0, len(deps))
 	for name, version := range deps {
 		spec := Spec{
-			Ecosystem: "npm",      // 标记所属生态为 npm
-			Path:      name,       // 依赖包对外声明名称
-			Version:   version,    // 原始版本字符串（保留npm版本范围语法）
-			Indirect:  kind != "", // 间接? 非生产依赖标记为间接依赖
-			Replace:   kind,       // dev/peer/optional，生产环境使用 ""
+			Ecosystem: "npm",      // mark the ecosystem as npm
+			Path:      name,       // declared name of the dependency package
+			Version:   version,    // raw version string (preserves npm range syntax)
+			Indirect:  kind != "", // non-production dependencies are marked indirect
+			Replace:   kind,       // dev/peer/optional; production uses ""
 		}
-		// 解析npm别名依赖，提取真实包名并赋值到别名字段
+		// Parse npm alias dependency; extract real package name into the Alias field
 		if alias, ok := ParseNpmAlias(version); ok {
 			spec.Alias = alias
 		}
 		out = append(out, spec)
 	}
-	// 固定输出顺序：JSON字典遍历顺序随机，此处按包名字典序排序
-	// 业务逻辑不依赖顺序，但单元测试要求结果可复现、顺序稳定
-	// 每个区块的稳定顺序 — JSON JSON 映射迭代是随机的，
-	// 下游消费者可以容忍任意顺序，但测试需要确定性。
+	// Fixed output order: JSON map iteration is random, so we sort by
+	// package name here. Business logic does not depend on order, but unit
+	// tests require reproducible, stable results.
+	// Stable ordering per block — JSON map iteration is random; downstream
+	// consumers tolerate any order, but tests need determinism.
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].Path < out[j].Path
 	})
 	return out
 }
 
-// ParsePackageLockJSON 解析 NPM v2/v3 版本的 package-lock.json 锁文件
-// 读取文件内 packages 节点映射数据，为每个包生成对应的依赖描述结构体，并填充实际锁定版本。
-// 锁文件记录了安装阶段最终确定的具体版本，相比 package.json 中的语义版本范围，
-// 更适合用于查询校验指定版本包是否仍在项目中使用。
+// ParsePackageLockJSON parses NPM v2/v3 package-lock.json lock files.
+// It reads the packages map from the file, generates a dependency description
+// struct for each package, and fills in the actual locked version.
+// Lock files record the concrete version finalized at install time, making
+// them more suitable than package.json's semantic version ranges for querying
+// whether a specific version is still in use.
 //
-// 暂不兼容 v1 版本锁文件：该版本顶层为 dependencies 节点、无 packages 节点，
-// 目前在现代 NPM 生态中使用较少，单独解析会造成大量逻辑冗余。
-// 可通过文件中的 lockfileVersion 字段区分版本，后续有需求再新增分支适配 v1 格式。
+// v1 lock files are not yet supported: that version uses a top-level
+// dependencies node with no packages node, is rarely used in the modern NPM
+// ecosystem, and separate parsing would add significant logic redundancy.
+// The lockfileVersion field distinguishes versions; a v1 branch can be added
+// later if needed.
 //
-// packages 节点下空字符串键代表当前根项目自身，解析时直接跳过，
-// 与 ParsePackageJSON 逻辑保持一致，不生成项目自身引用。
-// 生产依赖/开发依赖区分规则沿用现有约定：开发依赖标记 Replace="dev"，其余均视为生产依赖。
+// An empty-string key under packages represents the root project itself and
+// is skipped during parsing, consistent with ParsePackageJSON logic — no
+// self-reference is generated.
+// Production/dev dependency distinction follows the existing convention: dev
+// dependencies set Replace="dev"; all others are treated as production.
 func ParsePackageLockJSON(source []byte) []Spec {
 	if len(source) == 0 {
 		return nil
@@ -141,11 +156,11 @@ func ParsePackageLockJSON(source []byte) []Spec {
 			// The root project's own manifest entry — skip.
 			continue
 		}
-		// 键名格式为 node_modules/包名；
-		// 作用域包格式为 node_modules/作用域/包名；
-		// 多层嵌套依赖则为 node_modules/foo/node_modules/bar。
-		// 解析时移除前缀 node_modules/，将剩余部分直接作为包名。
-		// 保留完整嵌套路径，以此区分不同版本、同名但路径不同的依赖项。
+		// Key format: node_modules/<name>; scoped: node_modules/@scope/<name>;
+		// multi-level nesting: node_modules/foo/node_modules/bar.
+		// The node_modules/ prefix is stripped; the remainder becomes the name.
+		// The full nested path is preserved to distinguish different versions
+		// and same-named packages at different paths.
 		name := strings.TrimPrefix(key, "node_modules/")
 		if name == "" || entry.Version == "" {
 			continue

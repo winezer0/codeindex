@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// ── parseGitRemote ──────────────────────────────────────────────────────────
+// ── parseGitRemote
 
 func TestParseGitRemote(t *testing.T) {
 	tests := []struct {
@@ -77,40 +77,40 @@ func TestParseGitRemote(t *testing.T) {
 	}
 }
 
-// ── detectGitRemote ─────────────────────────────────────────────────────────
+// ── detectGitRemote
 
 func TestDetectGitRemote(t *testing.T) {
-	// 创建临时 git 仓库
+	// Create a temporary git repo
 	dir := t.TempDir()
 	require.NoError(t, exec.Command("git", "-C", dir, "init", "-b", "main").Run())
 
-	// 默认无 remote → 返回空
+	// No remote by default → returns empty
 	got, err := detectGitRemote(dir)
 	assert.NoError(t, err)
 	assert.Empty(t, got)
 
-	// 添加 remote
+	// Add remote
 	require.NoError(t, exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/org/repo.git").Run())
 	got, err = detectGitRemote(dir)
 	assert.NoError(t, err)
 	assert.Equal(t, "org/repo", got)
 
-	// 非 git 目录 → 静默空
+	// Non-git directory → silent empty
 	nonGitDir := t.TempDir()
 	got, err = detectGitRemote(nonGitDir)
 	assert.NoError(t, err)
 	assert.Empty(t, got)
 }
 
-// ── detectGoModule ──────────────────────────────────────────────────────────
+// ── detectGoModule
 
 func TestDetectGoModule(t *testing.T) {
 	dir := t.TempDir()
 
-	// 无 go.mod → 空
+	// No go.mod → empty
 	assert.Empty(t, detectGoModule(dir))
 
-	// 正常 go.mod
+	// Normal go.mod
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "go.mod"),
 		[]byte("module github.com/example/myrepo\ngo 1.21\n"),
@@ -118,7 +118,7 @@ func TestDetectGoModule(t *testing.T) {
 	))
 	assert.Equal(t, "github.com/example/myrepo", detectGoModule(dir))
 
-	// 多行版本
+	// Multi-line version
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "go.mod"),
 		[]byte("module github.com/org/team/v2\ngo 1.22\n"),
@@ -127,15 +127,15 @@ func TestDetectGoModule(t *testing.T) {
 	assert.Equal(t, "github.com/org/team/v2", detectGoModule(dir))
 }
 
-// ── detectPackageJSONName ───────────────────────────────────────────────────
+// ── detectPackageJSONName
 
 func TestDetectPackageJSONName(t *testing.T) {
 	dir := t.TempDir()
 
-	// 无 package.json → 空
+	// No package.json → empty
 	assert.Empty(t, detectPackageJSONName(dir))
 
-	// 有 name
+	// Has name
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "package.json"),
 		[]byte(`{"name": "@scope/my-package", "version": "1.0.0"}`),
@@ -143,7 +143,7 @@ func TestDetectPackageJSONName(t *testing.T) {
 	))
 	assert.Equal(t, "@scope/my-package", detectPackageJSONName(dir))
 
-	// 无 name 字段
+	// No name field
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "package.json"),
 		[]byte(`{"version": "1.0.0"}`),
@@ -152,15 +152,15 @@ func TestDetectPackageJSONName(t *testing.T) {
 	assert.Empty(t, detectPackageJSONName(dir))
 }
 
-// ── detectCargoName ─────────────────────────────────────────────────────────
+// ── detectCargoName
 
 func TestDetectCargoName(t *testing.T) {
 	dir := t.TempDir()
 
-	// 无 Cargo.toml → 空
+	// No Cargo.toml → empty
 	assert.Empty(t, detectCargoName(dir))
 
-	// 标准 Cargo.toml
+	// Standard Cargo.toml
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "Cargo.toml"),
 		[]byte("[package]\nname = \"my-crate\"\nversion = \"0.1.0\"\n"),
@@ -168,7 +168,7 @@ func TestDetectCargoName(t *testing.T) {
 	))
 	assert.Equal(t, "my-crate", detectCargoName(dir))
 
-	// name 在 [package] 内不是第一个字段
+	// name is not the first field in [package]
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "Cargo.toml"),
 		[]byte("[package]\nversion = \"0.1.0\"\nname = \"my-crate\"\nedition = \"2021\"\n"),
@@ -176,7 +176,7 @@ func TestDetectCargoName(t *testing.T) {
 	))
 	assert.Equal(t, "my-crate", detectCargoName(dir))
 
-	// 多个 section，name 属于 [package]
+	// Multiple sections, name belongs to [package]
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "Cargo.toml"),
 		[]byte("[workspace]\nmembers = [\"pkg/*\"]\n\n[package]\nname = \"root-crate\"\n"),
@@ -185,13 +185,13 @@ func TestDetectCargoName(t *testing.T) {
 	assert.Equal(t, "root-crate", detectCargoName(dir))
 }
 
-// ── DetectRepo 整体 ─────────────────────────────────────────────────────────
+// ── DetectRepo overall
 
 func TestDetectRepo_Priority(t *testing.T) {
-	// 测试探测优先级：go.mod > package.json > dirname
+	// Test detection priority: go.mod > package.json > dirname
 	dir := t.TempDir()
 
-	// 同时有 go.mod 和 package.json → 优先 go.mod
+	// Has both go.mod and package.json → go.mod takes priority
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "go.mod"),
 		[]byte("module github.com/example/gomod-repo\ngo 1.21\n"),
@@ -227,8 +227,8 @@ func TestDetectRepo_ManifestBeatsGitRemote(t *testing.T) {
 }
 
 func TestDetectRepo_FallbackDirname(t *testing.T) {
-	// 没有任何项目文件 → 回退到目录名
-	// 使用路径中的目录名
+	// Has no project files → fallback to directory name
+	// Use directory name from the path
 	dir := filepath.Join(t.TempDir(), "my-project")
 	require.NoError(t, os.MkdirAll(dir, 0755))
 
@@ -243,12 +243,12 @@ func TestDetectRepo_EmptyPath(t *testing.T) {
 	assert.Empty(t, got)
 }
 
-// ── DetectMultiRepos 单仓库模式 ─────────────────────────────────────────────
+// ── DetectMultiRepos single-repo mode
 
 func TestDetectMultiRepos_SingleRepo(t *testing.T) {
 	dir := t.TempDir()
 
-	// 空目录 → 单仓库
+	// Empty dir → single repo
 	res, err := DetectMultiRepos(dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
@@ -272,19 +272,19 @@ func TestDetectMultiRepos_SingleRepoWithGoMod(t *testing.T) {
 	assert.Equal(t, "github.com/example/single-repo", res.Repos[0].RepoPrefix)
 }
 
-// ── DetectMultiRepos workspace 模式 ─────────────────────────────────────────
+// ── DetectMultiRepos workspace mode
 
 func TestDetectMultiRepos_WorkspaceNPM(t *testing.T) {
 	dir := t.TempDir()
 
-	// 根目录 package.json 声明 workspace
+	// Root package.json declares workspaces
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "package.json"),
 		[]byte(`{"name": "monorepo-root", "workspaces": ["packages/*"]}`),
 		0644,
 	))
 
-	// 创建两个成员包
+	// Create two member packages
 	pkg1 := filepath.Join(dir, "packages", "frontend")
 	require.NoError(t, os.MkdirAll(pkg1, 0755))
 	require.NoError(t, os.WriteFile(
@@ -306,7 +306,7 @@ func TestDetectMultiRepos_WorkspaceNPM(t *testing.T) {
 	assert.True(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 2)
 
-	// 验证每个成员的前缀从 package.json name 推导
+	// Verify each member's prefix is derived from package.json name
 	repoPrefixes := map[string]string{}
 	for _, r := range res.Repos {
 		repoPrefixes[r.RootPath] = r.RepoPrefix
@@ -314,7 +314,7 @@ func TestDetectMultiRepos_WorkspaceNPM(t *testing.T) {
 	assert.Equal(t, "@myapp/frontend", repoPrefixes[pkg1])
 	assert.Equal(t, "@myapp/backend", repoPrefixes[pkg2])
 
-	// 验证 workspace ID
+	// Verify workspace ID
 	for _, r := range res.Repos {
 		assert.Equal(t, filepath.Base(dir), r.WorkspaceID)
 	}
@@ -329,7 +329,7 @@ func TestDetectMultiRepos_WorkspaceMemberNoName(t *testing.T) {
 		0644,
 	))
 
-	// 成员没有 name 字段
+	// Member has no name field
 	pkg := filepath.Join(dir, "packages", "tools")
 	require.NoError(t, os.MkdirAll(pkg, 0755))
 	require.NoError(t, os.WriteFile(
@@ -340,17 +340,17 @@ func TestDetectMultiRepos_WorkspaceMemberNoName(t *testing.T) {
 
 	res, err := DetectMultiRepos(dir)
 	require.NoError(t, err)
-	// 仅有 1 个有效成员时按单仓库处理
+	// Only 1 valid member, treat as single repo
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
-	// 回退到根目录的 dirname
+	// Fallback to root directory's dirname
 	assert.Equal(t, filepath.Base(dir), res.Repos[0].RepoPrefix)
 }
 
 func TestDetectMultiRepos_NotWorkspace(t *testing.T) {
 	dir := t.TempDir()
 
-	// 有 go.mod 但不是 workspace
+	// Has go.mod but not a workspace
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "go.mod"),
 		[]byte("module github.com/example/not-workspace\ngo 1.21\n"),
@@ -371,21 +371,21 @@ func TestDetectMultiRepos_EmptyPath(t *testing.T) {
 	assert.Empty(t, res.Repos)
 }
 
-// ── parseGitRemote 边界情况 ─────────────────────────────────────────────────
+// ── parseGitRemote edge cases
 
 func TestParseGitRemote_MicrosoftLike(t *testing.T) {
-	// Azure DevOps 使用 https://dev.azure.com/org/project/_git/repo
-	// parseGitRemote 取最后两段 path 部分
+	// Azure DevOps uses https://dev.azure.com/org/project/_git/repo
+	// parseGitRemote takes the last two path segments
 	got := parseGitRemote("https://dev.azure.com/myorg/myproject/_git/myrepo.git")
-	// 最后两段是 _git/myrepo（Azure DevOps URL 的特殊格式）
+	// Last two segments are _git/myrepo (Azure DevOps URL special format)
 	assert.Equal(t, "_git/myrepo", got)
 }
 
-// ── Cargo name from package.json member ─────────────────────────────────────
+// ── Cargo name from package.json member
 
 func TestDetectCargoName_NoPackage(t *testing.T) {
 	dir := t.TempDir()
-	// [workspace] 但没有 [package] section
+	// [workspace] but no [package] section
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "Cargo.toml"),
 		[]byte("[workspace]\nmembers = [\"crates/*\"]\n"),
@@ -394,7 +394,7 @@ func TestDetectCargoName_NoPackage(t *testing.T) {
 	assert.Empty(t, detectCargoName(dir))
 }
 
-// ── Git remote sub-directory (-C) ───────────────────────────────────────────
+// ── Git remote sub-directory (-C)
 
 func TestDetectGitRemote_Subdir(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
@@ -405,38 +405,38 @@ func TestDetectGitRemote_Subdir(t *testing.T) {
 	require.NoError(t, exec.Command("git", "-C", root, "init", "-b", "main").Run())
 	require.NoError(t, exec.Command("git", "-C", root, "remote", "add", "origin", "https://github.com/org/repo.git").Run())
 
-	// 创建一个子目录并在子目录中探测
+	// Create a subdirectory and detect from it
 	subDir := filepath.Join(root, "sub", "dir")
 	require.NoError(t, os.MkdirAll(subDir, 0755))
 
-	// 从子目录探测 git remote（git -C 支持父目录查找）
+	// Detect git remote from subdirectory (git -C supports parent directory lookup)
 	got, err := detectGitRemote(subDir)
 	assert.NoError(t, err)
-	// git -C sub/dir 也能找到父仓库的 remote
-	// 注意：git -C 实际上只在该目录下执行，不会向上查找 .git
-	// 如果 run from subdir, git 不会找到 root 的 remote
-	// 这取决于 git 是否在父目录找到 .git
+	// git -C sub/dir can also find the parent repo's remote
+	// Note: git -C actually only runs in that directory, doesn't walk up to find .git
+	// When run from subdir, git won't find root's remote
+	// This depends on whether git finds .git in a parent directory
 	assert.True(t, got == "" || got == "org/repo", "got: %q", got)
 }
 
-// ── Real-world integration 测试（需要 git） ──────────────────────────────────
+// ── Real-world integration test (requires git)
 
 func TestAutoDiscoverOnSelf(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not available")
 	}
 
-	// 对本项目自身做自动发现，验证不会崩溃
+	// Auto-discover on this project itself, verify it doesn't crash
 	prefix, err := DetectRepo(".")
 	assert.NoError(t, err)
 	t.Logf("auto-discovered prefix for codeindex itself: %q", prefix)
-	// git remote 返回 org/repo（不含 host.go.mod 返回完整 module path）
-	// 因为 git remote 优先级更高，结果应是 org/repo 形式
+	// git remote returns org/repo (without host); go.mod returns full module path
+	// Since git remote has higher priority, result should be in org/repo form
 	assert.Contains(t, prefix, "/")
 	assert.NotEqual(t, ".", prefix)
 }
 
-// ── 多种分隔符测试 ──────────────────────────────────────────────────────────
+// ── Multiple separator types
 
 func TestDetectRepo_WithHyphenatedDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "my-cool-project")
@@ -447,19 +447,19 @@ func TestDetectRepo_WithHyphenatedDir(t *testing.T) {
 }
 
 func TestDetectRepo_SkipNodeModules(t *testing.T) {
-	// node_modules 下不应该被当作项目
+	// node_modules should not be treated as a project
 	dir := filepath.Join(t.TempDir(), "node_modules")
 	require.NoError(t, os.MkdirAll(dir, 0755))
 
 	prefix, err := DetectRepo(dir)
 	assert.NoError(t, err)
-	// 会探测到没有项目文件，回退到目录名
+	// Detects no project files, falls back to directory name
 	assert.Equal(t, "node_modules", prefix)
-	// 虽然这只是一个目录名，但用户通常不索引 node_modules
-	// 不过这在 repo 探测层面是正确的——探测没有"不应该探测"的概念
+	// While this is just a directory name, users typically don't index node_modules
+	// However, at the repo detection level this is correct — detection has no concept of "should not detect"
 }
 
-// ── SSH URL 变体 ────────────────────────────────────────────────────────────
+// ── SSH URL variants
 
 func TestParseGitRemote_SSHPortURL(t *testing.T) {
 	tests := []struct {
@@ -477,7 +477,7 @@ func TestParseGitRemote_SSHPortURL(t *testing.T) {
 	}
 }
 
-// ── Ensure correct line handling in go.mod ──────────────────────────────────
+// ── Ensure correct line handling in go.mod
 
 func TestDetectGoModule_CRLF(t *testing.T) {
 	dir := t.TempDir()
@@ -489,21 +489,21 @@ func TestDetectGoModule_CRLF(t *testing.T) {
 	assert.Equal(t, "github.com/example/crlf-repo", detectGoModule(dir))
 }
 
-// ── Ensure repo detection does not crash with unreadable files ──────────────
+// ── Ensure repo detection does not crash with unreadable files
 
 func TestDetectRepo_UnreadableDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "locked")
 	require.NoError(t, os.MkdirAll(dir, 0755))
-	// 目录存在但不可读（Windows 权限限制不严格，这个测试只是验证不崩溃）
+	// Directory exists but is unreadable (Windows permissions are relaxed; this test just verifies no crash)
 	prefix, err := DetectRepo(dir)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, prefix)
 }
 
-// ── province: 没有 goroutine 泄漏 ──────────────────────────────────────────
+// ── No goroutine leaks
 
 func TestConcurrentDetect(t *testing.T) {
-	// 并行调用不崩溃
+	// Parallel invocations don't crash
 	const N = 10
 	dirs := make([]string, N)
 	for i := range N {
@@ -529,13 +529,13 @@ func TestConcurrentDetect(t *testing.T) {
 	}
 }
 
-// ── helper: 验证 git init 可用 ──────────────────────────────────────────────
+// ── helper: verify git init is available
 
 func init() {
-	// 仅包级别初始化，无特殊操作
+	// Package-level init only, no special action
 }
 
-// ── Test: Cargo.toml with single quotes ─────────────────────────────────────
+// ── Test: Cargo.toml with single quotes
 
 func TestDetectCargoName_SingleQuotes(t *testing.T) {
 	dir := t.TempDir()
@@ -547,11 +547,11 @@ func TestDetectCargoName_SingleQuotes(t *testing.T) {
 	assert.Equal(t, "single-quote-crate", detectCargoName(dir))
 }
 
-// ── Test: 验证 DetectMultiRepos 在 go workspace 下也能工作 ──────────────────
+// ── Test: Verify DetectMultiRepos works with go workspaces
 
 func TestDetectMultiRepos_GoWorkspace(t *testing.T) {
-	// Go 1.18+ workspace 使用 go.work 文件
-	// 当前 DetectWorkspace 不检测 go.work，所以这里验证 fallback 到单仓库
+	// Go 1.18+ workspace uses go.work file
+	// Current DetectWorkspace doesn't detect go.work, so this verifies fallback to single repo
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "go.work"),
@@ -559,25 +559,25 @@ func TestDetectMultiRepos_GoWorkspace(t *testing.T) {
 		0644,
 	))
 
-	// DetectWorkspace 目前不识别 go.work，所以结果为单仓库
+	// DetectWorkspace currently doesn't recognize go.work, so result is single repo
 	res, err := DetectMultiRepos(dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
 }
 
-// ── Test: 空 workspace 配置不会 panic ──────────────────────────────────────
+// ── Test: Empty workspace config won't panic
 
 func TestDetectMultiRepos_EmptyWorkspaceConfig(t *testing.T) {
 	dir := t.TempDir()
-	// package.json 有 workspaces 字段但为空数组
+	// package.json has workspaces field but with empty array
 	require.NoError(t, os.WriteFile(
 		filepath.Join(dir, "package.json"),
 		[]byte(`{"workspaces": []}`),
 		0644,
 	))
 
-	// 不会 panic，返回单仓库
+	// Won't panic, returns single repo
 	res, err := DetectMultiRepos(dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
@@ -603,7 +603,7 @@ func TestReadCargoName_NonExistent(t *testing.T) {
 	assert.Empty(t, readCargoName("/nonexistent/Cargo.toml"))
 }
 
-// TestDetectCargoName_WithWorkspaceAndPackage - 同时包含 [workspace] 和 [package]
+// TestDetectCargoName_WithWorkspaceAndPackage - Contains both [workspace] and [package]
 func TestDetectCargoName_WithWorkspaceAndPackage(t *testing.T) {
 	dir := t.TempDir()
 	content := []byte("[workspace]\nmembers = [\"crates/*\"]\n\n[package]\nname = \"root-crate\"\nversion = \"0.1.0\"\n")
@@ -615,12 +615,12 @@ func TestDetectCargoName_WithWorkspaceAndPackage(t *testing.T) {
 	assert.Equal(t, "root-crate", detectCargoName(dir))
 }
 
-// TestDetectMultiRepos_GoModInWorkspaceMember - 成员有 go.mod 时优先用 module path
+// TestDetectMultiRepos_GoModInWorkspaceMember - When member has go.mod, uses module path first
 func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
-	// workspace 检测当前只识别 package.json workspaces 和 Cargo workspaces
-	// Go workspace 成员如果也有 package.json，走的是 package.json 路径
-	// 这里验证 npm workspace 模式下，成员只有 go.mod 没有 package.json name 时，
-	// 且仅有 1 个有效成员时按单仓库处理
+	// Workspace detection currently only recognizes package.json workspaces and Cargo workspaces
+	// Go workspace members that also have a package.json follow the package.json path
+	// This verifies that in npm workspace mode, when a member has only go.mod and no package.json name,
+	// and there's only 1 valid member, it's treated as single repo
 	dir := t.TempDir()
 
 	require.NoError(t, os.WriteFile(
@@ -631,13 +631,13 @@ func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
 
 	memberDir := filepath.Join(dir, "services", "api")
 	require.NoError(t, os.MkdirAll(memberDir, 0755))
-	// 有 go.mod 但没有 package.json name 字段
+	// Has go.mod but no package.json name field
 	require.NoError(t, os.WriteFile(
 		filepath.Join(memberDir, "go.mod"),
 		[]byte("module github.com/example/api\ngo 1.21\n"),
 		0644,
 	))
-	// 有 package.json 但没有 name
+	// Has package.json but no name
 	require.NoError(t, os.WriteFile(
 		filepath.Join(memberDir, "package.json"),
 		[]byte(`{"version": "1.0.0"}`),
@@ -646,24 +646,24 @@ func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
 
 	res, err := DetectMultiRepos(dir)
 	require.NoError(t, err)
-	// 仅有 1 个有效成员时按单仓库处理，因此 IsWorkspace=false
+	// Only 1 valid member, so treated as single repo; IsWorkspace=false
 	assert.False(t, res.IsWorkspace)
 	require.Len(t, res.Repos, 1)
-	// 使用根目录的 dirname
+	// Use root directory's dirname
 	assert.Equal(t, filepath.Base(dir), res.Repos[0].RepoPrefix)
 }
 
-// ── 验证 nolint 兼容：长行 URL ──────────────────────────────────────────────
+// ── Verify nolint compatibility: long-line URLs
 
 func TestParseGitRemote_LongGitHubURL(t *testing.T) {
 	got := parseGitRemote("https://github.com/very-long-org-name/very-long-repository-name-with-many-chars.git")
 	assert.Equal(t, "very-long-org-name/very-long-repository-name-with-many-chars", got)
 }
 
-// ── 确保 extglob 特殊字符不会导致崩溃 ──────────────────────────────────────
+// ── Ensure extglob special chars don't cause crash
 
 func TestDetectRepo_TildeDir(t *testing.T) {
-	// ~/projects 这种路径作为输入，不应该崩溃
+	// A path like ~/projects as input should not crash
 	dir := t.TempDir()
 	prefix, err := DetectRepo(dir)
 	assert.NoError(t, err)
@@ -676,7 +676,7 @@ func TestParseGitRemote_Empty(t *testing.T) {
 	assert.Equal(t, "", parseGitRemote("\t\n"))
 }
 
-// ── Test: 确保 DetectMultiRepos 结果稳定 ────────────────────────────────────
+// ── Test: Ensure DetectMultiRepos results are stable
 
 func TestDetectMultiRepos_OrderStable(t *testing.T) {
 	dir := t.TempDir()
@@ -687,7 +687,7 @@ func TestDetectMultiRepos_OrderStable(t *testing.T) {
 		0644,
 	))
 
-	// 按字母序创建 3 个包
+	// Create 3 packages in alphabetical order
 	for _, name := range []string{"zeta", "alpha", "beta"} {
 		pkg := filepath.Join(dir, "packages", name)
 		require.NoError(t, os.MkdirAll(pkg, 0755))
@@ -698,7 +698,7 @@ func TestDetectMultiRepos_OrderStable(t *testing.T) {
 		))
 	}
 
-	// 多次调用结果一致
+	// Multiple invocations produce consistent results
 	res1, err := DetectMultiRepos(dir)
 	require.NoError(t, err)
 

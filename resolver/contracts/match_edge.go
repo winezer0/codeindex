@@ -7,7 +7,7 @@ import (
 
 const viaContracts = "contracts"
 
-// matchEdge 构造契约匹配关系边。
+// matchEdge constructs a contract matching relationship edge.
 func matchEdge(provider, consumer model.Contract, crossRepo bool) *basetypes.Edge {
 	from := model.ContractNodeID(consumer)
 	to := model.ContractNodeID(provider)

@@ -1,7 +1,8 @@
 package graph_memory
 
-// lockTwoWrite 按分片下标升序对两个分片加写锁，避免死锁
-// 若两个ID归属同一个分片，仅加一次锁；返回解锁闭包，供调用方通过 defer 执行解锁
+// lockTwoWrite locks two shards in ascending shard-index order to avoid deadlocks.
+// When both IDs map to the same shard only one lock is acquired; returns an unlock
+// closure the caller can defer.
 func (g *Graph) lockTwoWrite(idA, idB string) func() {
 	a := shardIdx(idA)
 	b := shardIdx(idB)
@@ -24,9 +25,10 @@ func (g *Graph) lockTwoWrite(idA, idB string) func() {
 	}
 }
 
-// lockThreeWrite 对最多三个分片加写锁：按下标升序加锁，并自动合并重复分片
-// 供边重定向逻辑 ReindexEdge 使用；该操作会修改源分片的出边索引、以及两处入边容器
-// 若漏锁任意分片，会与并发 AddEdge 产生竞态，触发 addEdgeToBucket 中 map 并发读写 panic
+// lockThreeWrite locks up to three shards: acquires in ascending index order and merges
+// duplicates. Used by the edge-redirect logic ReindexEdge, which mutates the source
+// shard's out-edge index and both in-edge containers. Omitting any shard would race with
+// a concurrent AddEdge and trigger a concurrent map-read/write panic inside addEdgeToBucket.
 func (g *Graph) lockThreeWrite(idA, idB, idC string) func() {
 	a, b, c := shardIdx(idA), shardIdx(idB), shardIdx(idC)
 	// Sort (a, b, c) ascending without allocating a slice.
@@ -60,33 +62,35 @@ func (g *Graph) lockThreeWrite(idA, idB, idC string) func() {
 	}
 }
 
-// lockAllWrite / lockAllRead 按顺序为所有分片加锁
-// 适用于需要操作全图数据的场景：全节点遍历、全局统计、仓库数据驱逐等
-// 调用后必须配对执行 unlockAllWrite / unlockAllRead 完成解锁
+// lockAllWrite / lockAllRead lock all shards in order.
+// Used for operations that need to touch the whole graph: full node traversal, global
+// statistics, repo eviction, etc. The caller must pair the call with unlockAllWrite /
+// unlockAllRead to release the locks.
 func (g *Graph) lockAllWrite() {
 	for _, s := range g.shards {
 		s.mu.Lock()
 	}
 }
 
-// unlockAllWrite 逆序释放所有分片的写锁
-// 与 lockAllWrite 成对使用，遵循「正序加锁、逆序解锁」规范
+// unlockAllWrite releases all shard write locks in reverse order.
+// Paired with lockAllWrite, following the "lock forward, unlock backward" convention.
 func (g *Graph) unlockAllWrite() {
 	for i := len(g.shards) - 1; i >= 0; i-- {
 		g.shards[i].mu.Unlock()
 	}
 }
 
-// lockAllRead 按顺序为所有分片添加读共享锁
-// 用于全图只读操作，读锁之间可并发，会阻塞所有写操作
+// lockAllRead acquires read-shared locks on all shards in order.
+// Used for whole-graph read-only operations; read locks are mutually concurrent but
+// block all writes.
 func (g *Graph) lockAllRead() {
 	for _, s := range g.shards {
 		s.mu.RLock()
 	}
 }
 
-// unlockAllRead 逆序释放所有分片的读共享锁
-// 必须与 lockAllRead 成对调用，防止锁泄漏
+// unlockAllRead releases all shard read-shared locks in reverse order.
+// Must be paired with lockAllRead to prevent lock leaks.
 func (g *Graph) unlockAllRead() {
 	for i := len(g.shards) - 1; i >= 0; i-- {
 		g.shards[i].mu.RUnlock()

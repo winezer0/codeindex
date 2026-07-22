@@ -127,7 +127,7 @@ func indexerGoIsStubTarget(to string) bool {
 }
 
 func indexerGoTrailingSym(id string) string {
-	// 统一格式：通过 ParseUnifiedNodeID 提取 Name
+	// Unified format: extract Name via ParseUnifiedNodeID
 	if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) || strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
 		tn := basetypes.ParseUnifiedNodeID(id)
 		if tn.Method != "" {
@@ -401,12 +401,12 @@ func indexerGoWriteArtifacts(t *testing.T, outDir string, semanticEdges, resolve
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "testdata-go-indexer-resolved.diff_summary.json"), summaryRaw, 0o644))
 }
 
-// TestIndexer_TestdataGo_DeltaEdges 比较 Parser 解析后与 Resolver 调用后的边差异
+// TestIndexer_TestdataGo_DeltaEdges compares edge differences between Parser extraction and Resolver invocation
 func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	repoRoot := indexerGoRepoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "go")
 
-	// Phase 1 等价：直接用 extractor 解析所有 Go 文件
+	// Phase 1 equivalent: directly use extractor to parse all Go files
 	g := graph_memory.New()
 	indexerGoParseTestdata(t, g)
 
@@ -428,10 +428,10 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 
-	// 保存 IndexCtx 后的边（包含 Resolver 结果）
+	// Save edges after IndexCtx (including Resolver results)
 	resolvedEdges := indexerGoCloneEdges(idx.Graph().AllEdges())
 
-	// 用解析后的图创建独立的 resolver，运行 ResolveAll 获取解析后的边
+	// Create an independent resolver from the parsed graph, run ResolveAll to get resolved edges
 	resolverGraph := graph_memory.New()
 	for _, n := range g.AllNodes() {
 		if n != nil {
@@ -470,7 +470,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 		)
 	}
 
-	// 基础断言：索引应有产出
+	// Basic assertion: indexing should produce output
 	require.Greater(t, res.FileCount, 0)
 	require.Greater(t, res.NodeCount, 0)
 

@@ -8,12 +8,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestReindexEdge_ConcurrentAddEdge 复现生产环境中两个 MCP 处理器同时
-// 触发 ensureFresh → indexFile 时出现的 "concurrent map read
-// and map write" 崩溃: 一个调用 AddEdge 在 From 分片上,
-// 另一个调用 ReindexEdge 在没有锁定 From 的情况下修改 From 的 outEdgeIdx。
-// 使用 `-race` 运行可获得最敏锐的检测; 即使没有 -race,
-// 运行时 map 守卫也会可靠地在此处触发 panic。
+// TestReindexEdge_ConcurrentAddEdge reproduces the "concurrent map read and map write" crash
+// that occurs in production when two MCP handlers simultaneously trigger ensureFresh → indexFile:
+// one calls AddEdge on the From shard while the other calls ReindexEdge and mutates From's
+// outEdgeIdx without holding From's lock.
+// Running with `-race` gives the most sensitive detection; even without -race, the runtime
+// map guard reliably triggers a panic at this point.
 func TestReindexEdge_ConcurrentAddEdge(t *testing.T) {
 	g := New()
 

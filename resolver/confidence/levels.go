@@ -1,23 +1,23 @@
-// Package confidence 定义 resolver 各解析证据层级的统一置信度。
+// Package confidence defines unified confidence levels for each resolution evidence tier in the resolver.
 package confidence
 
 const (
-	// ExactTarget 表示同仓库结构化精确目标。
+	// ExactTarget represents a structured exact target within the same repository.
 	ExactTarget = 0.95
-	// ImportPath 表示 import path 与符号共同确定的目标。
+	// ImportPath represents a target determined by both import path and symbol.
 	ImportPath = 0.92
-	// ReceiverType 表示 receiver type 确定的目标。
+	// ReceiverType represents a target determined by receiver type.
 	ReceiverType = 0.90
-	// ReachableImport 表示导入可达目录中的目标。
+	// ReachableImport represents a target in an import-reachable directory.
 	ReachableImport = 0.85
-	// StrongEvidence 表示契约或组合证据形成的强匹配目标。
+	// StrongEvidence represents a strong-match target formed by contract or composition evidence.
 	StrongEvidence = 0.80
-	// RepositoryFallback 表示仅由同仓库约束确定的目标。
+	// RepositoryFallback represents a target determined solely by same-repository constraint.
 	RepositoryFallback = 0.70
-	// WorkspaceMatch 表示仅由同工作区约束确定的目标。
+	// WorkspaceMatch represents a target determined solely by same-workspace constraint.
 	WorkspaceMatch = 0.60
-	// Speculative 表示带类型或语法提示的推测目标。
+	// Speculative represents a speculative target with type or syntax hints.
 	Speculative = 0.55
-	// GlobalFallback 表示全局名称降级目标。
+	// GlobalFallback represents a global name fallback target.
 	GlobalFallback = 0.50
 )

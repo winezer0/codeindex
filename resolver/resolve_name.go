@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// resolveByName 按仓库、可达目录和工作区层级解析名称。
+// resolveByName resolves names by repository, reachable directory, and workspace tier.
 func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, target string) bool {
 	candidates := append([]*basetypes.Node(nil), ctx.nodesByName[target]...)
 	caller := r.callerNode(ctx, edge)
@@ -36,7 +36,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 	return rewriteTextTarget(edge, candidate, candidates, ConfidenceGlobalFallback, "resolve_by_name_fallback")
 }
 
-// resolveImportedCall 按结构化导入、可达目录和仓库层级解析调用。
+// resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
 func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) bool {
 	methodName := target.Method
 	if methodName == "" {
@@ -75,7 +75,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	return rewriteTextTarget(edge, candidates[0], candidates, ConfidenceGlobalFallback, "resolve_imported_call_fallback")
 }
 
-// importedPathCandidate 返回同仓库且目录匹配 import path 的候选。
+// importedPathCandidate returns candidates in the same repository whose directory matches the import path.
 func importedPathCandidate(candidates []*basetypes.Node, callerRepo, importPath string) *basetypes.Node {
 	return firstCandidate(candidates, func(node *basetypes.Node) bool {
 		if callerRepo == "" || (pkgName(node) != callerRepo && node.RepoPrefix != callerRepo) || node.FilePath == "" {
@@ -85,7 +85,7 @@ func importedPathCandidate(candidates []*basetypes.Node, callerRepo, importPath 
 	})
 }
 
-// reachableCandidate 返回位于调用方可达目录的首个候选。
+// reachableCandidate returns the first candidate located in the caller's reachable directories.
 func reachableCandidate(candidates []*basetypes.Node, dirs map[string]struct{}) *basetypes.Node {
 	return firstCandidate(candidates, func(node *basetypes.Node) bool {
 		if node.FilePath == "" {
@@ -96,14 +96,14 @@ func reachableCandidate(candidates []*basetypes.Node, dirs map[string]struct{}) 
 	})
 }
 
-// repositoryCandidate 返回同仓库候选。
+// repositoryCandidate returns candidates in the same repository.
 func repositoryCandidate(candidates []*basetypes.Node, callerRepo string) *basetypes.Node {
 	return firstCandidate(candidates, func(node *basetypes.Node) bool {
 		return callerRepo != "" && (node.RepoPrefix == callerRepo || node.PkgName == callerRepo)
 	})
 }
 
-// workspaceCandidate 返回同工作区候选及工作区约束是否生效。
+// workspaceCandidate returns candidates in the same workspace and whether the workspace constraint is active.
 func (r *Resolver) workspaceCandidate(candidates []*basetypes.Node, callerRepo string, excludeCaller bool) (*basetypes.Node, bool) {
 	if r.workspaceMembership == nil || callerRepo == "" {
 		return nil, false
@@ -122,7 +122,7 @@ func (r *Resolver) workspaceCandidate(candidates []*basetypes.Node, callerRepo s
 	return candidate, true
 }
 
-// firstCallable 返回满足条件的首个可调用节点。
+// firstCallable returns the first callable node satisfying the condition.
 func firstCallable(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
 	for _, candidate := range candidates {
 		if candidate != nil && isCallableNode(candidate) && matches(candidate) {
@@ -132,7 +132,7 @@ func firstCallable(candidates []*basetypes.Node, matches func(*basetypes.Node) b
 	return nil
 }
 
-// firstCandidate 返回满足条件的首个候选节点。
+// firstCandidate returns the first candidate node satisfying the condition.
 func firstCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
 	for _, candidate := range candidates {
 		if candidate != nil && matches(candidate) {
@@ -142,7 +142,7 @@ func firstCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) 
 	return nil
 }
 
-// rewriteResolvedTarget 写入结构化解析结果。
+// rewriteResolvedTarget writes the structured resolution result.
 func rewriteResolvedTarget(edge *basetypes.Edge, candidate *basetypes.Node, confidence float64) bool {
 	if candidate == nil {
 		return false
@@ -153,7 +153,7 @@ func rewriteResolvedTarget(edge *basetypes.Edge, candidate *basetypes.Node, conf
 	return true
 }
 
-// rewriteTextTarget 写入降级名称匹配结果并保留候选诊断。
+// rewriteTextTarget writes the fallback name match result and preserves candidate diagnostics.
 func rewriteTextTarget(edge *basetypes.Edge, candidate *basetypes.Node, candidates []*basetypes.Node, confidence float64, reason string) bool {
 	if candidate == nil {
 		return false

@@ -283,7 +283,7 @@ func isStubTarget(to string) bool {
 }
 
 func trailingSym(id string) string {
-	// 统一格式：通过 ParseUnifiedNodeID 提取 Name
+	// Unified format: extract Name via ParseUnifiedNodeID
 	if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) || strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
 		tn := basetypes.ParseUnifiedNodeID(id)
 		if tn.Method != "" {

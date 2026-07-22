@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestJavaCrossFileTruth 验证 Java 同名导入与 receiver type 的精确目标。
+// TestJavaCrossFileTruth verifies the exact targets of Java same-name imports and receiver types.
 func TestJavaCrossFileTruth(t *testing.T) {
 	cases := []truthCase{
 		{
@@ -67,7 +67,7 @@ class Beta { void run() {} }
 	runTruthCases(t, cases, map[string]int{basetypes.LanguageJava: 2})
 }
 
-// TestTypeScriptCrossFileTruth 验证 TypeScript 三类高风险跨文件目标。
+// TestTypeScriptCrossFileTruth verifies three categories of high-risk cross-file targets in TypeScript.
 func TestTypeScriptCrossFileTruth(t *testing.T) {
 	cases := []truthCase{
 		{

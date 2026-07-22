@@ -77,7 +77,7 @@ type goRelationshipSample struct {
 	Confidence float64 `json:"confidence,omitempty"`
 }
 
-// TestIndexer_GoRelationshipAnalysis_NoSemantic 生成 Go 非 semantic 关系分析快照。
+// TestIndexer_GoRelationshipAnalysis_NoSemantic generates a Go non-semantic relationship analysis snapshot.
 func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)

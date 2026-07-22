@@ -1,8 +1,8 @@
-// Package projectindex 定义项目边界索引和 marker 列表。
+// Package projectindex defines project boundary indices and marker lists.
 package projectindex
 
-// ProjectMarkers 标识项目根目录的配置文件列表。
-// Phase0 项目索引扫描时，命中任一标记文件即视为项目边界。
+// ProjectMarkers is the list of configuration files that identify project roots.
+// During Phase0 project index scanning, any directory containing one of these markers is treated as a project boundary.
 var ProjectMarkers = []string{
 	"go.mod",         // Go
 	"package.json",   // TypeScript / JavaScript / Node.js

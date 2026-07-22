@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// finalizeContracts 对单文件契约执行路径解析和误报过滤。
+// finalizeContracts performs path resolution and false-positive filtering on single-file contracts.
 func finalizeContracts(input Input, contracts []model.Contract) []model.Contract {
 	resolver := endpointresolve.NewNodeResolver(input.FilePath, input.Nodes)
 	contracts = resolveHTTPPaths(contracts, resolver)

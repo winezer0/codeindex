@@ -1,38 +1,47 @@
 package graph_sqlite
 
-// Shape 捕获契约请求/响应体对应类型对外暴露的完整结构，挂载在类型图节点的 Meta[basetypes.MetaShape] 字段
-// 下游工具（前端Schema面板、contracts校验命令、变更影响分析）可直接基于该结构体对比字段差异，无需重复解析源码
+// Shape captures the full structure exposed by a contract request/response type, mounted on
+// the type-graph node's Meta[basetypes.MetaShape] field. Downstream tools (frontend schema
+// panel, contracts validation command, change-impact analysis) can diff fields directly from
+// this struct without re-parsing source code.
 //
-// 主动序列化存储结构而非运行时重读源码的原因：跨仓库契约对比场景下，可能仅单侧仓库完成索引，仍需支持字段级差异对比
+// The reason for proactively serialising the structure instead of re-reading source at runtime:
+// in cross-repo contract-diff scenarios, only one side may have been indexed, yet field-level
+// diffing must still be supported.
 type Shape struct {
-	// Kind 类型定义语法分类标识：
-	// "struct"(Go)、"interface"/"type"(TS)、"class"(Python/Java/Kotlin)、"message"(Protobuf)
+	// Kind is the type-definition syntax category:
+	// "struct" (Go), "interface"/"type" (TS), "class" (Python/Java/Kotlin), "message" (Protobuf).
 	Kind   string       `json:"kind"`
 	Fields []ShapeField `json:"fields"`
-	// Notes 提取器诊断提示，不属于致命错误，用于标注当前结构信息不完整的原因
+	// Notes are extractor diagnostic hints (not fatal errors); they annotate why the current
+	// structure information may be incomplete.
 	Notes []string `json:"notes,omitempty"`
 }
 
-// ShapeField 单一结构体/消息内字段的完整描述信息
+// ShapeField is the full description of a single field within a struct/message.
 type ShapeField struct {
-	// Name 源码中声明的原始字段名，并非网络传输序列化名称；
-	// Go不会将字段小写，序列化别名统一存至JSONTag字段，由消费端自行决定展示名称
+	// Name is the original field name as declared in source, not the wire serialisation name;
+	// Go does not lowercase the field, and the serialisation alias is stored in JSONTag, leaving
+	// the display name decision to the consumer.
 	Name string `json:"name"`
-	// Type 文本形式类型表达式，支持基础类型、泛型、嵌套自定义类型；
-	// 例："string"、"int64"、"[]User"、"Optional[int]"、"List<User>"，后续可升级为符号ID引用
+	// Type is a textual type expression supporting primitives, generics, and nested custom types;
+	// e.g. "string", "int64", "[]User", "Optional[int]", "List<User>". May later be upgraded to
+	// a symbol-ID reference.
 	Type string `json:"type"`
-	// JSONTag 序列化传输别名，对应各语言注解：
-	// Go结构体json标签、Java Jackson @JsonProperty、Python Pydantic alias、Protobuf json_name；无别名则为空
+	// JSONTag is the serialisation alias, mapping to each language's annotation:
+	// Go struct json tag, Java Jackson @JsonProperty, Python Pydantic alias, Protobuf json_name;
+	// empty when there is no alias.
 	JSONTag string `json:"json_tag,omitempty"`
-	// Required 标记网络传输时该字段是否必填，各语言判定规则：
-	// Go：无omitempty标签 且 字段非指针；
-	// TS：字段不带?、不与null/undefined联合；
-	// Python：无默认值、类型非Optional/| None；
-	// Java：无@Nullable、非Optional<T>；
-	// Proto3：默认可选，通过该字段模拟required语义
+	// Required marks whether the field is mandatory on the wire; per-language rules:
+	// Go: no omitempty tag AND field is not a pointer;
+	// TS: field has no ? and is not unioned with null/undefined;
+	// Python: no default value and type is not Optional / | None;
+	// Java: no @Nullable and not Optional<T>;
+	// Proto3: optional by default — this field simulates required semantics.
 	Required bool `json:"required"`
-	// Repeated 标记是否为数组/切片/列表重复类型
+	// Repeated marks whether the field is an array/slice/list repeated type.
 	Repeated bool `json:"repeated,omitempty"`
-	// Comment 字段相邻单行文档注释，超长注释会截断，控制图存储数据体积
+	// Comment is the adjacent single-line doc comment; overly long comments are truncated to
+	// control graph storage data volume.
 	Comment string `json:"comment,omitempty"`
 }

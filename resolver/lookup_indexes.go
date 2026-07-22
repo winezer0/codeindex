@@ -70,7 +70,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 	}
 }
 
-// addImportAlias 记录文件内导入别名到原始符号名的映射。
+// addImportAlias records the mapping from file-level import aliases to original symbol names.
 func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	if edge == nil || edge.SourceFile == "" || edge.Meta == nil {
 		return
@@ -100,7 +100,7 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	}
 }
 
-// addImportBindings 记录主 import 边携带的多 binding 别名。
+// addImportBindings records multiple binding aliases carried by the primary import edge.
 func (ctx *ResolverContext) addImportBindings(edge *basetypes.Edge) {
 	bindings := importBindingMap(edge.Meta[basetypes.MetaImportBindings])
 	if len(bindings) == 0 {
@@ -117,7 +117,7 @@ func (ctx *ResolverContext) addImportBindings(edge *basetypes.Edge) {
 	}
 }
 
-// importBindingMap 兼容内存值与 JSON 反序列化后的 binding 映射。
+// importBindingMap accommodates both in-memory values and JSON-deserialized binding maps.
 func importBindingMap(value any) map[string]string {
 	switch bindings := value.(type) {
 	case map[string]string:
@@ -135,13 +135,13 @@ func importBindingMap(value any) map[string]string {
 	}
 }
 
-// importedSymbol 返回文件内导入别名对应的原始符号和目标文件。
+// importedSymbol returns the original symbol and target file corresponding to a file-level import alias.
 func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbol, bool) {
 	imported, ok := ctx.importAliasesByFile[filePath][name]
 	return imported, ok
 }
 
-// localImportModulePath 返回本地 import module 的包路径。
+// localImportModulePath returns the package path of a local import module.
 func localImportModulePath(g graph_store.Store, edge *basetypes.Edge) string {
 	if edge == nil || basetypes.IsExternalSource(edge.Source) {
 		return ""

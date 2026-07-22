@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestNodeStructuredFieldsRoundTrip 验证节点结构化字段完整持久化与读取。
+// TestNodeStructuredFieldsRoundTrip verifies complete persistence and retrieval of node structured fields.
 func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
@@ -33,7 +33,7 @@ func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 	require.Equal(t, 0, *got.ArgCount)
 }
 
-// TestScopedQualNameIndexMigration 验证旧全局唯一索引在打开数据库时迁移。
+// TestScopedQualNameIndexMigration verifies that the old global unique index migrates when the database is opened.
 func TestScopedQualNameIndexMigration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.sqlite")
 	database, err := sql.Open("sqlite", path)
@@ -57,7 +57,7 @@ func TestScopedQualNameIndexMigration(t *testing.T) {
 	require.Equal(t, 2, store.NodeCount())
 }
 
-// TestScopedQualNameAllowsIndependentRepositories 验证 QualName 唯一性受工作区和仓库作用域约束。
+// TestScopedQualNameAllowsIndependentRepositories verifies that QualName uniqueness is scoped by workspace and repository.
 func TestScopedQualNameAllowsIndependentRepositories(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)

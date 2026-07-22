@@ -5,7 +5,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// buildParserContext 构造单文件 parser 只读上下文。
+// buildParserContext constructs a read-only context for the single-file parser.
 func (idx *Indexer) buildParserContext(relPath, lang string) *basetypes.ParserContext {
 	ctx := idx.prectx
 	input := parserctx.Input{

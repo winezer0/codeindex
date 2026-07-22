@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestBuildReachabilityIndexExpandsLocalModule 验证本地命名空间 module 使其目录对导入方可见。
+// TestBuildReachabilityIndexExpandsLocalModule verifies that local namespace modules make their directories visible to importers.
 func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
@@ -25,7 +25,7 @@ func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 	assert.True(t, reachable)
 }
 
-// TestBuildReachabilityIndexNormalizesImportedDirectory 验证导入目录键跨平台统一使用斜杠。
+// TestBuildReachabilityIndexNormalizesImportedDirectory verifies that imported directory keys use forward slashes uniformly across platforms.
 func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "cmd/main.go"})
@@ -41,7 +41,7 @@ func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	assert.True(t, reachable)
 }
 
-// TestBuildReachabilityIndexRecordsImportedSymbolAlias 验证导入符号别名可恢复原始名称。
+// TestBuildReachabilityIndexRecordsImportedSymbolAlias verifies that imported symbol aliases can restore original names.
 func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: "service.ts"})
@@ -68,7 +68,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	assert.False(t, ok)
 }
 
-// TestImportBindingMapAcceptsJSONShape 验证 SQLite JSON 读取后的 binding 映射可恢复。
+// TestImportBindingMapAcceptsJSONShape verifies that binding maps read from SQLite JSON can be restored.
 func TestImportBindingMapAcceptsJSONShape(t *testing.T) {
 	got := importBindingMap(map[string]any{"runService": "execute", "invalid": 1})
 

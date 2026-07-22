@@ -51,12 +51,12 @@ var (
 // statement stays portable across builds.
 const ftsInsertChunkRows = 300
 
-// UpsertSymbolFTS 会记录（或替换） nodeID 的预分词文本。
-// 由于 FTS5 不支持对包含未索引列的表进行 UPSERT 操作，
-// 因此写入操作采用删除后插入的方式：先删除 nodeID 的所有先前行
-// ，然后插入新的分词。repo_prefix 来自所属节点（nodes.repo_prefix），
-// 因此 BulkUpsertSymbolFTS 中针对每个仓库的过期清理可按前缀进行范围控制；
-// 如果节点不存在，则前缀默认为 ""。
+// UpsertSymbolFTS records (or replaces) the pre-tokenised text for nodeID.
+// Because FTS5 does not support UPSERT on a table with UNINDEXED columns, the write uses a
+// delete-then-insert approach: it first deletes all prior rows for nodeID, then inserts the
+// new tokens. repo_prefix comes from the owning node (nodes.repo_prefix), so the per-repo
+// stale-data cleanup in BulkUpsertSymbolFTS can be scoped by prefix; if the node does not
+// exist the prefix defaults to "".
 func (s *Store) UpsertSymbolFTS(nodeID, tokens string) error {
 	if nodeID == "" {
 		return nil

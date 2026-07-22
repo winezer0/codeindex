@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestResolveFileImportsKeepsMultiFileNamespaceAsModule 验证多文件命名空间不任意链接单个文件。
+// TestResolveFileImportsKeepsMultiFileNamespaceAsModule verifies that multi-file namespaces do not arbitrarily link a single file.
 func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "pkg_a/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_a/common/file.go"})
@@ -32,7 +32,7 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.NotContains(t, edge.Meta, basetypes.MetaResolverReason)
 }
 
-// TestResolveFileImportsPrefersLocalHeaderBeforeExternal 验证本地头文件优先于 external 物化。
+// TestResolveFileImportsPrefersLocalHeaderBeforeExternal verifies that local headers take precedence over external materialization.
 func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{
@@ -60,7 +60,7 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 	assert.NotEqual(t, basetypes.SourceDep, edge.Source)
 }
 
-// TestResolveFileImportsResolvesBareHeaderRelativeToSource 验证无目录前缀的本地头文件按源文件目录解析。
+// TestResolveFileImportsResolvesBareHeaderRelativeToSource verifies that local headers without directory prefix are resolved relative to the source file directory.
 func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "src/handler.h", Kind: basetypes.KindFile, FilePath: "src/handler.h"})
@@ -81,7 +81,7 @@ func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 	assert.NotContains(t, edge.Meta, basetypes.MetaResolverReason)
 }
 
-// TestResolveFileImportsResolvesRootRelativeModule 验证根目录文件的点相对导入可链接目标文件。
+// TestResolveFileImportsResolvesRootRelativeModule verifies that dot-relative imports from root directory files can link to target files.
 func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "service.ts", Kind: basetypes.KindFile, FilePath: "service.ts"})

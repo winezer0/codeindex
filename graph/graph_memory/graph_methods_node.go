@@ -8,8 +8,9 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// NodesByKind 按节点类型迭代查询所有匹配节点
-// 语义与实现开销和 EdgesByKind 保持一致，内存端采用全量遍历过滤
+// NodesByKind iterates over all nodes matching the given kind.
+// Semantics and implementation cost match EdgesByKind; the in-memory side uses a full
+// scan-and-filter.
 func (g *Graph) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
 		for _, n := range g.AllNodes() {
@@ -23,9 +24,11 @@ func (g *Graph) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 	}
 }
 
-// GetNodesByIDs 根据节点ID列表批量查询节点
-// 内存端循环调用单ID查询方法，性能与业务层手写遍历一致，无额外并发优势
-// 该批量接口主要服务磁盘存储后端，可将多次单条查询合并为一次查询，大幅减少IO与查询次数
+// GetNodesByIDs batch-queries nodes by their IDs.
+// The in-memory side loops over the single-ID query method; performance is equivalent to
+// a hand-written caller loop with no additional concurrency benefit.
+// This batch interface primarily serves the on-disk storage backend, which can coalesce
+// multiple single lookups into one query, greatly reducing I/O and query count.
 func (g *Graph) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
 	if len(ids) == 0 {
 		return nil
@@ -45,7 +48,7 @@ func (g *Graph) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
 	return out
 }
 
-// FindNodesByNames 按名称批量查询节点，为 FindNodesByName 的批量版本
+// FindNodesByNames batch-queries nodes by name; the batch version of FindNodesByName.
 func (g *Graph) FindNodesByNames(names []string) map[string][]*basetypes.Node {
 	if len(names) == 0 {
 		return nil
@@ -66,9 +69,10 @@ func (g *Graph) FindNodesByNames(names []string) map[string][]*basetypes.Node {
 	return out
 }
 
-// NodeDegreeByKinds 内存版实现：按节点类型批量统计节点入度、出度
-// 遍历指定类型节点并读取每条节点的入边、出边数量；磁盘后端会基于类型过滤直接聚合统计
-// 避免传统方案批量传入节点ID查询的低效方式
+// NodeDegreeByKinds (in-memory): batch-counts in-degree and out-degree grouped by node kind.
+// Iterates nodes of the specified kinds and reads each node's in-edge / out-edge counts;
+// the on-disk backend aggregates directly with a type filter, avoiding the inefficient
+// approach of batch-passing node IDs.
 func (g *Graph) NodeDegreeByKinds(kinds []basetypes.NodeKind, pathPrefix string) []graph_store.NodeDegreeRow {
 	if len(kinds) == 0 {
 		return nil
@@ -91,9 +95,11 @@ func (g *Graph) NodeDegreeByKinds(kinds []basetypes.NodeKind, pathPrefix string)
 	return out
 }
 
-// NodeFanCounts 内存实现：节点扇入、扇出数量批量统计
-// 根据节点ID列表，按指定边类型分别统计每个节点的入边总数(扇入)、出边总数(扇出)
-// 内存端基于现有节点出入边容器遍历计算；磁盘后端会优化为单次定向查询，避免全量边加载
+// NodeFanCounts (in-memory): batch-counts fan-in and fan-out for nodes.
+// Given a node ID list, counts total in-edges (fan-in) and out-edges (fan-out) per node
+// for the specified edge kinds. The in-memory side iterates the existing in/out edge
+// containers; the on-disk backend optimizes this to a targeted single query, avoiding a
+// full edge load.
 func (g *Graph) NodeFanCounts(ids []string, fanInKinds []basetypes.EdgeKind, fanOutKinds []basetypes.EdgeKind) []graph_store.NodeFanRow {
 	if len(ids) == 0 {
 		return nil
@@ -145,10 +151,11 @@ func (g *Graph) NodeFanCounts(ids []string, fanInKinds []basetypes.EdgeKind, fan
 	return out
 }
 
-// NodeIDsByKinds 内存实现：按节点类型批量查询节点ID列表
-// 单次遍历全量节点，结合类型集合过滤，仅返回节点ID，不携带完整节点对象
-// 磁盘后端优势在于仅投影ID字段，减少数据传输与内存占用
-// 自动对输入类型去重，避免重复遍历与冗余结果
+// NodeIDsByKinds (in-memory): batch-queries node ID lists grouped by node kind.
+// Scans all nodes once, filters by kind set, and returns only node IDs without the full
+// node objects. The on-disk backend's advantage is projecting only the ID column, reducing
+// data transfer and memory footprint. Input kinds are automatically deduplicated to avoid
+// repeated scans and redundant results.
 func (g *Graph) NodeIDsByKinds(kinds []basetypes.NodeKind) []string {
 	if len(kinds) == 0 {
 		return nil
@@ -176,9 +183,10 @@ func (g *Graph) NodeIDsByKinds(kinds []basetypes.NodeKind) []string {
 	return out
 }
 
-// NodeDegreeCounts 内存实现：批量统计节点度数
-// 遍历指定节点ID列表，统计节点总入边、总出边数量，同时支持按边类型筛选统计使用类入边数量
-// 自动过滤不存在的节点，行为与磁盘后端查询逻辑保持一致
+// NodeDegreeCounts (in-memory): batch-counts node degrees.
+// Iterates the specified node ID list and counts total in-edges and out-edges per node,
+// optionally filtering by edge kind to count usage-class in-edges. Automatically skips
+// non-existent nodes, matching the on-disk backend query semantics.
 func (g *Graph) NodeDegreeCounts(ids []string, usageKinds []basetypes.EdgeKind) []graph_store.NodeDegreeRow {
 	if len(ids) == 0 {
 		return nil
@@ -224,8 +232,9 @@ func (g *Graph) NodeDegreeCounts(ids []string, usageKinds []basetypes.EdgeKind) 
 	return out
 }
 
-// GetNodeByQualName 根据全限定名查询节点，未找到则返回 nil
-// 全限定名索引按分片划分，每个分片仅维护自身节点的索引，因此需要遍历所有分片查找
+// GetNodeByQualName retrieves a node by its qualified name; returns nil if not found.
+// The qualified-name index is sharded, with each shard maintaining only its own nodes'
+// index, so all shards must be traversed.
 func (g *Graph) GetNodeByQualName(qualName string) *basetypes.Node {
 	for _, s := range g.shards {
 		s.mu.RLock()

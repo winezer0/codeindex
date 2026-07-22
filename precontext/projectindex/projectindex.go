@@ -1,4 +1,4 @@
-// Package projectindex 在 Phase0 构建项目边界索引。
+// Package projectindex builds project boundary indices during Phase0.
 package projectindex
 
 import (
@@ -9,14 +9,14 @@ import (
 	"sync"
 )
 
-// Project 表示仓库内一个已发现的项目边界。
+// Project represents a discovered project boundary within a repository.
 type Project struct {
 	ID      string
 	Root    string
 	RelRoot string
 }
 
-// Index 保存仓库内项目边界，后续阶段按文件路径查询。
+// Index stores project boundaries within a repository, queried by file path in later phases.
 type Index struct {
 	root     string
 	projects map[string]Project
@@ -24,14 +24,14 @@ type Index struct {
 	mu       sync.RWMutex
 }
 
-// New 创建空项目边界索引。
+// New creates an empty project boundary index.
 func New() *Index {
 	return &Index{
 		projects: map[string]Project{},
 	}
 }
 
-// ScanRepo 扫描仓库目录，收集项目 marker 所在目录。
+// ScanRepo scans the repository directory, collecting directories containing project markers.
 func (idx *Index) ScanRepo(root string) error {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
@@ -68,7 +68,7 @@ func (idx *Index) ScanRepo(root string) error {
 	return err
 }
 
-// LookupRelPath 返回文件所属项目，匹配最长项目根前缀。
+// LookupRelPath returns the project a file belongs to, matching the longest project root prefix.
 func (idx *Index) LookupRelPath(relPath string) (Project, bool) {
 	if idx == nil {
 		return Project{}, false
