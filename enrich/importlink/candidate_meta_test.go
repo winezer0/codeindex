@@ -27,9 +27,74 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.Equal(t, 0, fileResolved)
 	assert.Equal(t, 1, moduleResolved)
 	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
-	assert.Equal(t, basetypes.SourceLocal, edge.Source)
-	assert.Equal(t, basetypes.SourceLocal, store.GetNode(edge.To).Source)
-	assert.NotContains(t, edge.Meta, basetypes.MetaResolverReason)
+	assert.Equal(t, basetypes.SourceMiss, edge.Source)
+	assert.Equal(t, basetypes.SourceMiss, store.GetNode(edge.To).Source)
+	assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])
+	assert.Equal(t, basetypes.ResolverReasonLocalMiss, edge.Meta[basetypes.MetaResolverReason])
+}
+
+// TestResolveFileImportsHandlesLanguageLocalPaths 验证语言专用本地路径解析，入参为测试上下文，返回值为空。
+func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
+	tests := []struct {
+		name       string
+		filePath   string
+		sourceFile string
+		importPath string
+	}{
+		{name: "php dir expression", filePath: "src/common.php", sourceFile: "src/main.php", importPath: "__DIR__ . '/common.php'"},
+		{name: "rust crate path", filePath: "common/vuln_child.rs", sourceFile: "func_call.rs", importPath: "crate::common::vuln_child::VulnChild"},
+		{name: "rust super path", filePath: "common/vuln_parent.rs", sourceFile: "common/vuln_child.rs", importPath: "super::vuln_parent::VulnParent"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := graph_memory.New()
+			store.AddNode(&basetypes.Node{ID: test.filePath, Kind: basetypes.KindFile, FilePath: test.filePath})
+			edge := importEdge(test.sourceFile, test.importPath, basetypes.SourceLocal)
+			store.AddEdge(edge)
+
+			assert.Equal(t, 1, ResolveFileImports(store))
+			assert.Equal(t, test.filePath, edge.To)
+			assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
+		})
+	}
+}
+
+// TestResolveExternalImportsClassifiesFallback 验证本地未命中和真实外部依赖分类，入参为测试上下文，返回值为空。
+func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
+	tests := []struct {
+		name       string
+		importPath string
+		source     string
+		wantSource string
+		wantReason any
+		wantSpec   any
+	}{
+		{name: "local miss", importPath: "./missing", source: basetypes.SourceLocal, wantSource: basetypes.SourceMiss, wantReason: basetypes.ResolverReasonLocalMiss, wantSpec: true},
+		{name: "external dependency", importPath: "external-sdk", source: basetypes.SourceImport, wantSource: basetypes.SourceDep},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := graph_memory.New()
+			edge := importEdge("src/main.ts", test.importPath, test.source)
+			store.AddEdge(edge)
+
+			assert.Equal(t, 1, ResolveExternalImports(store))
+			assert.Equal(t, test.wantSource, edge.Source)
+			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
+			assert.Equal(t, test.wantSpec, edge.Meta[basetypes.MetaSpeculative])
+			assert.Equal(t, test.wantSource, store.GetNode(edge.To).Source)
+		})
+	}
+}
+
+func importEdge(sourceFile, importPath, source string) *basetypes.Edge {
+	return &basetypes.Edge{
+		From:       sourceFile,
+		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: importPath, Name: importPath}.ToNodeID(),
+		Kind:       basetypes.EdgeImports,
+		Source:     source,
+		SourceFile: sourceFile,
+	}
 }
 
 // TestResolveFileImportsPrefersLocalHeaderBeforeExternal verifies that local headers take precedence over external materialization.

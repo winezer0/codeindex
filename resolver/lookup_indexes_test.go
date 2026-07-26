@@ -25,6 +25,26 @@ func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 	assert.True(t, reachable)
 }
 
+// TestBuildReachabilityIndexExpandsLocalMissModule 验证本地未命中模块仍提供目录可达性，入参为测试上下文，返回值为空。
+func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
+	store.AddNode(&basetypes.Node{ID: "member", Kind: basetypes.KindFile, FilePath: "common/member.cs"})
+	module := basetypes.ToNode{
+		NodeKind: basetypes.KindModule, Name: "common", PkgName: "common", ImportType: "package", IsResolved: true,
+	}
+	store.AddNode(&basetypes.Node{ID: module.ToNodeID(), Kind: basetypes.KindModule, PkgName: "common", Source: basetypes.SourceMiss})
+	store.AddEdge(&basetypes.Edge{
+		From: "caller", To: module.ToNodeID(), Kind: basetypes.EdgeImports,
+		Source: basetypes.SourceMiss, SourceFile: "src/main.cs",
+	})
+
+	ctx := buildResolverContext(store)
+
+	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
+	assert.True(t, reachable)
+}
+
 // TestBuildReachabilityIndexNormalizesImportedDirectory verifies that imported directory keys use forward slashes uniformly across platforms.
 func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	store := graph_memory.New()

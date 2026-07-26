@@ -13,7 +13,7 @@
 - 已修复高风险错误边：Java/Kotlin Runtime 自解析、PHP new receiver 误绑、Go interface dispatch 误绑、TS/PHP/Python 继承/实现 unresolved 重复边。
 - 已新增 Java/Kotlin/PHP/TypeScript/Python parser/resolver diff 快照测试。
 - 已完成 P1-4 contains/imports 语义去重、P1-5 多候选 candidates 元数据记录、P1-6 build 输出目录默认排除、P2-3 查询侧 confidence/speculative 过滤。
-- 已部分完成 P0-3（TS 别名/相对路径/crossrepo 目录匹配）、P0-4（confidence 分层定义 + speculative dispatch 质量门）、P2-4（unsupported 状态文档化）。
+- 已完成 P0-3（统一文件索引、本地语言路径匹配和 local_miss 分类）；已部分完成 P0-4（confidence 分层定义 + speculative dispatch 质量门）、P2-4（unsupported 状态文档化）。
 
 ### 当前仍存在的核心问题
 
@@ -57,17 +57,18 @@
 
 ## 未修复问题与优先级
 
-### P0-3 防止本地关系被 external fallback 吞掉（🟡 部分修复）
+### P0-3 防止本地关系被 external fallback 吞掉（✅ 已完成）
 
 - 问题：部分本地 import/include/use 被解析成 `Ecosys:external` module，而不是本地 `KindFile` 节点。
 - 当前进度：
   - ✅ `enrich/tsaliaslink/resolve.go` 已处理 TS 路径别名和 `./`、`../` 相对路径，解析到本地文件节点。
   - ✅ `resolver/crossrepo/resolve.go` 已建立 `dirIdx` 目录索引，`matchByDir`/`matchByFilePrefix` 优先本地匹配。
   - ✅ basename fallback 仅在唯一候选时接受，多候选保持 unresolved（`implementation-notes.md:243`）。
-- 仍未达标：
-  - ❌ 未建立 `fileByPath`、`filesByBase`、`filesByStem` 索引。
-  - ❌ 未实现 `local_miss` 标记 — 本地-looking import 解析失败时仍走 `resolveSyntheticUnresolved` 创建 synthetic external 节点。
-  - ❌ PHP `require_once __DIR__`、Rust crate path、C/C++ quoted include 无专门本地匹配逻辑。
+- 完成内容：
+  - ✅ 已建立 `fileByPath`、`filesByBase`、`filesByStem` 和目录索引，文件节点仅扫描一次。
+  - ✅ 本地-looking import 解析失败时使用 `SourceMiss`、`MetaSpeculative=true` 和 `ResolverReasonLocalMiss`，不再伪装成真实外部依赖。
+  - ✅ PHP `require_once __DIR__`、Rust crate/self/super path 与 C/C++ local source include 均先执行本地匹配。
+  - ✅ basename/stem 仅唯一候选时绑定；多候选保留 candidate 元数据，不强绑单文件。
 - 影响：报告虽然 `unresolved=0`，但部分本地文件关系仍被错误归类为 external，属于 resolved 质量失真。
 - 建议：
   - 在 resolver 阶段建立 `fileByPath`、`filesByBase`、`filesByStem` 索引。
@@ -121,9 +122,8 @@
 
 ## 当前推荐顺序
 
-1. **P0-3**：防止本地 import/include/use 被 external fallback 吞掉（🟡 部分修复，需补 fileByPath/filesByStem 索引 + local_miss 标记）。
-2. **P0-4**：实现低可信 synthetic 分层（🟡 部分修复，需改 `synthetic_unresolved.go` 降置信度 + 加 speculative/resolver_reason）。
-3. **P2-4**：完善 Dart/Groovy/Ruby/Scala unsupported 或 extractor 支持（🟡 仅文档化）。
+1. **P0-4**：实现低可信 synthetic 分层（🟡 部分修复，需改 `synthetic_unresolved.go` 降置信度 + 加 speculative/resolver_reason）。
+2. **P2-4**：明确 Dart/Groovy/Ruby/Scala 长期延期策略（🟡 仅文档化）。
 
 ---
 

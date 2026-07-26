@@ -40,6 +40,12 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 		if e.To == "" {
 			continue
 		}
+		if e.Source == basetypes.SourceMiss {
+			if modulePath := parseModulePath(e.To); modulePath != "" {
+				ctx.addReachableImportDir(e.SourceFile, modulePath, add)
+			}
+			continue
+		}
 		if modulePath := localImportModulePath(g, e); modulePath != "" {
 			if files := ctx.dirIndex[modulePath]; len(files) > 0 {
 				add(e.SourceFile, filepath.Dir(files[0].FilePath))
@@ -66,6 +72,18 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 		}
 		if importedDir != "" {
 			add(e.SourceFile, importedDir)
+		}
+	}
+}
+
+func (ctx *ResolverContext) addReachableImportDir(sourceFile, importPath string, add func(string, string)) {
+	if files := ctx.dirIndex[filepath.ToSlash(importPath)]; len(files) > 0 {
+		add(sourceFile, filepath.Dir(files[0].FilePath))
+		return
+	}
+	if last := lastPathComp(filepath.ToSlash(importPath)); last != "" {
+		if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
+			add(sourceFile, filepath.Dir(files[0].FilePath))
 		}
 	}
 }

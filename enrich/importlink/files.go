@@ -17,13 +17,14 @@ func ResolveFileImports(g graph_store.Store) int {
 		return 0
 	}
 	resolved := 0
+	files := buildFileIndex(g)
 	var batch []graph_store.EdgeReindex
 	for e := range g.EdgesByKind(basetypes.EdgeImports) {
 		importPath, ok := parseImportTarget(edgeTarget(e))
 		if !ok {
 			continue
 		}
-		if file := findImportFile(g, e, importPath); file != nil {
+		if file := findImportFile(files, e, importPath); file != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = file.ID
 			e.Confidence = 0.92
@@ -50,10 +51,14 @@ func ResolveExternalImports(g graph_store.Store) int {
 			continue
 		}
 		oldTo := e.To
+		if isLocalLookingImport(e, importPath) {
+			markLocalMiss(e)
+		} else {
+			e.Source = externalImportSource(e, importPath)
+			e.Confidence = 0.7
+		}
 		nodeID := ensureExternalModule(g, e, importPath)
 		e.To = nodeID
-		e.Source = externalImportSource(e, importPath)
-		e.Confidence = 0.7
 		e.Origin = basetypes.OriginASTInferred
 		batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 		resolved++
@@ -71,17 +76,22 @@ func edgeTarget(e *basetypes.Edge) string {
 	return e.To
 }
 
-func findImportFile(g graph_store.Store, e *basetypes.Edge, importPath string) *basetypes.Node {
+func findImportFile(idx *fileIndex, e *basetypes.Edge, importPath string) *basetypes.Node {
 	for _, candidate := range importPathCandidates(e, importPath) {
-		if file := findFileByPathCandidate(g, candidate); file != nil {
+		if file := idx.exact(candidate); file != nil {
 			return file
 		}
 	}
-	if candidates := findFilesInImportDir(g, importPath); len(candidates) == 1 {
+	if candidates := idx.inDir(importPath); len(candidates) == 1 {
 		return candidates[0]
 	}
 	if last := lastPathComp(importPath); last != "" {
-		candidates := findFilesByLastDirComp(g, last)
+		if file, candidates := idx.uniqueByName(last); file != nil {
+			return file
+		} else {
+			annotateImportCandidates(e, candidates, "file_name")
+		}
+		candidates := idx.inLastDir(last)
 		if len(candidates) == 1 {
 			return candidates[0]
 		}
@@ -92,6 +102,7 @@ func findImportFile(g graph_store.Store, e *basetypes.Edge, importPath string) *
 func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 	base := normalizeImportPath(importPath)
 	var out []string
+	out = append(out, languagePathCandidates(e, base)...)
 	if basetypes.NormalizeImportSource(e.Source) == basetypes.SourceLocal {
 		sourceDir := importSourceDir(e)
 		out = append(out, filepath.ToSlash(filepath.Clean(filepath.Join(sourceDir, base))))
@@ -106,6 +117,36 @@ func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 		}
 	}
 	return uniqueStrings(out)
+}
+
+func languagePathCandidates(e *basetypes.Edge, path string) []string {
+	sourceDir := importSourceDir(e)
+	if strings.Contains(path, "__DIR__") {
+		path = strings.ReplaceAll(path, "__DIR__", sourceDir)
+		path = strings.NewReplacer(" . ", "", "'", "", "\"", "").Replace(path)
+		return []string{path}
+	}
+	if strings.HasPrefix(path, "crate::") {
+		return rustPathCandidates("", strings.TrimPrefix(path, "crate::"))
+	}
+	if strings.HasPrefix(path, "self::") {
+		return rustPathCandidates(sourceDir, strings.TrimPrefix(path, "self::"))
+	}
+	if strings.HasPrefix(path, "super::") {
+		return rustPathCandidates(sourceDir, strings.TrimPrefix(path, "super::"))
+	}
+	return nil
+}
+
+func rustPathCandidates(baseDir, path string) []string {
+	parts := strings.Split(strings.ReplaceAll(path, "::", "/"), "/")
+	var out []string
+	for end := len(parts); end > 0; end-- {
+		allParts := append([]string{baseDir}, parts[:end]...)
+		modulePath := filepath.ToSlash(filepath.Join(allParts...))
+		out = append(out, modulePath+".rs", modulePath+"/mod.rs")
+	}
+	return out
 }
 
 func normalizeImportPath(importPath string) string {
@@ -138,69 +179,34 @@ func uniqueStrings(values []string) []string {
 	return out
 }
 
-func findFileByPathCandidate(g graph_store.Store, candidate string) *basetypes.Node {
-	candidate = filepath.ToSlash(candidate)
-	for _, ext := range importProbeExts {
-		probe := candidate
-		if ext != "" && filepath.Ext(probe) == "" {
-			probe += ext
-		}
-		if file := exactFilePath(g, probe); file != nil {
-			return file
-		}
-	}
-	return nil
-}
-
-func exactFilePath(g graph_store.Store, path string) *basetypes.Node {
-	path = filepath.ToSlash(path)
-	for n := range g.NodesByKind(basetypes.KindFile) {
-		if n == nil {
-			continue
-		}
-		filePath := filepath.ToSlash(n.FilePath)
-		if filePath == path || strings.EqualFold(filePath, path) {
-			return n
-		}
-	}
-	return nil
-}
-
-func findFilesInImportDir(g graph_store.Store, importPath string) []*basetypes.Node {
-	dir := filepath.ToSlash(importPath)
-	prefix := dir + "/"
-	var candidates []*basetypes.Node
-	for n := range g.NodesByKind(basetypes.KindFile) {
-		if n == nil || n.FilePath == "" {
-			continue
-		}
-		filePath := filepath.ToSlash(n.FilePath)
-		if filePath == dir || strings.HasPrefix(filePath, prefix) {
-			candidates = append(candidates, n)
-		}
-	}
-	return candidates
-}
-
-func findFilesByLastDirComp(g graph_store.Store, last string) []*basetypes.Node {
-	var candidates []*basetypes.Node
-	for n := range g.NodesByKind(basetypes.KindFile) {
-		if n == nil || n.FilePath == "" {
-			continue
-		}
-		if lastPathComp(filepath.Dir(filepath.ToSlash(n.FilePath))) == last {
-			candidates = append(candidates, n)
-		}
-	}
-	return candidates
-}
-
 func lastPathComp(path string) string {
 	parts := strings.Split(filepath.ToSlash(path), "/")
 	if len(parts) == 0 {
 		return path
 	}
 	return parts[len(parts)-1]
+}
+
+func isLocalLookingImport(e *basetypes.Edge, importPath string) bool {
+	if e == nil {
+		return false
+	}
+	if basetypes.IsLocalRepoSource(basetypes.NormalizeImportSource(e.Source)) {
+		return true
+	}
+	return strings.HasPrefix(importPath, "./") || strings.HasPrefix(importPath, "../") ||
+		strings.Contains(importPath, "__DIR__") || strings.HasPrefix(importPath, "crate::") ||
+		strings.HasPrefix(importPath, "self::") || strings.HasPrefix(importPath, "super::")
+}
+
+func markLocalMiss(e *basetypes.Edge) {
+	e.Source = basetypes.SourceMiss
+	e.Confidence = 0.4
+	if e.Meta == nil {
+		e.Meta = make(map[string]any)
+	}
+	e.Meta[basetypes.MetaSpeculative] = true
+	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonLocalMiss
 }
 
 func ensureExternalModule(g graph_store.Store, e *basetypes.Edge, importPath string) string {

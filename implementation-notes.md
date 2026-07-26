@@ -345,3 +345,9 @@
 - Added a hardcoded Go repository fixture that runs through the production Indexer into a temporary SQLite graph and then constructs the MCP service over that artifact.
 - The test verifies persisted file mtimes and repository index state are visible through MCP status.
 - A delegating capability spy proves file summaries call `FileSubGraphReader`, call-path tracing calls `ReachableForwardByKinds`, and risk hotspots call `NodeFanAggregator`; returned symbols, paths, and hotspots are asserted alongside invocation counts.
+
+## 2026-07-26 local import miss classification
+
+- Added one-pass import file indexes keyed by canonical path, basename, stem, and directory. Exact paths remain preferred; basename and stem fallback only bind a unique candidate.
+- PHP `__DIR__` expressions and Rust `crate::`, `self::`, and `super::` paths now produce deterministic local file candidates before external materialization. Existing relative and C/C++ local-source matching uses the same index.
+- A local-looking import that has no unique workspace file is materialized with `SourceMiss`, `MetaSpeculative=true`, and `ResolverReasonLocalMiss`. Ordinary package imports retain dependency or standard-library classification.
