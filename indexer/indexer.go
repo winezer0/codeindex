@@ -257,6 +257,9 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 
 	res.Resolution = resolver.BuildResolutionReport(idx.graph)
 	res.DurationMs = time.Since(start).Milliseconds()
+	if err := idx.persistIndexMetadata(files); err != nil {
+		return nil, err
+	}
 	return res, nil
 }
 
