@@ -120,6 +120,8 @@ func capabilities(store graph_store.Reader) map[string]bool {
 	_, edgeKinds := store.(graph_store.EdgesByKindsScanner)
 	_, nodeKinds := store.(graph_store.NodesByKindsScanner)
 	_, deadCode := store.(graph_store.DeadCodeCandidator)
+	_, fileSubgraph := store.(graph_store.FileSubGraphReader)
+	_, nodeFan := store.(graph_store.NodeFanAggregator)
 	return map[string]bool{
 		"symbol_search":         symbolSearcher,
 		"symbol_bundle_search":  bundleSearcher,
@@ -127,6 +129,8 @@ func capabilities(store graph_store.Reader) map[string]bool {
 		"edges_by_kinds":        edgeKinds,
 		"nodes_by_kinds":        nodeKinds,
 		"dead_code_candidates":  deadCode,
+		"file_subgraph":         fileSubgraph,
+		"node_fan_counts":       nodeFan,
 		"dataflow_query_engine": true,
 	}
 }

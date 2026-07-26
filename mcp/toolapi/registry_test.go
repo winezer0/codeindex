@@ -26,6 +26,7 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		"flow_between",
 		"get_file_summary",
 		"get_symbol_context",
+		"query_performance_report",
 		"risk_hotspots",
 		"search_symbols",
 		"trace_call_path",
@@ -41,6 +42,68 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 			t.Fatalf("tool %q has empty description", got[i].Name)
 		}
 	}
+}
+
+func TestPerformanceReportAggregatesBoundedSafeMetrics(t *testing.T) {
+	reg := newTestRegistry(t)
+	for i := 0; i < metricsWindowCapacity+4; i++ {
+		payload := json.RawMessage(`{"symbol":"main.go::Handle","scan_budget":1}`)
+		if _, err := reg.Call("find_callers", payload); err != nil {
+			t.Fatalf("Call(find_callers): %v", err)
+		}
+	}
+	if _, err := reg.Call("search_symbols", json.RawMessage(`{}`)); !errors.Is(err, mcp.ErrEmptyQuery) {
+		t.Fatalf("Call(search_symbols) err = %v, want ErrEmptyQuery", err)
+	}
+	if _, err := reg.Call("get_file_summary", json.RawMessage(`{"file_path":"main.go"}`)); err != nil {
+		t.Fatalf("Call(get_file_summary): %v", err)
+	}
+
+	report := performanceReport(t, reg)
+	callers := performanceTool(t, report, "find_callers")
+	if callers.Calls != metricsWindowCapacity || callers.Backend != "memory" || callers.ExecutionPath != "direct" ||
+		callers.ScannedNodes == 0 || callers.ScannedEdges == 0 {
+		t.Fatalf("find_callers metrics = %+v, want bounded memory traversal metrics", callers)
+	}
+	search := performanceTool(t, report, "search_symbols")
+	if search.Calls != 1 || search.Errors != 1 || search.ExecutionPath != "fallback" {
+		t.Fatalf("search metrics = %+v, want one fallback error", search)
+	}
+	summary := performanceTool(t, report, "get_file_summary")
+	if summary.Calls != 1 || summary.Errors != 0 || summary.ExecutionPath != "fast_path" {
+		t.Fatalf("summary metrics = %+v, want one successful fast-path call", summary)
+	}
+	reportAfterRead := performanceReport(t, reg)
+	if len(reportAfterRead.Tools) != len(report.Tools) {
+		t.Fatalf("report tool count changed after report read: before=%d after=%d", len(report.Tools), len(reportAfterRead.Tools))
+	}
+}
+
+func performanceReport(t *testing.T, reg *Registry) PerformanceReport {
+	t.Helper()
+	result, err := reg.Call("query_performance_report", nil)
+	if err != nil {
+		t.Fatalf("Call(query_performance_report): %v", err)
+	}
+	report, ok := result.(PerformanceReport)
+	if !ok {
+		t.Fatalf("result type = %T, want PerformanceReport", result)
+	}
+	if report.WindowCapacity != metricsWindowCapacity {
+		t.Fatalf("window capacity = %d, want %d", report.WindowCapacity, metricsWindowCapacity)
+	}
+	return report
+}
+
+func performanceTool(t *testing.T, report PerformanceReport, name string) ToolPerformance {
+	t.Helper()
+	for _, tool := range report.Tools {
+		if tool.ToolName == name {
+			return tool
+		}
+	}
+	t.Fatalf("missing performance tool %q in %+v", name, report.Tools)
+	return ToolPerformance{}
 }
 
 func TestRegistryCallDispatchesSearchSymbols(t *testing.T) {

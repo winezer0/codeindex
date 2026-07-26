@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/winezer0/codeindex/mcp"
 )
@@ -25,10 +26,12 @@ type Handler func(json.RawMessage) (any, error)
 
 // Tool 描述一个可被 HTTP 或 MCP transport 暴露的查询工具。
 type Tool struct {
-	Name        string
-	Description string
-	InputSchema map[string]any
-	Handler     Handler
+	Name          string
+	Description   string
+	InputSchema   map[string]any
+	Handler       Handler
+	backend       string
+	executionPath string
 }
 
 // ToolInfo 是对外列举工具时返回的稳定元数据。
@@ -40,7 +43,9 @@ type ToolInfo struct {
 
 // Registry 保存工具名到查询实现的映射。
 type Registry struct {
-	tools map[string]Tool
+	tools       map[string]Tool
+	metrics     *performanceMetrics
+	environment mcp.QueryEnvironment
 }
 
 // NewRegistry 基于 MCP 查询服务创建默认工具注册表。
@@ -55,8 +60,13 @@ func NewRegistry(service *mcp.Service) (*Registry, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}
-	reg := &Registry{tools: make(map[string]Tool)}
+	reg := &Registry{
+		tools:       make(map[string]Tool),
+		metrics:     newPerformanceMetrics(),
+		environment: service.Environment(),
+	}
 	reg.registerDefaults(service)
+	reg.registerPerformanceReport()
 	return reg, nil
 }
 
@@ -99,11 +109,54 @@ func (r *Registry) Call(name string, payload json.RawMessage) (any, error) {
 	if !ok {
 		return nil, ErrUnknownTool
 	}
-	return tool.Handler(payload)
+	if name == "query_performance_report" {
+		return tool.Handler(payload)
+	}
+	started := time.Now()
+	result, err := tool.Handler(payload)
+	nodes, edges, reason := resultScanStats(result)
+	r.metrics.record(tool, invocationMetric{
+		duration: time.Since(started), scannedNodes: nodes, scannedEdges: edges,
+		error: err != nil, reason: reason,
+	})
+	return result, err
 }
 
 func (r *Registry) register(tool Tool) {
+	tool.backend = r.environment.Backend
+	tool.executionPath = executionPath(tool.Name, r.environment.Capabilities)
 	r.tools[tool.Name] = tool
+}
+
+func (r *Registry) registerPerformanceReport() {
+	r.register(Tool{
+		Name:        "query_performance_report",
+		Description: "Report bounded aggregate query costs without arguments or source data.",
+		InputSchema: objectSchema(nil, nil),
+		Handler: func(payload json.RawMessage) (any, error) {
+			if err := decode(payload, &struct{}{}); err != nil {
+				return nil, err
+			}
+			return r.metrics.report(), nil
+		},
+	})
+}
+
+func executionPath(toolName string, capabilities map[string]bool) string {
+	capabilityByTool := map[string]string{
+		"search_symbols":       "symbol_search",
+		"get_file_summary":     "file_subgraph",
+		"dead_code_candidates": "dead_code_candidates",
+		"risk_hotspots":        "node_fan_counts",
+	}
+	capability := capabilityByTool[toolName]
+	if capability == "" {
+		return "direct"
+	}
+	if capabilities[capability] {
+		return "fast_path"
+	}
+	return "fallback"
 }
 
 func (r *Registry) registerDefaults(service *mcp.Service) {

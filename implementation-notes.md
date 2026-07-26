@@ -408,3 +408,12 @@
 - `scanned_edges` counts adjacency records actually inspected, including records rejected by edge-kind filters. `scanned_nodes` counts distinct traversal nodes for path queries and non-nil file-subgraph nodes for file summaries.
 - File-summary `limit` is an independent maximum for symbols, imports, calls, and data-flow sections. All edge sections share one scan budget; SQLite `FileSubGraphReader` and the generic per-node fallback use the same deterministic classifier.
 - Removed the unbudgeted `ReachableForwardByKinds` call-path precheck. It materialized a complete reachability closure outside query accounting, so it could not provide budget-equivalent behavior on large SQLite graphs.
+
+## 2026-07-26 bounded query performance telemetry
+
+- Instrumented the transport-neutral `toolapi.Registry`, so HTTP and JSON-RPC calls share one timing and aggregation path.
+- Added `query_performance_report` with per-tool call/error counts, backend category, execution path, cumulative scan counts, truncation counts, and nearest-rank P50/P95 duration in microseconds.
+- Each tool retains only its latest 256 numeric invocation samples. The registry never stores payloads, node IDs, symbol names, source text, or returned graph evidence.
+- Execution paths are reported as `fast_path`, `fallback`, or `direct` from the service's immutable backend capability snapshot. Current optimized labels cover symbol search, file subgraphs, dead-code candidates, and node-fan aggregation.
+- The performance-report tool does not record its own calls. Reading telemetry therefore does not mutate the reported window.
+- Added stable backend categories for SQLite, memory, and generic readers, plus file-subgraph and node-fan capability flags to status metadata.
