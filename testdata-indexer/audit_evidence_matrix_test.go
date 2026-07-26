@@ -23,14 +23,17 @@ type auditLanguageFixture struct {
 }
 
 type auditEvidence struct {
-	Symbols           bool
-	Calls             bool
-	LocalAssignment   bool
-	ArgumentBinding   bool
-	ReturnBinding     bool
-	SinkBinding       bool
-	Entrypoint        bool
-	VoidReturnBinding bool
+	Symbols            bool
+	Calls              bool
+	LocalAssignment    bool
+	ArgumentBinding    bool
+	ReturnBinding      bool
+	SinkBinding        bool
+	Entrypoint         bool
+	VoidReturnBinding  bool
+	ReversedAssignment bool
+	CrossCallBinding   bool
+	WrongReturnTarget  bool
 }
 
 // TestSupportedLanguageAuditEvidenceMatrix 固化生产索引器对已支持语言输出的审计证据能力。
@@ -116,11 +119,15 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 		case basetypes.EdgeValueFlow:
 			result.LocalAssignment = result.LocalAssignment || auditEndpoints(edge, names, "source", "copied")
 			result.ReturnBinding = result.ReturnBinding || auditEndpoints(edge, names, "identity", "result")
+			result.ReversedAssignment = result.ReversedAssignment || auditEndpoints(edge, names, "copied", "source")
+			result.WrongReturnTarget = result.WrongReturnTarget || invalidReturnTarget(edge, names)
 		case basetypes.EdgeArgOf:
 			result.ArgumentBinding = result.ArgumentBinding || auditEndpoints(edge, names, "copied", "identityinput")
 			result.SinkBinding = result.SinkBinding || auditEndpoints(edge, names, "result", "sinkinput")
+			result.CrossCallBinding = result.CrossCallBinding || auditEndpoints(edge, names, "copied", "sinkinput") || auditEndpoints(edge, names, "result", "identityinput")
 		case basetypes.EdgeReturnsTo:
 			result.ReturnBinding = result.ReturnBinding || auditEndpoints(edge, names, "identity", "result")
+			result.WrongReturnTarget = result.WrongReturnTarget || invalidReturnTarget(edge, names)
 			from := names[edge.From]
 			result.VoidReturnBinding = result.VoidReturnBinding || from == "sink" || from == "forward"
 		case basetypes.EdgeFrameworkEntry:
@@ -128,6 +135,10 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 		}
 	}
 	return result
+}
+
+func invalidReturnTarget(edge *basetypes.Edge, names map[string]string) bool {
+	return names[edge.From] == "identity" && names[edge.To] != "result" && names[edge.To] != "identityinput"
 }
 
 func auditEndpoints(edge *basetypes.Edge, names map[string]string, from, to string) bool {

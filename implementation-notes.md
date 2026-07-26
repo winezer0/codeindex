@@ -481,3 +481,9 @@
 - The C++ matrix fixture now uses scalar declarations so it measures the common data-flow contract independently of pointer-declarator extraction. Pointer declarators remain parser-specific syntax coverage rather than a codeindex resolver gap.
 - Return-to-result evidence accepts both `value_flow` and `returns_to`, matching the edge kinds traversed by data-flow queries. Java's existing `identity -> result` value-flow edge is therefore valid evidence.
 - All eleven verified languages now produce the complete endpoint-isolated flow with no return binding from the void `sink` or `forward` functions. `DATAFLOW-P0-014` is complete and was removed from the active backlog.
+
+## 2026-07-26 negative data-flow regression contract
+
+- Extended the complete per-language evidence value with negative dimensions for reversed local assignment, cross-call parameter binding, return binding to an unrelated local, and return binding sourced from a void function.
+- The matrix compares the complete structure, so any negative dimension changing to true reports the exact language and evidence category rather than passing through a positive edge-count assertion.
+- All eleven verified languages satisfy the negative contract. `QUALITY-P1-015` is complete and was removed from the active backlog.

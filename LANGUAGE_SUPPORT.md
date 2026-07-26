@@ -39,6 +39,10 @@ endpoint-validated flow for this fixture. Java models its return-to-result relat
 data-flow evidence. Script languages rely on top-level execution instead of an explicit
 entrypoint node.
 
+The same matrix requires reversed local assignments, cross-call parameter bindings,
+return bindings to an unrelated local, and return bindings from void functions to remain
+absent for every verified language.
+
 ## Deferred languages
 
 Dart, Groovy, Ruby, and Scala are intentionally unsupported for the long term. Their fixture directories remain in the repository to make the boundary visible, but they are excluded from coverage statistics and must produce zero indexed files, nodes, and edges.
