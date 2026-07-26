@@ -333,3 +333,9 @@
 - Added top-level `enrichment` as the owner of churn, coverage, release, and blame data types plus their optional Reader/Writer contracts.
 - Memory and SQLite graph backends continue to implement the sidecar contracts, but `graph_store` no longer exports or depends on enrichment APIs.
 - Existing SQLite tables and method behavior are unchanged; this is an API ownership migration and requires no database migration.
+
+## 2026-07-26 query engine consolidation
+
+- Deleted `others/query.Engine` and its package-local tests/design document because no production package imported it.
+- MCP remains the product query orchestration layer and uses the read-only `graph_store.Reader` contract with backend capability fallbacks.
+- The deleted engine held a writable `graph_store.Store` and duplicated capability probing, so wiring it into MCP would have weakened the read/write boundary without adding query behavior.
