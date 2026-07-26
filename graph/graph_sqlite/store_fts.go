@@ -41,6 +41,7 @@ import (
 // of the in-process BM25 index.
 var (
 	_ graph_store.SymbolSearcher        = (*Store)(nil)
+	_ graph_store.SymbolIndexWriter     = (*Store)(nil)
 	_ graph_store.SymbolBundleSearcher  = (*Store)(nil)
 	_ graph_store.BundleFingerprintSink = (*Store)(nil)
 )

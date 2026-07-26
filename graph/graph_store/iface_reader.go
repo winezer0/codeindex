@@ -1,6 +1,8 @@
 package graph_store
 
 import (
+	"iter"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -53,6 +55,8 @@ type Reader interface {
 	GetFileNodes(filePath string) []*basetypes.Node
 	// GetRepoNodes queries all nodes within the specified repo.
 	GetRepoNodes(repoPrefix string) []*basetypes.Node
+	// RepoPrefixes returns the list of all repository prefixes.
+	RepoPrefixes() []string
 
 	// ------------- Single-Node In-Edge / Out-Edge Query -------------
 	// GetOutEdges queries all out-edges of the specified node.
@@ -76,6 +80,8 @@ type Reader interface {
 	AllNodes() []*basetypes.Node
 	// AllEdges returns all edges in the entire graph.
 	AllEdges() []*basetypes.Edge
+	// NodesByKind streams nodes matching the supplied kind.
+	NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node]
 
 	// ------------- Statistics & Metrics Interface -------------
 	// NodeCount returns the total number of nodes in the entire graph.

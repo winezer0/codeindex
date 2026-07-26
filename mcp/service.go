@@ -26,7 +26,7 @@ const (
 
 // Service 提供基于数据库图产物的 MCP 技能核心实现。
 type Service struct {
-	store graph_store.Store
+	store graph_store.Reader
 	flow  *dataflow.Engine
 }
 
@@ -38,7 +38,7 @@ type Service struct {
 // 返回值：
 //   - *Service：可用于执行 P0 MCP 查询技能的服务对象。
 //   - error：store 为空时返回错误。
-func NewService(store graph_store.Store) (*Service, error) {
+func NewService(store graph_store.Reader) (*Service, error) {
 	if store == nil {
 		return nil, ErrNilStore
 	}

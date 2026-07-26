@@ -13,17 +13,14 @@
 | MCP-P0-008 | P0 | `flow_between` | 查询两个变量、表达式、参数、返回值之间是否存在数据流路径 | 数据流证明、参数污染传播、返回值传播分析 | DB | 极高 | 基于 parser/resolver 落库的数据流边，优先使用 `others/dataflow` 查询引擎 | 已实现：复用 `others/dataflow`，返回路径证据和置信度 |
 | MCP-P0-009 | P0 | `taint_paths` | 从 source 到 sink 查找污点路径，返回路径节点、边、代码位置和证据 | 核心代码审计能力：SQL 注入、命令执行、路径穿越、SSRF 等 | DB + 规则配置 | 极高 | source/sink/sanitizer 规则 + 数据流 BFS/DFS；支持最大深度、去重、摘要输出 | 已实现：模式匹配 source/sink 后复用数据流路径搜索；sanitizer 规则仍待扩展 |
 | MCP-P0-010 | P0 | `audit_sensitive_api` | 搜索敏感 API，并结合调用链、数据流判断可达性和风险等级 | 快速发现危险函数使用点和可利用路径 | DB + 源码片段 | 极高 | 规则匹配敏感 API -> 查调用者 -> 查入口可达 -> 查参数数据流 | 已实现：内置敏感 API 规则、命中节点、调用者和邻接边证据；入口可达/参数流评分待增强 |
-| MCP-P1-011 | P1 | `find_entrypoints` | 识别 HTTP 路由、main 函数、CLI command、handler、RPC 方法、测试入口 | 为审计提供 source 起点和攻击面 | DB + 少量 AST/源码兜底 | 高 | 优先基于符号、注解、调用边、框架特征；parser 不完整时源码兜底 | 待实现 |
-| MCP-P1-012 | P1 | `dependency_impact` | 分析文件、包、模块、符号变更影响范围 | 变更审计、风险扩散分析、重构影响分析 | DB | 高 | 基于 import 边、调用边、引用边、跨文件边做反向可达性查询 | 待实现，部分聚合能力已有 |
-| MCP-P1-013 | P1 | `dead_code_candidates` | 发现无入边、无调用、仅测试引用或不可达的函数/类型 | 识别废弃代码、隐藏风险和攻击面残留 | DB | 高 | 复用 `DeadCodeCandidator` 等 SQL 分析接口；输出候选理由 | 待实现，SQLite 底座已有 |
-| MCP-P1-014 | P1 | `risk_hotspots` | 输出高入度、高出度、高复杂依赖、高敏感 API 密度的热点文件/函数 | 帮助优先审计最可能出问题的位置 | DB | 高 | 使用节点度数、fan-in/fan-out、敏感 API 命中、数据流路径数量聚合评分 | 待实现，部分聚合能力已有 |
-| MCP-P1-015 | P1 | `explain_node_edges` | 解释某个节点相关的边类型、来源、目标、语义 | 让 LLM 理解图结构，减少误用边类型 | DB | 高 | 查询节点邻接边并按 basetypes 边类型分组，输出中文说明和原始证据 | 待实现 |
-| MCP-P1-016 | P1 | `list_audit_rules` | 列出当前支持的 source/sink/sanitizer/敏感 API 规则 | 让审计 MCP 可配置、可解释 | 规则配置 + DB schema | 高 | 建立规则注册表；支持按语言、漏洞类型、框架过滤 | 待实现 |
-| MCP-P2-017 | P2 | `find_similar_code` | 查找相似函数或重复实现 | 发现复制粘贴漏洞、重复危险逻辑 | DB，可选 embedding | 中 | 优先基于已有 clone/similar 边；无产物时不启用；embedding 不作为 MVP 依赖 | 待评估 |
-| MCP-P2-018 | P2 | `semantic_search_code` | 使用自然语言描述检索相关代码 | 辅助理解大型仓库和概念定位 | DB + 可选 embedding | 中 | 第一阶段不做全量 embedding；后续可做 FTS top-N + query-time rerank | 暂缓 |
+| MCP-P1-011 | P1 | `find_entrypoints` | 识别 HTTP 路由、main 函数、CLI command、handler、RPC 方法、测试入口 | 为审计提供 source 起点和攻击面 | DB + 少量 AST/源码兜底 | 高 | 优先基于符号、注解、调用边、框架特征；parser 不完整时源码兜底 | 已实现 |
+| MCP-P1-012 | P1 | `dependency_impact` | 分析文件、包、模块、符号变更影响范围 | 变更审计、风险扩散分析、重构影响分析 | DB | 高 | 基于 import 边、调用边、引用边、跨文件边做反向可达性查询 | 已实现：有界反向遍历与扫描预算 |
+| MCP-P1-013 | P1 | `dead_code_candidates` | 发现无入边、无调用、仅测试引用或不可达的函数/类型 | 识别废弃代码、隐藏风险和攻击面残留 | DB | 高 | 复用 `DeadCodeCandidator` 等 SQL 分析接口；输出候选理由 | 已实现 |
+| MCP-P1-014 | P1 | `risk_hotspots` | 输出高入度、高出度、高复杂依赖、高敏感 API 密度的热点文件/函数 | 帮助优先审计最可能出问题的位置 | DB | 高 | 使用节点度数、fan-in/fan-out、敏感 API 命中、数据流路径数量聚合评分 | 已实现：NodeFan 聚合优先 |
+| MCP-P1-015 | P1 | `explain_node_edges` | 解释某个节点相关的边类型、来源、目标、语义 | 让 LLM 理解图结构，减少误用边类型 | DB | 高 | 查询节点邻接边并按 basetypes 边类型分组，输出中文说明和原始证据 | 已实现 |
+| MCP-P1-016 | P1 | `list_audit_rules` | 列出当前支持的 source/sink/sanitizer/敏感 API 规则 | 让审计 MCP 可配置、可解释 | 规则配置 + DB schema | 高 | 建立规则注册表；支持按语言、漏洞类型、框架过滤 | 已实现：当前 sink 规则 |
 | MCP-P2-019 | P2 | `query_performance_report` | 输出 MCP 查询耗时、命中路径、是否使用 fast path、是否 fallback | 优化 MCP 体验，定位慢查询 | DB | 中 | 对 MCP handler 增加统一计时和查询路径标记；必要时增加 benchmark | 待实现 |
 | MCP-P2-020 | P2 | `codeindex_refresh` | 触发全量或增量索引，生成/更新数据库产物 | 后续接入 MCP 工作流时用于主动刷新索引 | AST/源码 -> DB | 中 | 封装现有 indexer 主流程；先完成 DB 查询型 P0 技能，再接入刷新任务调度 | 后置实现 |
-| MCP-P3-021 | P3 | `vector_index_build` | 构建持久化向量索引或 ANN/HNSW 索引 | 大规模语义检索增强 | DB + embedding provider | 低 | 暂不进入主流程；保留接口，等语义搜索需求明确后再实现 | 暂缓 |
 
 ## 二、详细章节
 
@@ -187,26 +184,6 @@
 
 **注意事项**：规则应版本化，后续审计报告要能说明使用的是哪一版规则。
 
-### MCP-P2-017 `find_similar_code`
-
-**功能介绍**：查找相似函数、重复代码或复制粘贴实现。
-
-**实现思路**：优先使用已有相似边或 clone 产物；如果 codeindex 没有稳定产物，则暂不启用。不要为了这个功能优先引入 embedding。
-
-**对代码审计的作用**：同类漏洞常出现在复制粘贴代码中，相似代码查询可以辅助批量排查。
-
-**注意事项**：相似不等于漏洞。需要结合敏感 API、数据流和入口可达性进一步确认。
-
-### MCP-P2-018 `semantic_search_code`
-
-**功能介绍**：通过自然语言描述检索代码，例如“处理用户上传文件的地方”。
-
-**实现思路**：MVP 不做全量 embedding。后续可先实现 FTS top-N，再对候选源码片段做 query-time semantic rerank。
-
-**对代码审计的作用**：辅助定位概念相关代码，但不能替代确定性的调用链和数据流分析。
-
-**注意事项**：embedding 有模型依赖、成本、缓存、增量失效问题，应作为可选增强，不进入主索引强依赖。
-
 ### MCP-P2-019 `query_performance_report`
 
 **功能介绍**：输出 MCP 查询性能报告，包括耗时、命中数量、是否使用 fast path、是否 fallback。
@@ -216,13 +193,3 @@
 **对代码审计的作用**：大型仓库审计时可以快速发现瓶颈，避免工具调用超时影响分析连续性。
 
 **注意事项**：性能信息应默认简洁，详细模式再输出 SQL 计划或内部指标。
-
-### MCP-P3-021 `vector_index_build`
-
-**功能介绍**：构建持久化向量索引或 ANN/HNSW 索引，用于大规模语义检索。
-
-**实现思路**：暂不实现。保留现有 `VectorSearcher` 接口作为未来扩展点；若需求明确，再补 embedding provider、批量向量化、增量失效和 hybrid search。
-
-**对代码审计的作用**：主要是辅助发现语义相似代码，对核心审计路径不是必需能力。
-
-**注意事项**：当前 codeindex 主流程中 embedding 产出已被裁剪，不应在 MCP 第一阶段恢复为强依赖。优先保证 DB 图查询、数据流和审计规则稳定。

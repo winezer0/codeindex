@@ -12,10 +12,7 @@ import (
 //
 // 返回值：
 //   - []SensitiveAPIRule：默认 source/sink 审计入口使用的敏感 API 列表。
-func DefaultSensitiveAPIRules() []SensitiveAPIRule {
-	return defaultSensitiveRules()
-}
-
+//
 // AuditSensitiveAPI 搜索敏感 API，并返回调用者和邻接边证据。
 //
 // 入参：
@@ -27,7 +24,7 @@ func DefaultSensitiveAPIRules() []SensitiveAPIRule {
 func (s *Service) AuditSensitiveAPI(req AuditSensitiveAPIRequest) (AuditSensitiveAPIResult, error) {
 	rules := req.Rules
 	if len(rules) == 0 {
-		rules = defaultSensitiveRules()
+		rules = sensitiveRules()
 	}
 	limit := clampLimit(req.Limit)
 	findings := make([]SensitiveAPIFinding, 0, limit)
@@ -106,20 +103,5 @@ func riskRank(risk string) int {
 		return 1
 	default:
 		return 0
-	}
-}
-
-func defaultSensitiveRules() []SensitiveAPIRule {
-	return []SensitiveAPIRule{
-		{ID: "go-exec-command", Name: "Command", Kind: basetypes.KindFunction, Risk: "high", Category: "command_execution"},
-		{ID: "generic-system", Name: "system", Kind: basetypes.KindFunction, Risk: "high", Category: "command_execution"},
-		{ID: "generic-exec", Name: "exec", Kind: basetypes.KindFunction, Risk: "high", Category: "command_execution"},
-		{ID: "generic-eval", Name: "eval", Kind: basetypes.KindFunction, Risk: "high", Category: "code_execution"},
-		{ID: "sql-query", Name: "Query", Kind: basetypes.KindMethod, Risk: "medium", Category: "sql_execution"},
-		{ID: "sql-query-context", Name: "QueryContext", Kind: basetypes.KindMethod, Risk: "medium", Category: "sql_execution"},
-		{ID: "sql-exec", Name: "Exec", Kind: basetypes.KindMethod, Risk: "medium", Category: "sql_execution"},
-		{ID: "sql-exec-context", Name: "ExecContext", Kind: basetypes.KindMethod, Risk: "medium", Category: "sql_execution"},
-		{ID: "file-open", Name: "Open", Kind: basetypes.KindFunction, Risk: "medium", Category: "file_access"},
-		{ID: "file-open-file", Name: "OpenFile", Kind: basetypes.KindFunction, Risk: "medium", Category: "file_access"},
 	}
 }

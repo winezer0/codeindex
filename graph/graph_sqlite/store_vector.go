@@ -11,7 +11,10 @@ import (
 
 // Compile-time assertion that the SQLite Store satisfies the optional
 // engine-native vector-search capability.
-var _ graph_store.VectorSearcher = (*Store)(nil)
+var (
+	_ graph_store.VectorSearcher    = (*Store)(nil)
+	_ graph_store.VectorIndexWriter = (*Store)(nil)
+)
 
 // errInvalidDims is returned by BuildVectorIndex for a negative width.
 var errInvalidDims = errors.New("graph_sqlite: invalid vector dims")

@@ -204,6 +204,30 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 		}, nil),
 		Handler: wrap(service.AuditSensitiveAPI),
 	})
+	r.register(Tool{
+		Name:        "find_entrypoints",
+		Description: "Find framework, runtime, and Go main code entry points.",
+		InputSchema: objectSchema(map[string]any{
+			"repo_prefix":   stringSchema("Optional repository prefix filter."),
+			"include_tests": map[string]any{"type": "boolean", "description": "Include test entry points."},
+			"limit":         integerSchema("Maximum number of results."),
+		}, nil),
+		Handler: wrap(service.FindEntrypoints),
+	})
+	r.register(Tool{
+		Name:        "dead_code_candidates",
+		Description: "Find functions and methods without incoming call references.",
+		InputSchema: objectSchema(map[string]any{
+			"repo_prefix":   stringSchema("Optional repository prefix filter."),
+			"include_tests": map[string]any{"type": "boolean", "description": "Include test code candidates."},
+			"limit":         integerSchema("Maximum number of results."),
+		}, nil),
+		Handler: wrap(service.DeadCodeCandidates),
+	})
+	r.register(Tool{Name: "list_audit_rules", Description: "List registered audit rules.", InputSchema: objectSchema(map[string]any{"rule_type": stringSchema("Optional rule type filter.")}, nil), Handler: wrap(service.ListAuditRules)})
+	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(map[string]any{"repo_prefix": stringSchema("Optional repository prefix filter."), "limit": integerSchema("Maximum number of results.")}, nil), Handler: wrap(service.RiskHotspots)})
+	r.register(Tool{Name: "dependency_impact", Description: "Find bounded reverse dependency impact paths.", InputSchema: objectSchema(map[string]any{"target": stringSchema("Target node ID or symbol query."), "max_depth": integerSchema("Maximum reverse traversal depth."), "limit": integerSchema("Maximum affected nodes."), "scan_budget": integerSchema("Maximum scanned edges.")}, []string{"target"}), Handler: wrap(service.DependencyImpact)})
+	r.register(Tool{Name: "explain_node_edges", Description: "Explain a node's adjacent graph edges and evidence.", InputSchema: objectSchema(map[string]any{"id": stringSchema("Exact node ID."), "query": stringSchema("Node query."), "max_edges": integerSchema("Maximum evidence edges per edge type.")}, nil), Handler: wrap(service.ExplainNodeEdges)})
 }
 
 func objectSchema(properties map[string]any, required []string) map[string]any {

@@ -124,7 +124,7 @@ type SymbolFTSItem struct {
 	Tokens string // Tokenized text string
 }
 
-// SymbolSearcher is an optional interface that backends can implement as needed.
+// SymbolSearcher is an optional read-only symbol search interface.
 // This interface exposes the engine's native code-symbol full-text search capability.
 // When the underlying storage implements this interface, the server-side symbol search path directly reuses the backend's full-text search (FTS),
 // eliminating the need to build a separate in-process Bleve/BM25 index.
@@ -159,17 +159,18 @@ type SymbolFTSItem struct {
 //
 // 5. Resource release: lifecycle is managed uniformly by graph.Store.Close; this interface does not provide a separate destroy method.
 type SymbolSearcher interface {
-	// UpsertSymbolFTS updates a single symbol's full-text index, used in incremental indexing scenarios.
-	UpsertSymbolFTS(nodeID, tokens string) error
-
-	// BulkUpsertSymbolFTS batch-updates symbol full-text indexes, dedicated to cold-start full indexing.
-	BulkUpsertSymbolFTS(repoPrefix string, items []SymbolFTSItem) error
-
-	// BuildSymbolIndex finalizes/optimizes the full-text index.
-	BuildSymbolIndex() error
-
 	// SearchSymbols executes a full-text symbol search, returning results sorted by relevance score in descending order.
 	SearchSymbols(query string, limit int) ([]SymbolHit, error)
+}
+
+// SymbolIndexWriter provides symbol-index maintenance operations.
+type SymbolIndexWriter interface {
+	// UpsertSymbolFTS updates a single symbol's full-text index.
+	UpsertSymbolFTS(nodeID, tokens string) error
+	// BulkUpsertSymbolFTS batch-updates symbol full-text indexes.
+	BulkUpsertSymbolFTS(repoPrefix string, items []SymbolFTSItem) error
+	// BuildSymbolIndex finalizes or optimizes the full-text index.
+	BuildSymbolIndex() error
 }
 
 // SymbolBundle is a **reranking aggregate result package** returned from a single search round:
@@ -224,7 +225,7 @@ type VectorHit struct {
 	Distance float64 // Vector distance
 }
 
-// VectorSearcher is an optional interface that backends can implement as needed.
+// VectorSearcher is an optional read-only vector search interface.
 // This interface exposes the engine's native HNSW vector index capability for code-symbol vector search.
 // When the underlying storage implements this interface, the server-side semantic search path directly reuses the backend's native ANN index,
 // eliminating the need to maintain a separate in-process HNSW vector index, significantly reducing heap memory.
@@ -263,20 +264,21 @@ type VectorHit struct {
 //
 // 6. Resource release: managed uniformly by the top-level graph.Store.Close; this interface does not provide a separate destroy method.
 type VectorSearcher interface {
-	// UpsertEmbedding updates a single node vector, used in incremental scenarios.
-	UpsertEmbedding(nodeID string, vec []float32) error
-
-	// BulkUpsertEmbeddings batch-writes vectors, dedicated to cold-start full import.
-	BulkUpsertEmbeddings(items []VectorItem) error
-
-	// BuildVectorIndex builds/initializes the HNSW vector index with the specified vector dimension.
-	BuildVectorIndex(dims int) error
-
 	// SimilarTo performs vector similarity search, returning results sorted by distance ascending.
 	SimilarTo(vec []float32, limit int) ([]VectorHit, error)
 
 	// GetEmbeddings batch-reads raw vector data, returning an ID-to-vector map.
 	GetEmbeddings(ids []string) map[string][]float32
+}
+
+// VectorIndexWriter provides vector-index maintenance operations.
+type VectorIndexWriter interface {
+	// UpsertEmbedding updates a single node vector.
+	UpsertEmbedding(nodeID string, vec []float32) error
+	// BulkUpsertEmbeddings batch-writes vectors.
+	BulkUpsertEmbeddings(items []VectorItem) error
+	// BuildVectorIndex builds or initializes the vector index.
+	BuildVectorIndex(dims int) error
 }
 
 // PageRankOpts tunes PageRank computation parameters. A zero value means use the backend default—

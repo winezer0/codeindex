@@ -45,7 +45,7 @@ func (s *Service) CodeindexStatus() (StatusResult, error) {
 	return result, nil
 }
 
-func countFiles(store graph_store.Store) int {
+func countFiles(store graph_store.Reader) int {
 	count := 0
 	for range store.NodesByKind(basetypes.KindFile) {
 		count++
@@ -60,7 +60,7 @@ func statusState(stats graph_store.GraphStats) string {
 	return "ready"
 }
 
-func enrichStatusMetadata(store graph_store.Store, result *StatusResult) error {
+func enrichStatusMetadata(store graph_store.Reader, result *StatusResult) error {
 	if reporter, ok := store.(graph_store.DBStatReporter); ok {
 		dbBytes, walBytes := reporter.DBStats()
 		result.DBBytes = dbBytes
@@ -113,7 +113,7 @@ func repoIndex(state graph_store.RepoIndexState) RepoIndex {
 	}
 }
 
-func capabilities(store graph_store.Store) map[string]bool {
+func capabilities(store graph_store.Reader) map[string]bool {
 	_, symbolSearcher := store.(graph_store.SymbolSearcher)
 	_, bundleSearcher := store.(graph_store.SymbolBundleSearcher)
 	_, reachable := store.(graph_store.ReachableForwardByKinds)

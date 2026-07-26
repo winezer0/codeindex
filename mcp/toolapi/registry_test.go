@@ -17,11 +17,17 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 	want := []string{
 		"audit_sensitive_api",
 		"codeindex_status",
+		"dead_code_candidates",
+		"dependency_impact",
+		"explain_node_edges",
 		"find_callees",
 		"find_callers",
+		"find_entrypoints",
 		"flow_between",
 		"get_file_summary",
 		"get_symbol_context",
+		"list_audit_rules",
+		"risk_hotspots",
 		"search_symbols",
 		"taint_paths",
 		"trace_call_path",
@@ -53,6 +59,29 @@ func TestRegistryCallDispatchesSearchSymbols(t *testing.T) {
 	}
 	if len(hits) != 1 || hits[0].Node.ID != "main.go::Handle" {
 		t.Fatalf("hits = %+v, want Handle", hits)
+	}
+}
+
+func TestRegistryCallDispatchesAnalysisTools(t *testing.T) {
+	reg := newTestRegistry(t)
+	tests := []struct {
+		name    string
+		tool    string
+		payload json.RawMessage
+	}{
+		{name: "entrypoints", tool: "find_entrypoints", payload: json.RawMessage(`{}`)},
+		{name: "dead code", tool: "dead_code_candidates", payload: json.RawMessage(`{}`)},
+		{name: "rules", tool: "list_audit_rules", payload: json.RawMessage(`{}`)},
+		{name: "hotspots", tool: "risk_hotspots", payload: json.RawMessage(`{}`)},
+		{name: "impact", tool: "dependency_impact", payload: json.RawMessage(`{"target":"main.go::Handle"}`)},
+		{name: "edge explanation", tool: "explain_node_edges", payload: json.RawMessage(`{"id":"main.go::Handle"}`)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := reg.Call(tc.tool, tc.payload); err != nil {
+				t.Fatalf("Call(%s): %v", tc.tool, err)
+			}
+		})
 	}
 }
 

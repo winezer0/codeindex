@@ -213,6 +213,125 @@ type AuditSensitiveAPIResult struct {
 	Findings []SensitiveAPIFinding `json:"findings,omitempty"`
 }
 
+// FindEntrypointsRequest configures entry point discovery.
+type FindEntrypointsRequest struct {
+	RepoPrefix   string `json:"repo_prefix,omitempty"`
+	IncludeTests bool   `json:"include_tests,omitempty"`
+	Limit        int    `json:"limit,omitempty"`
+}
+
+// EntrypointFinding describes one framework or runtime entry point.
+type EntrypointFinding struct {
+	Node     NodeInfo   `json:"node"`
+	Kinds    []string   `json:"kinds"`
+	Evidence []EdgeInfo `json:"evidence,omitempty"`
+}
+
+// FindEntrypointsResult contains discovered entry points.
+type FindEntrypointsResult struct {
+	Findings []EntrypointFinding `json:"findings,omitempty"`
+}
+
+// DeadCodeCandidatesRequest configures structural dead-code discovery.
+type DeadCodeCandidatesRequest struct {
+	RepoPrefix   string `json:"repo_prefix,omitempty"`
+	IncludeTests bool   `json:"include_tests,omitempty"`
+	Limit        int    `json:"limit,omitempty"`
+}
+
+// DeadCodeCandidate describes a symbol without a valid call-site reference.
+type DeadCodeCandidate struct {
+	Node   NodeInfo `json:"node"`
+	Reason string   `json:"reason"`
+}
+
+// DeadCodeCandidatesResult contains structural dead-code candidates.
+type DeadCodeCandidatesResult struct {
+	Candidates []DeadCodeCandidate `json:"candidates,omitempty"`
+}
+
+// AuditRule describes a registered audit rule.
+type AuditRule struct {
+	ID       string             `json:"id"`
+	Name     string             `json:"name"`
+	Kind     basetypes.NodeKind `json:"kind,omitempty"`
+	RuleType string             `json:"rule_type"`
+	Risk     string             `json:"risk,omitempty"`
+	Category string             `json:"category,omitempty"`
+}
+
+// ListAuditRulesRequest configures audit-rule filtering.
+type ListAuditRulesRequest struct {
+	RuleType string `json:"rule_type,omitempty"`
+}
+
+// ListAuditRulesResult contains registered audit rules.
+type ListAuditRulesResult struct {
+	Rules []AuditRule `json:"rules,omitempty"`
+}
+
+// RiskHotspotsRequest configures function and method hotspot discovery.
+type RiskHotspotsRequest struct {
+	RepoPrefix string `json:"repo_prefix,omitempty"`
+	Limit      int    `json:"limit,omitempty"`
+}
+
+// RiskHotspot describes an explainable static-analysis priority signal, not a vulnerability.
+type RiskHotspot struct {
+	Node                NodeInfo `json:"node"`
+	Score               float64  `json:"score"`
+	FanIn               int      `json:"fan_in"`
+	FanOut              int      `json:"fan_out"`
+	SensitiveAPIHits    int      `json:"sensitive_api_hits"`
+	EntrypointReachable bool     `json:"entrypoint_reachable"`
+	PageRank            float64  `json:"page_rank,omitempty"`
+	Factors             []string `json:"factors"`
+}
+
+// RiskHotspotsResult contains ranked, explainable static-analysis priorities.
+type RiskHotspotsResult struct {
+	Hotspots []RiskHotspot `json:"hotspots,omitempty"`
+	Formula  string        `json:"formula"`
+}
+
+// DependencyImpactRequest configures bounded reverse dependency traversal.
+type DependencyImpactRequest struct {
+	Target     string `json:"target"`
+	MaxDepth   int    `json:"max_depth,omitempty"`
+	Limit      int    `json:"limit,omitempty"`
+	ScanBudget int    `json:"scan_budget,omitempty"`
+}
+
+// DependencyImpactResult contains affected nodes, evidence paths, and budget state.
+type DependencyImpactResult struct {
+	Root             NodeInfo    `json:"root"`
+	Affected         []NodeInfo  `json:"affected,omitempty"`
+	Paths            []GraphPath `json:"paths,omitempty"`
+	ScannedEdges     int         `json:"scanned_edges"`
+	Truncated        bool        `json:"truncated"`
+	TruncationReason string      `json:"truncation_reason,omitempty"`
+}
+
+// ExplainNodeEdgesRequest identifies a node and bounds its adjacent edge output.
+type ExplainNodeEdgesRequest struct {
+	ID       string `json:"id,omitempty"`
+	Query    string `json:"query,omitempty"`
+	MaxEdges int    `json:"max_edges,omitempty"`
+}
+
+// EdgeExplanation groups evidence edges by their stable graph meaning.
+type EdgeExplanation struct {
+	Kind        basetypes.EdgeKind `json:"kind"`
+	Description string             `json:"description"`
+	Edges       []EdgeInfo         `json:"edges,omitempty"`
+}
+
+// ExplainNodeEdgesResult contains grouped, explainable adjacent graph evidence.
+type ExplainNodeEdgesResult struct {
+	Node  NodeInfo          `json:"node"`
+	Edges []EdgeExplanation `json:"edges,omitempty"`
+}
+
 func graphSummary(stats graph_store.GraphStats) GraphSummary {
 	return GraphSummary{
 		TotalNodes: stats.TotalNodes,

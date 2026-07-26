@@ -279,3 +279,19 @@
 - `tools/call` reports tool execution failures as MCP tool results with `isError: true` instead of JSON-RPC protocol errors. Parse errors, invalid JSON-RPC requests, missing methods, and malformed tool-call params still use JSON-RPC error responses.
 - `cmd/codeindex-mcp` now supports `--transport http|stdio`. HTTP remains the default for compatibility; stdio writes only JSON-RPC responses to stdout so MCP hosts can launch it as a subprocess.
 - This transport intentionally implements only the read-only tools surface. Prompts, resources, progress notifications, cancellation handling beyond accepting the notification, and index-refresh tools remain future work.
+
+## 2026-07-26 MCP query capability split
+
+- `graph_store.Reader` now includes repository-prefix and node-kind reads required by query consumers. `mcp.Service` and `others/dataflow.Engine` accept this read-only contract instead of the mutating `graph_store.Store`; indexing and resolver code continue to use `Store`.
+- `SymbolSearcher` and `VectorSearcher` now contain query operations only. Their mutation/build operations moved to `SymbolIndexWriter` and `VectorIndexWriter`, so future MCP query tools cannot acquire index-write authority merely by supporting search.
+- Added `find_entrypoints`: it reads existing `framework_entry` graph evidence and entry-point metadata, with a constrained Go `main` fallback. It does not rescan source files, preserving the database graph as the MCP query source of truth.
+- Added `dead_code_candidates`: it prefers `DeadCodeCandidator` for backend-side structural filtering and falls back to scanning function/method call in-edges. Framework/main entry points and test code are excluded by default; findings are structural candidates, not deletion recommendations.
+
+- Removed `find_similar_code`, `semantic_search_code`, and `vector_index_build` from the MCP roadmap. Existing vector storage interfaces remain as non-roadmap backend capabilities and are not exposed through MCP planning.
+
+## 2026-07-26 MCP audit analysis tools
+
+- Extracted built-in sensitive API definitions into one sink-rule registry. `audit_sensitive_api`, file summaries, and `list_audit_rules` consume the same source of truth; source and sanitizer rule types remain empty until concrete rules exist.
+- `risk_hotspots` uses `NodeFanAggregator` when available, including SQLite, and falls back to local call-edge counting. Its fixed score is `2*fan_in + fan_out + 10*sensitive_api_hits + 5*entrypoint_reachable + 100*page_rank`; it is explicitly an audit-priority signal rather than a vulnerability score.
+- `dependency_impact` follows incoming `calls`, `imports`, and `references` edges only. It exposes `scanned_edges`, `truncated`, and `truncation_reason` so callers can distinguish complete results from budget- or limit-bounded evidence.
+- `explain_node_edges` groups adjacent edges by `basetypes.EdgeKind` and returns the stored Origin, Tier, and Via fields through `EdgeInfo`; descriptions are deliberately stable and concise.

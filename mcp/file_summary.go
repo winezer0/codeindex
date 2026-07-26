@@ -40,7 +40,7 @@ func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, err
 			continue
 		}
 		result.Symbols = append(result.Symbols, nodeInfo(n))
-		if isSensitiveNode(n, defaultSensitiveRules()) {
+		if isSensitiveNode(n, sensitiveRules()) {
 			result.SensitiveAPICount++
 		}
 	}
@@ -138,7 +138,7 @@ func sortEdges(edges []EdgeInfo) {
 
 func countSensitiveCallTargets(s *Service, calls []EdgeInfo) int {
 	count := 0
-	rules := defaultSensitiveRules()
+	rules := sensitiveRules()
 	for _, call := range calls {
 		if isSensitiveNode(s.store.GetNode(call.To), rules) {
 			count++

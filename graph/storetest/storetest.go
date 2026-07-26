@@ -1162,9 +1162,9 @@ func testSymbolBundleSearcher(t *testing.T, factory Factory) {
 	if !ok {
 		t.Skip("backend does not implement graph_store.SymbolBundleSearcher")
 	}
-	ss, ok := s.(graph_store.SymbolSearcher)
+	writer, ok := s.(graph_store.SymbolIndexWriter)
 	if !ok {
-		t.Skip("backend implements SymbolBundleSearcher but not SymbolSearcher — cannot populate FTS")
+		t.Skip("backend implements SymbolBundleSearcher but not SymbolIndexWriter — cannot populate FTS")
 	}
 
 	// Build a small graph: A → B → C, plus an unrelated isolated D.
@@ -1185,10 +1185,10 @@ func testSymbolBundleSearcher(t *testing.T, factory Factory) {
 		{NodeID: "c", Tokens: "gamma widget"},
 		{NodeID: "d", Tokens: "delta"},
 	}
-	if err := ss.BulkUpsertSymbolFTS("", items); err != nil {
+	if err := writer.BulkUpsertSymbolFTS("", items); err != nil {
 		t.Fatalf("BulkUpsertSymbolFTS: %v", err)
 	}
-	if err := ss.BuildSymbolIndex(); err != nil {
+	if err := writer.BuildSymbolIndex(); err != nil {
 		t.Fatalf("BuildSymbolIndex: %v", err)
 	}
 
