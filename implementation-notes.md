@@ -417,3 +417,9 @@
 - Execution paths are reported as `fast_path`, `fallback`, or `direct` from the service's immutable backend capability snapshot. Current optimized labels cover symbol search, file subgraphs, dead-code candidates, and node-fan aggregation.
 - The performance-report tool does not record its own calls. Reading telemetry therefore does not mutate the reported window.
 - Added stable backend categories for SQLite, memory, and generic readers, plus file-subgraph and node-fan capability flags to status metadata.
+
+## 2026-07-26 optional indexing backlog disposition
+
+- The active codeindex backlog is complete. Live freshness, production incremental indexing, and asynchronous refresh remain explicitly unimplemented conditional P2 items.
+- None of their activation conditions currently exists: audits still build a full index before analysis, source remains read-only during analysis, and no measured full-index bottleneck or long-running refresh workflow has been supplied.
+- Kept these items in `TODOLIST.md` under a conditional-deferred section rather than deleting them or marking them complete. Future work must first document the triggering product workflow or performance evidence.
