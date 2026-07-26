@@ -364,3 +364,8 @@
 - Dart, Groovy, Ruby, and Scala are explicitly deferred for the long term. Grammar availability or SAST rules alone do not qualify as codeindex extractor support.
 - Added a stable language-support contract and admission criteria. Future support requires production registration, baseline graph extraction, parser tests, end-to-end indexing coverage, and quality budgets in one change series.
 - Corrected the README claim from more than 100 languages to the eleven languages currently verified by the production indexing pipeline.
+
+## 2026-07-26 TOFIXLIST cleanup
+
+- Removed completed fixes, stale impact descriptions, and duplicated acceptance criteria from `TOFIXLIST.md`.
+- The list now contains only active confirmed issues. It is intentionally empty after P0-3, P0-4, and P2-4 were completed; historical decisions remain in this file and Git history.
