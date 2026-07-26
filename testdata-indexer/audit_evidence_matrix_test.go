@@ -47,16 +47,16 @@ func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
 
 func expectedAuditEvidence() map[string]auditEvidence {
 	return map[string]auditEvidence{
-		"c":      {Symbols: true, Calls: true, LocalAssignment: true, Entrypoint: true, VoidReturnBinding: true},
+		"c":      {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
 		"cpp":    {Symbols: true, Calls: true, Entrypoint: true},
 		"cs":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
 		"go":     completeAuditEvidence(true),
 		"java":   {Symbols: true, Calls: true, LocalAssignment: true, Entrypoint: true},
 		"js":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
 		"kotlin": {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
-		"php":    {Symbols: true, Calls: true, LocalAssignment: true, VoidReturnBinding: true},
-		"python": {Symbols: true, Calls: true, LocalAssignment: true, VoidReturnBinding: true},
-		"rust":   {Symbols: true, Calls: true, LocalAssignment: true, Entrypoint: true, VoidReturnBinding: true},
+		"php":    {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
+		"python": {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
+		"rust":   {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
 		"ts":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
 	}
 }

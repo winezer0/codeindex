@@ -21,23 +21,22 @@ cells require the exact expected endpoint names, not merely the presence of an e
 
 | Language | Local assignment | Identity argument | Return to result | Sink argument | Invalid void return | Explicit entrypoint |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Yes | No | No | No | Yes | Yes |
+| C | Yes | No | Yes | No | No | Yes |
 | C++ | No | No | No | No | No | Yes |
 | C# | Yes | No | Yes | No | No | Yes |
 | Go | Yes | Yes | Yes | Yes | No | Yes |
 | Java | Yes | No | No | No | No | Yes |
 | JavaScript | Yes | No | Yes | No | No | No |
 | Kotlin | Yes | No | Yes | No | No | Yes |
-| PHP | Yes | No | No | No | Yes | No |
-| Python | Yes | No | No | No | Yes | No |
-| Rust | Yes | No | No | No | Yes | Yes |
+| PHP | Yes | No | Yes | No | No | No |
+| Python | Yes | No | Yes | No | No | No |
+| Rust | Yes | No | Yes | No | No | Yes |
 | TypeScript | Yes | No | Yes | No | No | No |
 
 All verified languages still emit function or method symbols and call edges. Only Go
-currently emits the complete endpoint-validated flow for this fixture. `Invalid void
-return` is a confirmed quality defect, not a supported capability. Consumers must treat a
-`No` cell as unavailable evidence until the corresponding extractor and resolver behavior
-is fixed and this matrix changes in the same commit.
+currently emits the complete endpoint-validated flow for this fixture. Consumers must
+treat a `No` cell as unavailable evidence until the corresponding extractor and resolver
+behavior is fixed and this matrix changes in the same commit.
 
 ## Deferred languages
 

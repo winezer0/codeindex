@@ -83,7 +83,9 @@ func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 	if e == nil || e.Meta == nil {
 		return
 	}
-	if _, ok := e.Meta[basetypes.MetaReturnsToCall]; !ok {
+	_, markedCallResult := e.Meta[basetypes.MetaReturnsToCall]
+	calleeText, _ := e.Meta[basetypes.MetaCalleeTarget].(string)
+	if !markedCallResult && strings.TrimSpace(calleeText) == "" {
 		return
 	}
 	callLine, _ := intFromMeta(e.Meta, basetypes.MetaCallLine)
@@ -91,7 +93,6 @@ func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 		callLine = e.Line
 	}
 	callerID := e.From
-	calleeText, _ := e.Meta[basetypes.MetaCalleeTarget].(string)
 	resolvedCallee := findCallTarget(g, callerID, callLine, calleeText)
 	if resolvedCallee == "" {
 		return

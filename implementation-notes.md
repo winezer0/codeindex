@@ -461,3 +461,10 @@
 - Only Go currently emits the complete endpoint-validated flow. Several languages emit edge kinds without binding them to the expected parameter nodes, which the previous matrix incorrectly reported as usable audit evidence.
 - Added an explicit negative dimension for `returns_to` edges sourced from void `sink` or `forward` functions. C, PHP, Python, and Rust currently expose this defect and are retained as measured failing capabilities pending the next repair task.
 - Updated `LANGUAGE_SUPPORT.md` to distinguish verified endpoint evidence from mere edge-kind presence.
+
+## 2026-07-26 generic return-result materialization
+
+- Traced apparent void-return bindings in C, PHP, Python, and Rust to unresolved caller placeholders on assignment-call `returns_to` edges; metadata correctly identified the actual callee.
+- Extended `resolver/dataflow.MaterializeParams` to accept either Go's `MetaReturnsToCall` marker or the generic parser `MetaCalleeTarget` evidence.
+- Generic return-result edges now resolve their source through the matching call edge at the same line, producing `identity -> result` instead of `forward -> result`.
+- Added table-driven tests for explicit marker, generic callee target, and missing-evidence no-op behavior. The endpoint matrix confirms return binding for all four affected languages and no remaining void source in the fixture.
