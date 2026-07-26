@@ -494,3 +494,9 @@
 - Rejected marking every script file as an execution root: without a file-owned call edge it cannot make callees reachable, and it would overstate unused library modules as executable evidence.
 - Rejected source-text rescanning in codeindex because execution ownership is parser semantics and regex inference would duplicate language parsing.
 - `ENTRY-P1-016` is complete as an evaluation and removed from the active backlog. Implementation is explicitly deferred until parser output provides a uniform file-to-top-level-call edge contract; codeindex should then seed marked file nodes in entrypoint reachability and add SQLite/MCP integration coverage.
+
+## 2026-07-26 test execution hardening
+
+- A repository-wide first-run `go test -race ./...` exceeded ten minutes without output. Serial diagnosis found no deadlock or race: indexer race execution took about 93 seconds after roughly two minutes of race build/link work, while graph and MCP race groups completed successfully.
+- Added `scripts/test.cmd` and `scripts/test.ps1` with randomized unit tests, quoted PowerShell coverage output, and serial race groups with Go-internal timeouts. The command wrapper uses a process-local execution-policy bypass for Windows hosts that disable direct PowerShell scripts; it does not modify machine or user policy.
+- Measured statement coverage is 68.2%. Package-local percentages understate shared conformance coverage, especially for `graph_memory`, because tests in `graph/storetest` execute another package and are not attributed without `-coverpkg`.
