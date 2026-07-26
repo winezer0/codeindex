@@ -4,11 +4,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// GetFileSubGraph returns the subgraph (nodes + associated edges) for a given file.
-// The in-memory side is a reference implementation: it traverses using the file index and the
-// node outgoing/incoming edge indexes. The logic matches the engine's fallback query path.
-// Once wrapped as a unified method, disk-backed implementations can merge the full traversal
-// into a single query.
+// GetFileSubGraph 返回文件中的全部节点及其去重后的相邻边；文件不存在时返回空结果。
 func (g *Graph) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
 	if filePath == "" {
 		return nil, nil
@@ -52,14 +48,4 @@ func (g *Graph) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 		}
 	}
 	return nodes, edges
-}
-
-// GetFileSubGraphCounts returns the node and edge counts of a given file's subgraph.
-// The in-memory side directly reuses the GetFileSubGraph result and takes the total edge count.
-// The node index query itself is already constant-time.
-// This interface primarily exists to align with storage layer capabilities: disk-backed implementations
-// can skip assembling entity data and return only the counts to optimize performance.
-func (g *Graph) GetFileSubGraphCounts(filePath string) ([]*basetypes.Node, int) {
-	nodes, edges := g.GetFileSubGraph(filePath)
-	return nodes, len(edges)
 }

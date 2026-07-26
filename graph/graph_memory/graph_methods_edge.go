@@ -29,35 +29,6 @@ func (g *Graph) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 // scan-and-filter approach. The on-disk backend converts this into an IN condition query
 // to avoid multiple individual queries or a full scan.
 // An empty kinds list yields nothing, matching on-disk backend behavior.
-func (g *Graph) EdgesByKinds(kinds []basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
-	if len(kinds) == 0 {
-		return func(yield func(*basetypes.Edge) bool) {}
-	}
-	set := make(map[basetypes.EdgeKind]struct{}, len(kinds))
-	for _, k := range kinds {
-		if k == "" {
-			continue
-		}
-		set[k] = struct{}{}
-	}
-	if len(set) == 0 {
-		return func(yield func(*basetypes.Edge) bool) {}
-	}
-	return func(yield func(*basetypes.Edge) bool) {
-		for _, e := range g.AllEdges() {
-			if e == nil {
-				continue
-			}
-			if _, ok := set[e.Kind]; !ok {
-				continue
-			}
-			if !yield(e) {
-				return
-			}
-		}
-	}
-}
-
 // SetEdgeProvenanceBatch sets edge provenance in bulk; the batch version of the
 // single-edge setter. The in-memory side applies updates one at a time; the on-disk
 // backend merges them into a single transaction for efficiency.
@@ -81,45 +52,10 @@ func (g *Graph) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 // Kinds are deduplicated upfront to avoid double-counting.
 // The in-memory side uses scan-and-aggregate logic; the on-disk backend can aggregate
 // directly via its index without loading all edge data.
-func (g *Graph) InEdgeCountsByKind(kinds []basetypes.EdgeKind) map[string]int {
-	if len(kinds) == 0 {
-		return nil
-	}
-	seen := make(map[basetypes.EdgeKind]struct{}, len(kinds))
-	out := make(map[string]int)
-	for _, k := range kinds {
-		if _, ok := seen[k]; ok {
-			continue
-		}
-		seen[k] = struct{}{}
-		for e := range g.EdgesByKind(k) {
-			if e == nil {
-				continue
-			}
-			out[e.To]++
-		}
-	}
-	return out
-}
-
 // EdgeKindCounts (in-memory): counts all edges grouped by edge kind.
 // Scans all edges once and aggregates by kind; the on-disk backend can optimize with a
 // GROUP BY aggregate query. Returns nil when the graph has no edges, so callers can use a
 // single nil check.
-func (g *Graph) EdgeKindCounts() map[basetypes.EdgeKind]int {
-	out := map[basetypes.EdgeKind]int{}
-	for _, e := range g.AllEdges() {
-		if e == nil {
-			continue
-		}
-		out[e.Kind]++
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
 // SetEdgeProvenance modifies the provenance (Origin) of an existing edge in the graph.
 // This is the only legitimate entry point for mutation. Logically equivalent to deleting
 // the old edge identity and inserting a new one: Origin participates in the identity
@@ -210,49 +146,3 @@ func (g *Graph) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
 // Scans all edges once, filtering by edge kind as well as source/target node kind, and
 // yields (source node ID, target node ID) pairs. Empty edge kinds or empty node kinds
 // yield an empty iterator, matching on-disk backend behavior.
-func (g *Graph) EdgeAdjacencyForKinds(edgeKinds []basetypes.EdgeKind, nodeKinds []basetypes.NodeKind) iter.Seq[[2]string] {
-	if len(edgeKinds) == 0 || len(nodeKinds) == 0 {
-		return func(yield func([2]string) bool) {}
-	}
-	eset := make(map[basetypes.EdgeKind]struct{}, len(edgeKinds))
-	for _, k := range edgeKinds {
-		if k == "" {
-			continue
-		}
-		eset[k] = struct{}{}
-	}
-	nset := make(map[basetypes.NodeKind]struct{}, len(nodeKinds))
-	for _, k := range nodeKinds {
-		if k == "" {
-			continue
-		}
-		nset[k] = struct{}{}
-	}
-	if len(eset) == 0 || len(nset) == 0 {
-		return func(yield func([2]string) bool) {}
-	}
-	return func(yield func([2]string) bool) {
-		for _, e := range g.AllEdges() {
-			if e == nil {
-				continue
-			}
-			if _, ok := eset[e.Kind]; !ok {
-				continue
-			}
-			from := g.GetNode(e.From)
-			to := g.GetNode(e.To)
-			if from == nil || to == nil {
-				continue
-			}
-			if _, ok := nset[from.Kind]; !ok {
-				continue
-			}
-			if _, ok := nset[to.Kind]; !ok {
-				continue
-			}
-			if !yield([2]string{e.From, e.To}) {
-				return
-			}
-		}
-	}
-}

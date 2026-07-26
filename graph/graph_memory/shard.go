@@ -76,9 +76,9 @@ type shard struct {
 
 	// Original edge-hash backup: stored in parallel with outEdges / inEdges,
 	// capturing the hash at insertion time. Solves the index-invalidating /
-// out-of-bounds panic caused by swap-with-last after an edge redirect
-// (modifying Edge.To), where the live hash had already changed; removal /
-// swap logic uses the original hash directly.
+	// out-of-bounds panic caused by swap-with-last after an edge redirect
+	// (modifying Edge.To), where the live hash had already changed; removal /
+	// swap logic uses the original hash directly.
 	outEdgeKeys map[string][]basetypes.EdgeHash // fromID -> position -> original edge hash
 	inEdgeKeys  map[string][]basetypes.EdgeHash // toID -> position -> original edge hash
 

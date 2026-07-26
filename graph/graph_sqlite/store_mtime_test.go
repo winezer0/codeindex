@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-func openTestStore(t *testing.T) *graph_sqlite.Store {
+func openMtimeTestStore(t *testing.T) *graph_sqlite.Store {
 	t.Helper()
-	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "test.sqlite"))
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "mtime.sqlite"))
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -18,43 +19,48 @@ func openTestStore(t *testing.T) *graph_sqlite.Store {
 	return store
 }
 
-func TestSQLiteFileMtimeRoundTrip(t *testing.T) {
-	store := openTestStore(t)
-	if err := store.SetFileMtime("repoA", "a/one.go", 100); err != nil {
-		t.Fatalf("SetFileMtime: %v", err)
+func TestReplaceFileMtimes(t *testing.T) {
+	store := openMtimeTestStore(t)
+	var replacer graph_store.FileMtimeReplacer = store
+
+	tests := []struct {
+		name  string
+		input map[string]int64
+		want  map[string]int64
+	}{
+		{name: "initial snapshot", input: map[string]int64{"a.go": 1, "b.go": 2}, want: map[string]int64{"a.go": 1, "b.go": 2}},
+		{name: "authoritative replacement", input: map[string]int64{"b.go": 3}, want: map[string]int64{"b.go": 3}},
 	}
-	if err := store.SetFileMtime("repoA", "a/two.go", 200); err != nil {
-		t.Fatalf("SetFileMtime: %v", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := replacer.ReplaceFileMtimes("repo", tt.input); err != nil {
+				t.Fatalf("ReplaceFileMtimes: %v", err)
+			}
+			got, err := store.FileMtimes("repo")
+			if err != nil {
+				t.Fatalf("FileMtimes: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("FileMtimes = %v, want %v", got, tt.want)
+			}
+		})
 	}
-	batch := map[string]int64{"a/two.go": 250, "a/three.go": 300, "a/four.go": 400}
-	if err := store.BulkSetFileMtimes("repoA", batch); err != nil {
-		t.Fatalf("BulkSetFileMtimes: %v", err)
+}
+
+func TestReplaceFileMtimesEmptySnapshotIsNoOp(t *testing.T) {
+	store := openMtimeTestStore(t)
+	if err := store.ReplaceFileMtimes("repo", map[string]int64{"a.go": 1}); err != nil {
+		t.Fatalf("seed ReplaceFileMtimes: %v", err)
 	}
-	want := map[string]int64{"a/one.go": 100, "a/two.go": 250, "a/three.go": 300, "a/four.go": 400}
-	got, err := store.FileMtimes("repoA")
+	if err := store.ReplaceFileMtimes("repo", nil); err != nil {
+		t.Fatalf("empty ReplaceFileMtimes: %v", err)
+	}
+	got, err := store.FileMtimes("repo")
 	if err != nil {
 		t.Fatalf("FileMtimes: %v", err)
 	}
+	want := map[string]int64{"a.go": 1}
 	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("FileMtimes(repoA) = %v, want %v", got, want)
-	}
-	if loaded := store.LoadFileMtimes("repoA"); !reflect.DeepEqual(loaded, want) {
-		t.Fatalf("LoadFileMtimes(repoA) = %v, want %v", loaded, want)
-	}
-	if err := store.SetFileMtime("repoB", "b/x.go", 999); err != nil {
-		t.Fatalf("SetFileMtime repoB: %v", err)
-	}
-	if got, _ := store.FileMtimes("repoA"); !reflect.DeepEqual(got, want) {
-		t.Fatalf("repoA changed after repoB write: %v", got)
-	}
-	empty, err := store.FileMtimes("nope")
-	if err != nil || len(empty) != 0 {
-		t.Fatalf("FileMtimes(unknown) = %v, %v; want empty, nil", empty, err)
-	}
-	if loaded := store.LoadFileMtimes("nope"); loaded != nil {
-		t.Fatalf("LoadFileMtimes(unknown) = %v, want nil", loaded)
-	}
-	if err := store.BulkSetFileMtimes("repoA", nil); err != nil {
-		t.Fatalf("BulkSetFileMtimes(nil): %v", err)
+		t.Fatalf("FileMtimes = %v, want %v", got, want)
 	}
 }

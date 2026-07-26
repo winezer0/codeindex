@@ -3,7 +3,6 @@ package graph_memory
 import (
 	"iter"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -191,48 +190,6 @@ func (g *Graph) evictEdgesLocked(evictedIDs map[string]string) int {
 	}
 
 	return removed
-}
-
-// StructuralParentEdges queries structural inheritance / composition edges (in-memory reference).
-// Scans all edges and keeps only extends, implements, and composes relation edges where
-// both endpoints are type or interface nodes. Returns nil when the graph has no data or
-// no matching edges.
-func (g *Graph) StructuralParentEdges() []graph_store.StructuralParentEdgeRow {
-	var out []graph_store.StructuralParentEdgeRow
-	// Iterate the full edge set
-	for _, e := range g.AllEdges() {
-		if e == nil {
-			continue
-		}
-		// Only allow: extends, implements, composes structural relation edges
-		switch e.Kind {
-		case basetypes.EdgeExtends, basetypes.EdgeImplements, basetypes.EdgeComposes:
-		default:
-			continue
-		}
-		// Read the edge's source and target nodes
-		from := g.GetNode(e.From)
-		to := g.GetNode(e.To)
-		if from == nil || to == nil {
-			continue
-		}
-		// Both endpoints must be type or interface nodes
-		if from.Kind != basetypes.KindType && from.Kind != basetypes.KindInterface {
-			continue
-		}
-		if to.Kind != basetypes.KindType && to.Kind != basetypes.KindInterface {
-			continue
-		}
-		// Assemble the result row
-		out = append(out, graph_store.StructuralParentEdgeRow{
-			FromID:   from.ID,
-			ToID:     to.ID,
-			FromKind: from.Kind,
-			ToKind:   to.Kind,
-			Origin:   e.Origin,
-		})
-	}
-	return out
 }
 
 // VerifyEdgeIdentities validates identity consistency for all edges.

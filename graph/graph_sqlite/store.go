@@ -68,13 +68,6 @@ type Store struct {
 	checkpointDone chan struct{} // closed after the loop exits, used to synchronize waiting for loop end
 	stopOnce       sync.Once     // makes stopping the WAL loop idempotent; repeated Close calls don't re-execute
 
-	// bundles is the content-hash-based, per-package symbol-query cache for SearchSymbolBundles.
-	// A cache hit (content fingerprint unchanged) returns the cached nodes + in/out edges directly
-	// without a full scan of nodes and their edges; the cache pointer is initialized only on the
-	// first call to SetBundleFingerprints (injected by the analysis flow); when the cache is nil
-	// queries fall back to the original uncached logic.
-	bundles *bundleCache
-
 	// precompiled SQL prepared statements: compiled once at Open, released together at Close.
 	stmtInsertNode         *sql.Stmt
 	stmtGetNode            *sql.Stmt
@@ -165,16 +158,6 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite schema: %w", err)
 	}
-	// edges_external is a partial index over exactly the external-call
-	// terminals, so ExternalCallCandidateEdges scans a tiny index instead
-	// of the full edges table. Built from the shared predicate const (not
-	// inlined in schemaSQL) so the index WHERE and the query WHERE stay
-	// byte-identical — SQLite only uses a partial index when the query's
-	// WHERE matches the index's.
-	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS edges_external ON edges(kind) WHERE ` + externalCallTargetPredicate); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("sqlite edges_external index: %w", err)
-	}
 	// Add the promoted node columns to databases created before they
 	// existed (CREATE TABLE IF NOT EXISTS won't alter an existing table).
 	// Must run before prepare(), whose node INSERT references them.
@@ -192,15 +175,6 @@ func Open(path string) (*Store, error) {
 	}
 
 	s := &Store{db: db, dbPath: path}
-	// Initialise the bundle cache at construction so its pointer is
-	// never written after Open — concurrent SearchSymbolBundles reads
-	// and SetBundleFingerprints writes then race only on the cache's
-	// own mutex-guarded maps, not on the Store field. The cache stays
-	// inert (every lookup a miss) until the daemon supplies fingerprints.
-	s.bundles = &bundleCache{
-		fingerprints: map[string]uint64{},
-		entries:      map[string]*bundleCacheEntry{},
-	}
 	if err := s.prepare(); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite prepare: %w", err)
@@ -1317,10 +1291,11 @@ func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 
 // EdgesWithUnresolvedTarget yields all edges whose target is an unresolved placeholder,
 // supporting both unresolved-ID formats:
-// 1. Pure placeholder `UNRS::X`: uses a half-open range scan on the to_id B-tree index to
-//    directly locate the contiguous placeholder edge slice — very efficient.
-// 2. Multi-repo composite `<repo>::UNRS::X`: uses LIKE matching; since the total count of
-//    unresolved edges is small, the scan overhead is negligible.
+//  1. Pure placeholder `UNRS::X`: uses a half-open range scan on the to_id B-tree index to
+//     directly locate the contiguous placeholder edge slice — very efficient.
+//  2. Multi-repo composite `<repo>::UNRS::X`: uses LIKE matching; since the total count of
+//     unresolved edges is small, the scan overhead is negligible.
+//
 // The query logic aligns exactly with the two formats recognised by graph.IsUnresolvedTarget.
 func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {

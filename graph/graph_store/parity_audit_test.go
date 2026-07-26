@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -68,7 +67,7 @@ func TestSchemaParityAudit(t *testing.T) {
 		t.Fatal("scan returned zero declarations — audit is broken")
 	}
 
-	usage, err := scanModuleKindUsage(repoRoot, declared)
+	usage, err := scanKindUsageModules(repoRoot, filepath.Join(repoRoot, "..", "parser"), declared)
 	if err != nil {
 		t.Fatalf("scan usage: %v", err)
 	}
@@ -94,6 +93,21 @@ func TestSchemaParityAudit(t *testing.T) {
 			"Add to `reservedKinds` in this file with a documented reason if the gap is intentional.",
 			len(orphans), strings.Join(orphans, "\n"))
 	}
+}
+
+func scanKindUsageModules(repoRoot, parserRoot string, declared []kindDecl) (map[string]int, error) {
+	usage, err := scanModuleKindUsage(repoRoot, declared)
+	if err != nil {
+		return nil, err
+	}
+	parserUsage, err := scanModuleKindUsage(parserRoot, declared)
+	if err != nil {
+		return nil, err
+	}
+	for name, count := range parserUsage {
+		usage[name] += count
+	}
+	return usage, nil
 }
 
 // reservedKinds is an explicit whitelist for constants that are defined but whose
@@ -402,83 +416,6 @@ func simpleTypeName(expr ast.Expr) (string, bool) {
 		return "", false
 	}
 	return id.Name, true
-}
-
-// scanKindUsage counts how many references to each declared constant
-// exist outside its declaring file. The scanner is regex-based
-// (rather than AST-based) because the audit needs to catch every
-// reachable mention — including string-literal mappings and test
-// fixtures — without paying the parse cost of every .go file in the
-// repo. Word-boundary anchors keep "EdgeReads" and "EdgeReadsCol"
-// (and "EdgeReadsConfig") distinct.
-func scanKindUsage(repoRoot string, declared []kindDecl) (map[string]int, error) {
-	declaringFiles := make(map[string]string, len(declared))
-	for _, d := range declared {
-		declaringFiles[d.Name] = d.Path
-	}
-
-	patterns := make(map[string]*regexp.Regexp, len(declared))
-	for _, d := range declared {
-		// \b doesn't treat _ as a word boundary in Go's regexp, which
-		// is exactly what we want — `EdgeReads` must NOT match
-		// `EdgeReadsCol`. The regex is anchored by word boundary on
-		// both sides.
-		patterns[d.Name] = regexp.MustCompile(`\b` + regexp.QuoteMeta(d.Name) + `\b`)
-	}
-
-	usage := make(map[string]int, len(declared))
-
-	err := filepath.WalkDir(repoRoot, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			base := d.Name()
-			// Skip vendor, build caches, worktrees, eval venvs,
-			// transcript dumps — none of those carry production
-			// emit sites.
-			switch base {
-			case ".git", "vendor", "node_modules", ".claude", ".cache",
-				".venv", "venv", "build", "dist", "debug":
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".go") {
-			return nil
-		}
-		// Worktrees can hide a duplicate copy of the source tree
-		// under .claude/worktrees/* — already skipped by the .claude
-		// directory rule above; defensive double-check.
-		slashPath := filepath.ToSlash(path)
-		if strings.Contains(slashPath, "/worktrees/") {
-			return nil
-		}
-		// Don't let the audit's own file count as a reference — it
-		// names every constant in its failure-message format so a
-		// naive regex would mark every kind as "used."
-		if strings.HasSuffix(slashPath, "/parity_audit_test.go") {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil // unreadable files don't fail the audit
-		}
-		text := stripGoComments(string(data))
-		for name, re := range patterns {
-			if path == declaringFiles[name] {
-				continue
-			}
-			if re.MatchString(text) {
-				usage[name]++
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return usage, nil
 }
 
 // findRepoRoot walks up from the test's working directory looking

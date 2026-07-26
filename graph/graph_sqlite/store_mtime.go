@@ -10,12 +10,7 @@ import (
 // per-file mtime persistence capabilities. Lifting this state into the
 // same backend the graph lives in means warm restarts read it through
 // one persistence surface instead of a second gob snapshot.
-var (
-	_ graph_store.FileMtimeWriter   = (*Store)(nil)
-	_ graph_store.FileMtimeReader   = (*Store)(nil)
-	_ graph_store.FileMtimeReplacer = (*Store)(nil)
-	_ graph_store.FileMtimeDeleter  = (*Store)(nil)
-)
+var _ graph_store.FileMtimeReplacer = (*Store)(nil)
 
 // mtimeChunk bounds how many (repo_prefix, file_path, mtime_ns) tuples
 // ride in a single multi-row INSERT. SQLite's default compiled-in host
@@ -23,55 +18,7 @@ var (
 // 333 rows, so 300 leaves headroom.
 const mtimeChunk = 300
 
-// SetFileMtime records one file's modification time (nanoseconds since
-// the epoch) for a repo prefix, replacing any prior value. It is a
-// convenience single-row form of BulkSetFileMtimes.
-func (s *Store) SetFileMtime(repoPrefix, filePath string, mtimeNs int64) error {
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	_, err := s.db.Exec(
-		`INSERT OR REPLACE INTO file_mtimes (repo_prefix, file_path, mtime_ns) VALUES (?, ?, ?)`,
-		repoPrefix, filePath, mtimeNs,
-	)
-	return err
-}
-
-// BulkSetFileMtimes persists every (filePath -> mtimeNs) entry for one
-// repo prefix in a single transaction, chunked so no statement exceeds
-// SQLite's host-parameter limit. Idempotent on (repoPrefix, filePath):
-// re-running with overlapping keys replaces in place. Empty input is a
-// no-op.
-func (s *Store) BulkSetFileMtimes(repoPrefix string, mtimes map[string]int64) error {
-	if len(mtimes) == 0 {
-		return nil
-	}
-
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
-
-	if err := insertMtimesTx(tx, repoPrefix, mtimes); err != nil {
-		return err
-	}
-
-	return tx.Commit()
-}
-
-// ReplaceFileMtimes persists the AUTHORITATIVE full mtime set for one repo
-// prefix: every prior row for the prefix is dropped and the supplied set is
-// written, all in one transaction. The full-index persist path uses this so
-// files deleted since the last index are pruned — BulkSetFileMtimes (upsert)
-// would leave their rows behind, and warm-restart reconcile would then
-// detect them as phantom deletions on every restart, forcing a full
-// re-track that never converges.
-//
-// Empty input is a deliberate no-op: it never wipes a repo's mtimes from an
-// empty snapshot (the indexer guards the call with len(snapshot) > 0).
+// ReplaceFileMtimes 原子替换仓库的完整文件修改时间快照；空快照不修改已有数据。
 func (s *Store) ReplaceFileMtimes(repoPrefix string, mtimes map[string]int64) error {
 	if len(mtimes) == 0 {
 		return nil
@@ -91,52 +38,6 @@ func (s *Store) ReplaceFileMtimes(repoPrefix string, mtimes map[string]int64) er
 	}
 	if err := insertMtimesTx(tx, repoPrefix, mtimes); err != nil {
 		return err
-	}
-
-	return tx.Commit()
-}
-
-// DeleteFileMtimes drops the rows for a set of repo-relative file paths
-// under one repo prefix — the incremental-reindex sibling of
-// ReplaceFileMtimes. The watcher / incremental path calls it when a file is
-// deleted so the persisted set stays in step with the live graph and the
-// next warm restart does not see the path as a phantom deletion. Empty
-// input is a no-op.
-func (s *Store) DeleteFileMtimes(repoPrefix string, paths []string) error {
-	if len(paths) == 0 {
-		return nil
-	}
-
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
-
-	// Chunk so the IN-list never exceeds SQLite's host-parameter limit:
-	// one leading repo_prefix arg + up to mtimeChunk path args per stmt.
-	for start := 0; start < len(paths); start += mtimeChunk {
-		end := min(start+mtimeChunk, len(paths))
-		batch := paths[start:end]
-
-		args := make([]any, 0, len(batch)+1)
-		args = append(args, repoPrefix)
-		stmt := make([]byte, 0, 64+len(batch)*2)
-		stmt = append(stmt, "DELETE FROM file_mtimes WHERE repo_prefix = ? AND file_path IN ("...)
-		for i := range batch {
-			if i > 0 {
-				stmt = append(stmt, ',')
-			}
-			stmt = append(stmt, '?')
-			args = append(args, batch[i])
-		}
-		stmt = append(stmt, ')')
-		if _, err := tx.Exec(string(stmt), args...); err != nil {
-			return err
-		}
 	}
 
 	return tx.Commit()
@@ -181,42 +82,7 @@ func insertMtimesTx(tx *sql.Tx, repoPrefix string, mtimes map[string]int64) erro
 	return nil
 }
 
-// LoadFileMtimes returns the recorded mtimes for one repo prefix as a
-// fresh map. Returns nil when there is no data for the prefix (the
-// "no recorded state" signal warmup expects).
-func (s *Store) LoadFileMtimes(repoPrefix string) map[string]int64 {
-	rows, err := s.db.Query(
-		`SELECT file_path, mtime_ns FROM file_mtimes WHERE repo_prefix = ?`,
-		repoPrefix,
-	)
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-
-	var out map[string]int64
-	for rows.Next() {
-		var path string
-		var ns int64
-		if err := rows.Scan(&path, &ns); err != nil {
-			return nil
-		}
-		if out == nil {
-			out = make(map[string]int64)
-		}
-		out[path] = ns
-	}
-	if err := rows.Err(); err != nil {
-		return nil
-	}
-	return out
-}
-
-// FileMtimes is a fallible read form of LoadFileMtimes. It always
-// returns a non-nil (possibly empty) map for a known/unknown prefix and
-// surfaces any query error. The interface method LoadFileMtimes is the
-// daemon's entry point; this variant exists for callers (and tests)
-// that want the error and an always-materialised map.
+// FileMtimes 返回仓库已记录的文件修改时间，用于状态诊断与集成验证。
 func (s *Store) FileMtimes(repoPrefix string) (map[string]int64, error) {
 	rows, err := s.db.Query(
 		`SELECT file_path, mtime_ns FROM file_mtimes WHERE repo_prefix = ?`,

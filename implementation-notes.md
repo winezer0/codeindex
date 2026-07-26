@@ -500,3 +500,12 @@
 - A repository-wide first-run `go test -race ./...` exceeded ten minutes without output. Serial diagnosis found no deadlock or race: indexer race execution took about 93 seconds after roughly two minutes of race build/link work, while graph and MCP race groups completed successfully.
 - Added `scripts/test.cmd` and `scripts/test.ps1` with randomized unit tests, quoted PowerShell coverage output, and serial race groups with Go-internal timeouts. The command wrapper uses a process-local execution-policy bypass for Windows hosts that disable direct PowerShell scripts; it does not modify machine or user policy.
 - Measured statement coverage is 68.2%. Package-local percentages understate shared conformance coverage, especially for `graph_memory`, because tests in `graph/storetest` execute another package and are not attributed without `-coverpkg`.
+
+## 2026-07-27 graph store contract reduction
+
+- Classified graph contracts by production consumer: core Store/Reader, indexing writes, MCP query aggregations, status reads, and independent enrichment sidecars. Experimental contracts now remain outside the stable graph-store package.
+- Reduced the optional graph-store surface to capabilities used by indexer or MCP product paths. Removed traversal, generic scan, hierarchy, degree, cross-repository, editing-context, and candidate-extraction interfaces whose only consumers were backend implementations and conformance tests.
+- Removed the corresponding memory and SQLite methods and conformance cases instead of retaining implementation-only API promises. PageRank, community detection, connected components, K-Core, and backend-resolution experiments remain outside product scope.
+- Removed SQLite symbol FTS and bundle-cache capabilities because production indexing never populated their tables. Advertising those interfaces caused empty native results to suppress MCP's generic fallback; SQLite now reports both capabilities as unavailable and memory/SQLite parity tests verify partial symbol search through the fallback.
+- Retained `FileMtimeReplacer` because full indexing consumes its atomic snapshot contract. Removed the unconsumed append/delete/read interfaces while retaining a fallible SQLite diagnostic reader used by integration verification.
+- Schema parity now scans both the codeindex and parser Go modules once per file. This recognizes real parser emitters and basetypes mappings without relying on deleted historical graph implementations as incidental references.

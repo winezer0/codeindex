@@ -117,18 +117,12 @@ func repoIndex(state graph_store.RepoIndexState) RepoIndex {
 func capabilities(store graph_store.Reader) map[string]bool {
 	_, symbolSearcher := store.(graph_store.SymbolSearcher)
 	_, bundleSearcher := store.(graph_store.SymbolBundleSearcher)
-	_, reachable := store.(graph_store.ReachableForwardByKinds)
-	_, edgeKinds := store.(graph_store.EdgesByKindsScanner)
-	_, nodeKinds := store.(graph_store.NodesByKindsScanner)
 	_, deadCode := store.(graph_store.DeadCodeCandidator)
 	_, fileSubgraph := store.(graph_store.FileSubGraphReader)
 	_, nodeFan := store.(graph_store.NodeFanAggregator)
 	return map[string]bool{
 		"symbol_search":         symbolSearcher,
 		"symbol_bundle_search":  bundleSearcher,
-		"reachable_by_kinds":    reachable,
-		"edges_by_kinds":        edgeKinds,
-		"nodes_by_kinds":        nodeKinds,
 		"dead_code_candidates":  deadCode,
 		"file_subgraph":         fileSubgraph,
 		"node_fan_counts":       nodeFan,

@@ -14,67 +14,11 @@ import (
 // condition query instead of fetching all nodes, greatly improving performance.
 // Deduplicates node kinds upfront to avoid scanning the same kind twice, matching the
 // on-disk backend behavior. Returns nil for an empty kinds list without touching the store.
-func (g *Graph) NodesByKinds(kinds []basetypes.NodeKind) []*basetypes.Node {
-	if len(kinds) == 0 {
-		return nil
-	}
-	seen := make(map[basetypes.NodeKind]struct{}, len(kinds))
-	var out []*basetypes.Node
-	for _, k := range kinds {
-		if _, ok := seen[k]; ok {
-			continue
-		}
-		seen[k] = struct{}{}
-		for n := range g.NodesByKind(k) {
-			if n == nil {
-				continue
-			}
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
 // NodesInFilesByKind is the in-memory reference implementation: query nodes by file + kind.
 // On top of the specified node kinds, further filters to nodes belonging to the target file list.
 // The in-memory side matches the original local scan-and-filter logic; the on-disk backend can
 // push the filtering down into the storage layer, avoiding loading massive amounts of node data
 // and returning only the final matching results.
-func (g *Graph) NodesInFilesByKind(files []string, kinds []basetypes.NodeKind) []*basetypes.Node {
-	if len(files) == 0 || len(kinds) == 0 {
-		return nil
-	}
-	wanted := make(map[string]struct{}, len(files))
-	for _, f := range files {
-		if f == "" {
-			continue
-		}
-		wanted[f] = struct{}{}
-	}
-	if len(wanted) == 0 {
-		return nil
-	}
-	// Dedup the kinds so a sloppy caller doesn't double-scan.
-	seenKind := make(map[basetypes.NodeKind]struct{}, len(kinds))
-	var out []*basetypes.Node
-	for _, k := range kinds {
-		if _, ok := seenKind[k]; ok {
-			continue
-		}
-		seenKind[k] = struct{}{}
-		for n := range g.NodesByKind(k) {
-			if n == nil {
-				continue
-			}
-			if _, ok := wanted[n.FilePath]; !ok {
-				continue
-			}
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
 // DrainNodes iterates and yields all nodes, releasing the graph's internal node storage
 // shard by shard. After iteration the graph's node count is zero; designed exclusively
 // for one-shot persistence scenarios.

@@ -24,6 +24,9 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 		{name: "callees", query: func(service *Service) (any, error) {
 			return service.FindCallees(CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 20})
 		}},
+		{name: "partial symbol search fallback", query: func(service *Service) (any, error) {
+			return service.SearchSymbols(SearchSymbolsRequest{Query: "Hand", Limit: 5})
+		}},
 		{name: "callers", query: func(service *Service) (any, error) {
 			return service.FindCallers(CallQueryRequest{Symbol: "std::os/exec::Command", Depth: 2, Limit: 5, ScanBudget: 20})
 		}},
