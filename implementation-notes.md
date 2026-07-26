@@ -295,3 +295,8 @@
 - `risk_hotspots` uses `NodeFanAggregator` when available, including SQLite, and falls back to local call-edge counting. Its fixed score is `2*fan_in + fan_out + 10*sensitive_api_hits + 5*entrypoint_reachable + 100*page_rank`; it is explicitly an audit-priority signal rather than a vulnerability score.
 - `dependency_impact` follows incoming `calls`, `imports`, and `references` edges only. It exposes `scanned_edges`, `truncated`, and `truncation_reason` so callers can distinguish complete results from budget- or limit-bounded evidence.
 - `explain_node_edges` groups adjacent edges by `basetypes.EdgeKind` and returns the stored Origin, Tier, and Via fields through `EdgeInfo`; descriptions are deliberately stable and concise.
+
+## 2026-07-26 graph query capability routing
+
+- File summaries now prefer `FileSubGraphReader`, allowing SQLite to fetch file nodes and adjacent edges through its batched subgraph path. Backends without the capability retain the per-node Reader fallback.
+- Call-path tracing uses `ReachableForwardByKinds` as a backend-side negative precheck before bounded path enumeration. The fast path only rejects unreachable targets and does not replace evidence-path construction.

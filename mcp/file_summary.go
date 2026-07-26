@@ -3,6 +3,7 @@ package mcp
 import (
 	"sort"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -19,7 +20,7 @@ func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, err
 	if req.FilePath == "" {
 		return FileSummaryResult{}, ErrEmptyQuery
 	}
-	nodes := s.store.GetFileNodes(req.FilePath)
+	nodes, graphEdges := fileSummaryGraph(s.store, req.FilePath)
 	sortNodes(nodes)
 	result := FileSummaryResult{
 		FilePath:   req.FilePath,
@@ -44,9 +45,16 @@ func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, err
 			result.SensitiveAPICount++
 		}
 	}
-	result.Imports = fileImportEdges(s, req.FilePath, fileIDs, 50)
-	result.Calls = collectFileEdges(s, nodeIDs, basetypes.EdgeCalls, 100)
-	result.DataFlows = collectDataflowEdges(s, nodeIDs, 100)
+	if graphEdges != nil {
+		fileIDSet := boolSet(fileIDs)
+		result.Imports = selectGraphEdges(graphEdges, fileIDSet, basetypes.EdgeImports, 50, false)
+		result.Calls = selectGraphEdges(graphEdges, nodeIDs, basetypes.EdgeCalls, 100, false)
+		result.DataFlows = selectGraphEdges(graphEdges, nodeIDs, "", 100, true)
+	} else {
+		result.Imports = fileImportEdges(s, req.FilePath, fileIDs, 50)
+		result.Calls = collectFileEdges(s, nodeIDs, basetypes.EdgeCalls, 100)
+		result.DataFlows = collectDataflowEdges(s, nodeIDs, 100)
+	}
 	result.SensitiveAPICount += countSensitiveCallTargets(s, result.Calls)
 	if len(result.KindCounts) == 0 {
 		result.KindCounts = nil
@@ -55,6 +63,48 @@ func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, err
 		return result.Symbols[i].ID < result.Symbols[j].ID
 	})
 	return result, nil
+}
+
+func fileSummaryGraph(store graph_store.Reader, filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
+	if reader, ok := store.(graph_store.FileSubGraphReader); ok {
+		return reader.GetFileSubGraph(filePath)
+	}
+	return store.GetFileNodes(filePath), nil
+}
+
+func boolSet(values []string) map[string]bool {
+	out := make(map[string]bool, len(values))
+	for _, value := range values {
+		out[value] = true
+	}
+	return out
+}
+
+func selectGraphEdges(
+	edges []*basetypes.Edge,
+	sources map[string]bool,
+	kind basetypes.EdgeKind,
+	limit int,
+	dataflowOnly bool,
+) []EdgeInfo {
+	out := make([]EdgeInfo, 0, min(len(edges), limit))
+	for _, edge := range edges {
+		if edge == nil || !sources[edge.From] {
+			continue
+		}
+		if dataflowOnly && !dataflow.IsDataflowKind(edge.Kind) {
+			continue
+		}
+		if !dataflowOnly && edge.Kind != kind {
+			continue
+		}
+		out = append(out, edgeInfo(edge))
+		if len(out) >= limit {
+			break
+		}
+	}
+	sortEdges(out)
+	return out
 }
 
 func fileImportEdges(s *Service, filePath string, fileIDs []string, limit int) []EdgeInfo {

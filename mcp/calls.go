@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -115,6 +116,12 @@ func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
 	target, err := s.resolveNode(req.Target)
 	if err != nil {
 		return CallPathResult{}, err
+	}
+	if reachable, ok := s.store.(graph_store.ReachableForwardByKinds); ok {
+		visited := reachable.ReachableForwardByKinds([]string{source.ID}, []basetypes.EdgeKind{basetypes.EdgeCalls})
+		if !visited[target.ID] {
+			return CallPathResult{}, nil
+		}
 	}
 	paths := s.findCallPaths(source.ID, target.ID, clampDepth(req.MaxDepth), clampLimit(req.Limit))
 	return CallPathResult{Paths: paths}, nil
