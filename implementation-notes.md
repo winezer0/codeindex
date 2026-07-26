@@ -319,7 +319,7 @@
 - Withdrew the exported `BackendResolver`, PageRank, community detection, connected-component, and K-Core capability contracts because no backend implements them.
 - Removed the backend-resolver conformance suite, which previously skipped for every backend and therefore proved no product behavior.
 - `risk_hotspots` no longer advertises an unavailable PageRank factor. Its stable formula is now `2*fan_in + fan_out + 10*sensitive_api_hits + 5*entrypoint_reachable`.
-- Kept the algorithm shape as unexported design material in `graph_store` for now; it is not a supported cross-package API and can be deleted mechanically when the optional-interface file is split by responsibility.
+- Removed the unimplemented algorithm shapes entirely after confirming there are no backend implementations or product consumers; future experiments must live outside the stable graph-store contract.
 
 ## 2026-07-26 test-suite runtime boundaries
 
