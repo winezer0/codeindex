@@ -18,18 +18,12 @@ type sqliteCapabilitySpy struct {
 	graph_store.Reader
 	store          *graph_sqlite.Store
 	fileSubgraphs  int
-	reachability   int
 	nodeFanQueries int
 }
 
 func (s *sqliteCapabilitySpy) GetFileSubGraph(path string) ([]*basetypes.Node, []*basetypes.Edge) {
 	s.fileSubgraphs++
 	return s.store.GetFileSubGraph(path)
-}
-
-func (s *sqliteCapabilitySpy) ReachableForwardByKinds(seeds []string, kinds []basetypes.EdgeKind) map[string]bool {
-	s.reachability++
-	return s.store.ReachableForwardByKinds(seeds, kinds)
 }
 
 func (s *sqliteCapabilitySpy) NodeFanCounts(ids []string, inKinds, outKinds []basetypes.EdgeKind) []graph_store.NodeFanRow {
@@ -118,8 +112,8 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 		t.Fatalf("file summary symbols=%d calls=%d err=%v, want SQLite subgraph path", len(summary.Symbols), spy.fileSubgraphs, err)
 	}
 	paths, err := service.TraceCallPath(mcp.CallPathRequest{Source: "main", Target: beta.ID, MaxDepth: 3})
-	if err != nil || len(paths.Paths) != 1 || spy.reachability != 1 {
-		t.Fatalf("call paths=%+v reachability=%d err=%v, want optimized path", paths, spy.reachability, err)
+	if err != nil || len(paths.Paths) != 1 || paths.ScannedNodes != 3 || paths.ScannedEdges != 2 || paths.Truncated {
+		t.Fatalf("call paths=%+v err=%v, want complete budgeted evidence path", paths, err)
 	}
 	hotspots, err := service.RiskHotspots(mcp.RiskHotspotsRequest{Limit: 10})
 	if err != nil || len(hotspots.Hotspots) == 0 || spy.nodeFanQueries != 1 {

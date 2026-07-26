@@ -16,20 +16,10 @@ mgsast 负责：规则加载、source/sink/sanitizer、漏洞分类、严重度�
 
 | 任务 ID | 优先级 | 功能 | 作用 | 决策 | 代码量 |
 |---|---|---|---|---|---|
-| SCALE-P1-003 | P1 | 查询预算与截断协议统一 | 保证大仓库查询有界且结果可解释 | 查询协议稳定后实现 | 中 |
 | OPS-P2-004 | P2 | 查询性能观测 | 定位 SQLite 快路径和 fallback 成本 | 基础功能完成后实现 | 中 |
 | INDEX-P2-005 | P2 可选 | 索引实时新鲜度判断 | 仅长期服务或跨提交复用时需要 | 后续评估 | 中 |
 | INDEX-P2-006 | P2 可选 | 生产级增量索引 | 仅改善重复索引效率 | 后续评估 | 大 |
 | OPS-P2-007 | P2 可选 | 异步 `codeindex_refresh` | 长期服务的索引维护入口 | 增量索引可靠后评估 | 大 |
-
-## P1 规模任务
-
-### SCALE-P1-003 查询预算与截断协议统一
-
-- 统一 `limit`、`max_depth`、`scan_budget` 的默认值和参数归一化。
-- 接入 callers、callees、call paths、file summary 和 dataflow paths。
-- 统一返回扫描节点/边数量、`truncated` 和截断原因。
-- SQLite 快路径和通用回退必须遵守等价预算。
 
 ## P2 后置任务
 

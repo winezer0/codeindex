@@ -14,14 +14,15 @@ func (s *Service) FlowBetween(req FlowBetweenRequest) (FlowBetweenResult, error)
 	if req.SourceID == "" || req.SinkID == "" {
 		return FlowBetweenResult{}, ErrEmptyQuery
 	}
-	paths := s.flow.FlowBetweenWithTier(
-		req.SourceID,
-		req.SinkID,
-		req.MaxDepth,
-		req.Limit,
-		req.MinTier,
-	)
-	return FlowBetweenResult{Paths: paths}, nil
+	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
+	result := s.flow.FindPaths(dataflow.Query{
+		SourceIDs: []string{req.SourceID}, TargetIDs: []string{req.SinkID},
+		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, MinTier: req.MinTier,
+	})
+	return FlowBetweenResult{
+		Paths: result.Paths, ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,
+		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
+	}, nil
 }
 
 // FindDataflowPaths 查询多个源节点到多个目标节点之间的有界数据流路径。
@@ -36,9 +37,10 @@ func (s *Service) FindDataflowPaths(req DataflowPathsRequest) (DataflowPathsResu
 	if len(req.SourceIDs) == 0 || len(req.TargetIDs) == 0 {
 		return DataflowPathsResult{}, ErrEmptyQuery
 	}
+	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	result := s.flow.FindPaths(dataflow.Query{
 		SourceIDs: req.SourceIDs, TargetIDs: req.TargetIDs,
-		MaxDepth: req.MaxDepth, Limit: req.Limit, ScanBudget: req.ScanBudget, MinTier: req.MinTier,
+		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, MinTier: req.MinTier,
 	})
 	return DataflowPathsResult{
 		Paths: result.Paths, ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,

@@ -144,7 +144,9 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 		Name:        "get_file_summary",
 		Description: "Summarize symbols, imports, calls, and data flow for one file.",
 		InputSchema: objectSchema(map[string]any{
-			"file_path": stringSchema("Repository-relative file path."),
+			"file_path":   stringSchema("Repository-relative file path."),
+			"limit":       integerSchema("Maximum results per summary section."),
+			"scan_budget": integerSchema("Maximum number of scanned edges."),
 		}, []string{"file_path"}),
 		Handler: wrap(service.GetFileSummary),
 	})
@@ -164,10 +166,11 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 		Name:        "trace_call_path",
 		Description: "Trace bounded call paths between two symbols.",
 		InputSchema: objectSchema(map[string]any{
-			"source":    stringSchema("Source symbol query."),
-			"target":    stringSchema("Target symbol query."),
-			"max_depth": integerSchema("Maximum call graph traversal depth."),
-			"limit":     integerSchema("Maximum number of paths."),
+			"source":      stringSchema("Source symbol query."),
+			"target":      stringSchema("Target symbol query."),
+			"max_depth":   integerSchema("Maximum call graph traversal depth."),
+			"limit":       integerSchema("Maximum number of paths."),
+			"scan_budget": integerSchema("Maximum number of scanned edges."),
 		}, []string{"source", "target"}),
 		Handler: wrap(service.TraceCallPath),
 	})
@@ -175,11 +178,12 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 		Name:        "flow_between",
 		Description: "Find data-flow paths between source and sink node IDs.",
 		InputSchema: objectSchema(map[string]any{
-			"source_id": stringSchema("Source node ID."),
-			"sink_id":   stringSchema("Sink node ID."),
-			"max_depth": integerSchema("Maximum data-flow traversal depth."),
-			"limit":     integerSchema("Maximum number of paths."),
-			"min_tier":  stringSchema("Minimum accepted confidence tier."),
+			"source_id":   stringSchema("Source node ID."),
+			"sink_id":     stringSchema("Sink node ID."),
+			"max_depth":   integerSchema("Maximum data-flow traversal depth."),
+			"limit":       integerSchema("Maximum number of paths."),
+			"scan_budget": integerSchema("Maximum number of scanned edges."),
+			"min_tier":    stringSchema("Minimum accepted confidence tier."),
 		}, []string{"source_id", "sink_id"}),
 		Handler: wrap(service.FlowBetween),
 	})
@@ -237,9 +241,10 @@ func objectSchema(properties map[string]any, required []string) map[string]any {
 
 func callQuerySchema() map[string]any {
 	return objectSchema(map[string]any{
-		"symbol": stringSchema("Target symbol query."),
-		"depth":  integerSchema("Maximum call graph traversal depth."),
-		"limit":  integerSchema("Maximum number of results."),
+		"symbol":      stringSchema("Target symbol query."),
+		"depth":       integerSchema("Maximum call graph traversal depth."),
+		"limit":       integerSchema("Maximum number of results."),
+		"scan_budget": integerSchema("Maximum number of scanned edges."),
 	}, []string{"symbol"})
 }
 

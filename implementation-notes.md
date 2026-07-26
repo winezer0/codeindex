@@ -399,3 +399,12 @@
 - Added `dataflow.Engine.FindPaths` for deterministic multi-source to multi-target traversal with explicit node IDs, global path deduplication, stable ranking, minimum-tier filtering, scan counts, and `limit`, `max_depth`, or `scan_budget` truncation reasons.
 - Existing single-pair `FlowBetween` delegates to the same bounded engine. Missing node IDs cannot produce synthetic self paths, and paths with identical node sequences but different edge evidence remain distinct.
 - Registered `find_dataflow_paths` in codeindex MCP with no rule ID, vulnerability category, severity, sanitizer, or finding semantics. No new graph-store capability was required.
+
+## 2026-07-26 unified query budget contract
+
+- Added one MCP normalization contract for `limit=20`, `max_depth=6`, and `scan_budget=5000` when callers provide zero or negative values.
+- Callers, callees, call paths, file summaries, `flow_between`, and multi-source data-flow paths now return `scanned_nodes`, `scanned_edges`, `truncated`, and a stable truncation reason.
+- Stable reasons are `limit`, `max_depth`, and `scan_budget`. When multiple bounds are encountered, scan-budget exhaustion takes precedence over result limit, and result limit takes precedence over depth boundary.
+- `scanned_edges` counts adjacency records actually inspected, including records rejected by edge-kind filters. `scanned_nodes` counts distinct traversal nodes for path queries and non-nil file-subgraph nodes for file summaries.
+- File-summary `limit` is an independent maximum for symbols, imports, calls, and data-flow sections. All edge sections share one scan budget; SQLite `FileSubGraphReader` and the generic per-node fallback use the same deterministic classifier.
+- Removed the unbudgeted `ReachableForwardByKinds` call-path precheck. It materialized a complete reachability closure outside query accounting, so it could not provide budget-equivalent behavior on large SQLite graphs.

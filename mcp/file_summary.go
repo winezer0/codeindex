@@ -8,57 +8,142 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+type summaryCollector struct {
+	budget queryBudget
+	stats  queryStats
+	result FileSummaryResult
+}
+
 // GetFileSummary 返回指定文件的符号、导入、调用和数据流概要。
 //
 // 入参：
-//   - req：文件路径。
+//   - req：文件路径、各摘要分区的结果上限和共享扫描预算。
 //
 // 返回值：
-//   - FileSummaryResult：文件级子图摘要。
+//   - FileSummaryResult：文件级子图摘要、扫描量和截断状态。
 //   - error：文件路径为空时返回 ErrEmptyQuery。
 func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, error) {
 	if req.FilePath == "" {
 		return FileSummaryResult{}, ErrEmptyQuery
 	}
-	nodes, graphEdges := fileSummaryGraph(s.store, req.FilePath)
-	sortNodes(nodes)
-	result := FileSummaryResult{
-		FilePath:   req.FilePath,
-		KindCounts: make(map[string]int),
+	collector := summaryCollector{
+		budget: normalizeBudget(req.Limit, 0, req.ScanBudget),
+		result: FileSummaryResult{FilePath: req.FilePath, KindCounts: make(map[string]int)},
 	}
+	nodes, graphEdges := fileSummaryGraph(s.store, req.FilePath)
+	nodeIDs, fileIDs := collector.collectNodes(nodes)
+	if graphEdges != nil {
+		collector.collectEdges(graphEdges, nodeIDs, boolSet(fileIDs))
+	} else {
+		collector.collectFallbackEdges(s, req.FilePath, nodeIDs, fileIDs)
+	}
+	collector.finish()
+	return collector.result, nil
+}
+
+func (c *summaryCollector) collectNodes(nodes []*basetypes.Node) (map[string]bool, []string) {
+	sortNodes(nodes)
 	nodeIDs := make(map[string]bool, len(nodes))
 	fileIDs := make([]string, 0, 1)
-	for _, n := range nodes {
-		if n == nil {
+	for _, node := range nodes {
+		if node == nil {
 			continue
 		}
-		nodeIDs[n.ID] = true
-		result.KindCounts[string(n.Kind)]++
-		if n.Kind == basetypes.KindFile && result.FileNode == nil {
-			info := nodeInfo(n)
-			result.FileNode = &info
-			fileIDs = append(fileIDs, n.ID)
+		c.stats.scannedNodes++
+		nodeIDs[node.ID] = true
+		c.result.KindCounts[string(node.Kind)]++
+		if node.Kind == basetypes.KindFile && c.result.FileNode == nil {
+			info := nodeInfo(node)
+			c.result.FileNode = &info
+			fileIDs = append(fileIDs, node.ID)
 			continue
 		}
-		result.Symbols = append(result.Symbols, nodeInfo(n))
+		if len(c.result.Symbols) < c.budget.limit {
+			c.result.Symbols = append(c.result.Symbols, nodeInfo(node))
+		} else {
+			c.stats.truncate(truncationLimit)
+		}
 	}
-	if graphEdges != nil {
-		fileIDSet := boolSet(fileIDs)
-		result.Imports = selectGraphEdges(graphEdges, fileIDSet, basetypes.EdgeImports, 50, false)
-		result.Calls = selectGraphEdges(graphEdges, nodeIDs, basetypes.EdgeCalls, 100, false)
-		result.DataFlows = selectGraphEdges(graphEdges, nodeIDs, "", 100, true)
-	} else {
-		result.Imports = fileImportEdges(s, req.FilePath, fileIDs, 50)
-		result.Calls = collectFileEdges(s, nodeIDs, basetypes.EdgeCalls, 100)
-		result.DataFlows = collectDataflowEdges(s, nodeIDs, 100)
+	return nodeIDs, fileIDs
+}
+
+func (c *summaryCollector) collectEdges(edges []*basetypes.Edge, nodeIDs, fileIDs map[string]bool) {
+	sorted := append([]*basetypes.Edge(nil), edges...)
+	sort.SliceStable(sorted, func(i, j int) bool { return callEdgeKey(sorted[i]) < callEdgeKey(sorted[j]) })
+	for _, edge := range sorted {
+		if !c.scanEdge() {
+			return
+		}
+		c.classifyEdge(edge, nodeIDs, fileIDs)
 	}
-	if len(result.KindCounts) == 0 {
-		result.KindCounts = nil
+}
+
+func (c *summaryCollector) classifyEdge(edge *basetypes.Edge, nodeIDs, fileIDs map[string]bool) {
+	if edge == nil {
+		return
 	}
-	sort.SliceStable(result.Symbols, func(i, j int) bool {
-		return result.Symbols[i].ID < result.Symbols[j].ID
-	})
-	return result, nil
+	switch {
+	case fileIDs[edge.From] && edge.Kind == basetypes.EdgeImports:
+		c.appendEdge(&c.result.Imports, edge)
+	case nodeIDs[edge.From] && edge.Kind == basetypes.EdgeCalls:
+		c.appendEdge(&c.result.Calls, edge)
+	case nodeIDs[edge.From] && dataflow.IsDataflowKind(edge.Kind):
+		c.appendEdge(&c.result.DataFlows, edge)
+	}
+}
+
+func (c *summaryCollector) appendEdge(target *[]EdgeInfo, edge *basetypes.Edge) {
+	if len(*target) >= c.budget.limit {
+		c.stats.truncate(truncationLimit)
+		return
+	}
+	*target = append(*target, edgeInfo(edge))
+}
+
+func (c *summaryCollector) collectFallbackEdges(
+	service *Service,
+	filePath string,
+	nodeIDs map[string]bool,
+	fileIDs []string,
+) {
+	ids := sortedSetKeys(nodeIDs)
+	if len(fileIDs) == 0 {
+		fileIDs = []string{filePath}
+	}
+	seenSources := make(map[string]bool, len(ids)+len(fileIDs))
+	for _, id := range append(append([]string(nil), fileIDs...), ids...) {
+		if seenSources[id] {
+			continue
+		}
+		seenSources[id] = true
+		edges := service.store.GetOutEdges(id)
+		c.collectEdges(edges, nodeIDs, boolSet(fileIDs))
+		if c.stats.truncationReason == truncationScanBudget {
+			return
+		}
+	}
+}
+
+func (c *summaryCollector) scanEdge() bool {
+	if c.stats.scannedEdges >= c.budget.scanBudget {
+		c.stats.truncate(truncationScanBudget)
+		return false
+	}
+	c.stats.scannedEdges++
+	return true
+}
+
+func (c *summaryCollector) finish() {
+	if len(c.result.KindCounts) == 0 {
+		c.result.KindCounts = nil
+	}
+	sortEdges(c.result.Imports)
+	sortEdges(c.result.Calls)
+	sortEdges(c.result.DataFlows)
+	c.result.ScannedNodes = c.stats.scannedNodes
+	c.result.ScannedEdges = c.stats.scannedEdges
+	c.result.Truncated = c.stats.truncated
+	c.result.TruncationReason = c.stats.truncationReason
 }
 
 func fileSummaryGraph(store graph_store.Reader, filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
@@ -76,94 +161,12 @@ func boolSet(values []string) map[string]bool {
 	return out
 }
 
-func selectGraphEdges(
-	edges []*basetypes.Edge,
-	sources map[string]bool,
-	kind basetypes.EdgeKind,
-	limit int,
-	dataflowOnly bool,
-) []EdgeInfo {
-	out := make([]EdgeInfo, 0, min(len(edges), limit))
-	for _, edge := range edges {
-		if edge == nil || !sources[edge.From] {
-			continue
-		}
-		if dataflowOnly && !dataflow.IsDataflowKind(edge.Kind) {
-			continue
-		}
-		if !dataflowOnly && edge.Kind != kind {
-			continue
-		}
-		out = append(out, edgeInfo(edge))
-		if len(out) >= limit {
-			break
-		}
+func sortedSetKeys(values map[string]bool) []string {
+	out := make([]string, 0, len(values))
+	for value := range values {
+		out = append(out, value)
 	}
-	sortEdges(out)
-	return out
-}
-
-func fileImportEdges(s *Service, filePath string, fileIDs []string, limit int) []EdgeInfo {
-	ids := append([]string(nil), fileIDs...)
-	if len(ids) == 0 {
-		ids = append(ids, filePath)
-	}
-	out := make([]EdgeInfo, 0, limit)
-	for _, id := range ids {
-		out = append(out, fileEdges(s.store.GetOutEdges(id), basetypes.EdgeImports, limit-len(out))...)
-		if len(out) >= limit {
-			break
-		}
-	}
-	sortEdges(out)
-	return out
-}
-
-func collectFileEdges(s *Service, nodeIDs map[string]bool, kind basetypes.EdgeKind, limit int) []EdgeInfo {
-	out := make([]EdgeInfo, 0, limit)
-	for id := range nodeIDs {
-		for _, e := range s.store.GetOutEdges(id) {
-			if e == nil || e.Kind != kind {
-				continue
-			}
-			out = append(out, edgeInfo(e))
-			if len(out) >= limit {
-				return out
-			}
-		}
-	}
-	sortEdges(out)
-	return out
-}
-
-func collectDataflowEdges(s *Service, nodeIDs map[string]bool, limit int) []EdgeInfo {
-	out := make([]EdgeInfo, 0, limit)
-	for id := range nodeIDs {
-		for _, e := range s.store.GetOutEdges(id) {
-			if e == nil || !dataflow.IsDataflowKind(e.Kind) {
-				continue
-			}
-			out = append(out, edgeInfo(e))
-			if len(out) >= limit {
-				return out
-			}
-		}
-	}
-	sortEdges(out)
-	return out
-}
-
-func fileEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind, limit int) []EdgeInfo {
-	out := make([]EdgeInfo, 0, min(len(edges), limit))
-	for _, e := range edges {
-		if e == nil || e.Kind != kind {
-			continue
-		}
-		out = append(out, edgeInfo(e))
-		if len(out) >= limit {
-			break
-		}
-	}
+	sort.Strings(out)
 	return out
 }
 

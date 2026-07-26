@@ -108,45 +108,61 @@ type SymbolContextResult struct {
 
 // FileSummaryRequest identifies a file graph slice.
 type FileSummaryRequest struct {
-	FilePath string `json:"file_path"`
+	FilePath   string `json:"file_path"`
+	Limit      int    `json:"limit,omitempty"`
+	ScanBudget int    `json:"scan_budget,omitempty"`
 }
 
 // FileSummaryResult summarizes a file-level subgraph.
 type FileSummaryResult struct {
-	FilePath   string         `json:"file_path"`
-	FileNode   *NodeInfo      `json:"file_node,omitempty"`
-	Symbols    []NodeInfo     `json:"symbols,omitempty"`
-	Imports    []EdgeInfo     `json:"imports,omitempty"`
-	Calls      []EdgeInfo     `json:"calls,omitempty"`
-	DataFlows  []EdgeInfo     `json:"data_flows,omitempty"`
-	KindCounts map[string]int `json:"kind_counts,omitempty"`
+	FilePath         string         `json:"file_path"`
+	FileNode         *NodeInfo      `json:"file_node,omitempty"`
+	Symbols          []NodeInfo     `json:"symbols,omitempty"`
+	Imports          []EdgeInfo     `json:"imports,omitempty"`
+	Calls            []EdgeInfo     `json:"calls,omitempty"`
+	DataFlows        []EdgeInfo     `json:"data_flows,omitempty"`
+	KindCounts       map[string]int `json:"kind_counts,omitempty"`
+	ScannedNodes     int            `json:"scanned_nodes"`
+	ScannedEdges     int            `json:"scanned_edges"`
+	Truncated        bool           `json:"truncated"`
+	TruncationReason string         `json:"truncation_reason,omitempty"`
 }
 
 // CallQueryRequest configures caller or callee lookup.
 type CallQueryRequest struct {
-	Symbol string `json:"symbol"`
-	Depth  int    `json:"depth,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
+	Symbol     string `json:"symbol"`
+	Depth      int    `json:"depth,omitempty"`
+	Limit      int    `json:"limit,omitempty"`
+	ScanBudget int    `json:"scan_budget,omitempty"`
 }
 
 // CallQueryResult contains reachable call nodes and edges.
 type CallQueryResult struct {
-	Root  NodeInfo   `json:"root"`
-	Nodes []NodeInfo `json:"nodes,omitempty"`
-	Edges []EdgeInfo `json:"edges,omitempty"`
+	Root             NodeInfo   `json:"root"`
+	Nodes            []NodeInfo `json:"nodes,omitempty"`
+	Edges            []EdgeInfo `json:"edges,omitempty"`
+	ScannedNodes     int        `json:"scanned_nodes"`
+	ScannedEdges     int        `json:"scanned_edges"`
+	Truncated        bool       `json:"truncated"`
+	TruncationReason string     `json:"truncation_reason,omitempty"`
 }
 
 // CallPathRequest asks for bounded call paths between two symbols.
 type CallPathRequest struct {
-	Source   string `json:"source"`
-	Target   string `json:"target"`
-	MaxDepth int    `json:"max_depth,omitempty"`
-	Limit    int    `json:"limit,omitempty"`
+	Source     string `json:"source"`
+	Target     string `json:"target"`
+	MaxDepth   int    `json:"max_depth,omitempty"`
+	Limit      int    `json:"limit,omitempty"`
+	ScanBudget int    `json:"scan_budget,omitempty"`
 }
 
 // CallPathResult contains ordered node paths and call edges.
 type CallPathResult struct {
-	Paths []GraphPath `json:"paths,omitempty"`
+	Paths            []GraphPath `json:"paths,omitempty"`
+	ScannedNodes     int         `json:"scanned_nodes"`
+	ScannedEdges     int         `json:"scanned_edges"`
+	Truncated        bool        `json:"truncated"`
+	TruncationReason string      `json:"truncation_reason,omitempty"`
 }
 
 // GraphPath is an ordered graph traversal path.
@@ -157,16 +173,21 @@ type GraphPath struct {
 
 // FlowBetweenRequest configures data-flow path lookup.
 type FlowBetweenRequest struct {
-	SourceID string `json:"source_id"`
-	SinkID   string `json:"sink_id"`
-	MaxDepth int    `json:"max_depth,omitempty"`
-	Limit    int    `json:"limit,omitempty"`
-	MinTier  string `json:"min_tier,omitempty"`
+	SourceID   string `json:"source_id"`
+	SinkID     string `json:"sink_id"`
+	MaxDepth   int    `json:"max_depth,omitempty"`
+	Limit      int    `json:"limit,omitempty"`
+	ScanBudget int    `json:"scan_budget,omitempty"`
+	MinTier    string `json:"min_tier,omitempty"`
 }
 
 // FlowBetweenResult contains data-flow paths.
 type FlowBetweenResult struct {
-	Paths []dataflow.Path `json:"paths,omitempty"`
+	Paths            []dataflow.Path `json:"paths,omitempty"`
+	ScannedNodes     int             `json:"scanned_nodes"`
+	ScannedEdges     int             `json:"scanned_edges"`
+	Truncated        bool            `json:"truncated"`
+	TruncationReason string          `json:"truncation_reason,omitempty"`
 }
 
 // DataflowPathsRequest 配置规则无关的多源到多目标数据流查询。
