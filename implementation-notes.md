@@ -431,3 +431,10 @@
 - Exported stable `limit`, `max_depth`, and `scan_budget` truncation reason constants and made the internal budget implementation reuse them.
 - Documented node identity, ordered edge evidence, Origin/Tier/Via semantics, scan counters, truncation precedence, and the boundary that graph evidence is not a vulnerability conclusion.
 - Added contract tests for the version, truncation values, status discovery, and the complete `find_dataflow_paths` input schema.
+
+## 2026-07-26 indexed SQLite data-flow evidence
+
+- Extended the production Indexer-to-SQLite-to-MCP integration fixture with a hardcoded Go parameter-to-local-to-callee-parameter flow.
+- The integration test resolves the indexed parameter and local node IDs, then requires one complete `value_flow -> arg_of` path with positive confidence, Origin/Tier evidence, scan counts, and no truncation.
+- Added `via` to data-flow `EdgeStep` so path queries no longer discard an available resolver mechanism from the underlying basetypes edge.
+- Added a focused memory-graph test proving `Via` survives path construction; absent Via remains omitted as optional evidence.

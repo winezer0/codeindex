@@ -3,12 +3,14 @@ package mcp_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/mcp"
+	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -34,7 +36,13 @@ func (s *sqliteCapabilitySpy) NodeFanCounts(ids []string, inKinds, outKinds []ba
 func TestSQLiteIndexToMCPQueryCapabilities(t *testing.T) {
 	root := t.TempDir()
 	writeIntegrationFile(t, root, "go.mod", "module example.com/integration\ngo 1.21\n")
-	writeIntegrationFile(t, root, "main.go", "package main\nfunc main() { Alpha() }\nfunc Alpha() { Beta() }\nfunc Beta() {}\n")
+	writeIntegrationFile(t, root, "main.go", `package main
+func main() { Alpha() }
+func Alpha() { Beta() }
+func Beta() {}
+func Forward(input string) { copied := input; Sink(copied) }
+func Sink(value string) {}
+`)
 
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	if err != nil {
@@ -63,6 +71,49 @@ func TestSQLiteIndexToMCPQueryCapabilities(t *testing.T) {
 	assertIndexMetadata(t, store, result.RepoPrefix)
 	assertMCPStatus(t, store, result.RepoPrefix)
 	assertOptimizedQueries(t, store)
+	assertIndexedDataflowPath(t, store)
+}
+
+func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
+	t.Helper()
+	source := singleNodeByName(t, store, "input")
+	local := singleNodeByName(t, store, "copied")
+	target := singleNodeByName(t, store, "value")
+	service, err := mcp.NewService(store)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	result, err := service.FindDataflowPaths(mcp.DataflowPathsRequest{
+		SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID},
+		MaxDepth: 4, Limit: 4, ScanBudget: 100,
+	})
+	if err != nil {
+		t.Fatalf("FindDataflowPaths: %v", err)
+	}
+	if result.Truncated || result.ScannedNodes < 3 || result.ScannedEdges < 2 || len(result.Paths) != 1 {
+		t.Fatalf("dataflow result = %+v, want one complete indexed path", result)
+	}
+	path := result.Paths[0]
+	assertStrings(t, path.IDs, []string{source.ID, local.ID, target.ID})
+	if path.Confidence <= 0 || len(path.Edges) != 2 {
+		t.Fatalf("path = %+v, want positive confidence and two evidence edges", path)
+	}
+	assertDataflowStep(t, path.Edges[0], source.ID, local.ID, basetypes.EdgeValueFlow)
+	assertDataflowStep(t, path.Edges[1], local.ID, target.ID, basetypes.EdgeArgOf)
+}
+
+func assertDataflowStep(t *testing.T, step dataflow.EdgeStep, from, to string, kind basetypes.EdgeKind) {
+	t.Helper()
+	if step.From != from || step.To != to || step.Kind != string(kind) || step.Origin == "" || step.Tier == "" {
+		t.Fatalf("step = %+v, want %s --%s--> %s with origin and tier", step, from, kind, to)
+	}
+}
+
+func assertStrings(t *testing.T, got, want []string) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Fatalf("values = %v, want %v", got, want)
+	}
 }
 
 func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {

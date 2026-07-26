@@ -127,7 +127,10 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 		if s.query.MinTier != "" && !basetypes.MeetsMinTier(origin, s.query.MinTier) {
 			continue
 		}
-		step := EdgeStep{From: edge.From, To: edge.To, Kind: string(edge.Kind), Origin: origin, Tier: basetypes.OriginToTier(origin)}
+		step := EdgeStep{
+			From: edge.From, To: edge.To, Kind: string(edge.Kind), Origin: origin,
+			Tier: basetypes.OriginToTier(origin), Via: edge.Via,
+		}
 		nextIDs := appendCopy(ids, edge.To)
 		nextSteps := appendStep(steps, step)
 		if s.targets[edge.To] {

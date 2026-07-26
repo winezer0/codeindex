@@ -69,6 +69,20 @@ func TestEngineFindPathsPreservesDistinctEdgeEvidence(t *testing.T) {
 	assert.Equal(t, basetypes.EdgeKind(basetypes.EdgeValueFlow), basetypes.EdgeKind(result.Paths[1].Edges[0].Kind))
 }
 
+// TestEngineFindPathsPreservesViaEvidence 验证路径保留底层边的解析机制证据。
+func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
+	graph := newGraphWithNodes("S", "T")
+	graph.AddEdge(&basetypes.Edge{
+		From: "S", To: "T", Kind: basetypes.EdgeArgOf,
+		SourceFile: "test.go", Origin: basetypes.OriginASTResolved, Via: basetypes.ViaGRPCStub,
+	})
+
+	result := New(graph).FindPaths(Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
+
+	require.Len(t, result.Paths, 1)
+	assert.Equal(t, basetypes.ViaGRPCStub, result.Paths[0].Edges[0].Via)
+}
+
 // TestEngineFindPathsRejectsMissingNodes 验证查询不会为不存在的节点生成零跳路径。
 func TestEngineFindPathsRejectsMissingNodes(t *testing.T) {
 	result := newPathTestEngine().FindPaths(Query{

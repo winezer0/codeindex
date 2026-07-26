@@ -44,6 +44,7 @@ type EdgeStep struct {
 	Kind    string `json:"kind"`
 	Origin  string `json:"origin,omitempty"`
 	Tier    string `json:"tier,omitempty"`
+	Via     string `json:"via,omitempty"`
 	Refined string `json:"refined,omitempty"`
 }
 
