@@ -468,3 +468,9 @@
 - Extended `resolver/dataflow.MaterializeParams` to accept either Go's `MetaReturnsToCall` marker or the generic parser `MetaCalleeTarget` evidence.
 - Generic return-result edges now resolve their source through the matching call edge at the same line, producing `identity -> result` instead of `forward -> result`.
 - Added table-driven tests for explicit marker, generic callee target, and missing-evidence no-op behavior. The endpoint matrix confirms return binding for all four affected languages and no remaining void source in the fixture.
+
+## 2026-07-26 generic argument-position materialization
+
+- General language parsers encode call argument positions with `basetypes.MetaArgIndex`, while the Go-specific path uses `basetypes.MetaArgPosition`.
+- Parameter materialization now accepts both predefined basetypes metadata keys, preferring `MetaArgPosition` when both are present. No new metadata literal was introduced.
+- Endpoint-isolated indexing tests confirm argument and sink parameter bindings for C, C#, Java, JavaScript, Kotlin, Python, Rust, and TypeScript. PHP and C++ remain active `DATAFLOW-P0-014` gaps.

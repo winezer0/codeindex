@@ -190,7 +190,10 @@ func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
 // Metadata round-trips may produce int or float64 depending on the source (extractor vs JSON
 // deserialization), so both are accepted.
 func argPositionFromMeta(m map[string]any) (int, bool) {
-	return intFromMeta(m, basetypes.MetaArgPosition)
+	if position, ok := intFromMeta(m, basetypes.MetaArgPosition); ok {
+		return position, true
+	}
+	return intFromMeta(m, basetypes.MetaArgIndex)
 }
 
 func intFromMeta(m map[string]any, key string) (int, bool) {

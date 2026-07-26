@@ -8,28 +8,41 @@ import (
 )
 
 func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
-	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller"})
-	g.AddNode(&basetypes.Node{ID: "callee", Kind: basetypes.KindFunction, Name: "Callee"})
-	g.AddNode(&basetypes.Node{
-		ID:   "callee#param:x",
-		Kind: basetypes.KindParam,
-		Meta: map[string]any{basetypes.MetaPosition: 0},
-	})
-	g.AddEdge(&basetypes.Edge{From: "callee#param:x", To: "callee", Kind: basetypes.EdgeParamOf})
-	g.AddEdge(&basetypes.Edge{
-		From: "caller",
-		To:   "callee",
-		Kind: basetypes.EdgeArgOf,
-		Meta: map[string]any{basetypes.MetaArgPosition: 0},
-	})
-
-	MaterializeParams(g)
-
-	edges := g.GetOutEdges("caller")
-	if len(edges) != 1 || edges[0].To != "callee#param:x" {
-		t.Fatalf("arg edge = %+v, want target callee#param:x", edges)
+	tests := []struct {
+		name string
+		meta map[string]any
+	}{
+		{name: "argument position", meta: map[string]any{basetypes.MetaArgPosition: 0}},
+		{name: "parser argument index", meta: map[string]any{basetypes.MetaArgIndex: 0}},
 	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			graph := argumentMaterializeGraph(test.meta)
+
+			MaterializeParams(graph)
+
+			edges := graph.GetOutEdges("caller")
+			if len(edges) != 1 || edges[0].To != "callee#param:x" {
+				t.Fatalf("arg edge = %+v, want target callee#param:x", edges)
+			}
+		})
+	}
+}
+
+func argumentMaterializeGraph(meta map[string]any) *graph_memory.Graph {
+	graph := graph_memory.New()
+	graph.AddBatch(
+		[]*basetypes.Node{
+			{ID: "caller", Kind: basetypes.KindFunction, Name: "caller"},
+			{ID: "callee", Kind: basetypes.KindFunction, Name: "callee"},
+			{ID: "callee#param:x", Kind: basetypes.KindParam, Name: "x", Meta: map[string]any{basetypes.MetaPosition: 0}},
+		},
+		[]*basetypes.Edge{
+			{From: "callee#param:x", To: "callee", Kind: basetypes.EdgeParamOf},
+			{From: "caller", To: "callee", Kind: basetypes.EdgeArgOf, Meta: meta},
+		},
+	)
+	return graph
 }
 
 func TestMaterializeParamsRewritesReturnSource(t *testing.T) {

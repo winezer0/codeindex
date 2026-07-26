@@ -47,17 +47,17 @@ func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
 
 func expectedAuditEvidence() map[string]auditEvidence {
 	return map[string]auditEvidence{
-		"c":      {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
+		"c":      completeAuditEvidence(true),
 		"cpp":    {Symbols: true, Calls: true, Entrypoint: true},
-		"cs":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
+		"cs":     completeAuditEvidence(true),
 		"go":     completeAuditEvidence(true),
-		"java":   {Symbols: true, Calls: true, LocalAssignment: true, Entrypoint: true},
-		"js":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
-		"kotlin": {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
+		"java":   {Symbols: true, Calls: true, LocalAssignment: true, ArgumentBinding: true, SinkBinding: true, Entrypoint: true},
+		"js":     completeAuditEvidence(false),
+		"kotlin": completeAuditEvidence(true),
 		"php":    {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
-		"python": {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
-		"rust":   {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
-		"ts":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
+		"python": completeAuditEvidence(false),
+		"rust":   completeAuditEvidence(true),
+		"ts":     completeAuditEvidence(false),
 	}
 }
 
@@ -134,6 +134,7 @@ func auditEndpoints(edge *basetypes.Edge, names map[string]string, from, to stri
 }
 
 func canonicalAuditName(name string) string {
+	name = strings.TrimPrefix(name, "$")
 	return strings.ReplaceAll(strings.ToLower(name), "_", "")
 }
 
