@@ -45,14 +45,6 @@ type Graph struct {
 	allEdgesCache    []*basetypes.Edge
 	allEdgesCacheGen uint64
 
-	// Symbol shingle signature data (MinHash fingerprint set).
-	// Stored by node ID, associated with the owning repo prefix, supporting
-	// repo-scoped data reset. Both reads and writes perform deep copies to
-	// prevent external mutation of internal data; memory and on-disk storage
-	// structures are kept consistent.
-	cloneShinglesMu sync.Mutex
-	cloneShingles   map[string]cloneShingleEntry
-
 	// Code churn enrichment data (in-memory cache).
 	churnEnrichMu sync.Mutex
 	churnEnrich   map[string]graph_store.ChurnEnrichment
@@ -74,13 +66,6 @@ type Graph struct {
 	// concurrency safety.
 	constValuesMu sync.Mutex
 	constValues   map[string]constValueEntry
-}
-
-// cloneShingleEntry is a single in-memory symbol-shingle fingerprint record.
-// Stores the owning repo prefix and a deep-copied shingle fingerprint set.
-type cloneShingleEntry struct {
-	repoPrefix string   // owning repo prefix
-	shingles   []uint64 // symbol MinHash shingle fingerprint array
 }
 
 // constValueEntry is a single in-memory constant data record.
@@ -110,8 +95,6 @@ var _ graph_store.Reader = (*Graph)(nil)
 // functional consistency so the test suite can reuse the same code logic for
 // both memory and on-disk storage backends.
 var (
-	_ graph_store.CloneShingleWriter       = (*Graph)(nil)
-	_ graph_store.CloneShingleReader       = (*Graph)(nil)
 	_ graph_store.ChurnEnrichmentWriter    = (*Graph)(nil)
 	_ graph_store.ChurnEnrichmentReader    = (*Graph)(nil)
 	_ graph_store.CoverageEnrichmentWriter = (*Graph)(nil)

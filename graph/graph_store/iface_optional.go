@@ -186,19 +186,11 @@ type SymbolBundleSearcher interface {
 // VectorItem is the single-entry data carrier for the BulkUpsertEmbeddings batch vector-write interface:
 // containing a node ID and its corresponding vector data. The vector length must match the vector dimension declared by BuildVectorIndex;
 // backends that use fixed-length vector fields will reject writes with mismatched dimensions.
-type VectorItem struct {
-	NodeID string    // Unique node identifier
-	Vec    []float32 // Vector array
-}
 
 // VectorHit is a single approximate-nearest-neighbor (ANN) search result:
 // matched node ID + the distance between that node's vector and the query vector (backends use cosine distance by default).
 // A smaller distance indicates higher vector similarity.
 // If the caller needs a similarity score in the [0,1] range, cosine similarity can be converted via the formula 1 - distance.
-type VectorHit struct {
-	NodeID   string  // Matched node ID
-	Distance float64 // Vector distance
-}
 
 // VectorSearcher is an optional read-only vector search interface.
 // This interface exposes the engine's native HNSW vector index capability for code-symbol vector search.
@@ -238,23 +230,8 @@ type VectorHit struct {
 //     an empty input slice returns an empty map directly.
 //
 // 6. Resource release: managed uniformly by the top-level graph.Store.Close; this interface does not provide a separate destroy method.
-type VectorSearcher interface {
-	// SimilarTo performs vector similarity search, returning results sorted by distance ascending.
-	SimilarTo(vec []float32, limit int) ([]VectorHit, error)
-
-	// GetEmbeddings batch-reads raw vector data, returning an ID-to-vector map.
-	GetEmbeddings(ids []string) map[string][]float32
-}
 
 // VectorIndexWriter provides vector-index maintenance operations.
-type VectorIndexWriter interface {
-	// UpsertEmbedding updates a single node vector.
-	UpsertEmbedding(nodeID string, vec []float32) error
-	// BulkUpsertEmbeddings batch-writes vectors.
-	BulkUpsertEmbeddings(items []VectorItem) error
-	// BuildVectorIndex builds or initializes the vector index.
-	BuildVectorIndex(dims int) error
-}
 
 // PageRankOpts tunes PageRank computation parameters. A zero value means use the backend default—
 // only set fields when you truly need to override, so the backend can use its own parallel-optimized defaults

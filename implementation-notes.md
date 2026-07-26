@@ -306,3 +306,10 @@
 - Renamed `BulkLoader` to `ShadowLoadCapable` and its lifecycle methods to `BeginShadowLoad` / `FinishShadowLoad`.
 - The capability marks transfer of a fully resolved in-memory shadow graph; it does not promise general database bulk-write buffering.
 - Removed the unused `Indexer.bulkLoaderActive` field. Backends without this optional capability continue using direct indexing.
+
+## 2026-07-26 clone and vector storage removal
+
+- Removed clone-shingle and vector search/index interfaces after their MCP product features were cancelled.
+- Removed the memory and SQLite implementations, conformance coverage, vector tests, and new-database schema creation for both sidecars.
+- Existing SQLite databases are not migrated with destructive `DROP TABLE` statements. Their orphaned sidecar tables remain inert and can be reclaimed by an explicit database rebuild or future opt-in migration.
+- Preserved FileMtime persistence coverage in a dedicated SQLite test file because it previously shared a file with vector tests.

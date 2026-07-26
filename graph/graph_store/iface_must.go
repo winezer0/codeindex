@@ -1,40 +1,5 @@
 package graph_store
 
-// CloneShingleWriter is the symbol shingle fingerprint write interface (optional
-// extension capability). Stores the MinHash shingle fingerprint array for each
-// function/method node, indexed by node ID. By sharing the same storage backend
-// as the graph, the clone detection statistics structure can be directly rebuilt
-// from the persistent snapshot after a service restart, without re-parsing code or
-// maintaining multiple independent stores, ensuring data consistency. This
-// capability is used in conjunction with the FileMtimeWriter interface.
-//
-// Parameter notes:
-// repoPrefix: repo prefix identifier; may be empty in single-repo deployments;
-// empty input performs no operation.
-// DeleteCloneShingles: batch-deletes fingerprint data for the specified node IDs,
-// used for node eviction and index rebuild scenarios, ensuring persistent data
-// stays consistent with the in-memory graph's live state; an empty node list
-// returns immediately.
-type CloneShingleWriter interface {
-	// BulkSetCloneShingles writes symbol shingle fingerprint data in bulk.
-	BulkSetCloneShingles(repoPrefix string, rows map[string][]uint64) error
-	// DeleteCloneShingles batch-deletes shingle fingerprint data for the
-	// specified nodes.
-	DeleteCloneShingles(nodeIDs []string) error
-}
-
-// CloneShingleReader is the symbol shingle fingerprint read interface, used in
-// pairs with CloneShingleWriter. Reads the shingle fingerprint set for all nodes
-// under the given repo prefix, returning a fresh map; returns nil if no data.
-// During service warm start, this interface loads persistent fingerprint data to
-// directly restore clone detection capability, without re-parsing code or computing
-// feature fingerprints, significantly reducing startup warm-up time.
-type CloneShingleReader interface {
-	// LoadCloneShingles loads all symbol shingle fingerprint data under the
-	// specified repo prefix.
-	LoadCloneShingles(repoPrefix string) (map[string][]uint64, error)
-}
-
 // ChurnEnrichmentWriter is the code churn enrichment data interface (optional
 // extension capability). Persists code commit churn data independently in a
 // dedicated auxiliary store, rather than in the node's generic metadata. If the
@@ -118,7 +83,7 @@ type BlameEnrichmentReader interface {
 // decoding on each load, resulting in poor performance. The parser can quickly read
 // the true constant value through this interface, enabling cross-file constant
 // reference resolution. This interface's design philosophy is consistent with the
-// CloneShingleWriter interface.
+// ConstantValueWriter interface.
 //
 // rows: stores the corresponding literal text content keyed by constant node ID;
 // empty input performs no operation.

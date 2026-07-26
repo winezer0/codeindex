@@ -130,11 +130,6 @@ CREATE TABLE IF NOT EXISTS repo_index_state (
 -- and per-repo wipes don't clobber other repos' shingle sets. node_id
 -- is the PK (the join key back to nodes.id); like file_mtimes this is a
 -- WITHOUT ROWID sidecar so the PK index IS the table.
-CREATE TABLE IF NOT EXISTS clone_shingles (
-    node_id     TEXT PRIMARY KEY,
-    repo_prefix TEXT NOT NULL DEFAULT '',
-    shingles    BLOB
-) WITHOUT ROWID;
 
 -- constant_values is the per-KindConstant literal-value sidecar: one row
 -- per constant whose RHS is a string / numeric literal, keyed by node_id
@@ -181,11 +176,6 @@ CREATE INDEX IF NOT EXISTS ref_facts_by_file ON ref_facts(repo_prefix, file_path
 -- ref_facts scan — the PK leads with from_id, not to_id.
 CREATE INDEX IF NOT EXISTS ref_facts_by_target ON ref_facts(repo_prefix, to_id);
 
-CREATE TABLE IF NOT EXISTS vectors (
-    node_id TEXT PRIMARY KEY,
-    dims    INTEGER NOT NULL,
-    vec     BLOB NOT NULL
-) WITHOUT ROWID;
 
 -- churn_enrichment is the per-node git-churn sidecar (change A: move
 -- enrichment OUT of nodes.meta so the node hot path stops encoding

@@ -98,7 +98,6 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Run("ClassHierarchyTraverser", func(t *testing.T) { testClassHierarchyTraverser(t, factory) })
 	t.Run("FileEditingContext", func(t *testing.T) { testFileEditingContext(t, factory) })
 	t.Run("NodeDegreeByKinds", func(t *testing.T) { testNodeDegreeByKinds(t, factory) })
-	t.Run("CloneShingleSidecar", func(t *testing.T) { testCloneShingleSidecar(t, factory) })
 	t.Run("ChurnEnrichmentSidecar", func(t *testing.T) { testChurnEnrichmentSidecar(t, factory) })
 	t.Run("CoverageEnrichmentSidecar", func(t *testing.T) { testCoverageEnrichmentSidecar(t, factory) })
 	t.Run("ReleaseEnrichmentSidecar", func(t *testing.T) { testReleaseEnrichmentSidecar(t, factory) })
@@ -3265,6 +3264,7 @@ func testNodeDegreeByKinds(t *testing.T, factory Factory) {
 	}
 }
 
+/*
 // eqShingles reports whether two []uint64 are element-for-element
 // equal with order preserved — the exact contract LoadCloneShingles
 // must round-trip.
@@ -3413,7 +3413,9 @@ func testCloneShingleSidecar(t *testing.T, factory Factory) {
 	}
 }
 
-// testChurnEnrichmentSidecar mirrors the clone-shingle sidecar
+*/
+
+// testChurnEnrichmentSidecar verifies the churn enrichment sidecar
 // conformance for the churn enrichment capability (change A): write,
 // read-all vs read-by-prefix, idempotent overwrite, per-repo isolation,
 // and delete.
