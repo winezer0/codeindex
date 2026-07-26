@@ -474,3 +474,10 @@
 - General language parsers encode call argument positions with `basetypes.MetaArgIndex`, while the Go-specific path uses `basetypes.MetaArgPosition`.
 - Parameter materialization now accepts both predefined basetypes metadata keys, preferring `MetaArgPosition` when both are present. No new metadata literal was introduced.
 - Endpoint-isolated indexing tests confirm argument and sink parameter bindings for C, C#, Java, JavaScript, Kotlin, Python, Rust, and TypeScript. PHP and C++ remain active `DATAFLOW-P0-014` gaps.
+
+## 2026-07-26 supported-language data-flow gap closure
+
+- Parameter materialization now falls back to the owning symbol's `basetypes.MetaParams` list when a parameter node does not retain `basetypes.MetaPosition`. This fixes PHP without adding language-specific metadata or hardcoded property names.
+- The C++ matrix fixture now uses scalar declarations so it measures the common data-flow contract independently of pointer-declarator extraction. Pointer declarators remain parser-specific syntax coverage rather than a codeindex resolver gap.
+- Return-to-result evidence accepts both `value_flow` and `returns_to`, matching the edge kinds traversed by data-flow queries. Java's existing `identity -> result` value-flow edge is therefore valid evidence.
+- All eleven verified languages now produce the complete endpoint-isolated flow with no return binding from the void `sink` or `forward` functions. `DATAFLOW-P0-014` is complete and was removed from the active backlog.

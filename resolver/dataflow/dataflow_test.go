@@ -9,15 +9,19 @@ import (
 
 func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 	tests := []struct {
-		name string
-		meta map[string]any
+		name      string
+		meta      map[string]any
+		paramMeta map[string]any
+		ownerMeta map[string]any
 	}{
-		{name: "argument position", meta: map[string]any{basetypes.MetaArgPosition: 0}},
-		{name: "parser argument index", meta: map[string]any{basetypes.MetaArgIndex: 0}},
+		{name: "argument position", meta: map[string]any{basetypes.MetaArgPosition: 0}, paramMeta: map[string]any{basetypes.MetaPosition: 0}},
+		{name: "parser argument index", meta: map[string]any{basetypes.MetaArgIndex: 0}, paramMeta: map[string]any{basetypes.MetaPosition: 0}},
+		{name: "owner parameter names", meta: map[string]any{basetypes.MetaArgIndex: 0}, ownerMeta: map[string]any{basetypes.MetaParams: []string{"x"}}},
+		{name: "deserialized owner parameter names", meta: map[string]any{basetypes.MetaArgIndex: 0}, ownerMeta: map[string]any{basetypes.MetaParams: []any{"x"}}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			graph := argumentMaterializeGraph(test.meta)
+			graph := argumentMaterializeGraph(test.meta, test.paramMeta, test.ownerMeta)
 
 			MaterializeParams(graph)
 
@@ -29,17 +33,17 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 	}
 }
 
-func argumentMaterializeGraph(meta map[string]any) *graph_memory.Graph {
+func argumentMaterializeGraph(argMeta, paramMeta, ownerMeta map[string]any) *graph_memory.Graph {
 	graph := graph_memory.New()
 	graph.AddBatch(
 		[]*basetypes.Node{
 			{ID: "caller", Kind: basetypes.KindFunction, Name: "caller"},
-			{ID: "callee", Kind: basetypes.KindFunction, Name: "callee"},
-			{ID: "callee#param:x", Kind: basetypes.KindParam, Name: "x", Meta: map[string]any{basetypes.MetaPosition: 0}},
+			{ID: "callee", Kind: basetypes.KindFunction, Name: "callee", Meta: ownerMeta},
+			{ID: "callee#param:x", Kind: basetypes.KindParam, Name: "x", Meta: paramMeta},
 		},
 		[]*basetypes.Edge{
 			{From: "callee#param:x", To: "callee", Kind: basetypes.EdgeParamOf},
-			{From: "caller", To: "callee", Kind: basetypes.EdgeArgOf, Meta: meta},
+			{From: "caller", To: "callee", Kind: basetypes.EdgeArgOf, Meta: argMeta},
 		},
 	)
 	return graph

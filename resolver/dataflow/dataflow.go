@@ -167,6 +167,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 // with the recorded position.
 func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
 	in := g.GetInEdges(ownerID)
+	wantName := paramNameAtPosition(g.GetNode(ownerID), pos)
 	for _, e := range in {
 		if e.Kind != basetypes.EdgeParamOf {
 			continue
@@ -176,11 +177,26 @@ func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
 			continue
 		}
 		p, ok := intFromMeta(n.Meta, basetypes.MetaPosition)
-		if !ok {
-			continue
-		}
-		if p == pos {
+		if (ok && p == pos) || (!ok && wantName != "" && n.Name == wantName) {
 			return n.ID
+		}
+	}
+	return ""
+}
+
+func paramNameAtPosition(owner *basetypes.Node, pos int) string {
+	if owner == nil || owner.Meta == nil || pos < 0 {
+		return ""
+	}
+	switch params := owner.Meta[basetypes.MetaParams].(type) {
+	case []string:
+		if pos < len(params) {
+			return params[pos]
+		}
+	case []any:
+		if pos < len(params) {
+			name, _ := params[pos].(string)
+			return name
 		}
 	}
 	return ""

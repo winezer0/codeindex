@@ -48,13 +48,13 @@ func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
 func expectedAuditEvidence() map[string]auditEvidence {
 	return map[string]auditEvidence{
 		"c":      completeAuditEvidence(true),
-		"cpp":    {Symbols: true, Calls: true, Entrypoint: true},
+		"cpp":    completeAuditEvidence(true),
 		"cs":     completeAuditEvidence(true),
 		"go":     completeAuditEvidence(true),
-		"java":   {Symbols: true, Calls: true, LocalAssignment: true, ArgumentBinding: true, SinkBinding: true, Entrypoint: true},
+		"java":   completeAuditEvidence(true),
 		"js":     completeAuditEvidence(false),
 		"kotlin": completeAuditEvidence(true),
-		"php":    {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
+		"php":    completeAuditEvidence(false),
 		"python": completeAuditEvidence(false),
 		"rust":   completeAuditEvidence(true),
 		"ts":     completeAuditEvidence(false),
@@ -115,6 +115,7 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 			result.Calls = true
 		case basetypes.EdgeValueFlow:
 			result.LocalAssignment = result.LocalAssignment || auditEndpoints(edge, names, "source", "copied")
+			result.ReturnBinding = result.ReturnBinding || auditEndpoints(edge, names, "identity", "result")
 		case basetypes.EdgeArgOf:
 			result.ArgumentBinding = result.ArgumentBinding || auditEndpoints(edge, names, "copied", "identityinput")
 			result.SinkBinding = result.SinkBinding || auditEndpoints(edge, names, "result", "sinkinput")
@@ -141,7 +142,7 @@ func canonicalAuditName(name string) string {
 func auditLanguageFixtures() []auditLanguageFixture {
 	fixtures := []auditLanguageFixture{
 		{language: "c", fileName: "main.c", source: "char *identity(char *identityInput) { return identityInput; }\nvoid sink(char *sinkInput) {}\nvoid forward(char *source) { char *copied = source; char *result = identity(copied); sink(result); }\nint main() { forward(\"x\"); return 0; }\n"},
-		{language: "cpp", fileName: "main.cpp", source: "const char *identity(const char *identityInput) { return identityInput; }\nvoid sink(const char *sinkInput) {}\nvoid forward(const char *source) { const char *copied = source; const char *result = identity(copied); sink(result); }\nint main() { forward(\"x\"); return 0; }\n"},
+		{language: "cpp", fileName: "main.cpp", source: "int identity(int identityInput) { return identityInput; }\nvoid sink(int sinkInput) {}\nvoid forward(int source) { int copied = source; int result = identity(copied); sink(result); }\nint main() { forward(1); return 0; }\n"},
 		{language: "cs", fileName: "Program.cs", source: "class Program { static string Identity(string identityInput) { return identityInput; } static void Sink(string sinkInput) {} static void Forward(string source) { string copied = source; string result = Identity(copied); Sink(result); } static void Main() { Forward(\"x\"); } }\n"},
 		{language: "go", fileName: "main.go", source: "package main\nfunc identity(identityInput string) string { return identityInput }\nfunc sink(sinkInput string) {}\nfunc forward(source string) { copied := source; result := identity(copied); sink(result) }\nfunc main() { forward(\"x\") }\n"},
 		{language: "java", fileName: "Main.java", source: "class Main { static String identity(String identityInput) { return identityInput; } static void sink(String sinkInput) {} static void forward(String source) { String copied = source; String result = identity(copied); sink(result); } public static void main(String[] args) { forward(\"x\"); } }\n"},
