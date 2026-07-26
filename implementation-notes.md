@@ -381,3 +381,9 @@
 - The current audit workflow builds a full index before analysis and treats source as read-only during the audit. Live workspace freshness checks and production incremental indexing therefore do not improve current finding correctness.
 - Downgraded live freshness, incremental indexing, and asynchronous refresh to optional P2 work. They should be reconsidered only for long-running MCP services, edit-during-audit workflows, cross-commit cache reuse, or measured full-index performance pressure.
 - The active P0 sequence now starts with the shared source/sink/sanitizer registry, followed by sensitive-API reachability and argument-flow evidence.
+
+## 2026-07-26 codeindex and mgsast ownership boundary
+
+- mgsast is maintained by another developer and cannot be changed from the current codeindex work. Its future rule-engine, sanitizer, finding, SARIF, and audit-MCP tasks are recorded in `TODOLIST-mgsast.md`.
+- codeindex will not implement a second audit rule engine. Its active P0 work is to remove embedded rule-driven MCP behavior and provide a rule-neutral multi-source to multi-target data-flow query.
+- MCP is still under development, so the planned removal of `list_audit_rules`, rule-driven `taint_paths`, and `audit_sensitive_api` does not require compatibility shims. Structural `risk_hotspots` will also drop its sensitive-rule score factor.
