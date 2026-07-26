@@ -18,7 +18,6 @@ mgsast 负责：规则加载、source/sink/sanitizer、漏洞分类、严重度�
 
 | 任务 ID | 优先级 | 功能 | 作用 | 代码量 |
 |---|---|---|---|---|
-| ENTRY-P1-016 | P1 | 评估脚本语言执行根语义 | 让顶层代码可参与入口可达性分析 | 中 |
 
 ## 条件式延期
 
@@ -46,6 +45,8 @@ mgsast 负责：规则加载、source/sink/sanitizer、漏洞分类、严重度�
 - 仅在增量索引可靠后考虑任务状态机、授权、取消、超时与原子切换。
 
 ## 明确延期
+
+- 脚本语言执行根：`ENTRY-P1-016` 已完成评估但不在 codeindex 中伪造入口。JavaScript、TypeScript 和 Python parser 尚未输出文件节点到顶层调用目标的 `calls` 边；统一补齐 parser 证据后，再实现文件入口播种和 SQLite/MCP 可达性集成测试。PHP 单独具备该边不足以建立跨语言稳定合同。
 
 - 新 graph-store 接口：先使用现有只读接口和通用回退，性能证据证明缺少底层原语后再新增。
 - PageRank、社区发现、K-Core、clone search 和 vector search：已移出产品范围。

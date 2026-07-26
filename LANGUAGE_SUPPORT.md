@@ -39,6 +39,11 @@ endpoint-validated flow for this fixture. Java models its return-to-result relat
 data-flow evidence. Script languages rely on top-level execution instead of an explicit
 entrypoint node.
 
+Top-level execution roots are not currently inferred by codeindex. PHP emits a file-owned
+top-level call for this fixture, while JavaScript, TypeScript, and Python do not. A uniform
+execution-root contract is deferred until those parsers emit equivalent graph evidence;
+codeindex does not mark every script file reachable or rescan source text to guess it.
+
 The same matrix requires reversed local assignments, cross-call parameter bindings,
 return bindings to an unrelated local, and return bindings from void functions to remain
 absent for every verified language.

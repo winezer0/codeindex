@@ -487,3 +487,10 @@
 - Extended the complete per-language evidence value with negative dimensions for reversed local assignment, cross-call parameter binding, return binding to an unrelated local, and return binding sourced from a void function.
 - The matrix compares the complete structure, so any negative dimension changing to true reports the exact language and evidence category rather than passing through a positive edge-count assertion.
 - All eleven verified languages satisfy the negative contract. `QUALITY-P1-015` is complete and was removed from the active backlog.
+
+## 2026-07-26 scripting execution-root evaluation
+
+- Production indexing confirms PHP emits a `calls` edge from its file node for a top-level invocation, while JavaScript, TypeScript, and Python omit that invocation entirely. Function-internal calls remain available in all four languages.
+- Rejected marking every script file as an execution root: without a file-owned call edge it cannot make callees reachable, and it would overstate unused library modules as executable evidence.
+- Rejected source-text rescanning in codeindex because execution ownership is parser semantics and regex inference would duplicate language parsing.
+- `ENTRY-P1-016` is complete as an evaluation and removed from the active backlog. Implementation is explicitly deferred until parser output provides a uniform file-to-top-level-call edge contract; codeindex should then seed marked file nodes in entrypoint reachability and add SQLite/MCP integration coverage.
