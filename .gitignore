@@ -28,3 +28,6 @@ go.work.sum
 /testdata-indexer-old
 /test_output
 /testdata-indexer/reports
+/examples
+/.gocache
+/.gomodcache

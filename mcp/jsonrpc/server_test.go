@@ -1,0 +1,251 @@
+package jsonrpc
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/mcp"
+	"github.com/winezer0/codeindex/mcp/toolapi"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type testResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	Result  json.RawMessage `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+func TestHandleInitializeToolsListAndPing(t *testing.T) {
+	server := newTestServer(t)
+	tests := []struct {
+		name   string
+		raw    string
+		assert func(*testing.T, testResponse)
+	}{
+		{name: "initialize", raw: `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`, assert: assertInitialize},
+		{name: "tools list", raw: `{"jsonrpc":"2.0","id":"tools","method":"tools/list"}`, assert: assertToolsList},
+		{name: "ping", raw: `{"jsonrpc":"2.0","id":3,"method":"ping"}`, assert: assertEmptyObject},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, ok := server.Handle([]byte(tc.raw))
+			if !ok {
+				t.Fatalf("Handle returned no response")
+			}
+			tc.assert(t, decodeResponse(t, raw))
+		})
+	}
+}
+
+func TestHandleToolsCallReturnsContentText(t *testing.T) {
+	server := newTestServer(t)
+	raw := `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"search_symbols","arguments":{"query":"Handle","limit":5}}}`
+
+	resp := callAndDecode(t, server, raw)
+	var result toolCallResult
+	if err := json.Unmarshal(resp.Result, &result); err != nil {
+		t.Fatalf("decode tool result: %v", err)
+	}
+	if result.IsError || len(result.Content) != 1 || result.Content[0].Type != "text" {
+		t.Fatalf("tool result = %+v, want successful text content", result)
+	}
+	if !strings.Contains(result.Content[0].Text, `"id": "main.go::Handle"`) {
+		t.Fatalf("tool text = %s, want Handle result", result.Content[0].Text)
+	}
+}
+
+func TestHandleToolsCallReturnsToolErrorResult(t *testing.T) {
+	server := newTestServer(t)
+	raw := `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"search_symbols","arguments":{}}}`
+
+	resp := callAndDecode(t, server, raw)
+	if resp.Error != nil {
+		t.Fatalf("jsonrpc error = %+v, want tool result error", resp.Error)
+	}
+	var result toolCallResult
+	if err := json.Unmarshal(resp.Result, &result); err != nil {
+		t.Fatalf("decode tool result: %v", err)
+	}
+	if !result.IsError || result.Content[0].Text != "empty query" {
+		t.Fatalf("tool result = %+v, want empty query tool error", result)
+	}
+}
+
+func TestHandleProtocolErrorsAndNotifications(t *testing.T) {
+	server := newTestServer(t)
+	tests := []struct {
+		name     string
+		raw      string
+		wantCode int
+	}{
+		{name: "parse error", raw: `{`, wantCode: codeParseError},
+		{name: "invalid request", raw: `{"jsonrpc":"1.0","id":1,"method":"ping"}`, wantCode: codeInvalidRequest},
+		{name: "missing method", raw: `{"jsonrpc":"2.0","id":1}`, wantCode: codeInvalidRequest},
+		{name: "missing method handler", raw: `{"jsonrpc":"2.0","id":1,"method":"resources/list"}`, wantCode: codeMethodNotFound},
+		{name: "invalid params", raw: `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"arguments":{}}}`, wantCode: codeInvalidParams},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := callAndDecode(t, server, tc.raw)
+			if resp.Error == nil || resp.Error.Code != tc.wantCode {
+				t.Fatalf("error = %+v, want code %d", resp.Error, tc.wantCode)
+			}
+			if tc.name == "parse error" && string(resp.ID) != "null" {
+				t.Fatalf("parse error id = %s, want null", resp.ID)
+			}
+		})
+	}
+
+	if raw, ok := server.Handle([]byte(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)); ok || raw != nil {
+		t.Fatalf("notification response = %s, %v; want none", string(raw), ok)
+	}
+}
+
+func TestServeStdioProcessesLineDelimitedMessages(t *testing.T) {
+	server := newTestServer(t)
+	input := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
+		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		"",
+	}, "\n")
+	var out bytes.Buffer
+
+	err := server.ServeStdio(context.Background(), strings.NewReader(input), &out)
+	if err != nil {
+		t.Fatalf("ServeStdio: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("response lines = %d, want 2: %q", len(lines), out.String())
+	}
+	if decodeResponse(t, []byte(lines[0])).Error != nil {
+		t.Fatalf("first response has error: %s", lines[0])
+	}
+	if decodeResponse(t, []byte(lines[1])).Error != nil {
+		t.Fatalf("second response has error: %s", lines[1])
+	}
+}
+
+func TestNewServerRejectsNilRegistry(t *testing.T) {
+	_, err := NewServer(nil)
+	if !errors.Is(err, ErrNilRegistry) {
+		t.Fatalf("NewServer(nil) err = %v, want ErrNilRegistry", err)
+	}
+}
+
+func assertInitialize(t *testing.T, resp testResponse) {
+	t.Helper()
+	var result initializeResult
+	if err := json.Unmarshal(resp.Result, &result); err != nil {
+		t.Fatalf("decode initialize: %v", err)
+	}
+	if result.ProtocolVersion != protocolVersion || result.ServerInfo.Name != "codeindex" {
+		t.Fatalf("initialize = %+v, want protocol and server info", result)
+	}
+	if _, ok := result.Capabilities["tools"]; !ok {
+		t.Fatalf("capabilities = %+v, want tools", result.Capabilities)
+	}
+}
+
+func assertToolsList(t *testing.T, resp testResponse) {
+	t.Helper()
+	var result struct {
+		Tools []toolapi.ToolInfo `json:"tools"`
+	}
+	if err := json.Unmarshal(resp.Result, &result); err != nil {
+		t.Fatalf("decode tools list: %v", err)
+	}
+	if len(result.Tools) != 10 || result.Tools[0].Name != "audit_sensitive_api" {
+		t.Fatalf("tools = %+v, want stable tool list", result.Tools)
+	}
+	if result.Tools[0].InputSchema["type"] != "object" {
+		t.Fatalf("input schema = %+v, want object schema", result.Tools[0].InputSchema)
+	}
+}
+
+func assertEmptyObject(t *testing.T, resp testResponse) {
+	t.Helper()
+	if string(resp.Result) != "{}" {
+		t.Fatalf("result = %s, want {}", resp.Result)
+	}
+}
+
+func callAndDecode(t *testing.T, server *Server, raw string) testResponse {
+	t.Helper()
+	data, ok := server.Handle([]byte(raw))
+	if !ok {
+		t.Fatalf("Handle returned no response")
+	}
+	return decodeResponse(t, data)
+}
+
+func decodeResponse(t *testing.T, raw []byte) testResponse {
+	t.Helper()
+	var resp testResponse
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatalf("decode response: %v raw=%s", err, raw)
+	}
+	if resp.JSONRPC != "2.0" {
+		t.Fatalf("jsonrpc = %q, want 2.0", resp.JSONRPC)
+	}
+	return resp
+}
+
+func newTestServer(t *testing.T) *Server {
+	t.Helper()
+	g := graph_memory.New()
+	g.AddBatch(
+		[]*basetypes.Node{
+			testNode("main.go", basetypes.KindFile, "main.go", "main.go", 1),
+			testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3),
+		},
+		[]*basetypes.Edge{
+			testEdge("main.go", "main.go::Handle", basetypes.EdgeDefines, 3),
+		},
+	)
+	service, err := mcp.NewService(g)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	registry, err := toolapi.NewRegistry(service)
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	server, err := NewServer(registry)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	return server
+}
+
+func testNode(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {
+	return &basetypes.Node{
+		ID:        id,
+		Kind:      kind,
+		Name:      name,
+		FilePath:  file,
+		StartLine: line,
+		EndLine:   line,
+		Language:  "go",
+	}
+}
+
+func testEdge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
+	return &basetypes.Edge{
+		From:       from,
+		To:         to,
+		Kind:       kind,
+		SourceFile: "main.go",
+		Line:       line,
+		Origin:     basetypes.OriginASTResolved,
+	}
+}

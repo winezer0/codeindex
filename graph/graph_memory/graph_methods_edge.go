@@ -160,6 +160,11 @@ func (g *Graph) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	return true
 }
 
+// PersistEdgeAttributes 持久化既有关联边的可变属性。
+// Graph 直接保存边指针，调用方对边属性的修改已实时可见。
+func (g *Graph) PersistEdgeAttributes(e *basetypes.Edge) {
+}
+
 // RemoveEdge deletes the specified edge by source, target, and kind.
 // Returns true if the edge was found and removed. When multiple edges share the same
 // (from, to, kind) but differ in file/line, only the first one encountered is removed.

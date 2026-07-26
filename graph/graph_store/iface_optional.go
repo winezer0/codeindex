@@ -669,20 +669,6 @@ type FileMtimeDeleter interface {
 	DeleteFileMtimes(repoPrefix string, paths []string) error
 }
 
-// EdgePersister is an optional interface that backends can implement as needed.
-// Used to persist the mutable attribute fields of **existing edges** in the graph: confidence, confidence label, origin, tier, and metadata.
-// Edges are uniquely located by their full logical primary key: source node, target node, edge type, file path, and line number.
-//
-// In-memory backends do not need this interface: queries return raw edge pointer objects, and in-place field modifications are automatically persisted.
-// Disk-backed backends return independent data copies: if only the copy's attributes are modified and SetEdgeProvenance is called,
-// only the origin and tier are written; other field updates are lost.
-// This method is called when confirming edge attributes end-to-end, ensuring data updates land on all backends.
-// If no matching edge record is found, no operation is performed.
-type EdgePersister interface {
-	// PersistEdgeAttributes persists all mutable attributes of a single edge.
-	PersistEdgeAttributes(e *basetypes.Edge)
-}
-
 // EdgesByKindsScanner is an optional interface that backends can implement as needed.
 // Streams the full data of **multiple specified edge types** in a single backend round-trip.
 // Fallback: the Go layer loads all edges then filters; disk-backed storage loads the entire edge table (~286k for a gortex workspace),

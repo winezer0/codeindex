@@ -58,6 +58,9 @@ type Store interface {
 	// returns whether an actual change occurred.
 	SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool
 
+	// PersistEdgeAttributes persists mutable attributes for an existing edge.
+	PersistEdgeAttributes(e *basetypes.Edge)
+
 	// ReindexEdge re-indexes a single edge: synchronously updates the index
 	// when the target node changes.
 	ReindexEdge(e *basetypes.Edge, oldTo string)

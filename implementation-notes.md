@@ -209,6 +209,20 @@
 - TypeScript named imports now persist `MetaImportedName` on the import edge; resolver builds a file-scoped alias-to-original-name index before resolving calls.
 - Alias bindings retain the resolved import target file ID, preventing same-directory modules with identical exported names from being selected by directory reachability alone.
 - Root-level relative imports such as `./service` now probe the cleaned root-relative path even when `filepath.Dir(SourceFile)` is `.`, allowing import edges to link before alias resolution.
+## 2026-07-26 MCP P0 scope adjustment
+
+- Moved `codeindex_refresh` from P0 to P2 in `TODOLIST.md`. The first MCP implementation batch should focus on read-only database-result skills for search, symbol context, call paths, dataflow, taint paths, and sensitive API auditing.
+- Index refresh remains necessary for end-to-end MCP workflow integration, but it depends on task scheduling, workspace path policy, and indexer lifecycle management, so it is intentionally deferred until the DB-backed query tools are stable.
+
+## 2026-07-26 MCP P0 read-only query skills
+
+- Added the first read-only MCP P0 service surface under `codeindex/mcp`: `codeindex_status`, `search_symbols`, `get_symbol_context`, `get_file_summary`, `find_callers`, `find_callees`, `trace_call_path`, `flow_between`, `taint_paths`, and `audit_sensitive_api`.
+- `codeindex_status` reports a concrete state (`missing` or `ready`) from graph counts and enriches output with optional repository index metadata and SQLite database/WAL byte counts when the backend exposes those interfaces. Runtime stale comparison against the live workspace is intentionally not performed here because the MCP query layer currently receives only a graph store, not a workspace path policy.
+- `search_symbols` prefers backend symbol bundles, falls back to FTS, then name scans. The fallback path keeps repository and kind filters in the service layer so memory and SQLite stores share the same public behavior.
+- File summaries now use the actual file node ID for import edges when available rather than assuming file path equals node ID. This keeps scoped/canonical file IDs working while preserving the old path fallback.
+- Sensitive API findings use a small explicit risk rank (`critical`, `high`, `medium`, `low`) instead of lexicographic string order.
+- Unit tests use a hardcoded in-memory graph and assert exact node IDs, edge strings, call paths, data-flow paths, taint paths, and sensitive API callers. The test expectation for `FindCallees` excludes the root node because the result already carries `Root` separately.
+
 ## 2026-07-21 remaining-language truth fixtures
 
 - Added representative exact cross-file truth fixtures for C, C++, C#, JavaScript, Kotlin, PHP, Python, and Rust.
@@ -249,3 +263,19 @@
 - Replaced the global `qual_name` unique index with a scoped unique index over workspace, repository, project, language, and QualName. Opening a legacy database drops the old index before creating the scoped index.
 - Added `graph_store.RetargetEdge` for batch rewrites and `RewriteEdgeTarget` for single rewrites. Builtin, language-builtin, TypeScript alias, cross-repository, and dataflow target updates use the centralized reindex path; this also fixes the Go builtin pass previously mutating `Edge.To` without refreshing reverse indexes.
 - Added deterministic Node.ID round-trip and collision-dimension tests covering column, kind, file, and repository identity changes. These tests validate current snapshot identity and do not introduce a cross-version SymbolUID.
+
+## 2026-07-26 MCP HTTP API transport
+
+- Added `mcp/toolapi` as a transport-neutral tool registry. It maps stable tool names to the existing read-only `mcp.Service` methods, so HTTP and future MCP stdio/jsonrpc adapters can share the same tool definitions and JSON request decoding.
+- Added `mcp/httpapi` as a thin HTTP transport. It owns routing, response envelopes, body limits, and stable error-code mapping, while keeping graph query logic in `mcp.Service`.
+- The HTTP transport exposes both generic tool calls (`POST /v1/tools/{tool_name}`) and convenience routes (`POST /v1/search_symbols`, `GET /v1/status`). The generic form is the canonical shape for future MCP protocol reuse.
+- Added `cmd/codeindex-mcp` as a standalone server entrypoint. It opens an existing SQLite graph database, builds the MCP service and tool registry, and serves the HTTP API without taking ownership of indexing or refresh lifecycle.
+- Index refresh, workspace path policy, authentication, authorization, and standard MCP stdio/jsonrpc handshake are intentionally left outside this batch; they should layer on top of `toolapi.Registry` instead of duplicating per-tool dispatch.
+
+## 2026-07-26 MCP stdio JSON-RPC transport
+
+- Added `mcp/jsonrpc` as the first standard MCP transport adapter. It handles line-delimited JSON-RPC messages for `initialize`, `ping`, `tools/list`, `tools/call`, and the `notifications/initialized` notification while keeping all tool dispatch inside `toolapi.Registry`.
+- `tools/list` now returns the shared `toolapi.ToolInfo` shape with `inputSchema`, so HTTP and MCP hosts see the same tool descriptions and JSON Schema metadata.
+- `tools/call` reports tool execution failures as MCP tool results with `isError: true` instead of JSON-RPC protocol errors. Parse errors, invalid JSON-RPC requests, missing methods, and malformed tool-call params still use JSON-RPC error responses.
+- `cmd/codeindex-mcp` now supports `--transport http|stdio`. HTTP remains the default for compatibility; stdio writes only JSON-RPC responses to stdout so MCP hosts can launch it as a subprocess.
+- This transport intentionally implements only the read-only tools surface. Prompts, resources, progress notifications, cancellation handling beyond accepting the notification, and index-refresh tools remain future work.

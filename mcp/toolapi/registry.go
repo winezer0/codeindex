@@ -1,0 +1,274 @@
+// Package toolapi exposes codeindex MCP tools through a transport-neutral registry.
+package toolapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+
+	"github.com/winezer0/codeindex/mcp"
+)
+
+var (
+	// ErrNilService 表示工具注册表缺少 MCP 查询服务。
+	ErrNilService = errors.New("nil mcp service")
+	// ErrUnknownTool 表示请求的工具名未注册。
+	ErrUnknownTool = errors.New("unknown tool")
+	// ErrInvalidRequest 表示工具入参 JSON 无法解析。
+	ErrInvalidRequest = errors.New("invalid request")
+)
+
+// Handler 是 transport-neutral 的工具调用函数。
+type Handler func(json.RawMessage) (any, error)
+
+// Tool 描述一个可被 HTTP 或 MCP transport 暴露的查询工具。
+type Tool struct {
+	Name        string
+	Description string
+	InputSchema map[string]any
+	Handler     Handler
+}
+
+// ToolInfo 是对外列举工具时返回的稳定元数据。
+type ToolInfo struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+// Registry 保存工具名到查询实现的映射。
+type Registry struct {
+	tools map[string]Tool
+}
+
+// NewRegistry 基于 MCP 查询服务创建默认工具注册表。
+//
+// 入参：
+//   - service：只读 MCP 查询服务。
+//
+// 返回值：
+//   - *Registry：包含 P0 查询能力的工具注册表。
+//   - error：service 为空时返回 ErrNilService。
+func NewRegistry(service *mcp.Service) (*Registry, error) {
+	if service == nil {
+		return nil, ErrNilService
+	}
+	reg := &Registry{tools: make(map[string]Tool)}
+	reg.registerDefaults(service)
+	return reg, nil
+}
+
+// List 返回按名称排序的工具元数据。
+//
+// 返回值：
+//   - []ToolInfo：稳定排序后的工具列表。
+func (r *Registry) List() []ToolInfo {
+	if r == nil {
+		return nil
+	}
+	out := make([]ToolInfo, 0, len(r.tools))
+	for _, tool := range r.tools {
+		out = append(out, ToolInfo{
+			Name:        tool.Name,
+			Description: tool.Description,
+			InputSchema: tool.InputSchema,
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+// Call 根据工具名和 JSON 入参执行一次工具调用。
+//
+// 入参：
+//   - name：工具名称。
+//   - payload：JSON 入参，空内容按 `{}` 处理。
+//
+// 返回值：
+//   - any：工具调用结果。
+//   - error：未知工具、入参错误或业务查询错误。
+func (r *Registry) Call(name string, payload json.RawMessage) (any, error) {
+	if r == nil {
+		return nil, ErrUnknownTool
+	}
+	tool, ok := r.tools[name]
+	if !ok {
+		return nil, ErrUnknownTool
+	}
+	return tool.Handler(payload)
+}
+
+func (r *Registry) register(tool Tool) {
+	r.tools[tool.Name] = tool
+}
+
+func (r *Registry) registerDefaults(service *mcp.Service) {
+	r.register(Tool{
+		Name:        "codeindex_status",
+		Description: "Report graph database health, counts, repositories, and available query capabilities.",
+		InputSchema: objectSchema(nil, nil),
+		Handler: func(payload json.RawMessage) (any, error) {
+			if err := decode(payload, &struct{}{}); err != nil {
+				return nil, err
+			}
+			return service.CodeindexStatus()
+		},
+	})
+	r.register(Tool{
+		Name:        "search_symbols",
+		Description: "Search code symbols by name, qualified name, ID, or fuzzy text.",
+		InputSchema: objectSchema(map[string]any{
+			"query":       stringSchema("Symbol name, qualified name, ID, or fuzzy query text."),
+			"limit":       integerSchema("Maximum number of results."),
+			"repo_prefix": stringSchema("Optional repository prefix filter."),
+			"kinds":       stringArraySchema("Optional node kind filters."),
+		}, []string{"query"}),
+		Handler: wrap(service.SearchSymbols),
+	})
+	r.register(Tool{
+		Name:        "get_symbol_context",
+		Description: "Return a symbol definition with adjacent edges, callers, callees, and data-flow evidence.",
+		InputSchema: objectSchema(map[string]any{
+			"id":         stringSchema("Exact node ID."),
+			"query":      stringSchema("Symbol ID, qualified name, or fuzzy name."),
+			"max_edges":  integerSchema("Maximum adjacent edges."),
+			"edge_kinds": stringArraySchema("Optional edge kind filters."),
+		}, nil),
+		Handler: wrap(service.GetSymbolContext),
+	})
+	r.register(Tool{
+		Name:        "get_file_summary",
+		Description: "Summarize symbols, imports, calls, data flow, and sensitive API usage for one file.",
+		InputSchema: objectSchema(map[string]any{
+			"file_path": stringSchema("Repository-relative file path."),
+		}, []string{"file_path"}),
+		Handler: wrap(service.GetFileSummary),
+	})
+	r.register(Tool{
+		Name:        "find_callers",
+		Description: "Find bounded callers for a target symbol.",
+		InputSchema: callQuerySchema(),
+		Handler:     wrap(service.FindCallers),
+	})
+	r.register(Tool{
+		Name:        "find_callees",
+		Description: "Find bounded callees for a target symbol.",
+		InputSchema: callQuerySchema(),
+		Handler:     wrap(service.FindCallees),
+	})
+	r.register(Tool{
+		Name:        "trace_call_path",
+		Description: "Trace bounded call paths between two symbols.",
+		InputSchema: objectSchema(map[string]any{
+			"source":    stringSchema("Source symbol query."),
+			"target":    stringSchema("Target symbol query."),
+			"max_depth": integerSchema("Maximum call graph traversal depth."),
+			"limit":     integerSchema("Maximum number of paths."),
+		}, []string{"source", "target"}),
+		Handler: wrap(service.TraceCallPath),
+	})
+	r.register(Tool{
+		Name:        "flow_between",
+		Description: "Find data-flow paths between source and sink node IDs.",
+		InputSchema: objectSchema(map[string]any{
+			"source_id": stringSchema("Source node ID."),
+			"sink_id":   stringSchema("Sink node ID."),
+			"max_depth": integerSchema("Maximum data-flow traversal depth."),
+			"limit":     integerSchema("Maximum number of paths."),
+			"min_tier":  stringSchema("Minimum accepted confidence tier."),
+		}, []string{"source_id", "sink_id"}),
+		Handler: wrap(service.FlowBetween),
+	})
+	r.register(Tool{
+		Name:        "taint_paths",
+		Description: "Find taint paths between source and sink patterns.",
+		InputSchema: objectSchema(map[string]any{
+			"source_pattern": stringSchema("Source taint pattern."),
+			"sink_pattern":   stringSchema("Sink taint pattern."),
+			"max_depth":      integerSchema("Maximum data-flow traversal depth."),
+			"limit":          integerSchema("Maximum number of findings."),
+			"min_tier":       stringSchema("Minimum accepted confidence tier."),
+		}, []string{"source_pattern", "sink_pattern"}),
+		Handler: wrap(service.TaintPaths),
+	})
+	r.register(Tool{
+		Name:        "audit_sensitive_api",
+		Description: "Audit sensitive API sinks and return caller evidence.",
+		InputSchema: objectSchema(map[string]any{
+			"rules": objectArraySchema("Optional sensitive API rules."),
+			"limit": integerSchema("Maximum number of findings."),
+		}, nil),
+		Handler: wrap(service.AuditSensitiveAPI),
+	})
+}
+
+func objectSchema(properties map[string]any, required []string) map[string]any {
+	if properties == nil {
+		properties = map[string]any{}
+	}
+	out := map[string]any{
+		"type":       "object",
+		"properties": properties,
+	}
+	if len(required) > 0 {
+		out["required"] = required
+	}
+	return out
+}
+
+func callQuerySchema() map[string]any {
+	return objectSchema(map[string]any{
+		"symbol": stringSchema("Target symbol query."),
+		"depth":  integerSchema("Maximum call graph traversal depth."),
+		"limit":  integerSchema("Maximum number of results."),
+	}, []string{"symbol"})
+}
+
+func stringSchema(description string) map[string]any {
+	return map[string]any{"type": "string", "description": description}
+}
+
+func integerSchema(description string) map[string]any {
+	return map[string]any{"type": "integer", "description": description}
+}
+
+func stringArraySchema(description string) map[string]any {
+	return map[string]any{
+		"type":        "array",
+		"description": description,
+		"items":       map[string]any{"type": "string"},
+	}
+}
+
+func objectArraySchema(description string) map[string]any {
+	return map[string]any{
+		"type":        "array",
+		"description": description,
+		"items":       map[string]any{"type": "object"},
+	}
+}
+
+func wrap[Req any, Res any](fn func(Req) (Res, error)) Handler {
+	return func(payload json.RawMessage) (any, error) {
+		var req Req
+		if err := decode(payload, &req); err != nil {
+			return nil, err
+		}
+		return fn(req)
+	}
+}
+
+func decode(payload json.RawMessage, out any) error {
+	trimmed := bytes.TrimSpace(payload)
+	if len(trimmed) == 0 {
+		trimmed = []byte("{}")
+	}
+	if err := json.Unmarshal(trimmed, out); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalidRequest, err)
+	}
+	return nil
+}

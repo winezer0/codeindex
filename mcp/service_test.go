@@ -1,0 +1,289 @@
+package mcp
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
+	svc := newTestService(t)
+
+	got, err := svc.CodeindexStatus()
+	if err != nil {
+		t.Fatalf("CodeindexStatus: %v", err)
+	}
+	if !got.Ready {
+		t.Fatalf("CodeindexStatus Ready = false, want true")
+	}
+	if got.State != "ready" {
+		t.Fatalf("CodeindexStatus State = %q, want ready", got.State)
+	}
+	if got.NodeCount != 8 {
+		t.Fatalf("NodeCount = %d, want 8", got.NodeCount)
+	}
+	if got.EdgeCount != 8 {
+		t.Fatalf("EdgeCount = %d, want 8", got.EdgeCount)
+	}
+	if got.FileCount != 1 {
+		t.Fatalf("FileCount = %d, want 1", got.FileCount)
+	}
+	if !got.Capabilities["dataflow_query_engine"] {
+		t.Fatalf("dataflow_query_engine capability missing")
+	}
+}
+
+func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
+	svc := newTestService(t)
+
+	hits, err := svc.SearchSymbols(SearchSymbolsRequest{Query: "Handle", Limit: 5})
+	if err != nil {
+		t.Fatalf("SearchSymbols: %v", err)
+	}
+	if len(hits) != 1 || hits[0].Node.ID != "main.go::Handle" {
+		t.Fatalf("SearchSymbols returned %+v, want Handle", hits)
+	}
+	assertStringSlice(t, edgeStrings(hits[0].Node.ID, hits[0].OutEdges), []string{
+		"main.go::Handle-calls-main.go::RunCommand",
+	})
+
+	ctx, err := svc.GetSymbolContext(SymbolContextRequest{Query: "Handle"})
+	if err != nil {
+		t.Fatalf("GetSymbolContext: %v", err)
+	}
+	if ctx.Node.ID != "main.go::Handle" {
+		t.Fatalf("context node = %q, want Handle", ctx.Node.ID)
+	}
+	if len(ctx.Callees) != 1 {
+		t.Fatalf("callee count = %d, want 1", len(ctx.Callees))
+	}
+	if len(ctx.DataFlows) == 0 {
+		t.Fatalf("expected dataflow evidence in symbol context")
+	}
+	assertStringSlice(t, nodeIDs(ctx.Callees), []string{"main.go::RunCommand"})
+	assertStringSlice(t, edgeStrings(ctx.Node.ID, ctx.DataFlows), []string{
+		"main.go::Handle#param:input-value_flow-main.go::Handle#local:tmp@+1",
+	})
+}
+
+func TestCallsAndTraceCallPath(t *testing.T) {
+	svc := newTestService(t)
+
+	callees, err := svc.FindCallees(CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5})
+	if err != nil {
+		t.Fatalf("FindCallees: %v", err)
+	}
+	assertStringSlice(t, nodeIDs(callees.Nodes), []string{
+		"main.go::RunCommand",
+		"std::os/exec::Command",
+	})
+	assertStringSlice(t, edgeStrings(callees.Root.ID, callees.Edges), []string{
+		"main.go::Handle-calls-main.go::RunCommand",
+		"main.go::RunCommand-calls-std::os/exec::Command",
+	})
+
+	callers, err := svc.FindCallers(CallQueryRequest{Symbol: "std::os/exec::Command", Depth: 2, Limit: 5})
+	if err != nil {
+		t.Fatalf("FindCallers: %v", err)
+	}
+	assertStringSlice(t, nodeIDs(callers.Nodes), []string{
+		"main.go::RunCommand",
+		"main.go::Handle",
+	})
+
+	path, err := svc.TraceCallPath(CallPathRequest{
+		Source: "main.go::Handle",
+		Target: "std::os/exec::Command",
+		Limit:  3,
+	})
+	if err != nil {
+		t.Fatalf("TraceCallPath: %v", err)
+	}
+	if len(path.Paths) != 1 {
+		t.Fatalf("path count = %d, want 1", len(path.Paths))
+	}
+	want := []string{"main.go::Handle", "main.go::RunCommand", "std::os/exec::Command"}
+	assertStringSlice(t, path.Paths[0].NodeIDs, want)
+	assertStringSlice(t, edgeStrings("", path.Paths[0].Edges), []string{
+		"main.go::Handle-calls-main.go::RunCommand",
+		"main.go::RunCommand-calls-std::os/exec::Command",
+	})
+}
+
+func TestFileSummaryFlowTaintAndSensitiveAudit(t *testing.T) {
+	svc := newTestService(t)
+
+	summary, err := svc.GetFileSummary(FileSummaryRequest{FilePath: "main.go"})
+	if err != nil {
+		t.Fatalf("GetFileSummary: %v", err)
+	}
+	if len(summary.Symbols) != 6 {
+		t.Fatalf("summary symbols = %d, want 6", len(summary.Symbols))
+	}
+	assertStringSlice(t, nodeIDs(summary.Symbols), []string{
+		"main.go::Handle",
+		"main.go::Handle#local:tmp@+1",
+		"main.go::Handle#param:input",
+		"main.go::RunCommand",
+		"main.go::RunCommand#param:cmd",
+		"main.go::Safe",
+	})
+	assertStringSlice(t, edgeStrings("", summary.Calls), []string{
+		"main.go::Handle-calls-main.go::RunCommand",
+		"main.go::RunCommand-calls-std::os/exec::Command",
+	})
+	assertStringSlice(t, edgeStrings("", summary.DataFlows), []string{
+		"main.go::Handle#local:tmp@+1-arg_of-main.go::RunCommand#param:cmd",
+		"main.go::Handle#param:input-value_flow-main.go::Handle#local:tmp@+1",
+	})
+	if summary.SensitiveAPICount != 1 {
+		t.Fatalf("sensitive API count = %d, want 1", summary.SensitiveAPICount)
+	}
+
+	flow, err := svc.FlowBetween(FlowBetweenRequest{
+		SourceID: "main.go::Handle#param:input",
+		SinkID:   "main.go::RunCommand#param:cmd",
+	})
+	if err != nil {
+		t.Fatalf("FlowBetween: %v", err)
+	}
+	if len(flow.Paths) != 1 {
+		t.Fatalf("flow paths = %d, want 1", len(flow.Paths))
+	}
+	assertStringSlice(t, flow.Paths[0].IDs, []string{
+		"main.go::Handle#param:input",
+		"main.go::Handle#local:tmp@+1",
+		"main.go::RunCommand#param:cmd",
+	})
+
+	taint, err := svc.TaintPaths(TaintPathsRequest{
+		SourcePattern: "exact:input kind:param",
+		SinkPattern:   "exact:cmd kind:param",
+	})
+	if err != nil {
+		t.Fatalf("TaintPaths: %v", err)
+	}
+	if len(taint.Findings) != 1 {
+		t.Fatalf("taint findings = %d, want 1", len(taint.Findings))
+	}
+	assertStringSlice(t, taint.Findings[0].Paths[0].IDs, []string{
+		"main.go::Handle#param:input",
+		"main.go::Handle#local:tmp@+1",
+		"main.go::RunCommand#param:cmd",
+	})
+
+	audit, err := svc.AuditSensitiveAPI(AuditSensitiveAPIRequest{Limit: 5})
+	if err != nil {
+		t.Fatalf("AuditSensitiveAPI: %v", err)
+	}
+	if len(audit.Findings) != 1 {
+		t.Fatalf("audit findings = %d, want 1", len(audit.Findings))
+	}
+	if audit.Findings[0].Sink.ID != "std::os/exec::Command" {
+		t.Fatalf("audit sink = %q, want Command", audit.Findings[0].Sink.ID)
+	}
+	assertStringSlice(t, nodeIDs(audit.Findings[0].Callers), []string{"main.go::RunCommand"})
+}
+
+func TestServiceValidationErrors(t *testing.T) {
+	if _, err := NewService(nil); !errors.Is(err, ErrNilStore) {
+		t.Fatalf("NewService(nil) err = %v, want ErrNilStore", err)
+	}
+	svc := newTestService(t)
+	if _, err := svc.SearchSymbols(SearchSymbolsRequest{}); !errors.Is(err, ErrEmptyQuery) {
+		t.Fatalf("SearchSymbols empty err = %v, want ErrEmptyQuery", err)
+	}
+	if _, err := svc.GetSymbolContext(SymbolContextRequest{Query: "missing"}); !errors.Is(err, ErrNodeNotFound) {
+		t.Fatalf("GetSymbolContext missing err = %v, want ErrNodeNotFound", err)
+	}
+}
+
+func newTestService(t *testing.T) *Service {
+	t.Helper()
+	g := graph_memory.New()
+	g.AddBatch(testNodes(), testEdges())
+	svc, err := NewService(g)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	return svc
+}
+
+func testNodes() []*basetypes.Node {
+	return []*basetypes.Node{
+		node("main.go", basetypes.KindFile, "main.go", "main.go", 1),
+		node("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3),
+		node("main.go::RunCommand", basetypes.KindFunction, "RunCommand", "main.go", 10),
+		node("main.go::Handle#param:input", basetypes.KindParam, "input", "main.go", 3),
+		node("main.go::RunCommand#param:cmd", basetypes.KindParam, "cmd", "main.go", 10),
+		node("main.go::Handle#local:tmp@+1", basetypes.KindLocal, "tmp", "main.go", 4),
+		node("std::os/exec::Command", basetypes.KindFunction, "Command", "stdlib.go", 1),
+		node("main.go::Safe", basetypes.KindFunction, "Safe", "main.go", 20),
+	}
+}
+
+func testEdges() []*basetypes.Edge {
+	return []*basetypes.Edge{
+		edge("main.go", "main.go::Handle", basetypes.EdgeDefines, 3),
+		edge("main.go", "main.go::RunCommand", basetypes.EdgeDefines, 10),
+		edge("main.go::Handle", "main.go::RunCommand", basetypes.EdgeCalls, 5),
+		edge("main.go::RunCommand", "std::os/exec::Command", basetypes.EdgeCalls, 12),
+		edge("main.go::Handle#param:input", "main.go::Handle", basetypes.EdgeParamOf, 3),
+		edge("main.go::RunCommand#param:cmd", "main.go::RunCommand", basetypes.EdgeParamOf, 10),
+		edge("main.go::Handle#param:input", "main.go::Handle#local:tmp@+1", basetypes.EdgeValueFlow, 4),
+		edge("main.go::Handle#local:tmp@+1", "main.go::RunCommand#param:cmd", basetypes.EdgeArgOf, 5),
+	}
+}
+
+func node(id string, kind basetypes.NodeKind, name, file string, line int) *basetypes.Node {
+	return &basetypes.Node{
+		ID:        id,
+		Kind:      kind,
+		Name:      name,
+		FilePath:  file,
+		StartLine: line,
+		EndLine:   line,
+		Language:  "go",
+	}
+}
+
+func edge(from, to string, kind basetypes.EdgeKind, line int) *basetypes.Edge {
+	return &basetypes.Edge{
+		From:       from,
+		To:         to,
+		Kind:       kind,
+		SourceFile: "main.go",
+		Line:       line,
+		Origin:     basetypes.OriginASTResolved,
+	}
+}
+
+func assertStringSlice(t *testing.T, got, want []string) {
+	t.Helper()
+	if len(got) != len(want) {
+		t.Fatalf("len = %d, want %d: got %v", len(got), len(want), got)
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			t.Fatalf("item %d = %q, want %q: got %v", i, got[i], want[i], got)
+		}
+	}
+}
+
+func nodeIDs(nodes []NodeInfo) []string {
+	out := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		out = append(out, n.ID)
+	}
+	return out
+}
+
+func edgeStrings(_ string, edges []EdgeInfo) []string {
+	out := make([]string, 0, len(edges))
+	for _, e := range edges {
+		out = append(out, e.From+"-"+string(e.Kind)+"-"+e.To)
+	}
+	return out
+}
