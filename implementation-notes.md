@@ -453,3 +453,11 @@
 - Covered callers, callees, call paths, file summaries, and multi-path data-flow queries, including stable ordering, Origin/Tier/Via, confidence, scan counts, and normal completion.
 - Covered `limit`, `max_depth`, and `scan_budget` truncation across call and data-flow traversal, plus file-summary scan-budget behavior.
 - Included two data-flow paths with different edge evidence so equality checks exercise path ranking and evidence preservation rather than a trivial single-path case.
+
+## 2026-07-26 feature-isolated audit evidence matrix
+
+- Replaced edge-kind presence checks with one endpoint-isolated flow per language: `source -> copied -> identity(parameter) -> result -> sink(parameter)`.
+- Matrix cells now require exact normalized endpoint names for local assignment, identity argument binding, return-to-result binding, and sink argument binding.
+- Only Go currently emits the complete endpoint-validated flow. Several languages emit edge kinds without binding them to the expected parameter nodes, which the previous matrix incorrectly reported as usable audit evidence.
+- Added an explicit negative dimension for `returns_to` edges sourced from void `sink` or `forward` functions. C, PHP, Python, and Rust currently expose this defect and are retained as measured failing capabilities pending the next repair task.
+- Updated `LANGUAGE_SUPPORT.md` to distinguish verified endpoint evidence from mere edge-kind presence.

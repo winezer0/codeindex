@@ -15,29 +15,29 @@ Supported means the parser extractor is registered and the indexing fixture prod
 
 ## Audit evidence matrix
 
-The production Indexer is also tested with one hardcoded source-to-call fixture per
-supported language. `Yes` means that evidence is emitted for the current minimal fixture;
-`No` identifies an unavailable enhancement and does not by itself make the language
-unsupported.
+The production Indexer is tested with one hardcoded feature-isolated flow per supported
+language: `source -> copied -> identity(parameter) -> result -> sink(parameter)`. Matrix
+cells require the exact expected endpoint names, not merely the presence of an edge kind.
 
-| Language | Symbols | Calls | `arg_of` | `value_flow` | `returns_to` | Explicit entrypoint |
+| Language | Local assignment | Identity argument | Return to result | Sink argument | Invalid void return | Explicit entrypoint |
 | --- | --- | --- | --- | --- | --- | --- |
-| C | Yes | Yes | Yes | No | Yes | Yes |
-| C++ | Yes | Yes | Yes | No | No | Yes |
-| C# | Yes | Yes | Yes | No | No | Yes |
+| C | Yes | No | No | No | Yes | Yes |
+| C++ | No | No | No | No | No | Yes |
+| C# | Yes | No | Yes | No | No | Yes |
 | Go | Yes | Yes | Yes | Yes | No | Yes |
-| Java | Yes | Yes | Yes | No | No | Yes |
-| JavaScript | Yes | Yes | Yes | Yes | No | No |
-| Kotlin | Yes | Yes | Yes | No | No | Yes |
-| PHP | Yes | Yes | Yes | Yes | No | No |
-| Python | Yes | Yes | Yes | Yes | No | No |
-| Rust | Yes | Yes | Yes | No | No | Yes |
-| TypeScript | Yes | Yes | Yes | Yes | No | No |
+| Java | Yes | No | No | No | No | Yes |
+| JavaScript | Yes | No | Yes | No | No | No |
+| Kotlin | Yes | No | Yes | No | No | Yes |
+| PHP | Yes | No | No | No | Yes | No |
+| Python | Yes | No | No | No | Yes | No |
+| Rust | Yes | No | No | No | Yes | Yes |
+| TypeScript | Yes | No | Yes | No | No | No |
 
-All verified languages therefore provide the minimum cross-procedure audit evidence:
-function or method symbols, call edges, and argument-to-parameter binding. Consumers must
-check the matrix before requiring intraprocedural value flow, return binding, or explicit
-entrypoint evidence from a language.
+All verified languages still emit function or method symbols and call edges. Only Go
+currently emits the complete endpoint-validated flow for this fixture. `Invalid void
+return` is a confirmed quality defect, not a supported capability. Consumers must treat a
+`No` cell as unavailable evidence until the corresponding extractor and resolver behavior
+is fixed and this matrix changes in the same commit.
 
 ## Deferred languages
 

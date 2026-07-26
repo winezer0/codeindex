@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -22,12 +23,14 @@ type auditLanguageFixture struct {
 }
 
 type auditEvidence struct {
-	Symbols    bool
-	Calls      bool
-	ValueFlow  bool
-	ArgOf      bool
-	ReturnsTo  bool
-	Entrypoint bool
+	Symbols           bool
+	Calls             bool
+	LocalAssignment   bool
+	ArgumentBinding   bool
+	ReturnBinding     bool
+	SinkBinding       bool
+	Entrypoint        bool
+	VoidReturnBinding bool
 }
 
 // TestSupportedLanguageAuditEvidenceMatrix 固化生产索引器对已支持语言输出的审计证据能力。
@@ -44,17 +47,24 @@ func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
 
 func expectedAuditEvidence() map[string]auditEvidence {
 	return map[string]auditEvidence{
-		"c":      {Symbols: true, Calls: true, ArgOf: true, ReturnsTo: true, Entrypoint: true},
-		"cpp":    {Symbols: true, Calls: true, ArgOf: true, Entrypoint: true},
-		"cs":     {Symbols: true, Calls: true, ArgOf: true, Entrypoint: true},
-		"go":     {Symbols: true, Calls: true, ValueFlow: true, ArgOf: true, Entrypoint: true},
-		"java":   {Symbols: true, Calls: true, ArgOf: true, Entrypoint: true},
-		"js":     {Symbols: true, Calls: true, ValueFlow: true, ArgOf: true},
-		"kotlin": {Symbols: true, Calls: true, ArgOf: true, Entrypoint: true},
-		"php":    {Symbols: true, Calls: true, ValueFlow: true, ArgOf: true},
-		"python": {Symbols: true, Calls: true, ValueFlow: true, ArgOf: true},
-		"rust":   {Symbols: true, Calls: true, ArgOf: true, Entrypoint: true},
-		"ts":     {Symbols: true, Calls: true, ValueFlow: true, ArgOf: true},
+		"c":      {Symbols: true, Calls: true, LocalAssignment: true, Entrypoint: true, VoidReturnBinding: true},
+		"cpp":    {Symbols: true, Calls: true, Entrypoint: true},
+		"cs":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
+		"go":     completeAuditEvidence(true),
+		"java":   {Symbols: true, Calls: true, LocalAssignment: true, Entrypoint: true},
+		"js":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
+		"kotlin": {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true, Entrypoint: true},
+		"php":    {Symbols: true, Calls: true, LocalAssignment: true, VoidReturnBinding: true},
+		"python": {Symbols: true, Calls: true, LocalAssignment: true, VoidReturnBinding: true},
+		"rust":   {Symbols: true, Calls: true, LocalAssignment: true, Entrypoint: true, VoidReturnBinding: true},
+		"ts":     {Symbols: true, Calls: true, LocalAssignment: true, ReturnBinding: true},
+	}
+}
+
+func completeAuditEvidence(entrypoint bool) auditEvidence {
+	return auditEvidence{
+		Symbols: true, Calls: true, LocalAssignment: true, ArgumentBinding: true,
+		ReturnBinding: true, SinkBinding: true, Entrypoint: entrypoint,
 	}
 }
 
@@ -83,6 +93,7 @@ func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes
 
 func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) auditEvidence {
 	result := auditEvidence{}
+	names := make(map[string]string, len(nodes))
 	for _, node := range nodes {
 		if node == nil {
 			continue
@@ -90,6 +101,7 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 		if node.Kind == basetypes.KindFunction || node.Kind == basetypes.KindMethod {
 			result.Symbols = true
 		}
+		names[node.ID] = canonicalAuditName(node.Name)
 		if len(entrypoints.EntryPointKinds(node)) > 0 || node.Name == "main" || node.Name == "Main" {
 			result.Entrypoint = true
 		}
@@ -102,11 +114,14 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 		case basetypes.EdgeCalls:
 			result.Calls = true
 		case basetypes.EdgeValueFlow:
-			result.ValueFlow = true
+			result.LocalAssignment = result.LocalAssignment || auditEndpoints(edge, names, "source", "copied")
 		case basetypes.EdgeArgOf:
-			result.ArgOf = true
+			result.ArgumentBinding = result.ArgumentBinding || auditEndpoints(edge, names, "copied", "identityinput")
+			result.SinkBinding = result.SinkBinding || auditEndpoints(edge, names, "result", "sinkinput")
 		case basetypes.EdgeReturnsTo:
-			result.ReturnsTo = true
+			result.ReturnBinding = result.ReturnBinding || auditEndpoints(edge, names, "identity", "result")
+			from := names[edge.From]
+			result.VoidReturnBinding = result.VoidReturnBinding || from == "sink" || from == "forward"
 		case basetypes.EdgeFrameworkEntry:
 			result.Entrypoint = true
 		}
@@ -114,19 +129,27 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 	return result
 }
 
+func auditEndpoints(edge *basetypes.Edge, names map[string]string, from, to string) bool {
+	return names[edge.From] == from && names[edge.To] == to
+}
+
+func canonicalAuditName(name string) string {
+	return strings.ReplaceAll(strings.ToLower(name), "_", "")
+}
+
 func auditLanguageFixtures() []auditLanguageFixture {
 	fixtures := []auditLanguageFixture{
-		{language: "c", fileName: "main.c", source: "void sink(char *value) {}\nvoid forward(char *input) { sink(input); }\nint main() { forward(\"x\"); return 0; }\n"},
-		{language: "cpp", fileName: "main.cpp", source: "void sink(const char *value) {}\nvoid forward(const char *input) { sink(input); }\nint main() { forward(\"x\"); return 0; }\n"},
-		{language: "cs", fileName: "Program.cs", source: "class Program { static void Sink(string value) {} static void Forward(string input) { Sink(input); } static void Main() { Forward(\"x\"); } }\n"},
-		{language: "go", fileName: "main.go", source: "package main\nfunc sink(value string) {}\nfunc forward(input string) { copied := input; sink(copied) }\nfunc main() { forward(\"x\") }\n"},
-		{language: "java", fileName: "Main.java", source: "class Main { static void sink(String value) {} static void forward(String input) { sink(input); } public static void main(String[] args) { forward(\"x\"); } }\n"},
-		{language: "js", fileName: "main.js", source: "function sink(value) {}\nfunction forward(input) { const copied = input; sink(copied); }\nforward('x');\n"},
-		{language: "kotlin", fileName: "Main.kt", source: "fun sink(value: String) {}\nfun forward(input: String) { sink(input) }\nfun main() { forward(\"x\") }\n"},
-		{language: "php", fileName: "main.php", source: "<?php\nfunction sink($value) {}\nfunction forward($input) { $copied = $input; sink($copied); }\nforward('x');\n"},
-		{language: "python", fileName: "main.py", source: "def sink(value):\n    pass\ndef forward(input):\n    copied = input\n    sink(copied)\nforward('x')\n"},
-		{language: "rust", fileName: "main.rs", source: "fn sink(value: &str) {}\nfn forward(input: &str) { sink(input); }\nfn main() { forward(\"x\"); }\n"},
-		{language: "ts", fileName: "main.ts", source: "function sink(value: string): void {}\nfunction forward(input: string): void { const copied = input; sink(copied); }\nforward('x');\n"},
+		{language: "c", fileName: "main.c", source: "char *identity(char *identityInput) { return identityInput; }\nvoid sink(char *sinkInput) {}\nvoid forward(char *source) { char *copied = source; char *result = identity(copied); sink(result); }\nint main() { forward(\"x\"); return 0; }\n"},
+		{language: "cpp", fileName: "main.cpp", source: "const char *identity(const char *identityInput) { return identityInput; }\nvoid sink(const char *sinkInput) {}\nvoid forward(const char *source) { const char *copied = source; const char *result = identity(copied); sink(result); }\nint main() { forward(\"x\"); return 0; }\n"},
+		{language: "cs", fileName: "Program.cs", source: "class Program { static string Identity(string identityInput) { return identityInput; } static void Sink(string sinkInput) {} static void Forward(string source) { string copied = source; string result = Identity(copied); Sink(result); } static void Main() { Forward(\"x\"); } }\n"},
+		{language: "go", fileName: "main.go", source: "package main\nfunc identity(identityInput string) string { return identityInput }\nfunc sink(sinkInput string) {}\nfunc forward(source string) { copied := source; result := identity(copied); sink(result) }\nfunc main() { forward(\"x\") }\n"},
+		{language: "java", fileName: "Main.java", source: "class Main { static String identity(String identityInput) { return identityInput; } static void sink(String sinkInput) {} static void forward(String source) { String copied = source; String result = identity(copied); sink(result); } public static void main(String[] args) { forward(\"x\"); } }\n"},
+		{language: "js", fileName: "main.js", source: "function identity(identityInput) { return identityInput; }\nfunction sink(sinkInput) {}\nfunction forward(source) { const copied = source; const result = identity(copied); sink(result); }\nforward('x');\n"},
+		{language: "kotlin", fileName: "Main.kt", source: "fun identity(identityInput: String): String { return identityInput }\nfun sink(sinkInput: String) {}\nfun forward(source: String) { val copied = source; val result = identity(copied); sink(result) }\nfun main() { forward(\"x\") }\n"},
+		{language: "php", fileName: "main.php", source: "<?php\nfunction identity($identityInput) { return $identityInput; }\nfunction sink($sinkInput) {}\nfunction forward($source) { $copied = $source; $result = identity($copied); sink($result); }\nforward('x');\n"},
+		{language: "python", fileName: "main.py", source: "def identity(identityInput):\n    return identityInput\ndef sink(sinkInput):\n    pass\ndef forward(source):\n    copied = source\n    result = identity(copied)\n    sink(result)\nforward('x')\n"},
+		{language: "rust", fileName: "main.rs", source: "fn identity(identity_input: &str) -> &str { identity_input }\nfn sink(sink_input: &str) {}\nfn forward(source: &str) { let copied = source; let result = identity(copied); sink(result); }\nfn main() { forward(\"x\"); }\n"},
+		{language: "ts", fileName: "main.ts", source: "function identity(identityInput: string): string { return identityInput; }\nfunction sink(sinkInput: string): void {}\nfunction forward(source: string): void { const copied = source; const result = identity(copied); sink(result); }\nforward('x');\n"},
 	}
 	sort.SliceStable(fixtures, func(i, j int) bool { return fixtures[i].language < fixtures[j].language })
 	return fixtures
