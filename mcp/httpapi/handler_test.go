@@ -38,10 +38,9 @@ func TestHandlerHealthAndTools(t *testing.T) {
 func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
-		"audit_sensitive_api", "codeindex_status", "dead_code_candidates", "dependency_impact",
+		"codeindex_status", "dead_code_candidates", "dependency_impact",
 		"explain_node_edges", "find_callees", "find_callers", "find_entrypoints", "flow_between",
-		"get_file_summary", "get_symbol_context", "list_audit_rules", "risk_hotspots",
-		"search_symbols", "taint_paths", "trace_call_path",
+		"get_file_summary", "get_symbol_context", "risk_hotspots", "search_symbols", "trace_call_path",
 	}
 	if len(tools) != len(want) {
 		t.Fatalf("tool count = %d, want %d", len(tools), len(want))

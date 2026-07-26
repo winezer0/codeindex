@@ -113,14 +113,13 @@ type FileSummaryRequest struct {
 
 // FileSummaryResult summarizes a file-level subgraph.
 type FileSummaryResult struct {
-	FilePath          string         `json:"file_path"`
-	FileNode          *NodeInfo      `json:"file_node,omitempty"`
-	Symbols           []NodeInfo     `json:"symbols,omitempty"`
-	Imports           []EdgeInfo     `json:"imports,omitempty"`
-	Calls             []EdgeInfo     `json:"calls,omitempty"`
-	DataFlows         []EdgeInfo     `json:"data_flows,omitempty"`
-	SensitiveAPICount int            `json:"sensitive_api_count"`
-	KindCounts        map[string]int `json:"kind_counts,omitempty"`
+	FilePath   string         `json:"file_path"`
+	FileNode   *NodeInfo      `json:"file_node,omitempty"`
+	Symbols    []NodeInfo     `json:"symbols,omitempty"`
+	Imports    []EdgeInfo     `json:"imports,omitempty"`
+	Calls      []EdgeInfo     `json:"calls,omitempty"`
+	DataFlows  []EdgeInfo     `json:"data_flows,omitempty"`
+	KindCounts map[string]int `json:"kind_counts,omitempty"`
 }
 
 // CallQueryRequest configures caller or callee lookup.
@@ -170,49 +169,6 @@ type FlowBetweenResult struct {
 	Paths []dataflow.Path `json:"paths,omitempty"`
 }
 
-// TaintPathsRequest configures taint path lookup.
-type TaintPathsRequest struct {
-	SourcePattern string `json:"source_pattern"`
-	SinkPattern   string `json:"sink_pattern"`
-	MaxDepth      int    `json:"max_depth,omitempty"`
-	Limit         int    `json:"limit,omitempty"`
-	MinTier       string `json:"min_tier,omitempty"`
-}
-
-// TaintPathsResult contains taint findings.
-type TaintPathsResult struct {
-	Findings []dataflow.TaintFinding `json:"findings,omitempty"`
-}
-
-// SensitiveAPIRule describes one sink matching rule.
-type SensitiveAPIRule struct {
-	ID       string             `json:"id"`
-	Name     string             `json:"name"`
-	Kind     basetypes.NodeKind `json:"kind,omitempty"`
-	Risk     string             `json:"risk"`
-	Category string             `json:"category"`
-}
-
-// SensitiveAPIFinding reports one sensitive API use with graph evidence.
-type SensitiveAPIFinding struct {
-	Rule     SensitiveAPIRule `json:"rule"`
-	Sink     NodeInfo         `json:"sink"`
-	Callers  []NodeInfo       `json:"callers,omitempty"`
-	InEdges  []EdgeInfo       `json:"in_edges,omitempty"`
-	OutEdges []EdgeInfo       `json:"out_edges,omitempty"`
-}
-
-// AuditSensitiveAPIRequest configures sensitive API matching.
-type AuditSensitiveAPIRequest struct {
-	Rules []SensitiveAPIRule `json:"rules,omitempty"`
-	Limit int                `json:"limit,omitempty"`
-}
-
-// AuditSensitiveAPIResult contains sensitive API findings.
-type AuditSensitiveAPIResult struct {
-	Findings []SensitiveAPIFinding `json:"findings,omitempty"`
-}
-
 // FindEntrypointsRequest configures entry point discovery.
 type FindEntrypointsRequest struct {
 	RepoPrefix   string `json:"repo_prefix,omitempty"`
@@ -250,26 +206,6 @@ type DeadCodeCandidatesResult struct {
 	Candidates []DeadCodeCandidate `json:"candidates,omitempty"`
 }
 
-// AuditRule describes a registered audit rule.
-type AuditRule struct {
-	ID       string             `json:"id"`
-	Name     string             `json:"name"`
-	Kind     basetypes.NodeKind `json:"kind,omitempty"`
-	RuleType string             `json:"rule_type"`
-	Risk     string             `json:"risk,omitempty"`
-	Category string             `json:"category,omitempty"`
-}
-
-// ListAuditRulesRequest configures audit-rule filtering.
-type ListAuditRulesRequest struct {
-	RuleType string `json:"rule_type,omitempty"`
-}
-
-// ListAuditRulesResult contains registered audit rules.
-type ListAuditRulesResult struct {
-	Rules []AuditRule `json:"rules,omitempty"`
-}
-
 // RiskHotspotsRequest configures function and method hotspot discovery.
 type RiskHotspotsRequest struct {
 	RepoPrefix string `json:"repo_prefix,omitempty"`
@@ -282,7 +218,6 @@ type RiskHotspot struct {
 	Score               float64  `json:"score"`
 	FanIn               int      `json:"fan_in"`
 	FanOut              int      `json:"fan_out"`
-	SensitiveAPIHits    int      `json:"sensitive_api_hits"`
 	EntrypointReachable bool     `json:"entrypoint_reachable"`
 	Factors             []string `json:"factors"`
 }

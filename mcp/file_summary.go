@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// GetFileSummary 返回指定文件的符号、导入、调用、数据流和敏感 API 概要。
+// GetFileSummary 返回指定文件的符号、导入、调用和数据流概要。
 //
 // 入参：
 //   - req：文件路径。
@@ -41,9 +41,6 @@ func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, err
 			continue
 		}
 		result.Symbols = append(result.Symbols, nodeInfo(n))
-		if isSensitiveNode(n, sensitiveRules()) {
-			result.SensitiveAPICount++
-		}
 	}
 	if graphEdges != nil {
 		fileIDSet := boolSet(fileIDs)
@@ -55,7 +52,6 @@ func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, err
 		result.Calls = collectFileEdges(s, nodeIDs, basetypes.EdgeCalls, 100)
 		result.DataFlows = collectDataflowEdges(s, nodeIDs, 100)
 	}
-	result.SensitiveAPICount += countSensitiveCallTargets(s, result.Calls)
 	if len(result.KindCounts) == 0 {
 		result.KindCounts = nil
 	}
@@ -184,15 +180,4 @@ func sortEdges(edges []EdgeInfo) {
 		}
 		return edges[i].Line < edges[j].Line
 	})
-}
-
-func countSensitiveCallTargets(s *Service, calls []EdgeInfo) int {
-	count := 0
-	rules := sensitiveRules()
-	for _, call := range calls {
-		if isSensitiveNode(s.store.GetNode(call.To), rules) {
-			count++
-		}
-	}
-	return count
 }

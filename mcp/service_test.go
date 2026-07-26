@@ -112,7 +112,7 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 	})
 }
 
-func TestFileSummaryFlowTaintAndSensitiveAudit(t *testing.T) {
+func TestFileSummaryAndFlow(t *testing.T) {
 	svc := newTestService(t)
 
 	summary, err := svc.GetFileSummary(FileSummaryRequest{FilePath: "main.go"})
@@ -138,10 +138,6 @@ func TestFileSummaryFlowTaintAndSensitiveAudit(t *testing.T) {
 		"main.go::Handle#local:tmp@+1-arg_of-main.go::RunCommand#param:cmd",
 		"main.go::Handle#param:input-value_flow-main.go::Handle#local:tmp@+1",
 	})
-	if summary.SensitiveAPICount != 1 {
-		t.Fatalf("sensitive API count = %d, want 1", summary.SensitiveAPICount)
-	}
-
 	flow, err := svc.FlowBetween(FlowBetweenRequest{
 		SourceID: "main.go::Handle#param:input",
 		SinkID:   "main.go::RunCommand#param:cmd",
@@ -158,33 +154,6 @@ func TestFileSummaryFlowTaintAndSensitiveAudit(t *testing.T) {
 		"main.go::RunCommand#param:cmd",
 	})
 
-	taint, err := svc.TaintPaths(TaintPathsRequest{
-		SourcePattern: "exact:input kind:param",
-		SinkPattern:   "exact:cmd kind:param",
-	})
-	if err != nil {
-		t.Fatalf("TaintPaths: %v", err)
-	}
-	if len(taint.Findings) != 1 {
-		t.Fatalf("taint findings = %d, want 1", len(taint.Findings))
-	}
-	assertStringSlice(t, taint.Findings[0].Paths[0].IDs, []string{
-		"main.go::Handle#param:input",
-		"main.go::Handle#local:tmp@+1",
-		"main.go::RunCommand#param:cmd",
-	})
-
-	audit, err := svc.AuditSensitiveAPI(AuditSensitiveAPIRequest{Limit: 5})
-	if err != nil {
-		t.Fatalf("AuditSensitiveAPI: %v", err)
-	}
-	if len(audit.Findings) != 1 {
-		t.Fatalf("audit findings = %d, want 1", len(audit.Findings))
-	}
-	if audit.Findings[0].Sink.ID != "std::os/exec::Command" {
-		t.Fatalf("audit sink = %q, want Command", audit.Findings[0].Sink.ID)
-	}
-	assertStringSlice(t, nodeIDs(audit.Findings[0].Callers), []string{"main.go::RunCommand"})
 }
 
 func TestServiceValidationErrors(t *testing.T) {

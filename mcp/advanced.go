@@ -28,9 +28,8 @@ func (s *Service) RiskHotspots(req RiskHotspotsRequest) (RiskHotspotsResult, err
 	hotspots := make([]RiskHotspot, 0, len(nodes))
 	for _, node := range nodes {
 		fan := fans[node.ID]
-		sensitive := sensitiveCallCount(s.store, s.store.GetOutEdges(node.ID))
 		entry := reachable[node.ID]
-		hotspots = append(hotspots, makeHotspot(node, fan, sensitive, entry))
+		hotspots = append(hotspots, makeHotspot(node, fan, entry))
 	}
 	sort.SliceStable(hotspots, func(i, j int) bool {
 		if hotspots[i].Score != hotspots[j].Score {
@@ -42,7 +41,7 @@ func (s *Service) RiskHotspots(req RiskHotspotsRequest) (RiskHotspotsResult, err
 	if len(hotspots) > limit {
 		hotspots = hotspots[:limit]
 	}
-	return RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 10*sensitive_api_hits + 5*entrypoint_reachable"}, nil
+	return RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 5*entrypoint_reachable"}, nil
 }
 
 func entrypointReachability(store graph_store.Reader, nodes []*basetypes.Node, budget int) map[string]bool {
@@ -99,8 +98,8 @@ func hotspotFans(store graph_store.Reader, nodes []*basetypes.Node) map[string]g
 	return out
 }
 
-func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, sensitive int, entry bool) RiskHotspot {
-	score := float64(2*fan.FanIn + fan.FanOut + 10*sensitive)
+func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) RiskHotspot {
+	score := float64(2*fan.FanIn + fan.FanOut)
 	factors := []string{}
 	if fan.FanIn > 0 {
 		factors = append(factors, "fan_in")
@@ -108,29 +107,17 @@ func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, sensitive int
 	if fan.FanOut > 0 {
 		factors = append(factors, "fan_out")
 	}
-	if sensitive > 0 {
-		factors = append(factors, "sensitive_api_hits")
-	}
 	if entry {
 		score += 5
 		factors = append(factors, "entrypoint_reachable")
 	}
-	return RiskHotspot{Node: nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut, SensitiveAPIHits: sensitive, EntrypointReachable: entry, Factors: factors}
+	return RiskHotspot{Node: nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut, EntrypointReachable: entry, Factors: factors}
 }
 
 func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 	count := 0
 	for _, edge := range edges {
 		if edge != nil && edge.Kind == kind {
-			count++
-		}
-	}
-	return count
-}
-func sensitiveCallCount(store graph_store.Reader, edges []*basetypes.Edge) int {
-	count := 0
-	for _, edge := range edges {
-		if edge != nil && edge.Kind == basetypes.EdgeCalls && isSensitiveNode(store.GetNode(edge.To), sensitiveRules()) {
 			count++
 		}
 	}

@@ -19,12 +19,12 @@
 
 ## 1. 概述
 
-`dataflow` 包实现了 CPG-lite（Code Property Graph 简化版）数据流分析原语，服务于 MCP 工具 `flow_between` 和 `taint_paths`。
+`dataflow` 包实现了 CPG-lite（Code Property Graph 简化版）数据流分析原语。codeindex MCP 当前只公开规则无关的 `flow_between`；模式批量查询仍是包内能力，后续将由多源到多目标的节点 ID 查询替代。
 
 基于图中的 `EdgeValueFlow` / `EdgeArgOf` / `EdgeReturnsTo` 三种边进行 BFS 遍历，回答两个核心问题：
 
 1. **flow_between(source, sink)** — 两个符号之间存在哪些数据流路径
-2. **taint_paths(source_pattern, sink_pattern)** — 模式驱动的源/汇配对 + 数据流追踪
+2. **TaintPaths(source_pattern, sink_pattern)** — 包内模式批量查询，不属于 codeindex MCP 审计工具
 
 ## 2. 文件结构
 

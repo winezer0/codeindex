@@ -1,11 +1,11 @@
-// Package dataflow 实现轻量CPG数据流底层能力，对外提供flow_between、taint_paths两类MCP工具查询
-// 遍历图中 EdgeValueFlow / EdgeArgOf / EdgeReturnsTo 三类数据流边，支撑Agent两类核心查询场景：
+// Package dataflow 实现轻量 CPG 数据流底层能力。
+// 遍历图中 EdgeValueFlow / EdgeArgOf / EdgeReturnsTo 三类数据流边，提供路径和批量模式查询原语：
 //
 //  1. flow_between(source_id, sink_id, max_depth) — 枚举连接两个指定符号的所有加权可达路径
 //     适用场景：重构安全性校验（修改函数返回值，找出所有最终消费该返回值的调用位点）、漏洞溯源（追踪异常数值源头）
 //
-//  2. taint_paths(source_pattern, sink_pattern) — 通过匹配表达式批量解析源头/汇点集合，再对每一组源-汇对执行flow_between
-//     适用场景：安全污点分析（从环境变量读取流向数据库查询的全链路）、架构审计（请求体数据流向日志打印点位）
+//  2. TaintPaths(source_pattern, sink_pattern) — 通过匹配表达式批量解析两端节点集合，再对每组节点执行 FlowBetween
+//     该方法是包内通用批量查询能力，不注册为 codeindex MCP 审计工具。
 //
 // 遍历范围：仅实现 Joern CPG可达性能力的最小可用子集
 // - 过程内数据依赖：索引阶段预生成 EdgeValueFlow 边

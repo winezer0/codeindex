@@ -8,17 +8,10 @@ func TestAdvancedTools(t *testing.T) {
 		name string
 		run  func() error
 	}{
-		{name: "rules", run: func() error {
-			result, err := svc.ListAuditRules(ListAuditRulesRequest{})
-			if err == nil && len(result.Rules) == 0 {
-				t.Fatalf("rules empty")
-			}
-			return err
-		}},
 		{name: "hotspots", run: func() error {
 			result, err := svc.RiskHotspots(RiskHotspotsRequest{})
-			if err == nil && result.Formula == "" {
-				t.Fatalf("formula empty")
+			if err == nil && result.Formula != "score = 2*fan_in + fan_out + 5*entrypoint_reachable" {
+				t.Fatalf("formula = %q", result.Formula)
 			}
 			return err
 		}},

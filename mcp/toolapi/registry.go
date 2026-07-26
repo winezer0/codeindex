@@ -142,7 +142,7 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 	})
 	r.register(Tool{
 		Name:        "get_file_summary",
-		Description: "Summarize symbols, imports, calls, data flow, and sensitive API usage for one file.",
+		Description: "Summarize symbols, imports, calls, and data flow for one file.",
 		InputSchema: objectSchema(map[string]any{
 			"file_path": stringSchema("Repository-relative file path."),
 		}, []string{"file_path"}),
@@ -184,27 +184,6 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 		Handler: wrap(service.FlowBetween),
 	})
 	r.register(Tool{
-		Name:        "taint_paths",
-		Description: "Find taint paths between source and sink patterns.",
-		InputSchema: objectSchema(map[string]any{
-			"source_pattern": stringSchema("Source taint pattern."),
-			"sink_pattern":   stringSchema("Sink taint pattern."),
-			"max_depth":      integerSchema("Maximum data-flow traversal depth."),
-			"limit":          integerSchema("Maximum number of findings."),
-			"min_tier":       stringSchema("Minimum accepted confidence tier."),
-		}, []string{"source_pattern", "sink_pattern"}),
-		Handler: wrap(service.TaintPaths),
-	})
-	r.register(Tool{
-		Name:        "audit_sensitive_api",
-		Description: "Audit sensitive API sinks and return caller evidence.",
-		InputSchema: objectSchema(map[string]any{
-			"rules": objectArraySchema("Optional sensitive API rules."),
-			"limit": integerSchema("Maximum number of findings."),
-		}, nil),
-		Handler: wrap(service.AuditSensitiveAPI),
-	})
-	r.register(Tool{
 		Name:        "find_entrypoints",
 		Description: "Find framework, runtime, and Go main code entry points.",
 		InputSchema: objectSchema(map[string]any{
@@ -224,7 +203,6 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 		}, nil),
 		Handler: wrap(service.DeadCodeCandidates),
 	})
-	r.register(Tool{Name: "list_audit_rules", Description: "List registered audit rules.", InputSchema: objectSchema(map[string]any{"rule_type": stringSchema("Optional rule type filter.")}, nil), Handler: wrap(service.ListAuditRules)})
 	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(map[string]any{"repo_prefix": stringSchema("Optional repository prefix filter."), "limit": integerSchema("Maximum number of results.")}, nil), Handler: wrap(service.RiskHotspots)})
 	r.register(Tool{Name: "dependency_impact", Description: "Find bounded reverse dependency impact paths.", InputSchema: objectSchema(map[string]any{"target": stringSchema("Target node ID or symbol query."), "max_depth": integerSchema("Maximum reverse traversal depth."), "limit": integerSchema("Maximum affected nodes."), "scan_budget": integerSchema("Maximum scanned edges.")}, []string{"target"}), Handler: wrap(service.DependencyImpact)})
 	r.register(Tool{Name: "explain_node_edges", Description: "Explain a node's adjacent graph edges and evidence.", InputSchema: objectSchema(map[string]any{"id": stringSchema("Exact node ID."), "query": stringSchema("Node query."), "max_edges": integerSchema("Maximum evidence edges per edge type.")}, nil), Handler: wrap(service.ExplainNodeEdges)})
@@ -265,14 +243,6 @@ func stringArraySchema(description string) map[string]any {
 		"type":        "array",
 		"description": description,
 		"items":       map[string]any{"type": "string"},
-	}
-}
-
-func objectArraySchema(description string) map[string]any {
-	return map[string]any{
-		"type":        "array",
-		"description": description,
-		"items":       map[string]any{"type": "object"},
 	}
 }
 

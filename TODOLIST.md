@@ -16,7 +16,6 @@ mgsast 负责：规则加载、source/sink/sanitizer、漏洞分类、严重度�
 
 | 任务 ID | 优先级 | 功能 | 作用 | 决策 | 代码量 |
 |---|---|---|---|---|---|
-| BOUNDARY-P0-001 | P0 | 移除 codeindex 内嵌审计规则能力 | 消除与 mgsast 的规则和漏洞语义重复 | 首先实现 | 中 |
 | QUERY-P0-002 | P0 | 多源到多目标的规则无关数据流查询 | 为未来 mgsast 提供稳定图证据原语 | 边界清理后实现 | 中 |
 | SCALE-P1-003 | P1 | 查询预算与截断协议统一 | 保证大仓库查询有界且结果可解释 | 查询协议稳定后实现 | 中 |
 | OPS-P2-004 | P2 | 查询性能观测 | 定位 SQLite 快路径和 fallback 成本 | 基础功能完成后实现 | 中 |
@@ -25,25 +24,6 @@ mgsast 负责：规则加载、source/sink/sanitizer、漏洞分类、严重度�
 | OPS-P2-007 | P2 可选 | 异步 `codeindex_refresh` | 长期服务的索引维护入口 | 增量索引可靠后评估 | 大 |
 
 ## P0 边界任务
-
-### BOUNDARY-P0-001 移除 codeindex 内嵌审计规则能力
-
-**处理范围**
-
-- 删除 `mcp/rules.go` 中的内置敏感 API 规则。
-- 删除 `list_audit_rules` MCP 工具及其请求、响应类型和 transport 注册。
-- 删除规则驱动的 `audit_sensitive_api` 工具及其规则、finding 类型。
-- 删除 pattern 驱动且输出审计 finding 的 `taint_paths` 工具；由规则无关路径查询替代。
-- `flow_between`、`trace_call_path`、`find_entrypoints` 和通用图查询继续保留。
-- `risk_hotspots` 移除 `sensitiveRules()` 依赖和 `sensitive_api_hits` 评分项，只保留结构性指标；同步更新稳定公式和字段说明。
-- 删除无调用的规则匹配、测试和文档，不保留 deprecated 兼容层。
-
-**验收标准**
-
-- codeindex 生产代码不包含 source/sink/sanitizer 规则库、漏洞类别和规则严重度。
-- MCP 稳定工具集合测试反映新的开发期工具集合。
-- `risk_hotspots` 不再依赖任何安全规则。
-- `go test -count=1 ./...` 通过。
 
 ### QUERY-P0-002 多源到多目标的规则无关数据流查询
 

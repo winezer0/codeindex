@@ -387,3 +387,9 @@
 - mgsast is maintained by another developer and cannot be changed from the current codeindex work. Its future rule-engine, sanitizer, finding, SARIF, and audit-MCP tasks are recorded in `TODOLIST-mgsast.md`.
 - codeindex will not implement a second audit rule engine. Its active P0 work is to remove embedded rule-driven MCP behavior and provide a rule-neutral multi-source to multi-target data-flow query.
 - MCP is still under development, so the planned removal of `list_audit_rules`, rule-driven `taint_paths`, and `audit_sensitive_api` does not require compatibility shims. Structural `risk_hotspots` will also drop its sensitive-rule score factor.
+
+## 2026-07-26 embedded audit rule removal
+
+- Removed the codeindex MCP audit-rule registry and the development-only `list_audit_rules`, `audit_sensitive_api`, and pattern-driven `taint_paths` tools without compatibility shims.
+- File summaries no longer report a rule-derived sensitive API count. Structural risk hotspots now use the stable formula `2*fan_in + fan_out + 5*entrypoint_reachable` and contain no security-rule factor.
+- Retained `others/dataflow.TaintPaths` temporarily as an unregistered package-level batch primitive; `QUERY-P0-002` will replace the MCP-facing use case with explicit source and target node IDs.
