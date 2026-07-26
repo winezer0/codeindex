@@ -351,3 +351,9 @@
 - Added one-pass import file indexes keyed by canonical path, basename, stem, and directory. Exact paths remain preferred; basename and stem fallback only bind a unique candidate.
 - PHP `__DIR__` expressions and Rust `crate::`, `self::`, and `super::` paths now produce deterministic local file candidates before external materialization. Existing relative and C/C++ local-source matching uses the same index.
 - A local-looking import that has no unique workspace file is materialized with `SourceMiss`, `MetaSpeculative=true`, and `ResolverReasonLocalMiss`. Ordinary package imports retain dependency or standard-library classification.
+
+## 2026-07-26 low-confidence synthetic fallback
+
+- Added `DynamicFallback=0.40` to the resolver confidence model. It is restricted to unresolved dynamic placeholders and does not alter builtin, standard-library, exact local, or receiver-aware resolution.
+- Dynamic synthetic edges and newly materialized nodes now carry `MetaSynthetic=true`, `MetaSpeculative=true`, and `ResolverReasonCrossFileOrDynamic` with `OriginASTInferred`.
+- Local-miss module nodes mirror the edge's `ResolverReasonLocalMiss` metadata, while ordinary dependency and standard-library module nodes remain non-speculative.

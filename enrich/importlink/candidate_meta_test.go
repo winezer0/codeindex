@@ -82,7 +82,10 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 			assert.Equal(t, test.wantSource, edge.Source)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
 			assert.Equal(t, test.wantSpec, edge.Meta[basetypes.MetaSpeculative])
-			assert.Equal(t, test.wantSource, store.GetNode(edge.To).Source)
+			node := store.GetNode(edge.To)
+			assert.Equal(t, test.wantSource, node.Source)
+			assert.Equal(t, test.wantReason, node.Meta[basetypes.MetaResolverReason])
+			assert.Equal(t, test.wantSpec, node.Meta[basetypes.MetaSpeculative])
 		})
 	}
 }

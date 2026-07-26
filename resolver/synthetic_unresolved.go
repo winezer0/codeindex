@@ -24,6 +24,10 @@ func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.To
 	source := basetypes.SourceUnknown
 	nodeID := toNode.ToNodeID()
 	if r.graph.GetNode(nodeID) == nil {
+		meta := syntheticNodeMeta(source, map[string]any{
+			basetypes.MetaSpeculative:    true,
+			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
+		})
 		r.graph.AddNode(&basetypes.Node{
 			ID:       nodeID,
 			Kind:     nodeKind,
@@ -31,14 +35,24 @@ func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.To
 			TypeName: tn.TypeName,
 			PkgName:  tn.PkgName,
 			Language: language,
-			Meta:     syntheticNodeMeta(source, nil),
+			Meta:     meta,
 		})
 	}
 	e.To = nodeID
 	e.Source = source
-	e.Confidence = ConfidenceWorkspaceMatch
+	e.Confidence = ConfidenceDynamicFallback
 	e.Origin = basetypes.OriginASTInferred
+	markSyntheticEdge(e, basetypes.ResolverReasonCrossFileOrDynamic)
 	return true
+}
+
+func markSyntheticEdge(edge *basetypes.Edge, reason string) {
+	if edge.Meta == nil {
+		edge.Meta = make(map[string]any)
+	}
+	edge.Meta[basetypes.MetaSynthetic] = true
+	edge.Meta[basetypes.MetaSpeculative] = true
+	edge.Meta[basetypes.MetaResolverReason] = reason
 }
 
 func syntheticEligibleEdge(kind basetypes.EdgeKind) bool {

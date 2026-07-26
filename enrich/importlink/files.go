@@ -231,13 +231,22 @@ func ensureExternalModule(g graph_store.Store, e *basetypes.Edge, importPath str
 			PkgName:  importPath,
 			Language: toNode.Language,
 			Source:   source,
-			Meta: map[string]any{
-				basetypes.MetaSynthetic: true,
-				basetypes.MetaSource:    source,
-			},
+			Meta:     externalModuleMeta(source),
 		})
 	}
 	return nodeID
+}
+
+func externalModuleMeta(source string) map[string]any {
+	meta := map[string]any{
+		basetypes.MetaSynthetic: true,
+		basetypes.MetaSource:    source,
+	}
+	if source == basetypes.SourceMiss {
+		meta[basetypes.MetaSpeculative] = true
+		meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonLocalMiss
+	}
+	return meta
 }
 
 func externalImportSource(e *basetypes.Edge, importPath string) string {

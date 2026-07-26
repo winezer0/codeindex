@@ -15,6 +15,8 @@ const (
 	ConfidenceRepositoryFallback = resolverconfidence.RepositoryFallback
 	// ConfidenceWorkspaceMatch represents a target determined solely by same-workspace constraint.
 	ConfidenceWorkspaceMatch = resolverconfidence.WorkspaceMatch
+	// ConfidenceDynamicFallback represents an unresolved dynamic placeholder.
+	ConfidenceDynamicFallback = resolverconfidence.DynamicFallback
 	// ConfidenceSpeculative represents a speculative target with type or syntax hints.
 	ConfidenceSpeculative = resolverconfidence.Speculative
 	// ConfidenceGlobalFallback represents a global name fallback target.

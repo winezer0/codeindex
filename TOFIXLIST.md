@@ -13,7 +13,7 @@
 - 已修复高风险错误边：Java/Kotlin Runtime 自解析、PHP new receiver 误绑、Go interface dispatch 误绑、TS/PHP/Python 继承/实现 unresolved 重复边。
 - 已新增 Java/Kotlin/PHP/TypeScript/Python parser/resolver diff 快照测试。
 - 已完成 P1-4 contains/imports 语义去重、P1-5 多候选 candidates 元数据记录、P1-6 build 输出目录默认排除、P2-3 查询侧 confidence/speculative 过滤。
-- 已完成 P0-3（统一文件索引、本地语言路径匹配和 local_miss 分类）；已部分完成 P0-4（confidence 分层定义 + speculative dispatch 质量门）、P2-4（unsupported 状态文档化）。
+- 已完成 P0-3（统一文件索引、本地语言路径匹配和 local_miss 分类）和 P0-4（dynamic/local_miss 低可信分层）；已部分完成 P2-4（unsupported 状态文档化）。
 
 ### 当前仍存在的核心问题
 
@@ -80,7 +80,7 @@
   - Rust crate path 解析到本地 `.rs` 或 `mod.rs`。
   - C/C++ quoted include 解析到本地 header；basename 多候选不强绑。
 
-### P0-4 实现低可信 synthetic external 分层（🟡 部分修复）
+### P0-4 实现低可信 synthetic external 分层（✅ 已完成）
 
 - 问题：动态/不确定 synthetic external 目前部分使用较高 confidence 和 `ast_resolved`，与真实可靠解析混淆。
 - 当前进度：
@@ -88,10 +88,11 @@
   - ✅ `resolver/passes/speculative.go` 的 dispatch 边已正确设置 `Origin=OriginSpeculative`、`MetaSpeculative=true`、`resolver_reason`。
   - ✅ `resolver/candidate_meta.go` 多候选边记录 `resolver_reason=ambiguous_fallback`。
   - ✅ `testdata-indexer/quality_budget_test.go` 已加入 speculative 元数据质量门（要求必带 `MetaSpeculative=true` + `resolver_reason`）。
-- 仍未达标：
-  - ❌ `resolver/synthetic_unresolved.go:39` 主路径 synthetic 仍用 `ConfidenceWorkspaceMatch = 0.60`（要求 ≤ 0.4）。
-  - ❌ `syntheticNodeMeta` 只设 `MetaSynthetic` + `MetaSource`，**不设 `MetaSpeculative=true`**，也**不设 `resolver_reason`**。
-  - ❌ 《低可信边生成设计方案.md》第一阶段未落地到主 synthetic 路径。
+- 完成内容：
+  - ✅ dynamic synthetic 主路径使用稳定的 `ConfidenceDynamicFallback = 0.40`。
+  - ✅ dynamic synthetic 边和节点均设置 `MetaSynthetic`、`MetaSpeculative=true` 和 `ResolverReasonCrossFileOrDynamic`。
+  - ✅ local_miss 边和节点使用 `SourceMiss`、`MetaSpeculative=true` 和 `ResolverReasonLocalMiss`。
+  - ✅ builtin/stdlib/精确本地解析分支保持原有置信度，不做降级。
 - 影响：调用链、安全链路和报告会误以为这些关系已被可靠解析。
 - 建议：
   - 修改 `synthetic_unresolved.go`，dynamic/local_miss synthetic 边置信度降至 ≤ 0.4。
@@ -122,8 +123,7 @@
 
 ## 当前推荐顺序
 
-1. **P0-4**：实现低可信 synthetic 分层（🟡 部分修复，需改 `synthetic_unresolved.go` 降置信度 + 加 speculative/resolver_reason）。
-2. **P2-4**：明确 Dart/Groovy/Ruby/Scala 长期延期策略（🟡 仅文档化）。
+1. **P2-4**：明确 Dart/Groovy/Ruby/Scala 长期延期策略（🟡 仅文档化）。
 
 ---
 

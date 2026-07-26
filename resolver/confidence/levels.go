@@ -20,4 +20,6 @@ const (
 	Speculative = 0.55
 	// GlobalFallback represents a global name fallback target.
 	GlobalFallback = 0.50
+	// DynamicFallback represents an unresolved dynamic or local-miss placeholder.
+	DynamicFallback = 0.40
 )
