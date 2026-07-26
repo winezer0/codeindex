@@ -339,3 +339,9 @@
 - Deleted `others/query.Engine` and its package-local tests/design document because no production package imported it.
 - MCP remains the product query orchestration layer and uses the read-only `graph_store.Reader` contract with backend capability fallbacks.
 - The deleted engine held a writable `graph_store.Store` and duplicated capability probing, so wiring it into MCP would have weakened the read/write boundary without adding query behavior.
+
+## 2026-07-26 SQLite index-to-query integration coverage
+
+- Added a hardcoded Go repository fixture that runs through the production Indexer into a temporary SQLite graph and then constructs the MCP service over that artifact.
+- The test verifies persisted file mtimes and repository index state are visible through MCP status.
+- A delegating capability spy proves file summaries call `FileSubGraphReader`, call-path tracing calls `ReachableForwardByKinds`, and risk hotspots call `NodeFanAggregator`; returned symbols, paths, and hotspots are asserted alongside invocation counts.

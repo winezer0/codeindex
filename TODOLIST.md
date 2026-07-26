@@ -28,7 +28,7 @@
 | GRAPH-P1-005 | P1 | 未实现算法接口实验化 | 收敛 PageRank、社区、连通分量、K-Core、后端解析接口 | 避免稳定 API 空承诺 | Graph API | 高 | 移至实验模块或删除 | 已实现：撤回公开接口 |
 | GRAPH-P1-006 | P1 | Enrichment 能力迁出核心图接口 | 将 churn、coverage、release、blame 迁至独立 enrichment 模块 | 保持 graph store 核心边界清晰 | Graph API | 高 | 分离接口和调用层 | 已实现 |
 | GRAPH-P2-007 | P2 | 查询引擎统一 | 决定 `others/query` 作为统一查询编排入口或删除 | 防止 MCP 与查询层分叉 | Query API | 中 | 接入 CLI/MCP 或移除 | 已实现：删除未使用引擎 |
-| GRAPH-P2-008 | P2 | 图能力产品集成测试 | 为保留可选接口补索引到查询的集成测试 | 防止能力仅在 storetest 中存在 | Tests | 中 | 覆盖生产调用路径 | 待实现 |
+| GRAPH-P2-008 | P2 | 图能力产品集成测试 | 为保留可选接口补索引到查询的集成测试 | 防止能力仅在 storetest 中存在 | Tests | 中 | 覆盖生产调用路径 | 已实现 |
 
 ## 二、详细章节
 
