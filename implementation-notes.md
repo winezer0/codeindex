@@ -375,3 +375,9 @@
 - Rebuilt `TODOLIST.md` as the canonical active backlog and removed completed MCP and graph-store work from it. The untracked `TODOLIST-MCP.md` remains a planning draft.
 - Prioritized index freshness, a versioned taint-rule registry, and sensitive-API evidence because they directly affect audit correctness. Unified query budgets and incremental indexing follow as production-scale work.
 - Deferred performance reporting and asynchronous refresh until the shared budget contract and full-versus-incremental parity are established.
+
+## 2026-07-26 optional freshness and incremental indexing
+
+- The current audit workflow builds a full index before analysis and treats source as read-only during the audit. Live workspace freshness checks and production incremental indexing therefore do not improve current finding correctness.
+- Downgraded live freshness, incremental indexing, and asynchronous refresh to optional P2 work. They should be reconsidered only for long-running MCP services, edit-during-audit workflows, cross-commit cache reuse, or measured full-index performance pressure.
+- The active P0 sequence now starts with the shared source/sink/sanitizer registry, followed by sensitive-API reachability and argument-flow evidence.
