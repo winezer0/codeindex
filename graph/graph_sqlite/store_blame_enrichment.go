@@ -3,19 +3,19 @@ package graph_sqlite
 import (
 	"database/sql"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/enrichment"
 )
 
 var (
-	_ graph_store.BlameEnrichmentWriter = (*Store)(nil)
-	_ graph_store.BlameEnrichmentReader = (*Store)(nil)
+	_ enrichment.BlameWriter = (*Store)(nil)
+	_ enrichment.BlameReader = (*Store)(nil)
 )
 
 const blameChunk = 180
 
 const blameCols = `node_id, repo_prefix, commit_sha, email, ts`
 
-func (s *Store) BulkSetBlame(repoPrefix string, rows []graph_store.BlameEnrichment) error {
+func (s *Store) BulkSetBlame(repoPrefix string, rows []enrichment.Blame) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -101,7 +101,7 @@ func (s *Store) DeleteBlame(nodeIDs []string) error {
 	return tx.Commit()
 }
 
-func (s *Store) BlameRows(repoPrefix string) []graph_store.BlameEnrichment {
+func (s *Store) BlameRows(repoPrefix string) []enrichment.Blame {
 	var (
 		rows *sql.Rows
 		err  error
@@ -115,9 +115,9 @@ func (s *Store) BlameRows(repoPrefix string) []graph_store.BlameEnrichment {
 		return nil
 	}
 	defer func() { _ = rows.Close() }()
-	var out []graph_store.BlameEnrichment
+	var out []enrichment.Blame
 	for rows.Next() {
-		var e graph_store.BlameEnrichment
+		var e enrichment.Blame
 		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.Commit, &e.Email, &e.Timestamp); err != nil {
 			return out
 		}

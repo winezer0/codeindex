@@ -1,20 +1,20 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/enrichment"
 )
 
 // BulkSetReleases in-memory implementation: batch write interface for version release information.
 // Batch-stores code version release statistics for the specified repository;
 // duplicate node IDs overwrite existing records.
-func (g *Graph) BulkSetReleases(repoPrefix string, rows []graph_store.ReleaseEnrichment) error {
+func (g *Graph) BulkSetReleases(repoPrefix string, rows []enrichment.Release) error {
 	if len(rows) == 0 {
 		return nil
 	}
 	g.releaseEnrichMu.Lock()
 	defer g.releaseEnrichMu.Unlock()
 	if g.releaseEnrich == nil {
-		g.releaseEnrich = make(map[string]graph_store.ReleaseEnrichment, len(rows))
+		g.releaseEnrich = make(map[string]enrichment.Release, len(rows))
 	}
 	for _, r := range rows {
 		r.RepoPrefix = repoPrefix
@@ -40,10 +40,10 @@ func (g *Graph) DeleteReleases(nodeIDs []string) error {
 }
 
 // ReleaseRows queries version release information; passing an empty repo prefix returns data for all repositories
-func (g *Graph) ReleaseRows(repoPrefix string) []graph_store.ReleaseEnrichment {
+func (g *Graph) ReleaseRows(repoPrefix string) []enrichment.Release {
 	g.releaseEnrichMu.Lock()
 	defer g.releaseEnrichMu.Unlock()
-	out := make([]graph_store.ReleaseEnrichment, 0, len(g.releaseEnrich))
+	out := make([]enrichment.Release, 0, len(g.releaseEnrich))
 	for _, r := range g.releaseEnrich {
 		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
 			continue

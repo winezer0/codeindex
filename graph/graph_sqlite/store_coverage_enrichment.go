@@ -3,12 +3,12 @@ package graph_sqlite
 import (
 	"database/sql"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/enrichment"
 )
 
 var (
-	_ graph_store.CoverageEnrichmentWriter = (*Store)(nil)
-	_ graph_store.CoverageEnrichmentReader = (*Store)(nil)
+	_ enrichment.CoverageWriter = (*Store)(nil)
+	_ enrichment.CoverageReader = (*Store)(nil)
 )
 
 // coverageChunk bounds rows per multi-row INSERT (5 cols → 5 params/row;
@@ -19,7 +19,7 @@ const coverageCols = `node_id, repo_prefix, coverage_pct, num_stmt, hit`
 
 // BulkSetCoverage persists coverage rows for one repo prefix in a single
 // chunked transaction. Idempotent on node_id. Empty input is a no-op.
-func (s *Store) BulkSetCoverage(repoPrefix string, rows []graph_store.CoverageEnrichment) error {
+func (s *Store) BulkSetCoverage(repoPrefix string, rows []enrichment.Coverage) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -113,7 +113,7 @@ func (s *Store) DeleteCoverage(nodeIDs []string) error {
 
 // CoverageRows returns coverage rows for repoPrefix; empty repoPrefix
 // returns ALL rows across repos. Index-only read over the enriched set.
-func (s *Store) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment {
+func (s *Store) CoverageRows(repoPrefix string) []enrichment.Coverage {
 	var (
 		rows *sql.Rows
 		err  error
@@ -128,9 +128,9 @@ func (s *Store) CoverageRows(repoPrefix string) []graph_store.CoverageEnrichment
 	}
 	defer func() { _ = rows.Close() }()
 
-	var out []graph_store.CoverageEnrichment
+	var out []enrichment.Coverage
 	for rows.Next() {
-		var e graph_store.CoverageEnrichment
+		var e enrichment.Coverage
 		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.CoveragePct, &e.NumStmt, &e.Hit); err != nil {
 			return out
 		}

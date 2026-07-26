@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/winezer0/codeindex/enrichment"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
@@ -3422,13 +3423,13 @@ func testCloneShingleSidecar(t *testing.T, factory Factory) {
 func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := factory(t)
-	w, ok := s.(graph_store.ChurnEnrichmentWriter)
+	w, ok := s.(enrichment.ChurnWriter)
 	if !ok {
-		t.Skip("backend does not implement graph_store.ChurnEnrichmentWriter")
+		t.Skip("backend does not implement enrichment.ChurnWriter")
 	}
-	r, ok := s.(graph_store.ChurnEnrichmentReader)
+	r, ok := s.(enrichment.ChurnReader)
 	if !ok {
-		t.Skip("backend implements ChurnEnrichmentWriter but not ChurnEnrichmentReader")
+		t.Skip("backend implements enrichment.ChurnWriter but not ChurnReader")
 	}
 
 	// Empty store + empty input are no-ops.
@@ -3439,11 +3440,11 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 		t.Fatalf("BulkSetChurn(nil): %v", err)
 	}
 
-	rowsA := []graph_store.ChurnEnrichment{
+	rowsA := []enrichment.Churn{
 		{NodeID: "a.go", CommitCount: 5, AgeDays: 30, ChurnRate: 1.5, LastAuthor: "x@y", LastCommitAt: "2026-01-01T00:00:00Z", HeadSHA: "abc", Branch: "main", ComputedAt: "2026-06-01T00:00:00Z"},
 		{NodeID: "a.go::Foo", CommitCount: 2, AgeDays: 10, ChurnRate: 0.2, LastAuthor: "z@y", LastCommitAt: "2026-02-01T00:00:00Z"},
 	}
-	rowsB := []graph_store.ChurnEnrichment{
+	rowsB := []enrichment.Churn{
 		{NodeID: "b.go::Bar", CommitCount: 9, AgeDays: 90, ChurnRate: 0.1, LastAuthor: "q@y"},
 	}
 	if err := w.BulkSetChurn("repoA", rowsA); err != nil {
@@ -3467,7 +3468,7 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 	}
 
 	// Field round-trip + repo_prefix stamping.
-	byID := map[string]graph_store.ChurnEnrichment{}
+	byID := map[string]enrichment.Churn{}
 	for _, e := range all {
 		byID[e.NodeID] = e
 	}
@@ -3505,13 +3506,13 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := factory(t)
-	w, ok := s.(graph_store.CoverageEnrichmentWriter)
+	w, ok := s.(enrichment.CoverageWriter)
 	if !ok {
-		t.Skip("backend does not implement graph_store.CoverageEnrichmentWriter")
+		t.Skip("backend does not implement enrichment.CoverageWriter")
 	}
-	r, ok := s.(graph_store.CoverageEnrichmentReader)
+	r, ok := s.(enrichment.CoverageReader)
 	if !ok {
-		t.Skip("backend implements CoverageEnrichmentWriter but not Reader")
+		t.Skip("backend implements enrichment.CoverageWriter but not CoverageReader")
 	}
 	if got := r.CoverageRows("repoA"); len(got) != 0 {
 		t.Fatalf("CoverageRows(empty) = %v, want empty", got)
@@ -3519,11 +3520,11 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 	if err := w.BulkSetCoverage("repoA", nil); err != nil {
 		t.Fatalf("BulkSetCoverage(nil): %v", err)
 	}
-	rowsA := []graph_store.CoverageEnrichment{
+	rowsA := []enrichment.Coverage{
 		{NodeID: "a.go::Foo", CoveragePct: 87.5, NumStmt: 8, Hit: 7},
 		{NodeID: "a.go::Bar", CoveragePct: 0, NumStmt: 3, Hit: 0},
 	}
-	rowsB := []graph_store.CoverageEnrichment{{NodeID: "b.go::Baz", CoveragePct: 100, NumStmt: 1, Hit: 1}}
+	rowsB := []enrichment.Coverage{{NodeID: "b.go::Baz", CoveragePct: 100, NumStmt: 1, Hit: 1}}
 	if err := w.BulkSetCoverage("repoA", rowsA); err != nil {
 		t.Fatalf("BulkSetCoverage(repoA): %v", err)
 	}
@@ -3536,7 +3537,7 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 	if got := r.CoverageRows(""); len(got) != 3 {
 		t.Fatalf("CoverageRows(all) = %d, want 3", len(got))
 	}
-	byID := map[string]graph_store.CoverageEnrichment{}
+	byID := map[string]enrichment.Coverage{}
 	for _, e := range r.CoverageRows("") {
 		byID[e.NodeID] = e
 	}
@@ -3568,21 +3569,21 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 func testReleaseEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := factory(t)
-	w, ok := s.(graph_store.ReleaseEnrichmentWriter)
+	w, ok := s.(enrichment.ReleaseWriter)
 	if !ok {
-		t.Skip("backend does not implement graph_store.ReleaseEnrichmentWriter")
+		t.Skip("backend does not implement enrichment.ReleaseWriter")
 	}
-	r := s.(graph_store.ReleaseEnrichmentReader)
+	r := s.(enrichment.ReleaseReader)
 	if err := w.BulkSetReleases("repoA", nil); err != nil {
 		t.Fatalf("BulkSetReleases(nil): %v", err)
 	}
-	if err := w.BulkSetReleases("repoA", []graph_store.ReleaseEnrichment{
+	if err := w.BulkSetReleases("repoA", []enrichment.Release{
 		{NodeID: "a.go", AddedIn: "v1.0.0"},
 		{NodeID: "b.go", AddedIn: "v1.2.0"},
 	}); err != nil {
 		t.Fatalf("BulkSetReleases(repoA): %v", err)
 	}
-	if err := w.BulkSetReleases("repoB", []graph_store.ReleaseEnrichment{{NodeID: "c.go", AddedIn: "v2.0.0"}}); err != nil {
+	if err := w.BulkSetReleases("repoB", []enrichment.Release{{NodeID: "c.go", AddedIn: "v2.0.0"}}); err != nil {
 		t.Fatalf("BulkSetReleases(repoB): %v", err)
 	}
 	if got := r.ReleaseRows("repoA"); len(got) != 2 {
@@ -3591,7 +3592,7 @@ func testReleaseEnrichmentSidecar(t *testing.T, factory Factory) {
 	if got := r.ReleaseRows(""); len(got) != 3 {
 		t.Fatalf("ReleaseRows(all) = %d, want 3", len(got))
 	}
-	byID := map[string]graph_store.ReleaseEnrichment{}
+	byID := map[string]enrichment.Release{}
 	for _, e := range r.ReleaseRows("") {
 		byID[e.NodeID] = e
 	}
@@ -3613,21 +3614,21 @@ func testReleaseEnrichmentSidecar(t *testing.T, factory Factory) {
 func testBlameEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := factory(t)
-	w, ok := s.(graph_store.BlameEnrichmentWriter)
+	w, ok := s.(enrichment.BlameWriter)
 	if !ok {
-		t.Skip("backend does not implement graph_store.BlameEnrichmentWriter")
+		t.Skip("backend does not implement enrichment.BlameWriter")
 	}
-	r := s.(graph_store.BlameEnrichmentReader)
+	r := s.(enrichment.BlameReader)
 	if err := w.BulkSetBlame("repoA", nil); err != nil {
 		t.Fatalf("BulkSetBlame(nil): %v", err)
 	}
-	if err := w.BulkSetBlame("repoA", []graph_store.BlameEnrichment{
+	if err := w.BulkSetBlame("repoA", []enrichment.Blame{
 		{NodeID: "a.go::Foo", Commit: "abc", Email: "x@y", Timestamp: 1700000000},
 		{NodeID: "a.go::Bar", Commit: "def", Email: "z@y", Timestamp: 1700001000},
 	}); err != nil {
 		t.Fatalf("BulkSetBlame(repoA): %v", err)
 	}
-	if err := w.BulkSetBlame("repoB", []graph_store.BlameEnrichment{{NodeID: "b.go::Baz", Commit: "ghi", Email: "q@y", Timestamp: 1700002000}}); err != nil {
+	if err := w.BulkSetBlame("repoB", []enrichment.Blame{{NodeID: "b.go::Baz", Commit: "ghi", Email: "q@y", Timestamp: 1700002000}}); err != nil {
 		t.Fatalf("BulkSetBlame(repoB): %v", err)
 	}
 	if got := r.BlameRows("repoA"); len(got) != 2 {
@@ -3636,7 +3637,7 @@ func testBlameEnrichmentSidecar(t *testing.T, factory Factory) {
 	if got := r.BlameRows(""); len(got) != 3 {
 		t.Fatalf("BlameRows(all) = %d, want 3", len(got))
 	}
-	byID := map[string]graph_store.BlameEnrichment{}
+	byID := map[string]enrichment.Blame{}
 	for _, e := range r.BlameRows("") {
 		byID[e.NodeID] = e
 	}

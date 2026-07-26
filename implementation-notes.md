@@ -327,3 +327,9 @@
 - Kind usage is collected with one `go/scanner` pass per source file. Only identifier tokens count; comments and string literals are not evidence that a graph kind is used by code.
 - MCP HTTP and JSON-RPC transport tests assert the complete ordered tool-name contract instead of a stale fixed count.
 - GitHub Actions separates ordinary package tests from the three expensive indexing suites and runs those suites as independent matrix jobs.
+
+## 2026-07-26 enrichment storage ownership
+
+- Added top-level `enrichment` as the owner of churn, coverage, release, and blame data types plus their optional Reader/Writer contracts.
+- Memory and SQLite graph backends continue to implement the sidecar contracts, but `graph_store` no longer exports or depends on enrichment APIs.
+- Existing SQLite tables and method behavior are unchanged; this is an API ownership migration and requires no database migration.

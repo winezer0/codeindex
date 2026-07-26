@@ -4,6 +4,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/winezer0/codeindex/enrichment"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -47,19 +48,19 @@ type Graph struct {
 
 	// Code churn enrichment data (in-memory cache).
 	churnEnrichMu sync.Mutex
-	churnEnrich   map[string]graph_store.ChurnEnrichment
+	churnEnrich   map[string]enrichment.Churn
 
 	// Coverage enrichment data (in-memory cache).
 	coverageEnrichMu sync.Mutex
-	coverageEnrich   map[string]graph_store.CoverageEnrichment
+	coverageEnrich   map[string]enrichment.Coverage
 
 	// Version / release enrichment data (in-memory cache).
 	releaseEnrichMu sync.Mutex
-	releaseEnrich   map[string]graph_store.ReleaseEnrichment
+	releaseEnrich   map[string]enrichment.Release
 
 	// Code-line ownership / blame enrichment data (in-memory cache).
 	blameEnrichMu sync.Mutex
-	blameEnrich   map[string]graph_store.BlameEnrichment
+	blameEnrich   map[string]enrichment.Blame
 
 	// Constant value store: records the literal value, owning file, and repo prefix
 	// of constant-typed nodes. Supports file-scoped cleanup; independent lock for
@@ -95,14 +96,14 @@ var _ graph_store.Reader = (*Graph)(nil)
 // functional consistency so the test suite can reuse the same code logic for
 // both memory and on-disk storage backends.
 var (
-	_ graph_store.ChurnEnrichmentWriter    = (*Graph)(nil)
-	_ graph_store.ChurnEnrichmentReader    = (*Graph)(nil)
-	_ graph_store.CoverageEnrichmentWriter = (*Graph)(nil)
-	_ graph_store.CoverageEnrichmentReader = (*Graph)(nil)
-	_ graph_store.ReleaseEnrichmentWriter  = (*Graph)(nil)
-	_ graph_store.ReleaseEnrichmentReader  = (*Graph)(nil)
-	_ graph_store.BlameEnrichmentWriter    = (*Graph)(nil)
-	_ graph_store.BlameEnrichmentReader    = (*Graph)(nil)
-	_ graph_store.ConstantValueWriter      = (*Graph)(nil)
-	_ graph_store.ConstantValueReader      = (*Graph)(nil)
+	_ enrichment.ChurnWriter          = (*Graph)(nil)
+	_ enrichment.ChurnReader          = (*Graph)(nil)
+	_ enrichment.CoverageWriter       = (*Graph)(nil)
+	_ enrichment.CoverageReader       = (*Graph)(nil)
+	_ enrichment.ReleaseWriter        = (*Graph)(nil)
+	_ enrichment.ReleaseReader        = (*Graph)(nil)
+	_ enrichment.BlameWriter          = (*Graph)(nil)
+	_ enrichment.BlameReader          = (*Graph)(nil)
+	_ graph_store.ConstantValueWriter = (*Graph)(nil)
+	_ graph_store.ConstantValueReader = (*Graph)(nil)
 )
