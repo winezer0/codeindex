@@ -82,10 +82,11 @@ func findImportFile(idx *fileIndex, e *basetypes.Edge, importPath string) *baset
 			return file
 		}
 	}
-	if candidates := idx.inDir(importPath); len(candidates) == 1 {
+	matchPath := structuredImportPath(e, importPath)
+	if candidates := idx.inDir(matchPath); len(candidates) == 1 {
 		return candidates[0]
 	}
-	if last := lastPathComp(importPath); last != "" {
+	if last := lastPathComp(matchPath); last != "" {
 		if file, candidates := idx.uniqueByName(last); file != nil {
 			return file
 		} else {
@@ -102,6 +103,9 @@ func findImportFile(idx *fileIndex, e *basetypes.Edge, importPath string) *baset
 func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 	base := normalizeImportPath(importPath)
 	var out []string
+	if structured := structuredImportPath(e, base); structured != base {
+		out = append(out, structured)
+	}
 	out = append(out, languagePathCandidates(e, base)...)
 	if basetypes.NormalizeImportSource(e.Source) == basetypes.SourceLocal {
 		sourceDir := importSourceDir(e)
@@ -117,6 +121,17 @@ func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 		}
 	}
 	return uniqueStrings(out)
+}
+
+func structuredImportPath(edge *basetypes.Edge, fallback string) string {
+	if edge == nil || edge.Meta == nil {
+		return fallback
+	}
+	path, _ := edge.Meta[basetypes.MetaImportPath].(string)
+	if path == "" {
+		return fallback
+	}
+	return normalizeImportPath(path)
 }
 
 func languagePathCandidates(e *basetypes.Edge, path string) []string {

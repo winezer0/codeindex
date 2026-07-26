@@ -13,7 +13,7 @@
 - 已修复高风险错误边：Java/Kotlin Runtime 自解析、PHP new receiver 误绑、Go interface dispatch 误绑、TS/PHP/Python 继承/实现 unresolved 重复边。
 - 已新增 Java/Kotlin/PHP/TypeScript/Python parser/resolver diff 快照测试。
 - 已完成 P1-4 contains/imports 语义去重、P1-5 多候选 candidates 元数据记录、P1-6 build 输出目录默认排除、P2-3 查询侧 confidence/speculative 过滤。
-- 已完成 P0-3（统一文件索引、本地语言路径匹配和 local_miss 分类）和 P0-4（dynamic/local_miss 低可信分层）；已部分完成 P2-4（unsupported 状态文档化）。
+- 已完成 P0-3（统一文件索引、本地语言路径匹配和 local_miss 分类）、P0-4（dynamic/local_miss 低可信分层）和 P2-4（unsupported 长期延期策略）。
 
 ### 当前仍存在的核心问题
 
@@ -104,15 +104,17 @@
   - 必带 `speculative=true` 和 `resolver_reason`。
   - builtin/stdlib/精确本地解析不降级。
 
-### P2-4 完善 unsupported 语言策略（🟡 部分修复）
+### P2-4 完善 unsupported 语言策略（✅ 已完成：长期延期）
 
 - 问题：`dart`、`groovy`、`ruby`、`scala` 当前仍为 unsupported。
 - 当前进度：
   - ✅ `testdata-indexer/indexer_all_languages_test.go` 已显式标记四语言 `Supported: false` 并说明原因（parser extractor 未注册）。
   - ✅ 测试矩阵已分离 supported/unsupported 统计。
-- 仍未达标：
-  - ❌ 未新增任何 extractor，四语言仍无法生成基础图。
-  - ❌ Ruby 虽有 tree-sitter 语法和 SAST 规则，但未注册到 testdata-indexer。
+- 最终决策：
+  - ✅ Dart、Groovy、Ruby、Scala 长期延期，不注册不完整 extractor。
+  - ✅ `LANGUAGE_SUPPORT.md` 明确支持边界、延期原因和未来重新准入条件。
+  - ✅ 测试锁定四语言稳定集合、统一延期原因和零索引输出。
+  - ✅ Ruby 的 tree-sitter/SAST 能力不等同于 codeindex extractor 支持。
 - 影响：全语言覆盖仍不完整。
 - 建议：
   - 若短期不支持，保留显式 unsupported 并从覆盖率统计中分离（已完成）。
@@ -123,7 +125,7 @@
 
 ## 当前推荐顺序
 
-1. **P2-4**：明确 Dart/Groovy/Ruby/Scala 长期延期策略（🟡 仅文档化）。
+当前清单中的 P0-3、P0-4、P2-4 均已完成。
 
 ---
 

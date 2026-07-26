@@ -350,6 +350,7 @@
 
 - Added one-pass import file indexes keyed by canonical path, basename, stem, and directory. Exact paths remain preferred; basename and stem fallback only bind a unique candidate.
 - PHP `__DIR__` expressions and Rust `crate::`, `self::`, and `super::` paths now produce deterministic local file candidates before external materialization. Existing relative and C/C++ local-source matching uses the same index.
+- Structured `MetaImportPath` takes precedence over the display target for package-symbol imports such as Kotlin `alpha.execute`; this preserves exact alias resolution without treating the symbol suffix as a directory.
 - A local-looking import that has no unique workspace file is materialized with `SourceMiss`, `MetaSpeculative=true`, and `ResolverReasonLocalMiss`. Ordinary package imports retain dependency or standard-library classification.
 
 ## 2026-07-26 low-confidence synthetic fallback
@@ -357,3 +358,9 @@
 - Added `DynamicFallback=0.40` to the resolver confidence model. It is restricted to unresolved dynamic placeholders and does not alter builtin, standard-library, exact local, or receiver-aware resolution.
 - Dynamic synthetic edges and newly materialized nodes now carry `MetaSynthetic=true`, `MetaSpeculative=true`, and `ResolverReasonCrossFileOrDynamic` with `OriginASTInferred`.
 - Local-miss module nodes mirror the edge's `ResolverReasonLocalMiss` metadata, while ordinary dependency and standard-library module nodes remain non-speculative.
+
+## 2026-07-26 deferred language support policy
+
+- Dart, Groovy, Ruby, and Scala are explicitly deferred for the long term. Grammar availability or SAST rules alone do not qualify as codeindex extractor support.
+- Added a stable language-support contract and admission criteria. Future support requires production registration, baseline graph extraction, parser tests, end-to-end indexing coverage, and quality budgets in one change series.
+- Corrected the README claim from more than 100 languages to the eleven languages currently verified by the production indexing pipeline.

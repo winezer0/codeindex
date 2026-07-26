@@ -59,6 +59,22 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 	}
 }
 
+// TestResolveFileImportsUsesStructuredImportPath 验证包符号导入优先使用结构化包路径，入参为测试上下文，返回值为空。
+func TestResolveFileImportsUsesStructuredImportPath(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "alpha/Service.kt", Kind: basetypes.KindFile, FilePath: "alpha/Service.kt"})
+	edge := importEdge("app/Main.kt", "alpha.execute", basetypes.SourceLocal)
+	edge.Meta = map[string]any{
+		basetypes.MetaImportPath:   "alpha",
+		basetypes.MetaImportedName: "execute",
+	}
+	store.AddEdge(edge)
+
+	assert.Equal(t, 1, ResolveFileImports(store))
+	assert.Equal(t, "alpha/Service.kt", edge.To)
+	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
+}
+
 // TestResolveExternalImportsClassifiesFallback 验证本地未命中和真实外部依赖分类，入参为测试上下文，返回值为空。
 func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 	tests := []struct {

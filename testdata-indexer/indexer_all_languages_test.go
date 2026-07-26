@@ -25,6 +25,8 @@ type langTestCase struct {
 	UnsupportedReason string
 }
 
+const unsupportedExtractorDeferredReason = "extractor support is deferred by the language support policy"
+
 type phaseTimings struct {
 	RegisterAll  time.Duration
 	TestdataScan time.Duration
@@ -39,19 +41,32 @@ func allLangTestCases() []langTestCase {
 		{Name: "c", Dir: "c", Supported: true},
 		{Name: "cpp", Dir: "cpp", Supported: true},
 		{Name: "cs", Dir: "cs", Supported: true},
-		{Name: "dart", Dir: "dart", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
+		{Name: "dart", Dir: "dart", Supported: false, UnsupportedReason: unsupportedExtractorDeferredReason},
 		{Name: "go", Dir: "go", Supported: true},
-		{Name: "groovy", Dir: "groovy", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
+		{Name: "groovy", Dir: "groovy", Supported: false, UnsupportedReason: unsupportedExtractorDeferredReason},
 		{Name: "java", Dir: "java", Supported: true},
 		{Name: "js", Dir: "js", Supported: true},
 		{Name: "kotlin", Dir: "kotlin", Supported: true},
 		{Name: "php", Dir: "php", Supported: true},
 		{Name: "python", Dir: "python", Supported: true},
-		{Name: "ruby", Dir: "ruby", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
+		{Name: "ruby", Dir: "ruby", Supported: false, UnsupportedReason: unsupportedExtractorDeferredReason},
 		{Name: "rust", Dir: "rust", Supported: true},
-		{Name: "scala", Dir: "scala", Supported: false, UnsupportedReason: "parser extractor is not registered for testdata-indexer"},
+		{Name: "scala", Dir: "scala", Supported: false, UnsupportedReason: unsupportedExtractorDeferredReason},
 		{Name: "ts", Dir: "ts", Supported: true},
 	}
+}
+
+// TestUnsupportedLanguagePolicy 验证长期延期语言集合及原因保持稳定，入参为测试上下文，返回值为空。
+func TestUnsupportedLanguagePolicy(t *testing.T) {
+	var names []string
+	for _, testCase := range allLangTestCases() {
+		if testCase.Supported {
+			continue
+		}
+		names = append(names, testCase.Name)
+		require.Equal(t, unsupportedExtractorDeferredReason, testCase.UnsupportedReason)
+	}
+	require.Equal(t, []string{"dart", "groovy", "ruby", "scala"}, names)
 }
 
 func indexerRun(t *testing.T, absRoot string) (
