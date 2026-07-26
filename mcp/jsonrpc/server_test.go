@@ -164,11 +164,27 @@ func assertToolsList(t *testing.T, resp testResponse) {
 	if err := json.Unmarshal(resp.Result, &result); err != nil {
 		t.Fatalf("decode tools list: %v", err)
 	}
-	if len(result.Tools) != 10 || result.Tools[0].Name != "audit_sensitive_api" {
-		t.Fatalf("tools = %+v, want stable tool list", result.Tools)
-	}
+	assertStableToolNames(t, result.Tools)
 	if result.Tools[0].InputSchema["type"] != "object" {
 		t.Fatalf("input schema = %+v, want object schema", result.Tools[0].InputSchema)
+	}
+}
+
+func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
+	t.Helper()
+	want := []string{
+		"audit_sensitive_api", "codeindex_status", "dead_code_candidates", "dependency_impact",
+		"explain_node_edges", "find_callees", "find_callers", "find_entrypoints", "flow_between",
+		"get_file_summary", "get_symbol_context", "list_audit_rules", "risk_hotspots",
+		"search_symbols", "taint_paths", "trace_call_path",
+	}
+	if len(tools) != len(want) {
+		t.Fatalf("tool count = %d, want %d", len(tools), len(want))
+	}
+	for i, name := range want {
+		if tools[i].Name != name {
+			t.Fatalf("tool %d = %q, want %q", i, tools[i].Name, name)
+		}
 	}
 }
 

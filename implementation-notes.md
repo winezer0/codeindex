@@ -320,3 +320,10 @@
 - Removed the backend-resolver conformance suite, which previously skipped for every backend and therefore proved no product behavior.
 - `risk_hotspots` no longer advertises an unavailable PageRank factor. Its stable formula is now `2*fan_in + fan_out + 10*sensitive_api_hits + 5*entrypoint_reachable`.
 - Kept the algorithm shape as unexported design material in `graph_store` for now; it is not a supported cross-package API and can be deleted mechanically when the optional-interface file is split by responsibility.
+
+## 2026-07-26 test-suite runtime boundaries
+
+- Schema parity now obtains source files from `go list -json ./...`, restricting the audit to packages in the current module and excluding nested example modules such as `examples/gortex`.
+- Kind usage is collected with one `go/scanner` pass per source file. Only identifier tokens count; comments and string literals are not evidence that a graph kind is used by code.
+- MCP HTTP and JSON-RPC transport tests assert the complete ordered tool-name contract instead of a stale fixed count.
+- GitHub Actions separates ordinary package tests from the three expensive indexing suites and runs those suites as independent matrix jobs.

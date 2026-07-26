@@ -1,0 +1,77 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out codeindex
+        uses: actions/checkout@v4
+        with:
+          path: codeindex
+      - name: Check out parser
+        uses: actions/checkout@v4
+        with:
+          repository: winezer0/parser
+          path: parser
+      - name: Check out semantic
+        uses: actions/checkout@v4
+        with:
+          repository: winezer0/semantic
+          path: semantic
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: codeindex/go.mod
+          cache-dependency-path: |
+            codeindex/go.sum
+            parser/go.sum
+            semantic/go.sum
+      - name: Run unit tests
+        working-directory: codeindex
+        shell: bash
+        run: |
+          mapfile -t packages < <(go list ./... | grep -Ev '/(indexer|testdata-indexer|cmd/codeindex)$')
+          go test -count=1 "${packages[@]}"
+
+  index-integration:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - ./indexer
+          - ./testdata-indexer
+          - ./cmd/codeindex
+    steps:
+      - name: Check out codeindex
+        uses: actions/checkout@v4
+        with:
+          path: codeindex
+      - name: Check out parser
+        uses: actions/checkout@v4
+        with:
+          repository: winezer0/parser
+          path: parser
+      - name: Check out semantic
+        uses: actions/checkout@v4
+        with:
+          repository: winezer0/semantic
+          path: semantic
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: codeindex/go.mod
+          cache-dependency-path: |
+            codeindex/go.sum
+            parser/go.sum
+            semantic/go.sum
+      - name: Run index integration tests
+        working-directory: codeindex
+        run: go test -count=1 ${{ matrix.package }}

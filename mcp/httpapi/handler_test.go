@@ -32,8 +32,24 @@ func TestHandlerHealthAndTools(t *testing.T) {
 	if err := json.Unmarshal(tools.Result, &list); err != nil {
 		t.Fatalf("decode tools: %v", err)
 	}
-	if len(list) != 10 || list[0].Name != "audit_sensitive_api" {
-		t.Fatalf("tools = %+v, want stable tool list", list)
+	assertStableToolNames(t, list)
+}
+
+func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
+	t.Helper()
+	want := []string{
+		"audit_sensitive_api", "codeindex_status", "dead_code_candidates", "dependency_impact",
+		"explain_node_edges", "find_callees", "find_callers", "find_entrypoints", "flow_between",
+		"get_file_summary", "get_symbol_context", "list_audit_rules", "risk_hotspots",
+		"search_symbols", "taint_paths", "trace_call_path",
+	}
+	if len(tools) != len(want) {
+		t.Fatalf("tool count = %d, want %d", len(tools), len(want))
+	}
+	for i, name := range want {
+		if tools[i].Name != name {
+			t.Fatalf("tool %d = %q, want %q", i, tools[i].Name, name)
+		}
 	}
 }
 

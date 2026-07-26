@@ -68,7 +68,7 @@ func TestSchemaParityAudit(t *testing.T) {
 		t.Fatal("scan returned zero declarations — audit is broken")
 	}
 
-	usage, err := scanKindUsage(repoRoot, declared)
+	usage, err := scanModuleKindUsage(repoRoot, declared)
 	if err != nil {
 		t.Fatalf("scan usage: %v", err)
 	}
