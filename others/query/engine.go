@@ -20,7 +20,6 @@ type Engine struct {
 
 	// 能力探测字段（构造时一次性断言填充，nil 表示后端未实现该能力）
 	symbolSearcher   graph_store.SymbolSearcher
-	pageRanker       graph_store.PageRanker
 	deadCodeCand     graph_store.DeadCodeCandidator
 	ifaceImplScanner graph_store.IfaceImplementsScanner
 	classHierarchy   graph_store.ClassHierarchyTraverser
@@ -33,9 +32,6 @@ func New(s graph_store.Store) *Engine {
 	e := &Engine{store: s}
 	if ss, ok := s.(graph_store.SymbolSearcher); ok {
 		e.symbolSearcher = ss
-	}
-	if pr, ok := s.(graph_store.PageRanker); ok {
-		e.pageRanker = pr
 	}
 	if dc, ok := s.(graph_store.DeadCodeCandidator); ok {
 		e.deadCodeCand = dc
@@ -79,7 +75,6 @@ func (e *Engine) Close() error {
 // adapter 调用前检查非 nil，否则降级为通用遍历。
 
 func (e *Engine) SymbolSearcher() graph_store.SymbolSearcher         { return e.symbolSearcher }
-func (e *Engine) PageRanker() graph_store.PageRanker                 { return e.pageRanker }
 func (e *Engine) DeadCodeCandidator() graph_store.DeadCodeCandidator { return e.deadCodeCand }
 func (e *Engine) IfaceImplementsScanner() graph_store.IfaceImplementsScanner {
 	return e.ifaceImplScanner

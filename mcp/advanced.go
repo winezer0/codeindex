@@ -24,15 +24,13 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 func (s *Service) RiskHotspots(req RiskHotspotsRequest) (RiskHotspotsResult, error) {
 	nodes := hotspotNodes(s.store, req.RepoPrefix)
 	fans := hotspotFans(s.store, nodes)
-	ranks := hotspotPageRanks(s.store)
 	reachable := entrypointReachability(s.store, nodes, 5000)
 	hotspots := make([]RiskHotspot, 0, len(nodes))
 	for _, node := range nodes {
 		fan := fans[node.ID]
 		sensitive := sensitiveCallCount(s.store, s.store.GetOutEdges(node.ID))
 		entry := reachable[node.ID]
-		rank := ranks[node.ID]
-		hotspots = append(hotspots, makeHotspot(node, fan, sensitive, entry, rank))
+		hotspots = append(hotspots, makeHotspot(node, fan, sensitive, entry))
 	}
 	sort.SliceStable(hotspots, func(i, j int) bool {
 		if hotspots[i].Score != hotspots[j].Score {
@@ -44,7 +42,7 @@ func (s *Service) RiskHotspots(req RiskHotspotsRequest) (RiskHotspotsResult, err
 	if len(hotspots) > limit {
 		hotspots = hotspots[:limit]
 	}
-	return RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 10*sensitive_api_hits + 5*entrypoint_reachable + 100*page_rank"}, nil
+	return RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 10*sensitive_api_hits + 5*entrypoint_reachable"}, nil
 }
 
 func entrypointReachability(store graph_store.Reader, nodes []*basetypes.Node, budget int) map[string]bool {
@@ -101,24 +99,8 @@ func hotspotFans(store graph_store.Reader, nodes []*basetypes.Node) map[string]g
 	return out
 }
 
-func hotspotPageRanks(store graph_store.Reader) map[string]float64 {
-	out := map[string]float64{}
-	ranker, ok := store.(graph_store.PageRanker)
-	if !ok {
-		return out
-	}
-	hits, err := ranker.PageRank(graph_store.PageRankOpts{NodeKinds: deadCodeNodeKinds, EdgeKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}})
-	if err != nil {
-		return out
-	}
-	for _, hit := range hits {
-		out[hit.NodeID] = hit.Rank
-	}
-	return out
-}
-
-func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, sensitive int, entry bool, rank float64) RiskHotspot {
-	score := float64(2*fan.FanIn+fan.FanOut+10*sensitive) + rank*100
+func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, sensitive int, entry bool) RiskHotspot {
+	score := float64(2*fan.FanIn + fan.FanOut + 10*sensitive)
 	factors := []string{}
 	if fan.FanIn > 0 {
 		factors = append(factors, "fan_in")
@@ -133,10 +115,7 @@ func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, sensitive int
 		score += 5
 		factors = append(factors, "entrypoint_reachable")
 	}
-	if rank > 0 {
-		factors = append(factors, "page_rank")
-	}
-	return RiskHotspot{Node: nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut, SensitiveAPIHits: sensitive, EntrypointReachable: entry, PageRank: rank, Factors: factors}
+	return RiskHotspot{Node: nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut, SensitiveAPIHits: sensitive, EntrypointReachable: entry, Factors: factors}
 }
 
 func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {

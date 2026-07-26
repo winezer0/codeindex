@@ -284,7 +284,6 @@ type RiskHotspot struct {
 	FanOut              int      `json:"fan_out"`
 	SensitiveAPIHits    int      `json:"sensitive_api_hits"`
 	EntrypointReachable bool     `json:"entrypoint_reachable"`
-	PageRank            float64  `json:"page_rank,omitempty"`
 	Factors             []string `json:"factors"`
 }
 

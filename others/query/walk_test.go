@@ -137,7 +137,6 @@ func TestEngine_New(t *testing.T) {
 	assert.Equal(t, g, e.Store(), "Store() 应返回底层")
 	// 内存版可能未实现可选接口，能力字段允许为 nil
 	_ = e.SymbolSearcher()
-	_ = e.PageRanker()
 	_ = e.DeadCodeCandidator()
 }
 

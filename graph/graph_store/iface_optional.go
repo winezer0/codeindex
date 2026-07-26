@@ -20,7 +20,7 @@ import (
 // Unimplemented interface methods uniformly return (0, nil); the scheduler skips them and proceeds to the next rule.
 // Execution errors are treated as non-fatal: the scheduler logs the error and continues with subsequent rules;
 // the Go-layer resolver takes over any remaining edges left unresolved by the bulk phase.
-type BackendResolver interface {
+type backendResolver interface {
 	// ResolveSameFile resolves **same-file** unnamed references.
 	// Scenario: the target symbol of the name to resolve and the caller are in the same source file.
 	// Highest resolution accuracy: same-file declarations are almost never ambiguous.
@@ -240,7 +240,7 @@ type SymbolBundleSearcher interface {
 // NodeKinds / EdgeKinds constrain the **projected subgraph** on which the algorithm runs.
 // A nil/empty value means "all types"—the algorithm executes on the full graph.
 // Non-empty filter conditions are converted to projected-graph predicates (e.g., n.kind = "function").
-type PageRankOpts struct {
+type pageRankOpts struct {
 	NodeKinds     []basetypes.NodeKind // Node types participating in the computation
 	EdgeKinds     []basetypes.EdgeKind // Edge types participating in the computation
 	DampingFactor float64              // Damping factor (probability the random walk continues jumping; common default 0.85)
@@ -251,7 +251,7 @@ type PageRankOpts struct {
 
 // PageRankHit is a single PageRank output result: node ID + its rank score.
 // Results are returned sorted by score in **descending** order.
-type PageRankHit struct {
+type pageRankHit struct {
 	NodeID string  // Unique node identifier
 	Rank   float64 // PageRank score
 }
@@ -273,8 +273,8 @@ type PageRankHit struct {
 //     Callers should focus on **relative ordering**, not absolute score values.
 //
 //   - Resource release is managed uniformly by graph.Store.Close.
-type PageRanker interface {
-	PageRank(opts PageRankOpts) ([]PageRankHit, error)
+type pageRanker interface {
+	PageRank(opts pageRankOpts) ([]pageRankHit, error)
 }
 
 // BundleFingerprintSink is an optional interface that backends can implement as needed.
@@ -296,7 +296,7 @@ type BundleFingerprintSink interface {
 // CommunityOpts configures parameters for the Louvain community-detection algorithm on a projected subgraph.
 // When fields use zero values, backend defaults are applied automatically (max phases=20, max iterations=20).
 // NodeKinds and EdgeKinds filter the generated projected subgraph; empty filter conditions execute computation on the full graph.
-type CommunityOpts struct {
+type communityOpts struct {
 	NodeKinds     []basetypes.NodeKind // Node types participating in the computation
 	EdgeKinds     []basetypes.EdgeKind // Edge types participating in the computation
 	MaxPhases     int                  // Maximum number of algorithm phases
@@ -306,7 +306,7 @@ type CommunityOpts struct {
 // CommunityHit is a single Louvain community-detection result: node ID + the community ID assigned by the algorithm.
 // Nodes sharing the same CommunityID belong to the same community; this value serves only as an identifier,
 // and there is no guarantee that result IDs remain consistent across multiple runs.
-type CommunityHit struct {
+type communityHit struct {
 	NodeID      string // Unique node identifier
 	CommunityID int64  // Community ID/label
 }
@@ -326,14 +326,14 @@ type CommunityHit struct {
 //     use the in-process fallback.
 //
 // 3. Resource release is managed uniformly by graph.Store.Close; this interface does not provide a separate destroy method.
-type CommunityDetector interface {
-	Louvain(opts CommunityOpts) ([]CommunityHit, error)
+type communityDetector interface {
+	Louvain(opts communityOpts) ([]communityHit, error)
 }
 
 // ComponentOpts configures connected-component computation parameters; the algorithm executes on a projected subgraph.
 // When fields use zero values, backend defaults are applied (max iterations = 100).
 // NodeKinds and EdgeKinds filter nodes and edges to constrain the computation scope.
-type ComponentOpts struct {
+type componentOpts struct {
 	NodeKinds     []basetypes.NodeKind // Node-type filter for participation in the computation
 	EdgeKinds     []basetypes.EdgeKind // Edge-type filter for participation in the computation
 	MaxIterations int                  // Maximum number of algorithm iterations
@@ -341,7 +341,7 @@ type ComponentOpts struct {
 
 // ComponentHit is a single connected-component result: node ID + the component ID assigned by the algorithm.
 // Nodes with the same ID belong to the same connected component; this ID serves only as a temporary identifier with no fixed meaning.
-type ComponentHit struct {
+type componentHit struct {
 	NodeID      string // Unique node identifier
 	ComponentID int64  // Connected-component ID
 }
@@ -361,17 +361,17 @@ type ComponentHit struct {
 // After a backend implements this interface, server-side connectivity diagnostics and circular-dependency detection
 // (analyze kind=wcc / analyze kind=scc) use the backend's native logic;
 // if unimplemented, it automatically falls back to the in-process analysis algorithm.
-type ComponentFinder interface {
+type componentFinder interface {
 	// WeaklyConnectedComponents computes weakly-connected components.
-	WeaklyConnectedComponents(opts ComponentOpts) ([]ComponentHit, error)
+	WeaklyConnectedComponents(opts componentOpts) ([]componentHit, error)
 	// StronglyConnectedComponents computes strongly-connected components.
-	StronglyConnectedComponents(opts ComponentOpts) ([]ComponentHit, error)
+	StronglyConnectedComponents(opts componentOpts) ([]componentHit, error)
 }
 
 // KCoreOpts configures k-core decomposition computation.
 // NodeKinds and EdgeKinds filter the generated projected subgraph to constrain the computation scope.
 // The algorithm itself has no additional runtime parameters; by default it performs a full decomposition, and every node receives a corresponding k-degree value.
-type KCoreOpts struct {
+type kCoreOpts struct {
 	NodeKinds []basetypes.NodeKind // Node-type filter for participation in the computation
 	EdgeKinds []basetypes.EdgeKind // Edge-type filter for participation in the computation
 }
@@ -379,7 +379,7 @@ type KCoreOpts struct {
 // KCoreHit is a single k-core decomposition result: node ID + the maximum k value for that node.
 // Computation rule: after repeatedly pruning nodes with degree less than k, the largest k for which the node survives is its k-degree.
 // K-degree represents a node's position in the core hierarchy: a higher value means the node lies in the graph's most densely connected central region.
-type KCoreHit struct {
+type kCoreHit struct {
 	NodeID  string // Unique node identifier
 	KDegree int64  // Node k-degree value
 }
@@ -392,9 +392,9 @@ type KCoreHit struct {
 // a graph's k-core is the largest subgraph in which every internal node has at least k neighbors.
 // A node's k-degree is the highest k-core level to which the node can belong.
 // Typical use cases: locating multi-level core hubs, and identifying the underlying infrastructure code that all code depends on.
-type KCorer interface {
+type kCorer interface {
 	// KCoreDecomposition performs k-core decomposition, returning all nodes and their k-degree results.
-	KCoreDecomposition(opts KCoreOpts) ([]KCoreHit, error)
+	KCoreDecomposition(opts kCoreOpts) ([]kCoreHit, error)
 }
 
 // DeadCodeCandidator is an optional interface that backends can implement as needed, used to compute dead-code candidate sets on the server side.
