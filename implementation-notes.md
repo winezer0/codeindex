@@ -438,3 +438,11 @@
 - The integration test resolves the indexed parameter and local node IDs, then requires one complete `value_flow -> arg_of` path with positive confidence, Origin/Tier evidence, scan counts, and no truncation.
 - Added `via` to data-flow `EdgeStep` so path queries no longer discard an available resolver mechanism from the underlying basetypes edge.
 - Added a focused memory-graph test proving `Via` survives path construction; absent Via remains omitted as optional evidence.
+
+## 2026-07-26 supported-language audit evidence matrix
+
+- Added eleven hardcoded minimal source fixtures that run independently through the production parser registry and Indexer without reading repository fixtures.
+- The matrix compares the complete evidence capability shape for symbols, calls, `arg_of`, `value_flow`, `returns_to`, and explicit entrypoints; it does not use count-only assertions.
+- Every verified language emits the minimum cross-procedure audit evidence: function or method symbols, calls, and argument-to-parameter bindings.
+- Go, JavaScript, PHP, Python, and TypeScript emit intraprocedural `value_flow` for the minimal fixture. Only C currently emits `returns_to` in this matrix. JavaScript, PHP, Python, and TypeScript rely on top-level execution rather than an explicit entrypoint node.
+- Published the matrix in `LANGUAGE_SUPPORT.md`. Missing enhanced evidence remains visible to consumers but does not silently downgrade or overstate language support.

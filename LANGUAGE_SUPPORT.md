@@ -13,6 +13,32 @@ The production index pipeline currently verifies these languages end to end:
 
 Supported means the parser extractor is registered and the indexing fixture produces file, symbol, and relation graph data. The multi-language test suite also applies unresolved-target and weak-origin quality gates.
 
+## Audit evidence matrix
+
+The production Indexer is also tested with one hardcoded source-to-call fixture per
+supported language. `Yes` means that evidence is emitted for the current minimal fixture;
+`No` identifies an unavailable enhancement and does not by itself make the language
+unsupported.
+
+| Language | Symbols | Calls | `arg_of` | `value_flow` | `returns_to` | Explicit entrypoint |
+| --- | --- | --- | --- | --- | --- | --- |
+| C | Yes | Yes | Yes | No | Yes | Yes |
+| C++ | Yes | Yes | Yes | No | No | Yes |
+| C# | Yes | Yes | Yes | No | No | Yes |
+| Go | Yes | Yes | Yes | Yes | No | Yes |
+| Java | Yes | Yes | Yes | No | No | Yes |
+| JavaScript | Yes | Yes | Yes | Yes | No | No |
+| Kotlin | Yes | Yes | Yes | No | No | Yes |
+| PHP | Yes | Yes | Yes | Yes | No | No |
+| Python | Yes | Yes | Yes | Yes | No | No |
+| Rust | Yes | Yes | Yes | No | No | Yes |
+| TypeScript | Yes | Yes | Yes | Yes | No | No |
+
+All verified languages therefore provide the minimum cross-procedure audit evidence:
+function or method symbols, call edges, and argument-to-parameter binding. Consumers must
+check the matrix before requiring intraprocedural value flow, return binding, or explicit
+entrypoint evidence from a language.
+
 ## Deferred languages
 
 Dart, Groovy, Ruby, and Scala are intentionally unsupported for the long term. Their fixture directories remain in the repository to make the boundary visible, but they are excluded from coverage statistics and must produce zero indexed files, nodes, and edges.
