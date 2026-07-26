@@ -369,3 +369,9 @@
 
 - Removed completed fixes, stale impact descriptions, and duplicated acceptance criteria from `TOFIXLIST.md`.
 - The list now contains only active confirmed issues. It is intentionally empty after P0-3, P0-4, and P2-4 were completed; historical decisions remain in this file and Git history.
+
+## 2026-07-26 active task reprioritization
+
+- Rebuilt `TODOLIST.md` as the canonical active backlog and removed completed MCP and graph-store work from it. The untracked `TODOLIST-MCP.md` remains a planning draft.
+- Prioritized index freshness, a versioned taint-rule registry, and sensitive-API evidence because they directly affect audit correctness. Unified query budgets and incremental indexing follow as production-scale work.
+- Deferred performance reporting and asynchronous refresh until the shared budget contract and full-versus-incremental parity are established.
