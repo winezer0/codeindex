@@ -393,3 +393,9 @@
 - Removed the codeindex MCP audit-rule registry and the development-only `list_audit_rules`, `audit_sensitive_api`, and pattern-driven `taint_paths` tools without compatibility shims.
 - File summaries no longer report a rule-derived sensitive API count. Structural risk hotspots now use the stable formula `2*fan_in + fan_out + 5*entrypoint_reachable` and contain no security-rule factor.
 - Retained `others/dataflow.TaintPaths` temporarily as an unregistered package-level batch primitive; `QUERY-P0-002` will replace the MCP-facing use case with explicit source and target node IDs.
+
+## 2026-07-26 rule-neutral data-flow paths
+
+- Added `dataflow.Engine.FindPaths` for deterministic multi-source to multi-target traversal with explicit node IDs, global path deduplication, stable ranking, minimum-tier filtering, scan counts, and `limit`, `max_depth`, or `scan_budget` truncation reasons.
+- Existing single-pair `FlowBetween` delegates to the same bounded engine. Missing node IDs cannot produce synthetic self paths, and paths with identical node sequences but different edge evidence remain distinct.
+- Registered `find_dataflow_paths` in codeindex MCP with no rule ID, vulnerability category, severity, sanitizer, or finding semantics. No new graph-store capability was required.

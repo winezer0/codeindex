@@ -16,46 +16,11 @@ mgsast 负责：规则加载、source/sink/sanitizer、漏洞分类、严重度�
 
 | 任务 ID | 优先级 | 功能 | 作用 | 决策 | 代码量 |
 |---|---|---|---|---|---|
-| QUERY-P0-002 | P0 | 多源到多目标的规则无关数据流查询 | 为未来 mgsast 提供稳定图证据原语 | 边界清理后实现 | 中 |
 | SCALE-P1-003 | P1 | 查询预算与截断协议统一 | 保证大仓库查询有界且结果可解释 | 查询协议稳定后实现 | 中 |
 | OPS-P2-004 | P2 | 查询性能观测 | 定位 SQLite 快路径和 fallback 成本 | 基础功能完成后实现 | 中 |
 | INDEX-P2-005 | P2 可选 | 索引实时新鲜度判断 | 仅长期服务或跨提交复用时需要 | 后续评估 | 中 |
 | INDEX-P2-006 | P2 可选 | 生产级增量索引 | 仅改善重复索引效率 | 后续评估 | 大 |
 | OPS-P2-007 | P2 可选 | 异步 `codeindex_refresh` | 长期服务的索引维护入口 | 增量索引可靠后评估 | 大 |
-
-## P0 边界任务
-
-### QUERY-P0-002 多源到多目标的规则无关数据流查询
-
-**建议接口**
-
-```go
-type DataflowPathsRequest struct {
-    SourceIDs []string `json:"source_ids"`
-    TargetIDs []string `json:"target_ids"`
-    MaxDepth  int      `json:"max_depth,omitempty"`
-    Limit     int      `json:"limit,omitempty"`
-    ScanBudget int     `json:"scan_budget,omitempty"`
-    MinTier   string   `json:"min_tier,omitempty"`
-}
-```
-
-实际类型应结合 `others/dataflow` 现有能力设计，不要求照搬示例。
-
-**处理范围**
-
-- 输入由调用方已经确定的 source node IDs 和 target node IDs，不接收漏洞规则。
-- 返回节点与边路径、置信度、Origin、Tier、扫描量和截断状态。
-- 支持多 source、多 target、去重、稳定排序和有界搜索。
-- 优先复用现有 dataflow 引擎；只有性能数据证明必要时才新增 SQLite 聚合接口。
-- MCP 工具使用规则无关名称，例如 `find_dataflow_paths`。
-
-**验收标准**
-
-- 覆盖单源单目标、多源多目标、无路径、重复节点、深度限制、数量限制和预算耗尽。
-- 不包含 rule ID、漏洞类别、severity 或 sanitizer 判断。
-- 返回部分结果时明确 `truncated` 和稳定截断原因。
-- 硬编码测试数据，不依赖外部 fixture。
 
 ## P1 规模任务
 

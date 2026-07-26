@@ -169,6 +169,25 @@ type FlowBetweenResult struct {
 	Paths []dataflow.Path `json:"paths,omitempty"`
 }
 
+// DataflowPathsRequest 配置规则无关的多源到多目标数据流查询。
+type DataflowPathsRequest struct {
+	SourceIDs  []string `json:"source_ids"`
+	TargetIDs  []string `json:"target_ids"`
+	MaxDepth   int      `json:"max_depth,omitempty"`
+	Limit      int      `json:"limit,omitempty"`
+	ScanBudget int      `json:"scan_budget,omitempty"`
+	MinTier    string   `json:"min_tier,omitempty"`
+}
+
+// DataflowPathsResult 返回路径、扫描量和截断状态。
+type DataflowPathsResult struct {
+	Paths            []dataflow.Path `json:"paths,omitempty"`
+	ScannedNodes     int             `json:"scanned_nodes"`
+	ScannedEdges     int             `json:"scanned_edges"`
+	Truncated        bool            `json:"truncated"`
+	TruncationReason string          `json:"truncation_reason,omitempty"`
+}
+
 // FindEntrypointsRequest configures entry point discovery.
 type FindEntrypointsRequest struct {
 	RepoPrefix   string `json:"repo_prefix,omitempty"`

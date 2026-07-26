@@ -39,7 +39,7 @@ func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
 		"codeindex_status", "dead_code_candidates", "dependency_impact",
-		"explain_node_edges", "find_callees", "find_callers", "find_entrypoints", "flow_between",
+		"explain_node_edges", "find_callees", "find_callers", "find_dataflow_paths", "find_entrypoints", "flow_between",
 		"get_file_summary", "get_symbol_context", "risk_hotspots", "search_symbols", "trace_call_path",
 	}
 	if len(tools) != len(want) {

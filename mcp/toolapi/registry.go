@@ -184,6 +184,19 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 		Handler: wrap(service.FlowBetween),
 	})
 	r.register(Tool{
+		Name:        "find_dataflow_paths",
+		Description: "Find bounded data-flow paths from source node IDs to target node IDs.",
+		InputSchema: objectSchema(map[string]any{
+			"source_ids":  stringArraySchema("Source node IDs."),
+			"target_ids":  stringArraySchema("Target node IDs."),
+			"max_depth":   integerSchema("Maximum data-flow traversal depth."),
+			"limit":       integerSchema("Maximum number of paths."),
+			"scan_budget": integerSchema("Maximum number of scanned edges."),
+			"min_tier":    stringSchema("Minimum accepted confidence tier."),
+		}, []string{"source_ids", "target_ids"}),
+		Handler: wrap(service.FindDataflowPaths),
+	})
+	r.register(Tool{
 		Name:        "find_entrypoints",
 		Description: "Find framework, runtime, and Go main code entry points.",
 		InputSchema: objectSchema(map[string]any{

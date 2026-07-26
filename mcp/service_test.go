@@ -153,6 +153,21 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		"main.go::Handle#local:tmp@+1",
 		"main.go::RunCommand#param:cmd",
 	})
+	paths, err := svc.FindDataflowPaths(DataflowPathsRequest{
+		SourceIDs: []string{"main.go::Handle#param:input", "main.go::Handle#param:input"},
+		TargetIDs: []string{"main.go::RunCommand#param:cmd"},
+	})
+	if err != nil {
+		t.Fatalf("FindDataflowPaths: %v", err)
+	}
+	if paths.Truncated || len(paths.Paths) != 1 || paths.ScannedEdges == 0 {
+		t.Fatalf("dataflow paths = %+v, want one complete bounded path", paths)
+	}
+	assertStringSlice(t, paths.Paths[0].IDs, []string{
+		"main.go::Handle#param:input",
+		"main.go::Handle#local:tmp@+1",
+		"main.go::RunCommand#param:cmd",
+	})
 
 }
 

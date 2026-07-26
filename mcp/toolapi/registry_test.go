@@ -21,6 +21,7 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		"explain_node_edges",
 		"find_callees",
 		"find_callers",
+		"find_dataflow_paths",
 		"find_entrypoints",
 		"flow_between",
 		"get_file_summary",
@@ -67,6 +68,7 @@ func TestRegistryCallDispatchesAnalysisTools(t *testing.T) {
 		payload json.RawMessage
 	}{
 		{name: "entrypoints", tool: "find_entrypoints", payload: json.RawMessage(`{}`)},
+		{name: "dataflow paths", tool: "find_dataflow_paths", payload: json.RawMessage(`{"source_ids":["a"],"target_ids":["b"]}`)},
 		{name: "dead code", tool: "dead_code_candidates", payload: json.RawMessage(`{}`)},
 		{name: "hotspots", tool: "risk_hotspots", payload: json.RawMessage(`{}`)},
 		{name: "impact", tool: "dependency_impact", payload: json.RawMessage(`{"target":"main.go::Handle"}`)},

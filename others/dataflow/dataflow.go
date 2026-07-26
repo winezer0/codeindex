@@ -96,96 +96,11 @@ func (e *Engine) FlowBetween(sourceID, sinkID string, maxDepth, maxPaths int) []
 // 遍历阶段跳过Origin分层低于minTier的边，提前剪枝不可能生成完整高可信度链路的分支；
 // minTier传空等价原生FlowBetween，不启用分层过滤；每条保留边会携带分层标签供上层直接读取
 func (e *Engine) FlowBetweenWithTier(sourceID, sinkID string, maxDepth, maxPaths int, minTier string) []Path {
-	if e == nil || e.g == nil || sourceID == "" || sinkID == "" {
-		return nil
-	}
-	if sourceID == sinkID {
-		return []Path{{IDs: []string{sourceID}, Confidence: 1}}
-	}
-	if maxDepth <= 0 {
-		maxDepth = DefaultMaxDepth
-	}
-	if maxPaths <= 0 {
-		maxPaths = DefaultMaxPaths
-	}
-
-	// DFS with depth bound. We track the current path's node set
-	// to prevent cycles. Memoisation by (node, depth) would help
-	// pathological graphs but the maxDepth cap is already
-	// effective on real codebases — the typical taint walk hits
-	// 4-6 hops before either landing on the sink or running out
-	// of frontier.
-	var paths []Path
-	visited := make(map[string]bool, 32)
-	stack := []string{sourceID}
-	steps := []EdgeStep{}
-	visited[sourceID] = true
-
-	var dfs func(nodeID string, depth int)
-	dfs = func(nodeID string, depth int) {
-		if len(paths) >= maxPaths {
-			return
-		}
-		if depth >= maxDepth {
-			return
-		}
-		out := e.g.GetOutEdges(nodeID)
-		for _, ed := range out {
-			if !IsDataflowKind(ed.Kind) {
-				continue
-			}
-			if visited[ed.To] {
-				continue
-			}
-			origin := edgeOrigin(ed)
-			if minTier != "" && !basetypes.MeetsMinTier(origin, minTier) {
-				continue
-			}
-			step := EdgeStep{
-				From:   ed.From,
-				To:     ed.To,
-				Kind:   string(ed.Kind),
-				Origin: origin,
-				Tier:   basetypes.OriginToTier(origin),
-			}
-			if ed.To == sinkID {
-				ids := append([]string(nil), stack...)
-				ids = append(ids, ed.To)
-				edgeCopy := append([]EdgeStep(nil), steps...)
-				edgeCopy = append(edgeCopy, step)
-				paths = append(paths, Path{
-					IDs:        ids,
-					Edges:      edgeCopy,
-					Confidence: confidenceFromEdges(edgeCopy),
-				})
-				if len(paths) >= maxPaths {
-					return
-				}
-				continue
-			}
-			visited[ed.To] = true
-			stack = append(stack, ed.To)
-			steps = append(steps, step)
-			dfs(ed.To, depth+1)
-			stack = stack[:len(stack)-1]
-			steps = steps[:len(steps)-1]
-			delete(visited, ed.To)
-		}
-	}
-	dfs(sourceID, 0)
-
-	// CFG-backed refinement: judge same-function value_flow hops
-	// with reaching-definition chains before ranking, so pruned
-	// paths sink below confirmed ones.
-	if e.refiner != nil {
-		e.refiner.refinePaths(paths)
-	}
-
-	rankPaths(paths)
-	if len(paths) > maxPaths {
-		paths = paths[:maxPaths]
-	}
-	return paths
+	result := e.FindPaths(Query{
+		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID},
+		MaxDepth: maxDepth, Limit: maxPaths, MinTier: minTier,
+	})
+	return result.Paths
 }
 
 // edgeOrigin 读取边Origin来源标识；兼容旧版无Origin字段图数据，通过元数据自动推算默认来源分层
@@ -210,7 +125,10 @@ func rankPaths(paths []Path) {
 		if len(paths[i].Edges) != len(paths[j].Edges) {
 			return len(paths[i].Edges) < len(paths[j].Edges)
 		}
-		return paths[i].Confidence > paths[j].Confidence
+		if paths[i].Confidence != paths[j].Confidence {
+			return paths[i].Confidence > paths[j].Confidence
+		}
+		return pathStableKey(paths[i]) < pathStableKey(paths[j])
 	})
 }
 

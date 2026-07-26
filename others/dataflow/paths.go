@@ -1,0 +1,243 @@
+package dataflow
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/winezer0/parser/basetypes"
+)
+
+const DefaultScanBudget = 5000
+
+// Query 配置规则无关的多源到多目标数据流路径查询。
+type Query struct {
+	SourceIDs  []string
+	TargetIDs  []string
+	MaxDepth   int
+	Limit      int
+	ScanBudget int
+	MinTier    string
+}
+
+// QueryResult 返回路径证据、扫描量和截断状态。
+type QueryResult struct {
+	Paths            []Path `json:"paths,omitempty"`
+	ScannedNodes     int    `json:"scanned_nodes"`
+	ScannedEdges     int    `json:"scanned_edges"`
+	Truncated        bool   `json:"truncated"`
+	TruncationReason string `json:"truncation_reason,omitempty"`
+}
+
+type pathSearch struct {
+	engine     *Engine
+	targets    map[string]bool
+	query      Query
+	result     QueryResult
+	seenNodes  map[string]bool
+	seenPaths  map[string]bool
+	stop       bool
+	depthBound bool
+}
+
+// FindPaths 查询多个源节点到多个目标节点之间的有界数据流路径。
+func (e *Engine) FindPaths(query Query) QueryResult {
+	query = normalizeQuery(query)
+	if e == nil || e.g == nil || len(query.SourceIDs) == 0 || len(query.TargetIDs) == 0 {
+		return QueryResult{}
+	}
+	query.SourceIDs = e.existingIDs(query.SourceIDs)
+	query.TargetIDs = e.existingIDs(query.TargetIDs)
+	if len(query.SourceIDs) == 0 || len(query.TargetIDs) == 0 {
+		return QueryResult{}
+	}
+	search := &pathSearch{
+		engine: e, targets: stringSet(query.TargetIDs), query: query,
+		seenNodes: make(map[string]bool), seenPaths: make(map[string]bool),
+	}
+	for _, sourceID := range uniqueSorted(query.SourceIDs) {
+		if search.stop {
+			break
+		}
+		search.fromSource(sourceID)
+	}
+	if e.refiner != nil {
+		e.refiner.refinePaths(search.result.Paths)
+	}
+	rankPaths(search.result.Paths)
+	search.finish()
+	return search.result
+}
+
+func (e *Engine) existingIDs(values []string) []string {
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		if e.g.GetNode(value) != nil {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+func normalizeQuery(query Query) Query {
+	query.SourceIDs = uniqueSorted(query.SourceIDs)
+	query.TargetIDs = uniqueSorted(query.TargetIDs)
+	if query.MaxDepth <= 0 {
+		query.MaxDepth = DefaultMaxDepth
+	}
+	if query.Limit <= 0 {
+		query.Limit = DefaultMaxPaths
+	}
+	if query.ScanBudget <= 0 {
+		query.ScanBudget = DefaultScanBudget
+	}
+	return query
+}
+
+func (s *pathSearch) fromSource(sourceID string) {
+	if sourceID == "" {
+		return
+	}
+	s.seenNodes[sourceID] = true
+	if s.targets[sourceID] {
+		s.addPath(Path{IDs: []string{sourceID}, Confidence: 1})
+		return
+	}
+	visited := map[string]bool{sourceID: true}
+	s.walk(sourceID, 0, []string{sourceID}, nil, visited)
+}
+
+func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeStep, visited map[string]bool) {
+	if s.stop {
+		return
+	}
+	if depth >= s.query.MaxDepth {
+		s.checkDepthBoundary(nodeID, visited)
+		return
+	}
+	edges := append([]*basetypes.Edge(nil), s.engine.g.GetOutEdges(nodeID)...)
+	sort.SliceStable(edges, func(i, j int) bool { return edgeStableKey(edges[i]) < edgeStableKey(edges[j]) })
+	for _, edge := range edges {
+		if !s.scanEdge(edge) {
+			return
+		}
+		if edge == nil || !IsDataflowKind(edge.Kind) || visited[edge.To] {
+			continue
+		}
+		origin := edgeOrigin(edge)
+		if s.query.MinTier != "" && !basetypes.MeetsMinTier(origin, s.query.MinTier) {
+			continue
+		}
+		step := EdgeStep{From: edge.From, To: edge.To, Kind: string(edge.Kind), Origin: origin, Tier: basetypes.OriginToTier(origin)}
+		nextIDs := appendCopy(ids, edge.To)
+		nextSteps := appendStep(steps, step)
+		if s.targets[edge.To] {
+			s.addPath(Path{IDs: nextIDs, Edges: nextSteps, Confidence: confidenceFromEdges(nextSteps)})
+			if s.stop {
+				return
+			}
+			continue
+		}
+		visited[edge.To] = true
+		s.walk(edge.To, depth+1, nextIDs, nextSteps, visited)
+		delete(visited, edge.To)
+	}
+}
+
+func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) {
+	edges := append([]*basetypes.Edge(nil), s.engine.g.GetOutEdges(nodeID)...)
+	sort.SliceStable(edges, func(i, j int) bool { return edgeStableKey(edges[i]) < edgeStableKey(edges[j]) })
+	for _, edge := range edges {
+		if !s.scanEdge(edge) {
+			return
+		}
+		if edge == nil || !IsDataflowKind(edge.Kind) || visited[edge.To] {
+			continue
+		}
+		origin := edgeOrigin(edge)
+		if s.query.MinTier == "" || basetypes.MeetsMinTier(origin, s.query.MinTier) {
+			s.depthBound = true
+			return
+		}
+	}
+}
+
+func (s *pathSearch) scanEdge(edge *basetypes.Edge) bool {
+	if s.result.ScannedEdges >= s.query.ScanBudget {
+		s.result.Truncated = true
+		s.result.TruncationReason = "scan_budget"
+		s.stop = true
+		return false
+	}
+	s.result.ScannedEdges++
+	if edge != nil && !s.seenNodes[edge.To] {
+		s.seenNodes[edge.To] = true
+	}
+	return true
+}
+
+func (s *pathSearch) addPath(path Path) {
+	key := pathStableKey(path)
+	if s.seenPaths[key] {
+		return
+	}
+	s.seenPaths[key] = true
+	s.result.Paths = append(s.result.Paths, path)
+	if len(s.result.Paths) >= s.query.Limit {
+		s.result.Truncated = true
+		s.result.TruncationReason = "limit"
+		s.stop = true
+	}
+}
+
+func (s *pathSearch) finish() {
+	s.result.ScannedNodes = len(s.seenNodes)
+	if !s.result.Truncated && s.depthBound {
+		s.result.Truncated = true
+		s.result.TruncationReason = "max_depth"
+	}
+}
+
+func uniqueSorted(values []string) []string {
+	seen := make(map[string]bool, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, value)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func stringSet(values []string) map[string]bool {
+	out := make(map[string]bool, len(values))
+	for _, value := range values {
+		out[value] = true
+	}
+	return out
+}
+
+func appendCopy(values []string, value string) []string {
+	return append(append([]string(nil), values...), value)
+}
+
+func appendStep(values []EdgeStep, value EdgeStep) []EdgeStep {
+	return append(append([]EdgeStep(nil), values...), value)
+}
+
+func pathStableKey(path Path) string {
+	parts := append([]string(nil), path.IDs...)
+	for _, edge := range path.Edges {
+		parts = append(parts, edge.From, edge.To, edge.Kind, edge.Origin)
+	}
+	return strings.Join(parts, "\x00")
+}
+
+func edgeStableKey(edge *basetypes.Edge) string {
+	if edge == nil {
+		return ""
+	}
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
+}
