@@ -446,3 +446,10 @@
 - Every verified language emits the minimum cross-procedure audit evidence: function or method symbols, calls, and argument-to-parameter bindings.
 - Go, JavaScript, PHP, Python, and TypeScript emit intraprocedural `value_flow` for the minimal fixture. Only C currently emits `returns_to` in this matrix. JavaScript, PHP, Python, and TypeScript rely on top-level execution rather than an explicit entrypoint node.
 - Published the matrix in `LANGUAGE_SUPPORT.md`. Missing enhanced evidence remains visible to consumers but does not silently downgrade or overstate language support.
+
+## 2026-07-26 memory and SQLite MCP query parity
+
+- Added one hardcoded graph loaded identically into memory and SQLite, then compared complete MCP result DTOs with no field projection.
+- Covered callers, callees, call paths, file summaries, and multi-path data-flow queries, including stable ordering, Origin/Tier/Via, confidence, scan counts, and normal completion.
+- Covered `limit`, `max_depth`, and `scan_budget` truncation across call and data-flow traversal, plus file-summary scan-budget behavior.
+- Included two data-flow paths with different edge evidence so equality checks exercise path ranking and evidence preservation rather than a trivial single-path case.
