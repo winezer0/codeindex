@@ -52,9 +52,6 @@ type Indexer struct {
 	// Semantic enrichment
 	semanticMgr *semmgr.Manager
 
-	// Shadow swap
-	bulkLoaderActive bool
-
 	// Search index upgrade
 	upgradeOnce sync.Once
 

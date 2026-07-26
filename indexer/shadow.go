@@ -36,8 +36,8 @@ type shadowSwapResult struct {
 	shadow *graph_memory.Graph
 	// disk is the original disk target store (valid only when active=true)
 	disk graph_store.Store
-	// bulkLoader is the BulkLoader interface of disk (valid only when active=true)
-	bulkLoader graph_store.BulkLoader
+	// shadowLoader is the shadow-transfer capability of disk (valid only when active=true)
+	shadowLoader graph_store.ShadowLoadCapable
 }
 
 // maybeShadowSwap performs a cold-start shadow graph swap when conditions are met:
@@ -45,7 +45,7 @@ type shadowSwapResult struct {
 // At the end of IndexCtx, the memory graph is BulkLoaded to the disk store via drainShadow.
 //
 // Trigger conditions (all three must be satisfied):
-//  1. The disk store implements the BulkLoader interface
+//  1. The disk store implements the ShadowLoadCapable interface
 //  2. This is the first full index for the current Indexer instance (indexCount==0)
 //  3. The file count does not exceed the shadowMaxFileCount() threshold
 //
@@ -53,21 +53,21 @@ type shadowSwapResult struct {
 // When returning active=true, the caller is responsible for calling restoreShadow or drainShadow before IndexCtx returns (regardless of errors).
 func (idx *Indexer) maybeShadowSwap(fileCount int) shadowSwapResult {
 	repoPrefix := idx.prectx.Repo.RepoPrefix
-	bl, blOK := idx.graph.(graph_store.BulkLoader)
+	loader, loaderOK := idx.graph.(graph_store.ShadowLoadCapable)
 	firstIndex := idx.indexCount.Load() == 0
 	belowMax := fileCount <= shadowMaxFileCount()
 
 	idx.logger.Info("indexer: shadow-swap decision",
 		zap.String("repo", repoPrefix),
-		zap.Bool("bulk_loader", blOK),
+		zap.Bool("shadow_load_capable", loaderOK),
 		zap.Bool("first_index", firstIndex),
 		zap.Int("files", fileCount),
 		zap.Int("shadow_max_files", shadowMaxFileCount()),
 		zap.Bool("below_shadow_max", belowMax),
-		zap.Bool("shadow_taken", blOK && firstIndex && belowMax),
+		zap.Bool("shadow_taken", loaderOK && firstIndex && belowMax),
 	)
 
-	if !blOK || !firstIndex || !belowMax {
+	if !loaderOK || !firstIndex || !belowMax {
 		return shadowSwapResult{}
 	}
 
@@ -95,10 +95,10 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) shadowSwapResult {
 	// Note: bulkVectorSink has been removed (vector embedding feature was trimmed)
 
 	return shadowSwapResult{
-		active:     true,
-		shadow:     shadow,
-		disk:       diskStore,
-		bulkLoader: bl,
+		active:       true,
+		shadow:       shadow,
+		disk:         diskStore,
+		shadowLoader: loader,
 	}
 }
 
@@ -133,7 +133,7 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 		zap.Int("shadow_edges", res.shadow.EdgeCount()),
 	)
 
-	res.bulkLoader.BeginBulkLoad()
+	res.shadowLoader.BeginShadowLoad()
 
 	// Batch-migrate nodes
 	nodeBuf := make([]*basetypes.Node, 0, chunkSize)
@@ -169,8 +169,8 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 		}
 	}
 
-	if ferr := res.bulkLoader.FlushBulk(); ferr != nil {
-		return fmt.Errorf("indexer: FlushBulk: %w", ferr)
+	if ferr := res.shadowLoader.FinishShadowLoad(); ferr != nil {
+		return fmt.Errorf("indexer: finish shadow load: %w", ferr)
 	}
 
 	idx.logger.Info("indexer: drain complete",

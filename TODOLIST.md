@@ -23,7 +23,7 @@
 | MCP-P2-020 | P2 | `codeindex_refresh` | 触发全量或增量索引，生成/更新数据库产物 | 后续接入 MCP 工作流时用于主动刷新索引 | AST/源码 -> DB | 中 | 封装现有 indexer 主流程；先完成 DB 查询型 P0 技能，再接入刷新任务调度 | 后置实现 |
 | GRAPH-P0-001 | P0 | 索引状态与文件时间账本接入 | 在索引完成和增量删除时写入 `RepoIndexState`、文件 mtime | 让索引新鲜度和 MCP 状态可信 | Indexer + DB | 极高 | 索引成功后写入 `RepoIndexStateWriter` 与 `FileMtimeReplacer` | 已实现：全量索引 |
 | GRAPH-P0-002 | P0 | 查询聚合接口接入 | 将文件、调用和影响查询优先路由到已有 SQLite 聚合接口 | 避免大仓库全图扫描 | DB 查询 | 极高 | 文件摘要复用 `FileSubGraphReader`，调用路径复用 `ReachableForwardByKinds` | 已实现 |
-| GRAPH-P1-003 | P1 | Shadow 接口语义收敛 | 将 `BulkLoader` 的 shadow-swap 语义从批量写入能力中拆出 | 降低索引器接口误用 | Indexer | 高 | 新建 `ShadowLoadCapable` 并迁移调用 | 待实现 |
+| GRAPH-P1-003 | P1 | Shadow 接口语义收敛 | 将 `BulkLoader` 的 shadow-swap 语义从批量写入能力中拆出 | 降低索引器接口误用 | Indexer | 高 | 新建 `ShadowLoadCapable` 并迁移调用 | 已实现 |
 | GRAPH-P1-004 | P1 | 清理 clone 与向量能力 | 移除已取消产品能力对应的存储接口、实现与测试 | 降低 schema 和维护成本 | DB schema | 高 | 删除 `CloneShingle*`、`Vector*` | 待实现 |
 | GRAPH-P1-005 | P1 | 未实现算法接口实验化 | 收敛 PageRank、社区、连通分量、K-Core、后端解析接口 | 避免稳定 API 空承诺 | Graph API | 高 | 移至实验模块或删除 | 待实现 |
 | GRAPH-P1-006 | P1 | Enrichment 能力迁出核心图接口 | 将 churn、coverage、release、blame 迁至独立 enrichment 模块 | 保持 graph store 核心边界清晰 | Graph API | 高 | 分离接口和调用层 | 待实现 |

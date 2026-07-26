@@ -1463,18 +1463,18 @@ func (s *Store) FindNodesByNames(names []string) map[string][]*basetypes.Node {
 	return out
 }
 
-// BeginBulkLoad enters bulk-write mode; the SQLite backend has no special handling — no-op.
-func (s *Store) BeginBulkLoad() {}
+// BeginShadowLoad 准备 SQLite 接收 shadow graph；SQLite 无需额外预处理。
+func (s *Store) BeginShadowLoad() {}
 
-// FlushBulk exits bulk-write mode; the SQLite backend has no special flush logic — returns nil.
-func (s *Store) FlushBulk() error { return nil }
+// FinishShadowLoad 完成 SQLite shadow graph 转存，返回提交错误。
+func (s *Store) FinishShadowLoad() error { return nil }
 
-// -- BulkLoader implementation -------------------------------------------
-// Compile-time static assertion: *Store implements graph_store.BulkLoader.
+// -- ShadowLoadCapable implementation ------------------------------------
+// Compile-time static assertion: *Store implements graph_store.ShadowLoadCapable.
 // AddBatch already runs in chunked single transactions, and the resolver's bulk-modification
 // APIs (ReindexEdges, SetEdgeProvenanceBatch) are already performance-amortised; these
-// BulkLoad hooks exist only as markers that tell the indexer to switch to an in-memory
+// Shadow-load hooks exist only as markers that tell the indexer to switch to an in-memory
 // temporary graph for resolution: resolution and post-processing all complete on the
 // nanosecond-latency in-memory graph, and only a single AddBatch lands the full resolved
 // result into SQLite.
-var _ graph_store.BulkLoader = (*Store)(nil)
+var _ graph_store.ShadowLoadCapable = (*Store)(nil)

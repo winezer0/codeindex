@@ -67,44 +67,19 @@ type BackendResolver interface {
 	ResolveAllBulk() (totalResolved int, err error)
 }
 
-// BulkLoader is an optional interface that backends can implement as needed.
-// This interface provides a high-throughput cold-load fast path, avoiding per-call query overhead.
+// ShadowLoadCapable marks backends that support an in-memory shadow graph being drained into them.
 // During the cold-start parsing phase, the indexer produces roughly 2000 fine-grained AddBatch write calls;
 // if every AddBatch had to go through query parsing and cross-layer round-trips, per-call overhead would dominate total runtime.
-// BulkLoader allows the indexer to call BeginBulkLoad at the start and FlushBulk at the end of the parsing loop:
-// all AddBatch calls within the interval buffer data rows in memory first, then FlushBulk commits them uniformly using the backend's native bulk-write capability.
+// The indexer calls BeginShadowLoad before draining the completed in-memory graph and FinishShadowLoad after the final AddBatch.
 //
-// Interface usage conventions:
-//
-//  1. BeginBulkLoad is allowed on **non-empty stores**.
-//     The cold-start parsing phase typically opens bulk loading on an empty store; but subsequent flows (notably the contract processing phase,
-//     which appends hundreds of contract nodes/edges after parsing) also re-enter the bulk interval on backends that already contain data.
-//     FlushBulk performs native bulk commits via MERGE-on-primary-key,
-//     so appending rows with the same IDs as existing data will not produce duplicates.
-//
-//  2. Within the BeginBulkLoad–FlushBulk interval, callers **may only use AddBatch for writes**.
-//     Various read interfaces (GetNode, AllEdges, EdgesByKind, etc.) can only read persisted data already committed by the backend,
-//     and generally cannot see in-memory buffered data that has not been flushed.
-//     The resolver must not start running until FlushBulk has completed.
-//
-//  3. FlushBulk commits all data buffered since BeginBulkLoad began,
-//     after which the backend reverts to normal single-row/single-batch write mode.
-//     On execution failure, the final store state is defined by each backend individually.
-//
-//  4. Calling BeginBulkLoad twice in succession without an intervening FlushBulk,
-//     or calling FlushBulk without a preceding BeginBulkLoad, constitutes a usage error;
-//     the backend may panic to terminate execution.
-//
-// The in-memory *Graph does not implement this interface: its per-call performance is already optimal and needs no bulk optimization.
-// Databases such as bbolt and SQLite also opt out: these components have already amortized per-call overhead internally
-// through chunked transactions and prepared statements.
-// This interface is designed as **opt-in**: the indexer uses a type assertion to determine whether the backend supports it,
-// and automatically falls back to the original per-batch write logic if not, ensuring uniform behavior.
-type BulkLoader interface {
-	// BeginBulkLoad enables bulk-load mode, entering the memory-buffered write phase.
-	BeginBulkLoad()
-	// FlushBulk flushes and commits all buffered data, exiting bulk mode; returns an error on failure.
-	FlushBulk() error
+// The backend may prepare or finalize native transactions in these hooks, while graph rows
+// continue to flow through Store.AddBatch. Implementations must accept an empty transfer.
+// This interface is opt-in; unsupported backends remain on the direct indexing path.
+type ShadowLoadCapable interface {
+	// BeginShadowLoad 准备接收已完成解析的 shadow graph，无返回值。
+	BeginShadowLoad()
+	// FinishShadowLoad 完成 shadow graph 转存，返回后端提交错误。
+	FinishShadowLoad() error
 }
 
 // SymbolHit represents a single full-text search result: containing the matched node ID,

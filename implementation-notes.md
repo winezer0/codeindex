@@ -300,3 +300,9 @@
 
 - File summaries now prefer `FileSubGraphReader`, allowing SQLite to fetch file nodes and adjacent edges through its batched subgraph path. Backends without the capability retain the per-node Reader fallback.
 - Call-path tracing uses `ReachableForwardByKinds` as a backend-side negative precheck before bounded path enumeration. The fast path only rejects unreachable targets and does not replace evidence-path construction.
+
+## 2026-07-26 shadow load capability naming
+
+- Renamed `BulkLoader` to `ShadowLoadCapable` and its lifecycle methods to `BeginShadowLoad` / `FinishShadowLoad`.
+- The capability marks transfer of a fully resolved in-memory shadow graph; it does not promise general database bulk-write buffering.
+- Removed the unused `Indexer.bulkLoaderActive` field. Backends without this optional capability continue using direct indexing.
