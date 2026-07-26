@@ -3,6 +3,8 @@ package toolapi
 import (
 	"encoding/json"
 	"errors"
+	"slices"
+	"sort"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -42,6 +44,38 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 			t.Fatalf("tool %q has empty description", got[i].Name)
 		}
 	}
+}
+
+func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
+	tool := findToolInfo(t, newTestRegistry(t).List(), "find_dataflow_paths")
+	properties, ok := tool.InputSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
+	}
+	wantProperties := []string{"limit", "max_depth", "min_tier", "scan_budget", "source_ids", "target_ids"}
+	gotProperties := make([]string, 0, len(properties))
+	for name := range properties {
+		gotProperties = append(gotProperties, name)
+	}
+	sort.Strings(gotProperties)
+	if !slices.Equal(gotProperties, wantProperties) {
+		t.Fatalf("properties = %v, want %v", gotProperties, wantProperties)
+	}
+	required, ok := tool.InputSchema["required"].([]string)
+	if !ok || !slices.Equal(required, []string{"source_ids", "target_ids"}) {
+		t.Fatalf("required = %#v, want source_ids and target_ids", tool.InputSchema["required"])
+	}
+}
+
+func findToolInfo(t *testing.T, tools []ToolInfo, name string) ToolInfo {
+	t.Helper()
+	for _, tool := range tools {
+		if tool.Name == name {
+			return tool
+		}
+	}
+	t.Fatalf("missing tool %q", name)
+	return ToolInfo{}
 }
 
 func TestPerformanceReportAggregatesBoundedSafeMetrics(t *testing.T) {

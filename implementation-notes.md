@@ -423,3 +423,11 @@
 - The active codeindex backlog is complete. Live freshness, production incremental indexing, and asynchronous refresh remain explicitly unimplemented conditional P2 items.
 - None of their activation conditions currently exists: audits still build a full index before analysis, source remains read-only during analysis, and no measured full-index bottleneck or long-running refresh workflow has been supplied.
 - Kept these items in `TODOLIST.md` under a conditional-deferred section rather than deleting them or marking them complete. Future work must first document the triggering product workflow or performance evidence.
+
+## 2026-07-26 audit query consumer contract
+
+- Removed the untracked and obsolete `TODOLIST-MCP.md` planning draft. Its rule-driven tasks belong to mgsast, its indexing tasks are conditionally deferred, and its budget and telemetry tasks are complete.
+- Published `codeindex-query-v1` as the rule-neutral MCP query contract and exposed its version through `codeindex_status`.
+- Exported stable `limit`, `max_depth`, and `scan_budget` truncation reason constants and made the internal budget implementation reuse them.
+- Documented node identity, ordered edge evidence, Origin/Tier/Via semantics, scan counters, truncation precedence, and the boundary that graph evidence is not a vulnerability conclusion.
+- Added contract tests for the version, truncation values, status discovery, and the complete `find_dataflow_paths` input schema.

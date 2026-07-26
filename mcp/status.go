@@ -19,17 +19,18 @@ func (s *Service) CodeindexStatus() (StatusResult, error) {
 	stats := s.store.Stats()
 	repoStats := s.store.RepoStats()
 	result := StatusResult{
-		State:        statusState(stats),
-		Ready:        stats.TotalNodes > 0,
-		NodeCount:    stats.TotalNodes,
-		EdgeCount:    stats.TotalEdges,
-		FileCount:    countFiles(s.store),
-		RepoPrefixes: s.store.RepoPrefixes(),
-		ByKind:       stats.ByKind,
-		ByLanguage:   stats.ByLanguage,
-		Capabilities: capabilities(s.store),
-		GeneratedAt:  time.Now().UTC(),
-		RepoStats:    make(map[string]GraphSummary, len(repoStats)),
+		State:                statusState(stats),
+		QueryContractVersion: QueryContractVersion,
+		Ready:                stats.TotalNodes > 0,
+		NodeCount:            stats.TotalNodes,
+		EdgeCount:            stats.TotalEdges,
+		FileCount:            countFiles(s.store),
+		RepoPrefixes:         s.store.RepoPrefixes(),
+		ByKind:               stats.ByKind,
+		ByLanguage:           stats.ByLanguage,
+		Capabilities:         capabilities(s.store),
+		GeneratedAt:          time.Now().UTC(),
+		RepoStats:            make(map[string]GraphSummary, len(repoStats)),
 	}
 	for repo, stat := range repoStats {
 		result.RepoStats[repo] = graphSummary(stat)

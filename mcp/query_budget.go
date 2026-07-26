@@ -3,9 +3,9 @@ package mcp
 const (
 	defaultScanBudget = 5000
 
-	truncationLimit      = "limit"
-	truncationMaxDepth   = "max_depth"
-	truncationScanBudget = "scan_budget"
+	truncationLimit      = TruncationReasonLimit
+	truncationMaxDepth   = TruncationReasonMaxDepth
+	truncationScanBudget = TruncationReasonScanBudget
 )
 
 type queryBudget struct {

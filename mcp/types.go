@@ -37,20 +37,21 @@ type EdgeInfo struct {
 
 // StatusResult describes the currently loaded graph database product.
 type StatusResult struct {
-	State        string                  `json:"state"`
-	Ready        bool                    `json:"ready"`
-	NodeCount    int                     `json:"node_count"`
-	EdgeCount    int                     `json:"edge_count"`
-	FileCount    int                     `json:"file_count"`
-	RepoPrefixes []string                `json:"repo_prefixes,omitempty"`
-	ByKind       map[string]int          `json:"by_kind,omitempty"`
-	ByLanguage   map[string]int          `json:"by_language,omitempty"`
-	Capabilities map[string]bool         `json:"capabilities"`
-	GeneratedAt  time.Time               `json:"generated_at"`
-	RepoStats    map[string]GraphSummary `json:"repo_stats,omitempty"`
-	RepoIndexes  map[string]RepoIndex    `json:"repo_indexes,omitempty"`
-	DBBytes      int64                   `json:"db_bytes,omitempty"`
-	WALBytes     int64                   `json:"wal_bytes,omitempty"`
+	State                string                  `json:"state"`
+	QueryContractVersion string                  `json:"query_contract_version"`
+	Ready                bool                    `json:"ready"`
+	NodeCount            int                     `json:"node_count"`
+	EdgeCount            int                     `json:"edge_count"`
+	FileCount            int                     `json:"file_count"`
+	RepoPrefixes         []string                `json:"repo_prefixes,omitempty"`
+	ByKind               map[string]int          `json:"by_kind,omitempty"`
+	ByLanguage           map[string]int          `json:"by_language,omitempty"`
+	Capabilities         map[string]bool         `json:"capabilities"`
+	GeneratedAt          time.Time               `json:"generated_at"`
+	RepoStats            map[string]GraphSummary `json:"repo_stats,omitempty"`
+	RepoIndexes          map[string]RepoIndex    `json:"repo_indexes,omitempty"`
+	DBBytes              int64                   `json:"db_bytes,omitempty"`
+	WALBytes             int64                   `json:"wal_bytes,omitempty"`
 }
 
 // GraphSummary contains per-repository graph counts.
