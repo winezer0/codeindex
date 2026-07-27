@@ -99,7 +99,7 @@ func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source st
 	if g.GetNode(nodeID) != nil {
 		return
 	}
-	g.AddNode(&basetypes.Node{
+	node := &basetypes.Node{
 		ID:          nodeID,
 		Kind:        toNode.NodeKind,
 		Name:        toNode.Name,
@@ -114,7 +114,13 @@ func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source st
 			basetypes.MetaExternalCall: true,
 			basetypes.MetaImportPath:   toNode.PkgName,
 		}),
-	})
+	}
+	// Derive QualName for synthetic external nodes so that downstream consumers
+	// (e.g. rule engines matching sinks by qual_name) can resolve them correctly.
+	// This mirrors the parser-side NodeEmitter behaviour which calls UpdateQualName
+	// for every emitted node.
+	node.UpdateQualName(node.Name, node.Kind)
+	g.AddNode(node)
 }
 
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
