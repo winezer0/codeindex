@@ -14,6 +14,7 @@ const unresolvedPrefix = "UNRS::"
 type ResolverContext struct {
 	nodeByID            map[string]*basetypes.Node
 	nodesByName         map[string][]*basetypes.Node
+	fileByPath          map[string]*basetypes.Node
 	dirIndex            map[string][]*basetypes.Node
 	depModuleIndex      map[string][]depModuleEntry
 	reachableDirsByFile map[string]map[string]struct{}
@@ -33,6 +34,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 	ctx := &ResolverContext{
 		nodeByID:            make(map[string]*basetypes.Node),
 		nodesByName:         make(map[string][]*basetypes.Node),
+		fileByPath:          make(map[string]*basetypes.Node),
 		dirIndex:            make(map[string][]*basetypes.Node),
 		depModuleIndex:      make(map[string][]depModuleEntry),
 		reachableDirsByFile: make(map[string]map[string]struct{}),
@@ -58,6 +60,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
+		ctx.fileByPath[filepath.ToSlash(n.FilePath)] = n
 		dir := filepath.ToSlash(filepath.Dir(n.FilePath))
 		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
 	}
@@ -100,7 +103,10 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 			return r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported)
 		}
 		if isTypeRelationEdge(e.Kind) {
-			return r.resolveTypeRelation(ctx, e, targetName)
+			if r.resolveTypeRelation(ctx, e, targetName) {
+				return true
+			}
+			return r.resolveSyntheticTypeRelation(ctx, e, tn, targetName)
 		}
 		if r.resolveBuiltinSymbol(e, tn, targetName) {
 			return true

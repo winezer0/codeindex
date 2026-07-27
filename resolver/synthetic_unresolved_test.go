@@ -43,9 +43,156 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 	}
 }
 
+// TestResolveSyntheticUnresolvedInheritsCallerPkgName verifies synthetic placeholders inherit caller package context.
+func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{
+		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
+		FilePath: "pkg/caller.go", PkgName: "example/pkg", Language: basetypes.LanguageGo,
+	})
+	edge := &basetypes.Edge{
+		From: "caller",
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
+		Kind: basetypes.EdgeReads,
+	}
+	store.AddEdge(edge)
+
+	count := New(store).ResolveAll()
+
+	require.Equal(t, 1, count)
+	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
+	target := basetypes.ParseUnifiedNodeID(resolved.To)
+	assert.Equal(t, "example/pkg", target.PkgName)
+	assert.Equal(t, basetypes.KindField, target.NodeKind)
+	node := requireSyntheticNode(t, store, resolved.To)
+	assert.Equal(t, "example/pkg", node.PkgName)
+}
+
+// TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing verifies repo prefix fallback for hollow callers.
+func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{
+		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
+		FilePath: "repo/caller.go", RepoPrefix: "repo-a", Language: basetypes.LanguageGo,
+	})
+	edge := &basetypes.Edge{
+		From: "caller",
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
+		Kind: basetypes.EdgeReads,
+	}
+	store.AddEdge(edge)
+
+	count := New(store).ResolveAll()
+
+	require.Equal(t, 1, count)
+	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads).To)
+	assert.Equal(t, "repo-a", target.PkgName)
+	assert.Equal(t, "repo-a", target.RepoPrefix)
+}
+
+// TestResolveSyntheticUnresolvedInheritsSourceFilePkgName verifies file context is used when caller node is absent.
+func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{
+		ID: "file", Kind: basetypes.KindFile, Name: "caller.go",
+		FilePath: "pkg/caller.go", PkgName: "file/pkg", Language: basetypes.LanguageGo,
+	})
+	edge := &basetypes.Edge{
+		From: "missing_caller", SourceFile: "pkg/caller.go",
+		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
+		Kind: basetypes.EdgeReads,
+	}
+	store.AddEdge(edge)
+
+	count := New(store).ResolveAll()
+
+	require.Equal(t, 1, count)
+	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads).To)
+	assert.Equal(t, "file/pkg", target.PkgName)
+}
+
+// TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode verifies synthetic fallback does not bind arbitrary same-name nodes.
+func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
+	store := graph_memory.New()
+	store.AddBatch(
+		[]*basetypes.Node{
+			{ID: "caller", Kind: basetypes.KindFunction, Name: "caller", FilePath: "cmd/caller.go", PkgName: "cmd"},
+			{ID: "field_a", Kind: basetypes.KindField, Name: "shared", FilePath: "pkg/a.go", PkgName: "pkg/a"},
+			{ID: "field_b", Kind: basetypes.KindField, Name: "shared", FilePath: "pkg/b.go", PkgName: "pkg/b"},
+		},
+		[]*basetypes.Edge{{
+			From: "caller",
+			To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "shared", IsResolved: false}.ToNodeID(),
+			Kind: basetypes.EdgeReads,
+		}},
+	)
+
+	count := New(store).ResolveAll()
+
+	require.Equal(t, 1, count)
+	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
+	assert.NotEqual(t, "field_a", resolved.To)
+	assert.NotEqual(t, "field_b", resolved.To)
+	assert.Equal(t, 2, resolved.Meta[basetypes.MetaCandidateCount])
+	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, resolved.Meta[basetypes.MetaResolverReason])
+	target := basetypes.ParseUnifiedNodeID(resolved.To)
+	assert.Equal(t, "cmd", target.PkgName)
+}
+
+// TestResolveSyntheticTypeRelationInheritsPkgName verifies unresolved type relations get typed synthetic placeholders.
+func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
+	tests := []struct {
+		name     string
+		edgeKind basetypes.EdgeKind
+		wantKind basetypes.NodeKind
+	}{
+		{name: "extends type", edgeKind: basetypes.EdgeExtends, wantKind: basetypes.KindType},
+		{name: "implements interface", edgeKind: basetypes.EdgeImplements, wantKind: basetypes.KindInterface},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := graph_memory.New()
+			store.AddNode(&basetypes.Node{
+				ID: "child", Kind: basetypes.KindType, Name: "Child",
+				FilePath: "pkg/child.go", PkgName: "pkg",
+			})
+			store.AddEdge(&basetypes.Edge{
+				From: "child",
+				To:   basetypes.ToNode{Name: "Parent", IsResolved: false}.ToNodeID(),
+				Kind: test.edgeKind,
+			})
+
+			count := New(store).ResolveAll()
+
+			require.Equal(t, 1, count)
+			resolved := requireSingleOutEdge(t, store, "child", test.edgeKind)
+			target := basetypes.ParseUnifiedNodeID(resolved.To)
+			assert.Equal(t, "pkg", target.PkgName)
+			assert.Equal(t, test.wantKind, target.NodeKind)
+			node := requireSyntheticNode(t, store, resolved.To)
+			assert.Equal(t, test.wantKind, node.Kind)
+			assert.Equal(t, "pkg", node.PkgName)
+		})
+	}
+}
+
 func requireSyntheticNode(t *testing.T, store *graph_memory.Graph, id string) *basetypes.Node {
 	t.Helper()
 	node := store.GetNode(id)
 	require.NotNil(t, node)
 	return node
+}
+
+func requireSingleOutEdge(t *testing.T, store *graph_memory.Graph, from string, kind basetypes.EdgeKind) *basetypes.Edge {
+	t.Helper()
+	var matched *basetypes.Edge
+	for _, edge := range store.GetOutEdges(from) {
+		if edge == nil || edge.Kind != kind {
+			continue
+		}
+		require.Nil(t, matched)
+		matched = edge
+	}
+	require.NotNil(t, matched)
+	return matched
 }

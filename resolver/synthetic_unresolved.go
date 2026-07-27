@@ -1,6 +1,10 @@
 package resolver
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"path/filepath"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
 	if !syntheticEligibleEdge(e.Kind) || targetName == "" {
@@ -10,30 +14,20 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	if language == "" {
 		language = resolverCallerLanguage(r.graph, e.From)
 	}
+	inheritSyntheticContext(ctx, e, &tn, &language)
 	nodeKind := syntheticNodeKind(e.Kind, tn.NodeKind)
-
-	// When PkgName is empty, try to reuse an existing resolved node with the same name
-	// that already carries PkgName information, to avoid creating hollow synthetic nodes.
-	if tn.PkgName == "" && ctx != nil {
-		if existing := findBestResolvedNode(ctx, targetName, nodeKind, tn.Method); existing != nil {
-			e.To = existing.ID
-			e.Source = basetypes.SourceUnknown
-			e.Confidence = ConfidenceDynamicFallback
-			e.Origin = basetypes.OriginASTInferred
-			markSyntheticEdge(e, basetypes.ResolverReasonCrossFileOrDynamic)
-			return true
-		}
-	}
-
 	toNode := basetypes.ToNode{
-		NodeKind:   nodeKind,
-		Name:       targetName,
-		TypeName:   tn.TypeName,
-		Method:     tn.Method,
-		PkgName:    tn.PkgName,
-		Language:   language,
-		ArgCount:   tn.ArgCount,
-		IsResolved: true,
+		NodeKind:    nodeKind,
+		Name:        targetName,
+		TypeName:    tn.TypeName,
+		Method:      tn.Method,
+		PkgName:     tn.PkgName,
+		RepoPrefix:  tn.RepoPrefix,
+		WorkspaceID: tn.WorkspaceID,
+		ProjectID:   tn.ProjectID,
+		Language:    language,
+		ArgCount:    tn.ArgCount,
+		IsResolved:  true,
 	}
 	source := basetypes.SourceUnknown
 	nodeID := toNode.ToNodeID()
@@ -43,13 +37,16 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		})
 		r.graph.AddNode(&basetypes.Node{
-			ID:       nodeID,
-			Kind:     nodeKind,
-			Name:     targetName,
-			TypeName: tn.TypeName,
-			PkgName:  tn.PkgName,
-			Language: language,
-			Meta:     meta,
+			ID:          nodeID,
+			Kind:        nodeKind,
+			Name:        targetName,
+			TypeName:    tn.TypeName,
+			PkgName:     tn.PkgName,
+			RepoPrefix:  tn.RepoPrefix,
+			WorkspaceID: tn.WorkspaceID,
+			ProjectID:   tn.ProjectID,
+			Language:    language,
+			Meta:        meta,
 		})
 	}
 	e.To = nodeID
@@ -57,7 +54,13 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	e.Confidence = ConfidenceDynamicFallback
 	e.Origin = basetypes.OriginASTInferred
 	markSyntheticEdge(e, basetypes.ResolverReasonCrossFileOrDynamic)
+	annotateSyntheticCandidates(ctx, e, targetName, nodeKind)
 	return true
+}
+
+func (r *Resolver) resolveSyntheticTypeRelation(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
+	tn.NodeKind = syntheticTypeRelationNodeKind(e.Kind, tn.NodeKind)
+	return r.resolveSyntheticUnresolved(ctx, e, tn, targetName)
 }
 
 func markSyntheticEdge(edge *basetypes.Edge, reason string) {
@@ -71,7 +74,8 @@ func markSyntheticEdge(edge *basetypes.Edge, reason string) {
 
 func syntheticEligibleEdge(kind basetypes.EdgeKind) bool {
 	switch kind {
-	case basetypes.EdgeReads, basetypes.EdgeArgOf, basetypes.EdgeAnnotated, basetypes.EdgeComposes:
+	case basetypes.EdgeReads, basetypes.EdgeArgOf, basetypes.EdgeAnnotated,
+		basetypes.EdgeComposes, basetypes.EdgeExtends, basetypes.EdgeImplements:
 		return true
 	default:
 		return false
@@ -94,31 +98,67 @@ func syntheticNodeKind(edgeKind basetypes.EdgeKind, targetKind basetypes.NodeKin
 	}
 }
 
-// findBestResolvedNode searches for an existing resolved node with the given name and kind
-// that carries PkgName information. For method nodes, it also tries to match by Method hint.
-// This avoids creating hollow synthetic nodes with empty PkgName when a richer node already exists.
-func findBestResolvedNode(ctx *ResolverContext, name string, kind basetypes.NodeKind, methodHint string) *basetypes.Node {
-	candidates := ctx.nodesByName[name]
-	if len(candidates) == 0 {
-		return nil
+func syntheticTypeRelationNodeKind(edgeKind basetypes.EdgeKind, targetKind basetypes.NodeKind) basetypes.NodeKind {
+	if targetKind != "" {
+		return targetKind
 	}
-	var best *basetypes.Node
-	for _, c := range candidates {
-		if c == nil || c.PkgName == "" {
+	if edgeKind == basetypes.EdgeImplements {
+		return basetypes.KindInterface
+	}
+	return basetypes.KindType
+}
+
+func inheritSyntheticContext(ctx *ResolverContext, e *basetypes.Edge, tn *basetypes.ToNode, language *string) {
+	if ctx == nil || e == nil || tn == nil {
+		return
+	}
+	if caller := ctx.nodeByID[e.From]; caller != nil {
+		inheritSyntheticNodeContext(tn, language, caller)
+		return
+	}
+	if file := ctx.fileByPath[filepathKey(e.SourceFile)]; file != nil {
+		inheritSyntheticNodeContext(tn, language, file)
+	}
+}
+
+func inheritSyntheticNodeContext(tn *basetypes.ToNode, language *string, node *basetypes.Node) {
+	if node == nil {
+		return
+	}
+	if tn.PkgName == "" {
+		tn.PkgName = pkgName(node)
+	}
+	if tn.RepoPrefix == "" {
+		tn.RepoPrefix = node.RepoPrefix
+	}
+	if tn.WorkspaceID == "" {
+		tn.WorkspaceID = node.WorkspaceID
+	}
+	if tn.ProjectID == "" {
+		tn.ProjectID = node.ProjectID
+	}
+	if language != nil && *language == "" {
+		*language = node.Language
+	}
+}
+
+func annotateSyntheticCandidates(ctx *ResolverContext, edge *basetypes.Edge, name string, kind basetypes.NodeKind) {
+	if ctx == nil || edge == nil || name == "" {
+		return
+	}
+	candidates := make([]*basetypes.Node, 0, len(ctx.nodesByName[name]))
+	for _, candidate := range ctx.nodesByName[name] {
+		if candidate == nil {
 			continue
 		}
-		if kind != "" && c.Kind != kind {
+		if kind != "" && candidate.Kind != kind {
 			continue
 		}
-		// Prefer method match when hint is available
-		if methodHint != "" {
-			if m, ok := c.Meta[basetypes.MetaMethod].(string); ok && m == methodHint {
-				return c
-			}
-		}
-		if best == nil {
-			best = c
-		}
+		candidates = append(candidates, candidate)
 	}
-	return best
+	annotateCandidateMeta(edge, candidates, "synthetic_unresolved_candidates")
+}
+
+func filepathKey(path string) string {
+	return filepath.ToSlash(path)
 }

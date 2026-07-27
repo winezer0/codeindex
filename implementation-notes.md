@@ -509,3 +509,15 @@
 - Removed SQLite symbol FTS and bundle-cache capabilities because production indexing never populated their tables. Advertising those interfaces caused empty native results to suppress MCP's generic fallback; SQLite now reports both capabilities as unavailable and memory/SQLite parity tests verify partial symbol search through the fallback.
 - Retained `FileMtimeReplacer` because full indexing consumes its atomic snapshot contract. Removed the unconsumed append/delete/read interfaces while retaining a fallible SQLite diagnostic reader used by integration verification.
 - Schema parity now scans both the codeindex and parser Go modules once per file. This recognizes real parser emitters and basetypes mappings without relying on deleted historical graph implementations as incidental references.
+
+## 2026-07-27 synthetic unresolved context inheritance
+
+- Rejected global same-name node reuse in synthetic fallback. Synthetic is the final low-confidence layer, so it now enriches placeholder context instead of binding to an arbitrary real node after stricter resolver passes already failed.
+- Synthetic unresolved targets inherit package and scope context from the caller node, falling back to the source file node when the caller is absent. `RepoPrefix` is used only as a package fallback when `PkgName` is empty, and is also preserved as its own scope field.
+- Unresolved `extends` / `implements` type relations now fall back to typed synthetic placeholders after exact type-relation resolution fails. `implements` defaults to `KindInterface`; other type relations default to `KindType`.
+- Ambiguous same-name candidates are recorded on the edge with candidate metadata, but the edge target remains the contextual synthetic placeholder. This keeps downstream analysis aware of possible targets without fabricating a precise relationship.
+
+## 2026-07-27 GitHub Actions workflow removal
+
+- Removed `.github/workflows/test.yml` because the repository should not advertise a GitHub Actions test gate that depends on sibling checkout layout and repeatedly reports remote workflow failures.
+- The supported test entrypoints remain local `go test ./...` and `scripts/test.ps1` / `scripts/test.cmd`; CI can be reintroduced later only after the multi-repository checkout and Go toolchain assumptions are made explicit.
