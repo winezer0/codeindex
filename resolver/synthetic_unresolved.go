@@ -2,7 +2,7 @@ package resolver
 
 import "github.com/winezer0/parser/basetypes"
 
-func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
+func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
 	if !syntheticEligibleEdge(e.Kind) || targetName == "" {
 		return false
 	}
@@ -11,6 +11,20 @@ func (r *Resolver) resolveSyntheticUnresolved(e *basetypes.Edge, tn basetypes.To
 		language = resolverCallerLanguage(r.graph, e.From)
 	}
 	nodeKind := syntheticNodeKind(e.Kind, tn.NodeKind)
+
+	// When PkgName is empty, try to reuse an existing resolved node with the same name
+	// that already carries PkgName information, to avoid creating hollow synthetic nodes.
+	if tn.PkgName == "" && ctx != nil {
+		if existing := findBestResolvedNode(ctx, targetName, nodeKind, tn.Method); existing != nil {
+			e.To = existing.ID
+			e.Source = basetypes.SourceUnknown
+			e.Confidence = ConfidenceDynamicFallback
+			e.Origin = basetypes.OriginASTInferred
+			markSyntheticEdge(e, basetypes.ResolverReasonCrossFileOrDynamic)
+			return true
+		}
+	}
+
 	toNode := basetypes.ToNode{
 		NodeKind:   nodeKind,
 		Name:       targetName,
@@ -78,4 +92,33 @@ func syntheticNodeKind(edgeKind basetypes.EdgeKind, targetKind basetypes.NodeKin
 	default:
 		return basetypes.KindFunction
 	}
+}
+
+// findBestResolvedNode searches for an existing resolved node with the given name and kind
+// that carries PkgName information. For method nodes, it also tries to match by Method hint.
+// This avoids creating hollow synthetic nodes with empty PkgName when a richer node already exists.
+func findBestResolvedNode(ctx *ResolverContext, name string, kind basetypes.NodeKind, methodHint string) *basetypes.Node {
+	candidates := ctx.nodesByName[name]
+	if len(candidates) == 0 {
+		return nil
+	}
+	var best *basetypes.Node
+	for _, c := range candidates {
+		if c == nil || c.PkgName == "" {
+			continue
+		}
+		if kind != "" && c.Kind != kind {
+			continue
+		}
+		// Prefer method match when hint is available
+		if methodHint != "" {
+			if m, ok := c.Meta[basetypes.MetaMethod].(string); ok && m == methodHint {
+				return c
+			}
+		}
+		if best == nil {
+			best = c
+		}
+	}
+	return best
 }

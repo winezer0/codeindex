@@ -86,7 +86,7 @@ func resolveAliasCandidate(edge *basetypes.Edge, candidate *basetypes.Node, conf
 }
 
 // resolveUnmatchedImportedSymbol preserves the authoritative import alias to avoid falling back to a local same-name symbol.
-func (r *Resolver) resolveUnmatchedImportedSymbol(edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) bool {
+func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode, imported importedSymbol) bool {
 	target.Name = imported.name
 	if target.Method != "" {
 		target.Method = imported.name
@@ -103,5 +103,5 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(edge *basetypes.Edge, target b
 		edge.Origin = basetypes.OriginASTInferred
 		return true
 	}
-	return r.resolveSyntheticUnresolved(edge, target, imported.name)
+	return r.resolveSyntheticUnresolved(ctx, edge, target, imported.name)
 }

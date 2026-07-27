@@ -27,7 +27,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 			edge := &basetypes.Edge{From: "caller", Kind: test.edgeKind}
 			resolver := New(store)
 
-			resolved := resolver.resolveSyntheticUnresolved(edge, basetypes.ToNode{}, "dynamicTarget")
+			resolved := resolver.resolveSyntheticUnresolved(nil, edge, basetypes.ToNode{}, "dynamicTarget")
 
 			require.True(t, resolved)
 			assert.Equal(t, ConfidenceDynamicFallback, edge.Confidence)

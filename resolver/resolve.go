@@ -97,7 +97,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 			if r.resolveImportedSymbol(ctx, e, imported) {
 				return true
 			}
-			return r.resolveUnmatchedImportedSymbol(e, tn, imported)
+			return r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported)
 		}
 		if isTypeRelationEdge(e.Kind) {
 			return r.resolveTypeRelation(ctx, e, targetName)
@@ -109,7 +109,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 			if r.resolveArgOfByCallsite(e, targetName) {
 				return true
 			}
-			return r.resolveSyntheticUnresolved(e, tn, targetName)
+			return r.resolveSyntheticUnresolved(ctx, e, tn, targetName)
 		}
 		if e.Kind == basetypes.EdgeCalls && hasReceiverHint(e) {
 			if r.resolveReceiverCall(ctx, e, targetName) {
@@ -130,7 +130,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 		if r.resolveByName(ctx, e, targetName) {
 			return true
 		}
-		return r.resolveSyntheticUnresolved(e, tn, targetName)
+		return r.resolveSyntheticUnresolved(ctx, e, tn, targetName)
 	}
 
 	target := strings.TrimPrefix(e.To, unresolvedPrefix)
@@ -209,7 +209,7 @@ func (r *Resolver) ResolveAllWithContext() int {
 		tn := basetypes.ParseUnifiedNodeID(e.To)
 		if imported, ok := ctx.importedSymbol(e.SourceFile, toNodeSymbolName(tn)); ok {
 			oldTo := e.To
-			if r.resolveImportedSymbol(ctx, e, imported) || r.resolveUnmatchedImportedSymbol(e, tn, imported) {
+			if r.resolveImportedSymbol(ctx, e, imported) || r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported) {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 				count++
 				continue
