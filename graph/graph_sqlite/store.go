@@ -337,17 +337,17 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByLanguage,
 		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
-	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, tier, cross_repo, via, meta`
+	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, via, meta`
 
 	prep(&s.stmtInsertEdge,
-		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtOutEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE from_id = ?`)
 	prep(&s.stmtInEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE to_id = ?`)
 	prep(&s.stmtRepoEdges,
 		`SELECT e.from_id, e.to_id, e.kind, e.source, e.file_path, e.line,
-		        e.confidence, e.confidence_label, e.origin, e.tier,
+		        e.confidence, e.confidence_label, e.origin,
 		        e.cross_repo, e.via, e.meta
 		   FROM edges e
 		   JOIN nodes n ON n.id = e.from_id
@@ -362,9 +362,9 @@ func (s *Store) prepare() error {
 	prep(&s.stmtSelectEdgeOrigin,
 		`SELECT origin FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 	prep(&s.stmtUpdateEdgeOrigin,
-		`UPDATE edges SET origin = ?, tier = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET confidence = ?, confidence_label = ?, origin = ?, tier = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`UPDATE edges SET confidence = ?, confidence_label = ?, origin = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 
@@ -435,7 +435,7 @@ func scanEdge(scanner interface {
 	)
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
-		&e.Confidence, &e.ConfidenceLabel, &e.Origin, &e.Tier,
+		&e.Confidence, &e.ConfidenceLabel, &e.Origin,
 		&crossRepo, &e.Via, &metaBlob,
 	)
 	if err != nil {
@@ -496,6 +496,7 @@ func (s *Store) AddEdge(e *basetypes.Edge) {
 	if e == nil {
 		return
 	}
+	e.NormalizeEdge()
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if err := s.insertEdgeLocked(s.stmtInsertEdge, e); err != nil {
@@ -506,6 +507,7 @@ func (s *Store) AddEdge(e *basetypes.Edge) {
 // insertEdgeLocked is the low-level edge-insert logic: serializes edge meta, converts the
 // cross-repo bool flag to an integer, and executes the insert. Must hold the write lock.
 func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
+	e.NormalizeEdge()
 	metaBlob, err := encodeMeta(e.Meta)
 	if err != nil {
 		return err
@@ -516,7 +518,7 @@ func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 	}
 	_, err = stmt.Exec(
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
-		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier,
+		e.Confidence, e.ConfidenceLabel, e.Origin,
 		crossRepo, e.Via, metaBlob,
 	)
 	return err
@@ -601,26 +603,19 @@ func (s *Store) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	if storedOrigin == newOrigin {
 		return false
 	}
-	newTier := e.Tier
-	if newTier != "" {
-		newTier = basetypes.OriginToTier(newOrigin)
-	}
-	if _, err := s.stmtUpdateEdgeOrigin.Exec(newOrigin, newTier, e.From, e.To, string(e.Kind), e.SourceFile, e.Line); err != nil {
+	if _, err := s.stmtUpdateEdgeOrigin.Exec(newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line); err != nil {
 		panicOnFatal(err)
 		return false
 	}
 	// Reflect the change on the caller's struct, mirroring the
 	// in-memory store which mutates the in-graph *Edge in place.
 	e.Origin = newOrigin
-	if e.Tier != "" {
-		e.Tier = newTier
-	}
 	s.edgeIdentityRevs.Add(1)
 	return true
 }
 
 // PersistEdgeAttributes persists all mutable edge attributes: confidence, label, provenance,
-// tier, and meta. Updates the full row matched by the edge's complete logical key; silently
+// via, and meta. Updates the full row matched by the edge's complete logical key; silently
 // ignores when no matching row exists. Used to land complete provenance information durably.
 func (s *Store) PersistEdgeAttributes(e *basetypes.Edge) {
 	if e == nil {
@@ -634,7 +629,7 @@ func (s *Store) PersistEdgeAttributes(e *basetypes.Edge) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if _, err := s.stmtUpdateEdgeAttrs.Exec(
-		e.Confidence, e.ConfidenceLabel, e.Origin, e.Tier, e.Via, metaBlob,
+		e.Confidence, e.ConfidenceLabel, e.Origin, e.Via, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
 	); err != nil {
 		panicOnFatal(err)
@@ -746,19 +741,12 @@ func (s *Store) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 			if storedOrigin == u.NewOrigin {
 				continue
 			}
-			newTier := u.Edge.Tier
-			if newTier != "" {
-				newTier = basetypes.OriginToTier(u.NewOrigin)
-			}
-			if _, err := updStmt.Exec(u.NewOrigin, newTier, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line); err != nil {
+			if _, err := updStmt.Exec(u.NewOrigin, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line); err != nil {
 				_ = tx.Rollback()
 				panicOnFatal(err)
 				return totalChanged
 			}
 			u.Edge.Origin = u.NewOrigin
-			if u.Edge.Tier != "" {
-				u.Edge.Tier = newTier
-			}
 			chunkChanged++
 		}
 		if err := tx.Commit(); err != nil {

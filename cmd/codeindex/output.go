@@ -122,7 +122,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Line:            e.Line,
 			ConfidenceLabel: e.ConfidenceLabel,
 			Origin:          e.Origin,
-			Tier:            e.Tier,
+			Tier:            e.ResolutionTier(),
 			CrossRepo:       e.CrossRepo,
 			Context:         e.Context,
 			ReturnUsage:     e.ReturnUsage,

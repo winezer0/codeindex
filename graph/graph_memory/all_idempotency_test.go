@@ -556,16 +556,9 @@ func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 // tag on an edge — is re-derived when already populated, and stays empty (the memory
 // default) when not set.
 func TestSetEdgeProvenance_RederivesTierWhenSet(t *testing.T) {
-	// Tier already set: must be re-derived from the new Origin.
 	g, e := edgeIdentityGraph(t, basetypes.OriginTextMatched)
-	e.Tier = basetypes.OriginToTier(basetypes.OriginTextMatched)
 	g.SetEdgeProvenance(e, basetypes.OriginLSPResolved)
-	assert.Equal(t, basetypes.OriginToTier(basetypes.OriginLSPResolved), e.Tier, "populated Tier must track the new Origin")
-
-	// Tier left empty: must stay empty rather than start being stamped.
-	g2, e2 := edgeIdentityGraph(t, basetypes.OriginTextMatched)
-	g2.SetEdgeProvenance(e2, basetypes.OriginLSPResolved)
-	assert.Equal(t, "", e2.Tier, "an unset Tier must remain unset")
+	assert.Equal(t, basetypes.TierLSP, e.ResolutionTier())
 }
 
 // TestAddEdge_ReaddWithUpgradedOriginCounts proves the second mutation path: re-adding

@@ -67,7 +67,7 @@ func edgeMatches(edge *basetypes.Edge, opts FilterOptions) bool {
 	if len(opts.Origins) > 0 && !containsString(opts.Origins, edge.Origin) {
 		return false
 	}
-	if len(opts.Tiers) > 0 && !containsString(opts.Tiers, edgeTier(edge)) {
+	if len(opts.Tiers) > 0 && !containsString(opts.Tiers, edge.ResolutionTier()) {
 		return false
 	}
 	if opts.MinConfidence > 0 && edgeScore(edge) < opts.MinConfidence {
@@ -90,16 +90,8 @@ func isSpeculative(edge *basetypes.Edge) bool {
 
 // isPrecise determines whether the edge originates from a precise source tier.
 func isPrecise(edge *basetypes.Edge) bool {
-	tier := edgeTier(edge)
+	tier := edge.ResolutionTier()
 	return tier == basetypes.TierLSP || tier == basetypes.TierAST
-}
-
-// edgeTier returns the effective Tier of the edge, deriving from Origin when absent.
-func edgeTier(edge *basetypes.Edge) string {
-	if edge.Tier != "" {
-		return edge.Tier
-	}
-	return basetypes.OriginToTier(edge.Origin)
 }
 
 // edgeScore returns the Origin/Tier-derived confidence score used on the query side.

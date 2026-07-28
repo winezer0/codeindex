@@ -21,8 +21,8 @@ func openRefFactStore(t *testing.T) *graph_sqlite.Store {
 func TestRefFacts_Roundtrip(t *testing.T) {
 	s := openRefFactStore(t)
 	facts := []graph_store.RefFact{
-		{RepoPrefix: "", FromID: "a.go::A", ToID: "b.go::B", Kind: "calls", RefName: "B", Line: 7, Origin: "ast_resolved", Tier: "ast", FilePath: "a.go", Lang: "go", Candidates: []string{"b.go::B", "c.go::B"}},
-		{RepoPrefix: "", FromID: "a.go::A", ToID: "d.go::D", Kind: "references", RefName: "D", Line: 9, Origin: "lsp_resolved", Tier: "lsp", FilePath: "a.go", Lang: "go"},
+		{RepoPrefix: "", FromID: "a.go::A", ToID: "b.go::B", Kind: "calls", RefName: "B", Line: 7, Origin: "ast_resolved", FilePath: "a.go", Lang: "go", Candidates: []string{"b.go::B", "c.go::B"}},
+		{RepoPrefix: "", FromID: "a.go::A", ToID: "d.go::D", Kind: "references", RefName: "D", Line: 9, Origin: "lsp_resolved", FilePath: "a.go", Lang: "go"},
 	}
 	require.NoError(t, s.BulkSetRefFacts("", facts))
 
@@ -101,7 +101,7 @@ func TestRefFacts_EmptyNoop(t *testing.T) {
 func TestRefFacts_LoadByTargets(t *testing.T) {
 	s := openRefFactStore(t)
 	require.NoError(t, s.BulkSetRefFacts("", []graph_store.RefFact{
-		{FromID: "b.go::Caller", ToID: "a.go::F", Kind: "calls", RefName: "F", Line: 3, Origin: "ast_resolved", Tier: "ast", FilePath: "b.go", Lang: "go"},
+		{FromID: "b.go::Caller", ToID: "a.go::F", Kind: "calls", RefName: "F", Line: 3, Origin: "ast_resolved", FilePath: "b.go", Lang: "go"},
 		{FromID: "c.go::Other", ToID: "a.go::F", Kind: "references", RefName: "F", FilePath: "c.go"},
 		{FromID: "c.go::Other", ToID: "a.go::G", Kind: "calls", RefName: "G", FilePath: "c.go"},
 		{FromID: "d.go::X", ToID: "z.go::Z", Kind: "calls", RefName: "Z", FilePath: "d.go"},

@@ -38,7 +38,6 @@ type RefFact struct {
 	RefName    string   // Original name of the referenced symbol
 	Line       int      // Line number in the code
 	Origin     string   // Precise resolution origin tier
-	Tier       string   // Coarse origin classification label
 	Candidates []string // Candidate node ID list for ambiguous scenarios
 	FilePath   string   // Source file path the entry belongs to (redundant field for fast per-file lookup)
 	Lang       string   // Programming language of the code

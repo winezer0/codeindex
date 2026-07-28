@@ -39,6 +39,6 @@ func matchEdge(provider, consumer model.Contract, crossRepo bool) *basetypes.Edg
 			basetypes.MetaCrossRepo:      crossRepo,
 		},
 	}
-	basetypes.NormalizeEdge(edge)
+	edge.NormalizeEdge()
 	return edge
 }

@@ -78,7 +78,7 @@ func edgeInfo(e *basetypes.Edge) EdgeInfo {
 		SourceFile: e.SourceFile,
 		Line:       e.Line,
 		Origin:     e.Origin,
-		Tier:       e.Tier,
+		Tier:       e.ResolutionTier(),
 		Via:        e.Via,
 	}
 }

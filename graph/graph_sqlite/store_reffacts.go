@@ -15,7 +15,7 @@ var (
 	_ graph_store.RefFactsReader = (*Store)(nil)
 )
 
-// refFactChunk bounds rows per multi-row INSERT. 11 params/row; 80 rows = 880
+// refFactChunk bounds rows per multi-row INSERT. 10 params/row; 80 rows = 800
 // host params, under SQLite's 999 default. Mirrors shingleChunk.
 const refFactChunk = 80
 
@@ -53,15 +53,15 @@ func (s *Store) BulkSetRefFacts(repoPrefix string, facts []graph_store.RefFact) 
 			end = len(facts)
 		}
 		batch := facts[start:end]
-		args := make([]any, 0, len(batch)*11)
+		args := make([]any, 0, len(batch)*10)
 		stmt := make([]byte, 0, 96+len(batch)*24)
-		stmt = append(stmt, "INSERT OR REPLACE INTO ref_facts (repo_prefix, from_id, to_id, kind, ref_name, line, origin, tier, candidates, file_path, lang) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO ref_facts (repo_prefix, from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang) VALUES "...)
 		for i, f := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
-			stmt = append(stmt, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"...)
-			args = append(args, repoPrefix, f.FromID, f.ToID, f.Kind, f.RefName, f.Line, f.Origin, f.Tier, encodeCandidates(f.Candidates), f.FilePath, f.Lang)
+			stmt = append(stmt, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"...)
+			args = append(args, repoPrefix, f.FromID, f.ToID, f.Kind, f.RefName, f.Line, f.Origin, encodeCandidates(f.Candidates), f.FilePath, f.Lang)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -123,7 +123,7 @@ func (s *Store) LoadRefFactsByFiles(repoPrefix string, files []string) ([]graph_
 		for rows.Next() {
 			var f graph_store.RefFact
 			var cand string
-			if err := rows.Scan(&f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &f.Tier, &cand, &f.FilePath, &f.Lang); err != nil {
+			if err := rows.Scan(&f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
 				return err
 			}
 			f.RepoPrefix = repoPrefix
@@ -132,7 +132,7 @@ func (s *Store) LoadRefFactsByFiles(repoPrefix string, files []string) ([]graph_
 		}
 		return rows.Err()
 	}
-	const cols = `from_id, to_id, kind, ref_name, line, origin, tier, candidates, file_path, lang`
+	const cols = `from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
 	if len(files) == 0 {
 		if err := scan(`SELECT `+cols+` FROM ref_facts WHERE repo_prefix = ?`, repoPrefix); err != nil {
 			return nil, err
@@ -175,7 +175,7 @@ func (s *Store) LoadRefFactsByTargets(repoPrefix string, targetIDs []string) (ma
 	if len(targetIDs) == 0 {
 		return out, nil
 	}
-	const cols = `from_id, to_id, kind, ref_name, line, origin, tier, candidates, file_path, lang`
+	const cols = `from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
 	for start := 0; start < len(targetIDs); start += refFactChunk {
 		end := start + refFactChunk
 		if end > len(targetIDs) {
@@ -201,7 +201,7 @@ func (s *Store) LoadRefFactsByTargets(repoPrefix string, targetIDs []string) (ma
 		for rows.Next() {
 			var f graph_store.RefFact
 			var cand string
-			if err := rows.Scan(&f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &f.Tier, &cand, &f.FilePath, &f.Lang); err != nil {
+			if err := rows.Scan(&f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
 				_ = rows.Close()
 				return nil, err
 			}

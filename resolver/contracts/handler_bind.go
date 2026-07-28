@@ -117,7 +117,7 @@ func addHandlerProvideEdge(g memstore.Store, actionNode, contractNode *basetypes
 			basetypes.MetaRole:           string(model.RoleProvider),
 		},
 	}
-	basetypes.NormalizeEdge(edge)
+	edge.NormalizeEdge()
 	g.AddEdge(edge)
 }
 

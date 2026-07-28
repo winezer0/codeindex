@@ -86,6 +86,6 @@ func newContractEdge(c model.Contract, to string, kind basetypes.EdgeKind, confi
 			basetypes.MetaRole:           string(c.Role),
 		},
 	}
-	basetypes.NormalizeEdge(edge)
+	edge.NormalizeEdge()
 	return edge
 }

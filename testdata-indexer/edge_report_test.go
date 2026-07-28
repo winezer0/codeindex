@@ -52,7 +52,7 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 			OriginScoreSrc:  source,
 			ConfidenceLabel: edge.ConfidenceLabel,
 			Origin:          edge.Origin,
-			Tier:            edge.Tier,
+			Tier:            edge.ResolutionTier(),
 			CrossRepo:       edge.CrossRepo,
 			Via:             edge.Via,
 			Alias:           edge.Alias,

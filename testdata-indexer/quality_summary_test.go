@@ -46,7 +46,7 @@ func buildEdgeQualitySummary(lang string, edges []*basetypes.Edge) edgeQualitySu
 		summary.OriginScoreSources[source]++
 		summary.OriginScoreBuckets[originScoreBucket(score)]++
 		summary.Origins[edge.Origin]++
-		summary.Tiers[edge.Tier]++
+		summary.Tiers[edge.ResolutionTier()]++
 		if edge.Confidence == 0 {
 			summary.RawZero++
 		}
@@ -83,7 +83,7 @@ func buildWeakSample(edge *basetypes.Edge, score float64, source string) edgeQua
 		SourceFile:        edge.SourceFile,
 		Line:              edge.Line,
 		Origin:            edge.Origin,
-		Tier:              edge.Tier,
+		Tier:              edge.ResolutionTier(),
 		From:              compactNodeID(edge.From),
 		To:                compactNodeID(edge.To),
 		ConfidenceRaw:     edge.Confidence,

@@ -123,6 +123,7 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		if e == nil {
 			continue
 		}
+		e.NormalizeEdge()
 		outEdgesByShard[shardIdx(e.From)] = append(outEdgesByShard[shardIdx(e.From)], e)
 		inEdgesByShard[shardIdx(e.To)] = append(inEdgesByShard[shardIdx(e.To)], e)
 	}
@@ -168,6 +169,10 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 // file, line) overwrite the slot in place, updating metadata without creating duplicates.
 // Fixes the bug of duplicate edge construction after restart.
 func (g *Graph) AddEdge(e *basetypes.Edge) {
+	if e == nil {
+		return
+	}
+	e.NormalizeEdge()
 	unlock := g.lockTwoWrite(e.From, e.To)
 	defer unlock()
 	sFrom := g.shardFor(e.From)

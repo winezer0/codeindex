@@ -80,7 +80,6 @@ CREATE TABLE IF NOT EXISTS edges (
     confidence       REAL NOT NULL DEFAULT 1.0,
     confidence_label TEXT NOT NULL DEFAULT '',
     origin           TEXT NOT NULL DEFAULT '',
-    tier             TEXT NOT NULL DEFAULT '',
     cross_repo       INTEGER NOT NULL DEFAULT 0,
     via              TEXT NOT NULL DEFAULT '',
     meta             BLOB,
@@ -149,8 +148,8 @@ CREATE TABLE IF NOT EXISTS constant_values (
 CREATE INDEX IF NOT EXISTS constant_values_by_file ON constant_values(repo_prefix, file_path);
 
 -- ref_facts is the resolved-reference sidecar: one row per reference edge
--- that resolved to a concrete target, recording the target + the provenance
--- tier that resolved it. Denormalized file_path + lang make "all reference
+-- that resolved to a concrete target, recording the target + its provenance.
+-- Denormalized file_path + lang make "all reference
 -- facts originating in file X" a single indexed query (the scope unit for
 -- incremental re-resolution and the audit/diff surface). repo_prefix scopes
 -- per-repo. PK is (repo_prefix, from_id, to_id, kind, line) so re-resolving a
@@ -163,7 +162,6 @@ CREATE TABLE IF NOT EXISTS ref_facts (
     ref_name    TEXT NOT NULL DEFAULT '',
     line        INTEGER NOT NULL DEFAULT 0,
     origin      TEXT NOT NULL DEFAULT '',
-    tier        TEXT NOT NULL DEFAULT '',
     candidates  TEXT NOT NULL DEFAULT '',
     file_path   TEXT NOT NULL DEFAULT '',
     lang        TEXT NOT NULL DEFAULT '',
