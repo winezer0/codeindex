@@ -32,13 +32,13 @@ func roundTrip(t *testing.T, in map[string]any) map[string]any {
 // the corresponding reader silently corrupts.
 func TestMetaRoundTripExactTypes(t *testing.T) {
 	shape := &Shape{
-		Kind:   "struct",
+		Kind:   basetypes.SubKindStruct,
 		Fields: []ShapeField{{Name: "id", Type: "int64", Required: true}},
 		Notes:  []string{"partial"},
 	}
 	node := map[string]any{
 		basetypes.MetaSignature:  "func F(x int) error",
-		basetypes.MetaVisibility: "public",
+		basetypes.MetaVisibility: basetypes.VisibilityPublic,
 		basetypes.MetaDoc:        "F does a thing.",
 		"complexity":             7,
 		"loop_depth":             2,
@@ -68,7 +68,7 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	assertType[float64](t, got, "confidence", 1.0)
 	assertType[float64](t, got, "coverage_pct", 83.5)
 	assertType[string](t, got, basetypes.MetaSignature, "func F(x int) error")
-	assertType[string](t, got, basetypes.MetaVisibility, "public")
+	assertType[string](t, got, basetypes.MetaVisibility, basetypes.VisibilityPublic)
 	assertType[string](t, got, "some_plugin_flag", "go_linkname")
 	assertType[bool](t, got, "is_generated", false)
 
@@ -125,7 +125,7 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 
 // TestDecodeLegacyGob proves that existing on-disk gob blobs can still be decoded.
 func TestDecodeLegacyGob(t *testing.T) {
-	orig := map[string]any{basetypes.MetaVisibility: "private", "complexity": 9, "confidence": 1.0}
+	orig := map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate, "complexity": 9, "confidence": 1.0}
 	var buf bytes.Buffer
 	if err := gob.NewEncoder(&buf).Encode(orig); err != nil {
 		t.Fatalf("gob encode: %v", err)
@@ -135,7 +135,7 @@ func TestDecodeLegacyGob(t *testing.T) {
 		t.Fatalf("decodeMeta(gob): %v", err)
 	}
 	// gob preserves exact types natively.
-	assertType[string](t, got, basetypes.MetaVisibility, "private")
+	assertType[string](t, got, basetypes.MetaVisibility, basetypes.VisibilityPrivate)
 	assertType[int](t, got, "complexity", 9)
 	assertType[float64](t, got, "confidence", 1.0)
 }

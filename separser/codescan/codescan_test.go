@@ -17,7 +17,7 @@ func main() {
 	http.Handle("POST /api/posts", postHandler)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: "go"})
+	store.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
 	contracts := h.Extract("main.go", []byte(src), store)
@@ -43,7 +43,7 @@ func setup(r *gin.Engine) {
 	r.DELETE("/users/:id", deleteUser)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: "go"})
+	store.AddNode(&basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
 	contracts := h.Extract("routes.go", []byte(src), store)
@@ -58,7 +58,7 @@ func TestHTTPExtractor_NoMatch(t *testing.T) {
 	src := `package main
 func hello() string { return "world" }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: "go"})
+	store.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
 	contracts := h.Extract("main.go", []byte(src), store)
@@ -77,7 +77,7 @@ func call() {
 	http.Post("https://api.example.com/users", "application/json", nil)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, Name: "client.go", FilePath: "client.go", Language: "go"})
+	store.AddNode(&basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, Name: "client.go", FilePath: "client.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{ClientAliases: []string{"http"}}
 	contracts := h.Extract("client.go", []byte(src), store)
@@ -91,7 +91,7 @@ func call() {
 func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 	src := `r.GET("/users/:id", getUser)`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: "go"})
+	store.AddNode(&basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
 	contracts := h.Extract("routes.go", []byte(src), store)
@@ -199,7 +199,7 @@ const query = ` + "`" + `
 func fetchUser() {}
 `
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "resolver.go", Kind: basetypes.KindFunction, Name: "fetchUser", FilePath: "resolver.go", Language: "go", StartLine: 5})
+	store.AddNode(&basetypes.Node{ID: "resolver.go", Kind: basetypes.KindFunction, Name: "fetchUser", FilePath: "resolver.go", Language: basetypes.LanguageGo, StartLine: 5})
 
 	g := &GraphQLExtractor{}
 	contracts := g.Extract("resolver.go", []byte(src), store)

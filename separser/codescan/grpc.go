@@ -106,7 +106,7 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 			SymbolID:   symbolID,
 			FilePath:   filePath,
 			Line:       lineNum,
-			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaKind: "registration"},
+			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaKind: basetypes.SubKindRegistration},
 			Confidence: 0.85,
 		})
 	}

@@ -15,10 +15,10 @@ func TestExtractFile_FromParserRouteEvent(t *testing.T) {
 		ID: "event-route", Kind: basetypes.KindEvent, Name: "GET /users",
 		FilePath: "app.go", StartLine: 3,
 		Meta: map[string]any{
-			basetypes.MetaEventKind:  "route",
+			basetypes.MetaEventKind:  basetypes.EventKindRoute,
 			basetypes.MetaPath:       "/users",
 			basetypes.MetaHTTPMethod: "GET",
-			basetypes.MetaFramework:  "gin",
+			basetypes.MetaFramework:  basetypes.FrameworkGin,
 		},
 	}
 	edge := &basetypes.Edge{From: "handler", To: "event-route", Kind: basetypes.EdgeEmits}
@@ -27,7 +27,7 @@ func TestExtractFile_FromParserRouteEvent(t *testing.T) {
 		FilePath: "app.go",
 		Source: []byte(`
 package main`),
-		Language: "go",
+		Language: basetypes.LanguageGo,
 		Nodes:    []*basetypes.Node{symbol, event},
 		Edges:    []*basetypes.Edge{edge},
 	}, nil)
@@ -57,7 +57,7 @@ func getUsers(c *gin.Context) {}
 	got := ExtractFile(Input{
 		FilePath: "app.go",
 		Source:   src,
-		Language: "go",
+		Language: basetypes.LanguageGo,
 		Nodes:    nodes,
 	}, nil)
 
@@ -89,7 +89,7 @@ func getUsers(c *gin.Context) {}
 		},
 		Module: &basetypes.ModuleContext{
 			Root:       "/workspace/app",
-			Language:   "go",
+			Language:   basetypes.LanguageGo,
 			ModuleName: "example/app",
 		},
 	}
@@ -97,7 +97,7 @@ func getUsers(c *gin.Context) {}
 	got := ExtractFile(Input{
 		FilePath: "app.go",
 		Source:   src,
-		Language: "go",
+		Language: basetypes.LanguageGo,
 		Nodes:    nodes,
 		Context:  context,
 	}, nil)
@@ -123,7 +123,7 @@ func TestExtractFile_ResolvesHTTPPathConstantBeforeFiltering(t *testing.T) {
 	got := ExtractFile(Input{
 		FilePath: "app.go",
 		Source:   []byte("const routePath = \"/api/users/{id}\""),
-		Language: "go",
+		Language: basetypes.LanguageGo,
 		Nodes:    nodes,
 	}, []Extractor{extractor})
 
@@ -139,7 +139,7 @@ func TestExtractFile_FiltersNonHTTPProviderPath(t *testing.T) {
 		FilePath: "app.go", Meta: map[string]any{basetypes.MetaPath: "/static/app.js", basetypes.MetaMethod: "GET"},
 	}}}
 
-	got := ExtractFile(Input{FilePath: "app.go", Language: "go"}, []Extractor{extractor})
+	got := ExtractFile(Input{FilePath: "app.go", Language: basetypes.LanguageGo}, []Extractor{extractor})
 
 	require.Empty(t, got)
 }
@@ -150,7 +150,7 @@ func TestExtractFile_KeepsHTTPConsumerURL(t *testing.T) {
 		FilePath: "client.go", Meta: map[string]any{basetypes.MetaPath: "https://api.example.com/users", basetypes.MetaMethod: "GET"},
 	}}}
 
-	got := ExtractFile(Input{FilePath: "client.go", Language: "go"}, []Extractor{extractor})
+	got := ExtractFile(Input{FilePath: "client.go", Language: basetypes.LanguageGo}, []Extractor{extractor})
 
 	require.Len(t, got, 1)
 	require.Equal(t, model.RoleConsumer, got[0].Role)
@@ -166,7 +166,7 @@ func TestExtractFile_ResolvesHTTPConsumerURLConstant(t *testing.T) {
 		FilePath: "client.go", Meta: map[string]any{basetypes.MetaPath: "apiURL", basetypes.MetaMethod: "GET"},
 	}}}
 
-	got := ExtractFile(Input{FilePath: "client.go", Language: "go", Nodes: nodes}, []Extractor{extractor})
+	got := ExtractFile(Input{FilePath: "client.go", Language: basetypes.LanguageGo, Nodes: nodes}, []Extractor{extractor})
 
 	require.Len(t, got, 1)
 	require.Equal(t, "/users", got[0].Meta[basetypes.MetaPath])

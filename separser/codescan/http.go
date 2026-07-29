@@ -21,9 +21,9 @@ type HTTPExtractor struct {
 // SupportedLanguages returns the list of supported languages.
 func (h *HTTPExtractor) SupportedLanguages() []string {
 	return []string{
-		"go", "typescript", "javascript", "python",
-		"java", "kotlin", "dart", "swift",
-		"rust", "csharp", "ruby", "php", "elixir",
+		basetypes.LanguageGo, basetypes.LanguageTypeScript, basetypes.LanguageJavaScript, basetypes.LanguagePython,
+		basetypes.LanguageJava, basetypes.LanguageKotlin, basetypes.LanguageDart, basetypes.LanguageSwift,
+		basetypes.LanguageRust, basetypes.LanguageCSharp, basetypes.LanguageRuby, basetypes.LanguagePHP, basetypes.LanguageElixir,
 	}
 }
 
@@ -129,9 +129,9 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
-		framework:  "net/http",
+		framework:  basetypes.FrameworkNetHTTP,
 		confidence: 0.95,
-		languages:  []string{"go"},
+		languages:  []string{basetypes.LanguageGo},
 	},
 	// Go router method calls (gin/echo/chi)
 	{
@@ -140,9 +140,9 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
-		framework:  "gin/echo/chi",
+		framework:  basetypes.FrameworkGinEchoChi,
 		confidence: 0.9,
-		languages:  []string{"go"},
+		languages:  []string{basetypes.LanguageGo},
 	},
 	// Go fiber
 	{
@@ -151,9 +151,9 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
-		framework:  "fiber",
+		framework:  basetypes.FrameworkFiber,
 		confidence: 0.9,
-		languages:  []string{"go"},
+		languages:  []string{basetypes.LanguageGo},
 	},
 	// TS/JS express
 	{
@@ -162,9 +162,9 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
-		framework:  "express",
+		framework:  basetypes.FrameworkExpress,
 		confidence: 0.9,
-		languages:  []string{"typescript", "javascript"},
+		languages:  []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript},
 	},
 	// NestJS
 	{
@@ -172,9 +172,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "nestjs",
+		framework:  basetypes.FrameworkNestJS,
 		confidence: 0.9,
-		languages:  []string{"typescript", "javascript"},
+		languages:  []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript},
 	},
 	// Python fastapi/flask
 	{
@@ -182,9 +182,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "fastapi/flask",
+		framework:  basetypes.FrameworkFastAPIFlask,
 		confidence: 0.9,
-		languages:  []string{"python"},
+		languages:  []string{basetypes.LanguagePython},
 	},
 	// Python flask route
 	{
@@ -192,9 +192,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleProvider,
 		method:     "ANY",
 		pathGrp:    1,
-		framework:  "flask",
+		framework:  basetypes.FrameworkFlask,
 		confidence: 0.9,
-		languages:  []string{"python"},
+		languages:  []string{basetypes.LanguagePython},
 	},
 	// Java Spring
 	{
@@ -202,9 +202,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "spring",
+		framework:  basetypes.FrameworkSpring,
 		confidence: 0.9,
-		languages:  []string{"java", "kotlin"},
+		languages:  []string{basetypes.LanguageJava, basetypes.LanguageKotlin},
 	},
 	// Java JAX-RS
 	{
@@ -212,9 +212,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "jaxrs",
+		framework:  basetypes.FrameworkJAXRS,
 		confidence: 0.9,
-		languages:  []string{"java", "kotlin"},
+		languages:  []string{basetypes.LanguageJava, basetypes.LanguageKotlin},
 	},
 	// Go consumers
 	{
@@ -222,9 +222,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "net/http",
+		framework:  basetypes.FrameworkNetHTTP,
 		confidence: 0.9,
-		languages:  []string{"go"},
+		languages:  []string{basetypes.LanguageGo},
 	},
 	// TS/JS axios
 	{
@@ -232,9 +232,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "axios",
+		framework:  basetypes.FrameworkAxios,
 		confidence: 0.85,
-		languages:  []string{"typescript", "javascript"},
+		languages:  []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript},
 	},
 	// Python requests
 	{
@@ -242,9 +242,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "requests",
+		framework:  basetypes.FrameworkRequests,
 		confidence: 0.85,
-		languages:  []string{"python"},
+		languages:  []string{basetypes.LanguagePython},
 	},
 	// Rust reqwest
 	{
@@ -252,9 +252,9 @@ var httpPatterns = []httpPattern{
 		role:       model.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
-		framework:  "reqwest",
+		framework:  basetypes.FrameworkReqwest,
 		confidence: 0.85,
-		languages:  []string{"rust"},
+		languages:  []string{basetypes.LanguageRust},
 	},
 }
 

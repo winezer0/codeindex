@@ -18,13 +18,13 @@ type FileBasedExtractor struct{}
 
 // SupportedLanguages returns the list of supported languages.
 func (e *FileBasedExtractor) SupportedLanguages() []string {
-	return []string{"typescript", "javascript"}
+	return []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript}
 }
 
 // Extract scans file-system route patterns in file paths and returns contracts.
 func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
-	if lang != "typescript" && lang != "javascript" {
+	if lang != basetypes.LanguageTypeScript && lang != basetypes.LanguageJavaScript {
 		return nil
 	}
 
@@ -145,7 +145,7 @@ func detectNextApp(segs []string) (framework, routePath, method, pattern string)
 	if isRoute {
 		method = "ANY"
 	}
-	return "next.js-app", "/" + strings.Join(pathSegs, "/"), method, pattern
+	return basetypes.FrameworkNextJSApp, "/" + strings.Join(pathSegs, "/"), method, pattern
 }
 
 // detectNextPages detects Next.js Pages Router.
@@ -166,27 +166,27 @@ func detectNextPages(segs []string) (framework, routePath, method, pattern strin
 	if name == "index" {
 		pattern = "index"
 		pathSegs := normalizeNextPagesSegs(segs[:len(segs)-1])
-		return "next.js-pages", "/" + strings.Join(pathSegs, "/"), method, pattern
+		return basetypes.FrameworkNextJSPages, "/" + strings.Join(pathSegs, "/"), method, pattern
 	}
 	if name == "[...all]" || strings.HasPrefix(name, "[...") {
 		pattern = "catch-all"
 		ns, _ := normalizeNextSeg(name)
 		pathSegs := normalizeNextPagesSegs(segs[:len(segs)-1])
 		pathSegs = append(pathSegs, ns)
-		return "next.js-pages", "/" + strings.Join(pathSegs, "/"), method, pattern
+		return basetypes.FrameworkNextJSPages, "/" + strings.Join(pathSegs, "/"), method, pattern
 	}
 	if strings.HasPrefix(name, "[") && strings.HasSuffix(name, "]") {
 		pattern = "dynamic"
 		ns, _ := normalizeNextSeg(name)
 		pathSegs := normalizeNextPagesSegs(segs[:len(segs)-1])
 		pathSegs = append(pathSegs, ns)
-		return "next.js-pages", "/" + strings.Join(pathSegs, "/"), method, pattern
+		return basetypes.FrameworkNextJSPages, "/" + strings.Join(pathSegs, "/"), method, pattern
 	}
 	if isAPI {
 		pattern = "api"
 		pathSegs := normalizeNextPagesSegs(segs[:len(segs)-1])
 		pathSegs = append(pathSegs, name)
-		return "next.js-pages", "/" + strings.Join(pathSegs, "/"), method, pattern
+		return basetypes.FrameworkNextJSPages, "/" + strings.Join(pathSegs, "/"), method, pattern
 	}
 	return "", "", "", ""
 }
@@ -230,7 +230,7 @@ func detectSvelteKit(segs []string) (framework, routePath, method, pattern strin
 			pathSegs = append(pathSegs, ns)
 		}
 	}
-	return "sveltekit", "/" + strings.Join(pathSegs, "/"), method, pattern
+	return basetypes.FrameworkSvelteKit, "/" + strings.Join(pathSegs, "/"), method, pattern
 }
 
 // detectRemix detects Remix routes.
@@ -250,20 +250,20 @@ func detectRemix(segs []string) (framework, routePath, method, pattern string) {
 	switch {
 	case name == "_index":
 		pattern = "_index"
-		return "remix", "/" + strings.Join(pathSegs, "/"), "GET", pattern
+		return basetypes.FrameworkRemix, "/" + strings.Join(pathSegs, "/"), "GET", pattern
 	case name == "$":
 		pattern = "splat"
 		pathSegs = append(pathSegs, "*")
-		return "remix", "/" + strings.Join(pathSegs, "/"), "GET", pattern
+		return basetypes.FrameworkRemix, "/" + strings.Join(pathSegs, "/"), "GET", pattern
 	case remixDynamicRe.MatchString(name):
 		pattern = "dynamic"
 		m := remixDynamicRe.FindStringSubmatch(name)
 		pathSegs = append(pathSegs, "{"+m[1]+"}")
-		return "remix", "/" + strings.Join(pathSegs, "/"), "GET", pattern
+		return basetypes.FrameworkRemix, "/" + strings.Join(pathSegs, "/"), "GET", pattern
 	default:
 		pattern = "page"
 		pathSegs = append(pathSegs, name)
-		return "remix", "/" + strings.Join(pathSegs, "/"), "GET", pattern
+		return basetypes.FrameworkRemix, "/" + strings.Join(pathSegs, "/"), "GET", pattern
 	}
 }
 

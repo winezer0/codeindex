@@ -297,7 +297,7 @@ func annotationNode(name string) *basetypes.Node {
 		Name:     name,
 		Language: basetypes.LanguageJava,
 		Meta: map[string]any{
-			basetypes.MetaKind:      "annotation",
+			basetypes.MetaKind:      basetypes.SubKindAnnotation,
 			basetypes.MetaSynthetic: true,
 		},
 	}

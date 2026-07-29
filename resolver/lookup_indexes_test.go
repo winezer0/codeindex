@@ -31,7 +31,7 @@ func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
 	store.AddNode(&basetypes.Node{ID: "member", Kind: basetypes.KindFile, FilePath: "common/member.cs"})
 	module := basetypes.ToNode{
-		NodeKind: basetypes.KindModule, Name: "common", PkgName: "common", ImportType: "package", IsResolved: true,
+		NodeKind: basetypes.KindModule, Name: "common", PkgName: "common", ImportType: basetypes.ImportTypePackage, IsResolved: true,
 	}
 	store.AddNode(&basetypes.Node{ID: module.ToNodeID(), Kind: basetypes.KindModule, PkgName: "common", Source: basetypes.SourceMiss})
 	store.AddEdge(&basetypes.Edge{

@@ -26,7 +26,7 @@ func contractNode(c model.Contract) *basetypes.Node {
 		Name:        c.ID,
 		FilePath:    c.FilePath,
 		StartLine:   c.Line,
-		Language:    "contract",
+		Language:    basetypes.LanguageContract,
 		RepoPrefix:  c.RepoPrefix,
 		WorkspaceID: c.WorkspaceID,
 		ProjectID:   c.ProjectID,

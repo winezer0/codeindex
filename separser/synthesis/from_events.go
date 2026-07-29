@@ -148,22 +148,22 @@ func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *mod
 
 func languageForFramework(framework string) string {
 	switch framework {
-	case "gin", "echo", "chi", "fiber":
-		return "go"
-	case "express", "fastify", "hapi", "nestjs":
-		return "typescript"
-	case "flask", "fastapi", "django":
-		return "python"
-	case "spring":
-		return "java"
-	case "axum", "actix":
-		return "rust"
-	case "aspnet":
-		return "csharp"
-	case "laravel":
-		return "php"
-	case "rails":
-		return "ruby"
+	case basetypes.FrameworkGin, basetypes.FrameworkEcho, basetypes.FrameworkChi, basetypes.FrameworkFiber:
+		return basetypes.LanguageGo
+	case basetypes.FrameworkExpress, basetypes.FrameworkFastify, basetypes.FrameworkHapi, basetypes.FrameworkNestJS:
+		return basetypes.LanguageTypeScript
+	case basetypes.FrameworkFlask, basetypes.FrameworkFastAPI, basetypes.FrameworkDjango:
+		return basetypes.LanguagePython
+	case basetypes.FrameworkSpring:
+		return basetypes.LanguageJava
+	case basetypes.FrameworkAxum, basetypes.FrameworkActix:
+		return basetypes.LanguageRust
+	case basetypes.FrameworkASPNet:
+		return basetypes.LanguageCSharp
+	case basetypes.FrameworkLaravel:
+		return basetypes.LanguagePHP
+	case basetypes.FrameworkRails:
+		return basetypes.LanguageRuby
 	default:
 		return ""
 	}

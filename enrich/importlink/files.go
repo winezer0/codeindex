@@ -230,7 +230,7 @@ func ensureExternalModule(g graph_store.Store, e *basetypes.Edge, importPath str
 		Name:       basetypes.ShortModuleName(importPath),
 		PkgName:    importPath,
 		Language:   edgeLanguage(e),
-		ImportType: "package",
+		ImportType: basetypes.ImportTypePackage,
 		IsResolved: true,
 	}
 	if toNode.Name == "" {

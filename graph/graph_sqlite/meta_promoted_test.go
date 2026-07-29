@@ -23,7 +23,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		ID: "f.go::F", Kind: basetypes.KindFunction, Name: "F", FilePath: "f.go",
 		Meta: map[string]any{
 			basetypes.MetaSignature:  "func F()",
-			basetypes.MetaVisibility: "public",
+			basetypes.MetaVisibility: basetypes.VisibilityPublic,
 			basetypes.MetaDoc:        "F docs",
 			basetypes.MetaComplexity: 5, // non-promoted — must stay in the blob
 		},
@@ -34,7 +34,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		t.Fatal("GetNode returned nil")
 	}
 	assertType[string](t, n.Meta, basetypes.MetaSignature, "func F()")
-	assertType[string](t, n.Meta, basetypes.MetaVisibility, "public")
+	assertType[string](t, n.Meta, basetypes.MetaVisibility, basetypes.VisibilityPublic)
 	assertType[string](t, n.Meta, basetypes.MetaDoc, "F docs")
 	assertType[int](t, n.Meta, "complexity", 5)
 

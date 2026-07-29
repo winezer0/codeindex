@@ -777,7 +777,7 @@ func testMetaPreserved(t *testing.T, factory Factory) {
 	n := mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction)
 	n.Meta = map[string]any{
 		basetypes.MetaSignature:  "func Foo(x int) error",
-		basetypes.MetaVisibility: "public",
+		basetypes.MetaVisibility: basetypes.VisibilityPublic,
 	}
 	s.AddNode(n)
 	got := s.GetNode("a.go::Foo")
@@ -791,7 +791,7 @@ func testMetaPreserved(t *testing.T, factory Factory) {
 	if got.Meta[basetypes.MetaSignature] != "func Foo(x int) error" {
 		t.Fatalf("Meta[signature] = %v", got.Meta[basetypes.MetaSignature])
 	}
-	if got.Meta[basetypes.MetaVisibility] != "public" {
+	if got.Meta[basetypes.MetaVisibility] != basetypes.VisibilityPublic {
 		t.Fatalf("Meta[visibility] = %v", got.Meta[basetypes.MetaVisibility])
 	}
 }
@@ -1737,17 +1737,17 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	s.AddNode(&basetypes.Node{
 		ID: "http::GET::/v1/users", Kind: basetypes.KindContract,
 		Name: "http::GET::/v1/users", FilePath: "svc-a/routes.go",
-		Language: "contract", RepoPrefix: "svc-a",
+		Language: basetypes.LanguageContract, RepoPrefix: "svc-a",
 	})
 	s.AddNode(&basetypes.Node{
 		ID: "grpc::Users::GetUser", Kind: basetypes.KindContract,
 		Name: "grpc::Users::GetUser", FilePath: "svc-b/client.go",
-		Language: "contract", RepoPrefix: "svc-b",
+		Language: basetypes.LanguageContract, RepoPrefix: "svc-b",
 	})
 	s.AddNode(&basetypes.Node{
 		ID: "bridge::http::GET::/v1/users", Kind: basetypes.KindContractBridge,
 		Name: "GET /v1/users", FilePath: bridgeFile,
-		Language: "contract", RepoPrefix: "svc-a",
+		Language: basetypes.LanguageContract, RepoPrefix: "svc-a",
 		Meta: map[string]any{
 			basetypes.MetaContractType:  "http",
 			basetypes.MetaCanonicalKey:  "GET /v1/users",

@@ -178,8 +178,8 @@ main();
 			edgeKinds[string(e.Kind)]++
 		}
 		// Verify basic structural relation edges exist
-		assert.Greater(t, edgeKinds["defines"], 0, "should have defines edges")
-		assert.Greater(t, edgeKinds["calls"], 0, "should have calls edges")
+		assert.Greater(t, edgeKinds[string(basetypes.EdgeDefines)], 0, "should have defines edges")
+		assert.Greater(t, edgeKinds[string(basetypes.EdgeCalls)], 0, "should have calls edges")
 		// implements / extends should be recognized in TypeScript
 		t.Logf("edge kinds: %v", edgeKinds)
 	})
@@ -231,7 +231,7 @@ func main() {
 			nodeKinds[string(n.Kind)]++
 		}
 		// Go should parse out function / method / interface and other nodes
-		assert.Greater(t, nodeKinds["function"], 0, "should have function nodes")
+		assert.Greater(t, nodeKinds[string(basetypes.KindFunction)], 0, "should have function nodes")
 		// interface / method may or may not be present depending on extractor implementation
 		t.Logf("Go node kinds: %v", nodeKinds)
 	})
@@ -241,7 +241,7 @@ func main() {
 		for _, e := range idx.Graph().AllEdges() {
 			edgeKinds[string(e.Kind)]++
 		}
-		assert.Greater(t, edgeKinds["defines"], 0, "should have defines edges")
+		assert.Greater(t, edgeKinds[string(basetypes.EdgeDefines)], 0, "should have defines edges")
 		t.Logf("Go edge kinds: %v", edgeKinds)
 	})
 

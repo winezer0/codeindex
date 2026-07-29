@@ -33,7 +33,7 @@ var railsResourceRoutes = []struct {
 }
 
 func (e *HandlerBindExtractor) SupportedLanguages() []string {
-	return []string{"ruby"}
+	return []string{basetypes.LanguageRuby}
 }
 
 func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
@@ -64,8 +64,8 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 					basetypes.MetaMethod:     rr.method,
 					basetypes.MetaController: resourceName,
 					basetypes.MetaAction:     rr.action,
-					basetypes.MetaFramework:  "rails",
-					basetypes.MetaLanguage:   "ruby",
+					basetypes.MetaFramework:  basetypes.FrameworkRails,
+					basetypes.MetaLanguage:   basetypes.LanguageRuby,
 				}
 				if len(paramNames) > 0 {
 					meta[basetypes.MetaPathParams] = paramNames
@@ -98,8 +98,8 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 				basetypes.MetaMethod:     method,
 				basetypes.MetaController: toM[1],
 				basetypes.MetaAction:     toM[2],
-				basetypes.MetaFramework:  "rails",
-				basetypes.MetaLanguage:   "ruby",
+				basetypes.MetaFramework:  basetypes.FrameworkRails,
+				basetypes.MetaLanguage:   basetypes.LanguageRuby,
 			}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
@@ -127,8 +127,8 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			basetypes.MetaMethod:     method,
 			basetypes.MetaController: toM[1],
 			basetypes.MetaAction:     toM[2],
-			basetypes.MetaFramework:  "rails",
-			basetypes.MetaLanguage:   "ruby",
+			basetypes.MetaFramework:  basetypes.FrameworkRails,
+			basetypes.MetaLanguage:   basetypes.LanguageRuby,
 		}
 		if len(paramNames) > 0 {
 			meta[basetypes.MetaPathParams] = paramNames

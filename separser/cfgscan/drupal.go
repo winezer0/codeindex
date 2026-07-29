@@ -24,7 +24,7 @@ var drupalControllerRe = regexp.MustCompile(`_controller:\s*['"]([^'"]+)['"]`)
 
 // SupportedLanguages returns the list of supported languages.
 func (e *DrupalExtractor) SupportedLanguages() []string {
-	return []string{"php"}
+	return []string{basetypes.LanguagePHP}
 }
 
 // Extract scans route definitions in Drupal routing.yml and returns contracts.
@@ -48,8 +48,8 @@ func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.St
 			basetypes.MetaPath:       canonicalPath,
 			basetypes.MetaMethod:     method,
 			basetypes.MetaController: ctrl,
-			basetypes.MetaFramework:  "drupal",
-			basetypes.MetaLanguage:   "php",
+			basetypes.MetaFramework:  basetypes.FrameworkDrupal,
+			basetypes.MetaLanguage:   basetypes.LanguagePHP,
 			basetypes.MetaRouteName:  routeName,
 		}
 		if len(paramNames) > 0 {

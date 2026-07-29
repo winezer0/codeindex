@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func openRefFactStore(t *testing.T) *graph_sqlite.Store {
@@ -21,8 +22,8 @@ func openRefFactStore(t *testing.T) *graph_sqlite.Store {
 func TestRefFacts_Roundtrip(t *testing.T) {
 	s := openRefFactStore(t)
 	facts := []graph_store.RefFact{
-		{RepoPrefix: "", FromID: "a.go::A", ToID: "b.go::B", Kind: "calls", RefName: "B", Line: 7, Origin: "ast_resolved", FilePath: "a.go", Lang: "go", Candidates: []string{"b.go::B", "c.go::B"}},
-		{RepoPrefix: "", FromID: "a.go::A", ToID: "d.go::D", Kind: "references", RefName: "D", Line: 9, Origin: "lsp_resolved", FilePath: "a.go", Lang: "go"},
+		{RepoPrefix: "", FromID: "a.go::A", ToID: "b.go::B", Kind: string(basetypes.EdgeCalls), RefName: "B", Line: 7, Origin: basetypes.OriginASTResolved, FilePath: "a.go", Lang: "go", Candidates: []string{"b.go::B", "c.go::B"}},
+		{RepoPrefix: "", FromID: "a.go::A", ToID: "d.go::D", Kind: string(basetypes.EdgeReferences), RefName: "D", Line: 9, Origin: basetypes.OriginLSPResolved, FilePath: "a.go", Lang: "go"},
 	}
 	require.NoError(t, s.BulkSetRefFacts("", facts))
 
@@ -34,10 +35,10 @@ func TestRefFacts_Roundtrip(t *testing.T) {
 	for _, f := range got {
 		byTo[f.ToID] = f
 	}
-	require.Equal(t, "ast_resolved", byTo["b.go::B"].Origin)
+	require.Equal(t, basetypes.OriginASTResolved, byTo["b.go::B"].Origin)
 	require.Equal(t, []string{"b.go::B", "c.go::B"}, byTo["b.go::B"].Candidates)
 	require.Equal(t, 7, byTo["b.go::B"].Line)
-	require.Equal(t, "lsp_resolved", byTo["d.go::D"].Origin)
+	require.Equal(t, basetypes.OriginLSPResolved, byTo["d.go::D"].Origin)
 
 	// LoadRefFactsByFiles with empty file list returns all for the repo.
 	all, err := s.LoadRefFactsByFiles("", nil)
@@ -48,8 +49,8 @@ func TestRefFacts_Roundtrip(t *testing.T) {
 func TestRefFacts_DeleteByFile(t *testing.T) {
 	s := openRefFactStore(t)
 	require.NoError(t, s.BulkSetRefFacts("", []graph_store.RefFact{
-		{FromID: "a.go::A", ToID: "x", Kind: "calls", FilePath: "a.go"},
-		{FromID: "b.go::B", ToID: "y", Kind: "calls", FilePath: "b.go"},
+		{FromID: "a.go::A", ToID: "x", Kind: string(basetypes.EdgeCalls), FilePath: "a.go"},
+		{FromID: "b.go::B", ToID: "y", Kind: string(basetypes.EdgeCalls), FilePath: "b.go"},
 	}))
 	require.NoError(t, s.DeleteRefFactsByFiles("", []string{"a.go"}))
 	got, err := s.LoadRefFactsByFiles("", nil)
@@ -60,8 +61,8 @@ func TestRefFacts_DeleteByFile(t *testing.T) {
 
 func TestRefFacts_RepoScoping(t *testing.T) {
 	s := openRefFactStore(t)
-	require.NoError(t, s.BulkSetRefFacts("repoA", []graph_store.RefFact{{FromID: "f::A", ToID: "tA", Kind: "calls", FilePath: "f.go"}}))
-	require.NoError(t, s.BulkSetRefFacts("repoB", []graph_store.RefFact{{FromID: "f::A", ToID: "tB", Kind: "calls", FilePath: "f.go"}}))
+	require.NoError(t, s.BulkSetRefFacts("repoA", []graph_store.RefFact{{FromID: "f::A", ToID: "tA", Kind: string(basetypes.EdgeCalls), FilePath: "f.go"}}))
+	require.NoError(t, s.BulkSetRefFacts("repoB", []graph_store.RefFact{{FromID: "f::A", ToID: "tB", Kind: string(basetypes.EdgeCalls), FilePath: "f.go"}}))
 
 	a, err := s.LoadRefFactsByFiles("repoA", []string{"f.go"})
 	require.NoError(t, err)
@@ -81,7 +82,7 @@ func TestRefFacts_Chunking(t *testing.T) {
 	const n = 500 // > refFactChunk (80)
 	facts := make([]graph_store.RefFact, n)
 	for i := range facts {
-		facts[i] = graph_store.RefFact{FromID: fmt.Sprintf("a.go::f%d", i), ToID: fmt.Sprintf("t%d", i), Kind: "calls", FilePath: "a.go"}
+		facts[i] = graph_store.RefFact{FromID: fmt.Sprintf("a.go::f%d", i), ToID: fmt.Sprintf("t%d", i), Kind: string(basetypes.EdgeCalls), FilePath: "a.go"}
 	}
 	require.NoError(t, s.BulkSetRefFacts("", facts))
 	got, err := s.LoadRefFactsByFiles("", []string{"a.go"})
@@ -101,10 +102,10 @@ func TestRefFacts_EmptyNoop(t *testing.T) {
 func TestRefFacts_LoadByTargets(t *testing.T) {
 	s := openRefFactStore(t)
 	require.NoError(t, s.BulkSetRefFacts("", []graph_store.RefFact{
-		{FromID: "b.go::Caller", ToID: "a.go::F", Kind: "calls", RefName: "F", Line: 3, Origin: "ast_resolved", FilePath: "b.go", Lang: "go"},
-		{FromID: "c.go::Other", ToID: "a.go::F", Kind: "references", RefName: "F", FilePath: "c.go"},
-		{FromID: "c.go::Other", ToID: "a.go::G", Kind: "calls", RefName: "G", FilePath: "c.go"},
-		{FromID: "d.go::X", ToID: "z.go::Z", Kind: "calls", RefName: "Z", FilePath: "d.go"},
+		{FromID: "b.go::Caller", ToID: "a.go::F", Kind: string(basetypes.EdgeCalls), RefName: "F", Line: 3, Origin: basetypes.OriginASTResolved, FilePath: "b.go", Lang: "go"},
+		{FromID: "c.go::Other", ToID: "a.go::F", Kind: string(basetypes.EdgeReferences), RefName: "F", FilePath: "c.go"},
+		{FromID: "c.go::Other", ToID: "a.go::G", Kind: string(basetypes.EdgeCalls), RefName: "G", FilePath: "c.go"},
+		{FromID: "d.go::X", ToID: "z.go::Z", Kind: string(basetypes.EdgeCalls), RefName: "Z", FilePath: "d.go"},
 	}))
 
 	byFile, err := s.LoadRefFactsByTargets("", []string{"a.go::F", "a.go::G"})
@@ -113,7 +114,7 @@ func TestRefFacts_LoadByTargets(t *testing.T) {
 	require.Len(t, byFile["b.go"], 1)
 	require.Equal(t, "a.go::F", byFile["b.go"][0].ToID)
 	require.Equal(t, "F", byFile["b.go"][0].RefName)
-	require.Equal(t, "ast_resolved", byFile["b.go"][0].Origin)
+	require.Equal(t, basetypes.OriginASTResolved, byFile["b.go"][0].Origin)
 	require.Len(t, byFile["c.go"], 2, "both of c.go's facts target the queried symbols")
 	require.NotContains(t, byFile, "d.go", "a fact targeting an unqueried symbol must not match")
 }
@@ -121,7 +122,7 @@ func TestRefFacts_LoadByTargets(t *testing.T) {
 func TestRefFacts_LoadByTargets_EmptyAndMissing(t *testing.T) {
 	s := openRefFactStore(t)
 	require.NoError(t, s.BulkSetRefFacts("", []graph_store.RefFact{
-		{FromID: "a.go::A", ToID: "b.go::B", Kind: "calls", FilePath: "a.go"},
+		{FromID: "a.go::A", ToID: "b.go::B", Kind: string(basetypes.EdgeCalls), FilePath: "a.go"},
 	}))
 
 	// Empty input: empty, non-nil map.
@@ -138,8 +139,8 @@ func TestRefFacts_LoadByTargets_EmptyAndMissing(t *testing.T) {
 
 func TestRefFacts_LoadByTargets_RepoScoping(t *testing.T) {
 	s := openRefFactStore(t)
-	require.NoError(t, s.BulkSetRefFacts("repoA", []graph_store.RefFact{{FromID: "fa::A", ToID: "shared::T", Kind: "calls", FilePath: "fa.go"}}))
-	require.NoError(t, s.BulkSetRefFacts("repoB", []graph_store.RefFact{{FromID: "fb::B", ToID: "shared::T", Kind: "calls", FilePath: "fb.go"}}))
+	require.NoError(t, s.BulkSetRefFacts("repoA", []graph_store.RefFact{{FromID: "fa::A", ToID: "shared::T", Kind: string(basetypes.EdgeCalls), FilePath: "fa.go"}}))
+	require.NoError(t, s.BulkSetRefFacts("repoB", []graph_store.RefFact{{FromID: "fb::B", ToID: "shared::T", Kind: string(basetypes.EdgeCalls), FilePath: "fb.go"}}))
 
 	a, err := s.LoadRefFactsByTargets("repoA", []string{"shared::T"})
 	require.NoError(t, err)
@@ -158,7 +159,7 @@ func TestRefFacts_LoadByTargets_Chunking(t *testing.T) {
 		facts[i] = graph_store.RefFact{
 			FromID:   fmt.Sprintf("src%d.go::f", i),
 			ToID:     fmt.Sprintf("dst.go::t%d", i),
-			Kind:     "calls",
+			Kind:     string(basetypes.EdgeCalls),
 			FilePath: fmt.Sprintf("src%d.go", i),
 		}
 		targets[i] = fmt.Sprintf("dst.go::t%d", i)

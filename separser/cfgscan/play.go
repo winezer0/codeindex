@@ -40,8 +40,8 @@ func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Stor
 			basetypes.MetaPath:       canonicalPath,
 			basetypes.MetaMethod:     method,
 			basetypes.MetaController: ctrl,
-			basetypes.MetaFramework:  "play",
-			basetypes.MetaLanguage:   "scala",
+			basetypes.MetaFramework:  basetypes.FrameworkPlay,
+			basetypes.MetaLanguage:   basetypes.LanguageScala,
 		}
 		if len(paramNames) > 0 {
 			meta[basetypes.MetaPathParams] = paramNames
