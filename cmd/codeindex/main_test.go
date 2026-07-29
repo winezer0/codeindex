@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -112,10 +113,10 @@ func TestIndexMultiFileRepo(t *testing.T) {
 		if n == nil {
 			continue
 		}
-		if n.Kind == "function" || n.Kind == "method" {
+		if n.Kind == basetypes.KindFunction || n.Kind == basetypes.KindMethod {
 			hasFunc = true
 		}
-		if n.Kind == "file" {
+		if n.Kind == basetypes.KindFile {
 			hasFile = true
 		}
 	}

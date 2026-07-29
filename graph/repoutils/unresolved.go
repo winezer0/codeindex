@@ -40,12 +40,12 @@ func effectiveUnresolvedName(id string) string {
 	}
 
 	// Field access: return the field name directly
-	if tn.NodeKind == "field" {
+	if tn.NodeKind == basetypes.KindField {
 		return tn.Name
 	}
 
 	// Method call
-	if tn.NodeKind == "method" {
+	if tn.NodeKind == basetypes.KindMethod {
 		name := tn.Method
 		if name == "" {
 			name = tn.Name
@@ -61,7 +61,7 @@ func effectiveUnresolvedName(id string) string {
 	}
 
 	// Function call with external package qualifier
-	if tn.NodeKind == "function" && tn.PkgName != "" {
+	if tn.NodeKind == basetypes.KindFunction && tn.PkgName != "" {
 		if tn.Name != "" {
 			return basetypes.ToNode{NodeKind: tn.NodeKind, Name: tn.Name, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 		}
@@ -69,8 +69,8 @@ func effectiveUnresolvedName(id string) string {
 	}
 
 	// Import reference
-	if tn.NodeKind == "import" && tn.PkgName != "" {
-		return "import::" + tn.PkgName
+	if tn.NodeKind == basetypes.KindImport && tn.PkgName != "" {
+		return basetypes.ToNode{NodeKind: tn.NodeKind, PkgName: tn.PkgName, Language: tn.Language}.ToNodeID()
 	}
 
 	// Default: use the symbol name

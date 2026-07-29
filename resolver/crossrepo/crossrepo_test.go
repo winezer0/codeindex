@@ -19,7 +19,7 @@ func TestCrossRepoImport_DirectoryMatch(t *testing.T) {
 	cr := NewCrossRepoResolver(g)
 	require.NotNil(t, cr)
 
-	// import::vendor/lib should match files under the vendor/lib directory
+	// Unresolved import target should match files under the vendor/lib directory
 	edge := &basetypes.Edge{From: "repo_b/pkg/main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/lib", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: "repo_b/main.go"}
 	g.AddEdge(edge)
 
