@@ -10,7 +10,7 @@ import (
 // SearchSymbols 根据名称、路径或模糊词检索符号节点。
 //
 // 入参：
-//   - req：查询文本、限制数量、仓库前缀和节点类型过滤条件。
+//   - req：查询文本、限制数量、仓库前缀、语言和节点类型过滤条件。
 //
 // 返回值：
 //   - []SymbolSearchHit：排序后的符号命中及关联边证据。
@@ -22,10 +22,10 @@ func (s *Service) SearchSymbols(req SearchSymbolsRequest) ([]SymbolSearchHit, er
 	limit := clampLimit(req.Limit)
 	kindFilter := nodeKindSet(req.Kinds)
 	if bundles, ok := s.searchSymbolBundles(req.Query, limit*2); ok {
-		return filterBundleHits(bundles, req.RepoPrefix, kindFilter, limit), nil
+		return filterBundleHits(bundles, req.RepoPrefix, req.Language, kindFilter, limit), nil
 	}
 	if hits, ok := s.searchSymbolFTS(req.Query, limit*2); ok {
-		return s.filterFTSHits(hits, req.RepoPrefix, kindFilter, limit), nil
+		return s.filterFTSHits(hits, req.RepoPrefix, req.Language, kindFilter, limit), nil
 	}
 	return s.searchSymbolsFallback(req, limit, kindFilter), nil
 }
@@ -57,12 +57,13 @@ func (s *Service) searchSymbolFTS(query string, limit int) ([]graph_store.Symbol
 func filterBundleHits(
 	bundles []graph_store.SymbolBundle,
 	repoPrefix string,
+	language string,
 	kindFilter map[basetypes.NodeKind]bool,
 	limit int,
 ) []SymbolSearchHit {
 	out := make([]SymbolSearchHit, 0, min(len(bundles), limit))
 	for _, b := range bundles {
-		if !nodeAllowed(b.Node, repoPrefix, kindFilter) {
+		if !nodeAllowed(b.Node, repoPrefix, language, kindFilter) {
 			continue
 		}
 		out = append(out, SymbolSearchHit{
@@ -81,13 +82,14 @@ func filterBundleHits(
 func (s *Service) filterFTSHits(
 	hits []graph_store.SymbolHit,
 	repoPrefix string,
+	language string,
 	kindFilter map[basetypes.NodeKind]bool,
 	limit int,
 ) []SymbolSearchHit {
 	out := make([]SymbolSearchHit, 0, min(len(hits), limit))
 	for _, h := range hits {
 		n := s.store.GetNode(h.NodeID)
-		if !nodeAllowed(n, repoPrefix, kindFilter) {
+		if !nodeAllowed(n, repoPrefix, language, kindFilter) {
 			continue
 		}
 		out = append(out, s.symbolHit(n, h.Score))
@@ -111,7 +113,7 @@ func (s *Service) searchSymbolsFallback(
 	out := make([]SymbolSearchHit, 0, limit)
 	seen := make(map[string]bool, len(candidates))
 	for _, n := range candidates {
-		if !nodeAllowed(n, req.RepoPrefix, kindFilter) || seen[n.ID] {
+		if !nodeAllowed(n, req.RepoPrefix, req.Language, kindFilter) || seen[n.ID] {
 			continue
 		}
 		seen[n.ID] = true
@@ -141,15 +143,20 @@ func (s *Service) symbolHit(n *basetypes.Node, score float64) SymbolSearchHit {
 	}
 }
 
+// nodeAllowed checks whether a node passes repo prefix, language, and kind filters.
 func nodeAllowed(
 	n *basetypes.Node,
 	repoPrefix string,
+	language string,
 	kindFilter map[basetypes.NodeKind]bool,
 ) bool {
 	if n == nil {
 		return false
 	}
 	if repoPrefix != "" && n.RepoPrefix != repoPrefix {
+		return false
+	}
+	if language != "" && n.Language != language {
 		return false
 	}
 	return len(kindFilter) == 0 || kindFilter[n.Kind]

@@ -41,6 +41,39 @@ func TestFindEntrypoints(t *testing.T) {
 	}
 }
 
+func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
+	svc := newAnalysisService(t)
+
+	t.Run("reports scanned nodes", func(t *testing.T) {
+		result, err := svc.FindEntrypoints(FindEntrypointsRequest{})
+		if err != nil {
+			t.Fatalf("FindEntrypoints: %v", err)
+		}
+		if result.ScannedNodes == 0 {
+			t.Fatalf("ScannedNodes = 0, want > 0")
+		}
+		if result.Truncated {
+			t.Fatalf("Truncated = true, want false with default limit")
+		}
+	})
+
+	t.Run("reports limit truncation", func(t *testing.T) {
+		result, err := svc.FindEntrypoints(FindEntrypointsRequest{Limit: 1})
+		if err != nil {
+			t.Fatalf("FindEntrypoints: %v", err)
+		}
+		if len(result.Findings) != 1 {
+			t.Fatalf("Findings = %d, want 1", len(result.Findings))
+		}
+		if !result.Truncated {
+			t.Fatalf("Truncated = false, want true")
+		}
+		if result.TruncationReason != TruncationReasonLimit {
+			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, TruncationReasonLimit)
+		}
+	})
+}
+
 func TestDeadCodeCandidates(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -76,6 +109,87 @@ func TestDeadCodeCandidates(t *testing.T) {
 				if candidate.Reason != "no incoming call edges" {
 					t.Fatalf("reason = %q", candidate.Reason)
 				}
+			}
+		})
+	}
+}
+
+func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
+	svc := newAnalysisService(t)
+
+	result, err := svc.DeadCodeCandidates(DeadCodeCandidatesRequest{})
+	if err != nil {
+		t.Fatalf("DeadCodeCandidates: %v", err)
+	}
+	if result.ScannedNodes == 0 {
+		t.Fatalf("ScannedNodes = 0, want > 0")
+	}
+	if result.Truncated {
+		t.Fatalf("Truncated = true, want false with default limit")
+	}
+
+	// Force truncation with limit=0 clamped to 1 candidate while 2 exist (include tests)
+	result2, err := svc.DeadCodeCandidates(DeadCodeCandidatesRequest{IncludeTests: true, Limit: 1})
+	if err != nil {
+		t.Fatalf("DeadCodeCandidates: %v", err)
+	}
+	if len(result2.Candidates) != 1 {
+		t.Fatalf("Candidates = %d, want 1", len(result2.Candidates))
+	}
+	if !result2.Truncated {
+		t.Fatalf("Truncated = false, want true")
+	}
+	if result2.TruncationReason != TruncationReasonLimit {
+		t.Fatalf("TruncationReason = %q, want %q", result2.TruncationReason, TruncationReasonLimit)
+	}
+}
+
+func TestIsTestNodeMultiLanguage(t *testing.T) {
+	tests := []struct {
+		name     string
+		node     *basetypes.Node
+		wantTest bool
+	}{
+		// Go
+		{name: "go test file", node: &basetypes.Node{FilePath: "pkg/handler_test.go", Language: "go"}, wantTest: true},
+		{name: "go Test prefix", node: &basetypes.Node{FilePath: "main.go", Name: "TestHandler", Language: "go"}, wantTest: true},
+		{name: "go Benchmark prefix", node: &basetypes.Node{FilePath: "main.go", Name: "BenchmarkHandler", Language: "go"}, wantTest: true},
+		{name: "go normal func", node: &basetypes.Node{FilePath: "main.go", Name: "Handle", Language: "go"}, wantTest: false},
+		// Python
+		{name: "python test_ file", node: &basetypes.Node{FilePath: "tests/test_handler.py", Language: "python"}, wantTest: true},
+		{name: "python _test.py suffix", node: &basetypes.Node{FilePath: "handler_test.py", Language: "python"}, wantTest: true},
+		{name: "python test_ func", node: &basetypes.Node{FilePath: "tests.py", Name: "test_handler", Language: "python"}, wantTest: true},
+		{name: "python normal func", node: &basetypes.Node{FilePath: "handler.py", Name: "handle", Language: "python"}, wantTest: false},
+		// JavaScript/TypeScript
+		{name: "js .test. file", node: &basetypes.Node{FilePath: "src/handler.test.js", Language: "javascript"}, wantTest: true},
+		{name: "ts .spec. file", node: &basetypes.Node{FilePath: "src/handler.spec.ts", Language: "typescript"}, wantTest: true},
+		{name: "js __tests__ dir", node: &basetypes.Node{FilePath: "src/__tests__/handler.js", Language: "javascript"}, wantTest: true},
+		{name: "js __mocks__ dir", node: &basetypes.Node{FilePath: "src/__mocks__/handler.js", Language: "javascript"}, wantTest: true},
+		{name: "js normal file", node: &basetypes.Node{FilePath: "src/handler.js", Language: "javascript"}, wantTest: false},
+		// Java/Kotlin
+		{name: "java Test suffix", node: &basetypes.Node{FilePath: "src/HandlerTest.java", Language: "java"}, wantTest: true},
+		{name: "java Tests suffix", node: &basetypes.Node{FilePath: "src/HandlerTests.java", Language: "java"}, wantTest: true},
+		{name: "kotlin Test suffix", node: &basetypes.Node{FilePath: "src/HandlerTest.kt", Language: "kotlin"}, wantTest: true},
+		{name: "java test dir", node: &basetypes.Node{FilePath: "src/test/java/Handler.java", Language: "java"}, wantTest: true},
+		{name: "java normal file", node: &basetypes.Node{FilePath: "src/main/Handler.java", Language: "java"}, wantTest: false},
+		// C#
+		{name: "csharp Tests suffix", node: &basetypes.Node{FilePath: "src/HandlerTests.cs", Language: "csharp"}, wantTest: true},
+		{name: "csharp Test suffix", node: &basetypes.Node{FilePath: "src/HandlerTest.cs", Language: "csharp"}, wantTest: true},
+		{name: "csharp normal", node: &basetypes.Node{FilePath: "src/Handler.cs", Language: "csharp"}, wantTest: false},
+		// Rust
+		{name: "rust test_ func", node: &basetypes.Node{FilePath: "src/lib.rs", Name: "test_handler", Language: "rust"}, wantTest: true},
+		{name: "rust normal func", node: &basetypes.Node{FilePath: "src/lib.rs", Name: "handler", Language: "rust"}, wantTest: false},
+		// PHP
+		{name: "php Test suffix", node: &basetypes.Node{FilePath: "tests/HandlerTest.php", Language: "php"}, wantTest: true},
+		{name: "php normal", node: &basetypes.Node{FilePath: "src/Handler.php", Language: "php"}, wantTest: false},
+		// Nil
+		{name: "nil node", node: nil, wantTest: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := isTestNode(tc.node)
+			if got != tc.wantTest {
+				t.Fatalf("isTestNode(%+v) = %v, want %v", tc.node, got, tc.wantTest)
 			}
 		})
 	}

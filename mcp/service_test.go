@@ -184,6 +184,43 @@ func TestServiceValidationErrors(t *testing.T) {
 	}
 }
 
+func TestSearchSymbolsLanguageFilter(t *testing.T) {
+	svc := newTestService(t)
+
+	t.Run("matching language returns results", func(t *testing.T) {
+		hits, err := svc.SearchSymbols(SearchSymbolsRequest{Query: "Handle", Language: "go"})
+		if err != nil {
+			t.Fatalf("SearchSymbols: %v", err)
+		}
+		if len(hits) != 1 {
+			t.Fatalf("hits = %d, want 1", len(hits))
+		}
+		if hits[0].Node.ID != "main.go::Handle" {
+			t.Fatalf("hit ID = %q, want main.go::Handle", hits[0].Node.ID)
+		}
+	})
+
+	t.Run("non-matching language returns empty", func(t *testing.T) {
+		hits, err := svc.SearchSymbols(SearchSymbolsRequest{Query: "Handle", Language: "python"})
+		if err != nil {
+			t.Fatalf("SearchSymbols: %v", err)
+		}
+		if len(hits) != 0 {
+			t.Fatalf("hits = %d, want 0 for non-matching language", len(hits))
+		}
+	})
+
+	t.Run("empty language returns all", func(t *testing.T) {
+		hits, err := svc.SearchSymbols(SearchSymbolsRequest{Query: "Handle", Language: ""})
+		if err != nil {
+			t.Fatalf("SearchSymbols: %v", err)
+		}
+		if len(hits) != 1 {
+			t.Fatalf("hits = %d, want 1", len(hits))
+		}
+	})
+}
+
 func newTestService(t *testing.T) *Service {
 	t.Helper()
 	g := graph_memory.New()

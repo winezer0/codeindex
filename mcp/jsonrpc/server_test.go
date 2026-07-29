@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -109,30 +110,72 @@ func TestHandleProtocolErrorsAndNotifications(t *testing.T) {
 	}
 }
 
-func TestServeStdioProcessesLineDelimitedMessages(t *testing.T) {
+func TestServeStdioProcessesContentLengthFramedMessages(t *testing.T) {
 	server := newTestServer(t)
-	input := strings.Join([]string{
+	messages := []string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		"",
-	}, "\n")
+	}
+	var input bytes.Buffer
+	for _, msg := range messages {
+		fmt.Fprintf(&input, "Content-Length: %d\r\n\r\n%s", len(msg), msg)
+	}
 	var out bytes.Buffer
 
-	err := server.ServeStdio(context.Background(), strings.NewReader(input), &out)
+	err := server.ServeStdio(context.Background(), &input, &out)
 	if err != nil {
 		t.Fatalf("ServeStdio: %v", err)
 	}
-	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("response lines = %d, want 2: %q", len(lines), out.String())
+	frames := parseFrames(t, out.Bytes())
+	if len(frames) != 2 {
+		t.Fatalf("response frames = %d, want 2: %q", len(frames), out.String())
 	}
-	if decodeResponse(t, []byte(lines[0])).Error != nil {
-		t.Fatalf("first response has error: %s", lines[0])
+	if decodeResponse(t, frames[0]).Error != nil {
+		t.Fatalf("first response has error: %s", frames[0])
 	}
-	if decodeResponse(t, []byte(lines[1])).Error != nil {
-		t.Fatalf("second response has error: %s", lines[1])
+	if decodeResponse(t, frames[1]).Error != nil {
+		t.Fatalf("second response has error: %s", frames[1])
 	}
+}
+
+func TestServeStdioHandlesBatchRequest(t *testing.T) {
+	server := newTestServer(t)
+	batch := `[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","id":2,"method":"ping"}]`
+	var input bytes.Buffer
+	fmt.Fprintf(&input, "Content-Length: %d\r\n\r\n%s", len(batch), batch)
+	var out bytes.Buffer
+
+	err := server.ServeStdio(context.Background(), &input, &out)
+	if err != nil {
+		t.Fatalf("ServeStdio batch: %v", err)
+	}
+	frames := parseFrames(t, out.Bytes())
+	if len(frames) != 1 {
+		t.Fatalf("batch response frames = %d, want 1", len(frames))
+	}
+	var responses []testResponse
+	if err := json.Unmarshal(frames[0], &responses); err != nil {
+		t.Fatalf("decode batch response: %v", err)
+	}
+	if len(responses) != 2 {
+		t.Fatalf("batch responses = %d, want 2", len(responses))
+	}
+}
+
+// parseFrames extracts JSON bodies from Content-Length framed output.
+func parseFrames(t *testing.T, data []byte) [][]byte {
+	t.Helper()
+	var frames [][]byte
+	reader := newFrameReader(bytes.NewReader(data))
+	for {
+		frame, err := reader.readFrame()
+		if err != nil {
+			break
+		}
+		frames = append(frames, frame)
+	}
+	return frames
 }
 
 func TestNewServerRejectsNilRegistry(t *testing.T) {
@@ -153,6 +196,12 @@ func assertInitialize(t *testing.T, resp testResponse) {
 	}
 	if _, ok := result.Capabilities["tools"]; !ok {
 		t.Fatalf("capabilities = %+v, want tools", result.Capabilities)
+	}
+	if result.Instructions == "" {
+		t.Fatalf("instructions = empty, want non-empty usage guidance")
+	}
+	if !strings.Contains(result.Instructions, "codeindex_status") {
+		t.Fatalf("instructions = %q, want mention of codeindex_status", result.Instructions)
 	}
 }
 

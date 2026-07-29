@@ -78,6 +78,7 @@ type SearchSymbolsRequest struct {
 	Query      string               `json:"query"`
 	Limit      int                  `json:"limit,omitempty"`
 	RepoPrefix string               `json:"repo_prefix,omitempty"`
+	Language   string               `json:"language,omitempty"`
 	Kinds      []basetypes.NodeKind `json:"kinds,omitempty"`
 }
 
@@ -226,7 +227,10 @@ type EntrypointFinding struct {
 
 // FindEntrypointsResult contains discovered entry points.
 type FindEntrypointsResult struct {
-	Findings []EntrypointFinding `json:"findings,omitempty"`
+	Findings         []EntrypointFinding `json:"findings,omitempty"`
+	ScannedNodes     int                 `json:"scanned_nodes"`
+	Truncated        bool                `json:"truncated"`
+	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
 
 // DeadCodeCandidatesRequest configures structural dead-code discovery.
@@ -244,7 +248,10 @@ type DeadCodeCandidate struct {
 
 // DeadCodeCandidatesResult contains structural dead-code candidates.
 type DeadCodeCandidatesResult struct {
-	Candidates []DeadCodeCandidate `json:"candidates,omitempty"`
+	Candidates       []DeadCodeCandidate `json:"candidates,omitempty"`
+	ScannedNodes     int                 `json:"scanned_nodes"`
+	Truncated        bool                `json:"truncated"`
+	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
 
 // RiskHotspotsRequest configures function and method hotspot discovery.
@@ -282,6 +289,7 @@ type DependencyImpactResult struct {
 	Root             NodeInfo    `json:"root"`
 	Affected         []NodeInfo  `json:"affected,omitempty"`
 	Paths            []GraphPath `json:"paths,omitempty"`
+	ScannedNodes     int         `json:"scanned_nodes"`
 	ScannedEdges     int         `json:"scanned_edges"`
 	Truncated        bool        `json:"truncated"`
 	TruncationReason string      `json:"truncation_reason,omitempty"`

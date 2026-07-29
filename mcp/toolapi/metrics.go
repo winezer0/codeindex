@@ -128,7 +128,7 @@ func resultScanStats(result any) (int, int, string) {
 	case mcp.DataflowPathsResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
 	case mcp.DependencyImpactResult:
-		return 0, value.ScannedEdges, value.TruncationReason
+		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
 	default:
 		return 0, 0, ""
 	}

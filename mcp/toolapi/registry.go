@@ -178,6 +178,7 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 			"query":       stringSchema("Symbol name, qualified name, ID, or fuzzy query text."),
 			"limit":       integerSchema("Maximum number of results."),
 			"repo_prefix": stringSchema("Optional repository prefix filter."),
+			"language":    stringSchema("Optional programming language filter."),
 			"kinds":       stringArraySchema("Optional node kind filters."),
 		}, []string{"query"}),
 		Handler: wrap(service.SearchSymbols),

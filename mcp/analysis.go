@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -30,8 +31,10 @@ var deadCodeIncomingKinds = map[basetypes.NodeKind][]basetypes.EdgeKind{
 func (s *Service) FindEntrypoints(req FindEntrypointsRequest) (FindEntrypointsResult, error) {
 	limit := clampLimit(req.Limit)
 	findings := make([]EntrypointFinding, 0, limit)
+	scanned := 0
 	for _, kind := range deadCodeNodeKinds {
 		for node := range s.store.NodesByKind(kind) {
+			scanned++
 			if !entrypointAllowed(node, req) {
 				continue
 			}
@@ -47,10 +50,16 @@ func (s *Service) FindEntrypoints(req FindEntrypointsRequest) (FindEntrypointsRe
 		}
 	}
 	sort.SliceStable(findings, func(i, j int) bool { return findings[i].Node.ID < findings[j].Node.ID })
-	if len(findings) > limit {
+	truncated := len(findings) > limit
+	if truncated {
 		findings = findings[:limit]
 	}
-	return FindEntrypointsResult{Findings: findings}, nil
+	result := FindEntrypointsResult{Findings: findings, ScannedNodes: scanned}
+	if truncated {
+		result.Truncated = true
+		result.TruncationReason = truncationLimit
+	}
+	return result, nil
 }
 
 // DeadCodeCandidates 查找没有有效调用入边的函数和方法候选。
@@ -64,7 +73,9 @@ func (s *Service) FindEntrypoints(req FindEntrypointsRequest) (FindEntrypointsRe
 func (s *Service) DeadCodeCandidates(req DeadCodeCandidatesRequest) (DeadCodeCandidatesResult, error) {
 	limit := clampLimit(req.Limit)
 	candidates := make([]DeadCodeCandidate, 0, limit)
+	scanned := 0
 	for _, node := range deadCodeCandidates(s.store) {
+		scanned++
 		if !deadCodeAllowed(s.store, node, req) {
 			continue
 		}
@@ -74,10 +85,16 @@ func (s *Service) DeadCodeCandidates(req DeadCodeCandidatesRequest) (DeadCodeCan
 		})
 	}
 	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].Node.ID < candidates[j].Node.ID })
-	if len(candidates) > limit {
+	truncated := len(candidates) > limit
+	if truncated {
 		candidates = candidates[:limit]
 	}
-	return DeadCodeCandidatesResult{Candidates: candidates}, nil
+	result := DeadCodeCandidatesResult{Candidates: candidates, ScannedNodes: scanned}
+	if truncated {
+		result.Truncated = true
+		result.TruncationReason = truncationLimit
+	}
+	return result, nil
 }
 
 func deadCodeCandidates(store graph_store.Reader) []*basetypes.Node {
@@ -100,7 +117,7 @@ func deadCodeFallback(store graph_store.Reader) []*basetypes.Node {
 }
 
 func entrypointAllowed(node *basetypes.Node, req FindEntrypointsRequest) bool {
-	return nodeAllowed(node, req.RepoPrefix, nil) && (req.IncludeTests || !isTestNode(node))
+	return nodeAllowed(node, req.RepoPrefix, "", nil) && (req.IncludeTests || !isTestNode(node))
 }
 
 func deadCodeAllowed(store graph_store.Reader, node *basetypes.Node, req DeadCodeCandidatesRequest) bool {
@@ -137,11 +154,47 @@ func hasIncomingCall(edges []*basetypes.Edge) bool {
 	return false
 }
 
+// isTestNode detects test code by file naming conventions across multiple languages.
 func isTestNode(node *basetypes.Node) bool {
 	if node == nil {
 		return false
 	}
-	return strings.HasSuffix(node.FilePath, "_test.go") || strings.HasPrefix(node.Name, "Test")
+	path := node.FilePath
+	name := node.Name
+	switch {
+	// Go: _test.go suffix or Test/Benchmark/Example prefix
+	case strings.HasSuffix(path, "_test.go"):
+		return true
+	case node.Language == "go" && (strings.HasPrefix(name, "Test") || strings.HasPrefix(name, "Benchmark") || strings.HasPrefix(name, "Example")):
+		return true
+	// Python: test_ prefix or _test.py / tests.py suffix
+	case strings.HasPrefix(filepath.Base(path), "test_") || strings.HasSuffix(path, "_test.py"):
+		return true
+	case node.Language == "python" && strings.HasPrefix(name, "test_"):
+		return true
+	// JavaScript/TypeScript: .test. or .spec. in filename, or __tests__ directory
+	case strings.Contains(path, ".test.") || strings.Contains(path, ".spec."):
+		return true
+	case strings.Contains(path, "__tests__") || strings.Contains(path, "__mocks__"):
+		return true
+	// Java/Kotlin: Test suffix or Test prefix in class name
+	case strings.HasSuffix(path, "Test.java") || strings.HasSuffix(path, "Test.kt"):
+		return true
+	case strings.HasSuffix(path, "Tests.java") || strings.HasSuffix(path, "Tests.kt"):
+		return true
+	case strings.Contains(path, "/test/") || strings.Contains(path, "\\test\\"):
+		return true
+	// C#: [TestClass] or NUnit [Test] convention
+	case strings.HasSuffix(path, "Tests.cs") || strings.HasSuffix(path, "Test.cs"):
+		return true
+	// Rust: #[cfg(test)] module convention
+	case node.Language == "rust" && strings.HasPrefix(name, "test_"):
+		return true
+	// PHP: Test suffix
+	case strings.HasSuffix(path, "Test.php"):
+		return true
+	}
+	return false
 }
 
 func uniqueStrings(values []string) []string {

@@ -1,13 +1,14 @@
 package jsonrpc
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
+	"strings"
 
 	"github.com/winezer0/codeindex/mcp/toolapi"
 )
@@ -73,7 +74,7 @@ func NewServer(registry *toolapi.Registry, opts ...Option) (*Server, error) {
 	return server, nil
 }
 
-// ServeStdio 从输入读取换行分隔 JSON-RPC 消息并向输出写回响应。
+// ServeStdio 从输入读取 Content-Length 帧格式的 JSON-RPC 消息并向输出写回响应。
 //
 // 入参：
 //   - ctx：退出控制上下文。
@@ -83,28 +84,74 @@ func NewServer(registry *toolapi.Registry, opts ...Option) (*Server, error) {
 // 返回值：
 //   - error：读取或写入失败时返回错误。
 func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) error {
-	scanner := bufio.NewScanner(in)
-	scanner.Buffer(make([]byte, 1024), 8*1024*1024)
-	for scanner.Scan() {
+	reader := newFrameReader(in)
+	for {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		raw := bytes.TrimSpace(scanner.Bytes())
-		if len(raw) == 0 {
+		raw, err := reader.readFrame()
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return fmt.Errorf("read frame: %w", err)
+		}
+		if len(bytes.TrimSpace(raw)) == 0 {
 			continue
 		}
-		resp, ok := s.Handle(raw)
-		if !ok {
+		resp := s.handleMessage(raw)
+		if resp == nil {
 			continue
 		}
-		if err := writeLine(out, resp); err != nil {
+		if err := writeFrame(out, resp); err != nil {
 			return err
 		}
 	}
-	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("read request: %w", err)
+}
+
+// handleMessage processes a raw JSON message which may be a single request or a batch array.
+func (s *Server) handleMessage(raw []byte) []byte {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return nil
 	}
-	return ctx.Err()
+	// Detect batch request (JSON array)
+	if trimmed[0] == '[' {
+		return s.handleBatch(trimmed)
+	}
+	resp, ok := s.Handle(trimmed)
+	if !ok {
+		return nil
+	}
+	return resp
+}
+
+// handleBatch processes a JSON-RPC batch request array.
+func (s *Server) handleBatch(raw []byte) []byte {
+	var messages []json.RawMessage
+	if err := json.Unmarshal(raw, &messages); err != nil {
+		resp := encodeResponse(responseError(nil, codeParseError, "Parse error", err.Error()))
+		return resp
+	}
+	if len(messages) == 0 {
+		resp := encodeResponse(responseError(nil, codeInvalidRequest, "Invalid Request", "empty batch"))
+		return resp
+	}
+	responses := make([]json.RawMessage, 0, len(messages))
+	for _, msg := range messages {
+		resp, ok := s.Handle(msg)
+		if ok {
+			responses = append(responses, resp)
+		}
+	}
+	if len(responses) == 0 {
+		return nil
+	}
+	data, err := json.Marshal(responses)
+	if err != nil {
+		return encodeResponse(responseError(nil, codeInternalError, "Internal error", err.Error()))
+	}
+	return data
 }
 
 // Handle 处理单条 JSON-RPC 消息。
@@ -174,6 +221,9 @@ func (s *Server) initializeResult() initializeResult {
 			"tools": map[string]any{},
 		},
 		ServerInfo: s.serverInfo,
+		Instructions: "Code graph query server. Use codeindex_status to check readiness, " +
+			"search_symbols to locate nodes, then query tools with exact node IDs. " +
+			"All bounded queries report scanned counts and truncation state.",
 	}
 }
 
@@ -238,12 +288,82 @@ func encodeResponse(resp response) []byte {
 	return data
 }
 
-func writeLine(out io.Writer, data []byte) error {
+// writeFrame writes a JSON-RPC response using Content-Length header framing.
+func writeFrame(out io.Writer, data []byte) error {
+	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))
+	if _, err := io.WriteString(out, header); err != nil {
+		return fmt.Errorf("%w: %v", ErrWriteResponse, err)
+	}
 	if _, err := out.Write(data); err != nil {
 		return fmt.Errorf("%w: %v", ErrWriteResponse, err)
 	}
-	if _, err := out.Write([]byte("\n")); err != nil {
-		return fmt.Errorf("%w: %v", ErrWriteResponse, err)
-	}
 	return nil
+}
+
+// frameReader reads Content-Length framed messages from an io.Reader.
+type frameReader struct {
+	reader io.Reader
+	buf    bytes.Buffer
+}
+
+func newFrameReader(reader io.Reader) *frameReader {
+	return &frameReader{reader: reader}
+}
+
+// readFrame reads one Content-Length framed message.
+func (f *frameReader) readFrame() ([]byte, error) {
+	contentLength, err := f.readHeaders()
+	if err != nil {
+		return nil, err
+	}
+	body := make([]byte, contentLength)
+	if _, err := io.ReadFull(f.reader, body); err != nil {
+		return nil, fmt.Errorf("read body: %w", err)
+	}
+	return body, nil
+}
+
+// readHeaders parses headers until empty line and returns Content-Length value.
+func (f *frameReader) readHeaders() (int, error) {
+	contentLength := -1
+	for {
+		line, err := f.readLine()
+		if err != nil {
+			return 0, err
+		}
+		if line == "" {
+			break
+		}
+		if strings.HasPrefix(line, "Content-Length:") {
+			value := strings.TrimSpace(strings.TrimPrefix(line, "Content-Length:"))
+			n, parseErr := strconv.Atoi(value)
+			if parseErr != nil {
+				return 0, fmt.Errorf("invalid Content-Length %q: %w", value, parseErr)
+			}
+			contentLength = n
+		}
+	}
+	if contentLength < 0 {
+		return 0, errors.New("missing Content-Length header")
+	}
+	return contentLength, nil
+}
+
+// readLine reads a single line terminated by \r\n or \n.
+func (f *frameReader) readLine() (string, error) {
+	var line bytes.Buffer
+	oneByte := make([]byte, 1)
+	for {
+		n, err := f.reader.Read(oneByte)
+		if n == 0 && err != nil {
+			if line.Len() > 0 {
+				return line.String(), nil
+			}
+			return "", err
+		}
+		if oneByte[0] == '\n' {
+			return strings.TrimRight(line.String(), "\r"), nil
+		}
+		line.WriteByte(oneByte[0])
+	}
 }

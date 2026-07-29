@@ -1,6 +1,10 @@
 package mcp
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 func TestAdvancedTools(t *testing.T) {
 	svc := newTestService(t)
@@ -36,5 +40,117 @@ func TestAdvancedTools(t *testing.T) {
 				t.Fatalf("tool: %v", err)
 			}
 		})
+	}
+}
+
+func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
+	svc := newTestService(t)
+
+	t.Run("reports scanned nodes on full traversal", func(t *testing.T) {
+		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 10, ScanBudget: 100})
+		if err != nil {
+			t.Fatalf("DependencyImpact: %v", err)
+		}
+		// std::os/exec::Command <- RunCommand <- Handle (2 affected + 1 root = 3 scanned)
+		if result.ScannedNodes < 2 {
+			t.Fatalf("ScannedNodes = %d, want >= 2", result.ScannedNodes)
+		}
+		if result.ScannedEdges == 0 {
+			t.Fatalf("ScannedEdges = 0, want > 0")
+		}
+		if len(result.Affected) != 2 {
+			t.Fatalf("Affected = %d, want 2", len(result.Affected))
+		}
+		if result.Truncated {
+			t.Fatalf("Truncated = true, want false for full traversal")
+		}
+	})
+
+	t.Run("reports max_depth truncation", func(t *testing.T) {
+		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 1, Limit: 10, ScanBudget: 100})
+		if err != nil {
+			t.Fatalf("DependencyImpact: %v", err)
+		}
+		// depth=1 only reaches RunCommand, but Handle exists beyond
+		if len(result.Affected) != 1 {
+			t.Fatalf("Affected = %d, want 1 at depth 1", len(result.Affected))
+		}
+		if !result.Truncated {
+			t.Fatalf("Truncated = false, want true for depth-bound evidence")
+		}
+		if result.TruncationReason != TruncationReasonMaxDepth {
+			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, TruncationReasonMaxDepth)
+		}
+	})
+
+	t.Run("reports limit truncation", func(t *testing.T) {
+		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 1, ScanBudget: 100})
+		if err != nil {
+			t.Fatalf("DependencyImpact: %v", err)
+		}
+		if len(result.Affected) != 1 {
+			t.Fatalf("Affected = %d, want 1", len(result.Affected))
+		}
+		if !result.Truncated {
+			t.Fatalf("Truncated = false, want true")
+		}
+		if result.TruncationReason != TruncationReasonLimit {
+			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, TruncationReasonLimit)
+		}
+	})
+
+	t.Run("scan_budget truncation reports correctly", func(t *testing.T) {
+		// With budget=1, first edge passes (1 > 1 = false), second edge triggers (2 > 1 = true)
+		// Target RunCommand has in-edges: Handle->RunCommand (calls) + param:cmd->RunCommand (param_of)
+		// Only calls/imports/references are impactKinds, so only 1 impact edge at root.
+		// Use full depth to ensure scan_budget fires at deeper level.
+		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 10, ScanBudget: 1})
+		if err != nil {
+			t.Fatalf("DependencyImpact: %v", err)
+		}
+		if !result.Truncated {
+			t.Fatalf("Truncated = false, want true")
+		}
+		if result.TruncationReason != TruncationReasonScanBudget {
+			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, TruncationReasonScanBudget)
+		}
+	})
+}
+
+func TestEdgeDescriptionCoversAllCoreKinds(t *testing.T) {
+	coreKinds := []basetypes.EdgeKind{
+		basetypes.EdgeCalls, basetypes.EdgeImports, basetypes.EdgeReExports,
+		basetypes.EdgeReferences, basetypes.EdgeFrameworkEntry, basetypes.EdgeDefines,
+		basetypes.EdgeContains, basetypes.EdgeMemberOf, basetypes.EdgeParamOf,
+		basetypes.EdgeArgOf, basetypes.EdgeReturnsTo, basetypes.EdgeValueFlow,
+		basetypes.EdgeImplements, basetypes.EdgeExtends, basetypes.EdgeOverrides,
+		basetypes.EdgeInstantiates, basetypes.EdgeProvides, basetypes.EdgeConsumes,
+		basetypes.EdgeMatches, basetypes.EdgeBridges, basetypes.EdgeAnnotated,
+		basetypes.EdgeTests, basetypes.EdgeReads, basetypes.EdgeWrites,
+		basetypes.EdgeThrows, basetypes.EdgeReturns, basetypes.EdgeTypedAs,
+		basetypes.EdgeCaptures, basetypes.EdgeSpawns, basetypes.EdgeSends,
+		basetypes.EdgeRecvs, basetypes.EdgeQueries, basetypes.EdgeReadsCol,
+		basetypes.EdgeWritesCol, basetypes.EdgeReadsConfig, basetypes.EdgeWritesConfig,
+		basetypes.EdgeReadsEnv, basetypes.EdgeExecutesProcess, basetypes.EdgeAccessesField,
+		basetypes.EdgeTogglesFlag, basetypes.EdgeEmits, basetypes.EdgeListensOn,
+		basetypes.EdgeGeneratedBy, basetypes.EdgeDependsOnModule, basetypes.EdgePackageWorkspaceMember,
+		basetypes.EdgeHandlesRoute, basetypes.EdgeProducesTopic, basetypes.EdgeConsumesTopic,
+		basetypes.EdgeModelsTable, basetypes.EdgeRendersChild, basetypes.EdgeAliases,
+		basetypes.EdgeComposes, basetypes.EdgeCrossRepoCalls, basetypes.EdgeCrossRepoImplements,
+		basetypes.EdgeCrossRepoExtends, basetypes.EdgeConfigures, basetypes.EdgeMounts,
+		basetypes.EdgeExposes, basetypes.EdgeDependsOn, basetypes.EdgeUsesEnv,
+		basetypes.EdgeOwns, basetypes.EdgeAuthored, basetypes.EdgeCoveredBy,
+		basetypes.EdgeLicensedAs, basetypes.EdgeSimilarTo, basetypes.EdgeSemanticallyRelated,
+		basetypes.EdgeCoChange,
+	}
+	genericFallback := "graph relationship evidence"
+	for _, kind := range coreKinds {
+		desc := edgeDescription(kind)
+		if desc == genericFallback {
+			t.Errorf("edgeDescription(%q) = generic fallback, want specific description", kind)
+		}
+		if desc == "" {
+			t.Errorf("edgeDescription(%q) = empty", kind)
+		}
 	}
 }

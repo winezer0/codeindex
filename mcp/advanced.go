@@ -72,7 +72,7 @@ func hotspotNodes(store graph_store.Reader, repo string) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0)
 	for _, kind := range deadCodeNodeKinds {
 		for node := range store.NodesByKind(kind) {
-			if nodeAllowed(node, repo, nil) {
+			if nodeAllowed(node, repo, "", nil) {
 				out = append(out, node)
 			}
 		}
@@ -148,24 +148,27 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 	}
 	queue := []state{{id: root.ID, path: GraphPath{NodeIDs: []string{root.ID}}}}
 	seen := map[string]bool{root.ID: true}
-	result := DependencyImpactResult{Root: nodeInfo(root)}
+	result := DependencyImpactResult{Root: nodeInfo(root), ScannedNodes: 1}
+	depthBound := false
 	for len(queue) > 0 && len(result.Affected) < limit {
 		current := queue[0]
 		queue = queue[1:]
 		if current.depth >= depth {
+			scanImpactDepthBoundary(s, current.id, seen, &depthBound)
 			continue
 		}
 		for _, edge := range s.store.GetInEdges(current.id) {
 			result.ScannedEdges++
 			if result.ScannedEdges > budget {
 				result.Truncated = true
-				result.TruncationReason = "scan_budget"
+				result.TruncationReason = truncationScanBudget
 				return result, nil
 			}
 			if edge == nil || !impactKinds[edge.Kind] || seen[edge.From] {
 				continue
 			}
 			seen[edge.From] = true
+			result.ScannedNodes++
 			node := s.store.GetNode(edge.From)
 			if node == nil {
 				continue
@@ -177,13 +180,30 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 			if len(result.Affected) >= limit {
 				result.Truncated = len(queue) > 0
 				if result.Truncated {
-					result.TruncationReason = "limit"
+					result.TruncationReason = truncationLimit
 				}
 				break
 			}
 		}
 	}
+	if depthBound && !result.Truncated {
+		result.Truncated = true
+		result.TruncationReason = truncationMaxDepth
+	}
 	return result, nil
+}
+
+// scanImpactDepthBoundary checks whether unvisited nodes exist beyond the depth boundary.
+func scanImpactDepthBoundary(s *Service, id string, seen map[string]bool, depthBound *bool) {
+	for _, edge := range s.store.GetInEdges(id) {
+		if edge == nil || !impactKinds[edge.Kind] {
+			continue
+		}
+		if !seen[edge.From] {
+			*depthBound = true
+			return
+		}
+	}
 }
 
 // ExplainNodeEdges 解释指定节点的相邻图边及其来源证据。
@@ -228,18 +248,143 @@ func (s *Service) ExplainNodeEdges(req ExplainNodeEdgesRequest) (ExplainNodeEdge
 	return result, nil
 }
 
+// edgeDescription returns a human-readable explanation for a given edge kind.
 func edgeDescription(kind basetypes.EdgeKind) string {
 	switch kind {
 	case basetypes.EdgeCalls:
 		return "caller invokes callee"
 	case basetypes.EdgeImports:
 		return "source imports dependency"
+	case basetypes.EdgeReExports:
+		return "source re-exports target module symbols"
 	case basetypes.EdgeReferences:
-		return "source references target"
+		return "source references target symbol"
 	case basetypes.EdgeFrameworkEntry:
 		return "framework runtime invokes entry point"
 	case basetypes.EdgeDefines:
-		return "source defines target"
+		return "source defines target symbol"
+	case basetypes.EdgeContains:
+		return "source contains target child node"
+	case basetypes.EdgeMemberOf:
+		return "member belongs to host type"
+	case basetypes.EdgeParamOf:
+		return "parameter belongs to owning function or type"
+	case basetypes.EdgeArgOf:
+		return "call-site argument flows to callee parameter"
+	case basetypes.EdgeReturnsTo:
+		return "called function returns value to caller variable"
+	case basetypes.EdgeValueFlow:
+		return "value flows from producer to consumer within same scope"
+	case basetypes.EdgeImplements:
+		return "type implements interface or abstract type"
+	case basetypes.EdgeExtends:
+		return "subtype extends or inherits from base type"
+	case basetypes.EdgeOverrides:
+		return "method overrides parent or interface method"
+	case basetypes.EdgeInstantiates:
+		return "code instantiates target type"
+	case basetypes.EdgeProvides:
+		return "provider exposes service or resource"
+	case basetypes.EdgeConsumes:
+		return "consumer uses external service or resource"
+	case basetypes.EdgeMatches:
+		return "consumer contract matches provider contract"
+	case basetypes.EdgeBridges:
+		return "contract bridge links to contract node"
+	case basetypes.EdgeAnnotated:
+		return "symbol is annotated with decorator or annotation"
+	case basetypes.EdgeTests:
+		return "test function exercises target code"
+	case basetypes.EdgeReads:
+		return "source reads target variable or field"
+	case basetypes.EdgeWrites:
+		return "source writes target variable or field"
+	case basetypes.EdgeThrows:
+		return "function may throw or return error type"
+	case basetypes.EdgeReturns:
+		return "function returns target type"
+	case basetypes.EdgeTypedAs:
+		return "variable or parameter declared with target type"
+	case basetypes.EdgeCaptures:
+		return "closure captures external variable"
+	case basetypes.EdgeSpawns:
+		return "function spawns asynchronous task"
+	case basetypes.EdgeSends:
+		return "code sends to channel"
+	case basetypes.EdgeRecvs:
+		return "code receives from channel"
+	case basetypes.EdgeQueries:
+		return "code queries database table"
+	case basetypes.EdgeReadsCol:
+		return "code reads database column"
+	case basetypes.EdgeWritesCol:
+		return "code writes database column"
+	case basetypes.EdgeReadsConfig:
+		return "code reads configuration item"
+	case basetypes.EdgeWritesConfig:
+		return "code writes configuration item"
+	case basetypes.EdgeReadsEnv:
+		return "code reads environment variable"
+	case basetypes.EdgeExecutesProcess:
+		return "code executes external process"
+	case basetypes.EdgeAccessesField:
+		return "code accesses struct field or property"
+	case basetypes.EdgeTogglesFlag:
+		return "code toggles feature flag"
+	case basetypes.EdgeEmits:
+		return "code emits log, metric, or pub/sub event"
+	case basetypes.EdgeListensOn:
+		return "subscriber listens on event or topic"
+	case basetypes.EdgeGeneratedBy:
+		return "generated file derived from source definition"
+	case basetypes.EdgeDependsOnModule:
+		return "code depends on module"
+	case basetypes.EdgePackageWorkspaceMember:
+		return "workspace root manages child package"
+	case basetypes.EdgeHandlesRoute:
+		return "handler implements route contract"
+	case basetypes.EdgeProducesTopic:
+		return "producer publishes to message topic"
+	case basetypes.EdgeConsumesTopic:
+		return "consumer subscribes to message topic"
+	case basetypes.EdgeModelsTable:
+		return "ORM model maps to database table"
+	case basetypes.EdgeRendersChild:
+		return "parent component renders child component"
+	case basetypes.EdgeAliases:
+		return "type alias points to base type"
+	case basetypes.EdgeComposes:
+		return "type embeds or composes another type"
+	case basetypes.EdgeCrossRepoCalls:
+		return "cross-repository function call"
+	case basetypes.EdgeCrossRepoImplements:
+		return "cross-repository interface implementation"
+	case basetypes.EdgeCrossRepoExtends:
+		return "cross-repository type inheritance"
+	case basetypes.EdgeConfigures:
+		return "workload references config resource"
+	case basetypes.EdgeMounts:
+		return "workload mounts volume resource"
+	case basetypes.EdgeExposes:
+		return "resource exposes network port"
+	case basetypes.EdgeDependsOn:
+		return "entity depends on another entity"
+	case basetypes.EdgeUsesEnv:
+		return "workload uses environment variable"
+	case basetypes.EdgeOwns:
+		return "team owns file or directory"
+	case basetypes.EdgeAuthored:
+		return "person last modified code node"
+	case basetypes.EdgeCoveredBy:
+		return "function covered by test case"
+	case basetypes.EdgeLicensedAs:
+		return "file declared under license"
+	case basetypes.EdgeSimilarTo:
+		return "functions have highly similar content"
+	case basetypes.EdgeSemanticallyRelated:
+		return "functions are semantically related by diffusion"
+	case basetypes.EdgeCoChange:
+		return "files frequently co-modified in history"
 	default:
 		return "graph relationship evidence"
 	}
