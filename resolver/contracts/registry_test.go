@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
@@ -12,8 +12,8 @@ import (
 
 func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
-	synthesis.Append(result, []model.Contract{{
-		ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
+	synthesis.Append(result, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "handler", FilePath: "app.go", Line: 3, Confidence: 0.9,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
@@ -28,11 +28,11 @@ func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	require.Len(t, all, 1)
 	require.Equal(t, "http::GET::/users", all[0].ID)
 	require.Equal(t, "scoped-handler", all[0].SymbolID)
-	require.Equal(t, model.RoleProvider, all[0].Role)
+	require.Equal(t, contractmodel.RoleProvider, all[0].Role)
 }
 
 func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
-	node := contractNode("provider-contract", "http::GET::/users", model.RoleProvider)
+	node := contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider)
 	node.RepoPrefix = "repo-a"
 	node.WorkspaceID = "ws-1"
 	node.ProjectID = "project-a"
@@ -55,11 +55,11 @@ func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
 	require.Equal(t, "ws-1", got.Meta[basetypes.MetaWorkspaceID])
 }
 
-func contractByID(contracts []model.Contract, id string) (model.Contract, bool) {
+func contractByID(contracts []contractmodel.Contract, id string) (contractmodel.Contract, bool) {
 	for _, contract := range contracts {
 		if contract.ID == id {
 			return contract, true
 		}
 	}
-	return model.Contract{}, false
+	return contractmodel.Contract{}, false
 }

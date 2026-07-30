@@ -5,16 +5,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/pkg/contractmodel"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func TestResolveContracts_BasicMatching(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
-	addContractFact(idx, "provider-contract", "http::GET::/api/users", model.RoleProvider, "provider1", "srv.go")
-	addContractFact(idx, "consumer-contract", "http::GET::/api/users", model.RoleConsumer, "consumer1", "cli.go")
+	addContractFact(idx, "provider-contract", "http::GET::/api/users", contractmodel.RoleProvider, "provider1", "srv.go")
+	addContractFact(idx, "consumer-contract", "http::GET::/api/users", contractmodel.RoleConsumer, "consumer1", "cli.go")
 
 	resolveTestContracts(idx)
 
@@ -40,8 +40,8 @@ func TestResolveContracts_NoContractFacts(t *testing.T) {
 func TestResolveContracts_OrphanBinding(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
-	addContractFact(idx, "provider-contract", "http::POST::/api/users", model.RoleProvider, "srv", "srv.go")
-	addContractFact(idx, "consumer-contract", "http::POST::/api/users", model.RoleConsumer, "", "cli.go")
+	addContractFact(idx, "provider-contract", "http::POST::/api/users", contractmodel.RoleProvider, "srv", "srv.go")
+	addContractFact(idx, "consumer-contract", "http::POST::/api/users", contractmodel.RoleConsumer, "", "cli.go")
 	idx.graph.AddNode(&basetypes.Node{ID: "target_fn", Kind: basetypes.KindFunction, Name: "PostUser"})
 
 	require.NotPanics(t, func() {
@@ -52,8 +52,8 @@ func TestResolveContracts_OrphanBinding(t *testing.T) {
 func TestResolveContracts_SelfPairing(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
-	addContractFact(idx, "provider-contract", "http::GET::/self", model.RoleProvider, "same", "srv.go")
-	addContractFact(idx, "consumer-contract", "http::GET::/self", model.RoleConsumer, "same", "cli.go")
+	addContractFact(idx, "provider-contract", "http::GET::/self", contractmodel.RoleProvider, "same", "srv.go")
+	addContractFact(idx, "consumer-contract", "http::GET::/self", contractmodel.RoleConsumer, "same", "cli.go")
 
 	resolveTestContracts(idx)
 
@@ -67,14 +67,14 @@ func TestResolveContracts_SelfPairing(t *testing.T) {
 func TestResolveContracts_WrapperInlining(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
-	addContractFact(idx, "consumer-contract", "http::GET::/api/{param}", model.RoleConsumer, "wrapper", "cli.go")
+	addContractFact(idx, "consumer-contract", "http::GET::/api/{param}", contractmodel.RoleConsumer, "wrapper", "cli.go")
 
 	require.NotPanics(t, func() {
 		resolveTestContracts(idx)
 	})
 }
 
-func addContractFact(idx *Indexer, nodeID, contractID string, role model.Role, symbolID, filePath string) {
+func addContractFact(idx *Indexer, nodeID, contractID string, role contractmodel.Role, symbolID, filePath string) {
 	idx.graph.AddNode(&basetypes.Node{
 		ID:       nodeID,
 		Kind:     basetypes.KindContract,
@@ -82,7 +82,7 @@ func addContractFact(idx *Indexer, nodeID, contractID string, role model.Role, s
 		FilePath: filePath,
 		Meta: map[string]any{
 			basetypes.MetaContractID: contractID,
-			basetypes.MetaType:       string(model.ContractHTTP),
+			basetypes.MetaType:       string(contractmodel.ContractHTTP),
 			basetypes.MetaRole:       string(role),
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaPath:   contractPath(contractID),
@@ -94,7 +94,7 @@ func addContractFact(idx *Indexer, nodeID, contractID string, role model.Role, s
 		return
 	}
 	kind := basetypes.EdgeConsumes
-	if role == model.RoleProvider {
+	if role == contractmodel.RoleProvider {
 		kind = basetypes.EdgeProvides
 	}
 	idx.graph.AddEdge(&basetypes.Edge{From: symbolID, To: nodeID, Kind: kind, SourceFile: filePath})

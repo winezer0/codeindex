@@ -3,16 +3,16 @@ package matching
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // TestMatch_ExactPair verifies that providers and consumers with matching metadata are correctly paired.
 func TestMatch_ExactPair(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/api-p", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api-p", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
-	reg.Add(model.Contract{ID: "http::GET::/api-c", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api-c", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 
 	r := Match(reg)
@@ -29,8 +29,8 @@ func TestMatch_ExactPair(t *testing.T) {
 
 // TestMatch_OrphanProvider verifies that providers without consumers are marked as orphans.
 func TestMatch_OrphanProvider(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv", FilePath: "srv.go"})
 
 	r := Match(reg)
@@ -44,8 +44,8 @@ func TestMatch_OrphanProvider(t *testing.T) {
 
 // TestMatch_OrphanConsumer verifies that consumers without providers are marked as orphans.
 func TestMatch_OrphanConsumer(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go"})
 
 	r := Match(reg)
@@ -59,10 +59,10 @@ func TestMatch_OrphanConsumer(t *testing.T) {
 
 // TestMatch_DifferentPath verifies that HTTP contracts with different method+path do not pair.
 func TestMatch_DifferentPath(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/users"}})
-	reg.Add(model.Contract{ID: "http::GET::/posts", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "http::GET::/posts", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/posts"}})
 
 	r := Match(reg)
@@ -79,14 +79,14 @@ func TestMatch_DifferentPath(t *testing.T) {
 
 // TestMatch_MultiplePairs verifies same-group provider/consumer pairing (matched by metadata).
 func TestMatch_MultiplePairs(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/apiProvider", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/apiProvider", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv1", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
-	reg.Add(model.Contract{ID: "http::GET::/apiConsumer", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "http::GET::/apiConsumer", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli1", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
-	reg.Add(model.Contract{ID: "http::POST::/apiProvider", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg.Add(contractmodel.Contract{ID: "http::POST::/apiProvider", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv2", FilePath: "srv.go", Meta: map[string]any{basetypes.MetaMethod: "POST", basetypes.MetaPath: "/api"}})
-	reg.Add(model.Contract{ID: "http::POST::/apiConsumer", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "http::POST::/apiConsumer", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli2", FilePath: "cli.go", Meta: map[string]any{basetypes.MetaMethod: "POST", basetypes.MetaPath: "/api"}})
 
 	r := Match(reg)
@@ -104,11 +104,11 @@ func TestMatch_MultiplePairs(t *testing.T) {
 
 // TestMatch_PreservesDuplicateContractIDs verifies that multiple instances with the same ContractID do not overwrite each other.
 func TestMatch_PreservesDuplicateContractIDs(t *testing.T) {
-	reg := model.NewRegistry()
+	reg := contractmodel.NewRegistry()
 	meta := map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}
-	reg.Add(model.Contract{ID: "http::GET::/api", NodeID: "provider-a", Type: model.ContractHTTP, Role: model.RoleProvider, SymbolID: "handler-a", WorkspaceID: "ws", RepoPrefix: "repo-a", Meta: meta})
-	reg.Add(model.Contract{ID: "http::GET::/api", NodeID: "provider-b", Type: model.ContractHTTP, Role: model.RoleProvider, SymbolID: "handler-b", WorkspaceID: "ws", RepoPrefix: "repo-b", Meta: meta})
-	reg.Add(model.Contract{ID: "http::GET::/api", NodeID: "consumer-a", Type: model.ContractHTTP, Role: model.RoleConsumer, SymbolID: "client-a", WorkspaceID: "ws", RepoPrefix: "repo-c", Meta: meta})
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", NodeID: "provider-a", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, SymbolID: "handler-a", WorkspaceID: "ws", RepoPrefix: "repo-a", Meta: meta})
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", NodeID: "provider-b", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, SymbolID: "handler-b", WorkspaceID: "ws", RepoPrefix: "repo-b", Meta: meta})
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", NodeID: "consumer-a", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer, SymbolID: "client-a", WorkspaceID: "ws", RepoPrefix: "repo-c", Meta: meta})
 
 	result := Match(reg)
 	if len(result.Matched) != 2 {
@@ -121,11 +121,11 @@ func TestMatch_PreservesDuplicateContractIDs(t *testing.T) {
 
 // TestMatch_CrossRepo verifies that pairs from different repos but same workspace are marked CrossRepo=true.
 func TestMatch_CrossRepo(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/api-provider", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api-provider", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv", FilePath: "srv.go", WorkspaceID: "ws", RepoPrefix: "repo-a",
 		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
-	reg.Add(model.Contract{ID: "http::GET::/api-consumer", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api-consumer", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go", WorkspaceID: "ws", RepoPrefix: "repo-b",
 		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 
@@ -140,10 +140,10 @@ func TestMatch_CrossRepo(t *testing.T) {
 
 // TestMatch_CrossRepoAllowsDifferentProjects verifies that microservice repositories can match across ProjectIDs.
 func TestMatch_CrossRepoAllowsDifferentProjects(t *testing.T) {
-	reg := model.NewRegistry()
+	reg := contractmodel.NewRegistry()
 	meta := map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}
-	reg.Add(model.Contract{ID: "provider", NodeID: "provider", Type: model.ContractHTTP, Role: model.RoleProvider, WorkspaceID: "ws", ProjectID: "backend", RepoPrefix: "repo-a", Meta: meta})
-	reg.Add(model.Contract{ID: "consumer", NodeID: "consumer", Type: model.ContractHTTP, Role: model.RoleConsumer, WorkspaceID: "ws", ProjectID: "frontend", RepoPrefix: "repo-b", Meta: meta})
+	reg.Add(contractmodel.Contract{ID: "provider", NodeID: "provider", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, WorkspaceID: "ws", ProjectID: "backend", RepoPrefix: "repo-a", Meta: meta})
+	reg.Add(contractmodel.Contract{ID: "consumer", NodeID: "consumer", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer, WorkspaceID: "ws", ProjectID: "frontend", RepoPrefix: "repo-b", Meta: meta})
 
 	result := Match(reg)
 	if len(result.Matched) != 1 || !result.Matched[0].CrossRepo || !result.Matched[0].CrossProject {
@@ -153,10 +153,10 @@ func TestMatch_CrossRepoAllowsDifferentProjects(t *testing.T) {
 
 // TestMatch_IntraProject verifies that same-project pairs are marked IntraProject=true.
 func TestMatch_IntraProject(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv", FilePath: "srv.go", WorkspaceID: "ws", ProjectID: "proj-a"})
-	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go", WorkspaceID: "ws", ProjectID: "proj-a"})
 
 	r := Match(reg)
@@ -170,7 +170,7 @@ func TestMatch_IntraProject(t *testing.T) {
 
 // TestMatch_EmptyRegistry verifies that an empty registry does not panic.
 func TestMatch_EmptyRegistry(t *testing.T) {
-	reg := model.NewRegistry()
+	reg := contractmodel.NewRegistry()
 	r := Match(reg)
 	if len(r.Matched) != 0 {
 		t.Fatalf("expected 0 matches for empty registry, got %d", len(r.Matched))
@@ -179,14 +179,14 @@ func TestMatch_EmptyRegistry(t *testing.T) {
 
 // TestMatch_WorkspaceIsolation verifies that contracts from different workspaces do not pair.
 func TestMatch_WorkspaceIsolation(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/api-ws1", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api-ws1", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv1", FilePath: "srv1.go", WorkspaceID: "ws1",
 		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
-	reg.Add(model.Contract{ID: "http::GET::/api-ws2", Type: model.ContractHTTP, Role: model.RoleProvider,
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api-ws2", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "srv2", FilePath: "srv2.go", WorkspaceID: "ws2",
 		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
-	reg.Add(model.Contract{ID: "http::GET::/api-consumer", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api-consumer", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "cli", FilePath: "cli.go", WorkspaceID: "ws1",
 		Meta: map[string]any{basetypes.MetaMethod: "GET", basetypes.MetaPath: "/api"}})
 
@@ -202,8 +202,8 @@ func TestMatch_WorkspaceIsolation(t *testing.T) {
 
 // TestMatch_IgnoresUnknownRole verifies that non-provider/consumer roles are ignored.
 func TestMatch_IgnoresUnknownRole(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "http::GET::/api", Type: model.ContractHTTP, Role: "unknown",
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "http::GET::/api", Type: contractmodel.ContractHTTP, Role: "unknown",
 		SymbolID: "x", FilePath: "x.go"})
 
 	r := Match(reg)
@@ -213,10 +213,10 @@ func TestMatch_IgnoresUnknownRole(t *testing.T) {
 }
 
 func TestMatch_GraphQLFieldMatch(t *testing.T) {
-	reg := model.NewRegistry()
-	reg.Add(model.Contract{ID: "graphql-provider", Type: model.ContractGraphQL, Role: model.RoleProvider,
+	reg := contractmodel.NewRegistry()
+	reg.Add(contractmodel.Contract{ID: "graphql-provider", Type: contractmodel.ContractGraphQL, Role: contractmodel.RoleProvider,
 		SymbolID: "resolver", FilePath: "schema.graphql", Meta: map[string]any{basetypes.MetaType: "Query", basetypes.MetaField: "user"}})
-	reg.Add(model.Contract{ID: "graphql-consumer", Type: model.ContractGraphQL, Role: model.RoleConsumer,
+	reg.Add(contractmodel.Contract{ID: "graphql-consumer", Type: contractmodel.ContractGraphQL, Role: contractmodel.RoleConsumer,
 		SymbolID: "client", FilePath: "client.go", Meta: map[string]any{basetypes.MetaType: "Query", basetypes.MetaField: "user", basetypes.MetaOperation: "GetUser"}})
 
 	r := Match(reg)
@@ -252,9 +252,9 @@ func TestMatch_NestedMetadata(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reg := model.NewRegistry()
-			reg.Add(model.Contract{ID: "provider", Type: model.ContractTopic, Role: model.RoleProvider, Meta: tc.providerMeta})
-			reg.Add(model.Contract{ID: "consumer", Type: model.ContractTopic, Role: model.RoleConsumer, Meta: tc.consumerMeta})
+			reg := contractmodel.NewRegistry()
+			reg.Add(contractmodel.Contract{ID: "provider", Type: contractmodel.ContractTopic, Role: contractmodel.RoleProvider, Meta: tc.providerMeta})
+			reg.Add(contractmodel.Contract{ID: "consumer", Type: contractmodel.ContractTopic, Role: contractmodel.RoleConsumer, Meta: tc.consumerMeta})
 
 			result := Match(reg)
 

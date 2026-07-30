@@ -1,11 +1,11 @@
 package synthesis
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
-func fromParserEvents(input Input) []model.Contract {
+func fromParserEvents(input Input) []contractmodel.Contract {
 	symbolByEvent := make(map[string]string)
 	for _, e := range input.Edges {
 		if e == nil {
@@ -16,7 +16,7 @@ func fromParserEvents(input Input) []model.Contract {
 		}
 	}
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	for _, n := range input.Nodes {
 		if n == nil {
 			continue
@@ -35,7 +35,7 @@ func fromParserEvents(input Input) []model.Contract {
 	return out
 }
 
-func contractFromEvent(n *basetypes.Node, symbolID, filePath string) *model.Contract {
+func contractFromEvent(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	eventKind, _ := n.Meta[basetypes.MetaEventKind].(string)
 	switch eventKind {
 	case "route":
@@ -51,7 +51,7 @@ func contractFromEvent(n *basetypes.Node, symbolID, filePath string) *model.Cont
 	}
 }
 
-func httpContract(n *basetypes.Node, symbolID, filePath string) *model.Contract {
+func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	path, _ := n.Meta[basetypes.MetaPath].(string)
 	if path == "" {
 		return nil
@@ -63,7 +63,7 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *model.Contract 
 	framework, _ := n.Meta[basetypes.MetaFramework].(string)
 	contractID, _ := n.Meta[basetypes.MetaContractID].(string)
 	if contractID == "" {
-		contractID, _, _ = model.MakeHTTPContractID(method, path)
+		contractID, _, _ = contractmodel.MakeHTTPContractID(method, path)
 	}
 	meta := map[string]any{
 		basetypes.MetaPath:       path,
@@ -75,13 +75,13 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *model.Contract 
 	if params, ok := n.Meta[basetypes.MetaPathParams].([]string); ok {
 		meta[basetypes.MetaPathParams] = params
 	}
-	return &model.Contract{
-		ID: contractID, Type: model.ContractHTTP, Role: model.RoleProvider,
+	return &contractmodel.Contract{
+		ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Confidence: 0.9,
 	}
 }
 
-func topicContract(n *basetypes.Node, symbolID, filePath string) *model.Contract {
+func topicContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	topic, _ := n.Meta[basetypes.MetaTopic].(string)
 	if topic == "" {
 		return nil
@@ -89,58 +89,58 @@ func topicContract(n *basetypes.Node, symbolID, filePath string) *model.Contract
 	role, _ := n.Meta[basetypes.MetaRole].(string)
 	method, _ := n.Meta[basetypes.MetaMethod].(string)
 	transport, _ := n.Meta[basetypes.MetaTransport].(string)
-	contractRole := model.RoleProvider
+	contractRole := contractmodel.RoleProvider
 	if role == "subscribe" {
-		contractRole = model.RoleConsumer
+		contractRole = contractmodel.RoleConsumer
 	}
-	return &model.Contract{
-		ID:   model.MakeContractID(model.ContractTopic, topic, method, "", transport),
-		Type: model.ContractTopic, Role: contractRole, SymbolID: symbolID,
+	return &contractmodel.Contract{
+		ID:   contractmodel.MakeContractID(contractmodel.ContractTopic, topic, method, "", transport),
+		Type: contractmodel.ContractTopic, Role: contractRole, SymbolID: symbolID,
 		FilePath: filePath, Line: n.StartLine, Confidence: 0.85,
 		Meta: map[string]any{basetypes.MetaTopic: topic, basetypes.MetaTransport: transport},
 	}
 }
 
-func wsContract(n *basetypes.Node, symbolID, filePath string) *model.Contract {
+func wsContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	path, _ := n.Meta[basetypes.MetaPath].(string)
 	if path == "" {
 		path = n.Name
 	}
-	return &model.Contract{
-		ID:   model.MakeContractID(model.ContractWS, path, "", "", ""),
-		Type: model.ContractWS, Role: model.RoleProvider, SymbolID: symbolID,
+	return &contractmodel.Contract{
+		ID:   contractmodel.MakeContractID(contractmodel.ContractWS, path, "", "", ""),
+		Type: contractmodel.ContractWS, Role: contractmodel.RoleProvider, SymbolID: symbolID,
 		FilePath: filePath, Line: n.StartLine,
 		Meta: map[string]any{basetypes.MetaEvent: path}, Confidence: 0.85,
 	}
 }
 
-func diContract(n *basetypes.Node, symbolID, filePath string) *model.Contract {
+func diContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	token, _ := n.Meta[basetypes.MetaDIToken].(string)
 	if token == "" {
 		token = n.Name
 	}
 	role, _ := n.Meta[basetypes.MetaRole].(string)
-	contractRole := model.RoleProvider
+	contractRole := contractmodel.RoleProvider
 	if role == "consumer" {
-		contractRole = model.RoleConsumer
+		contractRole = contractmodel.RoleConsumer
 	}
-	return &model.Contract{
-		ID:   model.MakeContractID(model.ContractDI, token, "", "", ""),
-		Type: model.ContractDI, Role: contractRole, SymbolID: symbolID,
+	return &contractmodel.Contract{
+		ID:   contractmodel.MakeContractID(contractmodel.ContractDI, token, "", "", ""),
+		Type: contractmodel.ContractDI, Role: contractRole, SymbolID: symbolID,
 		FilePath: filePath, Line: n.StartLine,
 		Meta: map[string]any{basetypes.MetaToken: token}, Confidence: 0.9,
 	}
 }
 
-func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *model.Contract {
+func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
 	key, _ := n.Meta[basetypes.MetaKey].(string)
 	if key == "" {
 		key = n.Name
 	}
 	source, _ := n.Meta[basetypes.MetaSource].(string)
-	return &model.Contract{
-		ID:   model.MakeContractID(model.ContractEnv, key, "", "", source),
-		Type: model.ContractEnv, Role: model.RoleConsumer, SymbolID: symbolID,
+	return &contractmodel.Contract{
+		ID:   contractmodel.MakeContractID(contractmodel.ContractEnv, key, "", "", source),
+		Type: contractmodel.ContractEnv, Role: contractmodel.RoleConsumer, SymbolID: symbolID,
 		FilePath: filePath, Line: n.StartLine,
 		Meta: map[string]any{basetypes.MetaKey: key, basetypes.MetaSource: source}, Confidence: 0.85,
 	}

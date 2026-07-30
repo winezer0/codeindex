@@ -4,14 +4,14 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func TestAppend_WritesContractNodeAndProvidesEdge(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
-	Append(result, []model.Contract{{
-		ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
+	Append(result, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "handler", FilePath: "app.go", Line: 7, Confidence: 0.9,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
@@ -26,8 +26,8 @@ func TestAppend_WritesContractNodeAndProvidesEdge(t *testing.T) {
 
 func TestAppend_WritesContractScopeFields(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
-	Append(result, []model.Contract{{
-		ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
+	Append(result, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		FilePath: "app.go", RepoPrefix: "repo-a", WorkspaceID: "ws-1", ProjectID: "project-a", PkgName: "example/app",
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
@@ -41,8 +41,8 @@ func TestAppend_WritesContractScopeFields(t *testing.T) {
 
 func TestAppend_SkipsEdgeWhenSymbolMissing(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
-	Append(result, []model.Contract{{
-		ID: "env::DATABASE_URL", Type: model.ContractEnv, Role: model.RoleConsumer,
+	Append(result, []contractmodel.Contract{{
+		ID: "env::DATABASE_URL", Type: contractmodel.ContractEnv, Role: contractmodel.RoleConsumer,
 		FilePath: "app.go", Confidence: 0.8,
 	}})
 
@@ -52,8 +52,8 @@ func TestAppend_SkipsEdgeWhenSymbolMissing(t *testing.T) {
 
 func TestAppend_WritesConsumerEdge(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
-	Append(result, []model.Contract{{
-		ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleConsumer,
+	Append(result, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "client", FilePath: "client.go", Line: 11, Confidence: 0.8,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
@@ -76,13 +76,13 @@ func findEdge(edges []*basetypes.Edge, from, to string, kind basetypes.EdgeKind)
 }
 
 func TestAppend_SkipsNilResultAndEmptyID(t *testing.T) {
-	Append(nil, []model.Contract{{
-		ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
+	Append(nil, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 	}})
 
 	result := &basetypes.ExtractionResult{}
-	Append(result, []model.Contract{{
-		Type: model.ContractHTTP, Role: model.RoleProvider, SymbolID: "handler",
+	Append(result, []contractmodel.Contract{{
+		Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, SymbolID: "handler",
 	}})
 
 	require.Empty(t, result.Nodes)

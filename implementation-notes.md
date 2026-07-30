@@ -541,3 +541,19 @@
 - Source/sink strings now mean exact identifiers unless they contain an explicit Go path-style glob. Candidate enumeration is bounded by both scan budget and `candidate_limit`; broad substring matching was removed.
 - `preparation.state` describes query availability while `preparation.freshness` separately reports `verified`, `stale`, or `unknown`. Graphs without persisted repository metadata are queryable but never claimed fresh.
 - Symbol resolution counts untruncated exact candidates from the graph store. Ambiguous exact matches have no recommended result.
+
+## 2026-07-30 exclusion policy expansion
+
+- `.claude/`, `.kiro/`, `.omo/`, and `.codegraph/` are unconditionally excluded from indexing. MCP configuration indexing and the agent-directory carve-out were removed; MCP query/server functionality is unaffected.
+- Split built-in exclusions into `BuiltinDirectories` and `BuiltinFiles`; production callers consume an isolated combined copy through `BuiltinPatterns()`. MCP configuration filenames are now explicitly excluded even outside agent state directories.
+- Centralized matcher construction in `Indexer.initExcludeMatcher`. Previously `Indexer.New` consumed the shared `sync.Once` with user patterns only, which silently disabled all built-in exclusions whenever `ExcludePatterns` was configured.
+- Expanded unconditional cache exclusions with hidden, unambiguous tool cache directories. Generic business directory names such as `cache/`, `tmp/`, and `coverage/` remain indexable.
+- Added exported `excludes.TestPatterns` as an opt-in multi-language test-source policy. It is deliberately not merged into `Builtin`; callers decide whether their workflow includes test code.
+
+## 2026-07-30 repository gitignore matching
+
+- Replaced the custom `.gortexignore` hierarchy with the `go-dotignore` v2 repository matcher and changed repository ignore discovery to standard nested `.gitignore` files.
+- Internalized the upstream matcher under `pkg/excludes/gitignore` so codeindex owns the dependency surface. The upstream license and core tests are retained; examples, CI, release assets, and nested Git metadata were omitted.
+- Matching errors now propagate from repository discovery and path evaluation instead of silently including uncertain paths.
+- Fixed the upstream absolute-path containment check to use `filepath.Rel`, preventing same-prefix sibling directories from being treated as repository children on Windows.
+- Added `excludes.Policy` as the only Indexer exclusion entry point. It composes built-in rules, explicit patterns, precontext roots, optional test patterns, and `pkg/excludes/gitignore.RepositoryMatcher` without merging their responsibilities.

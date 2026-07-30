@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -28,7 +28,7 @@ func (h *HTTPExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans HTTP route patterns in source code and returns contracts.
-func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	lang := detectLanguage(filePath)
 	if markers, ok := prefilterMarkers[lang]; ok && !hasAny(src, markers) {
 		if !mentionsAnyAlias(src, h.ClientAliases) {
@@ -44,7 +44,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 		return fileNodes[i].StartLine < fileNodes[j].StartLine
 	})
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 
 	for _, pat := range httpPatterns {
 		if !patternMatchesLang(pat, lang) {
@@ -56,8 +56,8 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 				method = strings.ToUpper(text[m[pat.methodGrp*2]:m[pat.methodGrp*2+1]])
 			}
 			path := text[m[pat.pathGrp*2]:m[pat.pathGrp*2+1]]
-			contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, path)
-			symbolID := model.FindEnclosingSymbol(fileNodes, model.LineAtOffset(lines, m[0]))
+			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
+			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, contractmodel.LineAtOffset(lines, m[0]))
 
 			meta := map[string]any{
 				basetypes.MetaMethod:    method,
@@ -68,13 +68,13 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
 			}
-			out = append(out, model.Contract{
+			out = append(out, contractmodel.Contract{
 				ID:         contractID,
-				Type:       model.ContractHTTP,
+				Type:       contractmodel.ContractHTTP,
 				Role:       pat.role,
 				SymbolID:   symbolID,
 				FilePath:   filePath,
-				Line:       model.LineAtOffset(lines, m[0]),
+				Line:       contractmodel.LineAtOffset(lines, m[0]),
 				Meta:       meta,
 				Confidence: pat.confidence,
 			})
@@ -99,7 +99,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 
 type httpPattern struct {
 	re         *regexp.Regexp
-	role       model.Role
+	role       contractmodel.Role
 	method     string
 	methodGrp  int
 	pathGrp    int
@@ -125,7 +125,7 @@ var httpPatterns = []httpPattern{
 	// Go 1.22+ stdlib mux
 	{
 		re:         regexp.MustCompile(`(?:Handle|HandleFunc)\s*\(\s*"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"\s*(?:,\s*(\w+))?`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
@@ -136,7 +136,7 @@ var httpPatterns = []httpPattern{
 	// Go router method calls (gin/echo/chi)
 	{
 		re:         regexp.MustCompile(`(?:r|g|e|router|group|api|v1|mux|app)\.(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*"([^"]+)"\s*(?:,\s*(\w+))?`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
@@ -147,7 +147,7 @@ var httpPatterns = []httpPattern{
 	// Go fiber
 	{
 		re:         regexp.MustCompile(`\.(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*"(/[^"]+)"\s*(?:,\s*(\w+))?`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
@@ -158,7 +158,7 @@ var httpPatterns = []httpPattern{
 	// TS/JS express
 	{
 		re:         regexp.MustCompile(`(?:app|router)\.(get|post|put|delete|patch|head|options|all)\s*\(\s*['"]([^'"]+)['"]\s*(?:,\s*(\w+))?`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		handlerGrp: 3,
@@ -169,7 +169,7 @@ var httpPatterns = []httpPattern{
 	// NestJS
 	{
 		re:         regexp.MustCompile(`@(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*['"]([^'"]+)['"` + "`" + `]`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkNestJS,
@@ -179,7 +179,7 @@ var httpPatterns = []httpPattern{
 	// Python fastapi/flask
 	{
 		re:         regexp.MustCompile(`@\w+\.(get|post|put|delete|patch|head|options)\s*\(\s*['"]([^"']+)['"]`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkFastAPIFlask,
@@ -189,7 +189,7 @@ var httpPatterns = []httpPattern{
 	// Python flask route
 	{
 		re:         regexp.MustCompile(`@\w+\.route\s*\(\s*['"]([^"']+)['"]`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		method:     "ANY",
 		pathGrp:    1,
 		framework:  basetypes.FrameworkFlask,
@@ -199,7 +199,7 @@ var httpPatterns = []httpPattern{
 	// Java Spring
 	{
 		re:         regexp.MustCompile(`@(Get|Post|Put|Delete|Patch)Mapping\s*\(\s*(?:value\s*=\s*)?['"]([^"']+)['"]`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkSpring,
@@ -209,7 +209,7 @@ var httpPatterns = []httpPattern{
 	// Java JAX-RS
 	{
 		re:         regexp.MustCompile(`@(GET|POST|PUT|DELETE|PATCH)\s+@Path\s*\(\s*['"]([^"']+)['"]`),
-		role:       model.RoleProvider,
+		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkJAXRS,
@@ -219,7 +219,7 @@ var httpPatterns = []httpPattern{
 	// Go consumers
 	{
 		re:         regexp.MustCompile(`http\.(Get|Post|Head)\s*\(\s*"([^"]+)"`),
-		role:       model.RoleConsumer,
+		role:       contractmodel.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkNetHTTP,
@@ -229,7 +229,7 @@ var httpPatterns = []httpPattern{
 	// TS/JS axios
 	{
 		re:         regexp.MustCompile(`axios\.(get|post|put|delete|patch)\s*\(\s*['"]([^'"]+)['"]`),
-		role:       model.RoleConsumer,
+		role:       contractmodel.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkAxios,
@@ -239,7 +239,7 @@ var httpPatterns = []httpPattern{
 	// Python requests
 	{
 		re:         regexp.MustCompile(`requests\.(get|post|put|delete|patch)\s*\(\s*['"]([^"']+)['"]`),
-		role:       model.RoleConsumer,
+		role:       contractmodel.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkRequests,
@@ -249,7 +249,7 @@ var httpPatterns = []httpPattern{
 	// Rust reqwest
 	{
 		re:         regexp.MustCompile(`reqwest::(get|post|put|delete)\s*\(\s*"([^"]+)"`),
-		role:       model.RoleConsumer,
+		role:       contractmodel.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkReqwest,
@@ -339,25 +339,25 @@ func findFunctionNode(nodes []*basetypes.Node, name string) *basetypes.Node {
 	return nil
 }
 
-func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, lines []string, fileNodes []*basetypes.Node) []model.Contract {
-	var out []model.Contract
+func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, lines []string, fileNodes []*basetypes.Node) []contractmodel.Contract {
+	var out []contractmodel.Contract
 	text := string(src)
 	for _, alias := range h.ClientAliases {
 		re := regexp.MustCompile(regexp.QuoteMeta(alias) + `\(\s*['"]` + "`" + `([^'"]+)['"]` + "`" + `\)`)
 		for _, m := range re.FindAllStringSubmatchIndex(text, -1) {
 			path := text[m[2]:m[3]]
-			contractID, canonicalPath, paramNames := model.MakeHTTPContractID("CALL", path)
-			lineNum := model.LineAtOffset(lines, m[0])
-			symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID("CALL", path)
+			lineNum := contractmodel.LineAtOffset(lines, m[0])
+			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 
 			meta := map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaAlias: alias}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
 			}
-			out = append(out, model.Contract{
+			out = append(out, contractmodel.Contract{
 				ID:         contractID,
-				Type:       model.ContractHTTP,
-				Role:       model.RoleConsumer,
+				Type:       contractmodel.ContractHTTP,
+				Role:       contractmodel.RoleConsumer,
 				SymbolID:   symbolID,
 				FilePath:   filePath,
 				Line:       lineNum,

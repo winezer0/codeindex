@@ -1,5 +1,5 @@
 // Package model defines contract facts shared by separser and resolver.
-package model
+package contractmodel
 
 import (
 	"sync"

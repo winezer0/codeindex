@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/resolver"
@@ -26,17 +25,13 @@ type Indexer struct {
 	indexCount atomic.Int32
 	resultMu   sync.Mutex
 
-	registry         *tsmgr.Registry
-	resolver         *resolver.Resolver
-	config           IndexConfig
-	transforms       *transformPipeline
-	excludeMatcher   *excludes.Matcher
-	dirIgnoreMatcher *excludes.Hierarchical
-	excludeOnce      sync.Once
-	dirIgnoreOnce    sync.Once
-	repoPrefix       string
-	workspaceID      string
-	logger           *zap.Logger
+	registry    *tsmgr.Registry
+	resolver    *resolver.Resolver
+	config      IndexConfig
+	transforms  *transformPipeline
+	repoPrefix  string
+	workspaceID string
+	logger      *zap.Logger
 
 	// Crash isolation
 	parsePool   *crashpool.Pool
@@ -94,13 +89,6 @@ func New(
 	// Build transform pipeline
 	idx.transforms = newTransformPipeline(cfg.TransformRules, logger)
 	idx.logPhase("new.transform_pipeline", phaseStart)
-
-	// Build exclude matcher (lazy, via excludeOnce)
-	if len(cfg.ExcludePatterns) > 0 {
-		idx.excludeOnce.Do(func() {
-			idx.excludeMatcher = excludes.NewMatcher(cfg.ExcludePatterns)
-		})
-	}
 
 	phaseStart = time.Now()
 	// Crash isolation pool

@@ -4,7 +4,7 @@ package cfgscan
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -17,12 +17,12 @@ type GoModExtractor struct {
 
 func (e *GoModExtractor) SupportedLanguages() []string { return []string{"go"} }
 
-func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, "go.mod") {
 		return nil
 	}
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	lines := strings.Split(string(src), "\n")
 	inRequireBlock := false
 
@@ -62,9 +62,9 @@ func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Sto
 			if idx := strings.LastIndex(modulePath, "/"); idx >= 0 {
 				shortName = modulePath[idx+1:]
 			}
-			contractID := model.MakeContractID(model.ContractDependency, shortName, "", "", modulePath)
-			out = append(out, model.Contract{
-				ID: contractID, Type: model.ContractDependency, Role: model.RoleConsumer,
+			contractID := contractmodel.MakeContractID(contractmodel.ContractDependency, shortName, "", "", modulePath)
+			out = append(out, contractmodel.Contract{
+				ID: contractID, Type: contractmodel.ContractDependency, Role: contractmodel.RoleConsumer,
 				FilePath: filePath, Meta: map[string]any{basetypes.MetaModule: modulePath, basetypes.MetaVersion: version},
 				Confidence: 1.0,
 			})

@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
@@ -12,8 +12,8 @@ import (
 
 func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
-	synthesis.Append(result, []model.Contract{{
-		ID: "http::GET::/users", Type: model.ContractHTTP, Role: model.RoleProvider,
+	synthesis.Append(result, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "handler", FilePath: "app.go", Line: 3, Confidence: 0.9,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
@@ -28,13 +28,13 @@ func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) 
 	require.Len(t, all, 1)
 	require.Equal(t, "http::GET::/users", all[0].ID)
 	require.Equal(t, "scoped-handler", all[0].SymbolID)
-	require.Equal(t, model.RoleProvider, all[0].Role)
+	require.Equal(t, contractmodel.RoleProvider, all[0].Role)
 }
 
 func TestResolve_WritesContractMatchEdge(t *testing.T) {
 	nodes := []*basetypes.Node{
-		contractNode("provider-contract", "http::GET::/users", model.RoleProvider),
-		contractNode("consumer-contract", "http::GET::/users", model.RoleConsumer),
+		contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider),
+		contractNode("consumer-contract", "http::GET::/users", contractmodel.RoleConsumer),
 	}
 	edges := []*basetypes.Edge{
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
@@ -50,7 +50,7 @@ func TestResolve_WritesContractMatchEdge(t *testing.T) {
 }
 
 func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
-	node := contractNode("provider-contract", "http::GET::/users", model.RoleProvider)
+	node := contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider)
 	node.RepoPrefix = "repo-a"
 	node.WorkspaceID = "ws-1"
 	node.ProjectID = "project-a"
@@ -74,10 +74,10 @@ func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 }
 
 func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
-	provider := contractNode("provider-contract", "http::GET::/users", model.RoleProvider)
+	provider := contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider)
 	provider.WorkspaceID = "ws-1"
 	provider.ProjectID = "project-a"
-	consumer := contractNode("consumer-contract", "http::GET::/users", model.RoleConsumer)
+	consumer := contractNode("consumer-contract", "http::GET::/users", contractmodel.RoleConsumer)
 	consumer.WorkspaceID = "ws-1"
 	consumer.ProjectID = "project-b"
 	store := memstore.NewMemoryStore([]*basetypes.Node{provider, consumer}, []*basetypes.Edge{
@@ -92,7 +92,7 @@ func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 }
 
 func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
-	route := contractNode("route-contract", "http::GET::/users/{p1}", model.RoleProvider)
+	route := contractNode("route-contract", "http::GET::/users/{p1}", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
 	route.Meta[basetypes.MetaContractMeta] = map[string]any{
 		basetypes.MetaPath:       "/users/{p1}",
@@ -112,12 +112,12 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 	require.NotNil(t, findEdge(store.AllEdges(), "UsersController.show", "route-contract", basetypes.EdgeProvides))
 }
 
-func contractNode(id string, contractID string, role model.Role) *basetypes.Node {
+func contractNode(id string, contractID string, role contractmodel.Role) *basetypes.Node {
 	return &basetypes.Node{
 		ID: id, Kind: basetypes.KindContract, Name: contractID, FilePath: "app.go",
 		Meta: map[string]any{
 			basetypes.MetaContractID: contractID,
-			basetypes.MetaType:       string(model.ContractHTTP),
+			basetypes.MetaType:       string(contractmodel.ContractHTTP),
 			basetypes.MetaRole:       string(role),
 			basetypes.MetaContractMeta: map[string]any{
 				basetypes.MetaPath:   "/users",

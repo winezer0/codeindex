@@ -1,15 +1,15 @@
 package synthesis
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 const viaContracts = "contracts"
 
 // contractNode converts a Contract to a canonical KindContract node.
-func contractNode(c model.Contract) *basetypes.Node {
-	nodeID := model.ContractNodeID(c)
+func contractNode(c contractmodel.Contract) *basetypes.Node {
+	nodeID := contractmodel.ContractNodeID(c)
 	meta := map[string]any{
 		basetypes.MetaType:           string(c.Type),
 		basetypes.MetaRole:           string(c.Role),
@@ -36,15 +36,15 @@ func contractNode(c model.Contract) *basetypes.Node {
 }
 
 // contractSymbolEdges constructs symbol-to-contract relationship edges for a Contract.
-func contractSymbolEdges(c model.Contract) []*basetypes.Edge {
+func contractSymbolEdges(c contractmodel.Contract) []*basetypes.Edge {
 	if c.SymbolID == "" || c.ID == "" {
 		return nil
 	}
 	kind := basetypes.EdgeConsumes
-	if c.Role == model.RoleProvider {
+	if c.Role == contractmodel.RoleProvider {
 		kind = basetypes.EdgeProvides
 	}
-	contractNodeID := model.ContractNodeID(c)
+	contractNodeID := contractmodel.ContractNodeID(c)
 	edges := []*basetypes.Edge{newContractEdge(c, contractNodeID, kind, c.Confidence)}
 	if routeKind, ok := routeEdgeKind(c); ok {
 		edges = append(edges, newContractEdge(c, contractNodeID, routeKind, c.Confidence))
@@ -52,24 +52,24 @@ func contractSymbolEdges(c model.Contract) []*basetypes.Edge {
 	return edges
 }
 
-func routeEdgeKind(c model.Contract) (basetypes.EdgeKind, bool) {
+func routeEdgeKind(c contractmodel.Contract) (basetypes.EdgeKind, bool) {
 	switch c.Type {
-	case model.ContractHTTP, model.ContractGRPC, model.ContractGraphQL, model.ContractWS:
-		if c.Role == model.RoleProvider {
+	case contractmodel.ContractHTTP, contractmodel.ContractGRPC, contractmodel.ContractGraphQL, contractmodel.ContractWS:
+		if c.Role == contractmodel.RoleProvider {
 			return basetypes.EdgeHandlesRoute, true
 		}
-	case model.ContractTopic:
-		if c.Role == model.RoleProvider {
+	case contractmodel.ContractTopic:
+		if c.Role == contractmodel.RoleProvider {
 			return basetypes.EdgeProducesTopic, true
 		}
-		if c.Role == model.RoleConsumer {
+		if c.Role == contractmodel.RoleConsumer {
 			return basetypes.EdgeConsumesTopic, true
 		}
 	}
 	return "", false
 }
 
-func newContractEdge(c model.Contract, to string, kind basetypes.EdgeKind, confidence float64) *basetypes.Edge {
+func newContractEdge(c contractmodel.Contract, to string, kind basetypes.EdgeKind, confidence float64) *basetypes.Edge {
 	edge := &basetypes.Edge{
 		From:       c.SymbolID,
 		To:         to,
@@ -81,7 +81,7 @@ func newContractEdge(c model.Contract, to string, kind basetypes.EdgeKind, confi
 		Via:        viaContracts,
 		Meta: map[string]any{
 			basetypes.MetaContractID:     c.ID,
-			basetypes.MetaContractNodeID: model.ContractNodeID(c),
+			basetypes.MetaContractNodeID: contractmodel.ContractNodeID(c),
 			basetypes.MetaType:           string(c.Type),
 			basetypes.MetaRole:           string(c.Role),
 		},

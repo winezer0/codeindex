@@ -1,4 +1,4 @@
-package model
+package contractmodel
 
 // ContractNodeID returns the actual graph node ID corresponding to the Contract.
 func ContractNodeID(c Contract) string {

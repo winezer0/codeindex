@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -19,10 +19,10 @@ func TestIsHTTPPathRejectsFilePath(t *testing.T) {
 }
 
 func TestFilterHTTPPathsOnlyFiltersProviders(t *testing.T) {
-	contracts := []model.Contract{
-		{ID: "provider", Type: model.ContractHTTP, Role: model.RoleProvider, Meta: map[string]any{basetypes.MetaPath: "/static/app.js"}},
-		{ID: "consumer", Type: model.ContractHTTP, Role: model.RoleConsumer, Meta: map[string]any{basetypes.MetaPath: "https://api.example.com/users"}},
-		{ID: "topic", Type: model.ContractTopic, Role: model.RoleProvider, Meta: map[string]any{basetypes.MetaPath: "/static/app.js"}},
+	contracts := []contractmodel.Contract{
+		{ID: "provider", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider, Meta: map[string]any{basetypes.MetaPath: "/static/app.js"}},
+		{ID: "consumer", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer, Meta: map[string]any{basetypes.MetaPath: "https://api.example.com/users"}},
+		{ID: "topic", Type: contractmodel.ContractTopic, Role: contractmodel.RoleProvider, Meta: map[string]any{basetypes.MetaPath: "/static/app.js"}},
 	}
 
 	got, removed := FilterHTTPPaths(contracts)

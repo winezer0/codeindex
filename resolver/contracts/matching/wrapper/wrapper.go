@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -20,14 +20,14 @@ import (
 //   - Identifier match → the caller is also a wrapper; add to queue.
 //
 // 3. Repeat until no new wrappers (max 8 passes).
-func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*basetypes.Edge, getNode func(string) *basetypes.Node, readSource func(*basetypes.Node) ([]byte, bool)) []model.Contract {
+func InlineWrappers(contracts []contractmodel.Contract, getInEdges func(string) []*basetypes.Edge, getNode func(string) *basetypes.Node, readSource func(*basetypes.Node) ([]byte, bool)) []contractmodel.Contract {
 	if len(contracts) == 0 {
 		return nil
 	}
 
 	var wrappers []string
 	for _, c := range contracts {
-		if c.Type == model.ContractHTTP && c.Role == model.RoleConsumer && c.SymbolID != "" {
+		if c.Type == contractmodel.ContractHTTP && c.Role == contractmodel.RoleConsumer && c.SymbolID != "" {
 			if path, ok := c.Meta[basetypes.MetaPath].(string); ok && isWrapperPath(path) {
 				wrappers = append(wrappers, c.SymbolID)
 			}
@@ -43,7 +43,7 @@ func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*baset
 		seen[w] = true
 	}
 
-	var added []model.Contract
+	var added []contractmodel.Contract
 	maxPasses := 8
 
 	for pass := 0; pass < maxPasses && len(wrappers) > 0; pass++ {
@@ -69,7 +69,7 @@ func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*baset
 					if method == "" {
 						method = "GET"
 					}
-					contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, arg.value)
+					contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, arg.value)
 					meta := map[string]any{
 						basetypes.MetaPath:      canonicalPath,
 						basetypes.MetaFramework: basetypes.FrameworkInlinedWrapper,
@@ -78,10 +78,10 @@ func InlineWrappers(contracts []model.Contract, getInEdges func(string) []*baset
 					if len(paramNames) > 0 {
 						meta[basetypes.MetaPathParams] = paramNames
 					}
-					added = append(added, model.Contract{
+					added = append(added, contractmodel.Contract{
 						ID:         contractID,
-						Type:       model.ContractHTTP,
-						Role:       model.RoleConsumer,
+						Type:       contractmodel.ContractHTTP,
+						Role:       contractmodel.RoleConsumer,
 						SymbolID:   caller.ID,
 						FilePath:   caller.FilePath,
 						Line:       edge.Line,
@@ -171,7 +171,7 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 // InlineWrappersFromStore inlines wrapper contracts directly based on memstore.Store.
 // Functionally equivalent to InlineWrappers, but accepts a memstore.Store parameter directly
 // and implements callback logic internally.
-func InlineWrappersFromStore(contracts []model.Contract, store memstore.Store) []model.Contract {
+func InlineWrappersFromStore(contracts []contractmodel.Contract, store memstore.Store) []contractmodel.Contract {
 	return InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge { return store.GetInEdges(nodeID) },
 		func(nodeID string) *basetypes.Node { return store.GetNode(nodeID) },

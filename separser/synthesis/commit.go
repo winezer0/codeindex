@@ -2,13 +2,13 @@
 package synthesis
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // Append converts Contract to KindContract node and local file provides/consumes edges.
 // Parameter result is the current file parsing result, contracts are the extracted contracts; no return value, directly appended to result.
-func Append(result *basetypes.ExtractionResult, contracts []model.Contract) {
+func Append(result *basetypes.ExtractionResult, contracts []contractmodel.Contract) {
 	if result == nil {
 		return
 	}
@@ -17,7 +17,7 @@ func Append(result *basetypes.ExtractionResult, contracts []model.Contract) {
 	}
 }
 
-func appendOne(result *basetypes.ExtractionResult, c model.Contract) {
+func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {
 	if c.ID == "" {
 		return
 	}

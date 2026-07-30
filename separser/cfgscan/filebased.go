@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
@@ -22,7 +22,7 @@ func (e *FileBasedExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans file-system route patterns in file paths and returns contracts.
-func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if lang != basetypes.LanguageTypeScript && lang != basetypes.LanguageJavaScript {
 		return nil
@@ -38,7 +38,7 @@ func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore
 		confidence = 0.9
 	}
 
-	contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, routePath)
+	contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, routePath)
 	meta := map[string]any{
 		basetypes.MetaPath:        canonicalPath,
 		basetypes.MetaMethod:      method,
@@ -50,10 +50,10 @@ func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore
 	if len(paramNames) > 0 {
 		meta[basetypes.MetaPathParams] = paramNames
 	}
-	return []model.Contract{{
+	return []contractmodel.Contract{{
 		ID:         contractID,
-		Type:       model.ContractHTTP,
-		Role:       model.RoleProvider,
+		Type:       contractmodel.ContractHTTP,
+		Role:       contractmodel.RoleProvider,
 		FilePath:   filePath,
 		Line:       1,
 		Meta:       meta,

@@ -3,7 +3,6 @@ package indexer
 import (
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/winezer0/codeindex/pkg/excludes"
 )
@@ -35,28 +34,32 @@ type walkResult struct {
 func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 	maxSize := idx.config.MaxFileSize
 
-	// Lazily initialize the exclude rule matcher (only once)
-	idx.excludeOnce.Do(func() {
-		all := make([]string, 0, len(excludes.Builtin)+len(idx.config.ExcludePatterns))
-		all = append(all, excludes.Builtin...)
-		all = append(all, idx.config.ExcludePatterns...)
-		idx.excludeMatcher = excludes.NewMatcher(all)
+	excludedRoots := []string(nil)
+	if idx.prectx != nil {
+		excludedRoots = idx.prectx.ExcludedRelRoots
+	}
+	excludePolicy, err := excludes.NewPolicy(excludes.PolicyOptions{
+		Root:             absRoot,
+		Patterns:         idx.config.ExcludePatterns,
+		ExcludedRelRoots: excludedRoots,
 	})
-
-	// Lazily initialize the hierarchical ignore file matcher
-	idx.dirIgnoreOnce.Do(func() {
-		idx.dirIgnoreMatcher = excludes.NewHierarchical(absRoot, ".gortexignore")
-	})
+	if err != nil {
+		return walkResult{}, err
+	}
 
 	var res walkResult
 
-	err := filepath.WalkDir(absRoot, func(path string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(absRoot, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			// Skip on access error and continue processing other paths
 			return nil
 		}
 		if d.IsDir() {
-			if idx.shouldPruneDir(path, absRoot) {
+			excluded, matchErr := excludePolicy.Match(path, true)
+			if matchErr != nil {
+				return matchErr
+			}
+			if excluded {
 				return filepath.SkipDir
 			}
 			return nil
@@ -65,7 +68,11 @@ func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 		if !ok {
 			return nil
 		}
-		if idx.shouldExclude(path, absRoot, false) {
+		excluded, matchErr := excludePolicy.Match(path, false)
+		if matchErr != nil {
+			return matchErr
+		}
+		if excluded {
 			return nil
 		}
 		info, statErr := d.Info()
@@ -92,51 +99,4 @@ func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 		return nil
 	})
 	return res, err
-}
-
-// shouldPruneDir determines whether a directory should be completely skipped (pruned).
-// It checks global exclusion rules and hierarchical .gortexignore files.
-func (idx *Indexer) shouldPruneDir(absPath, absRoot string) bool {
-	if idx.matchPrecontextExcludedRoot(absPath, absRoot) {
-		return true
-	}
-	if idx.excludeMatcher != nil && idx.excludeMatcher.MatchAbsDir(absPath, absRoot, true) {
-		return true
-	}
-	if idx.dirIgnoreMatcher != nil && idx.dirIgnoreMatcher.Match(absPath, true) {
-		return true
-	}
-	return false
-}
-
-// shouldExclude determines whether a file (non-directory) should be excluded.
-func (idx *Indexer) shouldExclude(absPath, absRoot string, isDir bool) bool {
-	if idx.matchPrecontextExcludedRoot(absPath, absRoot) {
-		return true
-	}
-	if idx.excludeMatcher != nil && idx.excludeMatcher.MatchAbsDir(absPath, absRoot, isDir) {
-		return true
-	}
-	if idx.dirIgnoreMatcher != nil && idx.dirIgnoreMatcher.Match(absPath, isDir) {
-		return true
-	}
-	return false
-}
-
-func (idx *Indexer) matchPrecontextExcludedRoot(absPath, absRoot string) bool {
-	if idx == nil || idx.prectx == nil || len(idx.prectx.ExcludedRelRoots) == 0 {
-		return false
-	}
-	rel, err := filepath.Rel(absRoot, absPath)
-	if err != nil {
-		return false
-	}
-	rel = filepath.ToSlash(rel)
-	for _, excluded := range idx.prectx.ExcludedRelRoots {
-		excluded = strings.Trim(filepath.ToSlash(excluded), "/")
-		if excluded != "" && (rel == excluded || strings.HasPrefix(rel, excluded+"/")) {
-			return true
-		}
-	}
-	return false
 }

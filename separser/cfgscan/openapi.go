@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -20,7 +20,7 @@ func (e *OpenAPIExtractor) SupportedLanguages() []string {
 }
 
 // Extract extracts contracts from OpenAPI specification files (supports JSON and YAML).
-func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	ext := strings.ToLower(filePath)
 	if !strings.HasSuffix(ext, ".yaml") && !strings.HasSuffix(ext, ".yml") && !strings.HasSuffix(ext, ".json") {
 		return nil
@@ -34,7 +34,7 @@ func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.S
 }
 
 // extractJSON extracts contracts from a JSON format OpenAPI specification.
-func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []model.Contract {
+func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []contractmodel.Contract {
 	var spec map[string]interface{}
 	if err := json.Unmarshal(src, &spec); err != nil {
 		return nil
@@ -45,7 +45,7 @@ func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []model.Cont
 		return nil
 	}
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	methods := []string{"get", "post", "put", "delete", "patch", "head", "options"}
 
 	for path, pathItem := range paths {
@@ -59,15 +59,15 @@ func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []model.Cont
 				if operationID == "" {
 					operationID = method + "_" + strings.ReplaceAll(path, "/", "_")
 				}
-				normPath := model.NormalizeHTTPPath(path)
-				contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, path)
+				normPath := contractmodel.NormalizeHTTPPath(path)
+				contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
 				_ = normPath
 				_ = paramNames
 
-				out = append(out, model.Contract{
+				out = append(out, contractmodel.Contract{
 					ID:         contractID,
-					Type:       model.ContractOpenAPI,
-					Role:       model.RoleProvider,
+					Type:       contractmodel.ContractOpenAPI,
+					Role:       contractmodel.RoleProvider,
 					FilePath:   filePath,
 					Meta:       map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaOperationID: operationID},
 					Confidence: 0.95,
@@ -86,9 +86,9 @@ var (
 )
 
 // extractYAML extracts contracts from YAML format OpenAPI specifications (regex parsing, no external dependencies).
-func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []model.Contract {
+func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contractmodel.Contract {
 	text := string(src)
-	var out []model.Contract
+	var out []contractmodel.Contract
 
 	pathMatches := yamlPathRe.FindAllStringSubmatchIndex(text, -1)
 	opMatches := yamlOperationRe.FindAllStringSubmatchIndex(text, -1)
@@ -115,7 +115,7 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []model.Cont
 			if len(indent) <= pe.depth {
 				break
 			}
-			normPath := model.NormalizeHTTPPath(pe.path)
+			normPath := contractmodel.NormalizeHTTPPath(pe.path)
 
 			operationID := ""
 			if idIdx < len(opIDMatches) {
@@ -127,12 +127,12 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []model.Cont
 				operationID = method + "_" + strings.ReplaceAll(pe.path, "/", "_")
 			}
 
-			contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, pe.path)
+			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, pe.path)
 			_, _ = canonicalPath, paramNames
-			out = append(out, model.Contract{
+			out = append(out, contractmodel.Contract{
 				ID:         contractID,
-				Type:       model.ContractOpenAPI,
-				Role:       model.RoleProvider,
+				Type:       contractmodel.ContractOpenAPI,
+				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaPath: normPath, basetypes.MetaOperationID: operationID},
 				Confidence: 0.9,

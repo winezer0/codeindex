@@ -3,7 +3,7 @@ package codescan
 import (
 	"testing"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -98,7 +98,7 @@ func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 
 	found := false
 	for _, c := range contracts {
-		if c.Type == model.ContractHTTP {
+		if c.Type == contractmodel.ContractHTTP {
 			found = true
 			params, ok := c.Meta[basetypes.MetaPathParams]
 			if !ok || len(params.([]string)) == 0 {
@@ -127,7 +127,7 @@ service UserService {
 	if len(contracts) != 2 {
 		t.Fatalf("expected 2 gRPC contracts, got %d", len(contracts))
 	}
-	if contracts[0].Type != model.ContractGRPC {
+	if contracts[0].Type != contractmodel.ContractGRPC {
 		t.Fatalf("expected ContractGRPC, got %s", contracts[0].Type)
 	}
 }
@@ -156,7 +156,7 @@ func call(ctx context.Context, conn *grpc.ClientConn) {
 	store.AddNode(&basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
 
 	contracts := (&GRPCExtractor{}).Extract("client.go", []byte(src), store)
-	got := findTestContract(contracts, model.ContractGRPC, model.RoleConsumer)
+	got := findTestContract(contracts, contractmodel.ContractGRPC, contractmodel.RoleConsumer)
 
 	if got == nil {
 		t.Fatal("expected gRPC consumer contract")
@@ -206,7 +206,7 @@ func fetchUser() {}
 
 	found := false
 	for _, c := range contracts {
-		if c.Role == model.RoleConsumer && c.Meta[basetypes.MetaField] == "user" && c.Meta[basetypes.MetaType] == "Query" {
+		if c.Role == contractmodel.RoleConsumer && c.Meta[basetypes.MetaField] == "user" && c.Meta[basetypes.MetaType] == "Query" {
 			found = true
 		}
 	}
@@ -239,7 +239,7 @@ func call(ctx context.Context) {
 	store.AddNode(&basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
 
 	contracts := (&ThriftExtractor{}).Extract("client.go", []byte(src), store)
-	got := findTestContract(contracts, model.ContractThrift, model.RoleConsumer)
+	got := findTestContract(contracts, contractmodel.ContractThrift, contractmodel.RoleConsumer)
 
 	if got == nil {
 		t.Fatal("expected Thrift consumer contract")
@@ -261,7 +261,7 @@ func call(conn Conn) {
 }`
 	contracts := (&ThriftExtractor{}).Extract("client.go", []byte(src), memstore.New())
 
-	if got := findTestContract(contracts, model.ContractThrift, model.RoleConsumer); got != nil {
+	if got := findTestContract(contracts, contractmodel.ContractThrift, contractmodel.RoleConsumer); got != nil {
 		t.Fatalf("unexpected Thrift consumer: %+v", got)
 	}
 }
@@ -277,7 +277,7 @@ end`
 	})
 
 	contracts := (&HandlerBindExtractor{}).Extract("config/routes.rb", []byte(src), store)
-	got := findTestContract(contracts, model.ContractHTTP, model.RoleProvider)
+	got := findTestContract(contracts, contractmodel.ContractHTTP, contractmodel.RoleProvider)
 
 	if got == nil {
 		t.Fatal("expected Rails HTTP provider contract")
@@ -287,7 +287,7 @@ end`
 	}
 }
 
-func findTestContract(contracts []model.Contract, typ model.ContractType, role model.Role) *model.Contract {
+func findTestContract(contracts []contractmodel.Contract, typ contractmodel.ContractType, role contractmodel.Role) *contractmodel.Contract {
 	for i := range contracts {
 		if contracts[i].Type == typ && contracts[i].Role == role {
 			return &contracts[i]

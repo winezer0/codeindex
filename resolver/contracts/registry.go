@@ -2,15 +2,15 @@
 package contracts
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
 // BuildRegistry rebuilds a temporary Registry from KindContract nodes in the graph.
 // The return value is only used for the current resolution round and is not a long-term state source.
-func BuildRegistry(g memstore.Store, repoPrefix string) *model.Registry {
-	reg := model.NewRegistry()
+func BuildRegistry(g memstore.Store, repoPrefix string) *contractmodel.Registry {
+	reg := contractmodel.NewRegistry()
 	if g == nil {
 		return reg
 	}
@@ -34,8 +34,8 @@ func ContractNodes(g memstore.Store, repoPrefix string) []*basetypes.Node {
 	return g.GetRepoNodes(repoPrefix)
 }
 
-func contractFromNode(n *basetypes.Node) model.Contract {
-	c := model.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
+func contractFromNode(n *basetypes.Node) contractmodel.Contract {
+	c := contractmodel.Contract{ID: n.ID, NodeID: n.ID, FilePath: n.FilePath, RepoPrefix: n.RepoPrefix}
 	if n.Meta == nil {
 		return c
 	}
@@ -43,10 +43,10 @@ func contractFromNode(n *basetypes.Node) model.Contract {
 		c.ID = id
 	}
 	if v, ok := n.Meta[basetypes.MetaType].(string); ok {
-		c.Type = model.ContractType(v)
+		c.Type = contractmodel.ContractType(v)
 	}
 	if v, ok := n.Meta[basetypes.MetaRole].(string); ok {
-		c.Role = model.Role(v)
+		c.Role = contractmodel.Role(v)
 	}
 	if v, ok := n.Meta[basetypes.MetaSymbolID].(string); ok {
 		c.SymbolID = v
@@ -66,7 +66,7 @@ func contractFromNode(n *basetypes.Node) model.Contract {
 	return c
 }
 
-func attachSymbolFromEdges(g memstore.Store, contractNodeID string, c *model.Contract) {
+func attachSymbolFromEdges(g memstore.Store, contractNodeID string, c *contractmodel.Contract) {
 	for _, e := range g.GetInEdges(contractNodeID) {
 		if e == nil {
 			continue
@@ -74,10 +74,10 @@ func attachSymbolFromEdges(g memstore.Store, contractNodeID string, c *model.Con
 		switch e.Kind {
 		case basetypes.EdgeProvides:
 			c.SymbolID = e.From
-			c.Role = model.RoleProvider
+			c.Role = contractmodel.RoleProvider
 		case basetypes.EdgeConsumes:
 			c.SymbolID = e.From
-			c.Role = model.RoleConsumer
+			c.Role = contractmodel.RoleConsumer
 		}
 	}
 }

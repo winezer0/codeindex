@@ -2,10 +2,10 @@
 package contracts
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/prefix"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/wrapper"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -43,7 +43,7 @@ func commitMatchedEdges(g memstore.Store, result matching.MatchResult) {
 	}
 }
 
-func inlineWrappers(g memstore.Store, reg *model.Registry, opts Options) {
+func inlineWrappers(g memstore.Store, reg *contractmodel.Registry, opts Options) {
 	if opts.ReadSourceForNode == nil {
 		return
 	}
@@ -62,7 +62,7 @@ func inlineWrappers(g memstore.Store, reg *model.Registry, opts Options) {
 	}
 }
 
-func joinPrefixes(g memstore.Store, reg *model.Registry, opts Options) {
+func joinPrefixes(g memstore.Store, reg *contractmodel.Registry, opts Options) {
 	if opts.ReadSourceForPath == nil {
 		return
 	}

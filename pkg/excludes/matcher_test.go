@@ -12,7 +12,7 @@ func TestMatcher_Nil(t *testing.T) {
 }
 
 func TestMatcher_Builtin(t *testing.T) {
-	m := NewMatcher(Builtin)
+	m := NewMatcher(BuiltinPatterns())
 	cases := []struct {
 		path string
 		want bool

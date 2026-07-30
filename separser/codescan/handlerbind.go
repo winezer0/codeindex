@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -36,7 +36,7 @@ func (e *HandlerBindExtractor) SupportedLanguages() []string {
 	return []string{basetypes.LanguageRuby}
 }
 
-func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, ".rb") {
 		return nil
 	}
@@ -47,9 +47,9 @@ func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memsto
 	return e.extractRails(filePath, src, nodes)
 }
 
-func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes []*basetypes.Node) []model.Contract {
+func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes []*basetypes.Node) []contractmodel.Contract {
 	lines := strings.Split(string(src), "\n")
-	var out []model.Contract
+	var out []contractmodel.Contract
 
 	for i, line := range lines {
 		trimmed := strings.TrimSpace(line)
@@ -58,7 +58,7 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			resourceName := m[1]
 			for _, rr := range railsResourceRoutes {
 				rawPath := "/" + resourceName + rr.suffix
-				contractID, canonicalPath, paramNames := model.MakeHTTPContractID(rr.method, rawPath)
+				contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(rr.method, rawPath)
 				meta := map[string]any{
 					basetypes.MetaPath:       canonicalPath,
 					basetypes.MetaMethod:     rr.method,
@@ -70,8 +70,8 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 				if len(paramNames) > 0 {
 					meta[basetypes.MetaPathParams] = paramNames
 				}
-				out = append(out, model.Contract{
-					ID: contractID, Type: model.ContractHTTP, Role: model.RoleProvider,
+				out = append(out, contractmodel.Contract{
+					ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 					SymbolID: findRailsActionSymbol(nodes, resourceName, rr.action),
 					FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
 				})
@@ -92,7 +92,7 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			if viaM := railsViaRe.FindStringSubmatch(trimmed); viaM != nil {
 				method = strings.ToUpper(viaM[1])
 			}
-			contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, path)
+			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
 			meta := map[string]any{
 				basetypes.MetaPath:       canonicalPath,
 				basetypes.MetaMethod:     method,
@@ -104,8 +104,8 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
 			}
-			out = append(out, model.Contract{
-				ID: contractID, Type: model.ContractHTTP, Role: model.RoleProvider,
+			out = append(out, contractmodel.Contract{
+				ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 				SymbolID: findRailsActionSymbol(nodes, toM[1], toM[2]),
 				FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
 			})
@@ -121,7 +121,7 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			continue
 		}
 		method := strings.ToUpper(methodM[1])
-		contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, methodM[2])
+		contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, methodM[2])
 		meta := map[string]any{
 			basetypes.MetaPath:       canonicalPath,
 			basetypes.MetaMethod:     method,
@@ -133,8 +133,8 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 		if len(paramNames) > 0 {
 			meta[basetypes.MetaPathParams] = paramNames
 		}
-		out = append(out, model.Contract{
-			ID: contractID, Type: model.ContractHTTP, Role: model.RoleProvider,
+		out = append(out, contractmodel.Contract{
+			ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 			SymbolID: findRailsActionSymbol(nodes, toM[1], toM[2]),
 			FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
 		})

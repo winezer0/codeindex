@@ -2,9 +2,9 @@
 package synthesis
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
 	"github.com/winezer0/codeindex/separser/cfgscan"
 	"github.com/winezer0/codeindex/separser/codescan"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -22,7 +22,7 @@ type Input struct {
 
 // Extractor defines the single-file contract extractor behavior.
 type Extractor interface {
-	Extract(filePath string, src []byte, store memstore.Store) []model.Contract
+	Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract
 	SupportedLanguages() []string
 }
 
@@ -45,7 +45,7 @@ func BuiltinExtractors() []Extractor {
 
 // ExtractFile generates contracts from the current file parser events and fallback extractors.
 // The return value only contains the current file contracts; it does not write to the global graph.
-func ExtractFile(input Input, extractors []Extractor) []model.Contract {
+func ExtractFile(input Input, extractors []Extractor) []contractmodel.Contract {
 	store := memstore.NewMemoryStore(input.Nodes, input.Edges)
 	result := &Result{}
 	result.AddContracts(applyParserContextToContracts(fromParserEvents(input), input.Context))
@@ -58,13 +58,13 @@ func ExtractFile(input Input, extractors []Extractor) []model.Contract {
 	return finalizeContracts(input, result.Contracts)
 }
 
-func applyParserContextToContracts(contracts []model.Contract, pc *basetypes.ParserContext) []model.Contract {
+func applyParserContextToContracts(contracts []contractmodel.Contract, pc *basetypes.ParserContext) []contractmodel.Contract {
 	if pc == nil {
 		return contracts
 	}
-	out := make([]model.Contract, 0, len(contracts))
+	out := make([]contractmodel.Contract, 0, len(contracts))
 	for _, c := range contracts {
-		model.ApplyParserContextToContract(&c, pc)
+		contractmodel.ApplyParserContextToContract(&c, pc)
 		out = append(out, c)
 	}
 	return out

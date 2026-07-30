@@ -4,52 +4,51 @@
 // directories, '!' negates, and '**' matches any number of path segments.
 package excludes
 
-// Builtin is the superset of directory/file patterns that Gortex always excludes,
-// regardless of user configuration. It merges two separate hardcoded lists previously
-// maintained by the indexer and the watcher.
+import (
+	"path/filepath"
+	"strings"
+)
+
+// BuiltinPatterns returns an isolated combined copy of all built-in exclusion patterns.
+func BuiltinPatterns() []string {
+	patterns := make([]string, 0, len(BuiltinDirs)+len(BuiltinFiles))
+	patterns = append(patterns, BuiltinDirs...)
+	patterns = append(patterns, BuiltinFiles...)
+	patterns = append(patterns, TestPatterns...)
+	return patterns
+}
+
+// IsIgnoredDir reports whether a path lies inside a vendored or build-output directory
+// tracked by BuiltinDirs (vendor/, node_modules/, Pods/, target/, .venv/, ...). It lets
+// callers outside the indexer (e.g. MCP contract tools) apply the same "not our code"
+// judgment without rolling a new list.
 //
-// Users can re-include an entry by listing "!pattern" in global, ReposEntry, or
-// workspace configuration.
-var Builtin = []string{
-	".git/",
-	".hg/",
-	".svn/",
-	".terraform/",
-	".gortex-cache/",
-	".gortex/", // Gortex's per-repo state dir (quarantine, merkle tree)
-	".claude/",
-	".kiro/",
-	"node_modules/",
-	"vendor/",
-	".venv/",
-	"venv/",
-	"__pycache__/",
-	".mypy_cache/",
-	".tox/",
-	".next/",
-	"target/",
-	"build/",
-	"bin/",
-	"obj/",
-	"dist/",
-	// Package manager and build directories (non-JS / non-Go ecosystems).
-	// Without these exclusions, these directories would be indexed by default, polluting
-	// the graph with upstream code (e.g. CocoaPods' sqlite3.c — 150k+ lines) that users
-	// cannot act on. These names are unambiguous — no first-party project ships its own
-	// source under names like `Pods/` or `.dart_tool/`.
-	"Pods/",       // CocoaPods (iOS/macOS)
-	".gradle/",    // Gradle build cache (Android/JVM)
-	".bundle/",    // Ruby Bundler cache
-	".dart_tool/", // Dart/Flutter build cache
-	".pub-cache/", // Dart global pub cache, occasionally vendored
-	"*.tmp",
-	// Editor temporary/backup files. Vim cycles swap-file suffixes alphabetically
-	// (.swp → .swo → .swn → ...); neovim writes .swpx auxiliary files alongside .swp
-	// on some platforms.
-	"*.swp",
-	"*.swo",
-	"*.swn",
-	"*.swm",
-	"*.swpx",
-	"*~",
+// Accepts any of: repository-root-relative ("pkg/x.go"), repo-prefixed
+// ("repo/pkg/x.go"), or absolute ("/abs/path/pkg/x.go"). Matching is per-path-segment
+// because the caller may not know where the repository root is.
+func IsIgnoredDir(path string) bool {
+	// vendorDirNames is the set of directory names that signify vendored dependencies or
+	// build outputs, derived from BuiltinDirs at init time.
+	var vendorDirNames = func() map[string]struct{} {
+		m := make(map[string]struct{}, len(BuiltinDirs))
+		for _, p := range BuiltinDirs {
+			name := strings.TrimSuffix(p, "/")
+			if strings.ContainsAny(name, "*?!/") {
+				continue
+			}
+			m[name] = struct{}{}
+		}
+		return m
+	}()
+
+	if path == "" {
+		return false
+	}
+	p := filepath.ToSlash(path)
+	for _, seg := range strings.Split(p, "/") {
+		if _, ok := vendorDirNames[seg]; ok {
+			return true
+		}
+	}
+	return false
 }

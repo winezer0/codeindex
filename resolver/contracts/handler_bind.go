@@ -3,7 +3,7 @@ package contracts
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -37,10 +37,10 @@ func contractNodesMissingSymbol(g memstore.Store, repoPrefix string) []*basetype
 		if symbolID, _ := n.Meta[basetypes.MetaSymbolID].(string); symbolID != "" {
 			continue
 		}
-		if contractType, _ := n.Meta[basetypes.MetaType].(string); contractType != string(model.ContractHTTP) {
+		if contractType, _ := n.Meta[basetypes.MetaType].(string); contractType != string(contractmodel.ContractHTTP) {
 			continue
 		}
-		if role, _ := n.Meta[basetypes.MetaRole].(string); role != string(model.RoleProvider) {
+		if role, _ := n.Meta[basetypes.MetaRole].(string); role != string(contractmodel.RoleProvider) {
 			continue
 		}
 		controller, action := railsRouteTarget(n)
@@ -113,8 +113,8 @@ func addHandlerProvideEdge(g memstore.Store, actionNode, contractNode *basetypes
 		Meta: map[string]any{
 			basetypes.MetaContractID:     contractNode.Meta[basetypes.MetaContractID],
 			basetypes.MetaContractNodeID: contractNode.ID,
-			basetypes.MetaType:           string(model.ContractHTTP),
-			basetypes.MetaRole:           string(model.RoleProvider),
+			basetypes.MetaType:           string(contractmodel.ContractHTTP),
+			basetypes.MetaRole:           string(contractmodel.RoleProvider),
 		},
 	}
 	edge.NormalizeEdge()

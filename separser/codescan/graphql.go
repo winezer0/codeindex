@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
@@ -21,7 +21,7 @@ func (e *GraphQLExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans GraphQL patterns in source code and returns contracts.
-func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".graphql") || strings.HasSuffix(filePath, ".gql") {
 		lang = "graphql"
@@ -42,21 +42,21 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.S
 	return out
 }
 
-func extractGraphQLProviders(filePath, text string) []model.Contract {
+func extractGraphQLProviders(filePath, text string) []contractmodel.Contract {
 	schemaRe := regexp.MustCompile(`(?s)type\s+(Query|Mutation|Subscription)\s*\{([^}]*)\}`)
 	fieldRe := regexp.MustCompile(`(?m)^\s+(\w+)\s*[\(:]`)
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	for _, schemaMatch := range schemaRe.FindAllStringSubmatchIndex(text, -1) {
 		typeName := text[schemaMatch[2]:schemaMatch[3]]
 		body := text[schemaMatch[4]:schemaMatch[5]]
 		for _, fieldMatch := range fieldRe.FindAllStringSubmatchIndex(body, -1) {
 			fieldName := body[fieldMatch[2]:fieldMatch[3]]
-			contractID := model.MakeContractID(model.ContractGraphQL, fieldName, fieldName, typeName, "")
-			out = append(out, model.Contract{
+			contractID := contractmodel.MakeContractID(contractmodel.ContractGraphQL, fieldName, fieldName, typeName, "")
+			out = append(out, contractmodel.Contract{
 				ID:         contractID,
-				Type:       model.ContractGraphQL,
-				Role:       model.RoleProvider,
+				Type:       contractmodel.ContractGraphQL,
+				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaType: typeName, basetypes.MetaField: fieldName},
 				Confidence: 0.9,
@@ -66,10 +66,10 @@ func extractGraphQLProviders(filePath, text string) []model.Contract {
 	return out
 }
 
-func extractGraphQLConsumers(filePath, text string, lines []string, fileNodes []*basetypes.Node) []model.Contract {
+func extractGraphQLConsumers(filePath, text string, lines []string, fileNodes []*basetypes.Node) []contractmodel.Contract {
 	queryRe := regexp.MustCompile(`(?s)\b(query|mutation|subscription)\s+(\w+)[^{]*\{([^}]*)\}`)
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	for _, m := range queryRe.FindAllStringSubmatchIndex(text, -1) {
 		opKind := normalizeGraphQLOperation(text[m[2]:m[3]])
 		opName := text[m[4]:m[5]]
@@ -78,14 +78,14 @@ func extractGraphQLConsumers(filePath, text string, lines []string, fileNodes []
 			fields = []string{opName}
 		}
 
-		lineNum := model.LineAtOffset(lines, m[0])
-		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+		lineNum := contractmodel.LineAtOffset(lines, m[0])
+		symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 		for _, fieldName := range fields {
-			contractID := model.MakeContractID(model.ContractGraphQL, fieldName, fieldName, opKind, "")
-			out = append(out, model.Contract{
+			contractID := contractmodel.MakeContractID(contractmodel.ContractGraphQL, fieldName, fieldName, opKind, "")
+			out = append(out, contractmodel.Contract{
 				ID:         contractID,
-				Type:       model.ContractGraphQL,
-				Role:       model.RoleConsumer,
+				Type:       contractmodel.ContractGraphQL,
+				Role:       contractmodel.RoleConsumer,
 				SymbolID:   symbolID,
 				FilePath:   filePath,
 				Line:       lineNum,

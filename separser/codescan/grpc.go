@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	detect "github.com/winezer0/parser/langmeta/detect"
 	"github.com/winezer0/parser/memstore"
@@ -21,13 +21,13 @@ func (e *GRPCExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans gRPC patterns in source code and returns contracts.
-func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".proto") {
 		lang = "protobuf"
 	}
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	if lang == "protobuf" {
 		out = append(out, extractProtoProviders(filePath, string(src))...)
 	}
@@ -41,15 +41,15 @@ type protoServiceSpec struct {
 	body string
 }
 
-func extractProtoProviders(filePath, text string) []model.Contract {
-	var out []model.Contract
+func extractProtoProviders(filePath, text string) []contractmodel.Contract {
+	var out []contractmodel.Contract
 	for _, service := range parseProtoServices(text) {
 		for _, methodName := range parseProtoMethods(service.body) {
-			contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, service.name, "")
-			out = append(out, model.Contract{
+			contractID := contractmodel.MakeContractID(contractmodel.ContractGRPC, methodName, methodName, service.name, "")
+			out = append(out, contractmodel.Contract{
 				ID:         contractID,
-				Type:       model.ContractGRPC,
-				Role:       model.RoleProvider,
+				Type:       contractmodel.ContractGRPC,
+				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
 				Confidence: 0.95,
@@ -83,7 +83,7 @@ func parseProtoMethods(body string) []string {
 	return methods
 }
 
-func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	if lang != "go" {
 		return nil
 	}
@@ -93,16 +93,16 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	fileNodes := sortedFileNodes(store, filePath)
 	regRe := regexp.MustCompile(`Register(\w+)Server\s*\(`)
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	for _, m := range regRe.FindAllStringSubmatchIndex(text, -1) {
 		serviceName := text[m[2]:m[3]]
-		lineNum := model.LineAtOffset(lines, m[0])
-		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
-		contractID := model.MakeContractID(model.ContractGRPC, serviceName, "Register", serviceName, "")
-		out = append(out, model.Contract{
+		lineNum := contractmodel.LineAtOffset(lines, m[0])
+		symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
+		contractID := contractmodel.MakeContractID(contractmodel.ContractGRPC, serviceName, "Register", serviceName, "")
+		out = append(out, contractmodel.Contract{
 			ID:         contractID,
-			Type:       model.ContractGRPC,
-			Role:       model.RoleProvider,
+			Type:       contractmodel.ContractGRPC,
+			Role:       contractmodel.RoleProvider,
 			SymbolID:   symbolID,
 			FilePath:   filePath,
 			Line:       lineNum,
@@ -113,7 +113,7 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	return out
 }
 
-func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	text := string(src)
 	lines := strings.Split(text, "\n")
 	fileNodes := sortedFileNodes(store, filePath)
@@ -166,10 +166,10 @@ func grpcMethodConsumers(
 	fileNodes []*basetypes.Node,
 	clientServices map[string]string,
 	confidence float64,
-) []model.Contract {
+) []contractmodel.Contract {
 	callRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(`)
 	seen := make(map[string]struct{})
-	var out []model.Contract
+	var out []contractmodel.Contract
 	for _, m := range callRe.FindAllStringSubmatchIndex(text, -1) {
 		receiver := text[m[2]:m[3]]
 		methodName := text[m[4]:m[5]]
@@ -180,18 +180,18 @@ func grpcMethodConsumers(
 		if !ok || methodName == "" {
 			continue
 		}
-		lineNum := model.LineAtOffset(lines, m[0])
-		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+		lineNum := contractmodel.LineAtOffset(lines, m[0])
+		symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 		key := serviceName + "." + methodName + "." + symbolID
 		if _, exists := seen[key]; exists {
 			continue
 		}
 		seen[key] = struct{}{}
-		contractID := model.MakeContractID(model.ContractGRPC, methodName, methodName, serviceName, "")
-		out = append(out, model.Contract{
+		contractID := contractmodel.MakeContractID(contractmodel.ContractGRPC, methodName, methodName, serviceName, "")
+		out = append(out, contractmodel.Contract{
 			ID:         contractID,
-			Type:       model.ContractGRPC,
-			Role:       model.RoleConsumer,
+			Type:       contractmodel.ContractGRPC,
+			Role:       contractmodel.RoleConsumer,
 			SymbolID:   symbolID,
 			FilePath:   filePath,
 			Line:       lineNum,

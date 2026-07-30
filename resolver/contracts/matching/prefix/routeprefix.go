@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -32,7 +32,7 @@ func JoinPrefix(prefix, path string) string {
 }
 
 // ApplyPrefix applies the route prefix to all contracts (using canonical paths).
-func ApplyPrefix(contracts []model.Contract, prefix string) []model.Contract {
+func ApplyPrefix(contracts []contractmodel.Contract, prefix string) []contractmodel.Contract {
 	if prefix == "" {
 		return contracts
 	}
@@ -41,7 +41,7 @@ func ApplyPrefix(contracts []model.Contract, prefix string) []model.Contract {
 			newPath := JoinPrefix(prefix, oldPath)
 			contracts[i].Meta[basetypes.MetaPath] = newPath
 			if method, ok := contracts[i].Meta[basetypes.MetaMethod].(string); ok {
-				cid, _, _ := model.MakeHTTPContractID(method, newPath)
+				cid, _, _ := contractmodel.MakeHTTPContractID(method, newPath)
 				contracts[i].ID = cid
 			}
 		}
@@ -71,7 +71,7 @@ func ResolveRelativePath(basePath, relPath string) string {
 }
 
 // JoinRouterPrefixes analyzes router prefix declarations in source files and updates contract path metadata.
-func JoinRouterPrefixes(reg *model.Registry, scanFiles []string, srcFor func(filePath string) []byte) {
+func JoinRouterPrefixes(reg *contractmodel.Registry, scanFiles []string, srcFor func(filePath string) []byte) {
 	if reg == nil || srcFor == nil {
 		return
 	}
@@ -90,7 +90,7 @@ func JoinRouterPrefixes(reg *model.Registry, scanFiles []string, srcFor func(fil
 }
 
 // applyPrefixesToFile applies detected prefixes to all contracts in the specified file.
-func applyPrefixesToFile(reg *model.Registry, filePath string, prefixes []RouterPrefix) {
+func applyPrefixesToFile(reg *contractmodel.Registry, filePath string, prefixes []RouterPrefix) {
 	contracts := reg.ByFile(filePath)
 	if len(contracts) == 0 {
 		return
@@ -101,7 +101,7 @@ func applyPrefixesToFile(reg *model.Registry, filePath string, prefixes []Router
 }
 
 // applyPrefixesToContract applies all prefixes to a single contract sequentially and writes back to the registry.
-func applyPrefixesToContract(reg *model.Registry, c model.Contract, prefixes []RouterPrefix) {
+func applyPrefixesToContract(reg *contractmodel.Registry, c contractmodel.Contract, prefixes []RouterPrefix) {
 	originalID := c.ID
 	path := ""
 	if p, ok := c.Meta[basetypes.MetaPath].(string); ok {
@@ -119,9 +119,9 @@ func applyPrefixesToContract(reg *model.Registry, c model.Contract, prefixes []R
 	c.Meta = cloneMeta(c.Meta)
 	c.Meta[basetypes.MetaPath] = path
 	if method, ok := c.Meta[basetypes.MetaMethod].(string); ok {
-		c.ID = model.MakeContractID(c.Type, method+" "+path, method, "", path)
+		c.ID = contractmodel.MakeContractID(c.Type, method+" "+path, method, "", path)
 	}
-	reg.ReplaceByID(originalID, []model.Contract{c})
+	reg.ReplaceByID(originalID, []contractmodel.Contract{c})
 }
 
 // cloneMeta deep-copies the Meta map.

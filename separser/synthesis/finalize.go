@@ -1,23 +1,23 @@
 package synthesis
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/endpointresolve"
 	"github.com/winezer0/codeindex/separser/routeguard"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // finalizeContracts performs path resolution and false-positive filtering on single-file contracts.
-func finalizeContracts(input Input, contracts []model.Contract) []model.Contract {
+func finalizeContracts(input Input, contracts []contractmodel.Contract) []contractmodel.Contract {
 	resolver := endpointresolve.NewNodeResolver(input.FilePath, input.Nodes)
 	contracts = resolveHTTPPaths(contracts, resolver)
 	contracts, _ = routeguard.FilterHTTPPaths(contracts)
 	return contracts
 }
 
-func resolveHTTPPaths(contracts []model.Contract, resolver endpointresolve.Resolver) []model.Contract {
+func resolveHTTPPaths(contracts []contractmodel.Contract, resolver endpointresolve.Resolver) []contractmodel.Contract {
 	for i := range contracts {
-		if contracts[i].Type != model.ContractHTTP {
+		if contracts[i].Type != contractmodel.ContractHTTP {
 			continue
 		}
 		raw, _ := contracts[i].Meta[basetypes.MetaPath].(string)
@@ -25,7 +25,7 @@ func resolveHTTPPaths(contracts []model.Contract, resolver endpointresolve.Resol
 		if resolved == "" {
 			continue
 		}
-		contractID, canonicalPath, paramNames := model.MakeHTTPContractID(methodOf(contracts[i]), resolved)
+		contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(methodOf(contracts[i]), resolved)
 		contracts[i].ID = contractID
 		contracts[i].Meta[basetypes.MetaPath] = canonicalPath
 		contracts[i].Meta[basetypes.MetaContractID] = contractID
@@ -36,7 +36,7 @@ func resolveHTTPPaths(contracts []model.Contract, resolver endpointresolve.Resol
 	return contracts
 }
 
-func methodOf(c model.Contract) string {
+func methodOf(c contractmodel.Contract) string {
 	method, _ := c.Meta[basetypes.MetaMethod].(string)
 	if method == "" {
 		return "ANY"

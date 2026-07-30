@@ -79,12 +79,3 @@ func effectiveUnresolvedName(id string) string {
 	}
 	return ""
 }
-
-// UnresolvedRepoPrefix extracts the repository prefix from an unresolved target ID.
-// It returns an empty string for bare format, and the prefix portion for multi-repo composite format.
-func UnresolvedRepoPrefix(id string) string {
-	if idx := strings.Index(id, "::"+string(basetypes.UnresolvedNodePrefix)); idx >= 0 {
-		return id[:idx]
-	}
-	return ""
-}

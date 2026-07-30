@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -19,8 +19,8 @@ func (e *ThriftExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans Thrift patterns in source code and returns contracts.
-func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
-	var out []model.Contract
+func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+	var out []contractmodel.Contract
 	text := string(src)
 	if strings.HasSuffix(filePath, ".thrift") {
 		out = append(out, extractThriftProviders(filePath, text)...)
@@ -34,15 +34,15 @@ type thriftServiceSpec struct {
 	body string
 }
 
-func extractThriftProviders(filePath, text string) []model.Contract {
-	var out []model.Contract
+func extractThriftProviders(filePath, text string) []contractmodel.Contract {
+	var out []contractmodel.Contract
 	for _, service := range parseThriftServices(text) {
 		for _, methodName := range parseThriftMethods(service.body) {
-			contractID := model.MakeContractID(model.ContractThrift, methodName, methodName, service.name, "")
-			out = append(out, model.Contract{
+			contractID := contractmodel.MakeContractID(contractmodel.ContractThrift, methodName, methodName, service.name, "")
+			out = append(out, contractmodel.Contract{
 				ID:         contractID,
-				Type:       model.ContractThrift,
-				Role:       model.RoleProvider,
+				Type:       contractmodel.ContractThrift,
+				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
 				Confidence: 0.9,
@@ -92,7 +92,7 @@ func findClosingBrace(text string, openOffset int) int {
 	return -1
 }
 
-func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore.Store) []model.Contract {
+func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore.Store) []contractmodel.Contract {
 	if !isThriftConsumerFile(filePath) || !hasThriftConsumerEvidence(text) {
 		return nil
 	}
@@ -139,10 +139,10 @@ func thriftMethodConsumers(
 	lines []string,
 	fileNodes []*basetypes.Node,
 	clientServices map[string]string,
-) []model.Contract {
+) []contractmodel.Contract {
 	callRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(`)
 	seen := make(map[string]struct{})
-	var out []model.Contract
+	var out []contractmodel.Contract
 	for _, m := range callRe.FindAllStringSubmatchIndex(text, -1) {
 		receiver := text[m[2]:m[3]]
 		methodName := text[m[4]:m[5]]
@@ -150,18 +150,18 @@ func thriftMethodConsumers(
 		if !ok || methodName == "" || methodName == "Close" {
 			continue
 		}
-		lineNum := model.LineAtOffset(lines, m[0])
-		symbolID := model.FindEnclosingSymbol(fileNodes, lineNum)
+		lineNum := contractmodel.LineAtOffset(lines, m[0])
+		symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 		key := serviceName + "." + methodName + "." + symbolID
 		if _, exists := seen[key]; exists {
 			continue
 		}
 		seen[key] = struct{}{}
-		contractID := model.MakeContractID(model.ContractThrift, methodName, methodName, serviceName, "")
-		out = append(out, model.Contract{
+		contractID := contractmodel.MakeContractID(contractmodel.ContractThrift, methodName, methodName, serviceName, "")
+		out = append(out, contractmodel.Contract{
 			ID:         contractID,
-			Type:       model.ContractThrift,
-			Role:       model.RoleConsumer,
+			Type:       contractmodel.ContractThrift,
+			Role:       contractmodel.RoleConsumer,
 			SymbolID:   symbolID,
 			FilePath:   filePath,
 			Line:       lineNum,

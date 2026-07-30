@@ -2,7 +2,7 @@ package excludes
 
 import "testing"
 
-func TestIsVendored(t *testing.T) {
+func TestIsIgnoreDir(t *testing.T) {
 	tests := []struct {
 		path string
 		want bool
@@ -33,7 +33,7 @@ func TestIsVendored(t *testing.T) {
 		{"foo.tmp", false},
 	}
 	for _, tt := range tests {
-		if got := IsVendored(tt.path); got != tt.want {
+		if got := IsIgnoredDir(tt.path); got != tt.want {
 			t.Errorf("IsVendored(%q) = %v, want %v", tt.path, got, tt.want)
 		}
 	}

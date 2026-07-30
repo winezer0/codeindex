@@ -4,13 +4,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
 
 type testExtractor interface {
-	Extract(filePath string, src []byte, store memstore.Store) []model.Contract
+	Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract
 	SupportedLanguages() []string
 }
 
@@ -21,8 +21,8 @@ func TestCfgScanExtractors(t *testing.T) {
 		filePath   string
 		source     string
 		wantID     string
-		wantType   model.ContractType
-		wantRole   model.Role
+		wantType   contractmodel.ContractType
+		wantRole   contractmodel.Role
 		wantMeta   map[string]any
 		wantParams []string
 	}{
@@ -36,8 +36,8 @@ func TestCfgScanExtractors(t *testing.T) {
     _controller: '\Drupal\user\Controller\UserController::view'
   methods: [GET]`,
 			wantID:     "http::GET::/users/{p1}",
-			wantType:   model.ContractHTTP,
-			wantRole:   model.RoleProvider,
+			wantType:   contractmodel.ContractHTTP,
+			wantRole:   contractmodel.RoleProvider,
 			wantMeta:   map[string]any{basetypes.MetaFramework: basetypes.FrameworkDrupal, basetypes.MetaController: `\Drupal\user\Controller\UserController::view`},
 			wantParams: []string{"id"},
 		},
@@ -51,8 +51,8 @@ require (
 	github.com/gin-gonic/gin v1.10.0
 )`,
 			wantID:   "NODE::[contract]::[gin]::[]::[0]::[0]::[QualName:dependency]::[PkgName:github.com/gin-gonic/gin]",
-			wantType: model.ContractDependency,
-			wantRole: model.RoleConsumer,
+			wantType: contractmodel.ContractDependency,
+			wantRole: contractmodel.RoleConsumer,
 			wantMeta: map[string]any{basetypes.MetaModule: "github.com/gin-gonic/gin", basetypes.MetaVersion: "v1.10.0"},
 		},
 		{
@@ -61,8 +61,8 @@ require (
 			filePath:  "openapi.json",
 			source:    `{"openapi":"3.0.0","paths":{"/users/{id}":{"get":{"operationId":"getUser"}}}}`,
 			wantID:    "http::get::/users/{p1}",
-			wantType:  model.ContractOpenAPI,
-			wantRole:  model.RoleProvider,
+			wantType:  contractmodel.ContractOpenAPI,
+			wantRole:  contractmodel.RoleProvider,
 			wantMeta:  map[string]any{basetypes.MetaOperationID: "getUser", basetypes.MetaPath: "/users/{p1}"},
 		},
 		{
@@ -75,8 +75,8 @@ paths:
     post:
       operationId: createUser`,
 			wantID:   "http::post::/users",
-			wantType: model.ContractOpenAPI,
-			wantRole: model.RoleProvider,
+			wantType: contractmodel.ContractOpenAPI,
+			wantRole: contractmodel.RoleProvider,
 			wantMeta: map[string]any{basetypes.MetaOperationID: "createUser", basetypes.MetaPath: "/users"},
 		},
 		{
@@ -85,8 +85,8 @@ paths:
 			filePath:  "conf/routes",
 			source:    "GET     /users/:id     controllers.UserController.view(id: Long)",
 			wantID:    "http::GET::/users/{p1}",
-			wantType:  model.ContractHTTP,
-			wantRole:  model.RoleProvider,
+			wantType:  contractmodel.ContractHTTP,
+			wantRole:  contractmodel.RoleProvider,
 			wantMeta:  map[string]any{basetypes.MetaFramework: basetypes.FrameworkPlay, basetypes.MetaController: "controllers.UserController.view(id:"},
 		},
 		{
@@ -95,8 +95,8 @@ paths:
 			filePath:   "app/users/[id]/route.ts",
 			source:     "export function GET() {}",
 			wantID:     "http::ANY::/users/{p1}",
-			wantType:   model.ContractHTTP,
-			wantRole:   model.RoleProvider,
+			wantType:   contractmodel.ContractHTTP,
+			wantRole:   contractmodel.RoleProvider,
 			wantMeta:   map[string]any{basetypes.MetaFramework: basetypes.FrameworkNextJSApp, basetypes.MetaFilePattern: "route"},
 			wantParams: []string{"id"},
 		},

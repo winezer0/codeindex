@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -28,12 +28,12 @@ func (e *DrupalExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans route definitions in Drupal routing.yml and returns contracts.
-func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	if !strings.Contains(filePath, ".routing.yml") {
 		return nil
 	}
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	text := string(src)
 
 	for _, m := range drupalRouteRe.FindAllStringSubmatchIndex(text, -1) {
@@ -43,7 +43,7 @@ func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.St
 		method := findMethod(text, m[0])
 		ctrl := findController(text, m[0])
 
-		contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, path)
+		contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
 		meta := map[string]any{
 			basetypes.MetaPath:       canonicalPath,
 			basetypes.MetaMethod:     method,
@@ -55,10 +55,10 @@ func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.St
 		if len(paramNames) > 0 {
 			meta[basetypes.MetaPathParams] = paramNames
 		}
-		out = append(out, model.Contract{
+		out = append(out, contractmodel.Contract{
 			ID:         contractID,
-			Type:       model.ContractHTTP,
-			Role:       model.RoleProvider,
+			Type:       contractmodel.ContractHTTP,
+			Role:       contractmodel.RoleProvider,
 			FilePath:   filePath,
 			Meta:       meta,
 			Confidence: 0.95,

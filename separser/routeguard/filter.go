@@ -1,14 +1,14 @@
 package routeguard
 
 import (
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // ShouldFilter determines whether a single contract should be filtered.
 // Parameter c is the contract to check; returns true if the path is not an HTTP route.
-func ShouldFilter(c model.Contract) bool {
-	if c.Type != model.ContractHTTP || c.Role != model.RoleProvider {
+func ShouldFilter(c contractmodel.Contract) bool {
+	if c.Type != contractmodel.ContractHTTP || c.Role != contractmodel.RoleProvider {
 		return false
 	}
 	path, ok := c.Meta[basetypes.MetaPath].(string)
@@ -20,8 +20,8 @@ func ShouldFilter(c model.Contract) bool {
 
 // FilterHTTPPaths filters out non-HTTP path contracts.
 // Parameter contracts is the list of contracts; returns the kept list and the number filtered.
-func FilterHTTPPaths(contracts []model.Contract) (kept []model.Contract, removed int) {
-	kept = make([]model.Contract, 0, len(contracts))
+func FilterHTTPPaths(contracts []contractmodel.Contract) (kept []contractmodel.Contract, removed int) {
+	kept = make([]contractmodel.Contract, 0, len(contracts))
 	for _, c := range contracts {
 		if ShouldFilter(c) {
 			removed++

@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/contractmodel"
+	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/memstore"
 )
@@ -22,19 +22,19 @@ func (e *PlayExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans route definitions in Play routes files and returns contracts.
-func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Store) []model.Contract {
+func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
 	if !strings.Contains(filePath, "routes") {
 		return nil
 	}
 
-	var out []model.Contract
+	var out []contractmodel.Contract
 	text := string(src)
 
 	for _, m := range playRouteRe.FindAllStringSubmatchIndex(text, -1) {
 		method := text[m[2]:m[3]]
 		path := text[m[4]:m[5]]
 		ctrl := text[m[6]:m[7]]
-		contractID, canonicalPath, paramNames := model.MakeHTTPContractID(method, path)
+		contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
 
 		meta := map[string]any{
 			basetypes.MetaPath:       canonicalPath,
@@ -46,10 +46,10 @@ func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.Stor
 		if len(paramNames) > 0 {
 			meta[basetypes.MetaPathParams] = paramNames
 		}
-		out = append(out, model.Contract{
+		out = append(out, contractmodel.Contract{
 			ID:         contractID,
-			Type:       model.ContractHTTP,
-			Role:       model.RoleProvider,
+			Type:       contractmodel.ContractHTTP,
+			Role:       contractmodel.RoleProvider,
 			FilePath:   filePath,
 			Meta:       meta,
 			Confidence: 0.95,
