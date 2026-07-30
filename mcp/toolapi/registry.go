@@ -2,14 +2,12 @@
 package toolapi
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"sort"
 	"time"
 
-	"github.com/winezer0/codeindex/mcp"
+	"github.com/winezer0/codeindex/mcp/query"
 )
 
 var (
@@ -45,7 +43,7 @@ type ToolInfo struct {
 type Registry struct {
 	tools       map[string]Tool
 	metrics     *performanceMetrics
-	environment mcp.QueryEnvironment
+	environment query.QueryEnvironment
 }
 
 // NewRegistry 基于 MCP 查询服务创建默认工具注册表。
@@ -56,7 +54,7 @@ type Registry struct {
 // 返回值：
 //   - *Registry：包含 P0 查询能力的工具注册表。
 //   - error：service 为空时返回 ErrNilService。
-func NewRegistry(service *mcp.Service) (*Registry, error) {
+func NewRegistry(service *query.Service) (*Registry, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}
@@ -159,7 +157,7 @@ func executionPath(toolName string, capabilities map[string]bool) string {
 	return "fallback"
 }
 
-func (r *Registry) registerDefaults(service *mcp.Service) {
+func (r *Registry) registerDefaults(service *query.Service) {
 	r.register(Tool{
 		Name:        "codeindex_status",
 		Description: "Report graph database health, counts, repositories, and available query capabilities.",
@@ -182,6 +180,36 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 			"kinds":       stringArraySchema("Optional node kind filters."),
 		}, []string{"query"}),
 		Handler: wrap(service.SearchSymbols),
+	})
+	r.register(Tool{
+		Name:        "get_audit_context",
+		Description: "Aggregate bounded symbol, file, call, impact, and entrypoint evidence for audit navigation.",
+		InputSchema: objectSchema(map[string]any{
+			"entry": stringSchema("Optional entry point or symbol query."), "symbol": stringSchema("Optional symbol query."),
+			"file_path": stringSchema("Optional repository-relative file path."), "max_depth": integerSchema("Maximum traversal depth."),
+			"limit": integerSchema("Maximum results per section."), "scan_budget": integerSchema("Maximum graph edges scanned."),
+			"include_dataflow": map[string]any{"type": "boolean", "description": "Include local data-flow evidence."},
+		}, nil),
+		Handler: wrap(service.GetAuditContext),
+	})
+	r.register(Tool{
+		Name:        "find_reachable_sinks",
+		Description: "Find caller-specified sink patterns reachable by calls from an entry symbol.",
+		InputSchema: objectSchema(map[string]any{
+			"entry": stringSchema("Entry symbol query."), "sink_patterns": stringArraySchema("Sink names, IDs, qualified names, or glob patterns."),
+			"max_depth": integerSchema("Maximum call traversal depth."), "limit": integerSchema("Maximum sinks."), "scan_budget": integerSchema("Maximum graph edges scanned."),
+		}, []string{"entry", "sink_patterns"}),
+		Handler: wrap(service.FindReachableSinks),
+	})
+	r.register(Tool{
+		Name:        "find_source_to_sink_candidates",
+		Description: "Find static data-flow candidates from caller-specified source and sink patterns without built-in security rules.",
+		InputSchema: objectSchema(map[string]any{
+			"source_patterns": stringArraySchema("Source names, IDs, qualified names, or glob patterns."), "sink_patterns": stringArraySchema("Sink names, IDs, qualified names, or glob patterns."),
+			"repo_prefix": stringSchema("Optional repository prefix filter."), "language": stringSchema("Optional language filter."),
+			"max_depth": integerSchema("Maximum data-flow traversal depth."), "limit": integerSchema("Maximum candidate pairs."), "candidate_limit": integerSchema("Maximum source or sink candidates per pattern set."), "scan_budget": integerSchema("Maximum graph nodes and edges scanned."), "min_tier": stringSchema("Minimum accepted confidence tier."),
+		}, []string{"source_patterns", "sink_patterns"}),
+		Handler: wrap(service.FindSourceToSinkCandidates),
 	})
 	r.register(Tool{
 		Name:        "get_symbol_context",
@@ -261,6 +289,7 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 			"repo_prefix":   stringSchema("Optional repository prefix filter."),
 			"include_tests": map[string]any{"type": "boolean", "description": "Include test entry points."},
 			"limit":         integerSchema("Maximum number of results."),
+			"scan_budget":   integerSchema("Maximum graph nodes scanned."),
 		}, nil),
 		Handler: wrap(service.FindEntrypoints),
 	})
@@ -277,64 +306,4 @@ func (r *Registry) registerDefaults(service *mcp.Service) {
 	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(map[string]any{"repo_prefix": stringSchema("Optional repository prefix filter."), "limit": integerSchema("Maximum number of results.")}, nil), Handler: wrap(service.RiskHotspots)})
 	r.register(Tool{Name: "dependency_impact", Description: "Find bounded reverse dependency impact paths.", InputSchema: objectSchema(map[string]any{"target": stringSchema("Target node ID or symbol query."), "max_depth": integerSchema("Maximum reverse traversal depth."), "limit": integerSchema("Maximum affected nodes."), "scan_budget": integerSchema("Maximum scanned edges.")}, []string{"target"}), Handler: wrap(service.DependencyImpact)})
 	r.register(Tool{Name: "explain_node_edges", Description: "Explain a node's adjacent graph edges and evidence.", InputSchema: objectSchema(map[string]any{"id": stringSchema("Exact node ID."), "query": stringSchema("Node query."), "max_edges": integerSchema("Maximum evidence edges per edge type.")}, nil), Handler: wrap(service.ExplainNodeEdges)})
-}
-
-func objectSchema(properties map[string]any, required []string) map[string]any {
-	if properties == nil {
-		properties = map[string]any{}
-	}
-	out := map[string]any{
-		"type":       "object",
-		"properties": properties,
-	}
-	if len(required) > 0 {
-		out["required"] = required
-	}
-	return out
-}
-
-func callQuerySchema() map[string]any {
-	return objectSchema(map[string]any{
-		"symbol":      stringSchema("Target symbol query."),
-		"depth":       integerSchema("Maximum call graph traversal depth."),
-		"limit":       integerSchema("Maximum number of results."),
-		"scan_budget": integerSchema("Maximum number of scanned edges."),
-	}, []string{"symbol"})
-}
-
-func stringSchema(description string) map[string]any {
-	return map[string]any{"type": "string", "description": description}
-}
-
-func integerSchema(description string) map[string]any {
-	return map[string]any{"type": "integer", "description": description}
-}
-
-func stringArraySchema(description string) map[string]any {
-	return map[string]any{
-		"type":        "array",
-		"description": description,
-		"items":       map[string]any{"type": "string"},
-	}
-}
-
-func wrap[Req any, Res any](fn func(Req) (Res, error)) Handler {
-	return func(payload json.RawMessage) (any, error) {
-		var req Req
-		if err := decode(payload, &req); err != nil {
-			return nil, err
-		}
-		return fn(req)
-	}
-}
-
-func decode(payload json.RawMessage, out any) error {
-	trimmed := bytes.TrimSpace(payload)
-	if len(trimmed) == 0 {
-		trimmed = []byte("{}")
-	}
-	if err := json.Unmarshal(trimmed, out); err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalidRequest, err)
-	}
-	return nil
 }

@@ -1,4 +1,4 @@
-package mcp_test
+package query_test
 
 import (
 	"os"
@@ -9,7 +9,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/mcp"
+	"github.com/winezer0/codeindex/mcp/contract"
+	"github.com/winezer0/codeindex/mcp/query"
 	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -79,11 +80,11 @@ func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 	source := singleNodeByName(t, store, "input")
 	local := singleNodeByName(t, store, "copied")
 	target := singleNodeByName(t, store, "value")
-	service, err := mcp.NewService(store)
+	service, err := query.NewService(store)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	result, err := service.FindDataflowPaths(mcp.DataflowPathsRequest{
+	result, err := service.FindDataflowPaths(contract.DataflowPathsRequest{
 		SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID},
 		MaxDepth: 4, Limit: 4, ScanBudget: 100,
 	})
@@ -136,7 +137,7 @@ func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 
 func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
 	t.Helper()
-	service, err := mcp.NewService(store)
+	service, err := query.NewService(store)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -157,19 +158,19 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	alpha := singleNodeByName(t, store, "Alpha")
 	beta := singleNodeByName(t, store, "Beta")
 	spy := &sqliteCapabilitySpy{Reader: store, store: store}
-	service, err := mcp.NewService(spy)
+	service, err := query.NewService(spy)
 	if err != nil {
 		t.Fatalf("NewService spy: %v", err)
 	}
-	summary, err := service.GetFileSummary(mcp.FileSummaryRequest{FilePath: alpha.FilePath})
+	summary, err := service.GetFileSummary(contract.FileSummaryRequest{FilePath: alpha.FilePath})
 	if err != nil || len(summary.Symbols) < 3 || spy.fileSubgraphs != 1 {
 		t.Fatalf("file summary symbols=%d calls=%d err=%v, want SQLite subgraph path", len(summary.Symbols), spy.fileSubgraphs, err)
 	}
-	paths, err := service.TraceCallPath(mcp.CallPathRequest{Source: "main", Target: beta.ID, MaxDepth: 3})
+	paths, err := service.TraceCallPath(contract.CallPathRequest{Source: "main", Target: beta.ID, MaxDepth: 3})
 	if err != nil || len(paths.Paths) != 1 || paths.ScannedNodes != 3 || paths.ScannedEdges != 2 || paths.Truncated {
 		t.Fatalf("call paths=%+v err=%v, want complete budgeted evidence path", paths, err)
 	}
-	hotspots, err := service.RiskHotspots(mcp.RiskHotspotsRequest{Limit: 10})
+	hotspots, err := service.RiskHotspots(contract.RiskHotspotsRequest{Limit: 10})
 	if err != nil || len(hotspots.Hotspots) == 0 || spy.nodeFanQueries != 1 {
 		t.Fatalf("hotspots=%+v fan queries=%d err=%v, want aggregator path", hotspots, spy.nodeFanQueries, err)
 	}

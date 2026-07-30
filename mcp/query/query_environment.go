@@ -1,15 +1,11 @@
-package mcp
+package query
 
 import (
 	"reflect"
 	"strings"
-)
 
-// QueryEnvironment 描述查询服务的后端类别和可选只读能力。
-type QueryEnvironment struct {
-	Backend      string
-	Capabilities map[string]bool
-}
+	"github.com/winezer0/codeindex/mcp/contract"
+)
 
 // Environment 返回不包含仓库数据的查询执行环境快照。
 //
@@ -17,9 +13,9 @@ type QueryEnvironment struct {
 //   - QueryEnvironment：稳定后端类别和可选能力集合。
 func (s *Service) Environment() QueryEnvironment {
 	if s == nil || s.store == nil {
-		return QueryEnvironment{Backend: "unknown"}
+		return contract.QueryEnvironment{Backend: "unknown"}
 	}
-	return QueryEnvironment{
+	return contract.QueryEnvironment{
 		Backend:      backendName(reflect.TypeOf(s.store)),
 		Capabilities: capabilities(s.store),
 	}

@@ -521,3 +521,23 @@
 
 - Removed `.github/workflows/test.yml` because the repository should not advertise a GitHub Actions test gate that depends on sibling checkout layout and repeatedly reports remote workflow failures.
 - The supported test entrypoints remain local `go test ./...` and `scripts/test.ps1` / `scripts/test.cmd`; CI can be reintroduced later only after the multi-repository checkout and Go toolchain assumptions are made explicit.
+
+## 2026-07-29 MCP package boundary refactor
+
+- Moved stable MCP request/result DTOs, sentinel errors, query contract version, and query environment metadata to `mcp/contract`; this is the transport-independent public contract.
+- Moved graph-store-backed use cases to `mcp/query`. The old root `mcp` Go package was deliberately removed, so callers must import `mcp/query` for services and `mcp/contract` for DTOs.
+- Kept query-local aliases for contract DTOs to avoid duplicating conversion logic while allowing existing query method signatures to remain stable under their new import path.
+- Split tool schema construction and JSON decoding from the registry. Tool names, JSON schemas, HTTP routes, JSON-RPC behavior, and bounded-query semantics remain unchanged.
+
+## 2026-07-29 audit navigation MCPs
+
+- Added `get_audit_context`, `find_reachable_sinks`, and `find_source_to_sink_candidates`. The latter accepts caller-provided source and sink patterns only; codeindex owns no vulnerability rule catalogue and has no runtime dependency on mgsast.
+- Kept the surface small by enhancing existing tools instead of adding overlapping `codeindex_prepare`, `get_symbol_evidence`, or `explain_path` tools. Status now includes a read-only preparation state; symbol search includes resolution metadata; graph paths include edge explanations.
+- Pattern matching accepts exact node ID/name/qualified name and Go path-style glob patterns. Results remain static graph evidence and do not establish exploitability.
+
+## 2026-07-29 bounded audit-query hardening
+
+- Audit aggregation and candidate queries now consume one shared scan budget. A zero remaining budget short-circuits instead of reaching a child query that would restore its default budget.
+- Source/sink strings now mean exact identifiers unless they contain an explicit Go path-style glob. Candidate enumeration is bounded by both scan budget and `candidate_limit`; broad substring matching was removed.
+- `preparation.state` describes query availability while `preparation.freshness` separately reports `verified`, `stale`, or `unknown`. Graphs without persisted repository metadata are queryable but never claimed fresh.
+- Symbol resolution counts untruncated exact candidates from the graph store. Ambiguous exact matches have no recommended result.

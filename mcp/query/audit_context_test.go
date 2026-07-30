@@ -1,0 +1,87 @@
+package query
+
+import "testing"
+
+func TestAuditNavigationQueries(t *testing.T) {
+	svc := newTestService(t)
+	tests := []struct {
+		name string
+		run  func(*testing.T)
+	}{
+		{
+			name: "audit context aggregates graph evidence",
+			run: func(t *testing.T) {
+				result, err := svc.GetAuditContext(AuditContextRequest{Symbol: "Handle", MaxDepth: 2, Limit: 5, ScanBudget: 90, IncludeDataflow: true})
+				if err != nil {
+					t.Fatalf("GetAuditContext: %v", err)
+				}
+				if result.Anchor == nil || result.Anchor.ID != "main.go::Handle" || result.SymbolContext == nil || result.Callees == nil || result.Impact == nil {
+					t.Fatalf("context = %+v, want aggregate evidence", result)
+				}
+			},
+		},
+		{
+			name: "reachable sinks matches caller pattern",
+			run: func(t *testing.T) {
+				result, err := svc.FindReachableSinks(ReachableSinksRequest{Entry: "Handle", SinkPatterns: []string{"*Command"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
+				if err != nil {
+					t.Fatalf("FindReachableSinks: %v", err)
+				}
+				if len(result.Sinks) != 2 || result.Sinks[1].ID != "std::os/exec::Command" || len(result.Paths) != 2 {
+					t.Fatalf("reachable sinks = %+v", result)
+				}
+			},
+		},
+		{
+			name: "source sink candidates use caller patterns",
+			run: func(t *testing.T) {
+				result, err := svc.FindSourceToSinkCandidates(SourceSinkCandidatesRequest{SourcePatterns: []string{"input"}, SinkPatterns: []string{"cmd"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
+				if err != nil {
+					t.Fatalf("FindSourceToSinkCandidates: %v", err)
+				}
+				if len(result.Candidates) != 1 || result.Candidates[0].Source.ID != "main.go::Handle#param:input" || result.Candidates[0].Sink.ID != "main.go::RunCommand#param:cmd" {
+					t.Fatalf("candidates = %+v", result)
+				}
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, test.run)
+	}
+}
+
+func TestSearchResolutionAndPreparationState(t *testing.T) {
+	svc := newTestService(t)
+	hits, err := svc.SearchSymbols(SearchSymbolsRequest{Query: "Handle", Limit: 5})
+	if err != nil {
+		t.Fatalf("SearchSymbols: %v", err)
+	}
+	if len(hits) != 1 || hits[0].ResolutionState != "exact" || !hits[0].Recommended || hits[0].CandidateCount != 1 {
+		t.Fatalf("hits = %+v, want exact recommended resolution", hits)
+	}
+	status, err := svc.CodeindexStatus()
+	if err != nil {
+		t.Fatalf("CodeindexStatus: %v", err)
+	}
+	if status.Preparation.State != "ready" || status.Preparation.Freshness != "unknown" || status.Preparation.RepoCount != 0 {
+		t.Fatalf("preparation = %+v, want queryable graph with unknown freshness", status.Preparation)
+	}
+}
+
+func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
+	svc := newTestService(t)
+	context, err := svc.GetAuditContext(AuditContextRequest{Symbol: "Handle", ScanBudget: 1})
+	if err != nil {
+		t.Fatalf("GetAuditContext: %v", err)
+	}
+	if !context.Truncated || context.Callees != nil || len(context.Uncertainties) != 1 {
+		t.Fatalf("context = %+v, want shared-budget truncation before callees", context)
+	}
+	candidates, err := svc.FindSourceToSinkCandidates(SourceSinkCandidatesRequest{SourcePatterns: []string{"put"}, SinkPatterns: []string{"cmd"}, ScanBudget: 90})
+	if err != nil {
+		t.Fatalf("FindSourceToSinkCandidates: %v", err)
+	}
+	if len(candidates.Candidates) != 0 {
+		t.Fatalf("substring pattern returned candidates = %+v", candidates)
+	}
+}

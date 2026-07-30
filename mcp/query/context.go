@@ -1,4 +1,4 @@
-package mcp
+package query
 
 import (
 	"github.com/winezer0/codeindex/others/dataflow"
@@ -29,14 +29,18 @@ func (s *Service) GetSymbolContext(req SymbolContextRequest) (SymbolContextResul
 	kinds := edgeKindSet(req.EdgeKinds)
 	inEdges := s.store.GetInEdges(n.ID)
 	outEdges := s.store.GetOutEdges(n.ID)
-	return SymbolContextResult{
+	result := SymbolContextResult{
 		Node:      nodeInfo(n),
 		InEdges:   edgeInfos(inEdges, limit, kinds),
 		OutEdges:  edgeInfos(outEdges, limit, kinds),
 		Callers:   s.nodesFromEdges(inEdges, true, basetypes.EdgeCalls, limit),
 		Callees:   s.nodesFromEdges(outEdges, false, basetypes.EdgeCalls, limit),
 		DataFlows: s.symbolDataflowEdges(n.ID, inEdges, outEdges, limit),
-	}, nil
+	}
+	if req.ID == "" && req.Query != "" && len(s.store.FindNodesByName(req.Query)) > 1 {
+		result.Uncertainties = []string{"symbol_query_is_ambiguous"}
+	}
+	return result, nil
 }
 
 func (s *Service) nodesFromEdges(

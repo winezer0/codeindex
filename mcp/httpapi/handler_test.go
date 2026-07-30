@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/mcp"
+	mcp "github.com/winezer0/codeindex/mcp/query"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -39,8 +39,8 @@ func assertStableToolNames(t *testing.T, tools []toolapi.ToolInfo) {
 	t.Helper()
 	want := []string{
 		"codeindex_status", "dead_code_candidates", "dependency_impact",
-		"explain_node_edges", "find_callees", "find_callers", "find_dataflow_paths", "find_entrypoints", "flow_between",
-		"get_file_summary", "get_symbol_context", "query_performance_report", "risk_hotspots", "search_symbols", "trace_call_path",
+		"explain_node_edges", "find_callees", "find_callers", "find_dataflow_paths", "find_entrypoints", "find_reachable_sinks", "find_source_to_sink_candidates", "flow_between",
+		"get_audit_context", "get_file_summary", "get_symbol_context", "query_performance_report", "risk_hotspots", "search_symbols", "trace_call_path",
 	}
 	if len(tools) != len(want) {
 		t.Fatalf("tool count = %d, want %d", len(tools), len(want))

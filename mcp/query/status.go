@@ -1,7 +1,8 @@
-package mcp
+package query
 
 import (
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -33,7 +34,12 @@ func (s *Service) CodeindexStatus() (StatusResult, error) {
 		RepoStats:            make(map[string]GraphSummary, len(repoStats)),
 	}
 	for repo, stat := range repoStats {
-		result.RepoStats[repo] = graphSummary(stat)
+		result.RepoStats[repo] = GraphSummary{
+			TotalNodes: stat.TotalNodes,
+			TotalEdges: stat.TotalEdges,
+			ByKind:     stat.ByKind,
+			ByLanguage: stat.ByLanguage,
+		}
 	}
 	if len(result.RepoStats) == 0 {
 		result.RepoStats = nil
@@ -43,7 +49,42 @@ func (s *Service) CodeindexStatus() (StatusResult, error) {
 		result.Ready = false
 		return result, err
 	}
+	result.Preparation = preparationResult(result)
 	return result, nil
+}
+
+func preparationResult(status StatusResult) PreparationResult {
+	result := PreparationResult{State: "ready", Freshness: "unknown", RepoCount: len(status.RepoPrefixes)}
+	for language := range status.ByLanguage {
+		result.Languages = append(result.Languages, language)
+	}
+	for capability, available := range status.Capabilities {
+		if available {
+			result.Capabilities = append(result.Capabilities, capability)
+		}
+	}
+	sort.Strings(result.Languages)
+	sort.Strings(result.Capabilities)
+	if !status.Ready {
+		result.State = "missing"
+		result.Freshness = "unknown"
+		result.Reasons = []string{"graph_has_no_nodes"}
+		return result
+	}
+	for _, index := range status.RepoIndexes {
+		if index.Dirty {
+			result.Freshness = "stale"
+			result.Reasons = append(result.Reasons, "repository_index_dirty")
+		}
+	}
+	if len(status.RepoIndexes) < len(status.RepoPrefixes) && result.State == "ready" {
+		result.State = "partial"
+		result.Reasons = append(result.Reasons, "repository_freshness_unavailable")
+	}
+	if len(status.RepoIndexes) == len(status.RepoPrefixes) && len(status.RepoPrefixes) > 0 && result.Freshness != "stale" {
+		result.Freshness = "verified"
+	}
+	return result
 }
 
 func countFiles(store graph_store.Reader) int {

@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/mcp"
 	"github.com/winezer0/codeindex/mcp/httpapi"
 	mcpjsonrpc "github.com/winezer0/codeindex/mcp/jsonrpc"
+	"github.com/winezer0/codeindex/mcp/query"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 )
 
@@ -87,7 +87,7 @@ func run(parent context.Context, args cliArgs) (err error) {
 		}
 	}()
 
-	service, err := mcp.NewService(store)
+	service, err := query.NewService(store)
 	if err != nil {
 		return fmt.Errorf("create mcp service: %w", err)
 	}

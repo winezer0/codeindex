@@ -1,4 +1,4 @@
-package mcp
+package query
 
 import (
 	"sort"

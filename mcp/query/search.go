@@ -1,4 +1,4 @@
-package mcp
+package query
 
 import (
 	"sort"
@@ -22,12 +22,54 @@ func (s *Service) SearchSymbols(req SearchSymbolsRequest) ([]SymbolSearchHit, er
 	limit := clampLimit(req.Limit)
 	kindFilter := nodeKindSet(req.Kinds)
 	if bundles, ok := s.searchSymbolBundles(req.Query, limit*2); ok {
-		return filterBundleHits(bundles, req.RepoPrefix, req.Language, kindFilter, limit), nil
+		return s.decorateResolution(filterBundleHits(bundles, req.RepoPrefix, req.Language, kindFilter, limit), req, kindFilter), nil
 	}
 	if hits, ok := s.searchSymbolFTS(req.Query, limit*2); ok {
-		return s.filterFTSHits(hits, req.RepoPrefix, req.Language, kindFilter, limit), nil
+		return s.decorateResolution(s.filterFTSHits(hits, req.RepoPrefix, req.Language, kindFilter, limit), req, kindFilter), nil
 	}
-	return s.searchSymbolsFallback(req, limit, kindFilter), nil
+	return s.decorateResolution(s.searchSymbolsFallback(req, limit, kindFilter), req, kindFilter), nil
+}
+
+func (s *Service) decorateResolution(hits []SymbolSearchHit, req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) []SymbolSearchHit {
+	if len(hits) == 0 {
+		return hits
+	}
+	exactCount := s.exactCandidateCount(req, kinds)
+	state := "fuzzy"
+	if exactCount == 1 {
+		state = "exact"
+	} else if exactCount > 1 {
+		state = "ambiguous"
+	}
+	recommended := -1
+	for index, hit := range hits {
+		if state == "exact" && (hit.Node.ID == req.Query || hit.Node.QualName == req.Query || hit.Node.Name == req.Query) {
+			recommended = index
+			break
+		}
+	}
+	for index := range hits {
+		hits[index].ResolutionState = state
+		hits[index].CandidateCount = exactCount
+		hits[index].Recommended = index == recommended
+	}
+	return hits
+}
+
+func (s *Service) exactCandidateCount(req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) int {
+	if node := s.store.GetNode(req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
+		return 1
+	}
+	if node := s.store.GetNodeByQualName(req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
+		return 1
+	}
+	count := 0
+	for _, node := range s.store.FindNodesByName(req.Query) {
+		if nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
+			count++
+		}
+	}
+	return count
 }
 
 func (s *Service) searchSymbolBundles(query string, limit int) ([]graph_store.SymbolBundle, bool) {

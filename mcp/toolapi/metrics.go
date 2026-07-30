@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/codeindex/mcp"
+	"github.com/winezer0/codeindex/mcp/contract"
 )
 
 const metricsWindowCapacity = 256
@@ -117,17 +117,21 @@ func percentile(sortedValues []int64, percent int) int64 {
 
 func resultScanStats(result any) (int, int, string) {
 	switch value := result.(type) {
-	case mcp.FileSummaryResult:
+	case contract.FileSummaryResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case mcp.CallQueryResult:
+	case contract.CallQueryResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case mcp.CallPathResult:
+	case contract.CallPathResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case mcp.FlowBetweenResult:
+	case contract.FlowBetweenResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case mcp.DataflowPathsResult:
+	case contract.DataflowPathsResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
-	case mcp.DependencyImpactResult:
+	case contract.DependencyImpactResult:
+		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
+	case contract.ReachableSinksResult:
+		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
+	case contract.SourceSinkCandidatesResult:
 		return value.ScannedNodes, value.ScannedEdges, value.TruncationReason
 	default:
 		return 0, 0, ""

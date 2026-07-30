@@ -1,4 +1,4 @@
-package mcp
+package contract
 
 const (
 	// QueryContractVersion 是规则中立查询结果的消费契约版本。

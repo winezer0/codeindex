@@ -1,4 +1,4 @@
-package mcp
+package query
 
 const (
 	defaultScanBudget = 5000
@@ -19,6 +19,45 @@ type queryStats struct {
 	scannedEdges     int
 	truncated        bool
 	truncationReason string
+}
+
+type queryBudgetTracker struct {
+	remaining int
+	stats     queryStats
+}
+
+func newQueryBudgetTracker(scanBudget int) *queryBudgetTracker {
+	return &queryBudgetTracker{remaining: positiveOrDefault(scanBudget, defaultScanBudget)}
+}
+
+func (t *queryBudgetTracker) allowNode() bool {
+	if t.remaining <= 0 {
+		t.stats.truncate(truncationScanBudget)
+		return false
+	}
+	t.remaining--
+	t.stats.scannedNodes++
+	return true
+}
+
+func (t *queryBudgetTracker) allowEdges(count int) int {
+	if count > t.remaining {
+		t.stats.scannedEdges += t.remaining
+		t.remaining = 0
+		t.stats.truncate(truncationScanBudget)
+		return 0
+	}
+	t.remaining -= count
+	t.stats.scannedEdges += count
+	return t.remaining
+}
+
+func (t *queryBudgetTracker) consumeResult(nodes, edges int, truncated bool, reason string) {
+	t.stats.scannedNodes += nodes
+	t.allowEdges(edges)
+	if truncated {
+		t.stats.truncate(reason)
+	}
 }
 
 func normalizeBudget(limit, maxDepth, scanBudget int) queryBudget {

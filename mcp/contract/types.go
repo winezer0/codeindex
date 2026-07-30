@@ -1,9 +1,8 @@
-package mcp
+package contract
 
 import (
 	"time"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -52,6 +51,17 @@ type StatusResult struct {
 	RepoIndexes          map[string]RepoIndex    `json:"repo_indexes,omitempty"`
 	DBBytes              int64                   `json:"db_bytes,omitempty"`
 	WALBytes             int64                   `json:"wal_bytes,omitempty"`
+	Preparation          PreparationResult       `json:"preparation"`
+}
+
+// PreparationResult describes whether the loaded index is usable without writing it.
+type PreparationResult struct {
+	State        string   `json:"state"`
+	Freshness    string   `json:"freshness"`
+	Reasons      []string `json:"reasons,omitempty"`
+	Languages    []string `json:"languages,omitempty"`
+	RepoCount    int      `json:"repo_count"`
+	Capabilities []string `json:"capabilities,omitempty"`
 }
 
 // GraphSummary contains per-repository graph counts.
@@ -84,10 +94,13 @@ type SearchSymbolsRequest struct {
 
 // SymbolSearchHit is a ranked symbol search result.
 type SymbolSearchHit struct {
-	Node     NodeInfo   `json:"node"`
-	Score    float64    `json:"score"`
-	InEdges  []EdgeInfo `json:"in_edges,omitempty"`
-	OutEdges []EdgeInfo `json:"out_edges,omitempty"`
+	Node            NodeInfo   `json:"node"`
+	Score           float64    `json:"score"`
+	InEdges         []EdgeInfo `json:"in_edges,omitempty"`
+	OutEdges        []EdgeInfo `json:"out_edges,omitempty"`
+	ResolutionState string     `json:"resolution_state,omitempty"`
+	CandidateCount  int        `json:"candidate_count,omitempty"`
+	Recommended     bool       `json:"recommended,omitempty"`
 }
 
 // SymbolContextRequest identifies a symbol and limits edge expansion.
@@ -100,12 +113,13 @@ type SymbolContextRequest struct {
 
 // SymbolContextResult describes a symbol with nearby graph evidence.
 type SymbolContextResult struct {
-	Node      NodeInfo   `json:"node"`
-	InEdges   []EdgeInfo `json:"in_edges,omitempty"`
-	OutEdges  []EdgeInfo `json:"out_edges,omitempty"`
-	Callers   []NodeInfo `json:"callers,omitempty"`
-	Callees   []NodeInfo `json:"callees,omitempty"`
-	DataFlows []EdgeInfo `json:"data_flows,omitempty"`
+	Node          NodeInfo   `json:"node"`
+	InEdges       []EdgeInfo `json:"in_edges,omitempty"`
+	OutEdges      []EdgeInfo `json:"out_edges,omitempty"`
+	Callers       []NodeInfo `json:"callers,omitempty"`
+	Callees       []NodeInfo `json:"callees,omitempty"`
+	DataFlows     []EdgeInfo `json:"data_flows,omitempty"`
+	Uncertainties []string   `json:"uncertainties,omitempty"`
 }
 
 // FileSummaryRequest identifies a file graph slice.
@@ -169,8 +183,82 @@ type CallPathResult struct {
 
 // GraphPath is an ordered graph traversal path.
 type GraphPath struct {
-	NodeIDs []string   `json:"node_ids"`
-	Edges   []EdgeInfo `json:"edges,omitempty"`
+	NodeIDs      []string   `json:"node_ids"`
+	Edges        []EdgeInfo `json:"edges,omitempty"`
+	Explanations []string   `json:"explanations,omitempty"`
+}
+
+// AuditContextRequest configures a bounded audit-navigation context query.
+type AuditContextRequest struct {
+	Entry           string `json:"entry,omitempty"`
+	Symbol          string `json:"symbol,omitempty"`
+	FilePath        string `json:"file_path,omitempty"`
+	MaxDepth        int    `json:"max_depth,omitempty"`
+	Limit           int    `json:"limit,omitempty"`
+	ScanBudget      int    `json:"scan_budget,omitempty"`
+	IncludeDataflow bool   `json:"include_dataflow,omitempty"`
+}
+
+// AuditContextResult aggregates bounded graph evidence for an audit anchor.
+type AuditContextResult struct {
+	Anchor        *NodeInfo               `json:"anchor,omitempty"`
+	SymbolContext *SymbolContextResult    `json:"symbol_context,omitempty"`
+	FileSummary   *FileSummaryResult      `json:"file_summary,omitempty"`
+	Callers       *CallQueryResult        `json:"callers,omitempty"`
+	Callees       *CallQueryResult        `json:"callees,omitempty"`
+	Impact        *DependencyImpactResult `json:"impact,omitempty"`
+	Entrypoints   []EntrypointFinding     `json:"entrypoints,omitempty"`
+	Truncated     bool                    `json:"truncated"`
+	Uncertainties []string                `json:"uncertainties,omitempty"`
+}
+
+// ReachableSinksRequest finds caller-specified sink patterns reachable by calls.
+type ReachableSinksRequest struct {
+	Entry        string   `json:"entry"`
+	SinkPatterns []string `json:"sink_patterns"`
+	MaxDepth     int      `json:"max_depth,omitempty"`
+	Limit        int      `json:"limit,omitempty"`
+	ScanBudget   int      `json:"scan_budget,omitempty"`
+}
+
+// ReachableSinksResult contains reachable sink symbols and call paths.
+type ReachableSinksResult struct {
+	Root             NodeInfo    `json:"root"`
+	Sinks            []NodeInfo  `json:"sinks,omitempty"`
+	Paths            []GraphPath `json:"paths,omitempty"`
+	ScannedNodes     int         `json:"scanned_nodes"`
+	ScannedEdges     int         `json:"scanned_edges"`
+	Truncated        bool        `json:"truncated"`
+	TruncationReason string      `json:"truncation_reason,omitempty"`
+}
+
+// SourceSinkCandidatesRequest finds paths for caller-specified source and sink patterns.
+type SourceSinkCandidatesRequest struct {
+	SourcePatterns []string `json:"source_patterns"`
+	SinkPatterns   []string `json:"sink_patterns"`
+	RepoPrefix     string   `json:"repo_prefix,omitempty"`
+	Language       string   `json:"language,omitempty"`
+	MaxDepth       int      `json:"max_depth,omitempty"`
+	Limit          int      `json:"limit,omitempty"`
+	ScanBudget     int      `json:"scan_budget,omitempty"`
+	MinTier        string   `json:"min_tier,omitempty"`
+	CandidateLimit int      `json:"candidate_limit,omitempty"`
+}
+
+// SourceSinkCandidate is one source/sink pair with static data-flow evidence.
+type SourceSinkCandidate struct {
+	Source NodeInfo        `json:"source"`
+	Sink   NodeInfo        `json:"sink"`
+	Paths  []dataflow.Path `json:"paths,omitempty"`
+}
+
+// SourceSinkCandidatesResult contains bounded caller-defined source/sink matches.
+type SourceSinkCandidatesResult struct {
+	Candidates       []SourceSinkCandidate `json:"candidates,omitempty"`
+	ScannedNodes     int                   `json:"scanned_nodes"`
+	ScannedEdges     int                   `json:"scanned_edges"`
+	Truncated        bool                  `json:"truncated"`
+	TruncationReason string                `json:"truncation_reason,omitempty"`
 }
 
 // FlowBetweenRequest configures data-flow path lookup.
@@ -216,6 +304,7 @@ type FindEntrypointsRequest struct {
 	RepoPrefix   string `json:"repo_prefix,omitempty"`
 	IncludeTests bool   `json:"include_tests,omitempty"`
 	Limit        int    `json:"limit,omitempty"`
+	ScanBudget   int    `json:"scan_budget,omitempty"`
 }
 
 // EntrypointFinding describes one framework or runtime entry point.
@@ -313,13 +402,4 @@ type EdgeExplanation struct {
 type ExplainNodeEdgesResult struct {
 	Node  NodeInfo          `json:"node"`
 	Edges []EdgeExplanation `json:"edges,omitempty"`
-}
-
-func graphSummary(stats graph_store.GraphStats) GraphSummary {
-	return GraphSummary{
-		TotalNodes: stats.TotalNodes,
-		TotalEdges: stats.TotalEdges,
-		ByKind:     stats.ByKind,
-		ByLanguage: stats.ByLanguage,
-	}
 }

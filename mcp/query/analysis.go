@@ -1,4 +1,4 @@
-package mcp
+package query
 
 import (
 	"path/filepath"
@@ -30,10 +30,14 @@ var deadCodeIncomingKinds = map[basetypes.NodeKind][]basetypes.EdgeKind{
 //   - error：当前实现不产生运行时错误，保留以统一 MCP 调用约定。
 func (s *Service) FindEntrypoints(req FindEntrypointsRequest) (FindEntrypointsResult, error) {
 	limit := clampLimit(req.Limit)
+	budget := positiveOrDefault(req.ScanBudget, defaultScanBudget)
 	findings := make([]EntrypointFinding, 0, limit)
 	scanned := 0
 	for _, kind := range deadCodeNodeKinds {
 		for node := range s.store.NodesByKind(kind) {
+			if scanned >= budget {
+				return FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: true, TruncationReason: truncationScanBudget}, nil
+			}
 			scanned++
 			if !entrypointAllowed(node, req) {
 				continue
@@ -121,7 +125,8 @@ func entrypointAllowed(node *basetypes.Node, req FindEntrypointsRequest) bool {
 }
 
 func deadCodeAllowed(store graph_store.Reader, node *basetypes.Node, req DeadCodeCandidatesRequest) bool {
-	if !entrypointAllowed(node, FindEntrypointsRequest(req)) || len(entrypointKinds(node)) > 0 {
+	entryRequest := FindEntrypointsRequest{RepoPrefix: req.RepoPrefix, IncludeTests: req.IncludeTests, Limit: req.Limit}
+	if !entrypointAllowed(node, entryRequest) || len(entrypointKinds(node)) > 0 {
 		return false
 	}
 	return len(entrypointEvidence(store.GetInEdges(node.ID))) == 0

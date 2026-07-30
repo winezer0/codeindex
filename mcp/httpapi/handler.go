@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/winezer0/codeindex/mcp"
+	"github.com/winezer0/codeindex/mcp/contract"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 )
 
@@ -209,9 +209,9 @@ func writeJSON(w http.ResponseWriter, status int, resp Response) {
 
 func statusForError(err error) int {
 	switch {
-	case errors.Is(err, mcp.ErrEmptyQuery), errors.Is(err, toolapi.ErrInvalidRequest):
+	case errors.Is(err, contract.ErrEmptyQuery), errors.Is(err, toolapi.ErrInvalidRequest):
 		return http.StatusBadRequest
-	case errors.Is(err, mcp.ErrNodeNotFound), errors.Is(err, toolapi.ErrUnknownTool):
+	case errors.Is(err, contract.ErrNodeNotFound), errors.Is(err, toolapi.ErrUnknownTool):
 		return http.StatusNotFound
 	case isMaxBytesError(err):
 		return http.StatusRequestEntityTooLarge
@@ -222,9 +222,9 @@ func statusForError(err error) int {
 
 func codeForError(err error) string {
 	switch {
-	case errors.Is(err, mcp.ErrEmptyQuery):
+	case errors.Is(err, contract.ErrEmptyQuery):
 		return "empty_query"
-	case errors.Is(err, mcp.ErrNodeNotFound):
+	case errors.Is(err, contract.ErrNodeNotFound):
 		return "node_not_found"
 	case errors.Is(err, toolapi.ErrInvalidRequest):
 		return "bad_request"

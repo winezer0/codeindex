@@ -1,4 +1,4 @@
-package mcp
+package query
 
 import "github.com/winezer0/codeindex/others/dataflow"
 

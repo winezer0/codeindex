@@ -1,4 +1,4 @@
-package mcp
+package query
 
 import (
 	"sort"
@@ -215,11 +215,19 @@ func (s *callSearch) findPaths(sourceID, targetID string) []GraphPath {
 				s.stats.truncate(truncationLimit)
 				break
 			}
-			paths = append(paths, GraphPath{NodeIDs: next.nodes, Edges: next.edges})
+			paths = append(paths, graphPath(next.nodes, next.edges))
 		}
 	}
 	s.finish()
 	return paths
+}
+
+func graphPath(nodes []string, edges []EdgeInfo) GraphPath {
+	explanations := make([]string, 0, len(edges))
+	for _, edge := range edges {
+		explanations = append(explanations, edgeDescription(edge.Kind))
+	}
+	return GraphPath{NodeIDs: nodes, Edges: edges, Explanations: explanations}
 }
 
 func (s *callSearch) scanPathBoundary(path pathState) {

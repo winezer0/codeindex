@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/mcp"
+	mcp "github.com/winezer0/codeindex/mcp/query"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -25,7 +25,10 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		"find_callers",
 		"find_dataflow_paths",
 		"find_entrypoints",
+		"find_reachable_sinks",
+		"find_source_to_sink_candidates",
 		"flow_between",
+		"get_audit_context",
 		"get_file_summary",
 		"get_symbol_context",
 		"query_performance_report",

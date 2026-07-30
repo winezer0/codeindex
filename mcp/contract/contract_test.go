@@ -1,4 +1,4 @@
-package mcp
+package contract
 
 import "testing"
 
@@ -20,12 +20,25 @@ func TestQueryContractStableValues(t *testing.T) {
 			}
 		})
 	}
+}
 
-	status, err := newTestService(t).CodeindexStatus()
-	if err != nil {
-		t.Fatalf("CodeindexStatus: %v", err)
+func TestQueryErrorsAreDistinct(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+	}{
+		{name: "nil store", err: ErrNilStore},
+		{name: "empty query", err: ErrEmptyQuery},
+		{name: "node not found", err: ErrNodeNotFound},
 	}
-	if status.QueryContractVersion != QueryContractVersion {
-		t.Fatalf("query contract = %q, want %q", status.QueryContractVersion, QueryContractVersion)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if test.err == nil {
+				t.Fatal("error is nil")
+			}
+		})
+	}
+	if ErrNilStore == ErrEmptyQuery || ErrNilStore == ErrNodeNotFound || ErrEmptyQuery == ErrNodeNotFound {
+		t.Fatal("query errors must be distinct")
 	}
 }

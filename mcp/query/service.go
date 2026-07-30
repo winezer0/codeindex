@@ -1,7 +1,6 @@
-package mcp
+package query
 
 import (
-	"errors"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,14 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-var (
-	// ErrNilStore 表示 MCP 服务未绑定 graph store。
-	ErrNilStore = errors.New("nil graph store")
-	// ErrEmptyQuery 表示查询参数为空。
-	ErrEmptyQuery = errors.New("empty query")
-	// ErrNodeNotFound 表示无法解析目标节点。
-	ErrNodeNotFound = errors.New("node not found")
-)
+var ()
 
 const (
 	defaultLimit    = 20
