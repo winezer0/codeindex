@@ -19,17 +19,18 @@ package main
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 
+	flags "github.com/jessevdk/go-flags"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/tsmgr"
+	"github.com/winezer0/zaplogs"
 	"go.uber.org/zap"
 )
 
@@ -49,18 +50,50 @@ type cliArgs struct {
 	repoPrefix         string
 	workspace          string
 	workers            int
-	disLSP             bool // --dis-lsp disables LSP
-	disSCIP            bool // --dis-scip disables SCIP
-	disCrash           bool // --dis-crash disables crash isolation
+	enableTSTypes      bool
+	enableLSP          bool
+	enableSCIP         bool
+	enableCrash        bool
 	minConfidence      float64
 	includeSpeculative bool
 	onlyPrecise        bool
 	origins            string
 	tiers              string
+	logFile            string
+	logLevel           string
+	logFormat          string
+}
+
+type cliOptions struct {
+	RepoPath           string  `short:"r" long:"repo" required:"true" description:"Repository root path"`
+	Format             string  `short:"o" long:"output" default:"json" choice:"json" choice:"sqlite" description:"Output format"`
+	OutFile            string  `short:"f" long:"out-file" description:"Output file path; JSON defaults to codeindex.json"`
+	RepoPrefix         string  `short:"p" long:"repo-prefix" description:"Repository prefix"`
+	Workspace          string  `short:"w" long:"workspace" description:"Workspace ID"`
+	Workers            int     `short:"j" long:"workers" default:"4" description:"Concurrent parsing workers"`
+	EnableTSTypes      bool    `short:"t" long:"enable-tstypes" description:"Enable TypeScript type semantic analysis"`
+	EnableSCIP         bool    `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
+	EnableLSP          bool    `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
+	EnableCrash        bool    `short:"c" long:"enable-crash-isolation" description:"Enable crash-isolated parsing"`
+	MinConfidence      float64 `short:"m" long:"min-confidence" description:"Minimum JSON edge confidence"`
+	IncludeSpeculative bool    `short:"i" long:"include-speculative" description:"Include speculative JSON edges"`
+	OnlyPrecise        bool    `short:"q" long:"only-precise" description:"Only include precise JSON edges"`
+	Origins            string  `short:"g" long:"origin" description:"Comma-separated JSON edge origin allowlist"`
+	Tiers              string  `short:"k" long:"tier" description:"Comma-separated JSON edge tier allowlist"`
+	LogFile            string  `long:"log-file" description:"JSON log file path; empty disables file output"`
+	LogLevel           string  `long:"log-level" default:"info" choice:"debug" choice:"info" choice:"warn" choice:"error" description:"Minimum log level"`
+	LogFormat          string  `long:"log-format" default:"LM" description:"Console fields: T,L,C,M or off"`
 }
 
 func main() {
-	args := parseFlags()
+	args, err := parseFlags(os.Args[1:])
+	if err != nil {
+		if flagErr, ok := err.(*flags.Error); ok && flagErr.Type == flags.ErrHelp {
+			return
+		}
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
 
 	if err := runIndex(context.Background(), args); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -69,49 +102,26 @@ func main() {
 }
 
 // parseFlags parses and validates command-line arguments.
-func parseFlags() cliArgs {
-	var args cliArgs
-
-	flag.StringVar(&args.repoPath, "repo", "", "Path to repository root (required)")
-	flag.StringVar((*string)(&args.format), "output", "json", "Output format: json or sqlite")
-	flag.StringVar(&args.outFile, "out-file", "", "Output file path (default: stdout for json, codeindex.sqlite for sqlite)")
-	flag.StringVar(&args.repoPrefix, "repo-prefix", "", "Repository prefix (auto-detected if not set)")
-	flag.StringVar(&args.workspace, "workspace", "", "Workspace ID (auto-detected for monorepo)")
-	flag.IntVar(&args.workers, "workers", 4, "Number of concurrent workers")
-	flag.BoolVar(&args.disLSP, "dis-lsp", false, "Disable LSP-assisted resolution (enabled by default)")
-	flag.BoolVar(&args.disSCIP, "dis-scip", false, "Disable SCIP semantic indexing (enabled by default)")
-	flag.BoolVar(&args.disCrash, "dis-crash", false, "Disable crash isolation subprocess parsing (enabled by default)")
-	flag.Float64Var(&args.minConfidence, "min-confidence", 0, "Minimum Origin/Tier-derived confidence for JSON edges")
-	flag.BoolVar(&args.includeSpeculative, "include-speculative", false, "Include speculative JSON edges")
-	flag.BoolVar(&args.onlyPrecise, "only-precise", false, "Only include LSP/AST precise JSON edges")
-	flag.StringVar(&args.origins, "origin", "", "Comma-separated Origin allowlist for JSON edges")
-	flag.StringVar(&args.tiers, "tier", "", "Comma-separated Tier allowlist for JSON edges")
-	flag.Parse()
-
-	if args.repoPath == "" {
-		fmt.Fprintln(os.Stderr, "Error: --repo is required")
-		flag.Usage()
-		os.Exit(1)
+func parseFlags(values []string) (cliArgs, error) {
+	var options cliOptions
+	if _, err := flags.ParseArgs(&options, values); err != nil {
+		return cliArgs{}, err
 	}
-
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat}
 	switch args.format {
 	case formatJSON, formatSQLite:
-		// valid
 	default:
-		fmt.Fprintf(os.Stderr, "Error: unsupported output format %q (supported: json, sqlite)\n", args.format)
-		os.Exit(1)
+		return cliArgs{}, fmt.Errorf("unsupported output format %q", args.format)
 	}
 
 	// Validate that the repository path exists.
 	if info, err := os.Stat(args.repoPath); err != nil {
-		fmt.Fprintf(os.Stderr, "Error: cannot access repo path %q: %v\n", args.repoPath, err)
-		os.Exit(1)
+		return cliArgs{}, fmt.Errorf("cannot access repo path %q: %w", args.repoPath, err)
 	} else if !info.IsDir() {
-		fmt.Fprintf(os.Stderr, "Error: repo path %q is not a directory\n", args.repoPath)
-		os.Exit(1)
+		return cliArgs{}, fmt.Errorf("repo path %q is not a directory", args.repoPath)
 	}
 
-	return args
+	return args, nil
 }
 
 // runIndex executes the indexing pipeline and outputs the results.
@@ -133,8 +143,12 @@ func runIndex(ctx context.Context, args cliArgs) error {
 		return fmt.Errorf("scan precontext: no repositories discovered")
 	}
 
-	// Create logger.
-	logger := zap.NewNop()
+	if err := zaplogs.NewDefaultLogger(args.logLevel, args.logFile, args.logFormat); err != nil {
+		return fmt.Errorf("create progress logger: %w", err)
+	}
+	defer zaplogs.Sync()
+
+	logger := zaplogs.DefaultZapLogger()
 
 	// Create language extractor registry.
 	reg := tsmgr.NewRegistry()
@@ -169,19 +183,17 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 	defer idx.Close()
 
 	// Execute indexing.
-	fmt.Fprintf(os.Stderr, "Indexing repository: %s\n", repoCtx.Repo.RootPath)
-	fmt.Fprintf(os.Stderr, "  repo-prefix: %s", repoCtx.Repo.RepoPrefix)
+	zaplogs.Infof("index started repository=%s repo_prefix=%s workspace=%s", repoCtx.Repo.RootPath, repoCtx.Repo.RepoPrefix, repoCtx.Repo.WorkspaceID)
 	if repoCtx.Repo.WorkspaceID != "" {
-		fmt.Fprintf(os.Stderr, "  workspace: %s", repoCtx.Repo.WorkspaceID)
+		logger.Debug("index workspace selected", zap.String("workspace", repoCtx.Repo.WorkspaceID))
 	}
-	fmt.Fprintln(os.Stderr)
 
 	result, err := idx.IndexPrecontext(ctx, repoCtx)
 	if err != nil {
 		return fmt.Errorf("index failed: %w", err)
 	}
 
-	fmt.Fprintf(os.Stderr, "Index complete: nodes=%d edges=%d files=%d duration=%dms\n",
+	zaplogs.Infof("index complete nodes=%d edges=%d files=%d duration_ms=%d",
 		result.NodeCount, result.EdgeCount, result.FileCount, result.DurationMs)
 
 	// Output results based on format.
@@ -209,6 +221,9 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 			return fmt.Errorf("create output directory: %w", err)
 		}
 	}
+	if err := resetSQLiteOutput(sqlitePath); err != nil {
+		return err
+	}
 	store, err := graph_sqlite.Open(sqlitePath)
 	if err != nil {
 		return fmt.Errorf("open sqlite store: %w", err)
@@ -235,9 +250,9 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	mi.RegisterWorkspace(workspaceID, repoPrefixes)
 
 	// Execute indexing for all repos.
-	fmt.Fprintf(os.Stderr, "Indexing workspace %q with %d repos\n", workspaceID, len(repos))
+	zaplogs.Infof("workspace index started workspace=%s repos=%d", workspaceID, len(repos))
 	for _, r := range repos {
-		fmt.Fprintf(os.Stderr, "  - %s (prefix: %s)\n", r.Repo.RootPath, r.Repo.RepoPrefix)
+		logger.Debug("workspace repository selected", zap.String("repository", r.Repo.RootPath), zap.String("repo_prefix", r.Repo.RepoPrefix))
 	}
 
 	result, err := mi.IndexAll(ctx, repoConfigs)
@@ -256,7 +271,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	}
 	combined.DurationMs = result.DurationMs
 
-	fmt.Fprintf(os.Stderr, "Index complete: repos=%d nodes=%d edges=%d files=%d crossRepo=%d duration=%dms\n",
+	zaplogs.Infof("workspace index complete repos=%d nodes=%d edges=%d files=%d cross_repo=%d duration_ms=%d",
 		len(repos), combined.NodeCount, combined.EdgeCount, combined.FileCount,
 		result.CrossRepoResolved, result.DurationMs)
 
@@ -267,7 +282,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	if err := store.Close(); err != nil {
 		return fmt.Errorf("close sqlite store: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "SQLite database written to: %s\n", sqlitePath)
+	zaplogs.Infof("sqlite database written path=%s", sqlitePath)
 	return nil
 }
 
@@ -284,6 +299,9 @@ func createStore(args cliArgs) (graph_store.Store, *graph_sqlite.Store, error) {
 				return nil, nil, fmt.Errorf("create output directory: %w", err)
 			}
 		}
+		if err := resetSQLiteOutput(sqlitePath); err != nil {
+			return nil, nil, err
+		}
 		store, err := graph_sqlite.Open(sqlitePath)
 		if err != nil {
 			return nil, nil, fmt.Errorf("open sqlite store: %w", err)
@@ -295,15 +313,28 @@ func createStore(args cliArgs) (graph_store.Store, *graph_sqlite.Store, error) {
 	return nil, nil, fmt.Errorf("unsupported format: %s", args.format)
 }
 
+// resetSQLiteOutput removes the previous SQLite database and its WAL sidecars before indexing.
+func resetSQLiteOutput(path string) error {
+	for _, target := range []string{path, path + "-wal", path + "-shm"} {
+		if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("remove previous sqlite output %q: %w", target, err)
+		}
+	}
+	return nil
+}
+
 // buildConfig builds the indexing configuration from CLI args and repo info.
 func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.MaxWorkers = args.workers
 	cfg.RepoPrefix = repoCtx.Repo.RepoPrefix
 	cfg.WorkspaceID = repoCtx.Repo.WorkspaceID
-	cfg.EnableLSP = !args.disLSP
-	cfg.EnableSCIP = !args.disSCIP
-	cfg.CrashIsolation = !args.disCrash
+	cfg.EnableLSP = args.enableLSP
+	cfg.EnableSCIP = args.enableSCIP
+	cfg.EnableTSTypes = args.enableTSTypes
+	cfg.DisableSemanticEnrichment = !args.enableTSTypes && !args.enableLSP && !args.enableSCIP
+	cfg.CrashIsolation = args.enableCrash
+	cfg.Progress = newProgressLogger().Report
 	return cfg
 }
 

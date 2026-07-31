@@ -7,14 +7,11 @@ import (
 )
 
 // resolveArgOfByCallsite aligns argument ownership edges to the resolved calls target at the same callsite.
-func (r *Resolver) resolveArgOfByCallsite(e *basetypes.Edge, targetName string) bool {
-	if r == nil || r.graph == nil || e == nil || targetName == "" {
+func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
+	if r == nil || ctx == nil || e == nil || targetName == "" {
 		return false
 	}
-	for call := range r.graph.EdgesByKind(basetypes.EdgeCalls) {
-		if !sameCallsite(e, call) {
-			continue
-		}
+	for _, call := range ctx.callsiteCalls(e) {
 		if !resolvedCallTargetMatches(call, targetName) {
 			continue
 		}

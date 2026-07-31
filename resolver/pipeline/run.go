@@ -2,6 +2,8 @@
 package pipeline
 
 import (
+	"time"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/crossrepo"
@@ -24,6 +26,14 @@ type Input struct {
 type Result struct {
 	Resolver *resolver.Resolver
 	Resolved int
+	Passes   []PassTiming
+}
+
+// PassTiming describes one Phase 3 resolver pass duration.
+type PassTiming struct {
+	Name     string
+	Elapsed  time.Duration
+	Resolved int
 }
 
 // Run executes cross-file graph-level resolution for this repository, excluding external semantic enhancement.
@@ -44,15 +54,21 @@ func Run(input Input) Result {
 		r.SetLSPHelper(input.LSPHelper)
 	}
 
-	total := 0
-	total += r.ResolveAll()
-	dataflow.MaterializeParams(input.Graph)
-	total += r.InferImplements()
-	total += r.InferOverrides()
-	total += r.BindBareNames()
-	total += r.RebindReceivers()
-	total += r.SynthesizeExternalCalls()
-	total += passes.ResolveLanguageBuiltins(r.Graph())
+	result := Result{Resolver: r}
+	runPass := func(name string, pass func() int) {
+		started := time.Now()
+		resolved := pass()
+		result.Resolved += resolved
+		result.Passes = append(result.Passes, PassTiming{Name: name, Elapsed: time.Since(started), Resolved: resolved})
+	}
+	runPass("resolve_unresolved", r.ResolveAll)
+	runPass("materialize_params", func() int { dataflow.MaterializeParams(input.Graph); return 0 })
+	runPass("infer_implements", r.InferImplements)
+	runPass("infer_overrides", r.InferOverrides)
+	runPass("bind_bare_names", r.BindBareNames)
+	runPass("rebind_receivers", r.RebindReceivers)
+	runPass("synthesize_external_calls", r.SynthesizeExternalCalls)
+	runPass("resolve_language_builtins", func() int { return passes.ResolveLanguageBuiltins(r.Graph()) })
 
 	cr := crossrepo.NewCrossRepoResolver(r.Graph())
 	if input.WorkspaceMembership != nil {
@@ -60,10 +76,10 @@ func Run(input Input) Result {
 			return input.WorkspaceMembership(repoPrefix)
 		})
 	}
-	total += cr.ResolveAll()
-	total += r.ResolveSpeculativeDispatch()
-	total += passes.GuardCrossPackageCalls(r.Graph())
-	return Result{Resolver: r, Resolved: total}
+	runPass("resolve_cross_repo", cr.ResolveAll)
+	runPass("resolve_speculative_dispatch", r.ResolveSpeculativeDispatch)
+	runPass("guard_cross_package_calls", func() int { return passes.GuardCrossPackageCalls(r.Graph()) })
+	return result
 }
 
 // RunCrossRepoFinalize performs multi-repository global resolution finalization, handling only cross-repo binding and global guards.

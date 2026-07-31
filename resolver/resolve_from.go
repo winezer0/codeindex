@@ -40,14 +40,14 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 		if r.resolveArgOfFromMemberBase(ctx, e, name) {
 			return true
 		}
-		return r.resolveFromByCallsite(e, name)
+		return r.resolveFromByCallsite(ctx, e, name)
 	case basetypes.EdgeReturnsTo:
-		if r.resolveFromByCallsite(e, name) {
+		if r.resolveFromByCallsite(ctx, e, name) {
 			return true
 		}
 		return r.resolveValueFlowFromType(ctx, e, name)
 	case basetypes.EdgeValueFlow:
-		if r.resolveFromByCallsite(e, name) {
+		if r.resolveFromByCallsite(ctx, e, name) {
 			return true
 		}
 		return r.resolveValueFlowFromType(ctx, e, name)
@@ -70,11 +70,8 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 }
 
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
-func (r *Resolver) resolveFromByCallsite(e *basetypes.Edge, targetName string) bool {
-	for call := range r.graph.EdgesByKind(basetypes.EdgeCalls) {
-		if !sameCallsite(e, call) {
-			continue
-		}
+func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
+	for _, call := range ctx.callsiteCalls(e) {
 		if !r.resolvedCallTargetNameMatches(call, targetName) {
 			continue
 		}
@@ -84,9 +81,9 @@ func (r *Resolver) resolveFromByCallsite(e *basetypes.Edge, targetName string) b
 }
 
 // promoteReturnsToByCallsite promotes the returns-to edge source to the resolved call edge at the same callsite.
-func (r *Resolver) promoteReturnsToByCallsite(e *basetypes.Edge) bool {
-	for call := range r.graph.EdgesByKind(basetypes.EdgeCalls) {
-		if !sameCallsite(e, call) || e.From != call.To {
+func (r *Resolver) promoteReturnsToByCallsite(ctx *ResolverContext, e *basetypes.Edge) bool {
+	for _, call := range ctx.callsiteCalls(e) {
+		if e.From != call.To {
 			continue
 		}
 		return promoteEdgeResolutionFromCall(e, call)

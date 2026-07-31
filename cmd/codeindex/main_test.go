@@ -236,7 +236,12 @@ func TestOutputJSON_File(t *testing.T) {
 	assert.Greater(t, decoded.Summary.NodeCount, 0)
 }
 
-func TestOutputJSON_Stdout(t *testing.T) {
+func TestOutputJSON_DefaultPath(t *testing.T) {
+	assert.Equal(t, "codeindex.json", jsonOutputPath(""))
+	assert.Equal(t, "custom.json", jsonOutputPath("custom.json"))
+}
+
+func TestOutputJSON_FileWithoutConsoleOutput(t *testing.T) {
 	dir := makeGoFixture(t)
 	g := graph_memory.New()
 	idx := testIndexer(t, g, "example.com/test")
@@ -244,7 +249,11 @@ func TestOutputJSON_Stdout(t *testing.T) {
 
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
-	require.NoError(t, outputJSON(g, result, cliArgs{outFile: ""}))
+	outPath := filepath.Join(t.TempDir(), "codeindex.json")
+	require.NoError(t, outputJSON(g, result, cliArgs{outFile: outPath}))
+	info, statErr := os.Stat(outPath)
+	require.NoError(t, statErr)
+	assert.Greater(t, info.Size(), int64(0))
 }
 
 // ── SQLite Output Tests ────────────────────────────────────────────────────
@@ -292,20 +301,68 @@ func TestBuildConfig(t *testing.T) {
 	assert.Equal(t, 8, cfg.MaxWorkers)
 	assert.Equal(t, "my-org/repo", cfg.RepoPrefix)
 	assert.Equal(t, "ws", cfg.WorkspaceID)
-	assert.True(t, cfg.EnableLSP, "LSP enabled by default")
-	assert.True(t, cfg.EnableSCIP, "SCIP enabled by default")
-	assert.True(t, cfg.CrashIsolation, "crash isolation enabled by default")
+	assert.False(t, cfg.EnableLSP, "LSP disabled by default")
+	assert.False(t, cfg.EnableSCIP, "SCIP disabled by default")
+	assert.False(t, cfg.EnableTSTypes, "TypeScript types disabled by default")
+	assert.False(t, cfg.CrashIsolation, "crash isolation disabled by default")
+	assert.True(t, cfg.DisableSemanticEnrichment, "semantic enrichment disabled by default")
+	assert.NotNil(t, cfg.Progress)
 }
 
 func TestBuildConfig_DisableFlags(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "auto-prefix"}}
-	args := cliArgs{workers: 4, disLSP: true, disSCIP: true, disCrash: true}
+	args := cliArgs{workers: 4, enableLSP: true, enableSCIP: true, enableTSTypes: true, enableCrash: true}
 	cfg := buildConfig(args, repo)
 	assert.Equal(t, "auto-prefix", cfg.RepoPrefix)
 	assert.Empty(t, cfg.WorkspaceID)
-	assert.False(t, cfg.EnableLSP)
-	assert.False(t, cfg.EnableSCIP)
-	assert.False(t, cfg.CrashIsolation)
+	assert.True(t, cfg.EnableLSP)
+	assert.True(t, cfg.EnableSCIP)
+	assert.True(t, cfg.EnableTSTypes)
+	assert.True(t, cfg.CrashIsolation)
+	assert.False(t, cfg.DisableSemanticEnrichment)
+	assert.NotNil(t, cfg.Progress)
+}
+
+func TestParseFlagsSemanticProviders(t *testing.T) {
+	repo := t.TempDir()
+	cases := []struct {
+		name string
+		args []string
+		want cliArgs
+	}{
+		{name: "defaults disabled", args: []string{"-r", repo}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4}},
+		{name: "providers enabled", args: []string{"-r", repo, "-t", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, enableTSTypes: true, enableSCIP: true, enableLSP: true}},
+		{name: "logging configured", args: []string{"-r", repo, "--log-file", "run.log", "--log-level", "debug", "--log-format", "TLCM"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, logFile: "run.log", logLevel: "debug", logFormat: "TLCM"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseFlags(tc.args)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want.repoPath, got.repoPath)
+			assert.Equal(t, tc.want.format, got.format)
+			assert.Equal(t, tc.want.workers, got.workers)
+			assert.Equal(t, tc.want.enableTSTypes, got.enableTSTypes)
+			assert.Equal(t, tc.want.enableSCIP, got.enableSCIP)
+			assert.Equal(t, tc.want.enableLSP, got.enableLSP)
+			assert.Equal(t, tc.want.logFile, got.logFile)
+			assert.Equal(t, tc.want.logLevel, got.logLevel)
+			assert.Equal(t, tc.want.logFormat, got.logFormat)
+		})
+	}
+}
+
+func TestResetSQLiteOutput(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "codeindex.sqlite")
+	for _, target := range []string{path, path + "-wal", path + "-shm"} {
+		require.NoError(t, os.WriteFile(target, []byte("stale"), 0644))
+	}
+
+	require.NoError(t, resetSQLiteOutput(path))
+	for _, target := range []string{path, path + "-wal", path + "-shm"} {
+		_, err := os.Stat(target)
+		assert.True(t, os.IsNotExist(err), "expected removed output %s", target)
+	}
 }
 
 // ── runSingleRepo Integration Tests ────────────────────────────────────────

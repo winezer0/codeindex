@@ -134,6 +134,8 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		}
 		s := g.shards[i]
 		s.mu.Lock()
+		var edgeMutations uint64
+		var identityRevisions int64
 		for _, n := range nodesByShard[i] {
 			g.addNodeLocked(s, n)
 		}
@@ -145,10 +147,10 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		for _, e := range outEdgesByShard[i] {
 			inserted, originChanged := addEdgeToBucket(s.outEdges, s.outEdgeKeys, s.outEdgeIdx, e.From, e)
 			if originChanged {
-				g.edgeIdentityRevisions.Add(1)
+				identityRevisions++
 			}
 			if inserted {
-				g.edgeMutGen.Add(1)
+				edgeMutations++
 				var srcRepo string
 				if src, ok := s.nodes[e.From]; ok && src != nil {
 					srcRepo = src.RepoPrefix
@@ -158,6 +160,12 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		}
 		for _, e := range inEdgesByShard[i] {
 			addEdgeToBucket(s.inEdges, s.inEdgeKeys, s.inEdgeIdx, e.To, e)
+		}
+		if identityRevisions > 0 {
+			g.edgeIdentityRevisions.Add(identityRevisions)
+		}
+		if edgeMutations > 0 {
+			g.edgeMutGen.Add(edgeMutations)
 		}
 		s.mu.Unlock()
 	}

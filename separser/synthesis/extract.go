@@ -26,21 +26,25 @@ type Extractor interface {
 	SupportedLanguages() []string
 }
 
+var defaultExtractors = []Extractor{
+	&codescan.HTTPExtractor{},
+	&codescan.GRPCExtractor{},
+	&codescan.GraphQLExtractor{},
+	&codescan.ThriftExtractor{},
+	&codescan.HandlerBindExtractor{},
+	&cfgscan.DrupalExtractor{},
+	&cfgscan.FileBasedExtractor{},
+	&cfgscan.GoModExtractor{},
+	&cfgscan.OpenAPIExtractor{},
+	&cfgscan.PlayExtractor{},
+}
+
 // BuiltinExtractors returns built-in source code and config contract extractors.
 // The return value is a new slice; callers can filter or extend as needed.
 func BuiltinExtractors() []Extractor {
-	return []Extractor{
-		&codescan.HTTPExtractor{},
-		&codescan.GRPCExtractor{},
-		&codescan.GraphQLExtractor{},
-		&codescan.ThriftExtractor{},
-		&codescan.HandlerBindExtractor{},
-		&cfgscan.DrupalExtractor{},
-		&cfgscan.FileBasedExtractor{},
-		&cfgscan.GoModExtractor{},
-		&cfgscan.OpenAPIExtractor{},
-		&cfgscan.PlayExtractor{},
-	}
+	result := make([]Extractor, len(defaultExtractors))
+	copy(result, defaultExtractors)
+	return result
 }
 
 // ExtractFile generates contracts from the current file parser events and fallback extractors.
@@ -74,7 +78,7 @@ func extractorsOrDefault(extractors []Extractor) []Extractor {
 	if len(extractors) > 0 {
 		return extractors
 	}
-	return BuiltinExtractors()
+	return defaultExtractors
 }
 
 func supportsLanguage(e Extractor, lang, filePath string) bool {

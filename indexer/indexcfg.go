@@ -52,6 +52,8 @@ type IndexConfig struct {
 	CrashIsolation bool
 	// EnableLSP controls whether to enable LSP language server-assisted parsing.
 	EnableLSP bool
+	// EnableTSTypes controls whether to enable TypeScript type semantic analysis.
+	EnableTSTypes bool
 	// DisableSemanticEnrichment controls whether to disable the overall Phase 2 semantic enrichment flow.
 	// This field is a backward-compatible negative master switch; when on, semanticMgr.EnrichAll is not called and no completion log is emitted.
 	DisableSemanticEnrichment bool
@@ -59,6 +61,8 @@ type IndexConfig struct {
 	EnableSCIP bool
 	// HTTPClientAliases is a list of custom HTTP client function aliases.
 	HTTPClientAliases []string
+	// Progress receives non-blocking indexing progress events when configured.
+	Progress func(IndexProgress)
 }
 
 // DefaultConfig returns a ready-to-use default configuration.

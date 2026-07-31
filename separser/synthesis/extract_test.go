@@ -47,6 +47,16 @@ func Register(r *gin.Engine) {
 	r.GET("/api/users", getUsers)
 }
 
+func TestBuiltinExtractorsReturnsIndependentSlice(t *testing.T) {
+	first := BuiltinExtractors()
+	require.Len(t, first, 10)
+	first[0] = nil
+
+	second := BuiltinExtractors()
+	require.Len(t, second, 10)
+	require.NotNil(t, second[0])
+}
+
 func getUsers(c *gin.Context) {}
 `)
 	nodes := []*basetypes.Node{

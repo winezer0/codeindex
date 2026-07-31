@@ -2,6 +2,7 @@ package indexer
 
 import (
 	"go.uber.org/zap"
+	"time"
 
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -50,24 +51,33 @@ func (idx *Indexer) Phase3ResolveGraph() {
 		LSPHelper:           lspHelper,
 	})
 	idx.resolver = res.Resolver
+	for _, pass := range res.Passes {
+		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", pass.Name), zap.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), zap.Int("resolved", pass.Resolved))
+	}
 
 	if idx.shouldRunSemanticEnrichment() {
+		semanticStarted := time.Now()
 		roots := map[string]string{repo.RepoPrefix: repo.RootPath}
 		if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
 			idx.logger.Warn("semantic enrichment failed", zap.Error(err))
 		} else if len(results) > 0 {
-			idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)))
+			idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
 		}
+		importBindingStarted := time.Now()
 		if err := idx.persistGoPackageImportBindings(); err != nil {
 			idx.logger.Warn("go import binding enrichment failed", zap.Error(err))
+		} else {
+			idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "persist_go_import_bindings"), zap.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
 		}
 	}
 
+	contractsStarted := time.Now()
 	resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Graph:      idx.graph,
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,
 	})
+	idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "resolve_contracts"), zap.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
 }
 
 func (idx *Indexer) persistGoPackageImportBindings() error {

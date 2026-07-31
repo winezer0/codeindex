@@ -10,27 +10,13 @@ import (
 // InferImplements detects interface implementations from method sets.
 // For each type node, compare its method set against known interfaces.
 func InferImplements(g graph_store.Store) int {
+	index := newRelationshipIndex(g)
 	count := 0
-	nodes := g.AllNodes()
-	ifaceMethods := map[string]map[string]bool{}
-	implMethods := map[string]map[string]bool{}
-
-	for _, n := range nodes {
-		if n == nil || n.FilePath == "" {
-			continue
-		}
-		switch n.Kind {
-		case basetypes.KindInterface:
-			ifaceMethods[n.Name] = extractMethodSetWithInheritance(n, nodes, g)
-		case basetypes.KindType:
-			implMethods[n.Name] = extractMethodSetWithInheritance(n, nodes, g)
-		}
-	}
 
 	// Collect existing implements edges to avoid duplicates.
 	existing := map[basetypes.EdgeKey]bool{}
 	existingByNames := map[edgeNameKey]bool{}
-	for _, e := range g.AllEdges() {
+	for _, e := range index.edges {
 		if e.Kind == basetypes.EdgeImplements {
 			existing[basetypes.EdgeKey{From: e.From, To: e.To, Kind: e.Kind}] = true
 			if key := edgeNames(g, e); key.from != "" && key.to != "" {
@@ -39,17 +25,19 @@ func InferImplements(g graph_store.Store) int {
 		}
 	}
 
-	for implName, methods := range implMethods {
-		for ifaceName, ifaceM := range ifaceMethods {
+	for _, impl := range index.types {
+		methods := index.methodSet(impl.ID)
+		for _, iface := range index.interfaces {
+			ifaceM := index.methodSet(iface.ID)
 			if len(ifaceM) == 0 {
 				continue
 			}
 			if implementsAll(methods, ifaceM) {
-				from := findNodeID(g, implName)
-				to := findNodeID(g, ifaceName)
+				from := impl.ID
+				to := iface.ID
 				if from != "" && to != "" {
 					key := basetypes.EdgeKey{From: from, To: to, Kind: basetypes.EdgeImplements}
-					nameKey := edgeNameKey{from: implName, to: ifaceName}
+					nameKey := edgeNameKey{from: impl.Name, to: iface.Name}
 					if existing[key] || existingByNames[nameKey] {
 						continue
 					}
@@ -113,58 +101,111 @@ func trailingPackageName(pkg string) string {
 // For each method, find its owning type, resolve the parent type via EdgeExtends,
 // then check if the parent type has a method with the same name.
 func InferOverrides(g graph_store.Store) int {
+	index := newRelationshipIndex(g)
 	count := 0
-
-	// Build type → parent type map from EdgeExtends.
-	typeParents := map[string]string{}
-	for _, e := range g.AllEdges() {
-		if e.Kind == basetypes.EdgeExtends && e.From != "" && e.To != "" {
-			typeParents[e.From] = e.To
-		}
-	}
-
-	// Build method → owner type ID map.
-	nodes := g.AllNodes()
-	methodOwner := map[string]string{}
-	for _, n := range nodes {
-		if n == nil || n.Kind != basetypes.KindMethod {
-			continue
-		}
-		owner := findMethodOwner(n, nodes)
-		if owner != "" {
-			methodOwner[n.ID] = owner
-		}
-	}
-
-	// For each method, check if parent type has a method with the same name.
-	for _, n := range nodes {
-		if n == nil || n.Kind != basetypes.KindMethod {
-			continue
-		}
-		ownerType := methodOwner[n.ID]
-		if ownerType == "" {
-			continue
-		}
-		parentType := typeParents[ownerType]
-		if parentType == "" {
-			continue
-		}
-		parentNode := g.GetNode(parentType)
-		if parentNode == nil {
-			continue
-		}
-		for _, sibling := range childrenOf(g, parentNode) {
-			if sibling.Kind == basetypes.KindMethod && sibling.Name == n.Name && sibling.ID != n.ID {
+	for _, method := range index.methods {
+		owner := index.methodOwners[method.ID]
+		for _, parent := range index.parents[owner] {
+			if sibling := index.methodsByOwner[parent][method.Name]; sibling != nil && sibling.ID != method.ID {
 				g.AddEdge(&basetypes.Edge{
-					From: n.ID, To: sibling.ID, Kind: basetypes.EdgeOverrides,
+					From: method.ID, To: sibling.ID, Kind: basetypes.EdgeOverrides,
 					Origin: basetypes.OriginASTInferred,
 				})
 				count++
-				break
 			}
 		}
 	}
 	return count
+}
+
+type relationshipIndex struct {
+	edges          []*basetypes.Edge
+	types          []*basetypes.Node
+	interfaces     []*basetypes.Node
+	methods        []*basetypes.Node
+	nodesByID      map[string]*basetypes.Node
+	methodOwners   map[string]string
+	methodsByOwner map[string]map[string]*basetypes.Node
+	parents        map[string][]string
+}
+
+// newRelationshipIndex snapshots graph facts required by type relationship passes.
+func newRelationshipIndex(g graph_store.Store) relationshipIndex {
+	index := relationshipIndex{methodOwners: map[string]string{}, methodsByOwner: map[string]map[string]*basetypes.Node{}, nodesByID: map[string]*basetypes.Node{}, parents: map[string][]string{}}
+	byName := map[string][]*basetypes.Node{}
+	for _, node := range g.AllNodes() {
+		if node == nil {
+			continue
+		}
+		index.nodesByID[node.ID] = node
+		switch node.Kind {
+		case basetypes.KindType:
+			index.types = append(index.types, node)
+			byName[node.Name] = append(byName[node.Name], node)
+		case basetypes.KindInterface:
+			index.interfaces = append(index.interfaces, node)
+			byName[node.Name] = append(byName[node.Name], node)
+		case basetypes.KindMethod:
+			index.methods = append(index.methods, node)
+		}
+	}
+	index.edges = g.AllEdges()
+	for _, edge := range index.edges {
+		if edge != nil && edge.Kind == basetypes.EdgeExtends {
+			index.parents[edge.From] = append(index.parents[edge.From], edge.To)
+		}
+	}
+	for _, method := range index.methods {
+		owner := indexedMethodOwner(method, byName)
+		if owner == "" {
+			continue
+		}
+		index.methodOwners[method.ID] = owner
+		if index.methodsByOwner[owner] == nil {
+			index.methodsByOwner[owner] = map[string]*basetypes.Node{}
+		}
+		index.methodsByOwner[owner][method.Name] = method
+	}
+	return index
+}
+
+func indexedMethodOwner(method *basetypes.Node, byName map[string][]*basetypes.Node) string {
+	if method == nil {
+		return ""
+	}
+	for _, candidate := range byName[method.TypeName] {
+		if candidate.FilePath == method.FilePath {
+			return candidate.ID
+		}
+	}
+	for name, candidates := range byName {
+		if strings.HasSuffix(method.ID, "::"+name) && len(candidates) > 0 {
+			return candidates[0].ID
+		}
+	}
+	return ""
+}
+
+func (index relationshipIndex) methodSet(typeID string) map[string]bool {
+	methods := map[string]bool{}
+	index.addMethodSet(typeID, methods, map[string]struct{}{})
+	return methods
+}
+
+func (index relationshipIndex) addMethodSet(typeID string, methods map[string]bool, seen map[string]struct{}) {
+	if _, exists := seen[typeID]; exists {
+		return
+	}
+	seen[typeID] = struct{}{}
+	for name := range methodSetFromMeta(index.nodesByID[typeID]) {
+		methods[name] = true
+	}
+	for name := range index.methodsByOwner[typeID] {
+		methods[name] = true
+	}
+	for _, parent := range index.parents[typeID] {
+		index.addMethodSet(parent, methods, seen)
+	}
 }
 
 // findMethodOwner returns the ID of the type node that owns the method n.

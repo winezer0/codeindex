@@ -23,6 +23,7 @@ type ResolverContext struct {
 	repoWorkspaces      map[string]string
 	typeParents         map[string]map[string]struct{}
 	paramCountsByNode   map[string]int
+	callsBySite         map[callsiteKey][]*basetypes.Edge
 }
 
 type depModuleEntry struct {
@@ -44,6 +45,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		typeParents:         make(map[string]map[string]struct{}),
 		paramCountsByNode:   make(map[string]int),
 	}
+	ctx.callsBySite = buildCallsiteIndex(g.AllEdges())
 
 	nodes := g.AllNodes()
 	for _, n := range nodes {
@@ -112,7 +114,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 			return true
 		}
 		if e.Kind == basetypes.EdgeArgOf {
-			if r.resolveArgOfByCallsite(e, targetName) {
+			if r.resolveArgOfByCallsite(ctx, e, targetName) {
 				return true
 			}
 			return r.resolveSyntheticUnresolved(ctx, e, tn, targetName)
@@ -259,7 +261,7 @@ func (r *Resolver) ResolveAllWithContext() int {
 			targetName = toNodeSymbolName(tn)
 		}
 		oldTo := e.To
-		if r.resolveArgOfByCallsite(e, targetName) {
+		if r.resolveArgOfByCallsite(ctx, e, targetName) {
 			if e.To != oldTo {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 			}
@@ -270,7 +272,7 @@ func (r *Resolver) ResolveAllWithContext() int {
 		if e.Kind != basetypes.EdgeReturnsTo || e.Origin != basetypes.OriginTextMatched {
 			continue
 		}
-		if r.promoteReturnsToByCallsite(e) {
+		if r.promoteReturnsToByCallsite(ctx, e) {
 			count++
 		}
 	}

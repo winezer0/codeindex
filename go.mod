@@ -3,11 +3,13 @@ module github.com/winezer0/codeindex
 go 1.26.4
 
 require (
+	github.com/jessevdk/go-flags v1.6.1
 	github.com/pelletier/go-toml/v2 v2.3.1
 	github.com/stretchr/testify v1.11.1
 	github.com/winezer0/goignore v0.0.2
-	github.com/winezer0/parser v0.1.0
+	github.com/winezer0/parser v0.1.10
 	github.com/winezer0/semantic v0.0.2
+	github.com/winezer0/zaplogs v0.0.2
 	go.uber.org/zap v1.28.0
 	golang.org/x/text v0.37.0
 	modernc.org/sqlite v1.53.0
@@ -220,6 +222,7 @@ require (
 	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/tools v0.48.0 // indirect
+	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	modernc.org/libc v1.73.4 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.11.0 // indirect
@@ -228,3 +231,5 @@ require (
 replace github.com/winezer0/parser => ../parser
 
 replace github.com/winezer0/semantic => ../semantic
+
+replace github.com/winezer0/zaplogs => ../zaplogs

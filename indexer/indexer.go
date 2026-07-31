@@ -58,6 +58,7 @@ type Indexer struct {
 
 	rootPath    string
 	importNames importconfig.Overrides
+	phase1Stats phase1Profile
 }
 
 func (idx *Indexer) logPhase(name string, started time.Time) {
@@ -207,6 +208,7 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 
 	res := &IndexResult{RepoPrefix: idx.repoPrefix}
 	idx.logPhase("index.phase0_pre_scan", phaseStart)
+	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
 	phaseStart = time.Now()
 	// Phase 1: file walk + parallel parsing → node/edge graph writes
@@ -232,19 +234,25 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 
 	phaseStart = time.Now()
 	// Phase 2: enrich — deterministic import/module/alias graph enhancement
+	idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Total: 1})
 	idx.Phase2EnrichGraph()
 	idx.logPhase("index.phase2_enrich", phaseStart)
+	idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
 	phaseStart = time.Now()
 	// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
+	idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
 	idx.Phase3ResolveGraph()
 	idx.logPhase("index.phase3_resolver", phaseStart)
+	idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
 	phaseStart = time.Now()
+	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})
 	if err := idx.drainShadow(swapRes); err != nil {
 		idx.logger.Warn("drain shadow failed")
 	}
 	idx.logPhase("index.drain_shadow", phaseStart)
+	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	idx.logPhase("index.total", start)
 
 	res.Resolution = resolver.BuildResolutionReport(idx.graph)

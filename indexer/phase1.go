@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	"github.com/winezer0/codeindex/separser/resutlfilter"
@@ -15,6 +17,7 @@ import (
 
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
 func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *IndexResult) {
+	idx.phase1Stats.reset()
 	workers := idx.config.MaxWorkers
 	if workers <= 0 {
 		workers = runtime.NumCPU()
@@ -22,42 +25,60 @@ func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *Index
 	if workers > len(relPaths) {
 		workers = len(relPaths)
 	}
+	started := time.Now()
+	idx.reportProgress(IndexProgress{Phase: "phase1_parse", Total: len(relPaths), Workers: workers})
+	var completed atomic.Int64
+	parseFile := func(relPath string) {
+		idx.parseSingleFile(absRoot, relPath, res)
+		idx.reportProgress(IndexProgress{
+			Phase:     "phase1_parse",
+			Completed: int(completed.Add(1)),
+			Total:     len(relPaths),
+			Workers:   workers,
+			Elapsed:   time.Since(started),
+		})
+	}
 
 	if workers <= 1 {
 		for _, relPath := range relPaths {
-			idx.parseSingleFile(absRoot, relPath, res)
+			parseFile(relPath)
 		}
+		idx.phase1Stats.log(idx.logger)
 		return
 	}
 
-	chunkSize := (len(relPaths) + workers - 1) / workers
+	jobs := make(chan string)
 	var wg sync.WaitGroup
 	for w := 0; w < workers; w++ {
-		start := w * chunkSize
-		end := start + chunkSize
-		if end > len(relPaths) {
-			end = len(relPaths)
-		}
-		if start >= end {
-			break
-		}
-
 		wg.Add(1)
-		go func(chunk []string) {
+		go func() {
 			defer wg.Done()
-			for _, relPath := range chunk {
-				idx.parseSingleFile(absRoot, relPath, res)
+			for relPath := range jobs {
+				parseFile(relPath)
 			}
-		}(relPaths[start:end])
+		}()
 	}
+	for _, relPath := range relPaths {
+		jobs <- relPath
+	}
+	close(jobs)
 	wg.Wait()
+	idx.phase1Stats.log(idx.logger)
 }
 
 // parseSingleFile parses a single file: transform, extract, coverage domain filtering, repo prefix tagging, graph write.
 func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
+	started := time.Now()
+	timing := fileTiming{path: relPath}
+	defer func() {
+		timing.total = time.Since(started)
+		idx.phase1Stats.add(timing)
+	}()
 	fullPath := filepath.Join(absRoot, relPath)
 
+	readStarted := time.Now()
 	src, err := os.ReadFile(fullPath)
+	timing.read = time.Since(readStarted)
 	if err != nil {
 		idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
 		return
@@ -67,12 +88,15 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		src = idx.transforms.run(relPath, src)
 	}
 
+	languageStarted := time.Now()
 	lang, _ := idx.effectiveLanguage(relPath, src)
+	timing.language = time.Since(languageStarted)
 	if lang == "" {
 		idx.updateIndexResult(func() { res.SkippedFiles++ })
 		return
 	}
 
+	extractStarted := time.Now()
 	var result *basetypes.ExtractionResult
 	var parseErrs int
 	pc := idx.buildParserContext(relPath, lang)
@@ -109,6 +133,10 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 			return
 		}
 	}
+	timing.extract = time.Since(extractStarted)
+	defer releaseResultTree(result)
+
+	postProcessStarted := time.Now()
 	// Per-file post-processing
 	resutlfilter.Apply(relPath, resutlfilter.Config{
 		EnableFuncShape:   idx.config.EnableFuncShape,
@@ -130,8 +158,11 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		})
 		return
 	}
+	timing.postProcess = time.Since(postProcessStarted)
 
+	graphWriteStarted := time.Now()
 	idx.graph.AddBatch(result.Nodes, result.Edges)
+	timing.graphWrite = time.Since(graphWriteStarted)
 	if err := idx.persistParserImportBindings(relPath, lang, pc, result); err != nil {
 		idx.updateIndexResult(func() { res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()}) })
 	}
@@ -148,6 +179,14 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 			})
 		}
 	})
+}
+
+func releaseResultTree(result *basetypes.ExtractionResult) {
+	if result == nil || result.Tree == nil {
+		return
+	}
+	result.Tree.Release()
+	result.Tree = nil
 }
 
 // updateIndexResult serially merges indexing statistics from parallel file tasks.

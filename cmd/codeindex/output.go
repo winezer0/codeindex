@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/zaplogs"
 )
 
 // indexOutput represents the top-level structure of JSON output.
@@ -135,20 +136,24 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 	if err != nil {
 		return fmt.Errorf("marshal JSON: %w", err)
 	}
-	if args.outFile == "" || args.outFile == "-" {
-		fmt.Println(string(data))
-		return nil
-	}
-	if dir := filepath.Dir(args.outFile); dir != "." && dir != "" {
+	outputPath := jsonOutputPath(args.outFile)
+	if dir := filepath.Dir(outputPath); dir != "." && dir != "" {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return fmt.Errorf("create output directory: %w", err)
 		}
 	}
-	if err := os.WriteFile(args.outFile, data, 0644); err != nil {
+	if err := os.WriteFile(outputPath, data, 0644); err != nil {
 		return fmt.Errorf("write output file: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "JSON output written to: %s\n", args.outFile)
+	zaplogs.Infof("json output written path=%s", outputPath)
 	return nil
+}
+
+func jsonOutputPath(path string) string {
+	if path == "" {
+		return "codeindex.json"
+	}
+	return path
 }
 
 // outputSQLite outputs the SQLite indexing results.
@@ -156,7 +161,7 @@ func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error 
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}
-	fmt.Fprintf(os.Stderr, "SQLite database written. nodes=%d edges=%d files=%d\n",
+	zaplogs.Infof("sqlite database written nodes=%d edges=%d files=%d",
 		result.NodeCount, result.EdgeCount, result.FileCount)
 	return nil
 }

@@ -8,6 +8,9 @@ import (
 // semanticConfigFor maps IndexConfig provider flags before provider registration.
 func semanticConfigFor(cfg IndexConfig) semtypes.Config {
 	config := semmgr.DefaultConfig()
+	if !cfg.EnableTSTypes {
+		config.TSTypes = nil
+	}
 	if !cfg.EnableLSP {
 		config.LSP = nil
 	}
