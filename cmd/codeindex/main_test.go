@@ -330,8 +330,8 @@ func TestParseFlagsSemanticProviders(t *testing.T) {
 		args []string
 		want cliArgs
 	}{
-		{name: "defaults disabled", args: []string{"-r", repo}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4}},
-		{name: "providers enabled", args: []string{"-r", repo, "-t", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, enableTSTypes: true, enableSCIP: true, enableLSP: true}},
+		{name: "defaults disabled", args: []string{"-r", repo}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, logLevel: "info", logFormat: "LM"}},
+		{name: "providers enabled", args: []string{"-r", repo, "-t", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, enableTSTypes: true, enableSCIP: true, enableLSP: true, logLevel: "info", logFormat: "LM"}},
 		{name: "logging configured", args: []string{"-r", repo, "--log-file", "run.log", "--log-level", "debug", "--log-format", "TLCM"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, logFile: "run.log", logLevel: "debug", logFormat: "TLCM"}},
 	}
 	for _, tc := range cases {

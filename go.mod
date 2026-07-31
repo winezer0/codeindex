@@ -7,9 +7,9 @@ require (
 	github.com/pelletier/go-toml/v2 v2.3.1
 	github.com/stretchr/testify v1.11.1
 	github.com/winezer0/goignore v0.0.2
-	github.com/winezer0/parser v0.1.10
+	github.com/winezer0/parser v0.1.11
 	github.com/winezer0/semantic v0.0.2
-	github.com/winezer0/zaplogs v0.0.2
+	github.com/winezer0/zaplogs v0.0.3
 	go.uber.org/zap v1.28.0
 	golang.org/x/text v0.37.0
 	modernc.org/sqlite v1.53.0
@@ -232,4 +232,3 @@ replace github.com/winezer0/parser => ../parser
 
 replace github.com/winezer0/semantic => ../semantic
 
-replace github.com/winezer0/zaplogs => ../zaplogs

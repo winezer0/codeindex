@@ -43,6 +43,7 @@ func newRealIndexer(t *testing.T) *indexer.Indexer {
 	cfg.CrashIsolation = false // disable crash isolation in test environment
 	cfg.EnableLSP = false      // do not enable LSP in tests (avoids spawning external processes)
 	cfg.EnableSCIP = false     // do not enable SCIP in tests
+	cfg.EnableTSTypes = true   // enable in-process tree-sitter type providers (no external binary needed)
 
 	g := graph_memory.New()
 	logger := zap.NewNop()

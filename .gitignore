@@ -34,3 +34,4 @@ go.work.sum
 /_references
 *.log
 *.log
+*.json
