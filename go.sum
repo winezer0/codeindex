@@ -496,8 +496,8 @@ github.com/tree-sitter/tree-sitter-typescript v0.23.2 h1:/Odvphn18PniVixb9e97X0D
 github.com/tree-sitter/tree-sitter-typescript v0.23.2/go.mod h1:zjzMXT/Ulffel2xfOcAkQQkiAkmgnbtPGlFQw/5X4xA=
 github.com/winezer0/goignore v0.0.2 h1:dPXvQv59H6lIMebmyKoJwY0eFMbwRNE13ozMYeynGso=
 github.com/winezer0/goignore v0.0.2/go.mod h1:AJlkITdkJ7wo1WnXVkvMXltgN4/4r+7uFxNlWiF3b50=
-github.com/winezer0/zaplogs v0.0.2 h1:bXCoUNy8sLp6tA2sjv3I4xZps4LqjF5wc41hmfcrHYw=
-github.com/winezer0/zaplogs v0.0.2/go.mod h1:MfYmy/Uyps1Zt/vDkWbwt9MqxV60TE5DCdr7SmiWtN8=
+github.com/winezer0/zaplogs v0.1.0 h1:eXeyuzztGYap5Ck2LyA/fBEBotL08ytlWgCCtBavN3A=
+github.com/winezer0/zaplogs v0.1.0/go.mod h1:MfYmy/Uyps1Zt/vDkWbwt9MqxV60TE5DCdr7SmiWtN8=
 go.uber.org/goleak v1.3.0 h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=
 go.uber.org/goleak v1.3.0/go.mod h1:CoHD4mav9JJNrW/WLlf7HGZPjdw8EucARQHekz1X6bE=
 go.uber.org/multierr v1.11.0 h1:blXXJkSxSSfBVBlC76pxqeO+LN3aDfLQo+309xJstO0=

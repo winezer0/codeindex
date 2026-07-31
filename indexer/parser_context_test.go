@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsemitter"
 )
 
 func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
@@ -38,7 +39,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	require.True(t, pc.Module.WorkspacePkgs["src/app"])
 	require.Equal(t, "src/app", pc.Module.PathAliases["@app"])
 
-	em := &basetypes.NodeEmitter{Context: pc}
+	em := &tsemitter.NodeEmitter{Context: pc}
 	path, source := em.ApplyImportContext("@app/util", basetypes.SourceImport)
 	require.Equal(t, "src/app/util", path)
 	require.Equal(t, basetypes.SourceLocal, source)
