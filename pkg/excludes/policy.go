@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/pkg/pathkey"
-	"github.com/winezer0/gitignore"
+	gitignore "github.com/winezer0/goignore"
 )
 
 const policyRuleSource = "<exclusion-policy>"
