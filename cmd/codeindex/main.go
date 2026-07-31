@@ -29,6 +29,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/zaplogs"
 	"go.uber.org/zap"
@@ -54,6 +55,7 @@ type cliArgs struct {
 	enableLSP          bool
 	enableSCIP         bool
 	enableCrash        bool
+	disableValueFlow   bool
 	minConfidence      float64
 	includeSpeculative bool
 	onlyPrecise        bool
@@ -75,6 +77,7 @@ type cliOptions struct {
 	EnableSCIP         bool    `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
 	EnableLSP          bool    `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
 	EnableCrash        bool    `short:"c" long:"enable-crash-isolation" description:"Enable crash-isolated parsing"`
+	DisableValueFlow   bool    `short:"v" long:"disable-value-flow" description:"Disable value-flow propagation while retaining call and API flow extraction"`
 	MinConfidence      float64 `short:"m" long:"min-confidence" description:"Minimum JSON edge confidence"`
 	IncludeSpeculative bool    `short:"i" long:"include-speculative" description:"Include speculative JSON edges"`
 	OnlyPrecise        bool    `short:"q" long:"only-precise" description:"Only include precise JSON edges"`
@@ -107,7 +110,7 @@ func parseFlags(values []string) (cliArgs, error) {
 	if _, err := flags.ParseArgs(&options, values); err != nil {
 		return cliArgs{}, err
 	}
-	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat}
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat}
 	switch args.format {
 	case formatJSON, formatSQLite:
 	default:
@@ -152,7 +155,7 @@ func runIndex(ctx context.Context, args cliArgs) error {
 
 	// Create language extractor registry.
 	reg := tsmgr.NewRegistry()
-	reg.RegisterAll()
+	reg.RegisterAllWithOptions(parserExtractOptions(args))
 
 	repos := layout.Repos
 
@@ -334,8 +337,19 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig 
 	cfg.EnableTSTypes = args.enableTSTypes
 	cfg.DisableSemanticEnrichment = !args.enableTSTypes && !args.enableLSP && !args.enableSCIP
 	cfg.CrashIsolation = args.enableCrash
+	cfg.DisableValueFlow = args.disableValueFlow
+	cfg.ParserOptions = parserExtractOptions(args)
 	cfg.Progress = newProgressLogger().Report
 	return cfg
+}
+
+func parserExtractOptions(args cliArgs) pipeline.ExtractOptions {
+	if !args.disableValueFlow {
+		return pipeline.ExtractOptions{}
+	}
+	return pipeline.ExtractOptions{DisabledStages: map[pipeline.StageID]bool{
+		pipeline.StageValueFlow: true,
+	}}
 }
 
 // Compile-time reference check.

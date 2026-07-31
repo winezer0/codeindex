@@ -98,8 +98,9 @@ func New(
 	if cfg.CrashIsolation {
 		idx.parsePoolMu.Lock()
 		pool, err := crashpool.NewPool(crashpool.Config{
-			Workers: runtime.NumCPU(),
-			Logger:  logger,
+			Workers:        runtime.NumCPU(),
+			Logger:         logger,
+			ExtractOptions: cfg.ParserOptions,
 		})
 		if err == nil {
 			idx.parsePool = pool

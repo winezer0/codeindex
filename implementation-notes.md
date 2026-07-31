@@ -595,3 +595,22 @@
 - 2026-07-31: The Phase 1 profiler exposed that parse-tree extraction dominates runtime and native parse trees were not released by the indexer despite the `ExtractionResult` lifecycle contract. Each parsed tree is now released after the file's post-processing, graph write, and import-binding persistence complete.
 
 - 2026-07-31: Resolver callsite-based dataflow alignment now builds one `callsBySite` index per resolver context. `arg_of`, `returns_to`, and unresolved dataflow source resolution reuse this index instead of independently scanning every call edge. The indexed slice keeps live edge pointers, so calls resolved earlier in the same resolver pass remain visible before batch reindexing.
+
+- 2026-07-31: Phase 1 profiling remains entirely in codeindex and records aggregate plus Top 20 file timings. Parser does not expose timing fields in `ExtractionResult`, avoiding a profiling-only cross-module data contract.
+
+- 2026-07-31: Pipeline diagnostics on parser show dataflow and call extraction dominate parser-side work; syntax parsing, endpoint normalization, and deduplication are secondary. The profiler reports all indexed files separately from the Top 20 slow-file list.
+
+
+- 2026-07-31: Go dataflow now records each function-body call once in a file-local fact buffer, including its caller and assignment-return receivers. `ProcessCalls` consumes that buffer instead of query-collected calls, while retaining the existing gRPC, Temporal, receiver-type, and framework metadata builders. The two call-only patterns were removed from the all-in-one query; declaration and gRPC-stub inference remain there because they produce node/type facts used before dataflow.
+
+- 2026-07-31: Go dataflow expression sources are now cached by AST byte offset during one function traversal. Call arguments use source evaluation as their only traversal path; the previous `walk(argument)` followed by `exprSources(argument)` processed nested calls and composite expressions twice. The cache is function-local because bindings are mutable and must not cross function scopes.
+
+- 2026-07-31: Added the temporary `no_go_dataflow` build tag for isolated parser-cost measurement. It leaves normal builds unchanged, skips only Go `ProcessDataflow`, and initializes an empty shared call-fact buffer so the later call stage remains safe. It intentionally adds no user-facing CLI configuration.
+
+- 2026-07-31: Parser pipeline dispatch is now represented by a single ordered stage table and `ExtractOptions.DisabledStages`. The zero value preserves the former all-stages-enabled behavior. Go separates `APIFlow` from `ValueFlow`: API observations run independently, while propagation, reference, write, and candidate edges can be disabled without suppressing Go call edges or route facts collected during node extraction.
+
+- 2026-07-31: `-v` / `--disable-value-flow` enables the codeindex performance mode. It passes `StageValueFlow` only to Go extractors through `tsmgr.RegisterAllWithOptions`; calls, APIFlow observations, and downstream API contract resolution remain enabled. The default keeps value flow enabled.
+
+- 2026-07-31: Parser timing is returned as an ordered `ExtractionTiming` on every successful `ExtractionResult`, rather than mutating stage definitions or invoking codeindex callbacks. `basetypes` owns the stable stage IDs and DTOs, pipeline records them centrally, crashpool transports them, and codeindex aggregates them per Phase 1 and slow file.
+
+- 2026-07-31: Stage configuration is injected by `tsmgr.Registry` while built-ins are registered, so every `ExtractPipeline` language receives the same immutable option set in both slim and full builds. Forest and MyBatis are not pipeline extractors and have no ValueFlow stage. Crashpool carries the options on each request and applies them to a per-request pipeline wrapper in the worker.

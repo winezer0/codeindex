@@ -1,5 +1,7 @@
 package indexer
 
+import "github.com/winezer0/parser/pipeline"
+
 // TransformRule defines an external command transform rule that processes file byte content before it enters the parser.
 type TransformRule struct {
 	// Name is the human-readable name of the rule, used only for logging.
@@ -47,6 +49,10 @@ type IndexConfig struct {
 	EnableConcurrency bool
 	// EnablePubSub controls whether to keep message queue topic nodes and related edges.
 	EnablePubSub bool
+	// DisableValueFlow skips parser value-flow propagation while retaining call and API flow extraction.
+	DisableValueFlow bool
+	// ParserOptions controls optional parser stages, including crash-isolated workers.
+	ParserOptions pipeline.ExtractOptions
 
 	// CrashIsolation controls whether to isolate tree-sparsing parsing into a subprocess.
 	CrashIsolation bool

@@ -32,3 +32,5 @@ go.work.sum
 /.gocache
 /.gomodcache
 /_references
+*.log
+*.log

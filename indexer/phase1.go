@@ -121,7 +121,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 			idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
 			return
 		}
-		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges}
+		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges, Timing: cr.Timing}
 		if cr.HasParseErr {
 			parseErrs++
 		}
@@ -134,6 +134,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		}
 	}
 	timing.extract = time.Since(extractStarted)
+	timing.parser = result.Timing
 	defer releaseResultTree(result)
 
 	postProcessStarted := time.Now()
