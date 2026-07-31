@@ -31,7 +31,20 @@ type Policy struct {
 	patternRules     *gitignore.RuleSet
 	gitignoreMatcher *gitignore.RepositoryMatcher
 	excludedRoots    []string
+	excludeTests     bool
+	useBuiltin       bool
 }
+
+// MatchReason identifies the configured source that excluded a path.
+type MatchReason string
+
+const (
+	MatchReasonNone      MatchReason = ""
+	MatchReasonBuiltin   MatchReason = "excluded_builtin"
+	MatchReasonUserRule  MatchReason = "excluded_user_rule"
+	MatchReasonGitignore MatchReason = "excluded_gitignore"
+	MatchReasonTest      MatchReason = "excluded_test"
+)
 
 // NewPolicy creates a repository-scoped exclusion policy.
 func NewPolicy(options PolicyOptions) (*Policy, error) {
@@ -61,28 +74,61 @@ func NewPolicy(options PolicyOptions) (*Policy, error) {
 		patternRules:     patternRules,
 		gitignoreMatcher: repositoryMatcher,
 		excludedRoots:    normalizeExcludedRoots(options.ExcludedRelRoots),
+		excludeTests:     options.ExcludeTests,
+		useBuiltin:       options.UseBuiltinDirs || options.UseBuiltinFiles,
 	}, nil
 }
 
 // Match reports whether a repository path is excluded by any configured source.
 func (p *Policy) Match(absPath string, isDir bool) (bool, error) {
+	excluded, _, err := p.MatchWithReason(absPath, isDir)
+	return excluded, err
+}
+
+// MatchWithReason reports whether a path is excluded and the applicable policy source.
+func (p *Policy) MatchWithReason(absPath string, isDir bool) (bool, MatchReason, error) {
 	if p == nil {
-		return false, nil
+		return false, MatchReasonNone, nil
 	}
 	rel, err := p.relativePath(absPath)
 	if err != nil {
-		return false, err
+		return false, MatchReasonNone, err
 	}
 	if matchesExcludedRoot(rel, p.excludedRoots) {
-		return true, nil
+		return true, MatchReasonUserRule, nil
 	}
 	if ignored, _ := p.patternRules.MatchesPathHow(rel, isDir); ignored {
-		return true, nil
+		return true, p.matchReason(rel, isDir), nil
 	}
 	if p.gitignoreMatcher == nil {
-		return false, nil
+		return false, MatchReasonNone, nil
 	}
-	return p.gitignoreMatcher.Matches(absPath, isDir)
+	ignored, err := p.gitignoreMatcher.Matches(absPath, isDir)
+	if err != nil || !ignored {
+		return ignored, MatchReasonNone, err
+	}
+	return true, MatchReasonGitignore, nil
+}
+
+// matchReason returns the highest-priority configured in-memory rule source.
+func (p *Policy) matchReason(rel string, isDir bool) MatchReason {
+	if p.excludeTests && rulesMatch(TestPatterns, rel, isDir) {
+		return MatchReasonTest
+	}
+	if p.useBuiltin && rulesMatch(BuiltinPatterns(), rel, isDir) {
+		return MatchReasonBuiltin
+	}
+	return MatchReasonUserRule
+}
+
+// rulesMatch checks one policy source without changing the policy decision.
+func rulesMatch(patterns []string, rel string, isDir bool) bool {
+	rules, err := compilePolicyRules(patterns)
+	if err != nil {
+		return false
+	}
+	matched, _ := rules.MatchesPathHow(rel, isDir)
+	return matched
 }
 
 // compilePolicyRules compiles normalized in-memory exclusion rules.
