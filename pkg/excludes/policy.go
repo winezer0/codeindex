@@ -14,6 +14,12 @@ type PolicyOptions struct {
 	Patterns         []string
 	ExcludedRelRoots []string
 	ExcludeTests     bool
+	// UseBuiltinDirs controls built-in directory exclusions.
+	UseBuiltinDirs bool
+	// UseBuiltinFiles controls built-in file exclusions.
+	UseBuiltinFiles bool
+	// RespectGitignore controls repository .gitignore matching.
+	RespectGitignore bool
 }
 
 // Policy provides one exclusion entry point for a repository.
@@ -30,11 +36,14 @@ func NewPolicy(options PolicyOptions) (*Policy, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve exclusion root: %w", err)
 	}
-	repositoryMatcher, err := gitignore.NewRepositoryMatcher(root)
-	if err != nil {
-		return nil, fmt.Errorf("initialize gitignore matcher: %w", err)
+	var repositoryMatcher *gitignore.RepositoryMatcher
+	if options.RespectGitignore {
+		repositoryMatcher, err = gitignore.NewRepositoryMatcher(root)
+		if err != nil {
+			return nil, fmt.Errorf("initialize gitignore matcher: %w", err)
+		}
 	}
-	patterns := policyPatterns(options.Patterns, options.ExcludeTests)
+	patterns := policyPatterns(options)
 	return &Policy{
 		root:             filepath.Clean(root),
 		matcher:          NewMatcher(patterns),
@@ -58,20 +67,33 @@ func (p *Policy) Match(absPath string, isDir bool) (bool, error) {
 	if p.matcher.MatchAbsDir(absPath, p.root, isDir) {
 		return true, nil
 	}
+	if p.gitignoreMatcher == nil {
+		return false, nil
+	}
 	return p.gitignoreMatcher.Matches(absPath)
 }
 
 // policyPatterns combines built-in, caller-provided, and optional test patterns.
-func policyPatterns(patterns []string, excludeTests bool) []string {
-	builtin := BuiltinPatterns()
-	capacity := len(builtin) + len(patterns)
-	if excludeTests {
+func policyPatterns(options PolicyOptions) []string {
+	capacity := len(options.Patterns)
+	if options.UseBuiltinDirs {
+		capacity += len(BuiltinDirs)
+	}
+	if options.UseBuiltinFiles {
+		capacity += len(BuiltinFiles)
+	}
+	if options.ExcludeTests {
 		capacity += len(TestPatterns)
 	}
 	combined := make([]string, 0, capacity)
-	combined = append(combined, builtin...)
-	combined = append(combined, patterns...)
-	if excludeTests {
+	if options.UseBuiltinDirs {
+		combined = append(combined, BuiltinDirs...)
+	}
+	if options.UseBuiltinFiles {
+		combined = append(combined, BuiltinFiles...)
+	}
+	combined = append(combined, options.Patterns...)
+	if options.ExcludeTests {
 		combined = append(combined, TestPatterns...)
 	}
 	return combined

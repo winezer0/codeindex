@@ -9,12 +9,12 @@ import (
 	"strings"
 )
 
-// BuiltinPatterns returns an isolated combined copy of all built-in exclusion patterns.
+// BuiltinPatterns returns an isolated copy of unconditional exclusion patterns.
+// TestPatterns are intentionally opt-in through PolicyOptions.ExcludeTests.
 func BuiltinPatterns() []string {
 	patterns := make([]string, 0, len(BuiltinDirs)+len(BuiltinFiles))
 	patterns = append(patterns, BuiltinDirs...)
 	patterns = append(patterns, BuiltinFiles...)
-	patterns = append(patterns, TestPatterns...)
 	return patterns
 }
 

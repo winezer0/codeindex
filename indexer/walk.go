@@ -42,6 +42,9 @@ func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 		Root:             absRoot,
 		Patterns:         idx.config.ExcludePatterns,
 		ExcludedRelRoots: excludedRoots,
+		UseBuiltinDirs:   true,
+		UseBuiltinFiles:  true,
+		RespectGitignore: true,
 	})
 	if err != nil {
 		return walkResult{}, err

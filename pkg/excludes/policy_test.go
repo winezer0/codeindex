@@ -16,6 +16,9 @@ func TestPolicyMatch(t *testing.T) {
 		Patterns:         []string{"custom/**"},
 		ExcludedRelRoots: []string{"vendor-local"},
 		ExcludeTests:     true,
+		UseBuiltinDirs:   true,
+		UseBuiltinFiles:  true,
+		RespectGitignore: true,
 	})
 	if err != nil {
 		t.Fatalf("NewPolicy() error = %v", err)
@@ -59,6 +62,87 @@ func TestPolicyMatchOutsideRoot(t *testing.T) {
 	outside := filepath.Join(filepath.Dir(root), filepath.Base(root)+"-outside", "file.go")
 	if _, err := policy.Match(outside, false); err == nil {
 		t.Fatal("Match() error = nil, want outside-root error")
+	}
+}
+
+// TestPolicySourceSwitches verifies each exclusion source can be disabled independently.
+func TestPolicySourceSwitches(t *testing.T) {
+	root := t.TempDir()
+	writePolicyFile(t, filepath.Join(root, ".gitignore"), "ignored.go\n")
+	tests := []struct {
+		name    string
+		options PolicyOptions
+		path    string
+		isDir   bool
+	}{
+		{
+			name: "builtin directories disabled",
+			options: PolicyOptions{
+				Root: root,
+			},
+			path: ".cache", isDir: true,
+		},
+		{
+			name: "builtin files disabled",
+			options: PolicyOptions{
+				Root: root,
+			},
+			path: "mcp.json",
+		},
+		{
+			name: "gitignore disabled",
+			options: PolicyOptions{
+				Root: root,
+			},
+			path: "ignored.go",
+		},
+		{
+			name: "tests included",
+			options: PolicyOptions{
+				Root: root, ExcludeTests: false,
+			},
+			path: "service_test.go",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			policy, err := NewPolicy(test.options)
+			if err != nil {
+				t.Fatalf("NewPolicy() error = %v", err)
+			}
+			matched, err := policy.Match(
+				filepath.Join(root, filepath.FromSlash(test.path)),
+				test.isDir,
+			)
+			if err != nil {
+				t.Fatalf("Match() error = %v", err)
+			}
+			if matched {
+				t.Fatalf("Match() = true, want false")
+			}
+		})
+	}
+}
+
+// TestPolicyExplicitSourceEnable verifies explicit true values preserve matching.
+func TestPolicyExplicitSourceEnable(t *testing.T) {
+	root := t.TempDir()
+	writePolicyFile(t, filepath.Join(root, ".gitignore"), "ignored.go\n")
+	policy, err := NewPolicy(PolicyOptions{
+		Root: root, UseBuiltinDirs: true, UseBuiltinFiles: true,
+		RespectGitignore: true, ExcludeTests: true,
+	})
+	if err != nil {
+		t.Fatalf("NewPolicy() error = %v", err)
+	}
+	for _, path := range []string{".cache/file.go", "mcp.json", "ignored.go", "service_test.go"} {
+		matched, matchErr := policy.Match(filepath.Join(root, filepath.FromSlash(path)), false)
+		if matchErr != nil {
+			t.Fatalf("Match(%q) error = %v", path, matchErr)
+		}
+		if !matched {
+			t.Fatalf("Match(%q) = false, want true", path)
+		}
 	}
 }
 

@@ -557,3 +557,10 @@
 - Matching errors now propagate from repository discovery and path evaluation instead of silently including uncertain paths.
 - Fixed the upstream absolute-path containment check to use `filepath.Rel`, preventing same-prefix sibling directories from being treated as repository children on Windows.
 - Added `excludes.Policy` as the only Indexer exclusion entry point. It composes built-in rules, explicit patterns, precontext roots, optional test patterns, and `pkg/excludes/gitignore.RepositoryMatcher` without merging their responsibilities.
+## 2026-07-30 Configurable exclusion policy sources
+
+- Added independent boolean controls to `pkg/excludes.PolicyOptions` for built-in
+  directories, built-in files, and repository `.gitignore` rules.
+- Callers must explicitly enable each source; false disables it without compatibility fallback.
+- Test exclusions remain independently controlled by `ExcludeTests`.
+- Caller patterns and excluded relative roots remain opt-in list-based sources.
