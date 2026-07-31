@@ -575,3 +575,6 @@
 - Fixed the shared glob compiler to emit regular expressions by Unicode rune rather than UTF-8 byte, preserving CodeIndex's existing NFC-normalized non-ASCII exclusion behavior.
 - Added a local module replacement for `github.com/winezer0/gitignore`; standalone CodeIndex builds therefore use the sibling workspace module without requiring a published version.
 - Unified Ripgrep's local replacement with CodeIndex at `../gitignore`. Its stale `../go-gitignore` target caused Go workspace replacement conflicts even when testing unrelated workspace packages.
+- Import-edge materialization groups edges from one import statement. Structured mappings win; otherwise named/member edges win over the module edge, preventing synthetic module-local bindings for `from` and named imports.
+- `EvictFile` has no repository scope and therefore no longer removes import bindings. Incremental callers must use `ImportBindingCleaner.DeleteImportBindings(repoPrefix, filePath)` before evicting a file.
+- TypeScript and JavaScript import bindings are materialized by the language-neutral Phase 1 path. End-to-end coverage includes named, renamed, default, and namespace imports to keep parser facts and persisted bindings aligned.

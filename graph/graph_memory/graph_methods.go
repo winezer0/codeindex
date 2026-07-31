@@ -9,7 +9,7 @@ import (
 
 // New creates a brand-new empty in-memory graph instance.
 func New() *Graph {
-	g := &Graph{}
+	g := &Graph{importBindings: make(map[string][]graph_store.ImportBinding)}
 	// Initialize all data shards
 	for i := range g.shards {
 		g.shards[i] = newShard()

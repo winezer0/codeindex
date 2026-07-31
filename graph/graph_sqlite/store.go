@@ -799,6 +799,9 @@ func (s *Store) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 func (s *Store) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if _, err := s.db.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ?`, repoPrefix); err != nil {
+		panicOnFatal(err)
+	}
 	return s.evictByScopeLocked(s.stmtSelectRepoNodeIDs, s.stmtDeleteNodeByRepo, repoPrefix)
 }
 

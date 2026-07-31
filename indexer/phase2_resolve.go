@@ -4,7 +4,9 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/winezer0/codeindex/enrich"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
+	"github.com/winezer0/parser/basetypes"
 )
 
 func (idx *Indexer) shouldRunSemanticEnrichment() bool {
@@ -56,6 +58,9 @@ func (idx *Indexer) Phase3ResolveGraph() {
 		} else if len(results) > 0 {
 			idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)))
 		}
+		if err := idx.persistGoPackageImportBindings(); err != nil {
+			idx.logger.Warn("go import binding enrichment failed", zap.Error(err))
+		}
 	}
 
 	resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
@@ -63,4 +68,31 @@ func (idx *Indexer) Phase3ResolveGraph() {
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,
 	})
+}
+
+func (idx *Indexer) persistGoPackageImportBindings() error {
+	writer, ok := idx.graph.(graph_store.ImportBindingWriter)
+	if !ok || idx.semanticMgr == nil || idx.prectx == nil {
+		return nil
+	}
+	provider := idx.semanticMgr.GoAnalysisProvider()
+	if provider == nil {
+		return nil
+	}
+	bindings := provider.ImportBindings(idx.prectx.Repo.RootPath)
+	stored := make([]graph_store.ImportBinding, 0, len(bindings))
+	for _, binding := range bindings {
+		if idx.importNames.Has(basetypes.LanguageGo, binding.ImportPath) {
+			continue
+		}
+		projectID := ""
+		if idx.prectx.ProjectIndex != nil {
+			project, found := idx.prectx.ProjectIndex.LookupRelPath(binding.FilePath)
+			if found {
+				projectID = project.ID
+			}
+		}
+		stored = append(stored, graph_store.ImportBinding{RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
+	}
+	return writer.UpsertImportBindings(stored)
 }

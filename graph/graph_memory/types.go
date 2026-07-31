@@ -67,6 +67,9 @@ type Graph struct {
 	// concurrency safety.
 	constValuesMu sync.Mutex
 	constValues   map[string]constValueEntry
+
+	importBindingsMu sync.RWMutex
+	importBindings   map[string][]graph_store.ImportBinding
 }
 
 // constValueEntry is a single in-memory constant data record.
@@ -106,4 +109,6 @@ var (
 	_ enrichment.BlameReader          = (*Graph)(nil)
 	_ graph_store.ConstantValueWriter = (*Graph)(nil)
 	_ graph_store.ConstantValueReader = (*Graph)(nil)
+	_ graph_store.ImportBindingWriter = (*Graph)(nil)
+	_ graph_store.ImportBindingReader = (*Graph)(nil)
 )

@@ -1,0 +1,45 @@
+package indexer_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
+)
+
+func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T) {
+	tests := []struct {
+		name   string
+		file   string
+		code   string
+		config string
+		local  string
+		path   string
+	}{
+		{name: "go config override", file: "main.go", code: "package main\n\nimport \"github.com/winezer0/go-gitignore\"\n\nfunc main() { anyignore.Func() }\n", config: "imports:\n  - language: go\n    import_path: github.com/winezer0/go-gitignore\n    package_name: anyignore\n", local: "anyignore", path: "github.com/winezer0/go-gitignore"},
+		{name: "python from import", file: "main.py", code: "from bs4 import BeautifulSoup\nBeautifulSoup()\n", local: "BeautifulSoup", path: "bs4"},
+		{name: "javascript named import", file: "main.js", code: "import { execute } from 'sdk';\nexecute();\n", local: "execute", path: "sdk"},
+		{name: "javascript named alias", file: "main.js", code: "import { execute as run } from 'sdk';\nrun();\n", local: "run", path: "sdk"},
+		{name: "javascript default import", file: "main.js", code: "import client from 'sdk';\nclient.run();\n", local: "client", path: "sdk"},
+		{name: "typescript named import", file: "main.ts", code: "import { execute } from 'sdk';\nexecute();\n", local: "execute", path: "sdk"},
+		{name: "typescript default import", file: "main.ts", code: "import client from 'sdk';\nclient.run();\n", local: "client", path: "sdk"},
+		{name: "typescript namespace", file: "main.ts", code: "import * as sdk from 'sdk';\nsdk.run();\n", local: "sdk", path: "sdk"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fixture := NewRepoFixture().AddFile(tt.file, tt.code)
+			if tt.config != "" {
+				fixture.AddFile(".codeindex.imports.yaml", tt.config)
+			}
+			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
+			fileNodes := graph.GetFileNodes(tt.file)
+			require.NotEmpty(t, fileNodes)
+			scope := fileNodes[0]
+			reader := any(graph).(graph_store.ImportBindingReader)
+			binding, found, err := reader.FindImportBinding(scope.RepoPrefix, scope.ProjectID, tt.file, tt.local)
+			require.NoError(t, err)
+			require.True(t, found)
+			require.Equal(t, tt.path, binding.ImportPath)
+		})
+	}
+}

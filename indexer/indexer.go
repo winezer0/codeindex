@@ -11,6 +11,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/codeindex/precontext/importconfig"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/crashpool"
@@ -55,7 +56,8 @@ type Indexer struct {
 	closed    atomic.Bool
 	closeErr  error
 
-	rootPath string
+	rootPath    string
+	importNames importconfig.Overrides
 }
 
 func (idx *Indexer) logPhase(name string, started time.Time) {
@@ -192,6 +194,11 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	idx.rootPath = absRoot
 	idx.repoPrefix = pc.Repo.RepoPrefix
 	idx.workspaceID = pc.Repo.WorkspaceID
+	importNames, err := importconfig.Load(absRoot)
+	if err != nil {
+		return nil, fmt.Errorf("load .codeindex.imports.yaml: %w", err)
+	}
+	idx.importNames = importNames
 
 	if idx.workspaceID == "" && absRoot != "" {
 		idx.workspaceID = filepath.Base(filepath.Clean(absRoot))

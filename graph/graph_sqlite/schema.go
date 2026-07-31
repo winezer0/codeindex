@@ -147,6 +147,25 @@ CREATE TABLE IF NOT EXISTS constant_values (
 
 CREATE INDEX IF NOT EXISTS constant_values_by_file ON constant_values(repo_prefix, file_path);
 
+CREATE TABLE IF NOT EXISTS import_bindings (
+    repo_prefix           TEXT NOT NULL DEFAULT '',
+    project_id            TEXT NOT NULL DEFAULT '',
+    file_path             TEXT NOT NULL,
+    language              TEXT NOT NULL,
+    import_path           TEXT NOT NULL,
+    local_name            TEXT NOT NULL DEFAULT '',
+    imported_name         TEXT NOT NULL DEFAULT '',
+    declared_package_name TEXT NOT NULL DEFAULT '',
+    start_line            INTEGER NOT NULL DEFAULT 0,
+    start_col             INTEGER NOT NULL DEFAULT 0,
+    binding_kind          TEXT NOT NULL DEFAULT '',
+    resolution_source     TEXT NOT NULL DEFAULT '',
+    confidence            TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (repo_prefix, project_id, file_path, start_line, start_col)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS import_bindings_by_local ON import_bindings(repo_prefix, project_id, file_path, local_name);
+CREATE INDEX IF NOT EXISTS import_bindings_by_path ON import_bindings(repo_prefix, project_id, import_path);
+
 -- ref_facts is the resolved-reference sidecar: one row per reference edge
 -- that resolved to a concrete target, recording the target + its provenance.
 -- Denormalized file_path + lang make "all reference

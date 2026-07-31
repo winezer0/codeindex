@@ -132,6 +132,9 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	}
 
 	idx.graph.AddBatch(result.Nodes, result.Edges)
+	if err := idx.persistParserImportBindings(relPath, lang, pc, result); err != nil {
+		idx.updateIndexResult(func() { res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()}) })
+	}
 
 	idx.updateIndexResult(func() {
 		res.FileCount++

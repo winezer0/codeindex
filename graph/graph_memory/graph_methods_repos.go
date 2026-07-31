@@ -46,6 +46,7 @@ func (g *Graph) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
 // EvictRepo evicts the specified repo: deletes all nodes belonging to the repo and all
 // edges associated with those nodes. Returns the total number of nodes and edges removed.
 func (g *Graph) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
+	g.deleteImportBindingsForRepo(repoPrefix)
 	g.lockAllWrite()
 	defer g.unlockAllWrite()
 

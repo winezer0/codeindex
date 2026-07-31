@@ -1,0 +1,25 @@
+package resolver
+
+import (
+	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestApplyImportBinding(t *testing.T) {
+	g := graph_memory.New()
+	caller := &basetypes.Node{ID: "caller", FilePath: "main.go", RepoPrefix: "repo", ProjectID: "project"}
+	g.AddNode(caller)
+	err := g.ReplaceImportBindings("repo", "main.go", []graph_store.ImportBinding{{RepoPrefix: "repo", ProjectID: "project", FilePath: "main.go", LocalName: "anyignore", ImportPath: "github.com/winezer0/go-gitignore"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := New(g)
+	target := basetypes.ToNode{PkgName: "anyignore", Name: "Func"}
+	r.applyImportBinding(&basetypes.Edge{From: caller.ID}, &target)
+	if target.PkgName != "github.com/winezer0/go-gitignore" {
+		t.Fatalf("pkg_name = %q", target.PkgName)
+	}
+}

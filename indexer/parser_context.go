@@ -18,6 +18,7 @@ func (idx *Indexer) buildParserContext(relPath, lang string) *basetypes.ParserCo
 		PackageIndex: ctx.PackageIndex,
 		ProjectIndex: ctx.ProjectIndex,
 		TSAliasCache: ctx.TSAliasCache,
+		ImportNames:  idx.importNames.Names(lang),
 	}
 	return parserctx.Build(input)
 }

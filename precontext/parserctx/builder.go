@@ -23,6 +23,7 @@ type Input struct {
 	PackageIndex *pkgindex.PackageIndex
 	ProjectIndex *projectindex.Index
 	TSAliasCache *tsalias.Cache
+	ImportNames  basetypes.ImportNames
 }
 
 // Build constructs the read-only context for a single-file parser.
@@ -46,6 +47,7 @@ func Build(input Input) *basetypes.ParserContext {
 			Dependencies:  dependencies(input.ModuleSpecs),
 			WorkspacePkgs: workspacePkgs(input.PackageIndex),
 			PathAliases:   pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
+			ImportNames:   input.ImportNames,
 		},
 	}
 }

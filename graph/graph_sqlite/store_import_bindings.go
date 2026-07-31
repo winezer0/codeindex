@@ -1,0 +1,98 @@
+package graph_sqlite
+
+import (
+	"database/sql"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+var (
+	_ graph_store.ImportBindingWriter  = (*Store)(nil)
+	_ graph_store.ImportBindingReader  = (*Store)(nil)
+	_ graph_store.ImportBindingCleaner = (*Store)(nil)
+)
+
+const importBindingColumns = `repo_prefix, project_id, file_path, language, import_path, local_name, imported_name, declared_package_name, start_line, start_col, binding_kind, resolution_source, confidence`
+
+// ReplaceImportBindings replaces all persisted bindings for one parsed file.
+func (s *Store) ReplaceImportBindings(repoPrefix, filePath string, bindings []graph_store.ImportBinding) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, filePath); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err = insertImportBindings(tx, bindings, false); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteImportBindings removes persisted bindings for one repository file.
+func (s *Store) DeleteImportBindings(repoPrefix, filePath string) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	_, err := s.db.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, filePath)
+	return err
+}
+
+// UpsertImportBindings writes semantic bindings without replacing user-configured rows.
+func (s *Store) UpsertImportBindings(bindings []graph_store.ImportBinding) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return insertImportBindings(s.db, bindings, true)
+}
+
+func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
+	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	if preserveUserConfig {
+		query += ` ON CONFLICT(repo_prefix, project_id, file_path, start_line, start_col) DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
+	}
+	for _, b := range bindings {
+		if _, err := exec.Exec(query, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// FindImportBinding finds a local binding in a source file.
+func (s *Store) FindImportBinding(repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+	row := s.db.QueryRow(`SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=? AND local_name=?`+importBindingOrder+` LIMIT 1`, repoPrefix, projectID, filePath, localName)
+	var b graph_store.ImportBinding
+	err := row.Scan(&b.RepoPrefix, &b.ProjectID, &b.FilePath, &b.Language, &b.ImportPath, &b.LocalName, &b.ImportedName, &b.DeclaredPackageName, &b.StartLine, &b.StartCol, &b.BindingKind, &b.ResolutionSource, &b.Confidence)
+	if err == sql.ErrNoRows {
+		return graph_store.ImportBinding{}, false, nil
+	}
+	return b, err == nil, err
+}
+
+const importBindingOrder = ` ORDER BY CASE resolution_source WHEN 'user_config' THEN 0 WHEN 'go_packages' THEN 1 ELSE 2 END, start_line, start_col`
+
+// ListImportBindings returns file bindings in deterministic resolution order.
+func (s *Store) ListImportBindings(repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
+	rows, err := s.db.Query(`SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=?`+importBindingOrder, repoPrefix, projectID, filePath)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	bindings := make([]graph_store.ImportBinding, 0)
+	for rows.Next() {
+		var binding graph_store.ImportBinding
+		if err := rows.Scan(&binding.RepoPrefix, &binding.ProjectID, &binding.FilePath, &binding.Language, &binding.ImportPath, &binding.LocalName, &binding.ImportedName, &binding.DeclaredPackageName, &binding.StartLine, &binding.StartCol, &binding.BindingKind, &binding.ResolutionSource, &binding.Confidence); err != nil {
+			return nil, err
+		}
+		bindings = append(bindings, binding)
+	}
+	return bindings, rows.Err()
+}
+
+type sqlExecutor interface {
+	Exec(query string, args ...any) (sql.Result, error)
+}
