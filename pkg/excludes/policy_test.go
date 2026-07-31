@@ -9,11 +9,15 @@ import (
 // TestPolicyMatch verifies all policy exclusion sources through one entry point.
 func TestPolicyMatch(t *testing.T) {
 	root := t.TempDir()
-	writePolicyFile(t, filepath.Join(root, ".gitignore"), "*.generated.go\nnested/*.secret.go\n")
+	writePolicyFile(
+		t,
+		filepath.Join(root, ".gitignore"),
+		"*.generated.go\nnested/*.secret.go\n!custom/data.go\n",
+	)
 
 	policy, err := NewPolicy(PolicyOptions{
 		Root:             root,
-		Patterns:         []string{"custom/**"},
+		Patterns:         []string{"custom/**", "caf\u00e9/"},
 		ExcludedRelRoots: []string{"vendor-local"},
 		ExcludeTests:     true,
 		UseBuiltinDirs:   true,
@@ -32,7 +36,8 @@ func TestPolicyMatch(t *testing.T) {
 	}{
 		{name: "builtin directory", path: ".cache", isDir: true, want: true},
 		{name: "builtin file", path: "mcp.json", want: true},
-		{name: "caller pattern", path: "custom/data.go", want: true},
+		{name: "caller pattern remains terminal", path: "custom/data.go", want: true},
+		{name: "unicode normalized caller pattern", path: "cafe\u0301/data.go", want: true},
 		{name: "excluded root", path: "vendor-local/pkg/file.go", want: true},
 		{name: "root gitignore", path: "code.generated.go", want: true},
 		{name: "nested gitignore pattern", path: "nested/key.secret.go", want: true},
@@ -103,6 +108,13 @@ func TestPolicySourceSwitches(t *testing.T) {
 			},
 			path: "service_test.go",
 		},
+		{
+			name: "hidden path not implicitly excluded",
+			options: PolicyOptions{
+				Root: root, RespectGitignore: true,
+			},
+			path: ".custom/file.go",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -154,5 +166,98 @@ func writePolicyFile(t *testing.T, path, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
+	}
+}
+
+// TestPolicyRulesBuiltin verifies built-in rules through the shared gitignore engine.
+func TestPolicyRulesBuiltin(t *testing.T) {
+	t.Parallel()
+	rules, err := compilePolicyRules(BuiltinPatterns())
+	if err != nil {
+		t.Fatalf("compilePolicyRules() error = %v", err)
+	}
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{name: "root git metadata", path: ".git/HEAD", want: true},
+		{name: "nested git metadata", path: "pkg/.git/HEAD", want: true},
+		{name: "node modules", path: "src/node_modules/foo/index.js", want: true},
+		{name: "vendor", path: "vendor/lib/x.go", want: true},
+		{name: "binary output", path: "bin/Debug/app.dll", want: true},
+		{name: "object output", path: "obj/Debug/net8.0/App.g.cs", want: true},
+		{name: "source file", path: "pkg/foo.go", want: false},
+		{name: "readme", path: "README.md", want: false},
+		{name: "temporary file", path: "tmp.tmp", want: true},
+		{name: "swap file", path: "deep/nested/file.swp", want: true},
+		{name: "extended swap file", path: ".Makefile.swpx", want: true},
+		{name: "backup file", path: "backup~", want: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, _ := rules.MatchesPathHow(test.path, false)
+			if got != test.want {
+				t.Fatalf("MatchesPathHow(%q) = %v, want %v", test.path, got, test.want)
+			}
+		})
+	}
+}
+
+// TestPolicyRulesNegation verifies ordered policy negation with explicit parent inclusion.
+func TestPolicyRulesNegation(t *testing.T) {
+	t.Parallel()
+	rules, err := compilePolicyRules([]string{
+		"dist/*",
+		"!dist/keep/",
+		"!dist/keep/**",
+	})
+	if err != nil {
+		t.Fatalf("compilePolicyRules() error = %v", err)
+	}
+	tests := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{name: "excluded child", path: "dist/junk.txt", want: true},
+		{name: "included child", path: "dist/keep/foo.txt", want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, _ := rules.MatchesPathHow(test.path, false)
+			if got != test.want {
+				t.Fatalf("MatchesPathHow(%q) = %v, want %v", test.path, got, test.want)
+			}
+		})
+	}
+}
+
+// TestPolicyRulesCommentsAndEmpty verifies inert policy lines are accepted.
+func TestPolicyRulesCommentsAndEmpty(t *testing.T) {
+	t.Parallel()
+	rules, err := compilePolicyRules([]string{"", "# comment", "foo/"})
+	if err != nil {
+		t.Fatalf("compilePolicyRules() error = %v", err)
+	}
+	tests := []struct {
+		name  string
+		path  string
+		isDir bool
+		want  bool
+	}{
+		{name: "configured directory", path: "foo", isDir: true, want: true},
+		{name: "unmatched directory", path: "bar", isDir: true, want: false},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, _ := rules.MatchesPathHow(test.path, test.isDir)
+			if got != test.want {
+				t.Fatalf("MatchesPathHow(%q) = %v, want %v", test.path, got, test.want)
+			}
+		})
 	}
 }

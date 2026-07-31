@@ -564,3 +564,14 @@
 - Callers must explicitly enable each source; false disables it without compatibility fallback.
 - Test exclusions remain independently controlled by `ExcludeTests`.
 - Caller patterns and excluded relative roots remain opt-in list-based sources.
+
+## 2026-07-31 shared gitignore engine migration
+
+- Replaced both the private `excludes.Matcher` dependency on `sabhiram/go-gitignore` and the internal repository matcher with the workspace `github.com/winezer0/gitignore` module.
+- Policy patterns compile as an in-memory `gitignore.RuleSet`; repository `.gitignore` files use `gitignore.RepositoryMatcher`. The policy keeps these as separate precedence layers while sharing one matching implementation.
+- `ExcludedRelRoots` remains a structural repository-boundary check and is intentionally not converted into an ignore pattern.
+- Repository matching enables hidden paths and loads only `.gitignore`. This preserves the previous CodeIndex source switches instead of implicitly enabling the shared module's ripgrep-oriented `.ignore`, `.rgignore`, global ignore, Git exclude, or hidden-file defaults.
+- Policy exclusions remain terminal before repository `.gitignore` evaluation. Negating a child beneath an excluded directory now requires explicitly re-including the parent directory, matching Git traversal semantics.
+- Fixed the shared glob compiler to emit regular expressions by Unicode rune rather than UTF-8 byte, preserving CodeIndex's existing NFC-normalized non-ASCII exclusion behavior.
+- Added a local module replacement for `github.com/winezer0/gitignore`; standalone CodeIndex builds therefore use the sibling workspace module without requiring a published version.
+- Unified Ripgrep's local replacement with CodeIndex at `../gitignore`. Its stale `../go-gitignore` target caused Go workspace replacement conflicts even when testing unrelated workspace packages.

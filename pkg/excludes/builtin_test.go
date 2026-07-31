@@ -5,7 +5,10 @@ import "testing"
 // TestTestPatternsMatchCommonTestSources verifies the opt-in test policy across supported ecosystems.
 func TestTestPatternsMatchCommonTestSources(t *testing.T) {
 	t.Parallel()
-	matcher := NewMatcher(TestPatterns)
+	rules, err := compilePolicyRules(TestPatterns)
+	if err != nil {
+		t.Fatalf("compilePolicyRules() error = %v", err)
+	}
 	tests := []struct {
 		name string
 		path string
@@ -24,8 +27,9 @@ func TestTestPatternsMatchCommonTestSources(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if got := matcher.MatchRel(test.path); got != test.want {
-				t.Fatalf("MatchRel(%q) = %v, want %v", test.path, got, test.want)
+			got, _ := rules.MatchesPathHow(test.path, false)
+			if got != test.want {
+				t.Fatalf("MatchesPathHow(%q) = %v, want %v", test.path, got, test.want)
 			}
 		})
 	}
@@ -34,13 +38,17 @@ func TestTestPatternsMatchCommonTestSources(t *testing.T) {
 // TestBuiltinDoesNotContainTestPatterns verifies tests remain an opt-in exclusion policy.
 func TestBuiltinDoesNotContainTestPatterns(t *testing.T) {
 	t.Parallel()
-	matcher := NewMatcher(BuiltinPatterns())
+	rules, err := compilePolicyRules(BuiltinPatterns())
+	if err != nil {
+		t.Fatalf("compilePolicyRules() error = %v", err)
+	}
 	for _, path := range []string{
 		"pkg/service_test.go",
 		"tests/test_service.py",
 		"web/src/app.test.ts",
 	} {
-		if matcher.MatchRel(path) {
+		ignored, _ := rules.MatchesPathHow(path, false)
+		if ignored {
 			t.Fatalf("Builtin unexpectedly excludes test source %q", path)
 		}
 	}
@@ -49,7 +57,10 @@ func TestBuiltinDoesNotContainTestPatterns(t *testing.T) {
 // TestBuiltinMatchesCacheDirectories verifies cache and agent state directories are always excluded.
 func TestBuiltinMatchesCacheDirectories(t *testing.T) {
 	t.Parallel()
-	matcher := NewMatcher(BuiltinPatterns())
+	rules, err := compilePolicyRules(BuiltinPatterns())
+	if err != nil {
+		t.Fatalf("compilePolicyRules() error = %v", err)
+	}
 	for _, path := range []string{
 		".tmp/result.json",
 		".gocache/build/file",
@@ -64,7 +75,8 @@ func TestBuiltinMatchesCacheDirectories(t *testing.T) {
 		"config/services.mcp.json",
 		"config/claude_desktop_config.json",
 	} {
-		if !matcher.MatchRel(path) {
+		ignored, _ := rules.MatchesPathHow(path, false)
+		if !ignored {
 			t.Fatalf("Builtin does not exclude cache path %q", path)
 		}
 	}

@@ -4,8 +4,8 @@ go 1.26.4
 
 require (
 	github.com/pelletier/go-toml/v2 v2.3.1
-	github.com/sabhiram/go-gitignore v0.0.0-20210923224102-525f6e181f06
 	github.com/stretchr/testify v1.11.1
+	github.com/winezer0/gitignore v0.0.1
 	github.com/winezer0/parser v0.0.9
 	github.com/winezer0/semantic v0.0.0-00010101000000-000000000000
 	go.uber.org/zap v1.28.0
@@ -228,3 +228,5 @@ require (
 replace github.com/winezer0/parser => ../parser
 
 replace github.com/winezer0/semantic => ../semantic
+
+replace github.com/winezer0/gitignore => ../gitignore

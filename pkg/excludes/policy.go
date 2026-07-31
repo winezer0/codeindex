@@ -5,8 +5,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/winezer0/codeindex/pkg/excludes/gitignore"
+	"github.com/winezer0/codeindex/pkg/pathkey"
+	"github.com/winezer0/gitignore"
 )
+
+const policyRuleSource = "<exclusion-policy>"
 
 // PolicyOptions configures all repository exclusion sources.
 type PolicyOptions struct {
@@ -25,7 +28,7 @@ type PolicyOptions struct {
 // Policy provides one exclusion entry point for a repository.
 type Policy struct {
 	root             string
-	matcher          *Matcher
+	patternRules     *gitignore.RuleSet
 	gitignoreMatcher *gitignore.RepositoryMatcher
 	excludedRoots    []string
 }
@@ -38,15 +41,24 @@ func NewPolicy(options PolicyOptions) (*Policy, error) {
 	}
 	var repositoryMatcher *gitignore.RepositoryMatcher
 	if options.RespectGitignore {
-		repositoryMatcher, err = gitignore.NewRepositoryMatcher(root)
+		repositoryMatcher, err = gitignore.NewRepositoryMatcherWithConfig(
+			root,
+			gitignore.RepositoryConfig{
+				Hidden:          true,
+				IgnoreFileNames: []string{".gitignore"},
+			},
+		)
 		if err != nil {
 			return nil, fmt.Errorf("initialize gitignore matcher: %w", err)
 		}
 	}
-	patterns := policyPatterns(options)
+	patternRules, err := compilePolicyRules(policyPatterns(options))
+	if err != nil {
+		return nil, fmt.Errorf("compile exclusion patterns: %w", err)
+	}
 	return &Policy{
 		root:             filepath.Clean(root),
-		matcher:          NewMatcher(patterns),
+		patternRules:     patternRules,
 		gitignoreMatcher: repositoryMatcher,
 		excludedRoots:    normalizeExcludedRoots(options.ExcludedRelRoots),
 	}, nil
@@ -64,13 +76,22 @@ func (p *Policy) Match(absPath string, isDir bool) (bool, error) {
 	if matchesExcludedRoot(rel, p.excludedRoots) {
 		return true, nil
 	}
-	if p.matcher.MatchAbsDir(absPath, p.root, isDir) {
+	if ignored, _ := p.patternRules.MatchesPathHow(rel, isDir); ignored {
 		return true, nil
 	}
 	if p.gitignoreMatcher == nil {
 		return false, nil
 	}
-	return p.gitignoreMatcher.Matches(absPath)
+	return p.gitignoreMatcher.Matches(absPath, isDir)
+}
+
+// compilePolicyRules compiles normalized in-memory exclusion rules.
+func compilePolicyRules(patterns []string) (*gitignore.RuleSet, error) {
+	normalized := make([]string, len(patterns))
+	for index, pattern := range patterns {
+		normalized[index] = pathkey.Normalize(pattern)
+	}
+	return gitignore.CompileLines(policyRuleSource, normalized)
 }
 
 // policyPatterns combines built-in, caller-provided, and optional test patterns.
@@ -99,28 +120,6 @@ func policyPatterns(options PolicyOptions) []string {
 	return combined
 }
 
-// normalizeExcludedRoots normalizes repository-relative excluded directory roots.
-func normalizeExcludedRoots(roots []string) []string {
-	normalized := make([]string, 0, len(roots))
-	for _, root := range roots {
-		root = strings.Trim(filepath.ToSlash(filepath.Clean(root)), "/")
-		if root != "" && root != "." && root != ".." && !strings.HasPrefix(root, "../") {
-			normalized = append(normalized, root)
-		}
-	}
-	return normalized
-}
-
-// matchesExcludedRoot reports whether a relative path belongs to an excluded root.
-func matchesExcludedRoot(rel string, roots []string) bool {
-	for _, root := range roots {
-		if rel == root || strings.HasPrefix(rel, root+"/") {
-			return true
-		}
-	}
-	return false
-}
-
 // relativePath resolves a path relative to the policy root and rejects outside paths.
 func (p *Policy) relativePath(absPath string) (string, error) {
 	rel, err := filepath.Rel(p.root, filepath.Clean(absPath))
@@ -131,5 +130,5 @@ func (p *Policy) relativePath(absPath string) (string, error) {
 	if rel == ".." || strings.HasPrefix(rel, "../") {
 		return "", fmt.Errorf("path %q is outside exclusion root %q", absPath, p.root)
 	}
-	return rel, nil
+	return pathkey.Normalize(rel), nil
 }
