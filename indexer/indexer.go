@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/importconfig"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semmgr"
@@ -37,7 +37,7 @@ type Indexer struct {
 	// Crash isolation
 	parsePool   *crashpool.Pool
 	parseQuar   *crashpool.Quarantine
-	parsePoolMu sync.Mutex
+	parsePoolMu sync.RWMutex
 
 	// Phase0 parser precontext
 	prectx *precontext.Context
@@ -98,7 +98,7 @@ func New(
 	if cfg.CrashIsolation {
 		idx.parsePoolMu.Lock()
 		pool, err := crashpool.NewPool(crashpool.Config{
-			Workers:        runtime.NumCPU(),
+			Workers:        workerCount(cfg.MaxWorkers),
 			Logger:         logger,
 			ExtractOptions: cfg.ParserOptions,
 		})
@@ -307,6 +307,16 @@ func (idx *Indexer) beginIndex() error {
 // endIndex releases the shutdown protection held by the indexing operation.
 func (idx *Indexer) endIndex() {
 	idx.closeMu.RUnlock()
+}
+
+// submitToParsePool submits one file while allowing concurrent indexing workers to share the pool.
+func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *basetypes.ParserContext) (crashpool.Result, bool) {
+	idx.parsePoolMu.RLock()
+	defer idx.parsePoolMu.RUnlock()
+	if idx.parsePool == nil {
+		return crashpool.Result{}, false
+	}
+	return idx.parsePool.Submit(relPath, language, src, pc), true
 }
 
 // Graph returns the underlying graph store for inspection in tests.

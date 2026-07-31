@@ -16,6 +16,7 @@ func TestPhase1ProfileReset(t *testing.T) {
 		language:   2 * time.Millisecond,
 		extract:    3 * time.Millisecond,
 		graphWrite: 4 * time.Millisecond,
+		poolWait:   5 * time.Millisecond,
 		parser: basetypes.ExtractionTiming{
 			Total:  5 * time.Millisecond,
 			Stages: []basetypes.StageTiming{{ID: basetypes.StageParse, Elapsed: time.Millisecond}},
@@ -29,6 +30,7 @@ func TestPhase1ProfileReset(t *testing.T) {
 	assert.Zero(t, profile.language)
 	assert.Zero(t, profile.extract)
 	assert.Zero(t, profile.graphWrite)
+	assert.Zero(t, profile.poolWait)
 	assert.Zero(t, profile.parserTotal)
 	assert.Empty(t, profile.stages)
 	assert.Empty(t, profile.files)

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -18,10 +17,7 @@ import (
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
 func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *IndexResult) {
 	idx.phase1Stats.reset()
-	workers := idx.config.MaxWorkers
-	if workers <= 0 {
-		workers = runtime.NumCPU()
-	}
+	workers := workerCount(idx.config.MaxWorkers)
 	if workers > len(relPaths) {
 		workers = len(relPaths)
 	}
@@ -103,16 +99,14 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	if isContractOnlyLanguage(lang) {
 		result = &basetypes.ExtractionResult{}
-	} else if idx.parsePool != nil {
-		idx.parsePoolMu.Lock()
-		cr := idx.parsePool.Submit(relPath, lang, src, pc)
-		idx.parsePoolMu.Unlock()
+	} else if cr, pooled := idx.submitToParsePool(relPath, lang, src, pc); pooled {
+		timing.poolWait = cr.PoolWait
 
 		if cr.Crashed {
 			if idx.parseQuar != nil {
-				idx.parsePoolMu.Lock()
+				idx.parsePoolMu.RLock()
 				idx.parseQuar.Add(relPath, cr.Err, 0)
-				idx.parsePoolMu.Unlock()
+				idx.parsePoolMu.RUnlock()
 			}
 			idx.updateIndexResult(func() { res.QuarantinedFiles++ })
 			return

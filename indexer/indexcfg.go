@@ -1,6 +1,10 @@
 package indexer
 
-import "github.com/winezer0/parser/pipeline"
+import (
+	"runtime"
+
+	"github.com/winezer0/parser/pipeline"
+)
 
 // TransformRule defines an external command transform rule that processes file byte content before it enters the parser.
 type TransformRule struct {
@@ -20,7 +24,7 @@ type TransformRule struct {
 // IndexConfig is the configuration struct for the new indexer package (slim version).
 // Compared to the reference version, it trims clones, npm alias, workspace membership, and other config items.
 type IndexConfig struct {
-	// MaxWorkers is the number of concurrent parsing workers; 0 means use 1 worker.
+	// MaxWorkers controls both Phase 1 file scheduling and crash-isolated parser workers; 0 uses logical CPU count.
 	MaxWorkers int
 	// MaxFileSize is the maximum byte size of a single file; files exceeding this limit are skipped.
 	// 0 means unlimited.
@@ -69,6 +73,14 @@ type IndexConfig struct {
 	HTTPClientAliases []string
 	// Progress receives non-blocking indexing progress events when configured.
 	Progress func(IndexProgress)
+}
+
+// workerCount returns the configured count or the logical CPU count for non-positive values.
+func workerCount(maxWorkers int) int {
+	if maxWorkers > 0 {
+		return maxWorkers
+	}
+	return runtime.NumCPU()
 }
 
 // DefaultConfig returns a ready-to-use default configuration.

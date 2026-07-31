@@ -72,7 +72,7 @@ type cliOptions struct {
 	OutFile            string  `short:"f" long:"out-file" description:"Output file path; JSON defaults to codeindex.json"`
 	RepoPrefix         string  `short:"p" long:"repo-prefix" description:"Repository prefix"`
 	Workspace          string  `short:"w" long:"workspace" description:"Workspace ID"`
-	Workers            int     `short:"j" long:"workers" default:"4" description:"Concurrent parsing workers"`
+	Workers            int     `short:"j" long:"workers" default:"4" description:"Indexing and crash-isolated parsing workers"`
 	EnableTSTypes      bool    `short:"t" long:"enable-tstypes" description:"Enable TypeScript type semantic analysis"`
 	EnableSCIP         bool    `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
 	EnableLSP          bool    `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
