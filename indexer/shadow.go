@@ -169,6 +169,17 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 		}
 	}
 
+	bindings := res.shadow.DrainImportBindings()
+	if len(bindings) > 0 {
+		writer, ok := res.disk.(graph_store.ImportBindingWriter)
+		if !ok {
+			return fmt.Errorf("indexer: drain import bindings: disk store does not support import bindings")
+		}
+		if err := writer.UpsertImportBindings(bindings); err != nil {
+			return fmt.Errorf("indexer: drain import bindings: %w", err)
+		}
+	}
+
 	if ferr := res.shadowLoader.FinishShadowLoad(); ferr != nil {
 		return fmt.Errorf("indexer: finish shadow load: %w", ferr)
 	}

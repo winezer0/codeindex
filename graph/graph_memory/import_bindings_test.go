@@ -1,6 +1,7 @@
 package graph_memory
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -90,5 +91,31 @@ func TestDeleteImportBindingsIsRepoScoped(t *testing.T) {
 	}
 	if _, found, err := g.FindImportBinding("repo-b", "project", "src/main.go", "b"); err != nil || !found {
 		t.Fatalf("repo-b binding found=%v err=%v", found, err)
+	}
+}
+
+func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
+	g := New()
+	rows := []graph_store.ImportBinding{
+		{RepoPrefix: "repo", ProjectID: "project", FilePath: "z.go", LocalName: "z", StartLine: 1},
+		{RepoPrefix: "repo", ProjectID: "project", FilePath: "a.go", LocalName: "a", StartLine: 1},
+	}
+	for _, row := range rows {
+		if err := g.ReplaceImportBindings(row.RepoPrefix, row.FilePath, []graph_store.ImportBinding{row}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := g.DrainImportBindings()
+	want := []graph_store.ImportBinding{rows[1], rows[0]}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("drained bindings = %+v, want %+v", got, want)
+	}
+	remaining, err := g.ListImportBindings("repo", "project", "a.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("remaining bindings = %+v, want empty", remaining)
 	}
 }

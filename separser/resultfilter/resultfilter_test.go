@@ -1,4 +1,4 @@
-package resutlfilter
+package resultfilter
 
 import (
 	"testing"

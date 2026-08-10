@@ -1,5 +1,5 @@
-// Package resutlfilter provides domain-level toggle filtering for single-file parsing results.
-package resutlfilter
+// Package resultfilter provides domain-level toggle filtering for single-file parsing results.
+package resultfilter
 
 import "github.com/winezer0/parser/basetypes"
 

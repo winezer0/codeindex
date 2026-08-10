@@ -615,3 +615,8 @@
 
 - 2026-07-31: Stage configuration is injected by `tsmgr.Registry` while built-ins are registered, so every `ExtractPipeline` language receives the same immutable option set in both slim and full builds. Forest and MyBatis are not pipeline extractors and have no ValueFlow stage. Crashpool carries the options on each request and applies them to a per-request pipeline wrapper in the worker.
 - 2026-08-03: Added `docs/shadow快照修复设计.md`. The design replaces the node/edge-only shadow drain markers with an explicit `shadowsnapshot` Source/Sink contract, repository-scoped atomic SQLite replacement, preservation of user-configured import bindings, post-commit index metadata, and parity/rollback tests covering all current sidecars.
+
+## 2026-08-10 Shadow import binding persistence
+
+- The SQLite cold-start Shadow path now drains parser and semantic import bindings from the in-memory graph into the disk store in deterministic order.
+- Drain failures fail indexing, and repository eviction retains user_config bindings while removing derived rows.

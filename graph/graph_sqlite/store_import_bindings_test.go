@@ -53,3 +53,26 @@ func TestImportBindingsDeleteIsRepoScoped(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, found)
 }
+
+func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
+	s := openConstValStore(t)
+	derived := graph_store.ImportBinding{
+		RepoPrefix: "repo", ProjectID: "project", FilePath: "main.go", LocalName: "derived", StartLine: 1, StartCol: 1,
+	}
+	configured := derived
+	configured.LocalName = "configured"
+	configured.StartCol = 2
+	configured.ResolutionSource = basetypes.ImportBindingSourceUserConfig
+	require.NoError(t, s.ReplaceImportBindings("repo", "main.go", []graph_store.ImportBinding{derived}))
+	require.NoError(t, s.UpsertImportBindings([]graph_store.ImportBinding{configured}))
+	s.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo"})
+
+	s.EvictRepo("repo")
+	_, found, err := s.FindImportBinding("repo", "project", "main.go", "derived")
+	require.NoError(t, err)
+	require.False(t, found)
+	got, found, err := s.FindImportBinding("repo", "project", "main.go", "configured")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Equal(t, basetypes.ImportBindingSourceUserConfig, got.ResolutionSource)
+}

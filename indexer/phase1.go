@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/separser/entrypoints"
-	"github.com/winezer0/codeindex/separser/resutlfilter"
+	"github.com/winezer0/codeindex/separser/resultfilter"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -133,7 +133,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	postProcessStarted := time.Now()
 	// Per-file post-processing
-	resutlfilter.Apply(relPath, resutlfilter.Config{
+	resultfilter.Apply(relPath, resultfilter.Config{
 		EnableFuncShape:   idx.config.EnableFuncShape,
 		EnableTypeShape:   idx.config.EnableTypeShape,
 		EnableConstants:   idx.config.EnableConstants,

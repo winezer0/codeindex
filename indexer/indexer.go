@@ -250,7 +250,7 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})
 	if err := idx.drainShadow(swapRes); err != nil {
-		idx.logger.Warn("drain shadow failed")
+		return nil, fmt.Errorf("drain shadow: %w", err)
 	}
 	idx.logPhase("index.drain_shadow", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
