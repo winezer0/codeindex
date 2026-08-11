@@ -54,10 +54,6 @@ func contractSymbolEdges(c contractmodel.Contract) []*basetypes.Edge {
 
 func routeEdgeKind(c contractmodel.Contract) (basetypes.EdgeKind, bool) {
 	switch c.Type {
-	case contractmodel.ContractHTTP, contractmodel.ContractGRPC, contractmodel.ContractGraphQL, contractmodel.ContractWS:
-		if c.Role == contractmodel.RoleProvider {
-			return basetypes.EdgeHandlesRoute, true
-		}
 	case contractmodel.ContractTopic:
 		if c.Role == contractmodel.RoleProvider {
 			return basetypes.EdgeProducesTopic, true

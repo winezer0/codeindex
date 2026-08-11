@@ -79,8 +79,8 @@ func MakeContractID(source ContractType, name, method, typeName, pkg string) str
 
 // MakeHTTPContractID returns the HTTP contract ID, canonical path, and path parameter names.
 func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPath string, paramNames []string) {
-	canonicalPath, paramNames = basetypes.NormalizeRoutePath(rawPath)
-	contractID = basetypes.BuildContractID("http", method, canonicalPath)
+	canonicalPath, paramNames = baserelations.NormalizeRoutePath(rawPath)
+	contractID = baserelations.BuildContractID("http", method, canonicalPath)
 	return
 }
 

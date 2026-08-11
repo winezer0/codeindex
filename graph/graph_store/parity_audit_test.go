@@ -189,10 +189,9 @@ var reservedKinds = map[string]bool{
 	// The cross-service contract-matching query path is reserved; emit will follow once
 	// the contract-matching flow is complete.
 	"EdgeMatches": true,
-	// EdgeHandlesRoute: links a request-handling function to a route contract node.
-	// Dedicated route-association type; emit will follow RouteProcessor output
-	// enhancements.
-	"EdgeHandlesRoute": true,
+	// EdgeRouteDispatches: links a route contract node to its request handler.
+	// Dedicated route-association type derived from EdgeProvides.
+	"EdgeRouteDispatches": true,
 	// EdgeProducesTopic: links a message-sending function to the destination
 	// message-topic node. Messaging-middleware producer-side semantic edge; emit will
 	// follow PubSubProcessor improvements.

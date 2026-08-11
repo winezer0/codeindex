@@ -341,8 +341,8 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 		return "code depends on module"
 	case basetypes.EdgePackageWorkspaceMember:
 		return "workspace root manages child package"
-	case basetypes.EdgeHandlesRoute:
-		return "handler implements route contract"
+	case basetypes.EdgeRouteDispatches:
+		return "route contract dispatches to handler"
 	case basetypes.EdgeProducesTopic:
 		return "producer publishes to message topic"
 	case basetypes.EdgeConsumesTopic:

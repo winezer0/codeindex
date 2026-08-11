@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func TestAppend_WritesContractNodeAndProvidesEdge(t *testing.T) {
+func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
@@ -21,7 +21,7 @@ func TestAppend_WritesContractNodeAndProvidesEdge(t *testing.T) {
 	require.Equal(t, basetypes.KindContract, result.Nodes[0].Kind)
 	require.Equal(t, "http::GET::/users", result.Nodes[0].Meta[basetypes.MetaContractID])
 	require.NotNil(t, findEdge(result.Edges, "handler", "http::GET::/users", basetypes.EdgeProvides))
-	require.NotNil(t, findEdge(result.Edges, "handler", "http::GET::/users", basetypes.EdgeHandlesRoute))
+	require.NotNil(t, findEdge(result.Edges, "http::GET::/users", "handler", basetypes.EdgeRouteDispatches))
 }
 
 func TestAppend_WritesContractScopeFields(t *testing.T) {
