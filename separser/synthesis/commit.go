@@ -4,6 +4,7 @@ package synthesis
 import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/graphrelations"
 )
 
 // Append converts Contract to KindContract node and local file provides/consumes edges.
@@ -15,7 +16,7 @@ func Append(result *basetypes.ExtractionResult, contracts []contractmodel.Contra
 	for i := range contracts {
 		appendOne(result, contracts[i])
 	}
-	baserelations.DeriveRouteDispatches(result)
+	graphrelations.DeriveRouteDispatches(result)
 }
 
 func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {

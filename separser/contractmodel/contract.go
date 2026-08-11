@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/graphrelations"
 )
 
 // ContractType represents a contract protocol or resource type.
@@ -79,8 +80,8 @@ func MakeContractID(source ContractType, name, method, typeName, pkg string) str
 
 // MakeHTTPContractID returns the HTTP contract ID, canonical path, and path parameter names.
 func MakeHTTPContractID(method, rawPath string) (contractID string, canonicalPath string, paramNames []string) {
-	canonicalPath, paramNames = baserelations.NormalizeRoutePath(rawPath)
-	contractID = baserelations.BuildContractID("http", method, canonicalPath)
+	canonicalPath, paramNames = graphrelations.NormalizeRoutePath(rawPath)
+	contractID = graphrelations.BuildContractID("http", method, canonicalPath)
 	return
 }
 
