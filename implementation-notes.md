@@ -627,3 +627,9 @@
 - The first external factory contract is Go `database/sql.Open -> DB`; its `QueryContext` method is normalized to `database/sql.DB.QueryContext`, matching the existing rule syntax after sink canonicalization.
 - Inference requires a unique prior factory-bound local and does not alter parser edges or rule files; ambiguous locals remain unresolved.
 - A lightweight receiver-only rebind pass runs after external-call synthesis so late materialized return bindings are available without repeating the full resolver.
+
+## 2026-08-11 TypeScript canonical import target parsing
+
+- TypeScript alias linking now reads unresolved import paths from the canonical `ToNode` ID through the shared `importlink.ParseImportTarget` helper, preferring `PkgName` and falling back to `Name`.
+- Legacy string import targets are intentionally unsupported because current parser output is canonical and this project does not maintain old-version graph compatibility.
+- Added table-driven regression coverage for canonical `.ts`, `.tsx`, `.js`, and `.jsx` alias targets. The fix only rewrites edges after a concrete file node is found, preserving unresolved edges when alias resolution is incomplete.

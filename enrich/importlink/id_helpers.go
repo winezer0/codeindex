@@ -3,7 +3,8 @@ package importlink
 
 import "github.com/winezer0/parser/basetypes"
 
-func parseImportTarget(target string) (string, bool) {
+// ParseImportTarget 解析统一 ToNode import ID。
+func ParseImportTarget(target string) (string, bool) {
 	toNode := basetypes.ParseToNode(target)
 	if toNode.Name == "" && toNode.PkgName == "" {
 		return "", false
@@ -15,6 +16,10 @@ func parseImportTarget(target string) (string, bool) {
 		return toNode.PkgName, true
 	}
 	return toNode.Name, true
+}
+
+func parseImportTarget(target string) (string, bool) {
+	return ParseImportTarget(target)
 }
 
 func parseModulePath(target string) string {

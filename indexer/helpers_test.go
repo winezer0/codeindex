@@ -75,7 +75,7 @@ func CountUnresolved(g graph_store.Store) int {
 }
 
 func IsUnresolvedTarget(to string) bool {
-	return len(to) >= 6 && (to[:6] == "UNRS::" || len(to) > 7 && to[:7] == "import:")
+	return basetypes.IsUnresolvedTarget(to)
 }
 
 func AssertNodeExists(t *testing.T, g graph_store.Store, name string, kind basetypes.NodeKind) {

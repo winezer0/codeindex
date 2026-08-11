@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
@@ -79,10 +80,11 @@ func Resolve(input Input) int {
 			}
 			target := e.To
 			if basetypes.IsUnresolvedTarget(target) {
-				// Strip UNRS:: prefix to get the raw import path.
-				target = strings.TrimPrefix(target, "UNRS::")
-				target = strings.TrimPrefix(target, "import::")
-				target = strings.TrimPrefix(target, "import:")
+				var ok bool
+				target, ok = importlink.ParseImportTarget(target)
+				if !ok {
+					continue
+				}
 			}
 			resolved := resolveTSModulePath(target, srcDir, aliasMap, input.RepoPrefix)
 			if resolved == "" {

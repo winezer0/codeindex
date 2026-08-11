@@ -79,9 +79,9 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 	fileMain := &basetypes.Node{ID: prefix + "/src/main.ts", Kind: basetypes.KindFile, Name: "main.ts", FilePath: prefix + "/src/main.ts", Language: "typescript"}
 	fileHelper := &basetypes.Node{ID: prefix + "/src/lib/helper.ts", Kind: basetypes.KindFile, Name: "helper.ts", FilePath: prefix + "/src/lib/helper.ts", Language: "typescript"}
 	fnMain := &basetypes.Node{ID: prefix + "/src/main.ts::main", Kind: basetypes.KindFunction, Name: "main", FilePath: prefix + "/src/main.ts", Language: "typescript"}
-	// Simulate different UNRS formats produced by the parser
-	edge1 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: "UNRS::import:@/lib/helper", Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 1}
-	edge2 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: "import:@/deep/util", Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 3}
+	// Simulate canonical unresolved import targets produced by the parser.
+	edge1 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "@/lib/helper", PkgName: "@/lib/helper"}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 1}
+	edge2 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "@/deep/util", PkgName: "@/deep/util"}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 3}
 
 	g.AddNode(fileMain)
 	g.AddNode(fileHelper)
