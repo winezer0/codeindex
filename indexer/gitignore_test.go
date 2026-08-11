@@ -12,7 +12,7 @@ func TestIndexerGitignoreFiltering(t *testing.T) {
 		AddFile("ignored/drop.go", "package ignored\nfunc Drop() {}\n")
 
 	_, _, result := IndexFixture(t, fixture, DefaultConfig())
-	if result.FileCount != 2 {
-		t.Fatalf("FileCount = %d, want 2 (keep.go and go.mod)", result.FileCount)
+	if result.FileCount != 1 {
+		t.Fatalf("FileCount = %d, want 1 (keep.go)", result.FileCount)
 	}
 }

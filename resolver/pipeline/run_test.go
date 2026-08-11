@@ -23,6 +23,31 @@ func TestRunResolvesUnresolvedCall(t *testing.T) {
 	}
 }
 
+// TestRunRebindsSyntheticFactoryReceiver verifies late receiver binding after external-call synthesis.
+func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
+	g := graph_memory.New()
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", PkgName: "unsafe"}
+	db := &basetypes.Node{ID: "db", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", PkgName: "unsafe", StartLine: 12, Language: basetypes.LanguageGo}
+	open := &basetypes.Node{ID: "open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
+	query := &basetypes.Node{Kind: basetypes.KindMethod, Name: "QueryContext", PkgName: "unsafe", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaSpeculative: true}}
+	query.ID = query.NodeID()
+	call := &basetypes.Edge{From: caller.ID, To: query.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 22, Origin: basetypes.OriginASTInferred}
+	g.AddBatch(
+		[]*basetypes.Node{caller, db, open, query},
+		[]*basetypes.Edge{
+			{From: db.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "handler.go", Line: 12},
+			{From: open.ID, To: db.ID, Kind: basetypes.EdgeReturnsTo, SourceFile: "handler.go", Line: 12},
+			call,
+		},
+	)
+
+	Run(Input{Graph: g})
+	resolved := g.GetNode(g.GetOutEdges(caller.ID)[0].To)
+	if resolved == nil || resolved.QualName != "database/sql.DB.QueryContext" {
+		t.Fatalf("receiver target = %#v, want database/sql.DB.QueryContext", resolved)
+	}
+}
+
 func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "repo_a/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", PkgName: "repo_a", WorkspaceID: "ws"})

@@ -620,3 +620,10 @@
 
 - The SQLite cold-start Shadow path now drains parser and semantic import bindings from the in-memory graph into the disk store in deterministic order.
 - Drain failures fail indexing, and repository eviction retains user_config bindings while removing derived rows.
+
+## 2026-08-10 Resolver factory receiver inference
+
+- Resolver now infers a receiver type from same-function `returns_to` bindings when parser call edges do not carry receiver metadata.
+- The first external factory contract is Go `database/sql.Open -> DB`; its `QueryContext` method is normalized to `database/sql.DB.QueryContext`, matching the existing rule syntax after sink canonicalization.
+- Inference requires a unique prior factory-bound local and does not alter parser edges or rule files; ambiguous locals remain unresolved.
+- A lightweight receiver-only rebind pass runs after external-call synthesis so late materialized return bindings are available without repeating the full resolver.

@@ -15,7 +15,7 @@ type builtinMethodSpec struct {
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {
 	receiverType := edgeReceiverType(e)
 	if receiverType == "" {
-		receiverType = r.inferReceiverVariableType(ctx, e)
+		receiverType = r.inferReceiverVariableType(ctx, e, methodName)
 	}
 	if receiverType == "" || methodName == "" {
 		return false
@@ -29,6 +29,9 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	}
 	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
 		return r.resolveBuiltinMethod(e, receiverType, methodName, spec)
+	}
+	if spec, ok := externalMethod(receiverType, methodName, e); ok {
+		return r.resolveExternalMethod(e, spec)
 	}
 	return false
 }
@@ -46,10 +49,10 @@ func hasReceiverHint(e *basetypes.Edge) bool {
 }
 
 // inferReceiverVariableType infers explicit receiver type through local variable definitions in the same function.
-func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.Edge) string {
+func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.Edge, methodName string) string {
 	receiver := edgeReceiverName(e)
 	if receiver == "" {
-		return ""
+		return r.inferFactoryReceiverType(ctx, e, methodName)
 	}
 	local := r.receiverLocalNode(ctx, e, receiver)
 	if local == nil {

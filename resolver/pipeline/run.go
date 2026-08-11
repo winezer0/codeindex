@@ -68,6 +68,7 @@ func Run(input Input) Result {
 	runPass("bind_bare_names", r.BindBareNames)
 	runPass("rebind_receivers", r.RebindReceivers)
 	runPass("synthesize_external_calls", r.SynthesizeExternalCalls)
+	runPass("rebind_receiver_calls", r.RebindReceiverCalls)
 	runPass("resolve_language_builtins", func() int { return passes.ResolveLanguageBuiltins(r.Graph()) })
 
 	cr := crossrepo.NewCrossRepoResolver(r.Graph())

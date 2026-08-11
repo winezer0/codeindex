@@ -239,7 +239,7 @@ func (r *Resolver) ResolveAllWithContext() int {
 		}
 	}
 	for _, e := range r.graph.AllEdges() {
-		if e.Kind != basetypes.EdgeCalls || e.Origin != basetypes.OriginTextMatched {
+		if e.Kind != basetypes.EdgeCalls || !shouldResolveReceiverCall(ctx, e) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
