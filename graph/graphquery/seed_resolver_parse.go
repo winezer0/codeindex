@@ -188,6 +188,9 @@ func seedScopeMatches(node *basetypes.Node, query SeedQuery, contextNode *basety
 	if query.ProjectID != "" && node.ProjectID != "" && query.ProjectID != node.ProjectID {
 		return false
 	}
+	if query.WorkspaceID != "" && node.WorkspaceID != "" && query.WorkspaceID != node.WorkspaceID {
+		return false
+	}
 	if contextNode == nil {
 		return true
 	}

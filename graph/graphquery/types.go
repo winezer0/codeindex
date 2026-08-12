@@ -78,14 +78,23 @@ type SeedQuery struct {
 	NodeID        string
 	QualName      string
 	ContextNodeID string
-	FilePath      string
-	Line          int
-	Language      string
-	RepoPrefix    string
-	ProjectID     string
-	Package       string
-	TypeName      string
-	Receiver      string
+	// ExactFilePath restricts the resolved call site or definition to one file.
+	ExactFilePath string
+	// ExactLine restricts the resolved call site or definition to one line.
+	ExactLine int
+	// ExactEndLine restricts a definition's end line when provided.
+	ExactEndLine int
+	// ExactSymbol restricts the resolved target symbol name or qualified name.
+	ExactSymbol string
+	FilePath    string
+	Line        int
+	Language    string
+	RepoPrefix  string
+	WorkspaceID string
+	ProjectID   string
+	Package     string
+	TypeName    string
+	Receiver    string
 }
 
 // SeedResolvePolicy controls fuzzy seed matching and candidate limits.

@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/others/cfg"
+	cfg2 "github.com/winezer0/codeindex/others/dataflow/cfg"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -49,8 +49,8 @@ type Refiner struct {
 // refEntry 单函数缓存条目
 // c=nil代表负缓存：语言不支持、源码读取失败、语法解析出错，后续不再重复解析
 type refEntry struct {
-	c *cfg.CFG
-	r *cfg.ReachingResult
+	c *cfg2.CFG
+	r *cfg2.ReachingResult
 }
 
 // NewRefiner 新建精细化器，绑定图存储与源码读取器；capacity≤0自动使用默认容量
@@ -162,7 +162,7 @@ func (r *Refiner) refineStep(step *EdgeStep) string {
 
 // bindingDefStmt 根据绑定节点ID定位其定义语句：
 // 参数变量匹配CFG入口块合成param语句；局部变量匹配覆盖该绑定行的定义语句
-func (r *Refiner) bindingDefStmt(ent *refEntry, id, name string) *cfg.Statement {
+func (r *Refiner) bindingDefStmt(ent *refEntry, id, name string) *cfg2.Statement {
 	// 统一格式：解析 ToNode 判断 KindParam
 	tn := basetypes.ParseUnifiedNodeID(id)
 	isParam := tn.NodeKind == basetypes.KindParam
@@ -198,14 +198,14 @@ func (r *Refiner) entryFor(ownerID string) *refEntry {
 	if fn == nil || (fn.Kind != basetypes.KindFunction && fn.Kind != basetypes.KindMethod) {
 		return ent
 	}
-	if !cfg.SupportedLanguage(fn.Language) || fn.StartLine == 0 || fn.EndLine == 0 {
+	if !cfg2.SupportedLanguage(fn.Language) || fn.StartLine == 0 || fn.EndLine == 0 {
 		return ent
 	}
 	src, err := r.resolve(fn)
 	if err != nil || len(src.Src) == 0 {
 		return ent
 	}
-	c, err := cfg.Build(src.Src, fn.Language, cfg.Options{
+	c, err := cfg2.Build(src.Src, fn.Language, cfg2.Options{
 		LineOffset: src.StartLine - 1,
 		FuncName:   fn.Name,
 	})

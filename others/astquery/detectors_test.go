@@ -6,15 +6,18 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/others/astquery/detector"
+	"github.com/winezer0/codeindex/others/astquery/query"
 )
 
 // runDetector is a small test helper that invokes RunOnSource with
 // the named detector and returns the result. Tests assert on
 // .Total / .Matches[*].Line so a query-level regression (a
 // detector that compiles but matches the wrong shape) fails loud.
-func runDetector(t *testing.T, name, lang, file, src string) Result {
+func runDetector(t *testing.T, name, lang, file, src string) query.Result {
 	t.Helper()
-	res, err := RunOnSource(context.Background(), Options{
+	res, err := query.RunOnSource(context.Background(), query.Options{
 		Detector: name,
 		// Test fixtures use abstract paths like "lib.go" that
 		// IsTestPath flags as non-test, so detectors with
@@ -285,7 +288,7 @@ def h(x=None):
 }
 
 func TestListDetectors_TenBundled(t *testing.T) {
-	names := ListDetectors()
+	names := detector.ListDetectors()
 	require.GreaterOrEqual(t, len(names), 10, "expected at least 10 bundled detectors")
 	want := map[string]bool{
 		"error-not-wrapped":          false,
@@ -445,7 +448,7 @@ func TestRawPattern_GoCallExpression(t *testing.T) {
 func F() { panic("x") }
 func G() { _ = "panic"; do() }
 `
-	res, err := RunOnSource(context.Background(), Options{
+	res, err := query.RunOnSource(context.Background(), query.Options{
 		Pattern: `((call_expression function: (identifier) @fn) @match (#eq? @fn "panic"))`,
 	}, "lib.go", "go", []byte(src))
 	require.NoError(t, err)
@@ -453,7 +456,7 @@ func G() { _ = "panic"; do() }
 }
 
 func TestRawPattern_RejectsBadPattern(t *testing.T) {
-	_, err := RunOnSource(context.Background(), Options{
+	_, err := query.RunOnSource(context.Background(), query.Options{
 		Pattern: `(this_node_does_not_exist) @match`,
 	}, "lib.go", "go", []byte(`package x`))
 	require.Error(t, err)

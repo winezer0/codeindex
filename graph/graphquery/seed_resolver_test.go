@@ -185,6 +185,67 @@ func TestSeedResolverRecordsMultipleEvidenceReasons(t *testing.T) {
 	require.Contains(t, candidates[0].Evidence, "resolved caller call edge")
 }
 
+func TestSeedResolverFiltersExactCallSiteAfterContextResolution(t *testing.T) {
+	graph := newSeedContextGraph()
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	graph.AddNode(method)
+	graph.AddEdge(&basetypes.Edge{From: "handler", To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
+	graph.AddEdge(&basetypes.Edge{From: "handler", To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 44})
+	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
+	}}))
+
+	resolver := NewSeedResolver(graph)
+	candidates, err := resolver.Resolve(context.Background(), SeedQuery{
+		Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 31,
+		ExactFilePath: "handler.go", ExactLine: 31,
+	}, SeedResolvePolicy{})
+
+	require.NoError(t, err)
+	require.Len(t, candidates, 1)
+	require.Equal(t, method.ID, candidates[0].Node.ID)
+
+	candidates, err = resolver.Resolve(context.Background(), SeedQuery{
+		Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 31,
+		ExactFilePath: "handler.go", ExactLine: 32,
+	}, SeedResolvePolicy{})
+	require.NoError(t, err)
+	require.Empty(t, candidates)
+}
+
+func TestSeedResolverFiltersExactDefinitionLocation(t *testing.T) {
+	graph := graph_memory.New()
+	first := &basetypes.Node{ID: "first", Kind: basetypes.KindFunction, Name: "Run", QualName: "app.Run", FilePath: "pkg/first.go", StartLine: 10, EndLine: 18, Language: basetypes.LanguageGo}
+	second := &basetypes.Node{ID: "second", Kind: basetypes.KindFunction, Name: "Run", QualName: "other.Run", FilePath: "pkg/second.go", StartLine: 10, EndLine: 18, Language: basetypes.LanguageGo}
+	graph.AddNode(first)
+	graph.AddNode(second)
+
+	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
+		Text: "Run", ExactFilePath: "pkg/first.go", ExactLine: 10, ExactEndLine: 18, ExactSymbol: "app.Run",
+	}, SeedResolvePolicy{AllowFuzzy: true})
+
+	require.NoError(t, err)
+	require.Len(t, candidates, 1)
+	require.Equal(t, first.ID, candidates[0].Node.ID)
+}
+
+func TestSeedResolverKeepsContextFieldsIndependentFromExactLocation(t *testing.T) {
+	graph := newSeedContextGraph()
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	graph.AddNode(method)
+	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
+	}}))
+
+	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
+		Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 31,
+	}, SeedResolvePolicy{AllowFuzzy: true})
+
+	require.NoError(t, err)
+	require.Len(t, candidates, 1)
+	require.Equal(t, method.ID, candidates[0].Node.ID)
+}
+
 func TestSeedResolverParsesLegacyAndCanonicalUnresolvedNames(t *testing.T) {
 	tests := []struct {
 		name string

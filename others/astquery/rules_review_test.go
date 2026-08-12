@@ -5,6 +5,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/winezer0/codeindex/others/astquery/detector"
+	"github.com/winezer0/codeindex/others/astquery/query"
 )
 
 // TestReviewRulesCompile 对每个注册的 review detector 使用每种语言的桩源码驱动测试，
@@ -17,8 +20,8 @@ func TestReviewRulesCompile(t *testing.T) {
 		"go":     {"sample.go", "package x\n"},
 		"python": {"sample.py", "x = 1\n"},
 	}
-	for _, info := range DescribeDetectors() {
-		if info.Category != CategoryReview {
+	for _, info := range detector.DescribeDetectors() {
+		if info.Category != detector.CategoryReview {
 			continue
 		}
 		for _, lang := range info.Languages {
@@ -28,7 +31,7 @@ func TestReviewRulesCompile(t *testing.T) {
 			}
 			lang := lang
 			t.Run(info.Name+"/"+lang, func(t *testing.T) {
-				_, err := RunOnSource(context.Background(), Options{Detector: info.Name},
+				_, err := query.RunOnSource(context.Background(), query.Options{Detector: info.Name},
 					stub.file, lang, []byte(stub.src))
 				require.NoError(t, err, "review rule %s failed to compile for %s", info.Name, lang)
 			})
@@ -81,7 +84,7 @@ func TestReviewRulesFire(t *testing.T) {
 			bad := runDetector(t, c.name, c.lang, c.file, c.bad)
 			require.GreaterOrEqual(t, bad.Total, 1,
 				"review rule %q should fire on its positive fixture; got 0", c.name)
-			require.Equal(t, CategoryReview, lookupCategory(c.name),
+			require.Equal(t, detector.CategoryReview, lookupCategory(c.name),
 				"review rule %q must carry CategoryReview", c.name)
 
 			good := runDetector(t, c.name, c.lang, c.file, c.good)
@@ -94,8 +97,8 @@ func TestReviewRulesFire(t *testing.T) {
 // TestReviewRulesCoverBothLanguages 断言规则包为 Go 和 Python（规范要求的语言）各提供至少一个 review detector。
 func TestReviewRulesCoverBothLanguages(t *testing.T) {
 	langs := map[string]int{}
-	for _, info := range DescribeDetectors() {
-		if info.Category != CategoryReview {
+	for _, info := range detector.DescribeDetectors() {
+		if info.Category != detector.CategoryReview {
 			continue
 		}
 		for _, l := range info.Languages {
@@ -107,8 +110,8 @@ func TestReviewRulesCoverBothLanguages(t *testing.T) {
 }
 
 func lookupCategory(name string) string {
-	d, ok := lookupDetector(name)
-	if !ok {
+	d := detector.LookupDetector(name)
+	if d == nil {
 		return ""
 	}
 	return d.Category
