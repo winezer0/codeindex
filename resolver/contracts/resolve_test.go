@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -110,6 +112,45 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 
 	require.Equal(t, "UsersController.show", route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(store.AllEdges(), "UsersController.show", "route-contract", basetypes.EdgeProvides))
+}
+
+func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
+	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
+	route.Meta[basetypes.MetaSymbolID] = ""
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
+	store := memstore.NewMemoryStore([]*basetypes.Node{route, handler}, []*basetypes.Edge{
+		{From: route.ID, To: handler.ID, Kind: basetypes.EdgeRouteDispatches, Confidence: 0.75},
+	})
+
+	Resolve(store, Options{})
+
+	require.Equal(t, handler.ID, route.Meta[basetypes.MetaSymbolID])
+	require.NotNil(t, findEdge(store.AllEdges(), handler.ID, route.ID, basetypes.EdgeProvides))
+}
+
+func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) {
+	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
+	route.PkgName = "repo"
+	handler := &basetypes.Node{
+		ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers",
+		FilePath: "handlers.go", PkgName: "repo", Language: basetypes.LanguageGo,
+	}
+	target := basetypes.ToNode{
+		Name: "GetUsers", Language: basetypes.LanguageGo,
+		NodeKind: basetypes.KindFunction, IsResolved: false,
+	}.ToNodeID()
+	store := graph_memory.New()
+	store.AddBatch([]*basetypes.Node{route, handler}, []*basetypes.Edge{
+		{From: route.ID, To: target, Kind: basetypes.EdgeRouteDispatches, SourceFile: "routes.go"},
+	})
+
+	resolved := resolver.New(store).ResolveAll()
+	require.Equal(t, 1, resolved)
+	require.Equal(t, handler.ID, store.AllEdges()[0].To)
+
+	Resolve(store, Options{})
+	require.Equal(t, handler.ID, store.GetNode(route.ID).Meta[basetypes.MetaSymbolID])
+	require.NotNil(t, findEdge(store.AllEdges(), handler.ID, route.ID, basetypes.EdgeProvides))
 }
 
 func contractNode(id string, contractID string, role contractmodel.Role) *basetypes.Node {

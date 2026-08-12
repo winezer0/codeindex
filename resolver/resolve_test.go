@@ -60,6 +60,27 @@ func TestResolveByName_SamePackage(t *testing.T) {
 	}
 }
 
+func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
+	store := newTestStore()
+	route := makeNode("route-contract", basetypes.KindContract, "http::GET::/users", "routes.go", "")
+	handler := makeNode("handler", basetypes.KindFunction, "GetUsers", "handlers.go", "")
+	edge := makeEdge(
+		route.ID,
+		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "GetUsers", IsResolved: false}.ToNodeID(),
+		basetypes.EdgeRouteDispatches,
+	)
+	store.AddBatch([]*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
+
+	count := New(store).ResolveAll()
+
+	if count != 1 {
+		t.Fatalf("expected 1 route resolution, got %d", count)
+	}
+	if findEdge(store, route.ID, handler.ID, basetypes.EdgeRouteDispatches) == nil {
+		t.Fatal("expected route dispatch target to resolve to handler")
+	}
+}
+
 // TestResolveByName_ExactResolutionClearsParserMeta verifies that exact resolution clears stale parser markers.
 func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	store := newTestStore()

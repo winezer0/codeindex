@@ -54,6 +54,9 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	}
 	caller := r.callerNode(ctx, edge)
 	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[methodName], languageHint(edge, caller))
+	if target.Language == basetypes.LanguageGo {
+		candidates = filterCandidatesByTargetKind(candidates, target.NodeKind)
+	}
 	if len(candidates) == 0 {
 		return false
 	}
@@ -74,6 +77,20 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 		return rewriteTextTarget(edge, candidate, candidates, ConfidenceGlobalFallback, "resolve_imported_call_workspace_fallback")
 	}
 	return rewriteTextTarget(edge, candidates[0], candidates, ConfidenceGlobalFallback, "resolve_imported_call_fallback")
+}
+
+// filterCandidatesByTargetKind preserves the parser's function-versus-method distinction for imported calls.
+func filterCandidatesByTargetKind(candidates []*basetypes.Node, targetKind basetypes.NodeKind) []*basetypes.Node {
+	if targetKind != basetypes.KindFunction && targetKind != basetypes.KindMethod {
+		return candidates
+	}
+	filtered := make([]*basetypes.Node, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate != nil && candidate.Kind == targetKind {
+			filtered = append(filtered, candidate)
+		}
+	}
+	return filtered
 }
 
 // importedPathCandidate returns candidates in the same repository whose directory matches the import path.

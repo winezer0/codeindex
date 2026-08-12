@@ -59,7 +59,7 @@ func ExtractFile(input Input, extractors []Extractor) []contractmodel.Contract {
 		}
 		result.AddContracts(applyParserContextToContracts(e.Extract(input.FilePath, input.Source, store), input.Context))
 	}
-	return finalizeContracts(input, result.Contracts)
+	return finalizeContracts(input, mergeContracts(result.Contracts))
 }
 
 func applyParserContextToContracts(contracts []contractmodel.Contract, pc *basetypes.ParserContext) []contractmodel.Contract {

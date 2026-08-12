@@ -1,0 +1,150 @@
+package graphquery
+
+import (
+	"context"
+)
+
+// QueryForwardSeeds resolves source expressions and follows their outgoing paths.
+func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery, policy Policy) (SeedQueryResult, error) {
+	candidates, err := e.resolveSeedQueries(ctx, sources, policy)
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
+	result := SeedQueryResult{Sources: candidates}
+	if len(candidates) == 0 {
+		return result, nil
+	}
+	result.QueryResult = e.QueryForward(ctx, candidateIDs(candidates), policy)
+	result.Nodes = collectResultNodes(e.view.Reader(), result.QueryResult, candidates)
+	result.QueryResult = applySeedConfidence(result.QueryResult, candidateScores(candidates), nil)
+	return result, nil
+}
+
+// QueryReverseSeeds resolves sink expressions and follows their incoming paths.
+func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
+	candidates, err := e.resolveSeedQueries(ctx, sinks, policy)
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
+	result := SeedQueryResult{Targets: candidates}
+	if len(candidates) == 0 {
+		return result, nil
+	}
+	result.QueryResult = e.QueryReverse(ctx, candidateIDs(candidates), policy)
+	result.Nodes = collectResultNodes(e.view.Reader(), result.QueryResult, candidates)
+	result.QueryResult = applySeedConfidence(result.QueryResult, nil, candidateScores(candidates))
+	return result, nil
+}
+
+// QueryBetweenSeeds resolves source and sink expressions and searches between all candidate pairs.
+func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
+	sourceCandidates, err := e.resolveSeedQueries(ctx, sources, policy)
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
+	targetCandidates, err := e.resolveSeedQueries(ctx, sinks, policy)
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
+	result := SeedQueryResult{Sources: sourceCandidates, Targets: targetCandidates}
+	if len(sourceCandidates) == 0 || len(targetCandidates) == 0 {
+		return result, nil
+	}
+	result.QueryResult = e.QueryBetween(ctx, candidateIDs(sourceCandidates), candidateIDs(targetCandidates), policy)
+	result.Nodes = collectResultNodes(e.view.Reader(), result.QueryResult, sourceCandidates, targetCandidates)
+	result.QueryResult = applySeedConfidence(
+		result.QueryResult,
+		candidateScores(sourceCandidates),
+		candidateScores(targetCandidates),
+	)
+	return result, nil
+}
+
+func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuery, policy Policy) ([]SeedCandidate, error) {
+	if e == nil || e.view == nil || e.view.Reader() == nil {
+		return nil, nil
+	}
+	resolver := NewSeedResolver(e.view.Reader())
+	resolvePolicy := SeedResolvePolicy{
+		AllowFuzzy:    policy.AllowFuzzySeeds,
+		MinScore:      policy.MinSeedConfidence,
+		MaxCandidates: policy.MaxSeedCandidates,
+	}
+	resolvePolicy = normalizeSeedPolicy(resolvePolicy)
+	merged := make(map[string]SeedCandidate)
+	for _, query := range queries {
+		candidates, err := resolver.Resolve(ctx, query, resolvePolicy)
+		if err != nil {
+			return nil, err
+		}
+		for _, candidate := range candidates {
+			mergeCandidate(merged, candidate)
+		}
+	}
+	result := rankedCandidates(merged, resolvePolicy)
+	markAmbiguous(result)
+	return result, nil
+}
+
+func candidateIDs(candidates []SeedCandidate) []string {
+	ids := make([]string, 0, len(candidates))
+	seen := make(map[string]struct{}, len(candidates))
+	for _, candidate := range candidates {
+		if candidate.Node == nil || candidate.Node.ID == "" {
+			continue
+		}
+		if _, exists := seen[candidate.Node.ID]; exists {
+			continue
+		}
+		seen[candidate.Node.ID] = struct{}{}
+		ids = append(ids, candidate.Node.ID)
+	}
+	return ids
+}
+
+func candidateScores(candidates []SeedCandidate) map[string]float64 {
+	scores := make(map[string]float64, len(candidates))
+	for _, candidate := range candidates {
+		if candidate.Node == nil || candidate.Node.ID == "" {
+			continue
+		}
+		scores[candidate.Node.ID] = candidate.Score
+	}
+	return scores
+}
+
+func applySeedConfidence(result QueryResult, starts, targets map[string]float64) QueryResult {
+	for index := range result.Paths {
+		path := &result.Paths[index]
+		confidence := pathConfidence(*path)
+		if score, ok := starts[firstPathNode(*path)]; ok {
+			confidence = minConfidence(confidence, score)
+		}
+		if score, ok := targets[lastPathNode(*path)]; ok {
+			confidence = minConfidence(confidence, score)
+		}
+		path.Confidence = confidence
+	}
+	return result
+}
+
+func firstPathNode(path Path) string {
+	if len(path.Nodes) == 0 {
+		return ""
+	}
+	return path.Nodes[0]
+}
+
+func lastPathNode(path Path) string {
+	if len(path.Nodes) == 0 {
+		return ""
+	}
+	return path.Nodes[len(path.Nodes)-1]
+}
+
+func minConfidence(left, right float64) float64 {
+	if right > 0 && right < left {
+		return right
+	}
+	return left
+}

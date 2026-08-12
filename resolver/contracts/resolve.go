@@ -25,6 +25,7 @@ func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 	}
 	EnrichFromDataflow(g)
 	bindHandlerSymbols(g, opts.RepoPrefix)
+	bindResolvedRouteSymbols(g, opts.RepoPrefix)
 	reg := BuildRegistry(g, opts.RepoPrefix)
 	inlineWrappers(g, reg, opts)
 	joinPrefixes(g, reg, opts)

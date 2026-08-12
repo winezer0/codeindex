@@ -24,6 +24,28 @@ func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	require.NotNil(t, findEdge(result.Edges, "http::GET::/users", "handler", basetypes.EdgeRouteDispatches))
 }
 
+func TestAppend_WritesUnresolvedRouteDispatch(t *testing.T) {
+	result := &basetypes.ExtractionResult{}
+	Append(result, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+		FilePath: "routes.go", Line: 4, Confidence: 0.75,
+		Meta: map[string]any{
+			basetypes.MetaPath:          "/users",
+			basetypes.MetaMethod:        "GET",
+			basetypes.MetaRouteHandlers: []string{"external.GetUsers"},
+		},
+	}})
+
+	edge := findEdgeByKind(result.Edges, basetypes.EdgeRouteDispatches)
+	require.NotNil(t, edge)
+	require.Equal(t, contractmodel.ContractNodeID(contractmodel.Contract{ID: "http::GET::/users"}), edge.From)
+	require.True(t, basetypes.IsUnresolvedTarget(edge.To))
+	target := basetypes.ParseToNode(edge.To)
+	require.Equal(t, "GetUsers", target.Name)
+	require.Equal(t, "external.GetUsers", target.QualName)
+	require.Nil(t, findEdge(result.Edges, "external.GetUsers", edge.From, basetypes.EdgeProvides))
+}
+
 func TestAppend_WritesContractScopeFields(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
 	Append(result, []contractmodel.Contract{{
@@ -69,6 +91,15 @@ func TestAppend_WritesConsumerEdge(t *testing.T) {
 func findEdge(edges []*basetypes.Edge, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, edge := range edges {
 		if edge != nil && edge.From == from && edge.To == to && edge.Kind == kind {
+			return edge
+		}
+	}
+	return nil
+}
+
+func findEdgeByKind(edges []*basetypes.Edge, kind basetypes.EdgeKind) *basetypes.Edge {
+	for _, edge := range edges {
+		if edge != nil && edge.Kind == kind {
 			return edge
 		}
 	}

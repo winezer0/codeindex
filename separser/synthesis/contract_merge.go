@@ -1,0 +1,107 @@
+package synthesis
+
+import (
+	"github.com/winezer0/codeindex/separser/contractmodel"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type contractMergeKey struct {
+	id       string
+	typ      contractmodel.ContractType
+	role     contractmodel.Role
+	filePath string
+	line     int
+	symbolID string
+}
+
+// mergeContracts combines parser and fallback facts without collapsing independent consumers.
+func mergeContracts(contracts []contractmodel.Contract) []contractmodel.Contract {
+	merged := make([]contractmodel.Contract, 0, len(contracts))
+	indexes := make(map[contractMergeKey]int, len(contracts))
+	for _, contract := range contracts {
+		key := contractKey(contract)
+		if index, ok := indexes[key]; ok {
+			mergeContractFacts(&merged[index], contract)
+			continue
+		}
+		indexes[key] = len(merged)
+		merged = append(merged, contract)
+	}
+	return merged
+}
+
+// contractKey keeps route providers mergeable while preserving independent consumer observations.
+func contractKey(contract contractmodel.Contract) contractMergeKey {
+	key := contractMergeKey{
+		id:       contract.ID,
+		typ:      contract.Type,
+		role:     contract.Role,
+		filePath: contract.FilePath,
+	}
+	if contract.Role != contractmodel.RoleProvider || !isDispatchableRouteType(contract.Type) {
+		key.line = contract.Line
+		key.symbolID = contract.SymbolID
+	}
+	return key
+}
+
+// mergeContractFacts prefers confirmed symbols and retains metadata from both extractors.
+func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract) {
+	if dst == nil {
+		return
+	}
+	conflictingRouteSymbols := dst.SymbolID != "" && src.SymbolID != "" && dst.SymbolID != src.SymbolID && isDispatchableRouteType(dst.Type) && dst.Role == contractmodel.RoleProvider
+	if dst.SymbolID == "" && src.SymbolID != "" {
+		dst.SymbolID = src.SymbolID
+		dst.Confidence = src.Confidence
+	}
+	if dst.Meta == nil {
+		dst.Meta = make(map[string]any)
+	}
+	for key, value := range src.Meta {
+		if key == basetypes.MetaRouteHandlers {
+			dst.Meta[key] = mergeRouteHandlers(dst.Meta[key], value)
+			continue
+		}
+		if _, exists := dst.Meta[key]; !exists {
+			dst.Meta[key] = value
+		}
+	}
+	if conflictingRouteSymbols && hasRouteHandlers(dst.Meta) {
+		dst.SymbolID = ""
+	}
+	if dst.Confidence == 0 || src.Confidence > dst.Confidence {
+		dst.Confidence = src.Confidence
+	}
+}
+
+// hasRouteHandlers reports whether merged route metadata contains candidates for rebinding.
+func hasRouteHandlers(meta map[string]any) bool {
+	handlers, _ := meta[basetypes.MetaRouteHandlers].([]string)
+	return len(handlers) > 0
+}
+
+// mergeRouteHandlers unions route handler candidates while preserving discovery order.
+func mergeRouteHandlers(existing, incoming any) []string {
+	seen := make(map[string]struct{})
+	merged := make([]string, 0)
+	appendValues := func(value any) {
+		values, ok := value.([]string)
+		if !ok {
+			return
+		}
+		for _, item := range values {
+			if item == "" {
+				continue
+			}
+			if _, exists := seen[item]; exists {
+				continue
+			}
+			seen[item] = struct{}{}
+			merged = append(merged, item)
+		}
+	}
+	appendValues(existing)
+	appendValues(incoming)
+	return merged
+}

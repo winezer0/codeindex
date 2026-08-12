@@ -633,3 +633,70 @@
 - TypeScript alias linking now reads unresolved import paths from the canonical `ToNode` ID through the shared `importlink.ParseImportTarget` helper, preferring `PkgName` and falling back to `Name`.
 - Legacy string import targets are intentionally unsupported because current parser output is canonical and this project does not maintain old-version graph compatibility.
 - Added table-driven regression coverage for canonical `.ts`, `.tsx`, `.js`, and `.jsx` alias targets. The fix only rewrites edges after a concrete file node is found, preserving unresolved edges when alias resolution is incomplete.
+
+## 2026-08-11 separser route handler binding plan
+
+- Added `separser/route_binding_implementation_plan.md` for the route binding redesign.
+- The plan keeps regex extraction AST-independent, stores handler candidates separately, resolves local and global symbols in later stages, and derives `RouteDispatches` only from confirmed `Provides` relations.
+- Unresolved handlers retain route contracts but must not fall back to the router registration function, preventing incorrect route-to-registration edges.
+- The plan includes multi-handler handling, confidence levels, same-handler scan paths, unit tests, and real SQLite validation before broad framework rollout.
+- Revised the plan to use canonical `UNRS` as the temporary `RouteDispatches` target. The existing resolver can rewrite unresolved `Edge.To` endpoints, but does not resolve `Edge.From`; therefore unresolved `Provides` edges must not use an UNRS source. After successful resolution, the real handler `Provides` edge is materialized and route dispatch relations are deduplicated or re-derived.
+- Clarified that parser-supported frameworks such as Gin remain parser-first. `separser` HTTP regex extraction is a fallback and enrichment source; both inputs are merged by Contract ID before handler binding.
+- Implemented the first route binding stages: Gin route events now carry generic handler candidates, separser no longer falls back to the registration function when a Gin handler is unresolved, parser and regex provider facts merge by route location, and unresolved providers emit canonical `RouteDispatches` targets built with `ToNode`.
+- The resolver now rewrites unresolved route-dispatch targets through the existing `Edge.To` resolution path and the contract resolver materializes the corresponding real handler `Provides` edge after resolution. This avoids attempting to resolve an unresolved `Edge.From`.
+
+## 2026-08-11 Cross-language route binding rollout
+
+- Parser route events from all currently implemented HTTP frameworks may carry `MetaRouteHandlers`; `fromParserEvents` resolves these candidates against callable nodes before creating route contracts.
+- Parser-native `EdgeProvides` relations remain authoritative for Java Spring and are now included in the event-symbol index.
+- Regex-only or handlerless routes keep their contract with an empty symbol until resolver data is available; no registration function is used as a false handler.
+- Verified parser language packages, codeindex route synthesis/resolver tests, and the real SQLite rule-scan regression with `-vet=off` because the local Go cache has an intermittent vet/cache permission issue.
+
+## 2026-08-11 Route binding correctness fixes
+
+- Parser event symbols now prioritize explicit `EdgeProvides`; route events without a handler candidate no longer fall back to `EdgeEmits` registration functions.
+- Multiple route handler candidates remain unresolved until resolver time, allowing one contract to materialize multiple `RouteDispatches`/`Provides` relations instead of silently selecting the first candidate.
+- Route contract merging now unions handler metadata and merges same-file provider observations across line offsets. Conflicting provider symbols are cleared when handler candidates are available so resolver rebinding remains authoritative.
+- Qualified handler matching now requires an exact qualified/type match or a unique short-name match. Unresolved route targets preserve the inferred contract language.
+- Added tests for provider precedence, Ktor handlerless routes, multi-handler dispatch, qualified-name ambiguity, Laravel resource handlers, and the complete UNRS-to-resolved-provider flow.
+
+## 2026-08-12 Graph edge reduction design
+
+- Added `graph_edge_reduction_plan.md` to classify canonical fact edges, resolver-derived edges, and query-time projection edges.
+- The design treats `EdgeExtends` and `EdgeImplements` as authoritative type relations; method dispatch is intended to use a query-time `DispatchIndex` instead of persisting `EdgeOverrides`.
+- Route dispatch, capability, field-access, reverse-test, and cross-repository projection edges are candidates for query-time indexes, but their consumers must be migrated before their writers or constants are removed.
+- `EdgeValueFlow`, `EdgeArgOf`, and `EdgeReturnsTo` remain canonical because they carry source-to-sink propagation evidence and cannot be reconstructed safely from `EdgeCalls` alone.
+
+## 2026-08-12: codeindex graphquery query engine
+
+- Reused the existing `graph/graph_store.Reader` instead of extending the storage interface.
+- Added `graph/graphquery` as a read-only query layer with `GraphView` and `QueryEngine`.
+- Route dispatch is projected at query time from `EdgeProvides` into `EdgeRouteDispatches`; no derived edge is persisted.
+- Interface and inheritance dispatch is projected at query time from `EdgeImplements`, `EdgeExtends`, `EdgeMemberOf`, and existing `EdgeOverrides` relations.
+- Added bounded forward, reverse, and bidirectional traversal. Reverse paths are normalized back to source-to-sink order.
+- Added route, reverse-sink, bidirectional, and interface-dispatch tests using `graph_memory`.
+- Derived relation projections remain opt-in through `Policy.IncludeRoutes` and `Policy.IncludeDispatch` to avoid changing existing raw graph traversal semantics.
+- For the same source/sink pair, bidirectional queries retain one deterministic best path: shortest edge count first, lowest-edge confidence second, and node ID order as the final tie-breaker. Distinct endpoints remain independently reportable.
+- Added an integration test proving `semantic/goanalysis` can enrich the existing cross-file fixture without gopls or SCIP, and `graphquery` can traverse `RunWithInterface -> Runner.Run -> ShellRunner.Run -> os/exec.Command`.
+- Dispatch projection now falls back from type-node IDs to type names and method `TypeName`, because parser and semantic enrichment can produce equivalent type nodes with different source-position IDs.
+- Query traversal now keeps one deterministic best path per source/target pair, while multiple endpoint pairs remain independently searchable. Persisted and projected edges with the same logical endpoints and kind are deduplicated.
+- Dispatch name fallback is scoped by language, repository, workspace, project, and package metadata before the final same-name fallback, reducing cross-package false positives.
+- Added `Policy.ReturnMode`: `best_pairs` preserves one best path per endpoint pair, `shortest_pair` preserves one shortest path per endpoint pair, and `top_paths` enumerates multiple simple paths for forward, reverse, and source/sink queries. `MaxPaths`, `MaxDepth`, `MaxFanout`, and `MaxStates` bound the expanded search.
+
+## 2026-08-12 Seed-based graph query resolution
+
+- Added `graph/graphquery/SeedResolver` and three seed query entry points. The resolver accepts exact IDs/qualified names plus opt-in expressions such as `db.QueryContext` and returns ranked candidates without changing the graph.
+- Import bindings are consumed through the optional `graph_store.ImportBindingReader`; `graph_store.Reader` itself remains unchanged. Exact import paths outrank package-name fallback, and all fuzzy candidates remain scoped by language, repository, workspace, and project metadata.
+- Canonical unresolved `ToNode` IDs are parsed with `basetypes.ParseUnifiedNodeID`. A contextual unresolved call can therefore resolve through its caller's import binding while preserving the original `UNRS` edge until a separate resolver rewrites it.
+- Resolved caller call edges are treated as high-confidence evidence. Receiver type edges and `database/sql.Open -> DB` return bindings are used before same-project name fallback. Standard-library methods are rejected for an untyped local receiver without compatible SQL evidence.
+- Forward and reverse graph traversal now use one visited set per root, so multiple source/sink seeds do not suppress paths that share an intermediate node. Seed paths expose the minimum of edge and endpoint confidence.
+- Added hard-coded in-memory and SQLite tests covering exact qualified names, import aliases, typed receivers, local same-name rejection, canonical `UNRS`, cancellation, all three query directions, endpoint-pair preservation, return modes, and candidate/path limits.
+
+## 2026-08-12 Query chain hydration and source rendering
+
+- Added `graph/graphquery/RawVulnerabilityResult` and `SeedQueryResult.Raw()` so callers can retain raw source/sink candidates, path IDs, original edges, confidence, and traversal diagnostics.
+- Seed query results now also capture a `Nodes` map of original graph nodes for every path and endpoint node. `QueryResult.RawWithReader` provides the same capture for ordinary ID-based queries, allowing later hydration without rereading a changed graph.
+- Added `PathHydrator`, `NodeSnapshot`, `VulnerabilityEndpoint`, `ChainHop`, and `VulnerabilityChain`. Resolved nodes are copied into stable metadata snapshots; missing canonical `UNRS` targets are parsed through `basetypes.ParseUnifiedNodeID` and remain visible as unresolved endpoints.
+- Added the independent `SourceProvider` contract and root-constrained `FileSourceProvider`. Definition spans use node positions; call-site spans use edge source file and line. Missing files are represented in `SourceSnippet` instead of dropping the graph path, while context cancellation remains an error.
+- Added pure text, Markdown, and JSON chain renderers. Rendering consumes hydrated chains only and never reads or mutates the graph.
+- Added `chain_rendering_implementation_plan.md` with the final layered design, safety decisions, and test scope.

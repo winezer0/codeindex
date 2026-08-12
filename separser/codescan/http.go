@@ -58,6 +58,10 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 			path := text[m[pat.pathGrp*2]:m[pat.pathGrp*2+1]]
 			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
 			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, contractmodel.LineAtOffset(lines, m[0]))
+			hasHandler := pat.handlerGrp > 0 && m[pat.handlerGrp*2] >= 0
+			if hasHandler {
+				symbolID = ""
+			}
 
 			meta := map[string]any{
 				basetypes.MetaMethod:    method,
@@ -81,6 +85,7 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 
 			if pat.handlerGrp > 0 && m[pat.handlerGrp*2] >= 0 {
 				handler := text[m[pat.handlerGrp*2]:m[pat.handlerGrp*2+1]]
+				meta[basetypes.MetaRouteHandlers] = []string{handler}
 				if handlerNode := findFunctionNode(fileNodes, handler); handlerNode != nil {
 					out[len(out)-1].SymbolID = handlerNode.ID
 				}
@@ -124,7 +129,7 @@ func patternMatchesLang(pat httpPattern, lang string) bool {
 var httpPatterns = []httpPattern{
 	// Go 1.22+ stdlib mux
 	{
-		re:         regexp.MustCompile(`(?:Handle|HandleFunc)\s*\(\s*"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"\s*(?:,\s*(\w+))?`),
+		re:         regexp.MustCompile(`(?:Handle|HandleFunc)\s*\(\s*"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"\s*(?:,\s*([\w.]+))?`),
 		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
@@ -135,7 +140,7 @@ var httpPatterns = []httpPattern{
 	},
 	// Go router method calls (gin/echo/chi)
 	{
-		re:         regexp.MustCompile(`(?:r|g|e|router|group|api|v1|mux|app)\.(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*"([^"]+)"\s*(?:,\s*(\w+))?`),
+		re:         regexp.MustCompile(`(?:r|g|e|router|group|api|v1|mux|app)\.(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*"([^"]+)"\s*(?:,\s*([\w.]+))?`),
 		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
@@ -146,7 +151,7 @@ var httpPatterns = []httpPattern{
 	},
 	// Go fiber
 	{
-		re:         regexp.MustCompile(`\.(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*"(/[^"]+)"\s*(?:,\s*(\w+))?`),
+		re:         regexp.MustCompile(`\.(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*"(/[^"]+)"\s*(?:,\s*([\w.]+))?`),
 		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,
@@ -157,7 +162,7 @@ var httpPatterns = []httpPattern{
 	},
 	// TS/JS express
 	{
-		re:         regexp.MustCompile(`(?:app|router)\.(get|post|put|delete|patch|head|options|all)\s*\(\s*['"]([^'"]+)['"]\s*(?:,\s*(\w+))?`),
+		re:         regexp.MustCompile(`(?:app|router)\.(get|post|put|delete|patch|head|options|all)\s*\(\s*['"]([^'"]+)['"]\s*(?:,\s*([\w.]+))?`),
 		role:       contractmodel.RoleProvider,
 		methodGrp:  1,
 		pathGrp:    2,

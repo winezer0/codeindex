@@ -1,18 +1,26 @@
 package synthesis
 
 import (
+	"strings"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func fromParserEvents(input Input) []contractmodel.Contract {
-	symbolByEvent := make(map[string]string)
+	providerByEvent := make(map[string]string)
+	registrationByEvent := make(map[string]string)
 	for _, e := range input.Edges {
 		if e == nil {
 			continue
 		}
-		if e.Kind == basetypes.EdgeEmits || e.Kind == basetypes.EdgeDefines {
-			symbolByEvent[e.To] = e.From
+		switch e.Kind {
+		case basetypes.EdgeProvides:
+			providerByEvent[e.To] = e.From
+		case basetypes.EdgeEmits, basetypes.EdgeDefines:
+			if _, exists := registrationByEvent[e.To]; !exists {
+				registrationByEvent[e.To] = e.From
+			}
 		}
 	}
 
@@ -22,17 +30,117 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 			continue
 		}
 		if n.Kind == basetypes.KindEvent {
-			if c := contractFromEvent(n, symbolByEvent[n.ID], input.FilePath); c != nil {
+			symbolID := routeSymbolID(n, providerByEvent[n.ID], registrationByEvent[n.ID], input.Nodes)
+			if c := contractFromEvent(n, symbolID, input.FilePath); c != nil {
 				out = append(out, *c)
 			}
 		}
 		if n.Kind == basetypes.KindConfigKey {
-			if c := envContractFromConfigKey(n, symbolByEvent[n.ID], input.FilePath); c != nil {
+			if c := envContractFromConfigKey(n, registrationByEvent[n.ID], input.FilePath); c != nil {
 				out = append(out, *c)
 			}
 		}
 	}
 	return out
+}
+
+// routeSymbolID selects a confirmed route handler without falling back to the registration function.
+func routeSymbolID(event *basetypes.Node, providerID, registrationID string, nodes []*basetypes.Node) string {
+	if event == nil || !isRouteEvent(event) {
+		return registrationID
+	}
+	if providerID != "" {
+		return providerID
+	}
+	handlers := routeHandlerCandidates(event)
+	if len(handlers) == 0 {
+		return ""
+	}
+	if len(handlers) > 1 {
+		return ""
+	}
+	for _, handler := range handlers {
+		if node := findRouteHandlerNode(nodes, handler); node != nil {
+			return node.ID
+		}
+	}
+	return ""
+}
+
+// isRouteEvent reports whether a node contains an HTTP route event.
+func isRouteEvent(node *basetypes.Node) bool {
+	if node == nil || node.Kind != basetypes.KindEvent || node.Meta == nil {
+		return false
+	}
+	kind, _ := node.Meta[basetypes.MetaEventKind].(string)
+	return kind == basetypes.EventKindRoute
+}
+
+// routeHandlerCandidates reads handler names attached by a parser route extractor.
+func routeHandlerCandidates(node *basetypes.Node) []string {
+	if node == nil || node.Meta == nil {
+		return nil
+	}
+	values, _ := node.Meta[basetypes.MetaRouteHandlers].([]string)
+	return values
+}
+
+// findRouteHandlerNode resolves a local route handler candidate by name or qualified name.
+func findRouteHandlerNode(nodes []*basetypes.Node, candidate string) *basetypes.Node {
+	candidate = strings.TrimSpace(candidate)
+	if candidate == "" {
+		return nil
+	}
+	shortName := candidate
+	if index := strings.LastIndexByte(candidate, '.'); index >= 0 {
+		shortName = candidate[index+1:]
+	}
+	var shortMatch *basetypes.Node
+	shortMatches := 0
+	for _, node := range nodes {
+		if node == nil || !isCallableRouteNode(node) {
+			continue
+		}
+		if node.QualName == candidate || routeHandlerQualifiedName(node) == candidate {
+			return node
+		}
+		if strings.Contains(candidate, ".") || node.Name != shortName {
+			continue
+		}
+		shortMatch = node
+		shortMatches++
+	}
+	if shortMatches == 1 {
+		return shortMatch
+	}
+	return nil
+}
+
+// routeHandlerQualifiedName returns the best local qualified handler name.
+func routeHandlerQualifiedName(node *basetypes.Node) string {
+	if node == nil || node.Name == "" {
+		return ""
+	}
+	if node.TypeName != "" {
+		return node.TypeName + "." + node.Name
+	}
+	if node.PkgName != "" {
+		return node.PkgName + "." + node.Name
+	}
+	return node.Name
+}
+
+// isCallableRouteNode reports whether a node can serve as a route handler.
+func isCallableRouteNode(node *basetypes.Node) bool {
+	if node == nil {
+		return false
+	}
+	switch node.Kind {
+	case basetypes.KindFunction, basetypes.KindMethod, basetypes.KindClosure, basetypes.KindType, basetypes.KindGRPC:
+		return true
+	default:
+		return false
+	}
 }
 
 func contractFromEvent(n *basetypes.Node, symbolID, filePath string) *contractmodel.Contract {
@@ -65,15 +173,22 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 	if contractID == "" {
 		contractID, _, _ = contractmodel.MakeHTTPContractID(method, path)
 	}
+	language := n.Language
+	if language == "" {
+		language = languageForFramework(framework)
+	}
 	meta := map[string]any{
 		basetypes.MetaPath:       path,
 		basetypes.MetaMethod:     method,
 		basetypes.MetaFramework:  framework,
-		basetypes.MetaLanguage:   languageForFramework(framework),
+		basetypes.MetaLanguage:   language,
 		basetypes.MetaContractID: contractID,
 	}
 	if params, ok := n.Meta[basetypes.MetaPathParams].([]string); ok {
 		meta[basetypes.MetaPathParams] = params
+	}
+	if handlers, ok := n.Meta[basetypes.MetaRouteHandlers].([]string); ok && len(handlers) > 0 {
+		meta[basetypes.MetaRouteHandlers] = handlers
 	}
 	return &contractmodel.Contract{
 		ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
@@ -150,17 +265,19 @@ func languageForFramework(framework string) string {
 	switch framework {
 	case basetypes.FrameworkGin, basetypes.FrameworkEcho, basetypes.FrameworkChi, basetypes.FrameworkFiber:
 		return basetypes.LanguageGo
-	case basetypes.FrameworkExpress, basetypes.FrameworkFastify, basetypes.FrameworkHapi, basetypes.FrameworkNestJS:
+	case basetypes.FrameworkExpress, basetypes.FrameworkFastify, basetypes.FrameworkHapi, basetypes.FrameworkHono, basetypes.FrameworkNestJS, basetypes.FrameworkTRPC, basetypes.FrameworkNextJS:
 		return basetypes.LanguageTypeScript
 	case basetypes.FrameworkFlask, basetypes.FrameworkFastAPI, basetypes.FrameworkDjango:
 		return basetypes.LanguagePython
 	case basetypes.FrameworkSpring:
 		return basetypes.LanguageJava
+	case basetypes.FrameworkKtor:
+		return basetypes.LanguageKotlin
 	case basetypes.FrameworkAxum, basetypes.FrameworkActix:
 		return basetypes.LanguageRust
 	case basetypes.FrameworkASPNet:
 		return basetypes.LanguageCSharp
-	case basetypes.FrameworkLaravel:
+	case basetypes.FrameworkLaravel, basetypes.FrameworkSymfony, basetypes.FrameworkThinkPHP:
 		return basetypes.LanguagePHP
 	case basetypes.FrameworkRails:
 		return basetypes.LanguageRuby

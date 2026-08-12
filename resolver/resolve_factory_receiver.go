@@ -20,7 +20,11 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 		return false
 	}
 	node := ctx.nodeByID[edge.To]
-	if node == nil || node.Kind != basetypes.KindMethod || node.Meta == nil {
+	if node == nil {
+		target := basetypes.ParseUnifiedNodeID(edge.To)
+		return target.NodeKind == basetypes.KindMethod && target.Method != ""
+	}
+	if node.Kind != basetypes.KindMethod || node.Meta == nil {
 		return false
 	}
 	synthetic, _ := node.Meta[basetypes.MetaSynthetic].(bool)

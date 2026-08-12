@@ -15,10 +15,11 @@ func TestExtractFile_FromParserRouteEvent(t *testing.T) {
 		ID: "event-route", Kind: basetypes.KindEvent, Name: "GET /users",
 		FilePath: "app.go", StartLine: 3,
 		Meta: map[string]any{
-			basetypes.MetaEventKind:  basetypes.EventKindRoute,
-			basetypes.MetaPath:       "/users",
-			basetypes.MetaHTTPMethod: "GET",
-			basetypes.MetaFramework:  basetypes.FrameworkGin,
+			basetypes.MetaEventKind:     basetypes.EventKindRoute,
+			basetypes.MetaPath:          "/users",
+			basetypes.MetaHTTPMethod:    "GET",
+			basetypes.MetaFramework:     basetypes.FrameworkGin,
+			basetypes.MetaRouteHandlers: []string{"handler"},
 		},
 	}
 	edge := &basetypes.Edge{From: "handler", To: "event-route", Kind: basetypes.EdgeEmits}
@@ -37,6 +38,163 @@ package main`),
 	require.Equal(t, contractmodel.RoleProvider, got[0].Role)
 	require.Equal(t, "handler", got[0].SymbolID)
 	require.Equal(t, "http::GET::/users", got[0].ID)
+}
+
+func TestExtractFile_RouteEventUsesHandlerMetadata(t *testing.T) {
+	registration := &basetypes.Node{ID: "register", Kind: basetypes.KindFunction, Name: "Register", FilePath: "app.go", StartLine: 1, EndLine: 10}
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "getUsers", FilePath: "app.go", StartLine: 12, EndLine: 15}
+	event := &basetypes.Node{
+		ID: "event-route", Kind: basetypes.KindEvent, Name: "GET /users", FilePath: "app.go", StartLine: 3,
+		Meta: map[string]any{
+			basetypes.MetaEventKind:     basetypes.EventKindRoute,
+			basetypes.MetaPath:          "/users",
+			basetypes.MetaHTTPMethod:    "GET",
+			basetypes.MetaFramework:     basetypes.FrameworkGin,
+			basetypes.MetaRouteHandlers: []string{"getUsers"},
+		},
+	}
+
+	got := ExtractFile(Input{
+		FilePath: "app.go",
+		Source:   []byte("package main"),
+		Language: basetypes.LanguageGo,
+		Nodes:    []*basetypes.Node{registration, handler, event},
+		Edges:    []*basetypes.Edge{{From: registration.ID, To: event.ID, Kind: basetypes.EdgeEmits}},
+	}, nil)
+
+	require.NotEmpty(t, got)
+	require.Equal(t, handler.ID, got[0].SymbolID)
+}
+
+func TestExtractFile_RouteEventDoesNotFallbackToRegistration(t *testing.T) {
+	registration := &basetypes.Node{ID: "register", Kind: basetypes.KindFunction, Name: "Register", FilePath: "app.go", StartLine: 1, EndLine: 10}
+	event := &basetypes.Node{
+		ID: "event-route", Kind: basetypes.KindEvent, Name: "GET /users", FilePath: "app.go", StartLine: 3,
+		Meta: map[string]any{
+			basetypes.MetaEventKind:     basetypes.EventKindRoute,
+			basetypes.MetaPath:          "/users",
+			basetypes.MetaHTTPMethod:    "GET",
+			basetypes.MetaFramework:     basetypes.FrameworkGin,
+			basetypes.MetaRouteHandlers: []string{"external.GetUsers"},
+		},
+	}
+
+	got := ExtractFile(Input{
+		FilePath: "app.go",
+		Source:   []byte("package main"),
+		Language: basetypes.LanguageGo,
+		Nodes:    []*basetypes.Node{registration, event},
+		Edges:    []*basetypes.Edge{{From: registration.ID, To: event.ID, Kind: basetypes.EdgeEmits}},
+	}, nil)
+
+	require.NotEmpty(t, got)
+	require.Empty(t, got[0].SymbolID)
+}
+
+func TestFromParserEvents_PrefersProvidesAndRejectsRegistrationFallback(t *testing.T) {
+	providerEvent := &basetypes.Node{
+		ID: "provider-route", Kind: basetypes.KindEvent, FilePath: "routes.kt", StartLine: 4,
+		Language: basetypes.LanguageKotlin,
+		Meta: map[string]any{
+			basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaPath: "/users",
+			basetypes.MetaHTTPMethod: "GET", basetypes.MetaFramework: basetypes.FrameworkKtor,
+		},
+	}
+	registration := &basetypes.Node{ID: "register", Kind: basetypes.KindFunction, Name: "module"}
+	provider := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler"}
+	contracts := fromParserEvents(Input{
+		FilePath: "routes.kt",
+		Nodes:    []*basetypes.Node{providerEvent, registration, provider},
+		Edges: []*basetypes.Edge{
+			{From: registration.ID, To: providerEvent.ID, Kind: basetypes.EdgeEmits},
+			{From: provider.ID, To: providerEvent.ID, Kind: basetypes.EdgeProvides},
+		},
+	})
+	require.Len(t, contracts, 1)
+	require.Equal(t, provider.ID, contracts[0].SymbolID)
+
+	providerEvent.Meta[basetypes.MetaFramework] = basetypes.FrameworkKtor
+	providerEvent.ID = "handlerless-route"
+	contracts = fromParserEvents(Input{
+		FilePath: "routes.kt",
+		Nodes:    []*basetypes.Node{providerEvent, registration},
+		Edges:    []*basetypes.Edge{{From: registration.ID, To: providerEvent.ID, Kind: basetypes.EdgeEmits}},
+	})
+	require.Len(t, contracts, 1)
+	require.Empty(t, contracts[0].SymbolID)
+}
+
+func TestFromParserEvents_PreservesMultipleRouteHandlers(t *testing.T) {
+	event := &basetypes.Node{
+		ID: "route", Kind: basetypes.KindEvent, FilePath: "routes.go", StartLine: 3,
+		Meta: map[string]any{
+			basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaPath: "/users",
+			basetypes.MetaHTTPMethod: "GET", basetypes.MetaFramework: basetypes.FrameworkGin,
+			basetypes.MetaRouteHandlers: []string{"auth", "getUsers"},
+		},
+	}
+	contracts := fromParserEvents(Input{
+		FilePath: "routes.go",
+		Nodes: []*basetypes.Node{
+			event,
+			{ID: "auth", Kind: basetypes.KindFunction, Name: "auth"},
+			{ID: "get-users", Kind: basetypes.KindFunction, Name: "getUsers"},
+		},
+		Edges: []*basetypes.Edge{{From: "register", To: event.ID, Kind: basetypes.EdgeEmits}},
+	})
+	require.Len(t, contracts, 1)
+	require.Empty(t, contracts[0].SymbolID)
+
+	result := &basetypes.ExtractionResult{}
+	Append(result, contracts)
+	var dispatchTargets []string
+	for _, edge := range result.Edges {
+		if edge == nil || edge.Kind != basetypes.EdgeRouteDispatches {
+			continue
+		}
+		dispatchTargets = append(dispatchTargets, basetypes.ParseToNode(edge.To).Name)
+	}
+	require.ElementsMatch(t, []string{"auth", "getUsers"}, dispatchTargets)
+}
+
+func TestFindRouteHandlerNodeRequiresUniqueShortName(t *testing.T) {
+	first := &basetypes.Node{ID: "first", Kind: basetypes.KindMethod, Name: "Get", TypeName: "First"}
+	second := &basetypes.Node{ID: "second", Kind: basetypes.KindMethod, Name: "Get", TypeName: "Second"}
+	require.Nil(t, findRouteHandlerNode([]*basetypes.Node{first, second}, "Get"))
+	require.Equal(t, first, findRouteHandlerNode([]*basetypes.Node{first, second}, "First.Get"))
+}
+
+func TestMergeContracts_PrefersResolvedRouteHandler(t *testing.T) {
+	contracts := mergeContracts([]contractmodel.Contract{
+		{
+			ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			FilePath: "routes.go", Line: 3, Confidence: 0.75,
+			Meta: map[string]any{basetypes.MetaRouteHandlers: []string{"GetUsers"}},
+		},
+		{
+			ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			SymbolID: "get-users", FilePath: "routes.go", Line: 3, Confidence: 0.95,
+		},
+	})
+
+	require.Len(t, contracts, 1)
+	require.Equal(t, "get-users", contracts[0].SymbolID)
+	require.Equal(t, 0.95, contracts[0].Confidence)
+}
+
+func TestMergeContracts_UnionsRouteHandlersAndClearsConflictingSymbol(t *testing.T) {
+	contracts := mergeContracts([]contractmodel.Contract{
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			SymbolID: "first", FilePath: "routes.go", Line: 3,
+			Meta: map[string]any{basetypes.MetaRouteHandlers: []string{"first"}}},
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			SymbolID: "second", FilePath: "routes.go", Line: 9,
+			Meta: map[string]any{basetypes.MetaRouteHandlers: []string{"second"}}},
+	})
+
+	require.Len(t, contracts, 1)
+	require.Empty(t, contracts[0].SymbolID)
+	require.ElementsMatch(t, []string{"first", "second"}, contracts[0].Meta[basetypes.MetaRouteHandlers])
 }
 
 func TestExtractFile_UsesExplicitFallbackExtractors(t *testing.T) {

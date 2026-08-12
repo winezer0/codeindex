@@ -1,0 +1,36 @@
+package graphquery
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestSeedResolverUsesSQLiteImportBindings(t *testing.T) {
+	store, err := graph_sqlite.Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+
+	caller := &basetypes.Node{
+		ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go",
+		RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo,
+	}
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	store.AddNode(caller)
+	store.AddNode(method)
+	require.NoError(t, store.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
+	}}))
+
+	candidates, err := NewSeedResolver(store).Resolve(context.Background(), SeedQuery{
+		Text: "db.QueryContext", ContextNodeID: caller.ID, FilePath: caller.FilePath,
+	}, SeedResolvePolicy{AllowFuzzy: true})
+
+	require.NoError(t, err)
+	require.Len(t, candidates, 1)
+	require.Equal(t, method.ID, candidates[0].Node.ID)
+}

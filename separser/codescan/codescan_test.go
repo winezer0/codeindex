@@ -53,6 +53,27 @@ func setup(r *gin.Engine) {
 	}
 }
 
+func TestHTTPExtractor_GinRouteDoesNotUseRegistrationAsHandler(t *testing.T) {
+	src := `package main
+func setup(r *gin.Engine) {
+	r.GET("/users", external.GetUsers)
+}`
+	store := memstore.New()
+	store.AddNode(&basetypes.Node{ID: "setup", Kind: basetypes.KindFunction, Name: "setup", FilePath: "routes.go", StartLine: 1, EndLine: 4})
+
+	contracts := (&HTTPExtractor{}).Extract("routes.go", []byte(src), store)
+	if len(contracts) == 0 {
+		t.Fatal("expected HTTP contract")
+	}
+	if contracts[0].SymbolID != "" {
+		t.Fatalf("symbol id = %q, want unresolved", contracts[0].SymbolID)
+	}
+	handlers, ok := contracts[0].Meta[basetypes.MetaRouteHandlers].([]string)
+	if !ok || len(handlers) != 1 || handlers[0] != "external.GetUsers" {
+		t.Fatalf("route handlers = %#v, want [external.GetUsers]", contracts[0].Meta[basetypes.MetaRouteHandlers])
+	}
+}
+
 // TestHTTPExtractor_NoMatch verifies that non-route code produces no contracts.
 func TestHTTPExtractor_NoMatch(t *testing.T) {
 	src := `package main

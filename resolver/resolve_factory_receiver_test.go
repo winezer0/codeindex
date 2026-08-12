@@ -6,7 +6,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestResolveMethodCall_FromFactoryReturnBindsSQLDB verifies receiver inference without parser receiver metadata.
+// TestResolveMethodCall_FromFactoryReturnBindsSQLDB verifies receiver inference from an unresolved method target.
 func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	store := newTestStore()
 	caller := makeNode("fn_handler", basetypes.KindFunction, "BadQueryUser", "pkg/handler.go", "unsafe")
@@ -19,15 +19,18 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 		Language: basetypes.LanguageGo,
 		Source:   basetypes.SourceStd,
 	}
-	queryTarget := &basetypes.Node{
-		Kind:     basetypes.KindMethod,
-		Name:     "QueryContext",
-		PkgName:  "unsafe",
-		Language: basetypes.LanguageGo,
-		Meta:     map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaSpeculative: true},
+	queryTarget := basetypes.ToNode{
+		NodeKind:    basetypes.KindMethod,
+		Name:        "QueryContext",
+		Method:      "QueryContext",
+		PkgName:     "unsafe",
+		Language:    basetypes.LanguageGo,
+		IsResolved:  false,
+		RepoPrefix:  caller.RepoPrefix,
+		WorkspaceID: caller.WorkspaceID,
+		ProjectID:   caller.ProjectID,
 	}
-	queryTarget.ID = queryTarget.NodeID()
-	call := makeEdge(caller.ID, queryTarget.ID, basetypes.EdgeCalls)
+	call := makeEdge(caller.ID, queryTarget.ToNodeID(), basetypes.EdgeCalls)
 	call.SourceFile = "pkg/handler.go"
 	call.Line = 22
 	call.Origin = basetypes.OriginASTInferred
@@ -37,7 +40,7 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	returnsTo.Line = 12
 
 	store.AddBatch(
-		[]*basetypes.Node{caller, db, open, queryTarget},
+		[]*basetypes.Node{caller, db, open},
 		[]*basetypes.Edge{
 			{From: db.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/handler.go", Line: 12},
 			returnsTo,
