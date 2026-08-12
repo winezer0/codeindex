@@ -700,3 +700,12 @@
 - Added the independent `SourceProvider` contract and root-constrained `FileSourceProvider`. Definition spans use node positions; call-site spans use edge source file and line. Missing files are represented in `SourceSnippet` instead of dropping the graph path, while context cancellation remains an error.
 - Added pure text, Markdown, and JSON chain renderers. Rendering consumes hydrated chains only and never reads or mutates the graph.
 - Added `chain_rendering_implementation_plan.md` with the final layered design, safety decisions, and test scope.
+
+## 2026-08-12 Seed exact location filtering
+
+- Extended `SeedQuery` with `ExactFilePath`, `ExactLine`, `ExactEndLine`, and `ExactSymbol` for strict source-location filtering without introducing a sink-specific query type.
+- Preserved the existing `FilePath` and `Line` semantics for import binding lookup, receiver inference, and caller context. Exact filtering runs after semantic candidate resolution.
+- With `ContextNodeID`, exact location fields match the caller's `EdgeCalls` source file and line. Without caller context, they match the candidate node definition.
+- Canonical unresolved call targets are accepted when the resolved candidate corresponds to the unresolved target's method/name, so exact call-site filtering does not discard valid `UNRS` candidates.
+- Added tests for exact call-site filtering, exact definition filtering, mismatched locations, and compatibility with legacy context-only fields.
+- Fuzzy candidates are not truncated by `MaxCandidates` while exact location fields are active; filtering must run before the public result limit, otherwise a valid later candidate can be lost.

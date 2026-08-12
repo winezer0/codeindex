@@ -168,8 +168,26 @@ Path.Edges: [source -Calls-> handler, handler -Calls-> sink]
 | `Text` | 源码表达式，如 `db.QueryContext`、`Runtime.exec` |
 | `ContextNodeID` | 表达式所在的调用函数，用于读取调用边和局部上下文 |
 | `FilePath`、`Line` | 提供源码位置和 import/receiver 上下文 |
-| `Language`、`RepoPrefix`、`ProjectID` | 限定搜索范围 |
+| `ExactFilePath`、`ExactLine` | 严格限定调用点或函数定义位置 |
+| `ExactEndLine`、`ExactSymbol` | 严格限定函数定义结束行或目标符号 |
+| `Language`、`RepoPrefix`、`WorkspaceID`、`ProjectID` | 限定搜索范围 |
 | `Package`、`TypeName`、`Receiver` | 限定包、类型或接收者 |
+
+`FilePath` 和 `Line` 继续用于 import、receiver 和调用上下文推导，不会改变原有语义。需要严格定位时使用 `Exact*` 字段：
+
+```go
+sinks := []graphquery.SeedQuery{{
+	Text:          "db.QueryContext",
+	ContextNodeID: "handler",
+	FilePath:      "handler.go",
+	Line:          31,
+	ExactFilePath: "handler.go",
+	ExactLine:     31,
+	Language:      "go",
+}}
+```
+
+有 `ContextNodeID` 时，`ExactFilePath` 和 `ExactLine` 匹配 `caller -> target` 的 `EdgeCalls` 调用边；没有 `ContextNodeID` 时，匹配候选节点的定义位置。`ExactEndLine` 只用于函数定义，`ExactSymbol` 匹配节点短名称或限定名称。精确字段为空时不参与过滤。
 
 解析优先级是：
 

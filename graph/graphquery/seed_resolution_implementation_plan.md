@@ -67,6 +67,19 @@ name-only fallback                      0.35
 
 The caller may reject candidates below a policy threshold. A path's effective confidence is the minimum of its edge confidence and its source/sink candidate scores.
 
+## Exact location constraints
+
+`SeedQuery` keeps `FilePath` and `Line` as context fields because they are used to load imports and infer receiver declarations. Strict location matching uses separate optional fields:
+
+```go
+ExactFilePath string
+ExactLine     int
+ExactEndLine  int
+ExactSymbol   string
+```
+
+When `ContextNodeID` is set, exact file and line fields match the caller's `EdgeCalls` source location. Without a caller context, they match the candidate node definition. Empty exact fields do not constrain matching. This supports precise source and sink queries through the same resolver without introducing a sink-specific query type.
+
 ## Query integration
 
 The implementation exposes three entry points:
@@ -120,4 +133,5 @@ The resolver does not mutate unresolved edges or persist derived edges. It only 
 - Fuzzy matching is opt-in through `Policy.AllowFuzzySeeds` or `SeedResolvePolicy.AllowFuzzy`.
 - A missing caller context limits `db.QueryContext` to explicit package/type information; the resolver does not guess from a global method-name index at high confidence.
 - Package-name fallback is lower confidence than an exact import-path match and remains subject to language/repository/project scope.
+- `SeedQuery.Exact*` fields add strict call-site or definition filtering after semantic candidate resolution; legacy `FilePath`/`Line` context behavior remains unchanged.
 - Candidate and traversal budgets remain mandatory: `MaxSeedCandidates`, `MaxDepth`, `MaxFanout`, `MaxStates`, and `MaxPaths` bound work on incomplete graphs.

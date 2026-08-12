@@ -47,7 +47,8 @@ func (r *SeedResolver) resolveCallerCalls(candidates map[string]SeedCandidate, q
 func (r *SeedResolver) addNameCandidates(candidates map[string]SeedCandidate, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, policy SeedResolvePolicy) {
 	for _, candidate := range r.findCandidateNodes(query, parts, caller, bindings, receiver, true) {
 		mergeCandidate(candidates, candidate)
-		if len(candidates) >= policy.MaxCandidates {
+		// Exact location filtering must see every fuzzy candidate before truncation.
+		if len(candidates) >= policy.MaxCandidates && !hasExactSeedLocation(query) {
 			return
 		}
 	}

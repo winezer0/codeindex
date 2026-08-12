@@ -21,7 +21,7 @@ func filterSeedCandidates(candidates map[string]SeedCandidate, query SeedQuery, 
 		}
 		matches := false
 		if query.ContextNodeID != "" {
-			matches = contextNode != nil && exactCallSiteMatch(reader, contextNode.ID, candidate.Node.ID, query)
+			matches = contextNode != nil && exactCallSiteMatch(reader, contextNode.ID, candidate.Node, query)
 		} else {
 			matches = exactDefinitionMatch(candidate.Node, query)
 		}
@@ -37,12 +37,12 @@ func hasExactSeedLocation(query SeedQuery) bool {
 }
 
 // exactCallSiteMatch checks a caller-to-target call edge against exact query fields.
-func exactCallSiteMatch(reader graph_store.Reader, callerID, targetID string, query SeedQuery) bool {
-	if reader == nil || callerID == "" || targetID == "" {
+func exactCallSiteMatch(reader graph_store.Reader, callerID string, candidate *basetypes.Node, query SeedQuery) bool {
+	if reader == nil || callerID == "" || candidate == nil || candidate.ID == "" {
 		return false
 	}
 	for _, edge := range reader.GetOutEdges(callerID) {
-		if edge == nil || edge.Kind != basetypes.EdgeCalls || !edgeTargetsCandidate(reader, edge.To, targetID) {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || !edgeTargetsCandidate(reader, edge.To, candidate.ID) {
 			continue
 		}
 		if query.ExactFilePath != "" && !sameSeedPath(edge.SourceFile, query.ExactFilePath) {
@@ -54,7 +54,7 @@ func exactCallSiteMatch(reader graph_store.Reader, callerID, targetID string, qu
 		if query.ExactEndLine > 0 {
 			continue
 		}
-		if query.ExactSymbol != "" && !seedSymbolMatches(reader.GetNode(targetID), query.ExactSymbol) {
+		if query.ExactSymbol != "" && !seedSymbolMatches(candidate, query.ExactSymbol) {
 			continue
 		}
 		return true
