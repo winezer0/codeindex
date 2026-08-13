@@ -20,7 +20,7 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	_, err := idx.IndexCtx(t.Context(), fixture)
 	require.NoError(t, err)
 
-	provider := goanalysis.NewProvider(goanalysis.ModeTypeCheck, false, zap.NewNop())
+	provider := goanalysis.NewProvider(false, zap.NewNop())
 	result, err := provider.Enrich(graph, fixture)
 	require.NoError(t, err)
 	require.NotNil(t, result)

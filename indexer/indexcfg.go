@@ -3,6 +3,7 @@ package indexer
 import (
 	"runtime"
 
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
 )
 
@@ -57,6 +58,8 @@ type IndexConfig struct {
 	DisableValueFlow bool
 	// ParserOptions controls optional parser stages, including crash-isolated workers.
 	ParserOptions pipeline.ExtractOptions
+	// FullValueFlowCandidates enables full value flow for selected callable IDs.
+	FullValueFlowCandidates []string
 
 	// CrashIsolation controls whether to isolate tree-sparsing parsing into a subprocess.
 	CrashIsolation bool
@@ -97,4 +100,72 @@ func DefaultConfig() IndexConfig {
 		DisableSemanticEnrichment: false,
 		EnableSCIP:                true,
 	}
+}
+
+// ApplyFullValueFlowCandidates returns a configuration with candidate-scoped full value flow enabled.
+func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexConfig {
+	cfg.FullValueFlowCandidates = append([]string(nil), candidates...)
+	if len(candidates) > 0 {
+		options := cloneParserOptions(cfg.ParserOptions)
+		if options.EnabledStages == nil {
+			options.EnabledStages = make(map[pipeline.StageID]bool)
+		}
+		options.EnabledStages[pipeline.StageValueFlow] = true
+		options.FullValueFlowCandidates = normalizeParserCandidates(localCandidateIDs(candidates))
+		cfg.ParserOptions = options
+	}
+	return cfg
+}
+
+// cloneParserOptions copies parser stage maps and value-flow options.
+func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions {
+	cloned := pipeline.ExtractOptions{
+		DisabledStages:          make(map[pipeline.StageID]bool, len(options.DisabledStages)),
+		EnabledStages:           make(map[pipeline.StageID]bool, len(options.EnabledStages)),
+		MaxFullValueFlowEdges:   options.MaxFullValueFlowEdges,
+		FullValueFlowCandidates: append([]string(nil), options.FullValueFlowCandidates...),
+	}
+	for stage, disabled := range options.DisabledStages {
+		cloned.DisabledStages[stage] = disabled
+	}
+	for stage, enabled := range options.EnabledStages {
+		cloned.EnabledStages[stage] = enabled
+	}
+	return cloned
+}
+
+// normalizeParserCandidates removes empty and duplicate parser IDs.
+func normalizeParserCandidates(candidates []string) []string {
+	seen := make(map[string]struct{}, len(candidates))
+	result := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate == "" {
+			continue
+		}
+		if _, ok := seen[candidate]; ok {
+			continue
+		}
+		seen[candidate] = struct{}{}
+		result = append(result, candidate)
+	}
+	return result
+}
+
+// localCandidateIDs removes indexer scope before single-file parser matching.
+func localCandidateIDs(candidates []string) []string {
+	result := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		toNode := basetypes.ParseUnifiedNodeID(candidate)
+		if toNode.Name == "" || toNode.FilePath == "" {
+			result = append(result, candidate)
+			continue
+		}
+		toNode.ID = ""
+		toNode.RepoPrefix = ""
+		toNode.WorkspaceID = ""
+		toNode.ProjectID = ""
+		toNode.IsResolved = true
+		result = append(result, toNode.ToNodeID())
+	}
+	return result
 }

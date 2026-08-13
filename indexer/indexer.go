@@ -61,6 +61,13 @@ type Indexer struct {
 	phase1Stats phase1Profile
 }
 
+// NewRegistry creates the standard parser registry owned by codeindex.
+func NewRegistry() *tsmgr.Registry {
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAll()
+	return registry
+}
+
 func (idx *Indexer) logPhase(name string, started time.Time) {
 	if idx.logger == nil {
 		return
@@ -75,6 +82,7 @@ func New(
 	cfg IndexConfig,
 	logger *zap.Logger,
 ) (*Indexer, error) {
+	cfg = ApplyFullValueFlowCandidates(cfg, cfg.FullValueFlowCandidates)
 	if logger == nil {
 		logger = zap.NewNop()
 	}

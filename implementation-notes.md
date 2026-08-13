@@ -709,3 +709,32 @@
 - Canonical unresolved call targets are accepted when the resolved candidate corresponds to the unresolved target's method/name, so exact call-site filtering does not discard valid `UNRS` candidates.
 - Added tests for exact call-site filtering, exact definition filtering, mismatched locations, and compatibility with legacy context-only fields.
 - Fuzzy candidates are not truncated by `MaxCandidates` while exact location fields are active; filtering must run before the public result limit, otherwise a valid later candidate can be lost.
+# 2026-08-13 candidate-scoped FullValueFlow API
+
+- Created and switched to the `codeindex/refactor` branch for the scanengine integration.
+- `IndexConfig.FullValueFlowCandidates` is the codeindex-facing API. The indexer converts these scoped graph IDs into parser-local IDs internally; callers do not import parser pipeline packages.
+- `Indexer.NewRegistry` centralizes parser registry construction so higher layers use the codeindex indexing boundary.
+- `extractFile` applies `ParserOptions` in the in-process path, matching crash-pool configuration behavior.
+- Candidate-scoped upgrades are intentionally full repository re-indexes into a temporary database. This keeps the existing immutable query snapshot safe and avoids partial online graph mutation.
+- 2026-08-13: Added a default-indexer regression test over `codeindex/testdata/go`. The test keeps semantic enrichment enabled, disables external LSP/SCIP and supplemental TSTypes providers, and verifies the built-in Go semantic path runs without diagnostics while the graph contains `cmd_exec.InterfaceImpl` to `iface.VulnRunner` through an `EdgeImplements` relation. The fixture's parser already emits this method-set relation, so the test does not require the existing edge's semantic-source metadata to be `go-typecheck`.
+# 2026-08-13 valueflow review remediation
+
+- Candidate-scoped FullValueFlow now clones existing parser options and only
+  enables the value-flow stage and replaces its candidate list. Existing stage
+  disables, enabled stages, and edge budgets are preserved.
+- Parser-local candidate IDs continue to be derived inside codeindex, keeping
+  parser option conversion behind the codeindex indexing boundary.
+
+# 2026-08-13 codeindex bug list cleanup
+
+- Reworked `codeindex-bug.md` so the active list contains only the remaining
+  Contract registry rebuild design trade-off (A6) and unsupported languages
+  (F5).
+- Classified B1 as a rejected expectation: Python package names are derived
+  from directory structure because Python has no Go-style package declaration.
+- Moved fixed items and quality gates B2-B8, A1-A5, A2/F1, A3/F2, and F3/F4
+  into a compact history table. This keeps the original IDs traceable without
+  presenting resolved work as current defects.
+- Removed the stale 2026-07-20 test-count claim and the obsolete priority table;
+  the document now records the current verification boundary instead of
+  claiming that the full indexer suite passed.
