@@ -12,6 +12,31 @@ import (
 	"github.com/winezer0/parser/tsemitter"
 )
 
+func TestValidateParserPrecontextRequiresProductionIdentity(t *testing.T) {
+	tests := []struct {
+		name    string
+		context *precontext.Context
+		wantErr string
+	}{
+		{name: "nil", wantErr: "parser precontext is nil"},
+		{name: "missing root", context: &precontext.Context{Repo: precontext.RepoContext{RepoPrefix: "repo", WorkspaceID: "workspace"}}, wantErr: "parser precontext repository root is empty"},
+		{name: "missing repo", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", WorkspaceID: "workspace"}}, wantErr: "parser precontext repo prefix is empty"},
+		{name: "missing workspace", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo"}}, wantErr: "parser precontext workspace ID is empty"},
+		{name: "valid without project", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace"}}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateParserPrecontext(tt.context)
+			if tt.wantErr == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tt.wantErr)
+		})
+	}
+}
+
 func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	root := t.TempDir()
 	writeParserContextTestFile(t, root, "go.mod", "module example.com/app\n\nrequire github.com/acme/lib v1.2.3\n")

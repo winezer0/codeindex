@@ -6,9 +6,17 @@ import (
 
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// Phase3Report summarizes resolver and contract work completed for one graph.
+type Phase3Report struct {
+	ResolverPassCount        int
+	ContractMatchCount       int
+	ContractCrossRepoMatches int
+}
 
 func (idx *Indexer) shouldRunSemanticEnrichment() bool {
 	return idx.semanticMgr != nil && !idx.config.DisableSemanticEnrichment
@@ -35,8 +43,13 @@ func (idx *Indexer) Phase2EnrichGraph() {
 
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
 func (idx *Indexer) Phase3ResolveGraph() {
+	idx.Phase3ResolveGraphReport()
+}
+
+// Phase3ResolveGraphReport performs resolver and contract passes and returns their summary.
+func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 	if idx == nil || idx.graph == nil {
-		return
+		return Phase3Report{}
 	}
 	var lspHelper any
 	repo := idx.prectx.Repo
@@ -72,12 +85,28 @@ func (idx *Indexer) Phase3ResolveGraph() {
 	}
 
 	contractsStarted := time.Now()
-	resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
+	contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Graph:      idx.graph,
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,
 	})
 	idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "resolve_contracts"), zap.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
+	return Phase3Report{
+		ResolverPassCount:        len(res.Passes),
+		ContractMatchCount:       len(contractResult.Matched),
+		ContractCrossRepoMatches: countCrossRepoContracts(contractResult),
+	}
+}
+
+// countCrossRepoContracts counts matches crossing repository boundaries.
+func countCrossRepoContracts(result matching.MatchResult) int {
+	count := 0
+	for _, link := range result.Matched {
+		if link.CrossRepo {
+			count++
+		}
+	}
+	return count
 }
 
 func (idx *Indexer) persistGoPackageImportBindings() error {

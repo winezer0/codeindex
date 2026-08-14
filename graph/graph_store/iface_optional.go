@@ -8,6 +8,13 @@ type ShadowLoadCapable interface {
 	FinishShadowLoad() error
 }
 
+// ShadowBatchWriter keeps multiple shadow batches inside one backend transaction.
+// The caller must use it between BeginShadowLoad and FinishShadowLoad.
+type ShadowBatchWriter interface {
+	AddShadowBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) error
+	AbortShadowLoad()
+}
+
 // SymbolHit 表示后端符号搜索结果。
 type SymbolHit struct {
 	NodeID string

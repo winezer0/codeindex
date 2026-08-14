@@ -416,12 +416,15 @@ func ensureNodeColumns(db *sql.DB) error {
 	return nil
 }
 
-// ensureNodeQualIndex migrates the global QualName uniqueness constraint to a scoped uniqueness constraint.
+// ensureNodeQualIndex replaces legacy QualName uniqueness with a scoped lookup index.
 func ensureNodeQualIndex(db *sql.DB) error {
 	if _, err := db.Exec(`DROP INDEX IF EXISTS nodes_by_qual`); err != nil {
 		return err
 	}
-	_, err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS nodes_by_scoped_qual
+	if _, err := db.Exec(`DROP INDEX IF EXISTS nodes_by_scoped_qual`); err != nil {
+		return err
+	}
+	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS nodes_by_scoped_qual
 		ON nodes(workspace_id, repo_prefix, project_id, language, qual_name)
 		WHERE qual_name <> ''`)
 	return err

@@ -11,6 +11,9 @@
 //	# SQLite persistent output
 //	codeindex --repo <path> --output sqlite --out-file result.sqlite
 //
+//	# Progress modes: auto/time/detail/off
+//	codeindex --repo <path> --progress time
+//
 // Features:
 //   - Auto-discovers repoPrefix (go.mod → package.json → Cargo.toml → git remote → dirname)
 //   - Auto-detects workspace monorepo and expands to multi-repo mode
@@ -22,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 
 	flags "github.com/jessevdk/go-flags"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -64,6 +68,7 @@ type cliArgs struct {
 	logFile            string
 	logLevel           string
 	logFormat          string
+	progress           progressMode
 }
 
 type cliOptions struct {
@@ -72,7 +77,7 @@ type cliOptions struct {
 	OutFile            string  `short:"f" long:"out-file" description:"Output file path; JSON defaults to codeindex.json"`
 	RepoPrefix         string  `short:"p" long:"repo-prefix" description:"Repository prefix"`
 	Workspace          string  `short:"w" long:"workspace" description:"Workspace ID"`
-	Workers            int     `short:"j" long:"workers" default:"4" description:"Indexing and crash-isolated parsing workers"`
+	Workers            int     `short:"j" long:"workers" default:"0" description:"Indexing and crash-isolated parsing workers; 0 uses logical CPU count"`
 	EnableTSTypes      bool    `short:"t" long:"enable-tstypes" description:"Enable TypeScript type semantic analysis"`
 	EnableSCIP         bool    `short:"s" long:"enable-scip" description:"Enable SCIP semantic analysis"`
 	EnableLSP          bool    `short:"l" long:"enable-lsp" description:"Enable LSP semantic analysis"`
@@ -86,6 +91,7 @@ type cliOptions struct {
 	LogFile            string  `long:"log-file" description:"JSON log file path; empty disables file output"`
 	LogLevel           string  `long:"log-level" default:"info" choice:"debug" choice:"info" choice:"warn" choice:"error" description:"Minimum log level"`
 	LogFormat          string  `long:"log-format" default:"LM" description:"Console fields: T,L,C,M or off"`
+	Progress           string  `long:"progress" default:"auto" choice:"auto" choice:"time" choice:"detail" choice:"off" description:"Progress display mode"`
 }
 
 func main() {
@@ -110,7 +116,7 @@ func parseFlags(values []string) (cliArgs, error) {
 	if _, err := flags.ParseArgs(&options, values); err != nil {
 		return cliArgs{}, err
 	}
-	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat}
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
 	switch args.format {
 	case formatJSON, formatSQLite:
 	default:
@@ -134,24 +140,26 @@ func runIndex(ctx context.Context, args cliArgs) error {
 		return fmt.Errorf("resolve repo path: %w", err)
 	}
 
-	layout := precontext.ScanLayout(precontext.ScanInput{
-		RootPath:    absRepo,
-		RepoPrefix:  args.repoPrefix,
-		WorkspaceID: args.workspace,
-	})
-	if len(layout.Repos) == 0 {
-		if len(layout.Errors) > 0 {
-			return fmt.Errorf("scan precontext: %w", layout.Errors[0])
-		}
-		return fmt.Errorf("scan precontext: no repositories discovered")
-	}
-
 	if err := zaplogs.NewDefaultLogger(args.logLevel, args.logFile, args.logFormat); err != nil {
 		return fmt.Errorf("create progress logger: %w", err)
 	}
 	defer zaplogs.Sync()
 
 	logger := zaplogs.DefaultZapLogger()
+	progressReport := newProgressLogger(args.progress).Report
+	phaseStarted := time.Now()
+	layout := precontext.ScanLayout(precontext.ScanInput{
+		RootPath:    absRepo,
+		RepoPrefix:  args.repoPrefix,
+		WorkspaceID: args.workspace,
+	})
+	progressReport(indexer.IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStarted)})
+	if len(layout.Repos) == 0 {
+		if len(layout.Errors) > 0 {
+			return fmt.Errorf("scan precontext: %w", layout.Errors[0])
+		}
+		return fmt.Errorf("scan precontext: no repositories discovered")
+	}
 
 	// Create language extractor registry.
 	reg := tsmgr.NewRegistry()
@@ -339,7 +347,7 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig 
 	cfg.CrashIsolation = args.enableCrash
 	cfg.DisableValueFlow = args.disableValueFlow
 	cfg.ParserOptions = parserExtractOptions(args)
-	cfg.Progress = newProgressLogger().Report
+	cfg.Progress = newProgressLogger(args.progress).Report
 	return cfg
 }
 
@@ -348,7 +356,7 @@ func parserExtractOptions(args cliArgs) pipeline.ExtractOptions {
 		return pipeline.ExtractOptions{}
 	}
 	return pipeline.ExtractOptions{DisabledStages: map[pipeline.StageID]bool{
-		pipeline.StageValueFlow: true,
+		pipeline.StageFullValueFlow: true,
 	}}
 }
 

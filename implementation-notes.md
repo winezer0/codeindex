@@ -609,7 +609,7 @@
 
 - 2026-07-31: Parser pipeline dispatch is now represented by a single ordered stage table and `ExtractOptions.DisabledStages`. The zero value preserves the former all-stages-enabled behavior. Go separates `APIFlow` from `ValueFlow`: API observations run independently, while propagation, reference, write, and candidate edges can be disabled without suppressing Go call edges or route facts collected during node extraction.
 
-- 2026-07-31: `-v` / `--disable-value-flow` enables the codeindex performance mode. It passes `StageValueFlow` only to Go extractors through `tsmgr.RegisterAllWithOptions`; calls, APIFlow observations, and downstream API contract resolution remain enabled. The default keeps value flow enabled.
+- 2026-07-31: `-v` / `--disable-value-flow` enables the codeindex performance mode. It passes `StageFullValueFlow` only to Go extractors through `tsmgr.RegisterAllWithOptions`; calls, APIFlow observations, and downstream API contract resolution remain enabled. The default keeps value flow enabled.
 
 - 2026-07-31: Parser timing is returned as an ordered `ExtractionTiming` on every successful `ExtractionResult`, rather than mutating stage definitions or invoking codeindex callbacks. `basetypes` owns the stable stage IDs and DTOs, pipeline records them centrally, crashpool transports them, and codeindex aggregates them per Phase 1 and slow file.
 
@@ -709,3 +709,165 @@
 - Canonical unresolved call targets are accepted when the resolved candidate corresponds to the unresolved target's method/name, so exact call-site filtering does not discard valid `UNRS` candidates.
 - Added tests for exact call-site filtering, exact definition filtering, mismatched locations, and compatibility with legacy context-only fields.
 - Fuzzy candidates are not truncated by `MaxCandidates` while exact location fields are active; filtering must run before the public result limit, otherwise a valid later candidate can be lost.
+# 2026-08-13 candidate-scoped FullValueFlow API
+
+- Created and switched to the `codeindex/refactor` branch for the scanengine integration.
+- `IndexConfig.FullValueFlowCandidates` is the codeindex-facing API. The indexer converts these scoped graph IDs into parser-local IDs internally; callers do not import parser pipeline packages.
+- `Indexer.NewRegistry` centralizes parser registry construction so higher layers use the codeindex indexing boundary.
+- `extractFile` applies `ParserOptions` in the in-process path, matching crash-pool configuration behavior.
+- Candidate-scoped upgrades are intentionally full repository re-indexes into a temporary database. This keeps the existing immutable query snapshot safe and avoids partial online graph mutation.
+- 2026-08-13: Added a default-indexer regression test over `codeindex/testdata/go`. The test keeps semantic enrichment enabled, disables external LSP/SCIP and supplemental TSTypes providers, and verifies the built-in Go semantic path runs without diagnostics while the graph contains `cmd_exec.InterfaceImpl` to `iface.VulnRunner` through an `EdgeImplements` relation. The fixture's parser already emits this method-set relation, so the test does not require the existing edge's semantic-source metadata to be `go-typecheck`.
+# 2026-08-13 valueflow review remediation
+
+- Candidate-scoped FullValueFlow now clones existing parser options and only
+  enables the value-flow stage and replaces its candidate list. Existing stage
+  disables, enabled stages, and edge budgets are preserved.
+- Parser-local candidate IDs continue to be derived inside codeindex, keeping
+  parser option conversion behind the codeindex indexing boundary.
+
+# 2026-08-13 on-demand FullValueFlow closure
+
+- Candidate IDs are normalized from persisted graph nodes by removing only
+  post-index `QualName`, `Language`, and `ArgCount` fields; parser context scope
+  fields remain because the in-process parser receives the same scope.
+- Candidate upgrades rebuild a temporary full-repository SQLite snapshot. The
+  normal index pipeline therefore reruns resolver and Contracts after parsing;
+  file-incremental indexing is intentionally out of scope.
+
+# 2026-08-13 codeindex bug list cleanup
+
+- Reworked `codeindex-bug.md` so the active list contains only the remaining
+  Contract registry rebuild design trade-off (A6) and unsupported languages
+  (F5).
+- Classified B1 as a rejected expectation: Python package names are derived
+  from directory structure because Python has no Go-style package declaration.
+- Moved fixed items and quality gates B2-B8, A1-A5, A2/F1, A3/F2, and F3/F4
+  into a compact history table. This keeps the original IDs traceable without
+  presenting resolved work as current defects.
+- Removed the stale 2026-07-20 test-count claim and the obsolete priority table;
+  the document now records the current verification boundary instead of
+  claiming that the full indexer suite passed.
+
+# 2026-08-13 A6 registry read optimization
+
+- `resolver/contracts.BuildRegistry` now obtains global contract candidates via
+  `NodesByKind(KindContract)` and filters repository-scoped candidates before
+  registry construction, avoiding an unfiltered global node read.
+- Contract incoming edges are collected through the optional
+  `GetInEdgesByNodeIDs` capability when the graph backend provides it. Existing
+  `memstore.Store` implementations without that method retain the per-node
+  fallback, so the resolver interface remains compatible.
+- The optimization deliberately does not add registry caching or change
+  provider/consumer matching semantics; those require graph mutation versioning
+  and differential matching benchmarks before implementation.
+
+# 2026-08-13 FullValueFlow verification
+
+- `go test -race ./indexer ./resolver/...` passed serially, including the
+  candidate-scoped indexer and Contracts/resolver packages.
+- Full repository verification and large-project performance measurement remain
+  pending.
+
+# 2026-08-13 FullValueFlow budget propagation
+
+- Candidate-scoped parser options now preserve candidate count, complexity, and
+  loop-depth limits in addition to the existing value-flow edge limit.
+- The codeindex boundary remains responsible for converting graph candidates
+  to parser-local IDs; full-file incremental indexing is still out of scope.
+
+# 2026-08-13 Context-aware graph reads
+
+- `graph_memory.Graph` and `graph_sqlite.Store` now implement the optional
+  `graph_store.ContextReader` capability for node and adjacency reads.
+- Memory reads reuse the existing shard-safe APIs and check cancellation before
+  and after the operation. SQLite reads use `QueryRowContext` and `QueryContext`
+  directly, including chunked batch node reads.
+- `GraphView.OutgoingContext` and `IncomingContext` preserve backend errors;
+  legacy `Outgoing` and `Incoming` remain compatibility wrappers that return an
+  empty result on error. This avoids changing the existing traversal result API
+  while exposing a migration path for callers that need cancellation/error
+  handling.
+
+# 2026-08-13 Verification follow-up
+
+- Updated the CLI performance-mode test to match the parser contract that the
+  zero-value extraction options disable FullValueFlow; `--disable-value-flow`
+  remains an explicit idempotent disable switch.
+- Reproduced the model-controller timeout test five times successfully. The
+  earlier failure was timing-sensitive and no production change was justified.
+- The Go fixture quality budget now passes with zero `text_matched` edges.
+- The rule-scan fixture still misses `unsafe/sqli.go`; this remains a tracked
+  data-flow gap and its threshold was not weakened.
+
+# 2026-08-13 structured external resolver closure
+
+- Structured standard-library calls without an indexed provider now bypass
+  name-only fallback and are materialized with `ast_inferred` provenance.
+- Existing external call nodes receive the same normalization, and
+  `returns_to` edges inherit the callsite provenance.
+- Resolver convergence reruns after external-call synthesis and receiver
+  rebinding; independent `ResolveAll` calls also perform final normalization.
+
+# 2026-08-14 index phase timing boundaries
+
+- CLI precontext layout scanning is now timed before the completed precontext is passed to the indexer. The indexer reports its remaining preparation work as `phase0_prepare`.
+- Phase 1 file discovery and parsing now have separate progress events and elapsed measurements: `phase1_walk` and `phase1_parse`.
+
+# 2026-08-14 default index concurrency
+
+- Library and CLI worker defaults now use zero as the sentinel for `runtime.NumCPU()` through the existing shared worker-count resolver. Explicit worker values remain available through `--workers` and `IndexConfig.MaxWorkers`.
+
+# 2026-08-14 indexing performance benchmark and shadow drain batching
+
+- Repeated full-index measurements on the parser repository used workers 2, 4, 6, and 8, with two valid runs per setting. Every valid run produced 835 files, 43,435 nodes, and 149,143 edges. The observed average wall times were 162.7s, 151.2s, 147.6s, and 157.2s respectively; workers=6 was the best setting on this four-physical-core/eight-logical-thread machine, while workers=8 increased CPU pressure and variance.
+- The parser stage profile showed the largest improvement from deferring redundant FlowFactCache edge scans. BaseValueFlow aggregate CPU was about 238s at workers=4 after the change, versus about 478s in the prior baseline.
+- SQLite shadow draining now supports bounded batches inside one transaction. Nodes and edges are still drained in 100,000-item buffers, but the batch transaction commits only after both streams finish; import bindings commit afterward in their existing independent write path to avoid nested SQLite write transactions. Failure paths roll the shadow transaction back.
+- Benchmark files are intentionally kept under `parser/.tmp` and are not part of the source contract. Results are environment-sensitive and should not be treated as universal worker defaults.
+
+# 2026-08-14 SQLite QualName constraint correction
+
+- The parser repository exposed a storage correctness issue that was hidden by comparing only `IndexResult` generated counts: `nodes_by_scoped_qual` was a UNIQUE index, while local variables, parameters, fields, and other symbols may share a `QualName` within one scope.
+- SQLite `INSERT OR REPLACE` therefore removed distinct nodes on QualName conflicts. The index is now non-unique and remains available for scoped lookup; legacy global and scoped indexes are dropped and recreated when the store opens.
+- Added a regression test for duplicate QualNames in the same workspace/repository/project/language scope. SQLite completion logs now report both generated counts and stored row counts so future benchmarks compare like with like.
+
+# 2026-08-14 resolver result determinism
+
+- Resolver candidate slices, directory fallbacks, same-callsite edges, relationship indexes, and graph-wide resolver edge snapshots now use stable ID-based ordering. Duplicate interface names therefore select the same target regardless of graph insertion order.
+- Reusing one sorted edge snapshot per `ResolveAll` avoids repeated full-graph sorting while preserving deterministic duplicate-edge and synthetic-target processing.
+- Repeated workers=8 full indexes produced identical node and edge ID sets (`45227` stored nodes and `149100` stored edges). The prior extra synthetic nodes were orphaned resolver artifacts caused by order-dependent processing.
+
+# 2026-08-14 shadow drain observability
+
+- `drain_shadow` now records node and edge batch counts, row counts, write time, SQLite commit time, and import-binding write time.
+- The current strategy remains one SQLite transaction with 100,000-item memory buffers; the new breakdown distinguishes row insertion cost from final index/transaction commit cost before changing batch boundaries.
+- A dynamic multi-value INSERT experiment was rejected: on the parser repository it increased drain time from 23.3s to 75.7s, so the existing prepared-statement path is retained.
+
+# 2026-08-14 shadow statement reuse
+
+- Shadow load now binds the node and edge prepared statements once per SQLite
+  transaction and reuses them across all drain batches. This removes repeated
+  `Tx.Stmt` creation and close overhead without changing the single-transaction
+  commit, rollback, WAL, or row-order behavior.
+
+# 2026-08-14 verification continuation
+
+- Codeindex SQLite, graphquery, indexer, resolver, and Contracts-related tests
+  passed in serial mode and under `go test -race`.
+- The real SQLite shadow batch benchmark ran 10,000, 50,000, and 100,000 row
+  cases three times. Its benchmark entry includes in-memory database setup and
+  teardown, so the results are recorded separately from drain-only timings.
+
+# 2026-08-14 graphquery cross-file chain verification
+
+- Added graphquery tests that build one resolved chain across three source files
+  and execute it against both the in-memory graph and the real SQLite Reader.
+- Added seed-query and ChainQueryService assertions so cross-file traversal is
+  verified at both the raw path and hydrated chain API boundaries.
+- Added a SQLite interface-dispatch test covering a caller file, interface
+  method file, concrete implementation file, and sink file. The projected
+  `query-dispatch` override remains query-time only.
+- Added indexer end-to-end tests over the existing Go and Java cross-file
+  fixtures. They index source files first, then use graphquery to assert real
+  multi-file paths and edge source-file provenance. Java has two valid equal
+  length paths, so its test uses `ReturnTopPaths` instead of assuming one
+  shortest-path tie break.

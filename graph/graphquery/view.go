@@ -22,10 +22,23 @@ func NewGraphView(reader graph_store.Reader, projectors ...Projector) *GraphView
 
 // Outgoing returns edges that can be followed from nodeID.
 func (v *GraphView) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	if v == nil || v.reader == nil {
+	edges, err := v.OutgoingContext(ctx, nodeID, policy)
+	if err != nil {
 		return nil
 	}
-	edges := edgequery.FilterEdges(v.reader.GetOutEdges(nodeID), edgequery.FilterOptions{
+	return edges
+}
+
+// OutgoingContext returns outgoing edges and preserves backend query errors.
+func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if v == nil || v.reader == nil {
+		return nil, nil
+	}
+	edges, err := v.outgoingContext(ctx, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	edges = edgequery.FilterEdges(edges, edgequery.FilterOptions{
 		IncludeSpeculative: policy.IncludeSpeculative,
 		MinConfidence:      policy.MinConfidence,
 	})
@@ -35,15 +48,28 @@ func (v *GraphView) Outgoing(ctx context.Context, nodeID string, policy Policy) 
 			edges = append(edges, filterKinds(projector.Outgoing(ctx, nodeID, policy), policy)...)
 		}
 	}
-	return uniqueEdges(edges)
+	return uniqueEdges(edges), nil
 }
 
 // Incoming returns edges that can be followed backwards from nodeID.
 func (v *GraphView) Incoming(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	if v == nil || v.reader == nil {
+	edges, err := v.IncomingContext(ctx, nodeID, policy)
+	if err != nil {
 		return nil
 	}
-	edges := edgequery.FilterEdges(v.reader.GetInEdges(nodeID), edgequery.FilterOptions{
+	return edges
+}
+
+// IncomingContext returns incoming edges and preserves backend query errors.
+func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	if v == nil || v.reader == nil {
+		return nil, nil
+	}
+	edges, err := v.incomingContext(ctx, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	edges = edgequery.FilterEdges(edges, edgequery.FilterOptions{
 		IncludeSpeculative: policy.IncludeSpeculative,
 		MinConfidence:      policy.MinConfidence,
 	})
@@ -53,7 +79,33 @@ func (v *GraphView) Incoming(ctx context.Context, nodeID string, policy Policy) 
 			edges = append(edges, filterKinds(projector.Incoming(ctx, nodeID, policy), policy)...)
 		}
 	}
-	return uniqueEdges(edges)
+	return uniqueEdges(edges), nil
+}
+
+// outgoing reads through the context-aware capability when the backend provides it.
+func (v *GraphView) outgoing(ctx context.Context, nodeID string) []*basetypes.Edge {
+	edges, _ := v.outgoingContext(ctx, nodeID)
+	return edges
+}
+
+func (v *GraphView) outgoingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
+	if reader, ok := v.reader.(graph_store.ContextReader); ok {
+		return reader.GetOutEdgesContext(ctx, nodeID)
+	}
+	return v.reader.GetOutEdges(nodeID), nil
+}
+
+// incoming reads through the context-aware capability when the backend provides it.
+func (v *GraphView) incoming(ctx context.Context, nodeID string) []*basetypes.Edge {
+	edges, _ := v.incomingContext(ctx, nodeID)
+	return edges
+}
+
+func (v *GraphView) incomingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
+	if reader, ok := v.reader.(graph_store.ContextReader); ok {
+		return reader.GetInEdgesContext(ctx, nodeID)
+	}
+	return v.reader.GetInEdges(nodeID), nil
 }
 
 // Reader returns the underlying read-only graph source.

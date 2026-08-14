@@ -255,7 +255,7 @@
 | Provider | 确认边数 | 修改边数 | 新增边数 | 说明 |
 |---------|---------|---------|---------|------|
 | typescript-types | N | N | N | TS 类型推导 |
-| go-types | N | N | N | Go 类型检查 |
+| go-typecheck | N | N | N | Go 类型检查 |
 | LSP (gopls) | N | N | N | LSP 辅助解析 |
 | ... | ... | ... | ... | ... |
 

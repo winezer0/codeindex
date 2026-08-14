@@ -221,6 +221,19 @@ func TestGraphViewDeduplicatesPersistedRouteProjection(t *testing.T) {
 	require.Equal(t, basetypes.EdgeRouteDispatches, edges[0].Kind)
 }
 
+func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {
+	graph := newQueryGraph()
+	addQueryNode(graph, &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"})
+	view := NewGraphView(graph)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	_, err := view.OutgoingContext(ctx, "source", Policy{})
+	require.ErrorIs(t, err, context.Canceled)
+	_, err = view.IncomingContext(ctx, "source", Policy{})
+	require.ErrorIs(t, err, context.Canceled)
+}
+
 func TestDispatchProjectorScopesSameNamedTypes(t *testing.T) {
 	graph := newQueryGraph()
 	addScopedDispatchFixture(graph, "pkgA", "ifaceA", "implA", "ifaceRunA", "implRunA")

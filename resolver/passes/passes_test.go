@@ -5,6 +5,7 @@ import (
 
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -279,6 +280,54 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 	}
 }
 
+// TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred verifies that
+// an external import target without a local provider is not treated as text-only.
+func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	target := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "Query",
+		Method:     "Query",
+		PkgName:    "net/url",
+		Language:   basetypes.LanguageGo,
+		IsResolved: true,
+	}
+	edge := &basetypes.Edge{
+		From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls,
+		Source: basetypes.SourceStd, SourceFile: "main.go",
+	}
+	g.AddEdge(edge)
+
+	if got := SynthesizeExternalCalls(g); got != 1 {
+		t.Fatalf("expected one synthesized edge, got %d", got)
+	}
+	if edge.Origin != basetypes.OriginASTInferred {
+		t.Fatalf("expected ast_inferred origin, got %s", edge.Origin)
+	}
+	if edge.Confidence != resolverconfidence.RepositoryFallback {
+		t.Fatalf("expected repository fallback confidence, got %f", edge.Confidence)
+	}
+}
+
+// TestNormalizeExternalCallProvenance upgrades an already materialized stdlib call.
+func TestNormalizeExternalCallProvenance(t *testing.T) {
+	g := newPassStore()
+	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	edge := &basetypes.Edge{
+		From: "fn",
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "net/url", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
+		Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched, Confidence: resolverconfidence.GlobalFallback,
+	}
+	g.AddEdge(edge)
+	if got := NormalizeExternalCallProvenance(g); got != 1 {
+		t.Fatalf("expected one upgrade, got %d", got)
+	}
+	if edge.Origin != basetypes.OriginASTInferred || edge.Source != basetypes.SourceStd {
+		t.Fatalf("unexpected provenance: source=%s origin=%s", edge.Source, edge.Origin)
+	}
+}
+
 func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	g := newPassStore()
 	g.AddNode(makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
@@ -417,6 +466,44 @@ func TestInferImplements_EmptyGraph(t *testing.T) {
 	count := InferImplements(g)
 	if count != 0 {
 		t.Fatalf("expected 0 for empty graph, got %d", count)
+	}
+}
+
+// TestInferImplements_DuplicateInterfaceNames verifies same-name interfaces use stable IDs.
+func TestInferImplements_DuplicateInterfaceNames(t *testing.T) {
+	build := func(reverse bool) *graph_memory.Graph {
+		g := newPassStore()
+		nodes := []*basetypes.Node{
+			{ID: "impl", Kind: basetypes.KindType, Name: "Runner", FilePath: "impl.go"},
+			{ID: "impl::Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner", FilePath: "impl.go"},
+			{ID: "iface-a", Kind: basetypes.KindInterface, Name: "VulnRunner", FilePath: "a.go"},
+			{ID: "iface-a::Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "VulnRunner", FilePath: "a.go"},
+			{ID: "iface-b", Kind: basetypes.KindInterface, Name: "VulnRunner", FilePath: "b.go"},
+			{ID: "iface-b::Run", Kind: basetypes.KindMethod, Name: "Run", TypeName: "VulnRunner", FilePath: "b.go"},
+		}
+		if reverse {
+			for i := len(nodes) - 1; i >= 0; i-- {
+				g.AddNode(nodes[i])
+			}
+		} else {
+			for _, node := range nodes {
+				g.AddNode(node)
+			}
+		}
+		return g
+	}
+
+	stores := []*graph_memory.Graph{build(false), build(true)}
+	for _, store := range stores {
+		if got := InferImplements(store); got != 1 {
+			t.Fatalf("InferImplements count = %d, want 1", got)
+		}
+	}
+	for _, store := range stores {
+		edges := store.GetOutEdges("impl")
+		if len(edges) != 1 || edges[0].To != "iface-a" {
+			t.Fatalf("implements target = %v, want iface-a", edges)
+		}
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
@@ -55,6 +56,29 @@ func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
 	require.Equal(t, "ws-1", got.Meta[basetypes.MetaWorkspaceID])
 }
 
+func TestBuildRegistryUsesBatchIncomingEdgesWhenAvailable(t *testing.T) {
+	provider := contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider)
+	consumer := contractNode("consumer-contract", "http::GET::/users", contractmodel.RoleConsumer)
+	base := graph_memory.New()
+	base.AddBatch([]*basetypes.Node{provider, consumer}, []*basetypes.Edge{
+		{From: "provider-handler", To: provider.ID, Kind: basetypes.EdgeProvides},
+		{From: "consumer-handler", To: consumer.ID, Kind: basetypes.EdgeConsumes},
+	})
+	store := &batchTrackingStore{Store: base}
+
+	reg := BuildRegistry(store, "")
+	contracts := reg.All()
+
+	require.Equal(t, 1, store.batchCalls)
+	require.Len(t, store.batchIDs, 2)
+	providerContract, ok := contractByRole(contracts, contractmodel.RoleProvider)
+	require.True(t, ok)
+	require.Equal(t, "provider-handler", providerContract.SymbolID)
+	consumerContract, ok := contractByRole(contracts, contractmodel.RoleConsumer)
+	require.True(t, ok)
+	require.Equal(t, "consumer-handler", consumerContract.SymbolID)
+}
+
 func contractByID(contracts []contractmodel.Contract, id string) (contractmodel.Contract, bool) {
 	for _, contract := range contracts {
 		if contract.ID == id {
@@ -62,4 +86,29 @@ func contractByID(contracts []contractmodel.Contract, id string) (contractmodel.
 		}
 	}
 	return contractmodel.Contract{}, false
+}
+
+func contractByRole(contracts []contractmodel.Contract, role contractmodel.Role) (contractmodel.Contract, bool) {
+	for _, contract := range contracts {
+		if contract.Role == role {
+			return contract, true
+		}
+	}
+	return contractmodel.Contract{}, false
+}
+
+type batchTrackingStore struct {
+	memstore.Store
+	batchCalls int
+	batchIDs   []string
+}
+
+func (s *batchTrackingStore) GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
+	s.batchCalls++
+	s.batchIDs = append([]string(nil), ids...)
+	out := make(map[string][]*basetypes.Edge, len(ids))
+	for _, id := range ids {
+		out[id] = s.Store.GetInEdges(id)
+	}
+	return out
 }

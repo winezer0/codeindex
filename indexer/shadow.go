@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -125,7 +126,7 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 	}
 	repoPrefix := idx.prectx.Repo.RepoPrefix
 
-	const chunkSize = 100_000
+	chunkSize := shadowDrainChunkSize()
 
 	idx.logger.Info("indexer: drain start (shadow → disk)",
 		zap.String("repo", repoPrefix),
@@ -134,41 +135,80 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 	)
 
 	res.shadowLoader.BeginShadowLoad()
+	batchWriter, batched := res.disk.(graph_store.ShadowBatchWriter)
+	committed := false
+	if batched {
+		defer func() {
+			if !committed {
+				batchWriter.AbortShadowLoad()
+			}
+		}()
+	}
 
 	// Batch-migrate nodes
 	nodeBuf := make([]*basetypes.Node, 0, chunkSize)
+	nodeBatches := 0
+	nodeRows := 0
+	nodeWriteDuration := time.Duration(0)
 	for n := range res.shadow.DrainNodes() {
 		nodeBuf = append(nodeBuf, n)
 		if len(nodeBuf) >= chunkSize {
-			if err := flushNodeBatch(res.disk, nodeBuf); err != nil {
+			started := time.Now()
+			if err := flushShadowBatch(res.disk, batchWriter, nodeBuf, nil); err != nil {
 				return fmt.Errorf("indexer: drain nodes: %w", err)
 			}
+			nodeWriteDuration += time.Since(started)
+			nodeBatches++
+			nodeRows += len(nodeBuf)
 			nodeBuf = nodeBuf[:0]
 		}
 	}
 	if len(nodeBuf) > 0 {
-		if err := flushNodeBatch(res.disk, nodeBuf); err != nil {
+		started := time.Now()
+		if err := flushShadowBatch(res.disk, batchWriter, nodeBuf, nil); err != nil {
 			return fmt.Errorf("indexer: drain nodes (final): %w", err)
 		}
+		nodeWriteDuration += time.Since(started)
+		nodeBatches++
+		nodeRows += len(nodeBuf)
 	}
 
 	// Batch-migrate edges
 	edgeBuf := make([]*basetypes.Edge, 0, chunkSize)
+	edgeBatches := 0
+	edgeRows := 0
+	edgeWriteDuration := time.Duration(0)
 	for e := range res.shadow.DrainEdges() {
 		edgeBuf = append(edgeBuf, e)
 		if len(edgeBuf) >= chunkSize {
-			if err := flushEdgeBatch(res.disk, edgeBuf); err != nil {
+			started := time.Now()
+			if err := flushShadowBatch(res.disk, batchWriter, nil, edgeBuf); err != nil {
 				return fmt.Errorf("indexer: drain edges: %w", err)
 			}
+			edgeWriteDuration += time.Since(started)
+			edgeBatches++
+			edgeRows += len(edgeBuf)
 			edgeBuf = edgeBuf[:0]
 		}
 	}
 	if len(edgeBuf) > 0 {
-		if err := flushEdgeBatch(res.disk, edgeBuf); err != nil {
+		started := time.Now()
+		if err := flushShadowBatch(res.disk, batchWriter, nil, edgeBuf); err != nil {
 			return fmt.Errorf("indexer: drain edges (final): %w", err)
 		}
+		edgeWriteDuration += time.Since(started)
+		edgeBatches++
+		edgeRows += len(edgeBuf)
 	}
 
+	commitStarted := time.Now()
+	if ferr := res.shadowLoader.FinishShadowLoad(); ferr != nil {
+		return fmt.Errorf("indexer: finish shadow load: %w", ferr)
+	}
+	commitDuration := time.Since(commitStarted)
+	committed = true
+
+	bindingStarted := time.Now()
 	bindings := res.shadow.DrainImportBindings()
 	if len(bindings) > 0 {
 		writer, ok := res.disk.(graph_store.ImportBindingWriter)
@@ -179,13 +219,19 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 			return fmt.Errorf("indexer: drain import bindings: %w", err)
 		}
 	}
-
-	if ferr := res.shadowLoader.FinishShadowLoad(); ferr != nil {
-		return fmt.Errorf("indexer: finish shadow load: %w", ferr)
-	}
+	bindingDuration := time.Since(bindingStarted)
 
 	idx.logger.Info("indexer: drain complete",
 		zap.String("repo", repoPrefix),
+		zap.Int("node_batches", nodeBatches),
+		zap.Int("node_rows", nodeRows),
+		zap.Int64("node_write_ms", nodeWriteDuration.Milliseconds()),
+		zap.Int("edge_batches", edgeBatches),
+		zap.Int("edge_rows", edgeRows),
+		zap.Int64("edge_write_ms", edgeWriteDuration.Milliseconds()),
+		zap.Int64("commit_ms", commitDuration.Milliseconds()),
+		zap.Int("import_bindings", len(bindings)),
+		zap.Int64("import_bindings_ms", bindingDuration.Milliseconds()),
 	)
 
 	// Restore idx.graph to the disk store
@@ -195,6 +241,27 @@ func (idx *Indexer) drainShadow(res shadowSwapResult) error {
 		idx.resolver.SetGraph(res.disk)
 	}
 	return nil
+}
+
+const (
+	defaultShadowDrainChunkSize = 100_000
+	minShadowDrainChunkSize     = 1_000
+	maxShadowDrainChunkSize     = 1_000_000
+)
+
+// shadowDrainChunkSize returns the prepared-statement batch size used by drainShadow.
+// The default preserves the production behavior; the environment override exists for
+// repeatable SQLite throughput and memory experiments.
+func shadowDrainChunkSize() int {
+	value := os.Getenv("GORTEX_SHADOW_BATCH_SIZE")
+	if value == "" {
+		return defaultShadowDrainChunkSize
+	}
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed < minShadowDrainChunkSize || parsed > maxShadowDrainChunkSize {
+		return defaultShadowDrainChunkSize
+	}
+	return parsed
 }
 
 // flushNodeBatch writes a slice of nodes to the store via AddBatch.
@@ -207,4 +274,15 @@ func flushNodeBatch(g graph_store.Store, buf []*basetypes.Node) error {
 func flushEdgeBatch(g graph_store.Store, buf []*basetypes.Edge) error {
 	g.AddBatch(nil, buf)
 	return nil
+}
+
+// flushShadowBatch uses one backend transaction when the store supports it.
+func flushShadowBatch(g graph_store.Store, writer graph_store.ShadowBatchWriter, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	if writer != nil {
+		return writer.AddShadowBatch(nodes, edges)
+	}
+	if len(nodes) > 0 {
+		return flushNodeBatch(g, nodes)
+	}
+	return flushEdgeBatch(g, edges)
 }

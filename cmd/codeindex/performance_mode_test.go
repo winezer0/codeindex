@@ -12,13 +12,13 @@ func TestParserExtractOptions(t *testing.T) {
 		disableValueFlow bool
 		wantEnabled      bool
 	}{
-		{name: "default keeps value flow enabled", wantEnabled: true},
+		{name: "default keeps value flow disabled", wantEnabled: false},
 		{name: "performance mode disables value flow", disableValueFlow: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			options := parserExtractOptions(cliArgs{disableValueFlow: tt.disableValueFlow})
-			if got := options.StageEnabled(pipeline.StageValueFlow); got != tt.wantEnabled {
+			if got := options.StageEnabled(pipeline.StageFullValueFlow); got != tt.wantEnabled {
 				t.Fatalf("value flow enabled = %t, want %t", got, tt.wantEnabled)
 			}
 		})

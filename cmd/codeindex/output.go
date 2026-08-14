@@ -161,7 +161,7 @@ func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error 
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}
-	zaplogs.Infof("sqlite database written nodes=%d edges=%d files=%d",
-		result.NodeCount, result.EdgeCount, result.FileCount)
+	zaplogs.Infof("sqlite database written generated_nodes=%d generated_edges=%d stored_nodes=%d stored_edges=%d files=%d",
+		result.NodeCount, result.EdgeCount, store.NodeCount(), store.EdgeCount(), result.FileCount)
 	return nil
 }
