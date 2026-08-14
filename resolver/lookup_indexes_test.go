@@ -61,6 +61,45 @@ func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	assert.True(t, reachable)
 }
 
+// TestBuildResolverContextOrdersCandidates verifies resolver selection does not depend on insertion order.
+func TestBuildResolverContextOrdersCandidates(t *testing.T) {
+	store := graph_memory.New()
+	store.AddBatch(
+		[]*basetypes.Node{
+			{ID: "candidate-c", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/c.go"},
+			{ID: "candidate-a", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/a.go"},
+			{ID: "candidate-b", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/b.go"},
+			{ID: "file-z", Kind: basetypes.KindFile, FilePath: "pkg/shared.go"},
+			{ID: "file-a", Kind: basetypes.KindFile, FilePath: "pkg/shared.go"},
+		},
+		nil,
+	)
+
+	ctx := buildResolverContext(store)
+	got := make([]string, 0, len(ctx.nodesByName["Run"]))
+	for _, node := range ctx.nodesByName["Run"] {
+		got = append(got, node.ID)
+	}
+	if want := []string{"candidate-a", "candidate-b", "candidate-c"}; !slicesEqual(got, want) {
+		t.Fatalf("candidate order = %v, want %v", got, want)
+	}
+	if got := ctx.fileByPath["pkg/shared.go"].ID; got != "file-a" {
+		t.Fatalf("duplicate file selection = %q, want file-a", got)
+	}
+}
+
+func slicesEqual(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // TestBuildReachabilityIndexRecordsImportedSymbolAlias verifies that imported symbol aliases can restore original names.
 func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	store := graph_memory.New()

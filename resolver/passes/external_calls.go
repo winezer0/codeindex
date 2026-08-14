@@ -1,6 +1,9 @@
 package passes
 
 import (
+	"path/filepath"
+	"strconv"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
@@ -22,9 +25,15 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 		}
 		if isStructuredStdlibReceiverCall(e) {
 			ensureExternalCallNode(g, e, source)
+			normalizeExternalEdgeProvenance(e)
+			e.Source = source
 			continue
 		}
 		if isCanonicalExternalCallTarget(e.To, g) {
+			normalizeExternalEdgeProvenance(e)
+			if e.Source == "" || basetypes.IsTransientSource(e.Source) {
+				e.Source = source
+			}
 			continue
 		}
 		toNode, ok := buildExternalCallToNode(e, source)
@@ -44,6 +53,63 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 		g.ReindexEdges(reindexBatch)
 	}
 	return synthesized
+}
+
+// NormalizeExternalCallProvenance upgrades structured standard-library calls
+// that were already materialized by another resolver pass.
+func NormalizeExternalCallProvenance(g graph_store.Store) int {
+	if g == nil {
+		return 0
+	}
+	updated := 0
+	calls := make(map[string][]*basetypes.Edge)
+	for _, edge := range g.AllEdges() {
+		if edge != nil && edge.Kind == basetypes.EdgeCalls {
+			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
+			calls[key] = append(calls[key], edge)
+		}
+	}
+	for _, edge := range g.AllEdges() {
+		if edge == nil {
+			continue
+		}
+		if edge.Kind == basetypes.EdgeReturnsTo && edge.Origin == basetypes.OriginTextMatched {
+			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
+			for _, call := range calls[key] {
+				if call != nil && call.To == edge.From && call.Origin != basetypes.OriginTextMatched {
+					edge.Source = call.Source
+					edge.Origin = call.Origin
+					edge.Confidence = call.Confidence
+					updated++
+					break
+				}
+			}
+		}
+		if !isStructuredStandardLibraryCall(edge) || edge.Origin != basetypes.OriginTextMatched {
+			continue
+		}
+		edge.Source = basetypes.SourceStd
+		edge.Origin = basetypes.OriginASTInferred
+		edge.Confidence = resolverconfidence.RepositoryFallback
+		updated++
+	}
+	return updated
+}
+
+// isStructuredStandardLibraryCall identifies resolved external call targets
+// without a local file definition.
+func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
+	if edge == nil || edge.Kind != basetypes.EdgeCalls {
+		return false
+	}
+	target := basetypes.ParseUnifiedNodeID(edge.To)
+	if !target.IsResolved || target.PkgName == "" {
+		return false
+	}
+	if stdlib.IsStdLib(target.Language, target.PkgName) {
+		return true
+	}
+	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName)
 }
 
 // isStructuredStdlibReceiverCall checks whether a stdlib receiver method call already has a structured target.
@@ -125,11 +191,13 @@ func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source st
 
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
 func normalizeExternalEdgeProvenance(e *basetypes.Edge) {
-	if e.Origin == "" {
-		e.Origin = basetypes.OriginTextMatched
+	if e.Origin == "" || e.Origin == basetypes.OriginTextMatched {
+		// The parser supplied a structured external import target; this is weaker
+		// than a local symbol match but is not name-only text matching.
+		e.Origin = basetypes.OriginASTInferred
 	}
-	if e.Confidence == 0 {
-		e.Confidence = resolverconfidence.GlobalFallback
+	if e.Confidence == 0 || e.Confidence <= resolverconfidence.GlobalFallback {
+		e.Confidence = resolverconfidence.RepositoryFallback
 	}
 }
 

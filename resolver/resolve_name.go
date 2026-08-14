@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 // resolveByName resolves names by repository, reachable directory, and workspace tier.
@@ -46,6 +47,10 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	if methodName == "" {
 		return false
 	}
+	if stdlib.IsStdLib(target.Language, target.PkgName) ||
+		(target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName)) {
+		return resolveStructuredExternalCall(edge, target)
+	}
 	if edge.Kind == basetypes.EdgeCalls && edgeReceiverType(edge) != "" {
 		if r.resolveReceiverCall(ctx, edge, methodName) {
 			return true
@@ -58,6 +63,9 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 		candidates = filterCandidatesByTargetKind(candidates, target.NodeKind)
 	}
 	if len(candidates) == 0 {
+		if resolveStructuredExternalCall(edge, target) {
+			return true
+		}
 		return false
 	}
 	callerRepo := callerPkgName(caller)
@@ -77,6 +85,30 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 		return rewriteTextTarget(edge, candidate, candidates, ConfidenceGlobalFallback, "resolve_imported_call_workspace_fallback")
 	}
 	return rewriteTextTarget(edge, candidates[0], candidates, ConfidenceGlobalFallback, "resolve_imported_call_fallback")
+}
+
+// resolveStructuredExternalCall materializes an imported external call when no
+// indexed provider exists, preserving import-path evidence over name fallback.
+func resolveStructuredExternalCall(edge *basetypes.Edge, target basetypes.ToNode) bool {
+	if edge == nil || target.PkgName == "" {
+		return false
+	}
+	isExternal := basetypes.IsExternalSource(edge.Source) ||
+		stdlib.IsStdLib(target.Language, target.PkgName)
+	if !isExternal {
+		return false
+	}
+	target.IsResolved = true
+	target.ID = ""
+	edge.To = target.ToNodeID()
+	if stdlib.IsStdLib(target.Language, target.PkgName) {
+		edge.Source = basetypes.SourceStd
+	} else if edge.Source == "" || basetypes.IsTransientSource(edge.Source) {
+		edge.Source = basetypes.SourceDep
+	}
+	edge.Confidence = ConfidenceRepositoryFallback
+	edge.Origin = basetypes.OriginASTInferred
+	return true
 }
 
 // filterCandidatesByTargetKind preserves the parser's function-versus-method distinction for imported calls.

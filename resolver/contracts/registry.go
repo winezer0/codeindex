@@ -14,12 +14,14 @@ func BuildRegistry(g memstore.Store, repoPrefix string) *contractmodel.Registry 
 	if g == nil {
 		return reg
 	}
-	for _, n := range ContractNodes(g, repoPrefix) {
+	nodes := ContractNodes(g, repoPrefix)
+	inEdges := incomingEdgesByContract(g, nodes)
+	for _, n := range nodes {
 		if n == nil || n.Kind != basetypes.KindContract {
 			continue
 		}
 		if c := contractFromNode(n); c.ID != "" {
-			attachSymbolFromEdges(g, n.ID, &c)
+			attachSymbolFromEdges(inEdges[n.ID], &c)
 			reg.Add(c)
 		}
 	}
@@ -28,10 +30,26 @@ func BuildRegistry(g memstore.Store, repoPrefix string) *contractmodel.Registry 
 
 // ContractNodes returns contract candidate nodes within the specified repository scope.
 func ContractNodes(g memstore.Store, repoPrefix string) []*basetypes.Node {
-	if repoPrefix == "" {
-		return g.AllNodes()
+	if g == nil {
+		return nil
 	}
-	return g.GetRepoNodes(repoPrefix)
+	if repoPrefix == "" {
+		var out []*basetypes.Node
+		for n := range g.NodesByKind(basetypes.KindContract) {
+			if n != nil {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	nodes := g.GetRepoNodes(repoPrefix)
+	out := make([]*basetypes.Node, 0, len(nodes))
+	for _, n := range nodes {
+		if n != nil && n.Kind == basetypes.KindContract {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func contractFromNode(n *basetypes.Node) contractmodel.Contract {
@@ -66,8 +84,8 @@ func contractFromNode(n *basetypes.Node) contractmodel.Contract {
 	return c
 }
 
-func attachSymbolFromEdges(g memstore.Store, contractNodeID string, c *contractmodel.Contract) {
-	for _, e := range g.GetInEdges(contractNodeID) {
+func attachSymbolFromEdges(edges []*basetypes.Edge, c *contractmodel.Contract) {
+	for _, e := range edges {
 		if e == nil {
 			continue
 		}
@@ -80,4 +98,28 @@ func attachSymbolFromEdges(g memstore.Store, contractNodeID string, c *contractm
 			c.Role = contractmodel.RoleConsumer
 		}
 	}
+}
+
+type incomingEdgesBatchReader interface {
+	GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge
+}
+
+func incomingEdgesByContract(g memstore.Store, nodes []*basetypes.Node) map[string][]*basetypes.Edge {
+	if len(nodes) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(nodes))
+	for _, n := range nodes {
+		if n != nil && n.ID != "" {
+			ids = append(ids, n.ID)
+		}
+	}
+	if batch, ok := g.(incomingEdgesBatchReader); ok {
+		return batch.GetInEdgesByNodeIDs(ids)
+	}
+	out := make(map[string][]*basetypes.Edge, len(ids))
+	for _, id := range ids {
+		out[id] = g.GetInEdges(id)
+	}
+	return out
 }

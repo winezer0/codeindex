@@ -43,3 +43,35 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 		t.Fatalf("MetaSource = %v, want conflicting local metadata preserved as non-authoritative", got.Meta[basetypes.MetaSource])
 	}
 }
+
+// TestShadowBatchWriterCommitsMultipleBatchesTogether verifies one transaction spans batches.
+func TestShadowBatchWriterCommitsMultipleBatchesTogether(t *testing.T) {
+	dir := t.TempDir()
+	s, err := graph_sqlite.Open(filepath.Join(dir, "shadow.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	nodes := []*basetypes.Node{
+		{ID: "shadow-file", Kind: basetypes.KindFile, Name: "shadow.go", FilePath: "shadow.go"},
+		{ID: "shadow-fn", Kind: basetypes.KindFunction, Name: "run", FilePath: "shadow.go"},
+	}
+	edges := []*basetypes.Edge{{From: "shadow-fn", To: "shadow-file", Kind: basetypes.EdgeMemberOf, SourceFile: "shadow.go", Line: 1}}
+	s.BeginShadowLoad()
+	if err := s.AddShadowBatch(nodes[:1], nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddShadowBatch(nodes[1:], edges); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.FinishShadowLoad(); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.NodeCount(); got != 2 {
+		t.Fatalf("node count = %d, want 2", got)
+	}
+	if got := s.EdgeCount(); got != 1 {
+		t.Fatalf("edge count = %d, want 1", got)
+	}
+}

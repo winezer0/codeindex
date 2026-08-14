@@ -46,7 +46,11 @@ type Store struct {
 	// writeMu serializes all modification operations.
 	// SQLite internally serializes writes; the extra Go-level lock converts a flood of
 	// SQLITE_BUSY waits into a single mutex wait, keeping concurrent consistency-test results stable and predictable.
-	writeMu sync.Mutex
+	writeMu          sync.Mutex
+	shadowTx         *sql.Tx
+	shadowErr        error
+	shadowInsertNode *sql.Stmt
+	shadowInsertEdge *sql.Stmt
 
 	// resolveMu is the graph-parse coordination lock, held by cross-repo / temporal / external
 	// resolution flows to prevent interleaved edge-modification logic from producing corruption.
@@ -1430,17 +1434,110 @@ func (s *Store) FindNodesByNames(names []string) map[string][]*basetypes.Node {
 }
 
 // BeginShadowLoad 准备 SQLite 接收 shadow graph；SQLite 无需额外预处理。
-func (s *Store) BeginShadowLoad() {}
+func (s *Store) BeginShadowLoad() {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowTx != nil {
+		return
+	}
+	s.shadowErr = nil
+	tx, err := s.db.Begin()
+	if err != nil {
+		s.shadowErr = err
+		return
+	}
+	s.shadowTx = tx
+	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
+	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
+}
 
 // FinishShadowLoad 完成 SQLite shadow graph 转存，返回提交错误。
-func (s *Store) FinishShadowLoad() error { return nil }
+func (s *Store) AddShadowBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowErr != nil {
+		return s.shadowErr
+	}
+	if s.shadowTx == nil {
+		return fmt.Errorf("shadow load transaction is not open")
+	}
+	insertNode := s.shadowInsertNode
+	insertEdge := s.shadowInsertEdge
+	if insertNode == nil || insertEdge == nil {
+		return fmt.Errorf("shadow load statements are not prepared")
+	}
+	for _, node := range nodes {
+		if node == nil || node.ID == "" {
+			continue
+		}
+		if err := s.insertNodeLocked(insertNode, node); err != nil {
+			s.shadowErr = err
+			return err
+		}
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if err := s.insertEdgeLocked(insertEdge, edge); err != nil {
+			s.shadowErr = err
+			return err
+		}
+	}
+	return nil
+}
+
+// AbortShadowLoad rolls back a failed shadow transfer.
+func (s *Store) AbortShadowLoad() {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	s.closeShadowStatements()
+	if s.shadowTx != nil {
+		_ = s.shadowTx.Rollback()
+	}
+	s.shadowTx = nil
+	s.shadowErr = nil
+}
+
+// FinishShadowLoad commits all shadow batches as one SQLite transaction.
+func (s *Store) FinishShadowLoad() error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowTx == nil {
+		err := s.shadowErr
+		s.shadowErr = nil
+		return err
+	}
+	if s.shadowErr != nil {
+		err := s.shadowErr
+		_ = s.shadowTx.Rollback()
+		s.closeShadowStatements()
+		s.shadowTx = nil
+		s.shadowErr = nil
+		return err
+	}
+	err := s.shadowTx.Commit()
+	s.closeShadowStatements()
+	s.shadowTx = nil
+	s.shadowErr = nil
+	return err
+}
+
+// closeShadowStatements releases transaction-bound prepared statements after a shadow load.
+func (s *Store) closeShadowStatements() {
+	if s.shadowInsertNode != nil {
+		_ = s.shadowInsertNode.Close()
+		s.shadowInsertNode = nil
+	}
+	if s.shadowInsertEdge != nil {
+		_ = s.shadowInsertEdge.Close()
+		s.shadowInsertEdge = nil
+	}
+}
 
 // -- ShadowLoadCapable implementation ------------------------------------
 // Compile-time static assertion: *Store implements graph_store.ShadowLoadCapable.
-// AddBatch already runs in chunked single transactions, and the resolver's bulk-modification
-// APIs (ReindexEdges, SetEdgeProvenanceBatch) are already performance-amortised; these
-// Shadow-load hooks exist only as markers that tell the indexer to switch to an in-memory
-// temporary graph for resolution: resolution and post-processing all complete on the
-// nanosecond-latency in-memory graph, and only a single AddBatch lands the full resolved
-// result into SQLite.
+// Shadow-load batches keep the indexer's bounded memory policy while committing node and edge
+// batches together. Resolver bulk-modification APIs remain independent of this transfer path.
 var _ graph_store.ShadowLoadCapable = (*Store)(nil)
+var _ graph_store.ShadowBatchWriter = (*Store)(nil)

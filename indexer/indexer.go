@@ -15,6 +15,7 @@ import (
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
+	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semmgr"
 	"go.uber.org/zap"
@@ -63,8 +64,13 @@ type Indexer struct {
 
 // NewRegistry creates the standard parser registry owned by codeindex.
 func NewRegistry() *tsmgr.Registry {
+	return NewRegistryWithOptions(pipeline.DefaultExtractOptions())
+}
+
+// NewRegistryWithOptions creates the standard parser registry with stage options applied.
+func NewRegistryWithOptions(options pipeline.ExtractOptions) *tsmgr.Registry {
 	registry := tsmgr.NewRegistry()
-	registry.RegisterAll()
+	registry.RegisterAllWithOptions(options)
 	return registry
 }
 
@@ -136,11 +142,13 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	}
 	defer idx.endIndex()
 
+	phaseStart := time.Now()
 	layout := precontext.ScanLayout(precontext.ScanInput{
 		RootPath:    absRoot,
 		RepoPrefix:  idx.repoPrefix,
 		WorkspaceID: idx.workspaceID,
 	})
+	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	for _, err := range layout.Errors {
 		idx.logger.Warn("precontext scan failed", zap.Error(err))
 	}
@@ -198,6 +206,9 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	if pc == nil {
 		return nil, fmt.Errorf("precontext is nil")
 	}
+	if err := validateParserPrecontext(pc); err != nil {
+		return nil, err
+	}
 
 	idx.prectx = pc
 	absRoot := pc.Repo.RootPath
@@ -210,22 +221,20 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	}
 	idx.importNames = importNames
 
-	if idx.workspaceID == "" && absRoot != "" {
-		idx.workspaceID = filepath.Base(filepath.Clean(absRoot))
-		idx.prectx.Repo.WorkspaceID = idx.workspaceID
-	}
-
 	res := &IndexResult{RepoPrefix: idx.repoPrefix}
-	idx.logPhase("index.phase0_pre_scan", phaseStart)
-	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
+	idx.logPhase("index.phase0_prepare", phaseStart)
+	idx.reportProgress(IndexProgress{Phase: "phase0_prepare", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
 	phaseStart = time.Now()
+	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Total: 1})
 	// Phase 1: file walk + parallel parsing → node/edge graph writes
 	wr, err := idx.walkRepo(absRoot)
 	if err != nil {
 		return nil, err
 	}
 	files := wr.files
+	idx.logPhase("index.phase1_walk", phaseStart)
+	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
 	swapRes := idx.maybeShadowSwap(len(files))
 	defer idx.restoreShadow(swapRes)
@@ -238,6 +247,7 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 		}
 		relPaths = append(relPaths, rel)
 	}
+	phaseStart = time.Now()
 	idx.parseFileBatch(absRoot, relPaths, res)
 	idx.logPhase("index.phase1_parse", phaseStart)
 
@@ -251,7 +261,10 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	phaseStart = time.Now()
 	// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
 	idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
-	idx.Phase3ResolveGraph()
+	phase3Report := idx.Phase3ResolveGraphReport()
+	res.ResolverPassCount = phase3Report.ResolverPassCount
+	res.ContractMatchCount = phase3Report.ContractMatchCount
+	res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
 	idx.logPhase("index.phase3_resolver", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 

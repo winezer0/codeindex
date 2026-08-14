@@ -36,6 +36,12 @@ type IndexResult struct {
 	RepoPrefix string `json:"repo_prefix,omitempty"`
 	// Resolution summarizes the resolution status, sources, and confidence stratification for non-import relationships.
 	Resolution resolver.ResolutionReport `json:"resolution"`
+	// ResolverPassCount is the number of resolver passes completed by this index run.
+	ResolverPassCount int `json:"resolver_pass_count,omitempty"`
+	// ContractMatchCount is the number of contract provider-consumer matches committed by this index run.
+	ContractMatchCount int `json:"contract_match_count,omitempty"`
+	// ContractCrossRepoMatchCount is the number of cross-repository contract matches committed by this index run.
+	ContractCrossRepoMatchCount int `json:"contract_cross_repo_match_count,omitempty"`
 }
 
 // EdgeSanityViolated reports an "edge-less" anomaly:

@@ -155,6 +155,9 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		res.TotalEdges += r.EdgeCount
 		res.TotalFiles += r.FileCount
 		res.TotalEntryPoints += r.EntryPointCount
+		res.ResolverPassCount += r.ResolverPassCount
+		res.ContractMatchCount += r.ContractMatchCount
+		res.ContractCrossRepoMatchCount += r.ContractCrossRepoMatchCount
 	}
 
 	res.CrossRepoResolved = mi.runGlobalCrossRepoResolve()
@@ -302,6 +305,9 @@ type MultiIndexResult struct {
 	CrossRepoContracts int
 	DurationMs         int64
 	Errors             []error
+	ResolverPassCount  int
+	ContractMatchCount int
+	ContractCrossRepoMatchCount int
 }
 
 func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *IndexResult {
@@ -314,6 +320,9 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 		combined.EdgeCount += repoResult.EdgeCount
 		combined.FileCount += repoResult.FileCount
 		combined.EntryPointCount += repoResult.EntryPointCount
+		combined.ResolverPassCount += repoResult.ResolverPassCount
+		combined.ContractMatchCount += repoResult.ContractMatchCount
+		combined.ContractCrossRepoMatchCount += repoResult.ContractCrossRepoMatchCount
 		combined.Resolution.Merge(repoResult.Resolution)
 	}
 	combined.DurationMs = result.DurationMs

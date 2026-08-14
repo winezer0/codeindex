@@ -1,11 +1,23 @@
 package indexer
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
 )
+
+// TestDefaultConfigUsesLogicalCPUCount verifies the zero default delegates to runtime CPU detection.
+func TestDefaultConfigUsesLogicalCPUCount(t *testing.T) {
+	cfg := DefaultConfig()
+	if cfg.MaxWorkers != 0 {
+		t.Fatalf("default MaxWorkers = %d, want 0", cfg.MaxWorkers)
+	}
+	if got := workerCount(cfg.MaxWorkers); got != runtime.NumCPU() {
+		t.Fatalf("default worker count = %d, want %d", got, runtime.NumCPU())
+	}
+}
 
 // TestApplyFullValueFlowCandidatesPreservesScopedIDs verifies parser-local candidate conversion.
 func TestApplyFullValueFlowCandidatesPreservesScopedIDs(t *testing.T) {
@@ -15,7 +27,7 @@ func TestApplyFullValueFlowCandidatesPreservesScopedIDs(t *testing.T) {
 		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectID: "project", IsResolved: true,
 	}).ToNodeID()
 	cfg := ApplyFullValueFlowCandidates(DefaultConfig(), []string{id})
-	if len(cfg.FullValueFlowCandidates) != 1 || !cfg.ParserOptions.StageEnabled(pipeline.StageValueFlow) {
+	if len(cfg.FullValueFlowCandidates) != 1 || !cfg.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) {
 		t.Fatalf("candidate config = %#v", cfg)
 	}
 }
@@ -32,7 +44,7 @@ func TestApplyFullValueFlowCandidatesPreservesParserOptions(t *testing.T) {
 	updated := ApplyFullValueFlowCandidates(cfg, []string{"new"})
 	if !updated.ParserOptions.DisabledStages[pipeline.StageContracts] ||
 		!updated.ParserOptions.EnabledStages[pipeline.StageStructuralFacts] ||
-		!updated.ParserOptions.StageEnabled(pipeline.StageValueFlow) ||
+		!updated.ParserOptions.StageEnabled(pipeline.StageFullValueFlow) ||
 		updated.ParserOptions.MaxFullValueFlowEdges != 17 {
 		t.Fatalf("parser options were not preserved: %#v", updated.ParserOptions)
 	}

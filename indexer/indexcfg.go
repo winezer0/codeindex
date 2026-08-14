@@ -89,7 +89,7 @@ func workerCount(maxWorkers int) int {
 // DefaultConfig returns a ready-to-use default configuration.
 func DefaultConfig() IndexConfig {
 	return IndexConfig{
-		MaxWorkers:                4,
+		MaxWorkers:                0,
 		EnableFuncShape:           true,
 		EnableTypeShape:           true,
 		EnableConstants:           true,
@@ -110,7 +110,7 @@ func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexCon
 		if options.EnabledStages == nil {
 			options.EnabledStages = make(map[pipeline.StageID]bool)
 		}
-		options.EnabledStages[pipeline.StageValueFlow] = true
+		options.EnabledStages[pipeline.StageFullValueFlow] = true
 		options.FullValueFlowCandidates = normalizeParserCandidates(localCandidateIDs(candidates))
 		cfg.ParserOptions = options
 	}
@@ -120,10 +120,13 @@ func ApplyFullValueFlowCandidates(cfg IndexConfig, candidates []string) IndexCon
 // cloneParserOptions copies parser stage maps and value-flow options.
 func cloneParserOptions(options pipeline.ExtractOptions) pipeline.ExtractOptions {
 	cloned := pipeline.ExtractOptions{
-		DisabledStages:          make(map[pipeline.StageID]bool, len(options.DisabledStages)),
-		EnabledStages:           make(map[pipeline.StageID]bool, len(options.EnabledStages)),
-		MaxFullValueFlowEdges:   options.MaxFullValueFlowEdges,
-		FullValueFlowCandidates: append([]string(nil), options.FullValueFlowCandidates...),
+		DisabledStages:             make(map[pipeline.StageID]bool, len(options.DisabledStages)),
+		EnabledStages:              make(map[pipeline.StageID]bool, len(options.EnabledStages)),
+		MaxFullValueFlowEdges:      options.MaxFullValueFlowEdges,
+		MaxFullValueFlowCandidates: options.MaxFullValueFlowCandidates,
+		MaxFullValueFlowComplexity: options.MaxFullValueFlowComplexity,
+		MaxFullValueFlowLoopDepth:  options.MaxFullValueFlowLoopDepth,
+		FullValueFlowCandidates:    append([]string(nil), options.FullValueFlowCandidates...),
 	}
 	for stage, disabled := range options.DisabledStages {
 		cloned.DisabledStages[stage] = disabled
@@ -151,7 +154,7 @@ func normalizeParserCandidates(candidates []string) []string {
 	return result
 }
 
-// localCandidateIDs removes indexer scope before single-file parser matching.
+// localCandidateIDs converts post-index node IDs into parser owner IDs.
 func localCandidateIDs(candidates []string) []string {
 	result := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {
@@ -161,9 +164,9 @@ func localCandidateIDs(candidates []string) []string {
 			continue
 		}
 		toNode.ID = ""
-		toNode.RepoPrefix = ""
-		toNode.WorkspaceID = ""
-		toNode.ProjectID = ""
+		toNode.QualName = ""
+		toNode.Language = ""
+		toNode.ArgCount = nil
 		toNode.IsResolved = true
 		result = append(result, toNode.ToNodeID())
 	}

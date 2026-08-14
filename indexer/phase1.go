@@ -39,6 +39,13 @@ func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *Index
 		for _, relPath := range relPaths {
 			parseFile(relPath)
 		}
+		if len(relPaths) == 0 {
+			idx.reportProgress(IndexProgress{
+				Phase:   "phase1_parse",
+				Total:   0,
+				Elapsed: time.Since(started),
+			})
+		}
 		idx.phase1Stats.log(idx.logger)
 		return
 	}
@@ -59,6 +66,14 @@ func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *Index
 	}
 	close(jobs)
 	wg.Wait()
+	if len(relPaths) == 0 {
+		idx.reportProgress(IndexProgress{
+			Phase:   "phase1_parse",
+			Total:   0,
+			Workers: workers,
+			Elapsed: time.Since(started),
+		})
+	}
 	idx.phase1Stats.log(idx.logger)
 }
 
@@ -95,6 +110,10 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	extractStarted := time.Now()
 	var result *basetypes.ExtractionResult
 	var parseErrs int
+	if err := validateParserPrecontext(idx.prectx); err != nil {
+		idx.recordParseFailure(res, relPath, err)
+		return
+	}
 	pc := idx.buildParserContext(relPath, lang)
 
 	if isContractOnlyLanguage(lang) {
@@ -182,6 +201,17 @@ func releaseResultTree(result *basetypes.ExtractionResult) {
 	}
 	result.Tree.Release()
 	result.Tree = nil
+}
+
+// recordParseFailure records a production parsing precondition failure.
+func (idx *Indexer) recordParseFailure(res *IndexResult, relPath string, err error) {
+	if res == nil || err == nil {
+		return
+	}
+	idx.updateIndexResult(func() {
+		res.FailedFiles = append(res.FailedFiles, relPath)
+		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+	})
 }
 
 // updateIndexResult serially merges indexing statistics from parallel file tasks.

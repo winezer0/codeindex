@@ -309,6 +309,31 @@ func TestBuildConfig(t *testing.T) {
 	assert.NotNil(t, cfg.Progress)
 }
 
+func TestParseFlagsProgressMode(t *testing.T) {
+	repo := t.TempDir()
+	cases := []struct {
+		name string
+		arg  string
+		want progressMode
+	}{
+		{name: "default auto", want: progressAuto},
+		{name: "time only", arg: "time", want: progressTime},
+		{name: "detailed", arg: "detail", want: progressDetail},
+		{name: "disabled", arg: "off", want: progressOff},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			args := []string{"--repo", repo}
+			if tc.arg != "" {
+				args = append(args, "--progress", tc.arg)
+			}
+			got, err := parseFlags(args)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got.progress)
+		})
+	}
+}
+
 func TestBuildConfig_DisableFlags(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "auto-prefix"}}
 	args := cliArgs{workers: 4, enableLSP: true, enableSCIP: true, enableTSTypes: true, enableCrash: true}
@@ -330,9 +355,9 @@ func TestParseFlagsSemanticProviders(t *testing.T) {
 		args []string
 		want cliArgs
 	}{
-		{name: "defaults disabled", args: []string{"-r", repo}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, logLevel: "info", logFormat: "LM"}},
-		{name: "providers enabled", args: []string{"-r", repo, "-t", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, enableTSTypes: true, enableSCIP: true, enableLSP: true, logLevel: "info", logFormat: "LM"}},
-		{name: "logging configured", args: []string{"-r", repo, "--log-file", "run.log", "--log-level", "debug", "--log-format", "TLCM"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 4, logFile: "run.log", logLevel: "debug", logFormat: "TLCM"}},
+		{name: "defaults disabled", args: []string{"-r", repo}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, logLevel: "info", logFormat: "LM"}},
+		{name: "providers enabled", args: []string{"-r", repo, "-t", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, enableTSTypes: true, enableSCIP: true, enableLSP: true, logLevel: "info", logFormat: "LM"}},
+		{name: "logging configured", args: []string{"-r", repo, "--log-file", "run.log", "--log-level", "debug", "--log-format", "TLCM"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, logFile: "run.log", logLevel: "debug", logFormat: "TLCM"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

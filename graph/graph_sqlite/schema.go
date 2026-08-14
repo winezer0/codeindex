@@ -32,8 +32,8 @@ package graph_sqlite
 //     (partial index -- empty repo_prefix is
 //     the common case and indexing it would
 //     be pure overhead)
-//     nodes_by_scoped_qual -- QualName is unique within a workspace/repo/project/language
-//     scope, allowing different repos to reuse qualified names
+//     nodes_by_scoped_qual -- QualName lookup within a workspace/repo/project/language
+//     scope, allowing repeated local symbol names and different repos to coexist
 //     edges_by_from      -- GetOutEdges (kind included so RemoveEdge
 //     can probe by (from, kind) without a
 //     second hop)

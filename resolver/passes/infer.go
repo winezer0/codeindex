@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -149,7 +151,14 @@ func newRelationshipIndex(g graph_store.Store) relationshipIndex {
 			index.methods = append(index.methods, node)
 		}
 	}
+	sort.SliceStable(index.types, func(i, j int) bool { return index.types[i].ID < index.types[j].ID })
+	sort.SliceStable(index.interfaces, func(i, j int) bool { return index.interfaces[i].ID < index.interfaces[j].ID })
+	sort.SliceStable(index.methods, func(i, j int) bool { return index.methods[i].ID < index.methods[j].ID })
+	for name := range byName {
+		sort.SliceStable(byName[name], func(i, j int) bool { return byName[name][i].ID < byName[name][j].ID })
+	}
 	index.edges = g.AllEdges()
+	sort.SliceStable(index.edges, func(i, j int) bool { return relationshipEdgeKey(index.edges[i]) < relationshipEdgeKey(index.edges[j]) })
 	for _, edge := range index.edges {
 		if edge != nil && edge.Kind == basetypes.EdgeExtends {
 			index.parents[edge.From] = append(index.parents[edge.From], edge.To)
@@ -164,7 +173,10 @@ func newRelationshipIndex(g graph_store.Store) relationshipIndex {
 		if index.methodsByOwner[owner] == nil {
 			index.methodsByOwner[owner] = map[string]*basetypes.Node{}
 		}
-		index.methodsByOwner[owner][method.Name] = method
+		current := index.methodsByOwner[owner][method.Name]
+		if current == nil || method.ID < current.ID {
+			index.methodsByOwner[owner][method.Name] = method
+		}
 	}
 	return index
 }
@@ -178,12 +190,26 @@ func indexedMethodOwner(method *basetypes.Node, byName map[string][]*basetypes.N
 			return candidate.ID
 		}
 	}
-	for name, candidates := range byName {
+	names := make([]string, 0, len(byName))
+	for name := range byName {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		candidates := byName[name]
 		if strings.HasSuffix(method.ID, "::"+name) && len(candidates) > 0 {
 			return candidates[0].ID
 		}
 	}
 	return ""
+}
+
+// relationshipEdgeKey returns a stable ordering key for relation snapshots.
+func relationshipEdgeKey(edge *basetypes.Edge) string {
+	if edge == nil {
+		return ""
+	}
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line)
 }
 
 func (index relationshipIndex) methodSet(typeID string) map[string]bool {

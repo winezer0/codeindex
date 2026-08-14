@@ -68,3 +68,22 @@ func TestScopedQualNameAllowsIndependentRepositories(t *testing.T) {
 	store.AddNode(second)
 	require.Equal(t, 2, store.NodeCount())
 }
+
+// TestScopedQualNameAllowsDuplicateSymbols preserves distinct nodes sharing a local QualName.
+func TestScopedQualNameAllowsDuplicateSymbols(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	first := &basetypes.Node{
+		ID: "local-a", Kind: basetypes.KindLocal, Name: "value", QualName: "pkg.value",
+		FilePath: "a.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: "project",
+	}
+	second := &basetypes.Node{
+		ID: "local-b", Kind: basetypes.KindLocal, Name: "value", QualName: "pkg.value",
+		FilePath: "b.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: "project",
+	}
+	store.AddBatch([]*basetypes.Node{first, second}, nil)
+	require.Equal(t, 2, store.NodeCount())
+	require.NotNil(t, store.GetNode(first.ID))
+	require.NotNil(t, store.GetNode(second.ID))
+}

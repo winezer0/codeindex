@@ -94,6 +94,23 @@ func TestParseSingleFileChecksScopeBeforeAddBatch(t *testing.T) {
 	require.Greater(t, res.EdgeCount, 0)
 }
 
+func TestParseSingleFileRejectsMissingParserPrecontext(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\n\nfunc Hello() {}\n"), 0o644))
+
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	idx := &Indexer{registry: reg, rootPath: root}
+	res := &IndexResult{}
+
+	require.NotPanics(t, func() {
+		idx.parseSingleFile(root, "main.go", res)
+	})
+	require.Equal(t, []string{"main.go"}, res.FailedFiles)
+	require.Len(t, res.Errors, 1)
+	require.Contains(t, res.Errors[0].Error, "parser precontext is nil")
+}
+
 func TestValidateScopedBeforeAddBatchRejectsUnscopedCanonicalNodeID(t *testing.T) {
 	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
 		RepoPrefix:  "repo-a",

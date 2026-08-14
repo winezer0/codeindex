@@ -1,10 +1,20 @@
 package graph_store
 
 import (
+	"context"
 	"iter"
 
 	"github.com/winezer0/parser/basetypes"
 )
+
+// ContextReader is an optional context-aware extension for read-only graph access.
+// Reader remains synchronous for compatibility; query engines use this capability when available.
+type ContextReader interface {
+	GetNodeContext(context.Context, string) (*basetypes.Node, error)
+	GetNodesByIDsContext(context.Context, []string) (map[string]*basetypes.Node, error)
+	GetOutEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
+	GetInEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
+}
 
 // Reader is the read-only interface contract for graph data.
 // All graph data consumers (query engines, MCP tools, static analyzers, symbol

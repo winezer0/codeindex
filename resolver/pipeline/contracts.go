@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/contracts"
+	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -17,12 +18,12 @@ type ContractInput struct {
 }
 
 // ResolveContracts executes contract matching, wrapper inlining, and route prefix joining during the resolver phase.
-func ResolveContracts(input ContractInput) {
+func ResolveContracts(input ContractInput) matching.MatchResult {
 	if input.Graph == nil {
-		return
+		return matching.MatchResult{}
 	}
 	reader := sourceReader{rootPath: input.RootPath}
-	contracts.Resolve(input.Graph, contracts.Options{
+	return contracts.Resolve(input.Graph, contracts.Options{
 		RepoPrefix:        input.RepoPrefix,
 		ReadSourceForNode: reader.readSourceForNode,
 		ReadSourceForPath: reader.readSourceForPath,

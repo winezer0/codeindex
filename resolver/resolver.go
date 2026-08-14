@@ -63,6 +63,11 @@ func (r *Resolver) ResolveSpeculativeDispatch() int {
 // SynthesizeExternalCalls creates placeholder nodes for external calls.
 func (r *Resolver) SynthesizeExternalCalls() int { return passes.SynthesizeExternalCalls(r.graph) }
 
+// NormalizeExternalCallProvenance upgrades structured external call metadata.
+func (r *Resolver) NormalizeExternalCallProvenance() int {
+	return passes.NormalizeExternalCallProvenance(r.graph)
+}
+
 // BindBareNames resolves bare identifier references to their definitions.
 func (r *Resolver) BindBareNames() int { return passes.BindBareNameScopeRefs(r.graph) }
 
