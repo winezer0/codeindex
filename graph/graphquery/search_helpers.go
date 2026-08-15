@@ -111,8 +111,11 @@ func pathConfidence(path Path) float64 {
 
 func pathKey(path Path) string {
 	key := ""
-	for _, node := range path.Nodes {
+	for index, node := range path.Nodes {
 		key += node + "\x00"
+		if index < len(path.Edges) && path.Edges[index] != nil {
+			key += string(path.Edges[index].Kind) + "\x01"
+		}
 	}
 	return key
 }
@@ -120,7 +123,8 @@ func pathKey(path Path) string {
 func extendPath(path Path, edge *basetypes.Edge, node string) Path {
 	nodes := append(append([]string(nil), path.Nodes...), node)
 	edges := append(append([]*basetypes.Edge(nil), path.Edges...), edge)
-	return Path{Nodes: nodes, Edges: edges}
+	contexts := append(append([]RelationContext(nil), path.RelationContexts...), relationContext(edge))
+	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence}
 }
 
 func reversePath(path Path) Path {
@@ -132,12 +136,58 @@ func reversePath(path Path) Path {
 	for i := range path.Edges {
 		edges[len(path.Edges)-1-i] = path.Edges[i]
 	}
-	return Path{Nodes: nodes, Edges: edges}
+	contexts := make([]RelationContext, len(path.RelationContexts))
+	for i := range path.RelationContexts {
+		contexts[len(path.RelationContexts)-1-i] = path.RelationContexts[i]
+	}
+	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence}
 }
 
 func combinePaths(left, right Path) Path {
 	right = reversePath(right)
 	nodes := append(append([]string(nil), left.Nodes...), right.Nodes[1:]...)
 	edges := append(append([]*basetypes.Edge(nil), left.Edges...), right.Edges...)
-	return Path{Nodes: nodes, Edges: edges}
+	contexts := append(append([]RelationContext(nil), left.RelationContexts...), right.RelationContexts...)
+	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: minConfidence(pathConfidence(left), pathConfidence(right))}
+}
+
+func observeEdges(result *QueryResult, edges []*basetypes.Edge) {
+	if result == nil {
+		return
+	}
+	observeStats(&result.Stats, edges)
+}
+
+func observeStats(stats *QueryStats, edges []*basetypes.Edge) {
+	if stats == nil {
+		return
+	}
+	stats.TraversedEdges += len(edges)
+	if len(edges) > stats.MaxFanout {
+		stats.MaxFanout = len(edges)
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if basetypes.IsUnresolvedTarget(edge.To) {
+			stats.UnresolvedEdges++
+		}
+		if edge.Via != "" || edge.Meta[basetypes.MetaDerivedFrom] != nil {
+			stats.ProjectionEdges++
+		}
+	}
+}
+
+func mergeQueryStats(left, right QueryStats) QueryStats {
+	left.VisitedStates += right.VisitedStates
+	left.TraversedEdges += right.TraversedEdges
+	left.ExpandedEdgeKinds += right.ExpandedEdgeKinds
+	left.UnresolvedEdges += right.UnresolvedEdges
+	left.ProjectionEdges += right.ProjectionEdges
+	if right.MaxFanout > left.MaxFanout {
+		left.MaxFanout = right.MaxFanout
+	}
+	left.TruncationReasons = append(left.TruncationReasons, right.TruncationReasons...)
+	return left
 }

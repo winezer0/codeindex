@@ -871,3 +871,5 @@
   multi-file paths and edge source-file provenance. Java has two valid equal
   length paths, so its test uses `ReturnTopPaths` instead of assuming one
   shortest-path tie break.
+- 2026-08-15: GraphQuery now treats `AllowedFamilies` as a query-only expansion to atomic `EdgeKind` values from `parser/basetypes`; `AllowedKinds` and family selectors form a union, while empty policy behavior remains unchanged. Persisted and projected edges share one filter path, and query paths retain relation context (family, provenance, source location, unresolved/speculative state, and projection source). Reverse traversal keeps original edge objects and TopPaths deduplicates by node plus atomic-edge sequence. Seed exact-location matching accepts explicit `SeedRelations` and defaults to `EdgeCalls`.
+- 2026-08-15: GraphQuery now directly uses `graph_store.Reader`; atomic kind/family/speculative/confidence filtering is implemented in `graph/graphquery` beside traversal and projection policy. The standalone `graph/edgequery` package and its duplicate API were removed, and CLI output now uses the unified GraphQuery filter path.

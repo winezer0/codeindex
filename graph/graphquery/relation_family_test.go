@@ -1,0 +1,81 @@
+package graphquery
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestQueryFamilyFilterUsesAtomicKindsAndReportsUnknownFamily(t *testing.T) {
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "call", "write"} {
+		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+	}
+	graph.AddEdge(&basetypes.Edge{From: "source", To: "call", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
+	graph.AddEdge(&basetypes.Edge{From: "source", To: "write", Kind: basetypes.EdgeWrites, Origin: basetypes.OriginASTResolved})
+
+	result := NewQueryEngine(graph).QueryForward(context.Background(), []string{"source"}, Policy{
+		AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls},
+		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationFamily("typo")},
+	})
+
+	require.Len(t, result.Paths, 2)
+	require.Equal(t, basetypes.EdgeCalls, result.Paths[0].Edges[0].Kind)
+	require.Equal(t, basetypes.EdgeKindFamily(result.Paths[1].Edges[0].Kind), result.Paths[1].RelationContexts[0].Family)
+	require.Contains(t, result.Diagnostics, QueryDiagnostic{Code: DiagnosticUnknownFamily, Family: basetypes.RelationFamily("typo"), Message: `relation family "typo" is not supported`, Count: 1})
+}
+
+func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
+	graph := graph_memory.New()
+	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
+	graph.AddNode(&basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"})
+	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Via: basetypes.ViaSQLCallsite}
+	graph.AddEdge(edge)
+
+	result := NewQueryEngine(graph).QueryReverse(context.Background(), []string{"sink"}, Policy{
+		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
+	})
+
+	require.Len(t, result.Paths, 1)
+	require.Equal(t, []string{"source", "sink"}, result.Paths[0].Nodes)
+	require.Same(t, edge, result.Paths[0].Edges[0])
+	require.Equal(t, "main.go", result.Paths[0].RelationContexts[0].SourceFile)
+	require.Equal(t, 8, result.Paths[0].RelationContexts[0].Line)
+	require.Equal(t, basetypes.ViaSQLCallsite, result.Paths[0].RelationContexts[0].Via)
+}
+
+func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
+	graph := graph_memory.New()
+	for _, id := range []string{"source", "middle", "sink"} {
+		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+	}
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeWrites} {
+		graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: kind, Origin: basetypes.OriginASTResolved})
+	}
+	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
+
+	result := NewQueryEngine(graph).QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
+		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
+		ReturnMode:      ReturnTopPaths, MaxPaths: 10,
+	})
+
+	require.Len(t, result.Paths, 2)
+	require.NotEqual(t, pathKey(result.Paths[0]), pathKey(result.Paths[1]))
+}
+
+func TestSeedRelationMatchingSupportsExplicitNonCallRelation(t *testing.T) {
+	graph := graph_memory.New()
+	graph.AddNode(&basetypes.Node{ID: "context", Kind: basetypes.KindFunction, Name: "context"})
+	graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindType, Name: "target", FilePath: "main.go", StartLine: 10})
+	graph.AddEdge(&basetypes.Edge{From: "context", To: "target", Kind: basetypes.EdgeProvides, SourceFile: "main.go", Line: 10})
+
+	result, err := NewQueryEngine(graph).QueryForwardSeeds(context.Background(), []SeedQuery{{
+		NodeID: "target", ContextNodeID: "context", ExactFilePath: "main.go", ExactLine: 10,
+	}}, Policy{SeedRelations: []basetypes.EdgeKind{basetypes.EdgeProvides}})
+
+	require.NoError(t, err)
+	require.Len(t, result.Sources, 1)
+}

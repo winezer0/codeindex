@@ -40,6 +40,12 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 	lines := strings.Split(text, "\n")
 
 	fileNodes := store.GetFileNodes(filePath)
+	if len(fileNodes) == 0 {
+		normalizedPath := filepath.ToSlash(filePath)
+		if normalizedPath != filePath {
+			fileNodes = store.GetFileNodes(normalizedPath)
+		}
+	}
 	sort.Slice(fileNodes, func(i, j int) bool {
 		return fileNodes[i].StartLine < fileNodes[j].StartLine
 	})

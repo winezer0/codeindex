@@ -14,6 +14,9 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	if candidate := uniqueCandidateInFile(candidates, targetFile); candidate != nil {
 		return resolveAliasCandidate(edge, candidate, ConfidenceExactTarget)
 	}
+	if candidate := uniqueCandidateInDirectory(candidates, targetFile); candidate != nil {
+		return resolveAliasCandidate(edge, candidate, ConfidenceImportPath)
+	}
 	if basetypes.IsExternalSource(imported.source) || imported.importPath == "" {
 		return false
 	}
@@ -21,6 +24,18 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 		return resolveAliasCandidate(edge, candidate, ConfidenceImportPath)
 	}
 	return false
+}
+
+// uniqueCandidateInDirectory resolves package-qualified symbols when the
+// import edge points to one representative file in a multi-file package.
+func uniqueCandidateInDirectory(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
+	if targetFile == nil || targetFile.FilePath == "" {
+		return nil
+	}
+	targetDir := filepath.ToSlash(filepath.Dir(targetFile.FilePath))
+	return uniqueCallableCandidate(candidates, func(candidate *basetypes.Node) bool {
+		return filepath.ToSlash(filepath.Dir(candidate.FilePath)) == targetDir
+	})
 }
 
 // uniqueCandidateInFile returns the unique callable candidate within the authoritative target file.

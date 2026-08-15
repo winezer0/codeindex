@@ -3,12 +3,12 @@ package main
 import (
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/edgequery"
+	"github.com/winezer0/codeindex/graph/graphquery"
 )
 
 // edgeFilterOptions builds edge filter parameters for JSON output.
-func edgeFilterOptions(args cliArgs) edgequery.FilterOptions {
-	return edgequery.FilterOptions{
+func edgeFilterOptions(args cliArgs) graphquery.FilterOptions {
+	return graphquery.FilterOptions{
 		MinConfidence:      args.minConfidence,
 		IncludeSpeculative: args.includeSpeculative,
 		OnlyPrecise:        args.onlyPrecise,

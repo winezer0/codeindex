@@ -94,6 +94,7 @@ func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets ma
 		queue = queue[1:]
 		result.Visited++
 		edges := e.traversalEdges(ctx, state.node, reverse, policy)
+		observeEdges(&result, edges)
 		if state.depth >= policy.MaxDepth {
 			result.Truncated = true
 			e.recordEnumeratedPath(&result, state, targets, len(edges) == 0, reverse)
@@ -164,6 +165,7 @@ func (e *QueryEngine) recordEnumeratedPath(result *QueryResult, state pathState,
 
 func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 	result.Visited += part.Visited
+	result.Stats = mergeQueryStats(result.Stats, part.Stats)
 	result.Truncated = result.Truncated || part.Truncated
 	seen := make(map[string]struct{}, len(result.Paths)+len(part.Paths))
 	for _, path := range result.Paths {

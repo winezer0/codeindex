@@ -34,6 +34,7 @@ const (
 // Policy controls edge filtering, projections, and traversal budgets.
 type Policy struct {
 	AllowedKinds       []basetypes.EdgeKind
+	AllowedFamilies    []basetypes.RelationFamily
 	IncludeRoutes      bool
 	IncludeDispatch    bool
 	IncludeSpeculative bool
@@ -46,6 +47,8 @@ type Policy struct {
 	AllowFuzzySeeds    bool
 	MinSeedConfidence  float64
 	MaxSeedCandidates  int
+	// SeedRelations controls strict relation-site matching. Empty means calls.
+	SeedRelations []basetypes.EdgeKind
 }
 
 // QueryRequest describes a directional graph query.
@@ -60,16 +63,53 @@ type QueryRequest struct {
 type Path struct {
 	Nodes []string
 	Edges []*basetypes.Edge
+	// RelationContexts preserves query-time provenance for every path edge.
+	RelationContexts []RelationContext
 	// Confidence is the effective path confidence when seed candidates are involved.
 	Confidence float64
 }
 
 // QueryResult contains paths and traversal diagnostics.
 type QueryResult struct {
-	Paths     []Path
-	Reachable []string
-	Visited   int
-	Truncated bool
+	Paths       []Path
+	Reachable   []string
+	Visited     int
+	Truncated   bool
+	Diagnostics []QueryDiagnostic
+	Stats       QueryStats
+}
+
+// RelationContext describes the atomic relation selected during traversal.
+type RelationContext struct {
+	AtomicKind       basetypes.EdgeKind
+	Family           basetypes.RelationFamily
+	Origin           string
+	Confidence       float64
+	Via              string
+	SourceFile       string
+	Line             int
+	IsUnresolved     bool
+	IsSpeculative    bool
+	ProjectionSource basetypes.EdgeKind
+}
+
+// QueryDiagnostic explains a rejected selector or a bounded traversal.
+type QueryDiagnostic struct {
+	Code    string
+	Message string
+	Family  basetypes.RelationFamily
+	Count   int
+}
+
+// QueryStats reports bounded traversal work and query-time projections.
+type QueryStats struct {
+	VisitedStates     int
+	TraversedEdges    int
+	ExpandedEdgeKinds int
+	MaxFanout         int
+	UnresolvedEdges   int
+	ProjectionEdges   int
+	TruncationReasons []string
 }
 
 // SeedQuery describes a source or sink symbol with optional caller context.
@@ -102,6 +142,7 @@ type SeedResolvePolicy struct {
 	AllowFuzzy    bool
 	MinScore      float64
 	MaxCandidates int
+	Relations     []basetypes.EdgeKind
 }
 
 // SeedCandidate is a ranked symbol candidate produced by SeedResolver.

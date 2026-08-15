@@ -112,6 +112,8 @@ type Store struct {
 
 // Compile-time static assertion: *Store fully implements graph_store.Store.
 var _ graph_store.Store = (*Store)(nil)
+var _ graph_store.EdgeQueryReader = (*Store)(nil)
+var _ graph_store.NodeQueryReader = (*Store)(nil)
 
 // ResolveMutex returns the graph-parse coordination mutex, used to serialize
 // edge-modification operations across cross-repo / temporal / external resolution flows.
@@ -126,6 +128,17 @@ func (s *Store) ResolveMutex() *sync.Mutex { return &s.resolveMu }
 // Passing ":memory:" opens an in-process temporary in-memory DB, suitable for unit tests
 // that do not need on-disk persistence.
 func Open(path string) (*Store, error) {
+	return open(path, false)
+}
+
+// OpenReadOnly opens an existing codeindex database without running migrations
+// or creating a second database/sql connection in the caller. The immutable
+// SQLite URI prevents accidental writes while keeping the same Reader methods.
+func OpenReadOnly(path string) (*Store, error) {
+	return open(path, true)
+}
+
+func open(path string, readOnly bool) (*Store, error) {
 	// Pragmas: WAL + synchronous=NORMAL is the standard write-heavy
 	// embedded tradeoff. cache_size(-32768) gives each pooled connection a
 	// 32 MiB page cache; temp_store(MEMORY) keeps GROUP BY / ORDER BY scratch
@@ -141,6 +154,9 @@ func Open(path string) (*Store, error) {
 	// the file even between the explicit TRUNCATE checkpoints runCheckpointLoop
 	// issues, and even if that loop is not running.
 	dsn := path + "?_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(OFF)&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)&_pragma=journal_size_limit(67108864)"
+	if readOnly {
+		dsn = "file:" + path + "?immutable=1&_pragma=cache_size(-32768)&_pragma=temp_store(MEMORY)&_pragma=mmap_size(268435456)"
+	}
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("sqlite open: %w", err)
@@ -156,26 +172,37 @@ func Open(path string) (*Store, error) {
 	// the pool opens picks up the journal-mode / synchronous /
 	// busy-timeout pragmas from the DSN above, so we don't need to
 	// pin one connection to "remember" them.
-	db.SetMaxOpenConns(runtime.NumCPU())
+	if strings.Contains(path, ":memory:") {
+		// Each SQLite :memory: connection owns a different database. Keep the
+		// pool single-connection so concurrent readers see the same graph.
+		db.SetMaxOpenConns(1)
+	} else {
+		db.SetMaxOpenConns(runtime.NumCPU())
+	}
 
-	if _, err := db.Exec(schemaSQL); err != nil {
+	if !readOnly {
+		if _, err := db.Exec(schemaSQL); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("sqlite schema: %w", err)
+		}
+		// Add the promoted node columns to databases created before they
+		// existed (CREATE TABLE IF NOT EXISTS won't alter an existing table).
+		// Must run before prepare(), whose node INSERT references them.
+		if err := ensureNodeColumns(db); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("sqlite node columns: %w", err)
+		}
+		if err := ensureNodeQualIndex(db); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("sqlite node qual index: %w", err)
+		}
+		if err := ensureEdgeColumns(db); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("sqlite edge columns: %w", err)
+		}
+	} else if err := requireCodeindexSchema(db); err != nil {
 		_ = db.Close()
-		return nil, fmt.Errorf("sqlite schema: %w", err)
-	}
-	// Add the promoted node columns to databases created before they
-	// existed (CREATE TABLE IF NOT EXISTS won't alter an existing table).
-	// Must run before prepare(), whose node INSERT references them.
-	if err := ensureNodeColumns(db); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("sqlite node columns: %w", err)
-	}
-	if err := ensureNodeQualIndex(db); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("sqlite node qual index: %w", err)
-	}
-	if err := ensureEdgeColumns(db); err != nil {
-		_ = db.Close()
-		return nil, fmt.Errorf("sqlite edge columns: %w", err)
+		return nil, err
 	}
 
 	s := &Store{db: db, dbPath: path}
@@ -186,12 +213,23 @@ func Open(path string) (*Store, error) {
 	// In-memory databases have no WAL file to drain, so the periodic
 	// checkpoint is pointless there (and would leak a goroutine per
 	// short-lived test store). Only run it for on-disk stores.
-	if !strings.Contains(path, ":memory:") {
+	if !readOnly && !strings.Contains(path, ":memory:") {
 		s.stopCheckpoint = make(chan struct{})
 		s.checkpointDone = make(chan struct{})
 		go s.runCheckpointLoop(walCheckpointInterval)
 	}
 	return s, nil
+}
+
+func requireCodeindexSchema(db *sql.DB) error {
+	for _, table := range []string{"nodes", "edges", "repo_index_state"} {
+		var name string
+		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=? LIMIT 1", table).Scan(&name)
+		if err != nil || name != table {
+			return fmt.Errorf("sqlite schema: required table %s not found", table)
+		}
+	}
+	return nil
 }
 
 // walCheckpointInterval is the period for runCheckpointLoop to periodically flush and

@@ -37,7 +37,7 @@ func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, 
 
 func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 	switch kind {
-	case basetypes.EdgeTypedAs, basetypes.EdgeReturns, basetypes.EdgeThrows, basetypes.EdgeReferences,
+	case basetypes.EdgeCalls, basetypes.EdgeTypedAs, basetypes.EdgeReturns, basetypes.EdgeThrows, basetypes.EdgeReferences,
 		basetypes.EdgeArgOf, basetypes.EdgeAnnotated:
 		return true
 	default:

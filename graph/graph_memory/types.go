@@ -93,6 +93,8 @@ var _ graph_store.Store = (*Graph)(nil)
 // signature no longer matches, the compiler reports an error immediately,
 // preventing the problem from propagating to distant call sites.
 var _ graph_store.Reader = (*Graph)(nil)
+var _ graph_store.EdgeQueryReader = (*Graph)(nil)
+var _ graph_store.NodeQueryReader = (*Graph)(nil)
 
 // Compile-time interface assertion: verifies that the in-memory Graph fully
 // implements all symbol / enrichment data read/write interfaces. Guarantees

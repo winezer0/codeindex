@@ -31,6 +31,9 @@ func normalizePolicy(policy Policy) Policy {
 	if policy.ReturnMode != ReturnBestPairs && policy.ReturnMode != ReturnShortestPair && policy.ReturnMode != ReturnTopPaths {
 		policy.ReturnMode = ReturnBestPairs
 	}
+	if len(policy.SeedRelations) == 0 {
+		policy.SeedRelations = []basetypes.EdgeKind{basetypes.EdgeCalls}
+	}
 	return policy
 }
 
@@ -83,6 +86,7 @@ func (e *QueryEngine) forwardRoot(ctx context.Context, start string, targets []s
 			continue
 		}
 		edges := e.view.Outgoing(ctx, state.node, policy)
+		observeEdges(&result, edges)
 		if len(edges) > policy.MaxFanout {
 			edges = edges[:policy.MaxFanout]
 			result.Truncated = true
@@ -160,6 +164,7 @@ func (e *QueryEngine) reverseRoot(ctx context.Context, sink string, sources []st
 			continue
 		}
 		edges := e.view.Incoming(ctx, state.node, policy)
+		observeEdges(&result, edges)
 		if len(edges) > policy.MaxFanout {
 			edges = edges[:policy.MaxFanout]
 			result.Truncated = true
@@ -204,6 +209,7 @@ func (e *QueryEngine) bidirectional(ctx context.Context, starts, targets []strin
 			}
 			pair := e.bidirectionalPair(ctx, start, target, policy)
 			result.Visited += pair.Visited
+			result.Stats = mergeQueryStats(result.Stats, pair.Stats)
 			result.Truncated = result.Truncated || pair.Truncated
 			for _, path := range pair.Paths {
 				key := pathKey(path)
@@ -223,6 +229,7 @@ func (e *QueryEngine) bidirectionalPair(ctx context.Context, start, target strin
 	left := e.forwardMap(ctx, []string{start}, policy)
 	right := e.reverseMap(ctx, []string{target}, policy)
 	result := QueryResult{Visited: left.visited + right.visited, Truncated: left.truncated || right.truncated}
+	result.Stats = mergeQueryStats(left.stats, right.stats)
 	var best *Path
 	for meet, leftPath := range left.paths {
 		rightPath, ok := right.paths[meet]
@@ -259,6 +266,7 @@ type traversalMap struct {
 	paths     map[string]Path
 	visited   int
 	truncated bool
+	stats     QueryStats
 }
 
 func (e *QueryEngine) forwardMap(ctx context.Context, starts []string, policy Policy) traversalMap {
@@ -294,6 +302,7 @@ func (e *QueryEngine) buildMap(ctx context.Context, roots []string, policy Polic
 		} else {
 			edges = e.view.Outgoing(ctx, state.node, policy)
 		}
+		observeStats(&result.stats, edges)
 		if len(edges) > policy.MaxFanout {
 			edges = edges[:policy.MaxFanout]
 			result.truncated = true

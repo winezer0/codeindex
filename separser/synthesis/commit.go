@@ -2,6 +2,8 @@
 package synthesis
 
 import (
+	"path/filepath"
+
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/graphrelations"
@@ -20,6 +22,7 @@ func Append(result *basetypes.ExtractionResult, contracts []contractmodel.Contra
 }
 
 func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {
+	c.FilePath = filepath.ToSlash(c.FilePath)
 	if c.ID == "" {
 		return
 	}

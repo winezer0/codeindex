@@ -6,6 +6,7 @@ import (
 
 // QueryForwardSeeds resolves source expressions and follows their outgoing paths.
 func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery, policy Policy) (SeedQueryResult, error) {
+	policy = normalizePolicy(policy)
 	candidates, err := e.resolveSeedQueries(ctx, sources, policy)
 	if err != nil {
 		return SeedQueryResult{}, err
@@ -22,6 +23,7 @@ func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery
 
 // QueryReverseSeeds resolves sink expressions and follows their incoming paths.
 func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
+	policy = normalizePolicy(policy)
 	candidates, err := e.resolveSeedQueries(ctx, sinks, policy)
 	if err != nil {
 		return SeedQueryResult{}, err
@@ -38,6 +40,7 @@ func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, 
 
 // QueryBetweenSeeds resolves source and sink expressions and searches between all candidate pairs.
 func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []SeedQuery, policy Policy) (SeedQueryResult, error) {
+	policy = normalizePolicy(policy)
 	sourceCandidates, err := e.resolveSeedQueries(ctx, sources, policy)
 	if err != nil {
 		return SeedQueryResult{}, err
@@ -69,6 +72,7 @@ func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuer
 		AllowFuzzy:    policy.AllowFuzzySeeds,
 		MinScore:      policy.MinSeedConfidence,
 		MaxCandidates: policy.MaxSeedCandidates,
+		Relations:     policy.SeedRelations,
 	}
 	resolvePolicy = normalizeSeedPolicy(resolvePolicy)
 	merged := make(map[string]SeedCandidate)

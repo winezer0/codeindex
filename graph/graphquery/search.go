@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // NewDefaultQueryEngine creates an engine with route and method dispatch projections enabled by policy.
@@ -32,14 +33,39 @@ func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResu
 		return QueryResult{}
 	}
 	policy := normalizePolicy(request.Policy)
+	var result QueryResult
 	switch request.Direction {
 	case DirectionReverse:
-		return e.reverse(ctx, request.Starts, request.Targets, policy)
+		result = e.reverse(ctx, request.Starts, request.Targets, policy)
 	case DirectionBidirectional:
-		return e.bidirectional(ctx, request.Starts, request.Targets, policy)
+		result = e.bidirectional(ctx, request.Starts, request.Targets, policy)
 	default:
-		return e.forward(ctx, request.Starts, request.Targets, policy)
+		result = e.forward(ctx, request.Starts, request.Targets, policy)
 	}
+	result.Diagnostics = append(policyDiagnostics(policy), result.Diagnostics...)
+	result.Stats.ExpandedEdgeKinds = len(expandedKinds(policy))
+	result.Stats.VisitedStates = result.Visited
+	if result.Truncated {
+		code := "truncated"
+		message := "query traversal was bounded"
+		switch {
+		case cancelled(ctx):
+			code, message = diagnosticCancelled, "query context was cancelled"
+		case result.Visited >= policy.MaxStates:
+			code, message = diagnosticStates, "query state budget was exhausted"
+		case len(result.Paths) >= policy.MaxPaths:
+			code, message = "path_budget", "query path budget was exhausted"
+		case result.Stats.MaxFanout > policy.MaxFanout:
+			code, message = diagnosticFanout, "query fan-out budget was exhausted"
+		}
+		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
+		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
+	}
+	return result
+}
+
+func expandedKinds(policy Policy) []basetypes.EdgeKind {
+	return ExpandedKinds(filterOptions(policy))
 }
 
 // QueryEngine performs bounded traversal over a GraphView.

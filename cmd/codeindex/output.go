@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/winezer0/codeindex/graph/edgequery"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/zaplogs"
 )
@@ -109,7 +109,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 		})
 	}
 
-	edges := edgequery.AllEdges(store, edgeFilterOptions(args))
+	edges := graphquery.AllEdges(store, edgeFilterOptions(args))
 	out.Edges = make([]edgeOutput, 0, len(edges))
 	for _, e := range edges {
 		if e == nil {

@@ -95,23 +95,30 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 		return
 	}
 	ctx.addImportBindings(edge)
-	if edge.Alias == "" {
+	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
+	if importPath == "" {
+		importPath = basetypes.ParseUnifiedNodeID(edge.To).PkgName
+	}
+	alias := edge.Alias
+	if alias == "" {
+		// Go's default package alias is the final import-path component. Keep
+		// this binding so a local package named like a standard package (for
+		// example ./handler/unsafe) is not classified by alias alone.
+		alias = lastPathComp(filepath.ToSlash(importPath))
+	}
+	if alias == "" {
 		return
 	}
 	importedName, _ := edge.Meta[basetypes.MetaImportedName].(string)
-	if importedName == "" || importedName == edge.Alias {
-		return
+	if importedName == "" {
+		importedName = alias
 	}
 	aliases := ctx.importAliasesByFile[edge.SourceFile]
 	if aliases == nil {
 		aliases = make(map[string]importedSymbol)
 		ctx.importAliasesByFile[edge.SourceFile] = aliases
 	}
-	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
-	if importPath == "" {
-		importPath = basetypes.ParseUnifiedNodeID(edge.To).PkgName
-	}
-	aliases[edge.Alias] = importedSymbol{
+	aliases[alias] = importedSymbol{
 		name:         importedName,
 		importPath:   importPath,
 		source:       edge.Source,

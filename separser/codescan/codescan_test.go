@@ -108,6 +108,26 @@ func call() {
 	}
 }
 
+// TestHTTPExtractor_ConsumerBindsToSlashPathSymbol verifies Windows path normalization.
+func TestHTTPExtractor_ConsumerBindsToSlashPathSymbol(t *testing.T) {
+	store := memstore.New()
+	store.AddNode(&basetypes.Node{
+		ID: "client", Kind: basetypes.KindFunction, Name: "FetchUsers",
+		QualName: "client.FetchUsers", FilePath: "client/api.go", StartLine: 1, EndLine: 5,
+	})
+
+	contracts := (&HTTPExtractor{}).Extract("client\\api.go", []byte(`package client
+import "net/http"
+func FetchUsers() { _, _ = http.Get("http://users/api/users") }
+`), store)
+	if len(contracts) != 1 {
+		t.Fatalf("expected one consumer contract, got %d", len(contracts))
+	}
+	if contracts[0].SymbolID != "client.FetchUsers" {
+		t.Fatalf("consumer symbol = %q, want client.FetchUsers", contracts[0].SymbolID)
+	}
+}
+
 // TestHTTPExtractor_PathParamNormalization verifies path parameter normalization.
 func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 	src := `r.GET("/users/:id", getUser)`

@@ -16,6 +16,13 @@ type ContextReader interface {
 	GetInEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
 }
 
+// EdgeQueryReader is the optional read-only capability for bounded edge-kind
+// iteration. It is kept separate from Reader so lightweight overlay readers can
+// implement the core adjacency contract without materializing global edge scans.
+type EdgeQueryReader interface {
+	EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge]
+}
+
 // Reader is the read-only interface contract for graph data.
 // All graph data consumers (query engines, MCP tools, static analyzers, symbol
 // resolvers, etc.) rely on this interface to read data. *Graph natively implements

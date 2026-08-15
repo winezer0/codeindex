@@ -194,6 +194,18 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
 			}
 		}
 		if tn.PkgName != "" {
+			if imported, ok := ctx.importedSymbol(e.SourceFile, tn.PkgName); ok {
+				// Resolve package-qualified references through the import binding
+				// before applying stdlib classification. The local package alias
+				// "unsafe" must not shadow its full project import path.
+				imported.name = targetName
+				if r.resolveImportedSymbol(ctx, e, imported) {
+					return true
+				}
+				if imported.importPath != "" {
+					tn.PkgName = imported.importPath
+				}
+			}
 			if r.resolveImportedCall(ctx, e, tn) {
 				return true
 			}

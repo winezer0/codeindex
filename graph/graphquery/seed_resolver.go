@@ -47,7 +47,7 @@ func (r *SeedResolver) Resolve(ctx context.Context, query SeedQuery, policy Seed
 	if policy.AllowFuzzy && len(candidates) == 0 {
 		r.addNameCandidates(candidates, query, parts, contextNode, bindings, receiver, policy)
 	}
-	filterSeedCandidates(candidates, query, contextNode, r.reader)
+	filterSeedCandidates(candidates, query, contextNode, r.reader, policy.Relations)
 
 	result := rankedCandidates(candidates, policy)
 	markAmbiguous(result)

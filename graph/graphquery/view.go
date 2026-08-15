@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 
-	"github.com/winezer0/codeindex/graph/edgequery"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -38,14 +37,10 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 	if err != nil {
 		return nil, err
 	}
-	edges = edgequery.FilterEdges(edges, edgequery.FilterOptions{
-		IncludeSpeculative: policy.IncludeSpeculative,
-		MinConfidence:      policy.MinConfidence,
-	})
-	edges = filterKinds(edges, policy)
+	edges = filterEdges(edges, policy)
 	if policy.IncludeRoutes || policy.IncludeDispatch {
 		for _, projector := range v.projectors {
-			edges = append(edges, filterKinds(projector.Outgoing(ctx, nodeID, policy), policy)...)
+			edges = append(edges, filterEdges(projector.Outgoing(ctx, nodeID, policy), policy)...)
 		}
 	}
 	return uniqueEdges(edges), nil
@@ -69,14 +64,10 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 	if err != nil {
 		return nil, err
 	}
-	edges = edgequery.FilterEdges(edges, edgequery.FilterOptions{
-		IncludeSpeculative: policy.IncludeSpeculative,
-		MinConfidence:      policy.MinConfidence,
-	})
-	edges = filterKinds(edges, policy)
+	edges = filterEdges(edges, policy)
 	if policy.IncludeRoutes || policy.IncludeDispatch {
 		for _, projector := range v.projectors {
-			edges = append(edges, filterKinds(projector.Incoming(ctx, nodeID, policy), policy)...)
+			edges = append(edges, filterEdges(projector.Incoming(ctx, nodeID, policy), policy)...)
 		}
 	}
 	return uniqueEdges(edges), nil
@@ -116,23 +107,8 @@ func (v *GraphView) Reader() graph_store.Reader {
 	return v.reader
 }
 
-func filterKinds(edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {
-	if len(policy.AllowedKinds) == 0 {
-		return edges
-	}
-	allowed := make(map[basetypes.EdgeKind]struct{}, len(policy.AllowedKinds))
-	for _, kind := range policy.AllowedKinds {
-		allowed[kind] = struct{}{}
-	}
-	out := make([]*basetypes.Edge, 0, len(edges))
-	for _, edge := range edges {
-		if edge != nil {
-			if _, ok := allowed[edge.Kind]; ok {
-				out = append(out, edge)
-			}
-		}
-	}
-	return out
+func filterEdges(edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {
+	return FilterEdges(edges, filterOptions(policy))
 }
 
 func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {

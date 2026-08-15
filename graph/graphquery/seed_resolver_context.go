@@ -18,12 +18,12 @@ func (r *SeedResolver) resolveCallerCalls(candidates map[string]SeedCandidate, q
 		return
 	}
 	for _, edge := range r.reader.GetOutEdges(caller.ID) {
-		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+		if edge == nil || !seedRelationAllowed(edge.Kind, policy.Relations) {
 			continue
 		}
 		target := r.reader.GetNode(edge.To)
 		if target != nil {
-			if isResolvedCallEvidence(edge) && target.Name == parts.method {
+			if edge.Kind == basetypes.EdgeCalls && isResolvedCallEvidence(edge) && target.Name == parts.method {
 				mergeCandidate(candidates, SeedCandidate{
 					Node: target, Score: seedScoreExact, Reason: "resolved caller call edge",
 				})
@@ -42,6 +42,18 @@ func (r *SeedResolver) resolveCallerCalls(candidates map[string]SeedCandidate, q
 			mergeCandidate(candidates, candidate)
 		}
 	}
+}
+
+func seedRelationAllowed(kind basetypes.EdgeKind, relations []basetypes.EdgeKind) bool {
+	if len(relations) == 0 {
+		return kind == basetypes.EdgeCalls
+	}
+	for _, relation := range relations {
+		if relation == kind {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *SeedResolver) addNameCandidates(candidates map[string]SeedCandidate, query SeedQuery, parts seedParts, caller *basetypes.Node, bindings []graph_store.ImportBinding, receiver receiverInfo, policy SeedResolvePolicy) {
