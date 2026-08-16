@@ -45,6 +45,14 @@ func ScanProject(absRoot string) []Spec {
 	if data, err := os.ReadFile(filepath.Join(absRoot, "pom.xml")); err == nil {
 		allSpecs = append(allSpecs, ParsePomXML(data)...)
 	}
+	if data, err := os.ReadFile(filepath.Join(absRoot, "composer.json")); err == nil {
+		allSpecs = append(allSpecs, ParseComposerJSON(data)...)
+	}
+	for _, name := range []string{"build.gradle", "build.gradle.kts"} {
+		if data, err := os.ReadFile(filepath.Join(absRoot, name)); err == nil {
+			allSpecs = append(allSpecs, ParseGradleDependencies(data)...)
+		}
+	}
 	return allSpecs
 }
 

@@ -1,0 +1,57 @@
+package indexer
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/tsmgr"
+	"go.uber.org/zap"
+)
+
+func TestContextContractStale(t *testing.T) {
+	if !ContextContractStale("") {
+		t.Fatal("empty metadata must require a rebuild")
+	}
+	if !ContextContractStale(`{"__codeindex_context_contract":1}`) {
+		t.Fatal("old context contract must require a rebuild")
+	}
+	if ContextContractStale(`{"__codeindex_context_contract":2}`) {
+		t.Fatal("current context contract must be accepted")
+	}
+}
+
+func TestContextContractSnapshot(t *testing.T) {
+	if ContextContractStale(contextContractSnapshot()) {
+		t.Fatal("generated context contract must be current")
+	}
+}
+
+func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/app\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc Main() {}\n"), 0o644))
+
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "index.sqlite"))
+	require.NoError(t, err)
+	defer store.Close()
+	require.NoError(t, store.SetRepoIndexState(graph_store.RepoIndexState{
+		RepoPrefix:        "repo",
+		ExtractorVersions: `{"__codeindex_context_contract":1}`,
+	}))
+	store.AddNode(&basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: "repo"})
+
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAll()
+	idx, err := New(store, registry, IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", DisableSemanticEnrichment: true}, zap.NewNop())
+	require.NoError(t, err)
+	defer idx.Close()
+	result, err := idx.IndexCtx(t.Context(), root)
+	require.NoError(t, err)
+	require.True(t, result.ContextContractRebuilt)
+	require.Nil(t, store.GetNode("old"))
+}

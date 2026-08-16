@@ -220,13 +220,17 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.rootPath = absRoot
 	idx.repoPrefix = pc.Repo.RepoPrefix
 	idx.workspaceID = pc.Repo.WorkspaceID
+	contextRebuilt, err := idx.prepareContextContract()
+	if err != nil {
+		return nil, err
+	}
 	importNames, err := importconfig.Load(absRoot)
 	if err != nil {
 		return nil, fmt.Errorf("load .codeindex.imports.yaml: %w", err)
 	}
 	idx.importNames = importNames
 
-	res := &IndexResult{RepoPrefix: idx.repoPrefix}
+	res := &IndexResult{RepoPrefix: idx.repoPrefix, ContextContractRebuilt: contextRebuilt}
 	idx.logPhase("index.phase0_prepare", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "phase0_prepare", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 

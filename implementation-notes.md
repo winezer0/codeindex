@@ -887,3 +887,9 @@
 - `precontext.Scan` builds the module index from the same `ProjectIndex` used by `parserctx.Build` and `indexer.applyIdentityScope`.
 - Indexer scope rewriting now treats the current project as authoritative for local nodes, local edges, and unresolved local targets. `validateScopedBeforeAddBatch` is enabled at the production write boundary; `edge.From` endpoints outside the current parse batch remain valid when their own scope is not locally materialized.
 - `ModuleName` is now module identity only; parser and contract enrichment no longer use it as a `PkgName` fallback. `SourceFacts` is not introduced.
+
+# 2026-08-17 context contract and manifest completion
+
+- `precontext/moduleindex.Module` now exposes package aliases derived from manifest specs; Composer and Gradle dependencies are scanned per project alongside existing ecosystems.
+- Repository index metadata stores the reserved `__codeindex_context_contract` marker in `ExtractorVersions`; stale or missing markers trigger a full repository eviction before rebuilding.
+- Index results report whether a context-contract rebuild occurred and count parser scope repairs performed at the graph boundary.

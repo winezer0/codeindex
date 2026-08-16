@@ -28,6 +28,10 @@ type IndexResult struct {
 	SkippedFiles int `json:"skipped_files,omitempty"`
 	// DeletedFileCount is the number of files evicted (deleted on disk) in an incremental index; 0 for full indexes.
 	DeletedFileCount int `json:"deleted_file_count,omitempty"`
+	// ContextContractRebuilt indicates that stale identity metadata triggered a full repository rebuild.
+	ContextContractRebuilt bool `json:"context_contract_rebuilt,omitempty"`
+	// ScopeRepairCount counts parser results normalized at the indexer graph boundary.
+	ScopeRepairCount int `json:"scope_repair_count,omitempty"`
 	// DurationMs is the duration of this indexing operation in milliseconds.
 	DurationMs int64 `json:"duration_ms"`
 	// Errors records detailed error information for each failed file.

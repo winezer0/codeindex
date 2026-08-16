@@ -164,7 +164,9 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 
 	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 
-	idx.applyIdentityScope(absRoot, relPath, result)
+	if repairs := idx.applyIdentityScope(absRoot, relPath, result); repairs > 0 {
+		idx.updateIndexResult(func() { res.ScopeRepairCount += repairs })
+	}
 	if err := beforeAddBatchScopeCheck(result, pc); err != nil {
 		idx.updateIndexResult(func() {
 			res.FailedFiles = append(res.FailedFiles, relPath)

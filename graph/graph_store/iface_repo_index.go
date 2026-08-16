@@ -14,7 +14,7 @@ type RepoIndexState struct {
 	WorkspaceFP       string // Merkle root fingerprint of the workspace at index time
 	NodeCount         int    // Total number of nodes in the current repository graph
 	EdgeCount         int    // Total number of associated edges in the current repository graph
-	ExtractorVersions string // JSON-serialized string storing the per-language extractor version map
+	ExtractorVersions string // JSON-serialized per-language versions plus the reserved context-contract marker
 }
 
 // RepoIndexStateWriter is the repository-index-state write interface, responsible for persisting single-repository index freshness information.

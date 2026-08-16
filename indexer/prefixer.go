@@ -8,15 +8,47 @@ import (
 )
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.
-func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) {
+func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) int {
 	if result == nil {
-		return
+		return 0
 	}
 
 	projectID := idx.projectIDForRelPath(relPath)
+	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, projectID)
 	idMap := idx.rewriteScopedNodes(result.Nodes, projectID)
 	idx.rewriteScopedEdges(result.Edges, idMap, projectID)
 	idx.rewriteScopedConstValues(result.ConstValues, idMap)
+	return repairs
+}
+
+func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID string) int {
+	count := 0
+	for _, node := range result.Nodes {
+		if node != nil && (node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, projectID)) {
+			count++
+		}
+	}
+	for _, edge := range result.Edges {
+		if edge == nil {
+			continue
+		}
+		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, projectID) {
+			count++
+		}
+		if edge.To != "" && !basetypes.IsExternalSource(edge.Source) && basetypes.IsCanonicalUnresolvedTarget(edge.To) {
+			toNode := basetypes.ParseToNode(edge.To)
+			if toNode.ID != "" && (toNode.RepoPrefix != repoPrefix || toNode.WorkspaceID != workspaceID || toNode.ProjectID != projectID) {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, projectID string) bool {
+	return metaString(meta, basetypes.MetaRepoPrefix) != repoPrefix ||
+		metaString(meta, basetypes.MetaWorkspaceID) != workspaceID ||
+		metaString(meta, basetypes.MetaProjectID) != projectID
 }
 
 func (idx *Indexer) projectIDForRelPath(relPath string) string {

@@ -33,6 +33,23 @@ func TestScanResolvesNestedProjectModules(t *testing.T) {
 	}
 }
 
+func TestScanPreservesPackageAliases(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "package.json", `{"dependencies":{"shared":"npm:@example/shared@1.0.0"}}`)
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, ok := modules.LookupRelPath("src/index.ts")
+	if !ok || module.Aliases["shared"] != "@example/shared" {
+		t.Fatalf("module aliases = %#v, found = %v", module.Aliases, ok)
+	}
+}
+
 func TestLookupRelPathReturnsNoModuleOutsideProjects(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "services/api/go.mod", "module example.com/services/api\n")

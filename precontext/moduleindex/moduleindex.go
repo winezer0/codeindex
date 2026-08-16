@@ -21,6 +21,7 @@ type Module struct {
 	Language     string
 	Name         string
 	Dependencies []manifest.Spec
+	Aliases      map[string]string
 }
 
 // Index stores project-scoped module metadata and resolves it by source path.
@@ -77,12 +78,20 @@ func scanProject(project projectindex.Project) (Module, error) {
 	if err != nil {
 		return Module{}, err
 	}
+	dependencies := manifest.ScanProject(project.Root)
+	aliases := make(map[string]string)
+	for _, dependency := range dependencies {
+		if dependency.Alias != "" {
+			aliases[dependency.Path] = dependency.Alias
+		}
+	}
 	return Module{
 		ProjectID:    project.ID,
 		Root:         project.Root,
 		Language:     language,
 		Name:         name,
-		Dependencies: manifest.ScanProject(project.Root),
+		Dependencies: dependencies,
+		Aliases:      aliases,
 	}, nil
 }
 

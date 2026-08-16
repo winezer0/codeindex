@@ -29,10 +29,11 @@ func (idx *Indexer) persistIndexMetadata(files []walkedFile) error {
 	}
 	stats := idx.graph.Stats()
 	state := graph_store.RepoIndexState{
-		RepoPrefix: idx.repoPrefix,
-		IndexedAt:  time.Now().UTC().Unix(),
-		NodeCount:  stats.TotalNodes,
-		EdgeCount:  stats.TotalEdges,
+		RepoPrefix:        idx.repoPrefix,
+		IndexedAt:         time.Now().UTC().Unix(),
+		NodeCount:         stats.TotalNodes,
+		EdgeCount:         stats.TotalEdges,
+		ExtractorVersions: contextContractSnapshot(),
 	}
 	if err := writer.SetRepoIndexState(state); err != nil {
 		return fmt.Errorf("set repo index state: %w", err)

@@ -133,6 +133,9 @@ func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 	if state.IndexedAt <= 0 || state.NodeCount <= 0 || state.EdgeCount <= 0 {
 		t.Fatalf("index state = %+v, want timestamp and graph counts", state)
 	}
+	if indexer.ContextContractStale(state.ExtractorVersions) {
+		t.Fatalf("index state context contract = %q, want current", state.ExtractorVersions)
+	}
 }
 
 func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
