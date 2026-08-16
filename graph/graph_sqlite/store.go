@@ -517,6 +517,7 @@ func (s *Store) AddNode(n *basetypes.Node) {
 // insertNodeLocked is the low-level node-insert logic: encodes meta, extracts promoted
 // columns, and executes INSERT OR REPLACE. Must hold the write lock.
 func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
+	basetypes.NormalizeNodeLocation(n)
 	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)
 	metaBlob, err := encodeMeta(blobMeta)
 	if err != nil {
@@ -539,6 +540,7 @@ func (s *Store) AddEdge(e *basetypes.Edge) {
 		return
 	}
 	e.NormalizeEdge()
+	basetypes.NormalizeEdgeLocation(e)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if err := s.insertEdgeLocked(s.stmtInsertEdge, e); err != nil {
@@ -550,6 +552,7 @@ func (s *Store) AddEdge(e *basetypes.Edge) {
 // cross-repo bool flag to an integer, and executes the insert. Must hold the write lock.
 func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 	e.NormalizeEdge()
+	basetypes.NormalizeEdgeLocation(e)
 	metaBlob, err := encodeMeta(e.Meta)
 	if err != nil {
 		return err

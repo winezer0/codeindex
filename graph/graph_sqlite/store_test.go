@@ -44,6 +44,28 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 	}
 }
 
+// TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary verifies invalid source locations are not persisted.
+func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
+	dir := t.TempDir()
+	s, err := graph_sqlite.Open(filepath.Join(dir, "location.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", Source: basetypes.SourceStd, FilePath: "."})
+	s.AddEdge(&basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
+
+	node := s.GetNode("external")
+	if node == nil || node.FilePath != "" || node.StartLine != 0 {
+		t.Fatalf("normalized external node = %#v", node)
+	}
+	edges := s.GetOutEdges("caller")
+	if len(edges) != 1 || edges[0].SourceFile != "" || edges[0].Line != 0 {
+		t.Fatalf("normalized edge = %#v", edges)
+	}
+}
+
 // TestShadowBatchWriterCommitsMultipleBatchesTogether verifies one transaction spans batches.
 func TestShadowBatchWriterCommitsMultipleBatchesTogether(t *testing.T) {
 	dir := t.TempDir()

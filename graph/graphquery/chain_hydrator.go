@@ -109,7 +109,7 @@ func (h *PathHydrator) hydrateResolvedNode(ctx context.Context, node *basetypes.
 
 // hydrateDefinition reads the definition span of one resolved node.
 func (h *PathHydrator) hydrateDefinition(ctx context.Context, node *basetypes.Node) (*SourceSnippet, error) {
-	if h.source == nil || node == nil || node.FilePath == "" || node.StartLine <= 0 {
+	if h.source == nil || !basetypes.HasSourceLocation(node) {
 		return nil, nil
 	}
 	span := nodeSpan(node)
@@ -121,7 +121,10 @@ func (h *PathHydrator) hydrateCallSite(ctx context.Context, edge *basetypes.Edge
 	if h.source == nil || edge == nil || edge.Line <= 0 {
 		return nil, nil
 	}
-	filePath := edge.SourceFile
+	filePath := basetypes.NormalizePhysicalPath(edge.SourceFile)
+	if basetypes.IsSyntheticFilePath(filePath) {
+		filePath = ""
+	}
 	if filePath == "" {
 		filePath = from.FilePath
 	}
@@ -149,6 +152,9 @@ func (h *PathHydrator) readSnippet(ctx context.Context, file SourceFile, span So
 
 // snapshotResolvedNode copies graph node metadata into a stable response value.
 func snapshotResolvedNode(node *basetypes.Node) NodeSnapshot {
+	normalized := *node
+	basetypes.NormalizeNodeLocation(&normalized)
+	node = &normalized
 	snapshot := NodeSnapshot{
 		ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName,
 		PkgName: node.PkgName, TypeName: node.TypeName, FilePath: node.FilePath,
@@ -168,6 +174,11 @@ func snapshotUnresolvedNode(nodeID string) NodeSnapshot {
 	target := basetypes.ParseUnifiedNodeID(nodeID)
 	if target.ID == "" {
 		return NodeSnapshot{ID: nodeID, Name: nodeID, Resolved: false}
+	}
+	if basetypes.IsSyntheticFilePath(target.FilePath) {
+		target.FilePath = ""
+		target.StartLine = 0
+		target.StartCol = 0
 	}
 	return NodeSnapshot{
 		ID: nodeID, Kind: target.NodeKind, Name: target.Name, QualName: target.QualName,

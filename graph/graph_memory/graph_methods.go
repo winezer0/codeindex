@@ -40,6 +40,7 @@ func (g *Graph) AddNode(n *basetypes.Node) {
 // Primarily reused by the AddBatch interface, which batches operations to coalesce lock
 // contention and improve throughput.
 func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
+	basetypes.NormalizeNodeLocation(n)
 	prev, hadPrev := s.nodes[n.ID]
 	// Subtract the previous size/count before overwriting; the new
 	// node's contribution is re-added after the PkgName-preservation
@@ -124,6 +125,7 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 			continue
 		}
 		e.NormalizeEdge()
+		basetypes.NormalizeEdgeLocation(e)
 		outEdgesByShard[shardIdx(e.From)] = append(outEdgesByShard[shardIdx(e.From)], e)
 		inEdgesByShard[shardIdx(e.To)] = append(inEdgesByShard[shardIdx(e.To)], e)
 	}
@@ -181,6 +183,7 @@ func (g *Graph) AddEdge(e *basetypes.Edge) {
 		return
 	}
 	e.NormalizeEdge()
+	basetypes.NormalizeEdgeLocation(e)
 	unlock := g.lockTwoWrite(e.From, e.To)
 	defer unlock()
 	sFrom := g.shardFor(e.From)
