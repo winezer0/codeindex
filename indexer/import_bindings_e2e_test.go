@@ -24,6 +24,9 @@ func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T
 		{name: "typescript named import", file: "main.ts", code: "import { execute } from 'sdk';\nexecute();\n", local: "execute", path: "sdk"},
 		{name: "typescript default import", file: "main.ts", code: "import client from 'sdk';\nclient.run();\n", local: "client", path: "sdk"},
 		{name: "typescript namespace", file: "main.ts", code: "import * as sdk from 'sdk';\nsdk.run();\n", local: "sdk", path: "sdk"},
+		{name: "java import", file: "Main.java", code: "package demo;\nimport com.example.Foo;\nclass Main { Foo value; }\n", local: "Foo", path: "com/example/Foo"},
+		{name: "php import", file: "main.php", code: "<?php\nuse App\\Service\\Foo;\nclass Main {}\n", local: "Foo", path: "App\\Service\\Foo"},
+		{name: "rust import", file: "main.rs", code: "use serde::Deserialize;\nfn main() {}\n", local: "Deserialize", path: "serde::Deserialize"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

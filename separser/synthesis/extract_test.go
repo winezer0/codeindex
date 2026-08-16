@@ -274,7 +274,7 @@ func getUsers(c *gin.Context) {}
 	require.Equal(t, "repo-a", got[0].RepoPrefix)
 	require.Equal(t, "ws-1", got[0].WorkspaceID)
 	require.Equal(t, "project-a", got[0].ProjectID)
-	require.Equal(t, "example/app", got[0].PkgName)
+	require.Empty(t, got[0].PkgName)
 	require.Equal(t, "example/app", got[0].Meta[basetypes.MetaModuleName])
 }
 

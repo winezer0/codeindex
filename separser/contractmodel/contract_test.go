@@ -86,7 +86,7 @@ func TestApplyParserContextToContract_FillsFieldsAndMeta(t *testing.T) {
 	require.Equal(t, "repo-a", contract.RepoPrefix)
 	require.Equal(t, "ws-1", contract.WorkspaceID)
 	require.Equal(t, "project-a", contract.ProjectID)
-	require.Equal(t, "example/app", contract.PkgName)
+	require.Empty(t, contract.PkgName)
 	require.Equal(t, "custom", contract.Meta[basetypes.MetaModuleName])
 	require.Equal(t, "/workspace/app", contract.Meta[basetypes.MetaModuleRoot])
 	require.Equal(t, "go", contract.Meta[basetypes.MetaModuleLanguage])

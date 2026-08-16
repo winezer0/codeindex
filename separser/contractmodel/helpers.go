@@ -91,9 +91,6 @@ func applyModuleContextToContract(c *Contract, mc *basetypes.ModuleContext) {
 	if mc == nil {
 		return
 	}
-	if c.PkgName == "" {
-		c.PkgName = mc.ModuleName
-	}
 	setContractMeta(&c.Meta, basetypes.MetaModuleName, mc.ModuleName)
 	setContractMeta(&c.Meta, basetypes.MetaModuleRoot, mc.Root)
 	setContractMeta(&c.Meta, basetypes.MetaModuleLanguage, mc.Language)

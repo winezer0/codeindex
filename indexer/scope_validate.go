@@ -7,9 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-var beforeAddBatchScopeCheck = func(result *basetypes.ExtractionResult, pc *basetypes.ParserContext) error {
-	return nil
-}
+var beforeAddBatchScopeCheck = validateScopedBeforeAddBatch
 
 // validateScopedBeforeAddBatch validates that parser results carry indexing context before writing to the graph.
 func validateScopedBeforeAddBatch(result *basetypes.ExtractionResult, pc *basetypes.ParserContext) error {
@@ -17,17 +15,13 @@ func validateScopedBeforeAddBatch(result *basetypes.ExtractionResult, pc *basety
 		return nil
 	}
 	scope := expectedParserScope(pc.Workspace)
-	nodeIDs := make(map[string]struct{}, len(result.Nodes))
 	for i, node := range result.Nodes {
 		if err := validateScopedNode(node, scope); err != nil {
 			return fmt.Errorf("node[%d]: %w", i, err)
 		}
-		if node != nil && node.ID != "" {
-			nodeIDs[node.ID] = struct{}{}
-		}
 	}
 	for i, edge := range result.Edges {
-		if err := validateScopedEdge(edge, scope, nodeIDs); err != nil {
+		if err := validateScopedEdge(edge, scope); err != nil {
 			return fmt.Errorf("edge[%d]: %w", i, err)
 		}
 	}
@@ -78,14 +72,9 @@ func validateCanonicalNodeID(id string, scope parserScopeExpectation) error {
 	return validateScopedToNode(toNode, scope)
 }
 
-func validateScopedEdge(edge *basetypes.Edge, scope parserScopeExpectation, nodeIDs map[string]struct{}) error {
+func validateScopedEdge(edge *basetypes.Edge, scope parserScopeExpectation) error {
 	if edge == nil {
 		return nil
-	}
-	if edge.From != "" {
-		if _, ok := nodeIDs[edge.From]; !ok {
-			return fmt.Errorf("from %q is not a scoped node in current result", edge.From)
-		}
 	}
 	if err := validateContextMeta(edge.Meta, scope); err != nil {
 		return err

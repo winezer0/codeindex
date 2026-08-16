@@ -34,12 +34,17 @@ func Build(input Input) *basetypes.ParserContext {
 	project := lookupProject(input.ProjectIndex, input.RelPath)
 	projectID := project.ID
 	projectRoot := project.Root
-	moduleName := detectModuleName(input.RelPath, projectID, input.PackageIndex)
+	moduleName := detectModuleName(input.PackageIndex)
+	moduleLanguage := input.Language
 	moduleDeps := input.ModuleSpecs
 	if input.ModuleIndex != nil {
 		if module, ok := input.ModuleIndex.LookupRelPath(input.RelPath); ok {
 			projectID = module.ProjectID
 			projectRoot = module.Root
+			moduleName = module.Name
+			if moduleLanguage == "" {
+				moduleLanguage = module.Language
+			}
 			moduleDeps = module.Dependencies
 		}
 	}
@@ -52,7 +57,7 @@ func Build(input Input) *basetypes.ParserContext {
 		},
 		Module: &basetypes.ModuleContext{
 			Root:          projectRoot,
-			Language:      input.Language,
+			Language:      moduleLanguage,
 			ModuleName:    moduleName,
 			Dependencies:  dependencies(moduleDeps),
 			WorkspacePkgs: workspacePkgs(input.PackageIndex),
@@ -83,24 +88,9 @@ func effectiveAbsRoot(absRoot string) string {
 	return absRoot
 }
 
-func detectModuleName(relPath, fallback string, idx *pkgindex.PackageIndex) string {
-	relDir := filepath.ToSlash(filepath.Dir(relPath))
-	if relDir == "." {
-		relDir = ""
-	}
+func detectModuleName(idx *pkgindex.PackageIndex) string {
 	if idx != nil {
-		if modulePath := idx.ModulePath(); modulePath != "" {
-			if relDir == "" {
-				return modulePath
-			}
-			return modulePath + "/" + relDir
-		}
-		if pkg, ok := idx.DirToPackage(relDir); ok && pkg != "" {
-			return pkg
-		}
-	}
-	if fallback != "" {
-		return fallback
+		return idx.ModulePath()
 	}
 	return ""
 }

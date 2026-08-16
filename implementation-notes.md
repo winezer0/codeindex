@@ -885,5 +885,5 @@
 - `precontext/projectindex` now uses repository-relative `RelRoot` as `ProjectID`, including `.` for a root project; nested same-name projects remain distinct.
 - Added the internal `precontext/moduleindex` package. It resolves project-scoped module names and manifest dependencies without expanding the parser public `ParserContext` API.
 - `precontext.Scan` builds the module index from the same `ProjectIndex` used by `parserctx.Build` and `indexer.applyIdentityScope`.
-- Indexer scope rewriting now treats the current project as authoritative for local nodes, local edges, and unresolved local targets. Production strict scope rejection remains deferred until all language extractors emit complete scope metadata.
-- `ModuleName -> PkgName` compatibility remains intentionally enabled during the staged migration because several language extractors still rely on the legacy resolver hint. `SourceFacts` is not introduced.
+- Indexer scope rewriting now treats the current project as authoritative for local nodes, local edges, and unresolved local targets. `validateScopedBeforeAddBatch` is enabled at the production write boundary; `edge.From` endpoints outside the current parse batch remain valid when their own scope is not locally materialized.
+- `ModuleName` is now module identity only; parser and contract enrichment no longer use it as a `PkgName` fallback. `SourceFacts` is not introduced.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/precontext/manifest"
+	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
@@ -41,12 +42,39 @@ func TestBuildUsesContextHints(t *testing.T) {
 
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
 	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
-	require.Equal(t, "example.com/app/src/app", pc.Module.ModuleName)
+	require.Equal(t, "example.com/app", pc.Module.ModuleName)
 	require.Equal(t, "v1.2.3", pc.Module.Dependencies["github.com/acme/lib"])
 	require.Equal(t, "npm:@acme/shared-lib@1.4.0", pc.Module.Dependencies["@acme/shared-lib"])
 	require.True(t, pc.Module.WorkspacePkgs["example.com/app/internal/service"])
 	require.True(t, pc.Module.WorkspacePkgs["src/app"])
 	require.Equal(t, "src/app", pc.Module.PathAliases["@app"])
+}
+
+func TestBuildUsesProjectModuleIndexAsModuleAuthority(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "go.mod", "module example.com/root\n")
+	writeTestFile(t, root, "services/api/go.mod", "module example.com/services/api\n\nrequire github.com/acme/lib v2.0.0\n")
+	writeTestFile(t, root, "services/api/main.go", "package api\n")
+
+	projects := projectindex.New()
+	require.NoError(t, projects.ScanRepo(root))
+	modules, err := moduleindex.Scan(projects)
+	require.NoError(t, err)
+
+	pc := Build(Input{
+		AbsRoot:      root,
+		RelPath:      "services/api/main.go",
+		Language:     basetypes.LanguageGo,
+		RepoPrefix:   "repo-a",
+		WorkspaceID:  "ws-1",
+		ProjectIndex: projects,
+		ModuleIndex:  modules,
+	})
+
+	require.Equal(t, "services/api", pc.Workspace.ProjectID)
+	require.Equal(t, filepath.Join(root, "services", "api"), pc.Module.Root)
+	require.Equal(t, "example.com/services/api", pc.Module.ModuleName)
+	require.Equal(t, "v2.0.0", pc.Module.Dependencies["github.com/acme/lib"])
 }
 
 func writeTestFile(t *testing.T, root, relPath, content string) {

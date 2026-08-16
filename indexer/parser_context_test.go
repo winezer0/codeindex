@@ -56,7 +56,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	pc := idx.buildParserContext("src/app/util.ts", basetypes.LanguageTypeScript)
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
 	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
-	require.Equal(t, "example.com/app/src/app", pc.Module.ModuleName)
+	require.Equal(t, "example.com/app", pc.Module.ModuleName)
 	require.Equal(t, "^4.17.21", pc.Module.Dependencies["lodash"])
 	require.Equal(t, "npm:@acme/shared-lib@1.4.0", pc.Module.Dependencies["shared"])
 	require.Equal(t, "npm:@acme/shared-lib@1.4.0", pc.Module.Dependencies["@acme/shared-lib"])
