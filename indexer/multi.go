@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver/contracts"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -125,14 +125,14 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 
 	var wg sync.WaitGroup
 	errCh := make(chan error, len(byWorkspace))
-	resultCh := make(chan *IndexResult, len(repos))
+	resultCh := make(chan *multiRepoResult, len(repos))
 
 	for workspaceID, workspaceRepos := range byWorkspace {
 		wg.Add(1)
 		go func(wsID string, wsRepos []RepoConfig) {
 			defer wg.Done()
 			for _, rc := range wsRepos {
-				repoRes, err := mi.indexSingleRepo(ctx, rc)
+				repoRes, err := mi.indexSingleRepoLocal(ctx, rc)
 				if err != nil {
 					errCh <- fmt.Errorf("index repo %s: %w", repoPrefixOf(rc), err)
 					continue
@@ -149,25 +149,47 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	for err := range errCh {
 		res.Errors = append(res.Errors, err)
 	}
+	var indexed []*multiRepoResult
 	for r := range resultCh {
-		res.RepoResults = append(res.RepoResults, r)
-		res.TotalNodes += r.NodeCount
-		res.TotalEdges += r.EdgeCount
-		res.TotalFiles += r.FileCount
-		res.TotalEntryPoints += r.EntryPointCount
-		res.ResolverPassCount += r.ResolverPassCount
-		res.ContractMatchCount += r.ContractMatchCount
-		res.ContractCrossRepoMatchCount += r.ContractCrossRepoMatchCount
+		indexed = append(indexed, r)
+		res.RepoResults = append(res.RepoResults, r.result)
+		res.TotalNodes += r.result.NodeCount
+		res.TotalEdges += r.result.EdgeCount
+		res.TotalFiles += r.result.FileCount
+		res.TotalEntryPoints += r.result.EntryPointCount
 	}
 
-	res.CrossRepoResolved = mi.runGlobalCrossRepoResolve()
+	for _, repo := range indexed {
+		repo.indexer.Phase2EnrichGraph()
+	}
+	beforeCrossRepo := mi.countCrossRepoEdges()
+	global := mi.runGlobalResolve()
+	res.ResolverPassCount = len(global.Passes)
+	res.CrossRepoResolved = mi.countCrossRepoEdges() - beforeCrossRepo
+	for _, repo := range indexed {
+		repo.indexer.runSemanticEnrichment(repo.indexer.prectx.Repo)
+		contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
+			Graph: mi.graph, RepoPrefix: repo.indexer.repoPrefix, RootPath: repo.indexer.rootPath,
+		})
+		repo.result.ResolverPassCount = 0
+		repo.result.ContractMatchCount = len(contractResult.Matched)
+		repo.result.ContractCrossRepoMatchCount = countCrossRepoContracts(contractResult)
+		res.ContractMatchCount += repo.result.ContractMatchCount
+		res.ContractCrossRepoMatchCount += repo.result.ContractCrossRepoMatchCount
+	}
 	res.CrossRepoContracts = mi.resolveGlobalContracts()
+	for _, repo := range indexed {
+		_ = repo.indexer.Close()
+	}
 	res.DurationMs = time.Since(start).Milliseconds()
 	return res, nil
 }
 
 // resolveGlobalContracts matches cross-repo contracts within the same workspace on the shared graph.
 func (mi *MultiIndexer) resolveGlobalContracts() int {
+	mu := mi.graph.ResolveMutex()
+	mu.Lock()
+	defer mu.Unlock()
 	result := contracts.Resolve(mi.graph, contracts.Options{})
 	count := 0
 	for _, link := range result.Matched {
@@ -204,6 +226,34 @@ func (mi *MultiIndexer) indexSingleRepo(ctx context.Context, repo RepoConfig) (*
 		return mi.workspaceForRepo(repoPrefix)
 	}
 	return idx.IndexPrecontext(ctx, pc)
+}
+
+// multiRepoResult keeps the live indexer until shared graph resolution finishes.
+type multiRepoResult struct {
+	indexer *Indexer
+	result  *IndexResult
+}
+
+// indexSingleRepoLocal builds one repository graph without repeating global resolver passes.
+func (mi *MultiIndexer) indexSingleRepoLocal(ctx context.Context, repo RepoConfig) (*multiRepoResult, error) {
+	pc := repo.Precontext
+	if pc == nil {
+		return nil, fmt.Errorf("missing precontext")
+	}
+	cfg := repo.Config
+	cfg.RepoPrefix = pc.Repo.RepoPrefix
+	cfg.WorkspaceID = pc.Repo.WorkspaceID
+	idx, err := New(mi.graph, mi.registry, cfg, mi.logger)
+	if err != nil {
+		return nil, fmt.Errorf("create indexer for %s: %w", repoPrefixOf(repo), err)
+	}
+	idx.workspaceFn = func(repoPrefix string) string { return mi.workspaceForRepo(repoPrefix) }
+	result, err := idx.indexPrecontext(ctx, pc, false)
+	if err != nil {
+		_ = idx.Close()
+		return nil, err
+	}
+	return &multiRepoResult{indexer: idx, result: result}, nil
 }
 
 func (mi *MultiIndexer) phase0MultiRepo(repos []RepoConfig) {
@@ -263,21 +313,28 @@ func repoPrefixOf(repo RepoConfig) string {
 	return repo.Precontext.Repo.RepoPrefix
 }
 
-func (mi *MultiIndexer) runGlobalCrossRepoResolve() int {
-	total := 0
-	g := mi.graph
-	// Phase 2 enrich: import path resolution for cross-repo edges.
-	total += enrich.ResolveImports(g, nil)
-
-	// Phase 3 global finalize: cross-repo binding plus global guard only.
-	res := resolverpipeline.RunCrossRepoFinalize(resolverpipeline.Input{
-		Graph: g,
+func (mi *MultiIndexer) runGlobalResolve() resolverpipeline.Result {
+	return resolverpipeline.Run(resolverpipeline.Input{
+		Graph: mi.graph,
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
 		},
 	})
-	total += res.Resolved
-	return total
+}
+
+// countCrossRepoEdges counts concrete edges whose endpoints belong to different repositories.
+func (mi *MultiIndexer) countCrossRepoEdges() int {
+	count := 0
+	for _, edge := range mi.graph.AllEdges() {
+		if edge == nil || edge.To == "" || basetypes.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		from, target := mi.graph.GetNode(edge.From), mi.graph.GetNode(edge.To)
+		if from != nil && target != nil && from.RepoPrefix != "" && target.RepoPrefix != "" && from.RepoPrefix != target.RepoPrefix {
+			count++
+		}
+	}
+	return count
 }
 
 func (mi *MultiIndexer) workspaceForRepo(repoPrefix string) string {
@@ -296,17 +353,17 @@ func (mi *MultiIndexer) Graph() graph_store.Store { return mi.graph }
 
 // MultiIndexResult holds the result of a multi-repo indexing operation.
 type MultiIndexResult struct {
-	RepoResults        []*IndexResult
-	TotalNodes         int
-	TotalEdges         int
-	TotalFiles         int
-	TotalEntryPoints   int
-	CrossRepoResolved  int
-	CrossRepoContracts int
-	DurationMs         int64
-	Errors             []error
-	ResolverPassCount  int
-	ContractMatchCount int
+	RepoResults                 []*IndexResult
+	TotalNodes                  int
+	TotalEdges                  int
+	TotalFiles                  int
+	TotalEntryPoints            int
+	CrossRepoResolved           int
+	CrossRepoContracts          int
+	DurationMs                  int64
+	Errors                      []error
+	ResolverPassCount           int
+	ContractMatchCount          int
 	ContractCrossRepoMatchCount int
 }
 

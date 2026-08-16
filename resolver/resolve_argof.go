@@ -1,10 +1,6 @@
 package resolver
 
-import (
-	"path/filepath"
-
-	"github.com/winezer0/parser/basetypes"
-)
+import "github.com/winezer0/parser/basetypes"
 
 // resolveArgOfByCallsite aligns argument ownership edges to the resolved calls target at the same callsite.
 func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
@@ -32,7 +28,7 @@ func sameCallsite(left, right *basetypes.Edge) bool {
 	if left == nil || right == nil {
 		return false
 	}
-	return filepath.ToSlash(left.SourceFile) == filepath.ToSlash(right.SourceFile) && left.Line == right.Line
+	return canonicalGraphPath(left.SourceFile) == canonicalGraphPath(right.SourceFile) && left.Line == right.Line
 }
 
 // resolvedCallTargetMatches checks whether the call target is resolved and matches the specified symbol name.

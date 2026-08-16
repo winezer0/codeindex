@@ -22,6 +22,9 @@ func ResolveContracts(input ContractInput) matching.MatchResult {
 	if input.Graph == nil {
 		return matching.MatchResult{}
 	}
+	mu := input.Graph.ResolveMutex()
+	mu.Lock()
+	defer mu.Unlock()
 	reader := sourceReader{rootPath: input.RootPath}
 	return contracts.Resolve(input.Graph, contracts.Options{
 		RepoPrefix:        input.RepoPrefix,

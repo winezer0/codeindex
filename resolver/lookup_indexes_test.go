@@ -127,6 +127,31 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	assert.False(t, ok)
 }
 
+// TestResolverCanonicalizesMixedSeparators verifies that import and type indexes use one logical path key.
+func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNode(&basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: `pkg\service.ts`})
+	store.AddNode(&basetypes.Node{ID: "widget", Kind: basetypes.KindType, Name: "Widget", FilePath: `pkg\service.ts`})
+	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: `src\main.ts`})
+	store.AddEdge(&basetypes.Edge{
+		From: "caller", To: "service-file", Kind: basetypes.EdgeImports, SourceFile: "src/main.ts",
+		Source: basetypes.SourceLocal, Alias: "Widget",
+		Meta: map[string]any{basetypes.MetaImportedName: "Widget", basetypes.MetaImportPath: "pkg"},
+	})
+	call := basetypes.MakeEdge("caller", basetypes.ToNode{
+		NodeKind: basetypes.KindType, Name: "Widget", Language: basetypes.LanguageTypeScript,
+	}, basetypes.EdgeInstantiates, `src\main.ts`, 3)
+	store.AddEdge(call)
+
+	ctx := buildResolverContext(store)
+	if !New(store).resolveEdge(ctx, call) {
+		t.Fatal("expected mixed-separator constructor import to resolve")
+	}
+	if call.To != "widget" {
+		t.Fatalf("constructor target = %q, want widget", call.To)
+	}
+}
+
 // TestImportBindingMapAcceptsJSONShape verifies that binding maps read from SQLite JSON can be restored.
 func TestImportBindingMapAcceptsJSONShape(t *testing.T) {
 	got := importBindingMap(map[string]any{"runService": "execute", "invalid": 1})

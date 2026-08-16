@@ -196,6 +196,11 @@ func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) 
 
 // IndexPrecontext executes the parser-to-resolver pipeline using a completed Phase0 precontext.
 func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context) (*IndexResult, error) {
+	return idx.indexPrecontext(ctx, pc, true)
+}
+
+// indexPrecontext builds one repository graph and optionally runs repository-local resolution.
+func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context, resolve bool) (*IndexResult, error) {
 	if err := idx.beginIndex(); err != nil {
 		return nil, err
 	}
@@ -251,22 +256,24 @@ func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context)
 	idx.parseFileBatch(absRoot, relPaths, res)
 	idx.logPhase("index.phase1_parse", phaseStart)
 
-	phaseStart = time.Now()
-	// Phase 2: enrich — deterministic import/module/alias graph enhancement
-	idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Total: 1})
-	idx.Phase2EnrichGraph()
-	idx.logPhase("index.phase2_enrich", phaseStart)
-	idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
+	if resolve {
+		phaseStart = time.Now()
+		// Phase 2: enrich — deterministic import/module/alias graph enhancement
+		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Total: 1})
+		idx.Phase2EnrichGraph()
+		idx.logPhase("index.phase2_enrich", phaseStart)
+		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
-	phaseStart = time.Now()
-	// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
-	idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
-	phase3Report := idx.Phase3ResolveGraphReport()
-	res.ResolverPassCount = phase3Report.ResolverPassCount
-	res.ContractMatchCount = phase3Report.ContractMatchCount
-	res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
-	idx.logPhase("index.phase3_resolver", phaseStart)
-	idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
+		phaseStart = time.Now()
+		// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
+		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
+		phase3Report := idx.Phase3ResolveGraphReport()
+		res.ResolverPassCount = phase3Report.ResolverPassCount
+		res.ContractMatchCount = phase3Report.ContractMatchCount
+		res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
+		idx.logPhase("index.phase3_resolver", phaseStart)
+		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
+	}
 
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})

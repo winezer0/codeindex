@@ -1,10 +1,6 @@
 package resolver
 
-import (
-	"path/filepath"
-
-	"github.com/winezer0/parser/basetypes"
-)
+import "github.com/winezer0/parser/basetypes"
 
 func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
 	if !syntheticEligibleEdge(e.Kind) || targetName == "" {
@@ -160,5 +156,5 @@ func annotateSyntheticCandidates(ctx *ResolverContext, edge *basetypes.Edge, nam
 }
 
 func filepathKey(path string) string {
-	return filepath.ToSlash(path)
+	return canonicalGraphPath(path)
 }

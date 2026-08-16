@@ -53,6 +53,12 @@ func Run(input Input) Result {
 	if input.LSPHelper != nil {
 		r.SetLSPHelper(input.LSPHelper)
 	}
+	// Resolver passes mutate shared edge targets and nested node metadata. A
+	// MultiIndexer may build several repository Indexers over one graph, so the
+	// complete resolution round must be serialized by the backend-owned lock.
+	mu := input.Graph.ResolveMutex()
+	mu.Lock()
+	defer mu.Unlock()
 
 	result := Result{Resolver: r}
 	runPass := func(name string, pass func() int) {
@@ -91,6 +97,9 @@ func RunCrossRepoFinalize(input Input) Result {
 	if input.Graph == nil {
 		return Result{}
 	}
+	mu := input.Graph.ResolveMutex()
+	mu.Lock()
+	defer mu.Unlock()
 	cr := crossrepo.NewCrossRepoResolver(input.Graph)
 	if input.WorkspaceMembership != nil {
 		cr.SetWorkspaceMembership(func(repoPrefix string) string {

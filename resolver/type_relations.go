@@ -1,7 +1,7 @@
 package resolver
 
 import (
-	"path/filepath"
+	"path"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -102,16 +102,16 @@ func typeRelationKindMatches(nodeKind basetypes.NodeKind, edgeKind basetypes.Edg
 }
 
 func relationCandidateInReachableDir(ctx *ResolverContext, e *basetypes.Edge, candidates []*basetypes.Node) *basetypes.Node {
-	callerFile := e.SourceFile
+	callerFile := canonicalGraphPath(e.SourceFile)
 	if callerFile == "" {
-		callerFile = callerFilePath(ctx.nodeByID[e.From], e)
+		callerFile = canonicalGraphPath(callerFilePath(ctx.nodeByID[e.From], e))
 	}
 	dirs := ctx.reachableDirsByFile[callerFile]
 	for _, candidate := range candidates {
 		if candidate == nil || candidate.FilePath == "" {
 			continue
 		}
-		dir := filepath.ToSlash(filepath.Dir(candidate.FilePath))
+		dir := path.Dir(canonicalGraphPath(candidate.FilePath))
 		if _, ok := dirs[dir]; ok {
 			return candidate
 		}

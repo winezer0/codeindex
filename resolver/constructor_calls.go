@@ -7,7 +7,13 @@ func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *baset
 		return false
 	}
 	target := basetypes.ParseUnifiedNodeID(e.To)
-	if target.NodeKind != basetypes.KindType || target.Name == "" {
+	if target.Name == "" && target.Method != "" {
+		target.Name = target.Method
+	}
+	if target.NodeKind != basetypes.KindType && !edgeHasBoolMeta(e, basetypes.MetaIsConstructor) {
+		return false
+	}
+	if target.Name == "" {
 		return false
 	}
 	if r.hasResolvedInstantiationTarget(ctx, e, target.Name) {

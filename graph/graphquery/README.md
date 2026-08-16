@@ -3,6 +3,7 @@
 `graphquery` 提供基于 `graph_store.Reader` 的通用代码图查询能力。它不修改图数据库，负责在查询过程中完成：
 
 - 按 source、sink 或 source/sink 对搜索调用关系；
+- 通过 `QueryRelations` 对调用边执行正向或反向有界遍历；
 - 按策略过滤边、限制搜索规模和选择返回路径；
 - 在需要时投影路由分发和接口/继承方法分派关系；
 - 将 `db.QueryContext` 等源码表达式解析为候选函数；

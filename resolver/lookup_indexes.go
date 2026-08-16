@@ -18,10 +18,12 @@ type importedSymbol struct {
 
 func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 	add := func(callerFile, dir string) {
+		callerFile = canonicalGraphPath(callerFile)
+		dir = canonicalGraphPath(dir)
 		if callerFile == "" || dir == "" {
 			return
 		}
-		dir = filepath.ToSlash(filepath.Clean(dir))
+		dir = canonicalGraphPath(filepath.Clean(dir))
 		set := ctx.reachableDirsByFile[callerFile]
 		if set == nil {
 			set = make(map[string]struct{})
@@ -32,7 +34,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 
 	for n := range g.NodesByKind(basetypes.KindFile) {
 		if n.FilePath != "" {
-			add(n.FilePath, filepath.Dir(n.FilePath))
+			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
 
@@ -49,7 +51,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 		}
 		if modulePath := localImportModulePath(g, e); modulePath != "" {
 			if files := ctx.dirIndex[modulePath]; len(files) > 0 {
-				add(e.SourceFile, filepath.Dir(files[0].FilePath))
+				add(e.SourceFile, canonicalGraphDir(files[0].FilePath))
 			}
 			continue
 		}
@@ -59,16 +61,16 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 				continue
 			}
 			if n := g.GetNode(e.To); n != nil && n.Kind == basetypes.KindFile {
-				add(e.SourceFile, filepath.Dir(n.FilePath))
+				add(e.SourceFile, canonicalGraphDir(n.FilePath))
 			}
 			continue
 		}
 		var importedDir string
 		if files := ctx.dirIndex[importPath]; len(files) > 0 {
-			importedDir = filepath.Dir(files[0].FilePath)
+			importedDir = canonicalGraphDir(files[0].FilePath)
 		} else if last := lastPathComp(importPath); last != "" {
 			if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
-				importedDir = filepath.Dir(files[0].FilePath)
+				importedDir = canonicalGraphDir(files[0].FilePath)
 			}
 		}
 		if importedDir != "" {
@@ -78,13 +80,13 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 }
 
 func (ctx *ResolverContext) addReachableImportDir(sourceFile, importPath string, add func(string, string)) {
-	if files := ctx.dirIndex[filepath.ToSlash(importPath)]; len(files) > 0 {
-		add(sourceFile, filepath.Dir(files[0].FilePath))
+	if files := ctx.dirIndex[canonicalGraphPath(importPath)]; len(files) > 0 {
+		add(sourceFile, canonicalGraphDir(files[0].FilePath))
 		return
 	}
-	if last := lastPathComp(filepath.ToSlash(importPath)); last != "" {
+	if last := lastPathComp(canonicalGraphPath(importPath)); last != "" {
 		if files := ctx.findFilesByLastDirComp(last); len(files) > 0 {
-			add(sourceFile, filepath.Dir(files[0].FilePath))
+			add(sourceFile, canonicalGraphDir(files[0].FilePath))
 		}
 	}
 }
@@ -104,7 +106,7 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 		// Go's default package alias is the final import-path component. Keep
 		// this binding so a local package named like a standard package (for
 		// example ./handler/unsafe) is not classified by alias alone.
-		alias = lastPathComp(filepath.ToSlash(importPath))
+		alias = lastPathComp(canonicalGraphPath(importPath))
 	}
 	if alias == "" {
 		return
@@ -113,10 +115,10 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	if importedName == "" {
 		importedName = alias
 	}
-	aliases := ctx.importAliasesByFile[edge.SourceFile]
+	aliases := ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)]
 	if aliases == nil {
 		aliases = make(map[string]importedSymbol)
-		ctx.importAliasesByFile[edge.SourceFile] = aliases
+		ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)] = aliases
 	}
 	aliases[alias] = importedSymbol{
 		name:         importedName,
@@ -132,10 +134,10 @@ func (ctx *ResolverContext) addImportBindings(edge *basetypes.Edge) {
 	if len(bindings) == 0 {
 		return
 	}
-	aliases := ctx.importAliasesByFile[edge.SourceFile]
+	aliases := ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)]
 	if aliases == nil {
 		aliases = make(map[string]importedSymbol)
-		ctx.importAliasesByFile[edge.SourceFile] = aliases
+		ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)] = aliases
 	}
 	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
 	for alias, name := range bindings {
@@ -163,7 +165,7 @@ func importBindingMap(value any) map[string]string {
 
 // importedSymbol returns the original symbol and target file corresponding to a file-level import alias.
 func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbol, bool) {
-	imported, ok := ctx.importAliasesByFile[filePath][name]
+	imported, ok := ctx.importAliasesByFile[canonicalGraphPath(filePath)][name]
 	return imported, ok
 }
 
@@ -176,7 +178,7 @@ func localImportModulePath(g graph_store.Store, edge *basetypes.Edge) string {
 	if target == nil || target.Kind != basetypes.KindModule {
 		return ""
 	}
-	return filepath.ToSlash(target.PkgName)
+	return canonicalGraphPath(target.PkgName)
 }
 
 func (ctx *ResolverContext) findFilesByLastDirComp(last string) []*basetypes.Node {

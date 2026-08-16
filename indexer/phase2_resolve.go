@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
@@ -27,6 +28,9 @@ func (idx *Indexer) Phase2EnrichGraph() {
 	if idx == nil || idx.graph == nil {
 		return
 	}
+	mu := idx.graph.ResolveMutex()
+	mu.Lock()
+	defer mu.Unlock()
 	ctx := idx.prectx
 	enrich.Run(enrich.Input{
 		Graph:        idx.graph,
@@ -68,21 +72,7 @@ func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", pass.Name), zap.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), zap.Int("resolved", pass.Resolved))
 	}
 
-	if idx.shouldRunSemanticEnrichment() {
-		semanticStarted := time.Now()
-		roots := map[string]string{repo.RepoPrefix: repo.RootPath}
-		if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
-			idx.logger.Warn("semantic enrichment failed", zap.Error(err))
-		} else if len(results) > 0 {
-			idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
-		}
-		importBindingStarted := time.Now()
-		if err := idx.persistGoPackageImportBindings(); err != nil {
-			idx.logger.Warn("go import binding enrichment failed", zap.Error(err))
-		} else {
-			idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "persist_go_import_bindings"), zap.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
-		}
-	}
+	idx.runSemanticEnrichment(repo)
 
 	contractsStarted := time.Now()
 	contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
@@ -95,6 +85,26 @@ func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 		ResolverPassCount:        len(res.Passes),
 		ContractMatchCount:       len(contractResult.Matched),
 		ContractCrossRepoMatches: countCrossRepoContracts(contractResult),
+	}
+}
+
+// runSemanticEnrichment applies optional compiler-grade enrichment for one repository.
+func (idx *Indexer) runSemanticEnrichment(repo precontext.RepoContext) {
+	if !idx.shouldRunSemanticEnrichment() {
+		return
+	}
+	semanticStarted := time.Now()
+	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
+	if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
+		idx.logger.Warn("semantic enrichment failed", zap.Error(err))
+	} else if len(results) > 0 {
+		idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
+	}
+	importBindingStarted := time.Now()
+	if err := idx.persistGoPackageImportBindings(); err != nil {
+		idx.logger.Warn("go import binding enrichment failed", zap.Error(err))
+	} else {
+		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "persist_go_import_bindings"), zap.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
 	}
 }
 

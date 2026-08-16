@@ -1,7 +1,6 @@
 package crossrepo
 
 import (
-	"path/filepath"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -25,7 +24,7 @@ func buildDirIndex(g graph_store.Store) *dirIndex {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
-		dir := filepath.ToSlash(filepath.Dir(n.FilePath))
+		dir := canonicalGraphDir(n.FilePath)
 		idx.byDir[dir] = append(idx.byDir[dir], n)
 		comp := lastPathComp(dir)
 		if comp != "" {
@@ -38,7 +37,7 @@ func buildDirIndex(g graph_store.Store) *dirIndex {
 // matchByDir finds file nodes whose directory matches the import path.
 // Tries exact directory match first, then falls back to last-component match.
 func (idx *dirIndex) matchByDir(importPath string) []*basetypes.Node {
-	importPath = filepath.ToSlash(importPath)
+	importPath = canonicalGraphPath(importPath)
 	if hits := idx.byDir[importPath]; len(hits) > 0 {
 		return hits
 	}
@@ -50,7 +49,7 @@ func (idx *dirIndex) matchByDir(importPath string) []*basetypes.Node {
 
 // matchByFilePrefix finds file nodes whose path has the given prefix.
 func (idx *dirIndex) matchByFilePrefix(prefix string) []*basetypes.Node {
-	prefix = filepath.ToSlash(prefix)
+	prefix = canonicalGraphPath(prefix)
 	var out []*basetypes.Node
 	for dir, nodes := range idx.byDir {
 		if dir == prefix || strings.HasPrefix(dir, prefix+"/") {

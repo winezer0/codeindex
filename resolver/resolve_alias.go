@@ -1,7 +1,7 @@
 package resolver
 
 import (
-	"path/filepath"
+	"path"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -10,6 +10,22 @@ import (
 // resolveImportedSymbol resolves an alias symbol by the import edge's exact target file or structured import path.
 func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) bool {
 	targetFile := ctx.nodeByID[imported.targetFileID]
+	if isTypeReferenceEdge(edge.Kind) {
+		candidates := typeCandidates(ctx.nodesByName[imported.name])
+		if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
+			return resolveAliasCandidate(edge, candidate, ConfidenceExactTarget)
+		}
+		if candidate := uniqueTypeCandidateInDirectory(candidates, targetFile); candidate != nil {
+			return resolveAliasCandidate(edge, candidate, ConfidenceImportPath)
+		}
+		if basetypes.IsExternalSource(imported.source) || imported.importPath == "" {
+			return false
+		}
+		if candidate := uniqueImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
+			return resolveAliasCandidate(edge, candidate, ConfidenceImportPath)
+		}
+		return false
+	}
 	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
 	if candidate := uniqueCandidateInFile(candidates, targetFile); candidate != nil {
 		return resolveAliasCandidate(edge, candidate, ConfidenceExactTarget)
@@ -26,15 +42,38 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	return false
 }
 
+// isTypeReferenceEdge identifies edges whose imported target must be a type,
+// rather than a callable symbol. Dynamic-language constructors commonly arrive
+// through require/import aliases and need the same exact-file binding rules.
+func isTypeReferenceEdge(kind basetypes.EdgeKind) bool {
+	switch kind {
+	case basetypes.EdgeInstantiates, basetypes.EdgeTypedAs, basetypes.EdgeExtends, basetypes.EdgeImplements:
+		return true
+	default:
+		return false
+	}
+}
+
+func typeCandidates(candidates []*basetypes.Node) []*basetypes.Node {
+	filtered := make([]*basetypes.Node, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate == nil || (candidate.Kind != basetypes.KindType && candidate.Kind != basetypes.KindInterface) {
+			continue
+		}
+		filtered = append(filtered, candidate)
+	}
+	return filtered
+}
+
 // uniqueCandidateInDirectory resolves package-qualified symbols when the
 // import edge points to one representative file in a multi-file package.
 func uniqueCandidateInDirectory(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
 	if targetFile == nil || targetFile.FilePath == "" {
 		return nil
 	}
-	targetDir := filepath.ToSlash(filepath.Dir(targetFile.FilePath))
+	targetDir := path.Dir(canonicalGraphPath(targetFile.FilePath))
 	return uniqueCallableCandidate(candidates, func(candidate *basetypes.Node) bool {
-		return filepath.ToSlash(filepath.Dir(candidate.FilePath)) == targetDir
+		return path.Dir(canonicalGraphPath(candidate.FilePath)) == targetDir
 	})
 }
 
@@ -44,14 +83,14 @@ func uniqueCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.N
 		return nil
 	}
 	return uniqueCallableCandidate(candidates, func(candidate *basetypes.Node) bool {
-		return candidate.FilePath == targetFile.FilePath
+		return canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(targetFile.FilePath)
 	})
 }
 
 // uniqueImportPathCandidate prefers directory-exact match, falling back only when the basename candidate is unique.
 func uniqueImportPathCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
 	exact := callableCandidates(candidates, func(candidate *basetypes.Node) bool {
-		return dirMatchesImport(filepath.ToSlash(filepath.Dir(candidate.FilePath)), importPath)
+		return dirMatchesImport(path.Dir(canonicalGraphPath(candidate.FilePath)), importPath)
 	})
 	if len(exact) == 1 {
 		return exact[0]
@@ -59,9 +98,9 @@ func uniqueImportPathCandidate(candidates []*basetypes.Node, importPath string) 
 	if len(exact) > 1 {
 		return nil
 	}
-	base := lastPathComp(filepath.ToSlash(importPath))
+	base := lastPathComp(canonicalGraphPath(importPath))
 	return uniqueCallableCandidate(candidates, func(candidate *basetypes.Node) bool {
-		name := strings.TrimSuffix(filepath.Base(candidate.FilePath), filepath.Ext(candidate.FilePath))
+		name := strings.TrimSuffix(path.Base(canonicalGraphPath(candidate.FilePath)), path.Ext(canonicalGraphPath(candidate.FilePath)))
 		return name == base
 	})
 }
@@ -73,6 +112,60 @@ func uniqueCallableCandidate(candidates []*basetypes.Node, matches func(*basetyp
 		return nil
 	}
 	return matched[0]
+}
+
+func uniqueTypeCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
+	if targetFile == nil || targetFile.FilePath == "" {
+		return nil
+	}
+	return uniqueTypeCandidate(candidates, func(candidate *basetypes.Node) bool {
+		return canonicalGraphPath(candidate.FilePath) == canonicalGraphPath(targetFile.FilePath)
+	})
+}
+
+func uniqueTypeCandidateInDirectory(candidates []*basetypes.Node, targetFile *basetypes.Node) *basetypes.Node {
+	if targetFile == nil || targetFile.FilePath == "" {
+		return nil
+	}
+	targetDir := path.Dir(canonicalGraphPath(targetFile.FilePath))
+	return uniqueTypeCandidate(candidates, func(candidate *basetypes.Node) bool {
+		return path.Dir(canonicalGraphPath(candidate.FilePath)) == targetDir
+	})
+}
+
+func uniqueImportPathTypeCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
+	exact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
+		return dirMatchesImport(path.Dir(canonicalGraphPath(candidate.FilePath)), importPath)
+	})
+	if len(exact) == 1 {
+		return exact[0]
+	}
+	if len(exact) > 1 {
+		return nil
+	}
+	base := lastPathComp(canonicalGraphPath(importPath))
+	return uniqueTypeCandidate(candidates, func(candidate *basetypes.Node) bool {
+		name := strings.TrimSuffix(path.Base(canonicalGraphPath(candidate.FilePath)), path.Ext(canonicalGraphPath(candidate.FilePath)))
+		return name == base
+	})
+}
+
+func uniqueTypeCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
+	matched := typeCandidatesMatching(candidates, matches)
+	if len(matched) != 1 {
+		return nil
+	}
+	return matched[0]
+}
+
+func typeCandidatesMatching(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) []*basetypes.Node {
+	filtered := make([]*basetypes.Node, 0, len(candidates))
+	for _, candidate := range typeCandidates(candidates) {
+		if matches(candidate) {
+			filtered = append(filtered, candidate)
+		}
+	}
+	return filtered
 }
 
 // callableCandidates returns callable candidates satisfying the constraint.

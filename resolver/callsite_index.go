@@ -1,10 +1,6 @@
 package resolver
 
-import (
-	"path/filepath"
-
-	"github.com/winezer0/parser/basetypes"
-)
+import "github.com/winezer0/parser/basetypes"
 
 type callsiteKey struct {
 	file string
@@ -18,7 +14,7 @@ func buildCallsiteIndex(edges []*basetypes.Edge) map[callsiteKey][]*basetypes.Ed
 		if edge == nil || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		key := callsiteKey{file: filepath.ToSlash(edge.SourceFile), line: edge.Line}
+		key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
 		index[key] = append(index[key], edge)
 	}
 	return index
@@ -29,6 +25,6 @@ func (ctx *ResolverContext) callsiteCalls(edge *basetypes.Edge) []*basetypes.Edg
 	if ctx == nil || edge == nil {
 		return nil
 	}
-	key := callsiteKey{file: filepath.ToSlash(edge.SourceFile), line: edge.Line}
+	key := callsiteKey{file: canonicalGraphPath(edge.SourceFile), line: edge.Line}
 	return ctx.callsBySite[key]
 }

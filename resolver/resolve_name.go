@@ -1,7 +1,7 @@
 package resolver
 
 import (
-	"path/filepath"
+	"path"
 	"sort"
 
 	"github.com/winezer0/parser/basetypes"
@@ -23,7 +23,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 	}); candidate != nil {
 		return rewriteResolvedTarget(edge, candidate, ConfidenceExactTarget)
 	}
-	callerFile := callerFilePath(caller, edge)
+	callerFile := canonicalGraphPath(callerFilePath(caller, edge))
 	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[callerFile]); candidate != nil {
 		return rewriteResolvedTarget(edge, candidate, ConfidenceReachableImport)
 	}
@@ -72,7 +72,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	if candidate := importedPathCandidate(candidates, callerRepo, target.PkgName); candidate != nil {
 		return rewriteResolvedTarget(edge, candidate, ConfidenceImportPath)
 	}
-	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[callerFilePath(caller, edge)]); candidate != nil {
+	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[canonicalGraphPath(callerFilePath(caller, edge))]); candidate != nil {
 		return rewriteResolvedTarget(edge, candidate, ConfidenceReachableImport)
 	}
 	if candidate := repositoryCandidate(candidates, callerRepo); candidate != nil {
@@ -131,7 +131,7 @@ func importedPathCandidate(candidates []*basetypes.Node, callerRepo, importPath 
 		if callerRepo == "" || (pkgName(node) != callerRepo && node.RepoPrefix != callerRepo) || node.FilePath == "" {
 			return false
 		}
-		return dirMatchesImport(filepath.ToSlash(filepath.Dir(node.FilePath)), importPath)
+		return dirMatchesImport(path.Dir(canonicalGraphPath(node.FilePath)), importPath)
 	})
 }
 
@@ -141,7 +141,7 @@ func reachableCandidate(candidates []*basetypes.Node, dirs map[string]struct{}) 
 		if node.FilePath == "" {
 			return false
 		}
-		_, ok := dirs[filepath.ToSlash(filepath.Dir(node.FilePath))]
+		_, ok := dirs[path.Dir(canonicalGraphPath(node.FilePath))]
 		return ok
 	})
 }

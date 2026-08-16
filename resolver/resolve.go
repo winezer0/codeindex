@@ -1,7 +1,6 @@
 package resolver
 
 import (
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -65,11 +64,11 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
-		path := filepath.ToSlash(n.FilePath)
+		path := canonicalGraphPath(n.FilePath)
 		if current := ctx.fileByPath[path]; current == nil || n.ID < current.ID {
 			ctx.fileByPath[path] = n
 		}
-		dir := filepath.ToSlash(filepath.Dir(n.FilePath))
+		dir := canonicalGraphDir(n.FilePath)
 		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
 	}
 
@@ -137,7 +136,7 @@ func resolverNodeKey(node *basetypes.Node) string {
 	if node == nil {
 		return ""
 	}
-	return node.ID + "\x00" + string(node.Kind) + "\x00" + filepath.ToSlash(node.FilePath)
+	return node.ID + "\x00" + string(node.Kind) + "\x00" + canonicalGraphPath(node.FilePath)
 }
 
 // resolverEdgeKey returns a stable ordering key for same-callsite dataflow edges.
@@ -258,8 +257,8 @@ func callerPkgName(n *basetypes.Node) string {
 }
 
 func dirMatchesImport(dir, importPath string) bool {
-	dir = filepath.ToSlash(dir)
-	importPath = filepath.ToSlash(importPath)
+	dir = canonicalGraphPath(dir)
+	importPath = canonicalGraphPath(importPath)
 	return dir == importPath || strings.HasSuffix(dir, "/"+importPath)
 }
 

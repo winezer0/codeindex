@@ -1,8 +1,6 @@
 package crossrepo
 
 import (
-	"path/filepath"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -58,6 +56,8 @@ func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 		if callerFile == "" || dir == "" {
 			return
 		}
+		callerFile = canonicalGraphPath(callerFile)
+		dir = canonicalGraphPath(dir)
 		set := rc.reachable[callerFile]
 		if set == nil {
 			set = make(map[string]struct{})
@@ -68,7 +68,7 @@ func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 
 	for n := range g.NodesByKind(basetypes.KindFile) {
 		if n.FilePath != "" {
-			add(n.FilePath, filepath.Dir(n.FilePath))
+			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
 
@@ -81,18 +81,18 @@ func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 			callerFile = n.FilePath
 		}
 		if target := g.GetNode(e.To); target != nil && target.FilePath != "" {
-			add(callerFile, filepath.Dir(target.FilePath))
+			add(callerFile, canonicalGraphDir(target.FilePath))
 		}
 	}
 	return rc
 }
 
 func (rc *reachabilityChecker) CanReach(callerFile, targetDir string) bool {
-	dirs, ok := rc.reachable[callerFile]
+	dirs, ok := rc.reachable[canonicalGraphPath(callerFile)]
 	if !ok {
 		return true
 	}
-	_, reachable := dirs[targetDir]
+	_, reachable := dirs[canonicalGraphPath(targetDir)]
 	return reachable
 }
 
