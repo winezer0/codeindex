@@ -2,6 +2,7 @@ package graph_sqlite
 
 import (
 	"database/sql"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -23,7 +24,7 @@ func (s *Store) ReplaceImportBindings(repoPrefix, filePath string, bindings []gr
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, filePath); err != nil {
+	if _, err = tx.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, canonicalImportPath(filePath)); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -38,7 +39,7 @@ func (s *Store) ReplaceImportBindings(repoPrefix, filePath string, bindings []gr
 func (s *Store) DeleteImportBindings(repoPrefix, filePath string) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	_, err := s.db.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, filePath)
+	_, err := s.db.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, canonicalImportPath(filePath))
 	return err
 }
 
@@ -55,6 +56,7 @@ func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding
 		query += ` ON CONFLICT(repo_prefix, project_id, file_path, start_line, start_col) DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
 	}
 	for _, b := range bindings {
+		b.FilePath = canonicalImportPath(b.FilePath)
 		if _, err := exec.Exec(query, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
 			return err
 		}
@@ -77,7 +79,7 @@ const importBindingOrder = ` ORDER BY CASE resolution_source WHEN 'user_config' 
 
 // ListImportBindings returns file bindings in deterministic resolution order.
 func (s *Store) ListImportBindings(repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
-	rows, err := s.db.Query(`SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=?`+importBindingOrder, repoPrefix, projectID, filePath)
+	rows, err := s.db.Query(`SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=?`+importBindingOrder, repoPrefix, projectID, canonicalImportPath(filePath))
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +93,11 @@ func (s *Store) ListImportBindings(repoPrefix, projectID, filePath string) ([]gr
 		bindings = append(bindings, binding)
 	}
 	return bindings, rows.Err()
+}
+
+// canonicalImportPath normalizes logical source paths before SQLite key operations.
+func canonicalImportPath(value string) string {
+	return strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))
 }
 
 type sqlExecutor interface {

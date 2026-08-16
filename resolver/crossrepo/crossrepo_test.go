@@ -30,6 +30,21 @@ func TestCrossRepoImport_DirectoryMatch(t *testing.T) {
 	assert.Greater(t, edge.Confidence, 0.0)
 }
 
+// TestCrossRepoImport_MixedSeparators verifies that cross-repository directory indexes use slash-normalized paths.
+func TestCrossRepoImport_MixedSeparators(t *testing.T) {
+	g := graph_memory.New()
+	g.AddNode(&basetypes.Node{ID: "repo_a/vendor/lib/api.go", Kind: basetypes.KindFile, Name: "api.go", FilePath: `vendor\lib\api.go`, PkgName: "repo_a"})
+	edge := &basetypes.Edge{
+		From: "repo_b/pkg/main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "vendor/lib", IsResolved: false}.ToNodeID(),
+		Kind: basetypes.EdgeImports, SourceFile: `repo_b\main.go`,
+	}
+	g.AddEdge(edge)
+
+	NewCrossRepoResolver(g).ResolveAll()
+
+	assert.Equal(t, "repo_a/vendor/lib/api.go", edge.To)
+}
+
 // TestCrossRepoCall_SameWorkspace verifies cross-repository call resolution within the same workspace.
 func TestCrossRepoCall_SameWorkspace(t *testing.T) {
 	g := graph_memory.New()

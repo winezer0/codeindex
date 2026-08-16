@@ -16,18 +16,18 @@ func TestSeedResolverUsesSQLiteImportBindings(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 
 	caller := &basetypes.Node{
-		ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go",
+		ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: `pkg\handler.go`,
 		RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo,
 	}
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
 	store.AddNode(caller)
 	store.AddNode(method)
 	require.NoError(t, store.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "pkg/handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
 	candidates, err := NewSeedResolver(store).Resolve(context.Background(), SeedQuery{
-		Text: "db.QueryContext", ContextNodeID: caller.ID, FilePath: caller.FilePath,
+		Text: "db.QueryContext", ContextNodeID: caller.ID, FilePath: "pkg/handler.go",
 	}, SeedResolvePolicy{AllowFuzzy: true})
 
 	require.NoError(t, err)

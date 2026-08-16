@@ -80,6 +80,58 @@ func CallBackend() {}
 	assert.GreaterOrEqual(t, len(frontendNodes), 1, "frontend should have CallBackend node")
 }
 
+// TestMultiRepo_GlobalResolverBindsCrossRepoImport verifies that the shared resolver runs after all repositories are parsed.
+func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.DisableSemanticEnrichment = true
+	backend := NewRepoFixture().SetGoMod("example.com/backend").AddGoFiles(map[string]string{
+		"api/service.go": "package api\n\nfunc Process() {}\n",
+	})
+	frontend := NewRepoFixture().SetGoMod("example.com/frontend").AddGoFiles(map[string]string{
+		"main.go": "package main\n\nimport \"example.com/backend/api\"\n\nfunc Run() { api.Process() }\n",
+	})
+	backendPath := backend.Write(t)
+	frontendPath := frontend.Write(t)
+	graph := graph_memory.New()
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAll()
+	index := indexer.NewMultiIndexer(graph, registry, zap.NewNop())
+	index.RegisterWorkspace("app", []string{"backend", "frontend"})
+
+	result, err := index.IndexAll(t.Context(), []indexer.RepoConfig{
+		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "app"}), Config: cfg},
+		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "app"}), Config: cfg},
+	})
+	require.NoError(t, err)
+	require.Empty(t, result.Errors)
+	require.Greater(t, result.ResolverPassCount, 0)
+
+	var caller, target *basetypes.Node
+	for _, node := range graph.AllNodes() {
+		if node == nil {
+			continue
+		}
+		if node.RepoPrefix == "frontend" && node.Name == "Run" {
+			caller = node
+		}
+		if node.RepoPrefix == "backend" && node.Name == "Process" {
+			target = node
+		}
+	}
+	require.NotNil(t, caller)
+	require.NotNil(t, target)
+	var bound bool
+	for _, edge := range graph.GetOutEdges(caller.ID) {
+		if edge != nil && edge.Kind == basetypes.EdgeCalls && edge.To == target.ID {
+			bound = true
+			break
+		}
+	}
+	assert.True(t, bound, "frontend call should resolve to backend Process")
+}
+
 // TestMultiRepo_HTTPContractsMatchAcrossRepos verifies global matching of HTTP provider/consumer contracts within a shared workspace.
 func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	cfg := DefaultConfig()
