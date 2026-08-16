@@ -879,3 +879,11 @@
   in parallel, enriches each graph after the parse barrier, and runs one shared
   resolver pass before repository semantic and contract enrichment, removing
   repeated resolver work while preserving the single-repository pipeline.
+
+# 2026-08-17 multilanguage context baseline
+
+- `precontext/projectindex` now uses repository-relative `RelRoot` as `ProjectID`, including `.` for a root project; nested same-name projects remain distinct.
+- Added the internal `precontext/moduleindex` package. It resolves project-scoped module names and manifest dependencies without expanding the parser public `ParserContext` API.
+- `precontext.Scan` builds the module index from the same `ProjectIndex` used by `parserctx.Build` and `indexer.applyIdentityScope`.
+- Indexer scope rewriting now treats the current project as authoritative for local nodes, local edges, and unresolved local targets. Production strict scope rejection remains deferred until all language extractors emit complete scope metadata.
+- `ModuleName -> PkgName` compatibility remains intentionally enabled during the staged migration because several language extractors still rely on the legacy resolver hint. `SourceFacts` is not introduced.

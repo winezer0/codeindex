@@ -51,9 +51,8 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID string) {
 	repo := idx.prectx.Repo
 	node.RepoPrefix = repo.RepoPrefix
 	node.WorkspaceID = repo.WorkspaceID
-	if node.ProjectID == "" {
-		node.ProjectID = projectID
-	}
+	node.ProjectID = projectID
+	applyScopeMeta(&node.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID)
 	if node.TypeName == "" && node.Meta != nil {
 		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {
 			node.TypeName = receiver
@@ -69,6 +68,8 @@ func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string
 		if id, ok := idMap[edge.From]; ok {
 			edge.From = id
 		}
+		repo := idx.prectx.Repo
+		applyScopeMeta(&edge.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID)
 		idx.rewriteScopedEdgeTarget(edge, idMap, projectID)
 	}
 }
@@ -93,10 +94,21 @@ func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[stri
 	if toNode.WorkspaceID == "" {
 		toNode.WorkspaceID = repo.WorkspaceID
 	}
-	if toNode.ProjectID == "" {
-		toNode.ProjectID = projectID
-	}
+	toNode.ProjectID = projectID
 	edge.To = toNode.InitID()
+}
+
+func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, projectID string) {
+	if *meta == nil {
+		*meta = make(map[string]any)
+	}
+	(*meta)[basetypes.MetaRepoPrefix] = repoPrefix
+	(*meta)[basetypes.MetaWorkspaceID] = workspaceID
+	if projectID != "" {
+		(*meta)[basetypes.MetaProjectID] = projectID
+	} else {
+		delete(*meta, basetypes.MetaProjectID)
+	}
 }
 
 func (idx *Indexer) rewriteScopedConstValues(values []*basetypes.ConstValue, idMap map[string]string) {

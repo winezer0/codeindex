@@ -50,6 +50,7 @@ func ScanLayout(input ScanInput) *Layout {
 			WorkspaceID:  repoInfo.WorkspaceID,
 			PackageIndex: input.PackageIndex,
 			ProjectIndex: input.ProjectIndex,
+			ModuleIndex:  input.ModuleIndex,
 			TSAliasCache: input.TSAliasCache,
 		})
 		layout.Errors = append(layout.Errors, ctx.Errors...)

@@ -90,7 +90,7 @@ replace example.com/lib => ./third_party/lib
 	}
 	require.NotNil(t, localFile)
 	require.Equal(t, "example.com/parent", localFile.RepoPrefix)
-	require.Equal(t, "lib", localFile.ProjectID)
+	require.Equal(t, "third_party/lib", localFile.ProjectID)
 	require.Empty(t, graph.GetRepoNodes("example.com/lib"))
 }
 

@@ -27,10 +27,11 @@ func TestScanBuildsRepoScopedPrecontext(t *testing.T) {
 	require.NotEmpty(t, ctx.Manifests)
 	require.NotNil(t, ctx.PackageIndex)
 	require.NotNil(t, ctx.ProjectIndex)
+	require.NotNil(t, ctx.ModuleIndex)
 	require.NotNil(t, ctx.TSAliasCache)
 	project, ok := ctx.ProjectIndex.LookupRelPath("src/app.ts")
 	require.True(t, ok)
-	require.Equal(t, filepath.Base(root), project.ID)
+	require.Equal(t, ".", project.ID)
 }
 
 func TestScanLayoutDiscoversWorkspaceRepos(t *testing.T) {
@@ -102,7 +103,7 @@ replace example.com/lib => ./third_party/lib
 
 	project, ok := layout.Repos[0].ProjectIndex.LookupRelPath("third_party/lib/lib.go")
 	require.True(t, ok)
-	require.Equal(t, "lib", project.ID)
+	require.Equal(t, "third_party/lib", project.ID)
 	require.Equal(t, "third_party/lib", project.RelRoot)
 	require.Len(t, layout.Repos[0].Manifests, 1)
 	require.Equal(t, "./third_party/lib", layout.Repos[0].Manifests[0].Replace)

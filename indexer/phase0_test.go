@@ -102,7 +102,7 @@ func TestPhase0PreScan_ProjectIndex(t *testing.T) {
 	require.NotNil(t, idx.prectx.ProjectIndex)
 	project, ok := idx.prectx.ProjectIndex.LookupRelPath("services/order/main.go")
 	require.True(t, ok)
-	assert.Equal(t, "order", project.ID)
+	assert.Equal(t, "services/order", project.ID)
 	assert.Equal(t, filepath.Join(dir, "services", "order"), project.Root)
 }
 

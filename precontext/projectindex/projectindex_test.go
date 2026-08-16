@@ -19,7 +19,7 @@ func TestLookupRelPathUsesLongestProjectRoot(t *testing.T) {
 
 	project, ok := idx.LookupRelPath("services/order/main.go")
 	require.True(t, ok)
-	require.Equal(t, "order", project.ID)
+	require.Equal(t, "services/order", project.ID)
 	require.Equal(t, filepath.Join(root, "services", "order"), project.Root)
 	require.Equal(t, "services/order", project.RelRoot)
 }
@@ -34,7 +34,7 @@ func TestLookupRelPathMatchesRootProject(t *testing.T) {
 
 	project, ok := idx.LookupRelPath("src/app.ts")
 	require.True(t, ok)
-	require.Equal(t, filepath.Base(root), project.ID)
+	require.Equal(t, ".", project.ID)
 	require.Equal(t, ".", project.RelRoot)
 }
 
@@ -44,6 +44,23 @@ func TestLookupRelPathNoProject(t *testing.T) {
 
 	_, ok := idx.LookupRelPath("main.go")
 	require.False(t, ok)
+}
+
+func TestLookupRelPathDistinguishesSameNamedProjects(t *testing.T) {
+	root := t.TempDir()
+	writeProjectIndexFile(t, root, "services/api/go.mod", "module services/api\n")
+	writeProjectIndexFile(t, root, "tools/api/go.mod", "module tools/api\n")
+
+	idx := New()
+	require.NoError(t, idx.ScanRepo(root))
+
+	services, ok := idx.LookupRelPath("services/api/main.go")
+	require.True(t, ok)
+	require.Equal(t, "services/api", services.ID)
+
+	tools, ok := idx.LookupRelPath("tools/api/main.go")
+	require.True(t, ok)
+	require.Equal(t, "tools/api", tools.ID)
 }
 
 func writeProjectIndexFile(t *testing.T, root, relPath, content string) {

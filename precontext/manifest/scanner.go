@@ -22,6 +22,11 @@ type Spec struct {
 
 // ScanRoot scans the repository root for known dependency manifests and returns the dependency descriptions.
 func ScanRoot(absRoot string) []Spec {
+	return ScanProject(absRoot)
+}
+
+// ScanProject scans one project root for dependency manifests.
+func ScanProject(absRoot string) []Spec {
 	var allSpecs []Spec
 	if data, err := os.ReadFile(filepath.Join(absRoot, "go.mod")); err == nil {
 		allSpecs = append(allSpecs, ParseGoMod(data)...)

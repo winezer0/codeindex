@@ -63,6 +63,9 @@ func (idx *Index) ScanRepo(root string) error {
 		idx.ordered = append(idx.ordered, rel)
 	}
 	sort.Slice(idx.ordered, func(i, j int) bool {
+		if len(idx.ordered[i]) == len(idx.ordered[j]) {
+			return idx.ordered[i] < idx.ordered[j]
+		}
 		return len(idx.ordered[i]) > len(idx.ordered[j])
 	})
 	return err
@@ -93,10 +96,24 @@ func (idx *Index) addProjectLocked(root, path string) {
 	}
 	rel = normalizeRel(rel)
 	idx.projects[rel] = Project{
-		ID:      filepath.Base(path),
+		ID:      rel,
 		Root:    path,
 		RelRoot: rel,
 	}
+}
+
+// Projects returns all discovered projects in deterministic root-depth order.
+func (idx *Index) Projects() []Project {
+	if idx == nil {
+		return nil
+	}
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	projects := make([]Project, 0, len(idx.projects))
+	for _, relRoot := range idx.ordered {
+		projects = append(projects, idx.projects[relRoot])
+	}
+	return projects
 }
 
 func shouldSkipDir(root, path string) bool {

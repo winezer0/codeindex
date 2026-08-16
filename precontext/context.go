@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/precontext/manifest"
+	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/repoindex"
@@ -28,6 +29,7 @@ type Context struct {
 	ExcludedRelRoots []string
 	PackageIndex     *pkgindex.PackageIndex
 	ProjectIndex     *projectindex.Index
+	ModuleIndex      *moduleindex.Index
 	TSAliasCache     *tsalias.Cache
 	Errors           []error
 }
@@ -39,6 +41,7 @@ type ScanInput struct {
 	WorkspaceID  string
 	PackageIndex *pkgindex.PackageIndex
 	ProjectIndex *projectindex.Index
+	ModuleIndex  *moduleindex.Index
 	TSAliasCache *tsalias.Cache
 }
 
@@ -75,6 +78,7 @@ func Scan(input ScanInput) *Context {
 	ctx.loadTSAlias(root)
 	ctx.scanPackageIndex(root)
 	ctx.scanProjectIndex(root)
+	ctx.scanModuleIndex()
 	return ctx
 }
 
@@ -111,4 +115,13 @@ func (ctx *Context) scanProjectIndex(root string) {
 	if err := ctx.ProjectIndex.ScanRepo(root); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 	}
+}
+
+func (ctx *Context) scanModuleIndex() {
+	index, err := moduleindex.Scan(ctx.ProjectIndex)
+	if err != nil {
+		ctx.Errors = append(ctx.Errors, err)
+		return
+	}
+	ctx.ModuleIndex = index
 }

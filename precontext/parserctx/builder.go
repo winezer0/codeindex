@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/precontext/manifest"
+	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
@@ -22,6 +23,7 @@ type Input struct {
 	ModuleSpecs  []manifest.Spec
 	PackageIndex *pkgindex.PackageIndex
 	ProjectIndex *projectindex.Index
+	ModuleIndex  *moduleindex.Index
 	TSAliasCache *tsalias.Cache
 	ImportNames  basetypes.ImportNames
 }
@@ -33,6 +35,14 @@ func Build(input Input) *basetypes.ParserContext {
 	projectID := project.ID
 	projectRoot := project.Root
 	moduleName := detectModuleName(input.RelPath, projectID, input.PackageIndex)
+	moduleDeps := input.ModuleSpecs
+	if input.ModuleIndex != nil {
+		if module, ok := input.ModuleIndex.LookupRelPath(input.RelPath); ok {
+			projectID = module.ProjectID
+			projectRoot = module.Root
+			moduleDeps = module.Dependencies
+		}
+	}
 	return &basetypes.ParserContext{
 		Workspace: &basetypes.WorkspaceContext{
 			Root:        root,
@@ -44,7 +54,7 @@ func Build(input Input) *basetypes.ParserContext {
 			Root:          projectRoot,
 			Language:      input.Language,
 			ModuleName:    moduleName,
-			Dependencies:  dependencies(input.ModuleSpecs),
+			Dependencies:  dependencies(moduleDeps),
 			WorkspacePkgs: workspacePkgs(input.PackageIndex),
 			PathAliases:   pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
 			ImportNames:   input.ImportNames,

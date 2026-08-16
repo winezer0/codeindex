@@ -46,7 +46,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	parsedNode := basetypes.ParseUnifiedNodeID(node.ID)
 	require.Equal(t, "workspace-a", parsedNode.WorkspaceID)
 	require.Equal(t, "platform-repo", parsedNode.RepoPrefix)
-	require.Equal(t, "order", parsedNode.ProjectID)
+	require.Equal(t, "services/order", parsedNode.ProjectID)
 	require.NotEqual(t, oldID, node.ID)
 	require.Equal(t, node.ID, result.Edges[0].From)
 	require.Equal(t, node.ID, result.Edges[0].To)
@@ -56,7 +56,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	require.False(t, parsedUnresolved.IsResolved)
 	require.Equal(t, "workspace-a", parsedUnresolved.WorkspaceID)
 	require.Equal(t, "platform-repo", parsedUnresolved.RepoPrefix)
-	require.Equal(t, "order", parsedUnresolved.ProjectID)
+	require.Equal(t, "services/order", parsedUnresolved.ProjectID)
 }
 
 func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
@@ -75,4 +75,39 @@ func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	idx.applyIdentityScope(root, "main.go", result)
 
 	require.Equal(t, externalID, result.Edges[0].To)
+}
+
+func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
+	root := t.TempDir()
+	projectDir := filepath.Join(root, "services", "order")
+	require.NoError(t, os.MkdirAll(projectDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(projectDir, "go.mod"), []byte("module example/order\n"), 0o644))
+
+	node := &basetypes.Node{
+		Kind:        basetypes.KindFunction,
+		Name:        "Run",
+		FilePath:    "services/order/main.go",
+		StartLine:   3,
+		Language:    basetypes.LanguageGo,
+		ProjectID:   "wrong-project",
+		WorkspaceID: "wrong-workspace",
+		RepoPrefix:  "wrong-repo",
+		Meta: map[string]any{
+			basetypes.MetaProjectID:   "wrong-project",
+			basetypes.MetaWorkspaceID: "wrong-workspace",
+			basetypes.MetaRepoPrefix:  "wrong-repo",
+		},
+	}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}}
+	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
+	idx.Phase0PreScan(root)
+
+	idx.applyIdentityScope(root, node.FilePath, result)
+
+	parsed := basetypes.ParseUnifiedNodeID(node.ID)
+	require.Equal(t, "services/order", node.ProjectID)
+	require.Equal(t, "services/order", parsed.ProjectID)
+	require.Equal(t, "platform-repo", node.Meta[basetypes.MetaRepoPrefix])
+	require.Equal(t, "workspace-a", node.Meta[basetypes.MetaWorkspaceID])
+	require.Equal(t, "services/order", node.Meta[basetypes.MetaProjectID])
 }
