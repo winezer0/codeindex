@@ -105,20 +105,45 @@ func buildDispatchIndex(p *DispatchProjector, reader graph_store.Reader) {
 }
 
 func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader graph_store.ContextProjectionReader) error {
-	nodes, err := reader.AllNodesContext(ctx)
-	if err != nil {
-		return err
+	var (
+		nodes []*basetypes.Node
+		edges []*basetypes.Edge
+		err   error
+	)
+	if snapshotReader, ok := reader.(graph_store.ContextProjectionSnapshotReader); ok {
+		nodes, edges, err = snapshotReader.ProjectionInputsContext(ctx)
+		if err != nil {
+			return err
+		}
+	} else {
+		nodes, err = reader.AllNodesContext(ctx)
+		if err != nil {
+			return err
+		}
+		edges, err = reader.AllEdgesContext(ctx)
+		if err != nil {
+			return err
+		}
 	}
-	edges, err := reader.AllEdgesContext(ctx)
-	if err != nil {
-		return err
-	}
-	nodesByID, err := reader.GetNodesByIDsContext(ctx, dispatchNodeIDs(edges))
-	if err != nil {
-		return err
+	nodesByID := nodesByID(nodes)
+	if len(nodesByID) == 0 && len(edges) > 0 {
+		nodesByID, err = reader.GetNodesByIDsContext(ctx, dispatchNodeIDs(edges))
+		if err != nil {
+			return err
+		}
 	}
 	buildDispatchIndexFrom(p, nodes, edges, nodesByID)
 	return contextError(ctx)
+}
+
+func nodesByID(nodes []*basetypes.Node) map[string]*basetypes.Node {
+	out := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node != nil && node.ID != "" {
+			out[node.ID] = node
+		}
+	}
+	return out
 }
 
 func buildDispatchIndexFrom(p *DispatchProjector, nodes []*basetypes.Node, edges []*basetypes.Edge, nodesByID map[string]*basetypes.Node) {

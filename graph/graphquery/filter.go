@@ -79,6 +79,7 @@ const (
 	DiagnosticEmptyFamily   = "empty_relation_family"
 )
 
+// Deprecated: use AllEdgesContext from a context-aware production path.
 // AllEdges returns all edges matching the filter conditions.
 func AllEdges(reader graph_store.Reader, opts FilterOptions) []*basetypes.Edge {
 	if reader == nil {
@@ -87,6 +88,7 @@ func AllEdges(reader graph_store.Reader, opts FilterOptions) []*basetypes.Edge {
 	return FilterEdges(reader.AllEdges(), opts)
 }
 
+// Deprecated: use OutEdgesContext from a context-aware production path.
 // OutEdges returns outgoing edges matching the filter conditions.
 func OutEdges(reader graph_store.Reader, nodeID string, opts FilterOptions) []*basetypes.Edge {
 	if reader == nil {
@@ -95,6 +97,7 @@ func OutEdges(reader graph_store.Reader, nodeID string, opts FilterOptions) []*b
 	return FilterEdges(reader.GetOutEdges(nodeID), opts)
 }
 
+// Deprecated: use InEdgesContext from a context-aware production path.
 // InEdges returns incoming edges matching the filter conditions.
 func InEdges(reader graph_store.Reader, nodeID string, opts FilterOptions) []*basetypes.Edge {
 	if reader == nil {

@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
 var _ graph_store.ContextReaderV2 = (*Store)(nil)
+var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
 
 // GetNodeContext reads one node with a context-aware SQLite query.
 func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
@@ -68,30 +70,49 @@ func (s *Store) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	out := make(map[string][]*basetypes.Edge, len(ids))
-	for _, id := range ids {
-		edges, err := s.GetOutEdgesContext(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		out[id] = edges
-	}
-	return out, nil
+	return s.queryEdgesByNodeIDsContext(ctx, ids, "from_id", func(edge *basetypes.Edge) string { return edge.From })
 }
 
 func (s *Store) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	out := make(map[string][]*basetypes.Edge, len(ids))
-	for _, id := range ids {
-		edges, err := s.GetInEdgesContext(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		out[id] = edges
+	return s.queryEdgesByNodeIDsContext(ctx, ids, "to_id", func(edge *basetypes.Edge) string { return edge.To })
+}
+
+// ProjectionInputsContext reads all nodes and edges in one SQLite read
+// transaction. Dispatch projection must not combine two independently timed
+// statements: a concurrent writer could otherwise produce a mixed graph.
+func (s *Store) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, nil, err
 	}
-	return out, nil
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, nil, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+	nodes, err := queryNodesRowsContext(ctx, tx, `SELECT `+lookupNodeCols+` FROM nodes`)
+	if err != nil {
+		return nil, nil, err
+	}
+	edges, err := queryEdgesRowsContext(ctx, tx, `SELECT `+lookupEdgeCols+` FROM edges`)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := contextErr(ctx); err != nil {
+		return nil, nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	committed = true
+	return nodes, edges, nil
 }
 
 // AllNodesContext scans all nodes with a context-aware SQLite query.
@@ -248,7 +269,13 @@ func scanStatsContext(ctx context.Context, stmt *sql.Stmt, add func(string, int)
 func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetypes.Node, error) {
 	args := stringArgs(ids)
 	query := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE id IN (` + placeholders(len(args)) + `)`
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	return queryNodesRowsContext(ctx, s.db, query, args...)
+}
+
+func queryNodesRowsContext(ctx context.Context, queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, query string, args ...any) ([]*basetypes.Node, error) {
+	rows, err := queryer.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -265,6 +292,57 @@ func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetyp
 		return nil, err
 	}
 	return out, nil
+}
+
+func queryEdgesRowsContext(ctx context.Context, queryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, query string, args ...any) ([]*basetypes.Edge, error) {
+	rows, err := queryer.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*basetypes.Edge
+	for rows.Next() {
+		edge, scanErr := scanEdge(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		out = append(out, edge)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *Store) queryEdgesByNodeIDsContext(ctx context.Context, ids []string, column string, key func(*basetypes.Edge) string) (map[string][]*basetypes.Edge, error) {
+	uniq := uniqueIDs(ids)
+	if len(uniq) == 0 {
+		return nil, nil
+	}
+	out := make(map[string][]*basetypes.Edge, len(uniq))
+	for _, id := range uniq {
+		out[id] = nil
+	}
+	for start := 0; start < len(uniq); start += lookupChunkSize {
+		end := start + lookupChunkSize
+		if end > len(uniq) {
+			end = len(uniq)
+		}
+		chunk := uniq[start:end]
+		query := `SELECT ` + lookupEdgeCols + ` FROM edges WHERE ` + column + ` IN (` + strings.Repeat("?,", len(chunk)-1) + `?)`
+		edges, err := queryEdgesRowsContext(ctx, s.db, query, stringArgs(chunk)...)
+		if err != nil {
+			return nil, err
+		}
+		for _, edge := range edges {
+			if edge != nil {
+				out[key(edge)] = append(out[key(edge)], edge)
+			}
+		}
+	}
+	return out, contextErr(ctx)
 }
 
 func (s *Store) queryEdgesContext(ctx context.Context, stmt *sql.Stmt, id string) ([]*basetypes.Edge, error) {

@@ -61,7 +61,6 @@ func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResu
 	if e == nil || e.view == nil {
 		return QueryResult{}
 	}
-	e.view.resetError()
 	policy := normalizePolicy(request.Policy)
 	var result QueryResult
 	switch request.Direction {
@@ -100,7 +99,6 @@ func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResu
 			Code: "no_path", From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
 		})
 	}
-	result.Error = e.view.queryError()
 	return result
 }
 

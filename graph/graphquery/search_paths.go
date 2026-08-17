@@ -93,7 +93,11 @@ func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets ma
 		state := queue[0]
 		queue = queue[1:]
 		result.Visited++
-		edges := e.traversalEdges(ctx, state.node, reverse, policy)
+		edges, err := e.traversalEdges(ctx, state.node, reverse, policy)
+		if err != nil {
+			result.Error = err
+			return result
+		}
 		observeEdges(&result, edges)
 		if state.depth >= policy.MaxDepth {
 			result.Truncated = true
@@ -128,11 +132,11 @@ func (e *QueryEngine) enumerateRoot(ctx context.Context, root string, targets ma
 	return result
 }
 
-func (e *QueryEngine) traversalEdges(ctx context.Context, nodeID string, reverse bool, policy Policy) []*basetypes.Edge {
+func (e *QueryEngine) traversalEdges(ctx context.Context, nodeID string, reverse bool, policy Policy) ([]*basetypes.Edge, error) {
 	if reverse {
-		return e.view.Incoming(ctx, nodeID, policy)
+		return e.view.IncomingContext(ctx, nodeID, policy)
 	}
-	return e.view.Outgoing(ctx, nodeID, policy)
+	return e.view.OutgoingContext(ctx, nodeID, policy)
 }
 
 func (e *QueryEngine) recordEnumeratedPath(result *QueryResult, state pathState, targets map[string]struct{}, leaf, reverse bool) bool {
@@ -167,6 +171,9 @@ func mergePathResults(result, part QueryResult, policy Policy) QueryResult {
 	result.Visited += part.Visited
 	result.Stats = mergeQueryStats(result.Stats, part.Stats)
 	result.Truncated = result.Truncated || part.Truncated
+	if result.Error == nil {
+		result.Error = part.Error
+	}
 	seen := make(map[string]struct{}, len(result.Paths)+len(part.Paths))
 	for _, path := range result.Paths {
 		seen[pathKey(path)] = struct{}{}

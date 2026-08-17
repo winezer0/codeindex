@@ -21,6 +21,8 @@ func RawFromQueryResult(result QueryResult) RawVulnerabilityResult {
 }
 
 // RawFromQueryResultWithReader converts a query result and loads its original graph nodes.
+// Deprecated: use RawFromQueryResult and hydrate through a context-aware
+// reader in the production composition root.
 func RawFromQueryResultWithReader(result QueryResult, reader graph_store.Reader) RawVulnerabilityResult {
 	return RawVulnerabilityResult{QueryResult: result, Nodes: collectResultNodes(reader, result)}
 }
@@ -31,6 +33,8 @@ func (r QueryResult) Raw() RawVulnerabilityResult {
 }
 
 // RawWithReader converts a query result and loads its original graph nodes.
+// Deprecated: use Raw and context-aware hydration in the production
+// composition root.
 func (r QueryResult) RawWithReader(reader graph_store.Reader) RawVulnerabilityResult {
 	return RawFromQueryResultWithReader(r, reader)
 }

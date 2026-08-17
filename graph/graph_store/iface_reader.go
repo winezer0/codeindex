@@ -54,6 +54,15 @@ type ContextProjectionReader interface {
 	ContextSnapshotReader
 }
 
+// ContextProjectionSnapshotReader provides the atomic node/edge input used to
+// build a graph projection. Persistent readers should implement this when the
+// backend can guarantee that both collections come from one read snapshot.
+// Callers may fall back to ContextProjectionReader for readers without this
+// stronger capability.
+type ContextProjectionSnapshotReader interface {
+	ProjectionInputsContext(context.Context) ([]*basetypes.Node, []*basetypes.Edge, error)
+}
+
 // ContextReaderV2 is the complete context-aware read contract used by the
 // graph query engine. ContextReader is kept as the lower-level extension so
 // existing adapters can migrate incrementally without changing Reader.

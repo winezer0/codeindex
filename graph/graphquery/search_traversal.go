@@ -85,7 +85,11 @@ func (e *QueryEngine) forwardRoot(ctx context.Context, start string, targets []s
 			}
 			continue
 		}
-		edges := e.view.Outgoing(ctx, state.node, policy)
+		edges, err := e.view.OutgoingContext(ctx, state.node, policy)
+		if err != nil {
+			result.Error = err
+			return result
+		}
 		observeEdges(&result, edges)
 		if len(edges) > policy.MaxFanout {
 			edges = edges[:policy.MaxFanout]
@@ -163,7 +167,11 @@ func (e *QueryEngine) reverseRoot(ctx context.Context, sink string, sources []st
 			}
 			continue
 		}
-		edges := e.view.Incoming(ctx, state.node, policy)
+		edges, err := e.view.IncomingContext(ctx, state.node, policy)
+		if err != nil {
+			result.Error = err
+			return result
+		}
 		observeEdges(&result, edges)
 		if len(edges) > policy.MaxFanout {
 			edges = edges[:policy.MaxFanout]
@@ -208,6 +216,10 @@ func (e *QueryEngine) bidirectional(ctx context.Context, starts, targets []strin
 				return result
 			}
 			pair := e.bidirectionalPair(ctx, start, target, policy)
+			if pair.Error != nil {
+				result.Error = pair.Error
+				return result
+			}
 			result.Visited += pair.Visited
 			result.Stats = mergeQueryStats(result.Stats, pair.Stats)
 			result.Truncated = result.Truncated || pair.Truncated
@@ -229,6 +241,14 @@ func (e *QueryEngine) bidirectionalPair(ctx context.Context, start, target strin
 	left := e.forwardMap(ctx, []string{start}, policy)
 	right := e.reverseMap(ctx, []string{target}, policy)
 	result := QueryResult{Visited: left.visited + right.visited, Truncated: left.truncated || right.truncated}
+	if left.err != nil {
+		result.Error = left.err
+		return result
+	}
+	if right.err != nil {
+		result.Error = right.err
+		return result
+	}
 	result.Stats = mergeQueryStats(left.stats, right.stats)
 	var best *Path
 	for meet, leftPath := range left.paths {
@@ -267,6 +287,7 @@ type traversalMap struct {
 	visited   int
 	truncated bool
 	stats     QueryStats
+	err       error
 }
 
 func (e *QueryEngine) forwardMap(ctx context.Context, starts []string, policy Policy) traversalMap {
@@ -297,10 +318,15 @@ func (e *QueryEngine) buildMap(ctx context.Context, roots []string, policy Polic
 			continue
 		}
 		var edges []*basetypes.Edge
+		var err error
 		if reverse {
-			edges = e.view.Incoming(ctx, state.node, policy)
+			edges, err = e.view.IncomingContext(ctx, state.node, policy)
 		} else {
-			edges = e.view.Outgoing(ctx, state.node, policy)
+			edges, err = e.view.OutgoingContext(ctx, state.node, policy)
+		}
+		if err != nil {
+			result.err = err
+			return result
 		}
 		observeStats(&result.stats, edges)
 		if len(edges) > policy.MaxFanout {

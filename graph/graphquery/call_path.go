@@ -51,6 +51,8 @@ type CallPathTracer struct {
 	contextReader graph_store.ContextReader
 }
 
+// Deprecated: use NewContextCallPathTracer for production queries. This
+// constructor cannot propagate backend errors through the legacy Reader API.
 func NewCallPathTracer(reader graph_store.Reader) *CallPathTracer {
 	return &CallPathTracer{reader: reader}
 }
