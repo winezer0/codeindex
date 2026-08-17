@@ -348,7 +348,7 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 		parents := append([]*basetypes.Edge(nil), forwardParents[id]...)
 		sort.SliceStable(parents, func(i, j int) bool { return edgeSortKey(parents[i]) < edgeSortKey(parents[j]) })
 		for _, edge := range parents {
-			if edge == nil || forward[edge.From]+1 != forward[id] || forward[id]+reverse[id] != best {
+			if edge == nil || forward[edge.From]+1 != forward[id] || !shortestPrefix(forward, reverse, id, best) {
 				continue
 			}
 			buildLeft(edge.From, append(nodes, edge.From), append(edges, edge))
@@ -375,7 +375,7 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 			nextEdges := append([]*basetypes.Edge(nil), reverseNext[id]...)
 			sort.SliceStable(nextEdges, func(i, j int) bool { return edgeSortKey(nextEdges[i]) < edgeSortKey(nextEdges[j]) })
 			for _, edge := range nextEdges {
-				if edge == nil || reverse[edge.To]+1 != reverse[id] || forward[id]+reverse[id] != best {
+				if edge == nil || reverse[edge.To]+1 != reverse[id] || !shortestSuffix(forward, reverse, id, best) {
 					continue
 				}
 				buildRight(edge.To, append(nodes, edge.To), append(edges, edge))
@@ -384,6 +384,33 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 		buildRight(base.Nodes[len(base.Nodes)-1], base.Nodes, base.Edges)
 	}
 	return paths
+}
+
+func shortestPrefix(forward, reverse map[string]int, id string, best int) bool {
+	left, ok := forward[id]
+	if !ok || left > best {
+		return false
+	}
+	if right, exists := reverse[id]; exists {
+		return left+right == best
+	}
+	// A one-sided search may reach the target before the reverse frontier has
+	// expanded. Such nodes are still valid shortest-path prefixes; the final
+	// meet is the target itself.
+	return id != "" && left <= best
+}
+
+func shortestSuffix(forward, reverse map[string]int, id string, best int) bool {
+	right, ok := reverse[id]
+	if !ok || right > best {
+		return false
+	}
+	if left, exists := forward[id]; exists {
+		return left+right == best
+	}
+	// The reverse frontier may contain the shortest suffix after the forward
+	// search has already stopped. Continue following that suffix to the target.
+	return id != "" && right <= best
 }
 
 func hasTruncationGap(gaps []CallPathGap) bool {

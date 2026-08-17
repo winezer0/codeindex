@@ -1,0 +1,25 @@
+package graphquery
+
+import (
+	"context"
+	"strconv"
+	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestCallPathTracerLongOneSidedSearch(t *testing.T) {
+	graph := graph_memory.New()
+	for i := 0; i < 256; i++ {
+		id := "node-" + strconv.Itoa(i)
+		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+		if i > 0 {
+			graph.AddEdge(&basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
+		}
+	}
+	result, err := NewCallPathTracer(graph).Trace(context.Background(), "node-0", "node-255", CallPathPolicy{MaxDepth: 256, MaxPaths: 1, ScanBudget: 1000})
+	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Edges) != 255 {
+		t.Fatalf("Trace() = %+v, %v", result, err)
+	}
+}
