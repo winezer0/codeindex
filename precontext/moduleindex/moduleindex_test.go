@@ -66,6 +66,41 @@ func TestLookupRelPathReturnsNoModuleOutsideProjects(t *testing.T) {
 	}
 }
 
+func TestScanDetectsSupportedLanguageModuleContexts(t *testing.T) {
+	tests := []struct {
+		name, manifest, content, source, wantName, wantLanguage string
+	}{
+		{"go", "go.mod", "module example/go\n", "src\\main.go", "example/go", "go"},
+		{"javascript", "package.json", `{"name":"@example/app"}`, "src\\index.ts", "@example/app", "javascript"},
+		{"rust", "Cargo.toml", "[package]\nname = \"example-rs\"\n", "src\\lib.rs", "example-rs", "rust"},
+		{"python", "pyproject.toml", "[project]\nname = \"example-py\"\n", "src\\main.py", "example-py", "python"},
+		{"java", "pom.xml", "<project><artifactId>example-java</artifactId></project>", "src\\Main.java", "example-java", "java"},
+		{"php", "composer.json", `{"name":"example/php"}`, "src\\Main.php", "example/php", "php"},
+		{"gradle", "build.gradle", `rootProject.name = "example-gradle"`, "src\\Main.java", "example-gradle", "java"},
+		{"kotlin", "build.gradle.kts", `rootProject.name = "example-kotlin"`, "src\\Main.kt", "example-kotlin", "kotlin"},
+		{"ruby", "Gemfile", "spec.name = \"example-gem\"\ngem \"rails\", \"~> 7.0\"\n", "lib\\example.rb", "example-gem", "ruby"},
+		{"elixir", "mix.exs", "def project, do: [app: :example_app]\n", "lib\\example.ex", "example_app", "elixir"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeModuleFile(t, root, tc.manifest, tc.content)
+			projects := projectindex.New()
+			if err := projects.ScanRepo(root); err != nil {
+				t.Fatal(err)
+			}
+			modules, err := Scan(projects)
+			if err != nil {
+				t.Fatal(err)
+			}
+			module, ok := modules.LookupRelPath(tc.source)
+			if !ok || module.Name != tc.wantName || module.Language != tc.wantLanguage || module.ProjectID != "." {
+				t.Fatalf("module = %#v, found = %v", module, ok)
+			}
+		})
+	}
+}
+
 func writeModuleFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	path := filepath.Join(root, filepath.FromSlash(relPath))

@@ -382,6 +382,7 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 		combined.ContractCrossRepoMatchCount += repoResult.ContractCrossRepoMatchCount
 		combined.ContextContractRebuilt = combined.ContextContractRebuilt || repoResult.ContextContractRebuilt
 		combined.ScopeRepairCount += repoResult.ScopeRepairCount
+		combined.ScopeRepairStats.Add(repoResult.ScopeRepairStats)
 		combined.Resolution.Merge(repoResult.Resolution)
 	}
 	combined.DurationMs = result.DurationMs

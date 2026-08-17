@@ -8,9 +8,9 @@ import (
 )
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.
-func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) int {
+func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) ScopeRepairStats {
 	if result == nil {
-		return 0
+		return ScopeRepairStats{}
 	}
 
 	projectID := idx.projectIDForRelPath(relPath)
@@ -21,28 +21,42 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 	return repairs
 }
 
-func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID string) int {
-	count := 0
+func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID string) ScopeRepairStats {
+	var stats ScopeRepairStats
 	for _, node := range result.Nodes {
-		if node != nil && (node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, projectID)) {
-			count++
+		if node == nil {
+			continue
+		}
+		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, projectID) {
+			stats.Nodes++
+		}
+		if node.FilePath != scopedFilePath(node.FilePath) {
+			stats.Paths++
 		}
 	}
 	for _, edge := range result.Edges {
 		if edge == nil {
 			continue
 		}
-		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, projectID) {
-			count++
+		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, projectID) || edge.SourceFile != scopedFilePath(edge.SourceFile) {
+			stats.Edges++
+			if edge.SourceFile != scopedFilePath(edge.SourceFile) {
+				stats.Paths++
+			}
 		}
 		if edge.To != "" && !basetypes.IsExternalSource(edge.Source) && basetypes.IsCanonicalUnresolvedTarget(edge.To) {
 			toNode := basetypes.ParseToNode(edge.To)
 			if toNode.ID != "" && (toNode.RepoPrefix != repoPrefix || toNode.WorkspaceID != workspaceID || toNode.ProjectID != projectID) {
-				count++
+				stats.Targets++
 			}
 		}
 	}
-	return count
+	for _, value := range result.ConstValues {
+		if value != nil && value.FilePath != scopedFilePath(value.FilePath) {
+			stats.Paths++
+		}
+	}
+	return stats
 }
 
 func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, projectID string) bool {
@@ -70,6 +84,7 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID string
 			continue
 		}
 		oldID := node.ID
+		node.FilePath = scopedFilePath(node.FilePath)
 		idx.applyNodeScope(node, projectID)
 		node.InitID()
 		if oldID != "" {
@@ -97,6 +112,7 @@ func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string
 		if edge == nil {
 			continue
 		}
+		edge.SourceFile = scopedFilePath(edge.SourceFile)
 		if id, ok := idMap[edge.From]; ok {
 			edge.From = id
 		}
@@ -148,6 +164,7 @@ func (idx *Indexer) rewriteScopedConstValues(values []*basetypes.ConstValue, idM
 		if value == nil {
 			continue
 		}
+		value.FilePath = scopedFilePath(value.FilePath)
 		if id, ok := idMap[value.NodeID]; ok {
 			value.NodeID = id
 		}

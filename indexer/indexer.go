@@ -60,6 +60,10 @@ type Indexer struct {
 	rootPath    string
 	importNames importconfig.Overrides
 	phase1Stats phase1Profile
+
+	// contextContractRebuild marks a stale persisted graph. A stale graph must
+	// be replaced through the scoped shadow transaction before it is removed.
+	contextContractRebuild bool
 }
 
 // NewRegistry creates the standard parser registry owned by codeindex.
@@ -245,7 +249,10 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.logPhase("index.phase1_walk", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
-	swapRes := idx.maybeShadowSwap(len(files))
+	swapRes, err := idx.maybeShadowSwap(len(files))
+	if err != nil {
+		return nil, err
+	}
 	defer idx.restoreShadow(swapRes)
 
 	relPaths := make([]string, 0, len(files))
@@ -281,7 +288,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})
-	if err := idx.drainShadow(swapRes); err != nil {
+	if err := idx.drainShadow(&swapRes, files); err != nil {
 		return nil, fmt.Errorf("drain shadow: %w", err)
 	}
 	idx.logPhase("index.drain_shadow", phaseStart)
@@ -290,8 +297,10 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 
 	res.Resolution = resolver.BuildResolutionReport(idx.graph)
 	res.DurationMs = time.Since(start).Milliseconds()
-	if err := idx.persistIndexMetadata(files); err != nil {
-		return nil, err
+	if !swapRes.metadataCommitted {
+		if err := idx.persistIndexMetadata(files); err != nil {
+			return nil, err
+		}
 	}
 	return res, nil
 }

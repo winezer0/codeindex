@@ -53,6 +53,12 @@ func ScanProject(absRoot string) []Spec {
 			allSpecs = append(allSpecs, ParseGradleDependencies(data)...)
 		}
 	}
+	if data, err := os.ReadFile(filepath.Join(absRoot, "Gemfile")); err == nil {
+		allSpecs = append(allSpecs, ParseGemfile(data)...)
+	}
+	if data, err := os.ReadFile(filepath.Join(absRoot, "mix.exs")); err == nil {
+		allSpecs = append(allSpecs, ParseMixExs(data)...)
+	}
 	return allSpecs
 }
 

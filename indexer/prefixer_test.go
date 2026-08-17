@@ -111,3 +111,22 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	require.Equal(t, "workspace-a", node.Meta[basetypes.MetaWorkspaceID])
 	require.Equal(t, "services/order", node.Meta[basetypes.MetaProjectID])
 }
+
+func TestApplyIdentityScopeNormalizesPathSeparators(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace"}
+	idx.Phase0PreScan(root)
+	result := &basetypes.ExtractionResult{
+		Nodes:       []*basetypes.Node{{Kind: basetypes.KindFunction, Name: "Run", FilePath: `services\order\main.go`}},
+		Edges:       []*basetypes.Edge{{SourceFile: `services\order\main.go`}},
+		ConstValues: []*basetypes.ConstValue{{FilePath: `services\order\main.go`}},
+	}
+
+	repairs := idx.applyIdentityScope(root, "services/order/main.go", result)
+	require.Equal(t, 3, repairs.Paths)
+	require.Greater(t, repairs.Total(), 0)
+	require.Equal(t, "services/order/main.go", result.Nodes[0].FilePath)
+	require.Equal(t, "services/order/main.go", result.Edges[0].SourceFile)
+	require.Equal(t, "services/order/main.go", result.ConstValues[0].FilePath)
+}

@@ -3,6 +3,7 @@ package indexer
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"go.uber.org/zap"
@@ -14,25 +15,45 @@ const (
 	contextContractKey     = "__codeindex_context_contract"
 )
 
+// extractorVersions is bumped when a language extractor changes the shape or
+// identity semantics of its graph output. The values are deliberately owned
+// by the indexer contract rather than inferred from a dependency build.
+var extractorVersions = map[string]int{
+	"c": 1, "cpp": 1, "csharp": 1, "elixir": 1, "go": 1,
+	"java": 1, "javascript": 1, "kotlin": 1, "php": 1, "python": 1,
+	"ruby": 1, "rust": 1, "typescript": 1,
+}
+
+type contextContractMetadata struct {
+	Contract   int            `json:"__codeindex_context_contract"`
+	Extractors map[string]int `json:"extractors"`
+}
+
 // ContextContractStale reports whether persisted metadata requires a full rebuild.
 func ContextContractStale(stored string) bool {
-	var versions map[string]int
+	var versions contextContractMetadata
 	if stored == "" || json.Unmarshal([]byte(stored), &versions) != nil {
 		return true
 	}
-	return versions[contextContractKey] != ContextContractVersion
+	return versions.Contract != ContextContractVersion || !reflect.DeepEqual(versions.Extractors, extractorVersions)
 }
 
 func contextContractSnapshot() string {
-	data, err := json.Marshal(map[string]int{contextContractKey: ContextContractVersion})
+	data, err := json.Marshal(contextContractMetadata{
+		Contract:   ContextContractVersion,
+		Extractors: extractorVersions,
+	})
 	if err != nil {
 		return "{}"
 	}
 	return string(data)
 }
 
-// prepareContextContract evicts stale repository data before a full rebuild.
+// prepareContextContract records that stale repository data needs a full
+// replacement. The actual removal is deferred to the scoped shadow-load
+// transaction so a parse failure does not destroy the previous graph.
 func (idx *Indexer) prepareContextContract() (bool, error) {
+	idx.contextContractRebuild = false
 	reader, ok := idx.graph.(graph_store.RepoIndexStateReader)
 	if !ok {
 		return false, nil
@@ -48,9 +69,7 @@ func (idx *Indexer) prepareContextContract() (bool, error) {
 	if !stale {
 		return false, nil
 	}
+	idx.contextContractRebuild = true
 	idx.logger.Warn("indexer: context contract requires full rebuild", zap.String("repo", idx.repoPrefix), zap.Bool("state_found", found))
-	if nodes, edges := idx.graph.EvictRepo(idx.repoPrefix); nodes > 0 || edges > 0 {
-		idx.logger.Info("indexer: evicted stale context-contract graph", zap.String("repo", idx.repoPrefix), zap.Int("nodes", nodes), zap.Int("edges", edges))
-	}
 	return true, nil
 }

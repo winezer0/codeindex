@@ -77,6 +77,24 @@ func TestBuildUsesProjectModuleIndexAsModuleAuthority(t *testing.T) {
 	require.Equal(t, "v2.0.0", pc.Module.Dependencies["github.com/acme/lib"])
 }
 
+func TestBuildKeepsFileLanguageWhenModuleManifestIsJavaScript(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "package.json", `{"name":"example/web"}`)
+	writeTestFile(t, root, "src/app.ts", "export const app = 1\n")
+	projects := projectindex.New()
+	require.NoError(t, projects.ScanRepo(root))
+	modules, err := moduleindex.Scan(projects)
+	require.NoError(t, err)
+
+	pc := Build(Input{
+		AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules,
+	})
+
+	require.Equal(t, "example/web", pc.Module.ModuleName)
+	require.Equal(t, basetypes.LanguageTypeScript, pc.Module.Language)
+}
+
 func writeTestFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	fullPath := filepath.Join(root, filepath.FromSlash(relPath))

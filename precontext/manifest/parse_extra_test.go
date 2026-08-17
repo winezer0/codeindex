@@ -25,3 +25,23 @@ func TestParseGradleDependencies(t *testing.T) {
 		t.Fatalf("unexpected gradle dependency scopes: %#v", specs)
 	}
 }
+
+func TestParseGemfile(t *testing.T) {
+	specs := ParseGemfile([]byte("gem \"rails\", \"~> 7.0\"\ngem \"rspec\", \"~> 3.0\", group: :test\n"))
+	if len(specs) != 2 || specs[0].Path != "rails" || specs[1].Path != "rspec" || specs[1].Indirect {
+		t.Fatalf("unexpected ruby specs: %#v", specs)
+	}
+	if ParseGemfileName([]byte("spec.name = \"example-gem\"")) != "example-gem" {
+		t.Fatal("ruby project name was not detected")
+	}
+}
+
+func TestParseMixExs(t *testing.T) {
+	specs := ParseMixExs([]byte("defp deps do\n  [{:phoenix, \"~> 1.7\"}, {:credo, \"~> 1.7\", only: :dev}]\nend"))
+	if len(specs) != 2 || specs[0].Path != "credo" || !specs[0].Indirect || specs[1].Path != "phoenix" || specs[1].Indirect {
+		t.Fatalf("unexpected elixir specs: %#v", specs)
+	}
+	if ParseMixProjectName([]byte("project do\n  [app: :example_app]\nend")) != "example_app" {
+		t.Fatal("elixir project name was not detected")
+	}
+}

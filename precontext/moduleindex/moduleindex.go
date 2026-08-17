@@ -109,6 +109,8 @@ func detectModule(root string) (string, string, error) {
 		{"composer.json", "php", parseJSONName},
 		{"build.gradle", "java", parseGradleName},
 		{"build.gradle.kts", "kotlin", parseGradleName},
+		{"Gemfile", "ruby", manifest.ParseGemfileName},
+		{"mix.exs", "elixir", manifest.ParseMixProjectName},
 	}
 	for _, check := range checks {
 		data, err := os.ReadFile(filepath.Join(root, check.file))

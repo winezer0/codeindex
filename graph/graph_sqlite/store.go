@@ -844,10 +844,56 @@ func (s *Store) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 func (s *Store) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if _, err := s.db.Exec(`DELETE FROM import_bindings WHERE repo_prefix = ? AND resolution_source <> ?`, repoPrefix, basetypes.ImportBindingSourceUserConfig); err != nil {
+	tx, err := s.db.Begin()
+	if err != nil {
 		panicOnFatal(err)
+		return 0, 0
 	}
-	return s.evictByScopeLocked(s.stmtSelectRepoNodeIDs, s.stmtDeleteNodeByRepo, repoPrefix)
+	nodesRemoved, edgesRemoved, err = clearRepoDataTx(tx, repoPrefix)
+	if err != nil {
+		_ = tx.Rollback()
+		panicOnFatal(err)
+		return 0, 0
+	}
+	if err := tx.Commit(); err != nil {
+		panicOnFatal(err)
+		return 0, 0
+	}
+	return nodesRemoved, edgesRemoved
+}
+
+// clearRepoDataTx removes all generated repository data while retaining
+// user-configured import bindings. It must run inside the caller's
+// transaction so graph replacement is all-or-nothing.
+func clearRepoDataTx(tx *sql.Tx, repoPrefix string) (nodesRemoved, edgesRemoved int, err error) {
+	if err = tx.QueryRow(`SELECT COUNT(*) FROM nodes WHERE repo_prefix = ?`, repoPrefix).Scan(&nodesRemoved); err != nil {
+		return 0, 0, err
+	}
+	if err = tx.QueryRow(`SELECT COUNT(*) FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`, repoPrefix, repoPrefix).Scan(&edgesRemoved); err != nil {
+		return 0, 0, err
+	}
+	deletes := []struct {
+		query string
+		args  []any
+	}{
+		{`DELETE FROM import_bindings WHERE repo_prefix = ? AND resolution_source <> ?`, []any{repoPrefix, basetypes.ImportBindingSourceUserConfig}},
+		{`DELETE FROM file_mtimes WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM constant_values WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM ref_facts WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM churn_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM coverage_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM release_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM blame_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM repo_index_state WHERE repo_prefix = ?`, []any{repoPrefix}},
+		{`DELETE FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`, []any{repoPrefix, repoPrefix}},
+		{`DELETE FROM nodes WHERE repo_prefix = ?`, []any{repoPrefix}},
+	}
+	for _, item := range deletes {
+		if _, err = tx.Exec(item.query, item.args...); err != nil {
+			return 0, 0, err
+		}
+	}
+	return nodesRemoved, edgesRemoved, nil
 }
 
 // evictByScopeLocked is the shared file/repo eviction logic: queries all node IDs in scope,
@@ -1492,6 +1538,29 @@ func (s *Store) BeginShadowLoad() {
 	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
 }
 
+// BeginShadowLoadForRepo starts an atomic repository replacement. Existing
+// generated rows remain visible to readers until FinishShadowLoad commits;
+// AbortShadowLoad restores them unchanged.
+func (s *Store) BeginShadowLoadForRepo(repoPrefix string) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowTx != nil {
+		return
+	}
+	s.shadowErr = nil
+	tx, err := s.db.Begin()
+	if err != nil {
+		s.shadowErr = err
+		return
+	}
+	s.shadowTx = tx
+	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
+	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
+	if _, _, err := clearRepoDataTx(tx, repoPrefix); err != nil {
+		s.shadowErr = err
+	}
+}
+
 // FinishShadowLoad 完成 SQLite shadow graph 转存，返回提交错误。
 func (s *Store) AddShadowBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	s.writeMu.Lock()
@@ -1524,6 +1593,51 @@ func (s *Store) AddShadowBatch(nodes []*basetypes.Node, edges []*basetypes.Edge)
 			s.shadowErr = err
 			return err
 		}
+	}
+	return nil
+}
+
+// AddShadowImportBindings stages generated import bindings in the active
+// scoped shadow transaction. User-configured rows are never overwritten.
+func (s *Store) AddShadowImportBindings(bindings []graph_store.ImportBinding) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowErr != nil {
+		return s.shadowErr
+	}
+	if s.shadowTx == nil {
+		return fmt.Errorf("shadow load transaction is not open")
+	}
+	if err := insertImportBindings(s.shadowTx, bindings, true); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	return nil
+}
+
+// AddShadowMetadata stages file mtimes and repository freshness state in the
+// active replacement transaction. Empty mtimes are authoritative for a full
+// repository snapshot and therefore clear the previous ledger.
+func (s *Store) AddShadowMetadata(mtimes map[string]int64, state graph_store.RepoIndexState) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if s.shadowErr != nil {
+		return s.shadowErr
+	}
+	if s.shadowTx == nil {
+		return fmt.Errorf("shadow load transaction is not open")
+	}
+	if _, err := s.shadowTx.Exec(`DELETE FROM file_mtimes WHERE repo_prefix = ?`, state.RepoPrefix); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	if err := insertMtimesTx(s.shadowTx, state.RepoPrefix, mtimes); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	if err := setRepoIndexStateTx(s.shadowTx, state); err != nil {
+		s.shadowErr = err
+		return err
 	}
 	return nil
 }
@@ -1581,4 +1695,7 @@ func (s *Store) closeShadowStatements() {
 // Shadow-load batches keep the indexer's bounded memory policy while committing node and edge
 // batches together. Resolver bulk-modification APIs remain independent of this transfer path.
 var _ graph_store.ShadowLoadCapable = (*Store)(nil)
+var _ graph_store.ScopedShadowLoadCapable = (*Store)(nil)
+var _ graph_store.ScopedShadowBatchWriter = (*Store)(nil)
+var _ graph_store.ScopedShadowMetadataWriter = (*Store)(nil)
 var _ graph_store.ShadowBatchWriter = (*Store)(nil)

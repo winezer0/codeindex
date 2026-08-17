@@ -15,6 +15,29 @@ type ShadowBatchWriter interface {
 	AbortShadowLoad()
 }
 
+// ScopedShadowLoadCapable extends shadow loading with repository replacement
+// semantics. The backend must remove the target repository inside the same
+// transaction that receives the shadow rows. This keeps the previous graph
+// visible until the new graph is complete and committed.
+type ScopedShadowLoadCapable interface {
+	ShadowLoadCapable
+	BeginShadowLoadForRepo(repoPrefix string)
+}
+
+// ScopedShadowBatchWriter allows sidecar import bindings to be committed in
+// the same repository replacement transaction as nodes and edges.
+type ScopedShadowBatchWriter interface {
+	ScopedShadowLoadCapable
+	AddShadowImportBindings(bindings []ImportBinding) error
+}
+
+// ScopedShadowMetadataWriter stages the repository's file ledger and index
+// freshness metadata in the same replacement transaction as graph rows.
+type ScopedShadowMetadataWriter interface {
+	ScopedShadowBatchWriter
+	AddShadowMetadata(mtimes map[string]int64, state RepoIndexState) error
+}
+
 // SymbolHit 表示后端符号搜索结果。
 type SymbolHit struct {
 	NodeID string

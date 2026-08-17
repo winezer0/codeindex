@@ -891,5 +891,15 @@
 # 2026-08-17 context contract and manifest completion
 
 - `precontext/moduleindex.Module` now exposes package aliases derived from manifest specs; Composer and Gradle dependencies are scanned per project alongside existing ecosystems.
-- Repository index metadata stores the reserved `__codeindex_context_contract` marker in `ExtractorVersions`; stale or missing markers trigger a full repository eviction before rebuilding.
+- Repository index metadata stores the reserved `__codeindex_context_contract` marker in `ExtractorVersions`; stale or missing markers trigger a full repository replacement through the scoped shadow transaction.
 - Index results report whether a context-contract rebuild occurred and count parser scope repairs performed at the graph boundary.
+
+# 2026-08-17 atomic context rebuild and validation completion
+
+- Context-contract invalidation no longer evicts a repository before parsing. SQLite uses `ScopedShadowLoadCapable` to clear generated repository rows and stage nodes, edges, and generated import bindings in one replacement transaction; abort leaves the previous graph intact.
+- `EvictRepo` now clears generated sidecars (`file_mtimes`, constant values, ref facts, enrichment tables, and index state) while retaining user-configured import bindings.
+- Indexer scope normalization canonicalizes node, edge, and constant-fact paths with `/`; module-index and parser-context tests cover eight manifest/language combinations and preserve the actual TypeScript file language when the module manifest is JavaScript.
+- `applyIdentityScope` remains intentionally retained as the final compatibility and validation boundary. Removal requires a complete language scope matrix and production repair metrics, not only successful parser unit tests.
+- Shadow replacement now stages file mtimes and `RepoIndexState` together with graph rows and generated import bindings; the SQLite transaction is the single commit boundary for a full repository snapshot.
+- `ExtractorVersions` now records a reserved context contract plus explicit per-language extractor revisions. Bump the corresponding language revision whenever extractor output identity semantics change.
+- Ruby `Gemfile` and Elixir `mix.exs` are now scanned for module names and dependency specs. Unsupported backends must implement the scoped shadow contracts before they can replace a persisted repository safely.

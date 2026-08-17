@@ -3,6 +3,7 @@ package indexer
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,14 +21,20 @@ func TestContextContractStale(t *testing.T) {
 	if !ContextContractStale(`{"__codeindex_context_contract":1}`) {
 		t.Fatal("old context contract must require a rebuild")
 	}
-	if ContextContractStale(`{"__codeindex_context_contract":2}`) {
-		t.Fatal("current context contract must be accepted")
+	if !ContextContractStale(`{"__codeindex_context_contract":2}`) {
+		t.Fatal("context contract without extractor versions must require a rebuild")
 	}
 }
 
 func TestContextContractSnapshot(t *testing.T) {
 	if ContextContractStale(contextContractSnapshot()) {
 		t.Fatal("generated context contract must be current")
+	}
+}
+
+func TestContextContractSnapshotIncludesExtractorVersions(t *testing.T) {
+	if got := contextContractSnapshot(); !strings.Contains(got, `"extractors"`) {
+		t.Fatalf("snapshot missing extractor versions: %s", got)
 	}
 }
 
@@ -54,4 +61,8 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, result.ContextContractRebuilt)
 	require.Nil(t, store.GetNode("old"))
+	state, found, err := store.GetRepoIndexState("repo")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.False(t, ContextContractStale(state.ExtractorVersions))
 }
