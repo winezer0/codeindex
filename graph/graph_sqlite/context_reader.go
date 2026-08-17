@@ -11,6 +11,7 @@ import (
 )
 
 var _ graph_store.ContextReaderV2 = (*Store)(nil)
+var _ graph_store.ContextQueryReader = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
 
 // GetNodeContext reads one node with a context-aware SQLite query.

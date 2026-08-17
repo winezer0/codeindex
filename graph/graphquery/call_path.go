@@ -48,7 +48,7 @@ type CallPathResult struct {
 // CallPathTracer is shared by MCP and application-level callers.
 type CallPathTracer struct {
 	reader        graph_store.Reader
-	contextReader graph_store.ContextReader
+	contextReader graph_store.ContextQueryReader
 }
 
 // Deprecated: use NewContextCallPathTracer for production queries. This
@@ -59,16 +59,16 @@ func NewCallPathTracer(reader graph_store.Reader) *CallPathTracer {
 
 // NewContextCallPathTracer creates a tracer that cannot fall back to
 // synchronous Reader calls.
-func NewContextCallPathTracer(reader graph_store.ContextReaderV2) *CallPathTracer {
+func NewContextCallPathTracer(reader graph_store.ContextQueryReader) *CallPathTracer {
 	if reader == nil {
 		return &CallPathTracer{}
 	}
-	return &CallPathTracer{reader: reader, contextReader: reader}
+	return &CallPathTracer{contextReader: reader}
 }
 
 // Trace performs a bounded bidirectional search for shortest call paths.
 func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, policy CallPathPolicy) (CallPathResult, error) {
-	if t == nil || t.reader == nil {
+	if t == nil || (t.reader == nil && t.contextReader == nil) {
 		return CallPathResult{}, nil
 	}
 	if err := ctx.Err(); err != nil {
@@ -148,9 +148,6 @@ func (t *CallPathTracer) node(ctx context.Context, id string) (*basetypes.Node, 
 	if t.contextReader != nil {
 		return t.contextReader.GetNodeContext(ctx, id)
 	}
-	if reader, ok := t.reader.(graph_store.ContextReader); ok {
-		return reader.GetNodeContext(ctx, id)
-	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -163,12 +160,6 @@ func (t *CallPathTracer) edges(ctx context.Context, id string, reverse bool) ([]
 			return t.contextReader.GetInEdgesContext(ctx, id)
 		}
 		return t.contextReader.GetOutEdgesContext(ctx, id)
-	}
-	if reader, ok := t.reader.(graph_store.ContextReader); ok {
-		if reverse {
-			return reader.GetInEdgesContext(ctx, id)
-		}
-		return reader.GetOutEdgesContext(ctx, id)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

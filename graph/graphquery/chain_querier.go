@@ -32,8 +32,8 @@ func NewChainQueryService(reader graph_store.Reader, source SourceProvider, opti
 
 // NewContextChainQueryService creates the production chain service over the
 // complete context-aware graph reader contract.
-func NewContextChainQueryService(reader graph_store.Reader, source SourceProvider, options ...HydrateOptions) (*ChainQueryService, error) {
-	contextReader, err := graph_store.RequireContextReaderV2(reader)
+func NewContextChainQueryService(reader any, source SourceProvider, options ...HydrateOptions) (*ChainQueryService, error) {
+	contextReader, err := graph_store.RequireContextQueryReader(reader)
 	if err != nil {
 		return nil, err
 	}

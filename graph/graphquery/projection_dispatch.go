@@ -22,6 +22,7 @@ type dispatchTypeTarget struct {
 }
 
 // NewDispatchProjector builds a method dispatch index from implementation, inheritance, and membership edges.
+// Deprecated: use NewContextDispatchProjector for production queries.
 func NewDispatchProjector(reader graph_store.Reader) *DispatchProjector {
 	p := &DispatchProjector{reader: reader, forward: make(map[string][]string), backward: make(map[string][]string)}
 	if reader == nil {

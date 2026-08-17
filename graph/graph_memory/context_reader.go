@@ -8,6 +8,7 @@ import (
 )
 
 var _ graph_store.ContextReaderV2 = (*Graph)(nil)
+var _ graph_store.ContextQueryReader = (*Graph)(nil)
 
 // GetNodeContext reads a node while honoring context cancellation.
 func (g *Graph) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {

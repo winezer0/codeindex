@@ -15,7 +15,7 @@
 查询分为四层：
 
 ```text
-graph_store.ContextReaderV2
+graph_store.ContextQueryReader
         |
         v
 GraphView = 持久化边 + 查询时派生边 + Policy 过滤
@@ -37,7 +37,7 @@ VulnerabilityChain -> Text / Markdown / JSON
 
 `GraphView` 是只读查询视图。每次取出节点的出边或入边时，它会依次执行：
 
-1. 从 `graph_store.ContextReaderV2` 读取持久化边；
+1. 从 `graph_store.ContextQueryReader` 读取持久化边；
 2. 根据 `AllowedKinds`、`MinConfidence`、`IncludeSpeculative` 过滤边；
 3. 根据策略启用查询时投影；
 4. 按 `From + To + Kind` 去重。
@@ -136,7 +136,7 @@ func query(reader graph_store.Reader, sourceID, sinkID string) graphquery.QueryR
 `graph_store.ContextReaderV2`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路；
 `NewDefaultQueryEngine` 仅作为旧测试和兼容调用入口保留。
 
-`ContextReaderV2` 由节点、邻接、全图快照和统计端口组成。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
+`ContextQueryReader` 由节点、邻接和全图快照端口组成，不继承旧的 `Reader`。`ContextReaderV2` 仅保留给兼容层。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
 
 如果不需要路由和接口派生关系，可以使用 `NewQueryEngine(reader)`；也可以显式传入自定义 `Projector`。
 

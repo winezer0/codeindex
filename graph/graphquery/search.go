@@ -18,22 +18,22 @@ func NewDefaultQueryEngine(reader graph_store.Reader) *QueryEngine {
 
 // NewDefaultContextQueryEngine creates the production query engine only when
 // the Reader can propagate context cancellation and backend errors.
-func NewDefaultContextQueryEngine(reader graph_store.Reader) (*QueryEngine, error) {
+func NewDefaultContextQueryEngine(reader any) (*QueryEngine, error) {
 	return NewDefaultContextQueryEngineWithContext(context.Background(), reader)
 }
 
 // NewDefaultContextQueryEngineWithContext builds the default projections under
 // the caller's context. This is the preferred composition-root entry when
 // projection construction may scan a large SQLite graph.
-func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader graph_store.Reader) (*QueryEngine, error) {
+func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader any) (*QueryEngine, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	contextReader, err := graph_store.RequireContextReaderV2(reader)
+	contextReader, err := graph_store.RequireContextQueryReader(reader)
 	if err != nil {
 		return nil, err
 	}
-	route := NewRouteProjector(reader)
+	route := NewContextRouteProjector(contextReader)
 	dispatch, err := NewContextDispatchProjector(ctx, contextReader)
 	if err != nil {
 		return nil, err
@@ -149,6 +149,6 @@ func NewQueryEngine(reader graph_store.Reader, projectors ...Projector) *QueryEn
 // NewContextQueryEngine creates an engine over the complete context-aware
 // reader contract. Production callers should use this constructor or
 // NewDefaultContextQueryEngine.
-func NewContextQueryEngine(reader graph_store.ContextReaderV2, projectors ...Projector) *QueryEngine {
+func NewContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...Projector) *QueryEngine {
 	return &QueryEngine{view: NewContextGraphView(reader, projectors...)}
 }

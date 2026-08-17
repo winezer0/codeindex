@@ -75,20 +75,20 @@ func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []Se
 }
 
 func (e *QueryEngine) collectResultNodes(ctx context.Context, result QueryResult, candidates ...[]SeedCandidate) (map[string]*basetypes.Node, error) {
-	if e != nil && e.view != nil && e.view.contextReader != nil {
-		return collectResultNodesContext(ctx, e.view.contextReader, result, candidates...)
-	}
-	if e == nil || e.view == nil {
+	if e == nil || e.view == nil || e.view.ContextReader() == nil {
 		return nil, nil
 	}
-	return collectResultNodes(e.view.Reader(), result, candidates...), nil
+	return collectResultNodesContext(ctx, e.view.ContextReader(), result, candidates...)
 }
 
 func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuery, policy Policy) ([]SeedCandidate, error) {
-	if e == nil || e.view == nil || e.view.Reader() == nil {
+	if e == nil || e.view == nil || e.view.ContextReader() == nil {
 		return nil, nil
 	}
-	resolver := NewSeedResolver(e.view.Reader())
+	resolver := NewContextSeedResolver(e.view.ContextReader())
+	if legacy, ok := e.view.ContextReader().(interface{ legacySeedResolver() *SeedResolver }); ok {
+		resolver = legacy.legacySeedResolver()
+	}
 	resolvePolicy := SeedResolvePolicy{
 		AllowFuzzy:    policy.AllowFuzzySeeds,
 		MinScore:      policy.MinSeedConfidence,

@@ -153,6 +153,7 @@ type PathHydrator struct {
 }
 
 // NewPathHydrator creates a read-only path hydrator over a graph reader.
+// Deprecated: use NewContextPathHydrator for production queries.
 func NewPathHydrator(reader graph_store.Reader, source SourceProvider, options ...HydrateOptions) *PathHydrator {
 	configured := HydrateOptions{IncludeDefinitions: true, IncludeCallSites: true}
 	if len(options) > 0 {
@@ -163,10 +164,10 @@ func NewPathHydrator(reader graph_store.Reader, source SourceProvider, options .
 
 // NewContextPathHydrator creates a hydrator whose graph reads honor the
 // request context and never fall back to synchronous Reader calls.
-func NewContextPathHydrator(reader graph_store.ContextReaderV2, source SourceProvider, options ...HydrateOptions) *PathHydrator {
-	hydrator := NewPathHydrator(reader, source, options...)
-	if hydrator != nil {
-		hydrator.contextReader = reader
+func NewContextPathHydrator(reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) *PathHydrator {
+	configured := HydrateOptions{IncludeDefinitions: true, IncludeCallSites: true}
+	if len(options) > 0 {
+		configured = options[0]
 	}
-	return hydrator
+	return &PathHydrator{contextReader: reader, source: source, options: configured}
 }

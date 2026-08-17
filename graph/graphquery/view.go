@@ -10,23 +10,17 @@ import (
 
 // GraphView merges persisted graph edges with optional query-time projections.
 type GraphView struct {
-	reader        graph_store.Reader
-	contextReader graph_store.ContextGraphReader
+	contextReader graph_store.ContextQueryReader
 	projectors    []Projector
 }
 
-// NewGraphView creates a read-only query view over an existing graph reader.
-func NewGraphView(reader graph_store.Reader, projectors ...Projector) *GraphView {
-	return &GraphView{reader: reader, projectors: projectors}
-}
-
-// NewContextGraphView creates a query view that requires the complete
-// context-aware graph reader contract.
-func NewContextGraphView(reader graph_store.ContextReaderV2, projectors ...Projector) *GraphView {
+// NewContextGraphView creates a query view over the minimal context-only
+// graph reader contract.
+func NewContextGraphView(reader graph_store.ContextQueryReader, projectors ...Projector) *GraphView {
 	if reader == nil {
 		return &GraphView{}
 	}
-	return &GraphView{reader: reader, contextReader: reader, projectors: projectors}
+	return &GraphView{contextReader: reader, projectors: projectors}
 }
 
 // Outgoing returns edges that can be followed from nodeID.
@@ -40,7 +34,7 @@ func (v *GraphView) Outgoing(ctx context.Context, nodeID string, policy Policy) 
 
 // OutgoingContext returns outgoing edges and preserves backend query errors.
 func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if v == nil || v.reader == nil {
+	if v == nil || v.contextReader == nil {
 		return nil, nil
 	}
 	edges, err := v.outgoingContext(ctx, nodeID)
@@ -71,7 +65,7 @@ func (v *GraphView) Incoming(ctx context.Context, nodeID string, policy Policy) 
 
 // IncomingContext returns incoming edges and preserves backend query errors.
 func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if v == nil || v.reader == nil {
+	if v == nil || v.contextReader == nil {
 		return nil, nil
 	}
 	edges, err := v.incomingContext(ctx, nodeID)
@@ -115,10 +109,7 @@ func (v *GraphView) outgoingContext(ctx context.Context, nodeID string) ([]*base
 	if v.contextReader != nil {
 		return v.contextReader.GetOutEdgesContext(ctx, nodeID)
 	}
-	if reader, ok := v.reader.(graph_store.ContextReader); ok {
-		return reader.GetOutEdgesContext(ctx, nodeID)
-	}
-	return v.reader.GetOutEdges(nodeID), nil
+	return nil, nil
 }
 
 // incoming reads through the context-aware capability when the backend provides it.
@@ -131,18 +122,16 @@ func (v *GraphView) incomingContext(ctx context.Context, nodeID string) ([]*base
 	if v.contextReader != nil {
 		return v.contextReader.GetInEdgesContext(ctx, nodeID)
 	}
-	if reader, ok := v.reader.(graph_store.ContextReader); ok {
-		return reader.GetInEdgesContext(ctx, nodeID)
-	}
-	return v.reader.GetInEdges(nodeID), nil
+	return nil, nil
 }
 
-// Reader returns the underlying read-only graph source.
-func (v *GraphView) Reader() graph_store.Reader {
+// ContextReader returns the context-aware query source. Legacy views may
+// return nil because they were built from the deprecated Reader contract.
+func (v *GraphView) ContextReader() graph_store.ContextQueryReader {
 	if v == nil {
 		return nil
 	}
-	return v.reader
+	return v.contextReader
 }
 
 func filterEdges(edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {

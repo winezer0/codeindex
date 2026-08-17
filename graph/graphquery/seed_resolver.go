@@ -16,6 +16,7 @@ type SeedResolver struct {
 }
 
 // NewSeedResolver creates a resolver over a read-only graph and optional import bindings.
+// Deprecated: use NewContextSeedResolver for production queries.
 func NewSeedResolver(reader graph_store.Reader) *SeedResolver {
 	resolver := &SeedResolver{reader: reader}
 	if contextReader, ok := reader.(graph_store.ContextGraphReader); ok {
@@ -27,9 +28,20 @@ func NewSeedResolver(reader graph_store.Reader) *SeedResolver {
 	return resolver
 }
 
+// NewContextSeedResolver creates a resolver without retaining the legacy
+// Reader contract. Optional import bindings are discovered independently of
+// the graph query interface.
+func NewContextSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
+	resolver := &SeedResolver{contextReader: reader}
+	if binding, ok := any(reader).(graph_store.ImportBindingReader); ok {
+		resolver.binding = binding
+	}
+	return resolver
+}
+
 // Resolve returns ranked nodes matching a seed query without mutating the graph.
 func (r *SeedResolver) Resolve(ctx context.Context, query SeedQuery, policy SeedResolvePolicy) ([]SeedCandidate, error) {
-	if r == nil || r.reader == nil {
+	if r == nil || (r.reader == nil && r.contextReader == nil) {
 		return nil, nil
 	}
 	policy = normalizeSeedPolicy(policy)

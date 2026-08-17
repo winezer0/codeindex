@@ -47,6 +47,27 @@ type ContextGraphReader interface {
 	ContextSnapshotReader
 }
 
+// ContextQueryReader is the minimal graph-read contract consumed by the
+// context-aware query engine. It deliberately does not embed Reader, so the
+// production query path cannot silently fall back to synchronous methods.
+type ContextQueryReader interface {
+	ContextGraphReader
+}
+
+// RequireContextQueryReader makes the GraphQuery boundary independent from
+// the legacy Reader interface. The any input keeps compatibility constructors
+// able to report ErrContextReaderUnavailable for old readers.
+func RequireContextQueryReader(reader any) (ContextQueryReader, error) {
+	if reader == nil {
+		return nil, ErrContextReaderUnavailable
+	}
+	contextReader, ok := reader.(ContextQueryReader)
+	if !ok {
+		return nil, ErrContextReaderUnavailable
+	}
+	return contextReader, nil
+}
+
 // ContextProjectionReader is the narrow contract needed to build graph
 // projections from nodes and full edge snapshots.
 type ContextProjectionReader interface {
@@ -63,9 +84,9 @@ type ContextProjectionSnapshotReader interface {
 	ProjectionInputsContext(context.Context) ([]*basetypes.Node, []*basetypes.Edge, error)
 }
 
-// ContextReaderV2 is the complete context-aware read contract used by the
-// graph query engine. ContextReader is kept as the lower-level extension so
-// existing adapters can migrate incrementally without changing Reader.
+// ContextReaderV2 is the legacy complete context-aware contract. It embeds
+// Reader for compatibility with adapters that have not yet separated their
+// synchronous surface. New GraphQuery code must depend on ContextQueryReader.
 type ContextReaderV2 interface {
 	Reader
 	ContextGraphReader

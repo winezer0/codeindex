@@ -32,6 +32,8 @@ type RelationQueryResult struct {
 }
 
 // QueryRelations executes a bounded call-relation traversal over reader.
+// Deprecated: construct a context query engine and call its QueryRelations
+// method for production queries.
 func QueryRelations(ctx context.Context, reader graph_store.Reader, request RelationQueryRequest) (RelationQueryResult, error) {
 	engine, err := NewDefaultContextQueryEngineWithContext(ctx, reader)
 	if err != nil {

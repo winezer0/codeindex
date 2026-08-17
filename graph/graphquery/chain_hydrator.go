@@ -80,7 +80,7 @@ func (h *PathHydrator) hydratePath(ctx context.Context, path Path, sources, targ
 
 // hydrateNode resolves one graph ID or preserves its canonical unresolved metadata.
 func (h *PathHydrator) hydrateNode(ctx context.Context, nodeID string, rawNodes map[string]*basetypes.Node) (NodeSnapshot, error) {
-	if h != nil && h.reader != nil {
+	if h != nil {
 		if node := rawNodes[nodeID]; node != nil {
 			return h.hydrateResolvedNode(ctx, node)
 		}
