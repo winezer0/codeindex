@@ -308,3 +308,43 @@ func collectResultNodes(reader graph_store.Reader, result QueryResult, candidate
 	}
 	return cloneNodeMap(reader.GetNodesByIDs(ids))
 }
+
+func collectResultNodesContext(ctx context.Context, reader graph_store.ContextNodeReader, result QueryResult, candidateGroups ...[]SeedCandidate) (map[string]*basetypes.Node, error) {
+	if reader == nil {
+		return nil, nil
+	}
+	ids := resultNodeIDs(result, candidateGroups...)
+	nodes, err := reader.GetNodesByIDsContext(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return cloneNodeMap(nodes), nil
+}
+
+func resultNodeIDs(result QueryResult, candidateGroups ...[]SeedCandidate) []string {
+	ids := make([]string, 0)
+	seen := make(map[string]struct{})
+	add := func(id string) {
+		if id == "" {
+			return
+		}
+		if _, exists := seen[id]; exists {
+			return
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	for _, path := range result.Paths {
+		for _, id := range path.Nodes {
+			add(id)
+		}
+	}
+	for _, candidates := range candidateGroups {
+		for _, candidate := range candidates {
+			if candidate.Node != nil {
+				add(candidate.Node.ID)
+			}
+		}
+	}
+	return ids
+}

@@ -1,11 +1,49 @@
 package graphquery
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// AllEdgesContext filters a full edge snapshot through a context-aware
+// snapshot reader.
+func AllEdgesContext(ctx context.Context, reader graph_store.ContextSnapshotReader, opts FilterOptions) ([]*basetypes.Edge, error) {
+	if reader == nil {
+		return nil, nil
+	}
+	edges, err := reader.AllEdgesContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return FilterEdges(edges, opts), nil
+}
+
+// OutEdgesContext returns filtered outgoing edges through the narrow edge port.
+func OutEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) ([]*basetypes.Edge, error) {
+	if reader == nil {
+		return nil, nil
+	}
+	edges, err := reader.GetOutEdgesContext(ctx, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	return FilterEdges(edges, opts), nil
+}
+
+// InEdgesContext returns filtered incoming edges through the narrow edge port.
+func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) ([]*basetypes.Edge, error) {
+	if reader == nil {
+		return nil, nil
+	}
+	edges, err := reader.GetInEdgesContext(ctx, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	return FilterEdges(edges, opts), nil
+}
 
 // FilterOptions defines query-side edge filtering conditions.
 type FilterOptions struct {

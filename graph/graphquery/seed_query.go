@@ -2,6 +2,8 @@ package graphquery
 
 import (
 	"context"
+
+	"github.com/winezer0/parser/basetypes"
 )
 
 // QueryForwardSeeds resolves source expressions and follows their outgoing paths.
@@ -16,7 +18,10 @@ func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery
 		return result, nil
 	}
 	result.QueryResult = e.QueryForward(ctx, candidateIDs(candidates), policy)
-	result.Nodes = collectResultNodes(e.view.Reader(), result.QueryResult, candidates)
+	result.Nodes, err = e.collectResultNodes(ctx, result.QueryResult, candidates)
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
 	result.QueryResult = applySeedConfidence(result.QueryResult, candidateScores(candidates), nil)
 	return result, nil
 }
@@ -33,7 +38,10 @@ func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, 
 		return result, nil
 	}
 	result.QueryResult = e.QueryReverse(ctx, candidateIDs(candidates), policy)
-	result.Nodes = collectResultNodes(e.view.Reader(), result.QueryResult, candidates)
+	result.Nodes, err = e.collectResultNodes(ctx, result.QueryResult, candidates)
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
 	result.QueryResult = applySeedConfidence(result.QueryResult, nil, candidateScores(candidates))
 	return result, nil
 }
@@ -54,13 +62,26 @@ func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []Se
 		return result, nil
 	}
 	result.QueryResult = e.QueryBetween(ctx, candidateIDs(sourceCandidates), candidateIDs(targetCandidates), policy)
-	result.Nodes = collectResultNodes(e.view.Reader(), result.QueryResult, sourceCandidates, targetCandidates)
+	result.Nodes, err = e.collectResultNodes(ctx, result.QueryResult, sourceCandidates, targetCandidates)
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
 	result.QueryResult = applySeedConfidence(
 		result.QueryResult,
 		candidateScores(sourceCandidates),
 		candidateScores(targetCandidates),
 	)
 	return result, nil
+}
+
+func (e *QueryEngine) collectResultNodes(ctx context.Context, result QueryResult, candidates ...[]SeedCandidate) (map[string]*basetypes.Node, error) {
+	if e != nil && e.view != nil && e.view.contextReader != nil {
+		return collectResultNodesContext(ctx, e.view.contextReader, result, candidates...)
+	}
+	if e == nil || e.view == nil {
+		return nil, nil
+	}
+	return collectResultNodes(e.view.Reader(), result, candidates...), nil
 }
 
 func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuery, policy Policy) ([]SeedCandidate, error) {
