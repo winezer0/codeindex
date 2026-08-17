@@ -305,19 +305,19 @@ func shadowDrainChunkSize() int {
 }
 
 // flushNodeBatch writes a slice of nodes to the store via AddBatch.
-func flushNodeBatch(g graph_store.Store, buf []*basetypes.Node) error {
+func flushNodeBatch(g graph_store.GraphMutationPort, buf []*basetypes.Node) error {
 	g.AddBatch(buf, nil)
 	return nil
 }
 
 // flushEdgeBatch writes a slice of edges to the store via AddBatch.
-func flushEdgeBatch(g graph_store.Store, buf []*basetypes.Edge) error {
+func flushEdgeBatch(g graph_store.GraphMutationPort, buf []*basetypes.Edge) error {
 	g.AddBatch(nil, buf)
 	return nil
 }
 
 // flushShadowBatch uses one backend transaction when the store supports it.
-func flushShadowBatch(g graph_store.Store, writer graph_store.ShadowBatchWriter, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+func flushShadowBatch(g graph_store.GraphMutationPort, writer graph_store.ShadowBatchWriter, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if writer != nil {
 		return writer.AddShadowBatch(nodes, edges)
 	}

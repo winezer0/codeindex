@@ -87,6 +87,7 @@ type constValueEntry struct {
 // definition, the compiler reports an error immediately — surfacing problems
 // early before a different storage implementation is swapped in at runtime.
 var _ graph_store.Store = (*Graph)(nil)
+var _ graph_store.GraphMutationPort = (*Graph)(nil)
 
 var _ graph_store.EdgeQueryReader = (*Graph)(nil)
 var _ graph_store.NodeQueryReader = (*Graph)(nil)

@@ -10,7 +10,7 @@
 | SQLite projection 快照 | `ProjectionInputsContext` | 节点与边在同一个只读事务中读取 | 已完成 |
 | SQLite 批量边查询 | `Get*EdgesByNodeIDsContext` | 每个 chunk 一条 `IN` 查询，缺失节点返回空切片 | 已完成 |
 | Graph session lease | `ContextGraphSessionSource` / `GraphReadSessionProvider` | 读端与 QuerySession 绑定同一后端，升级或关闭必须等待 session 结束 | 已完成 |
-| Store boundary | `graph_store.Store` vs `ContextReadPort` | parser/indexer/resolver mutation path may use `Store`; GraphQuery/MCP/application may not add sync reads | 已完成 |
+| Store boundary | `GraphMutationPort` / `ContextReadPort` / `graph_store.Store` | pure mutation helpers use `GraphMutationPort`; coordinated parser/indexer/resolver flows may use `Store`; GraphQuery/MCP/application may not add sync reads | 第一阶段完成 |
 | Production composition | `codeindexquery.NewGraphQuery` | production has one graph assembly root; direct `ComposeGraphQuery` is test/adapter-only | 已完成 |
 | 兼容同步入口 | `NewQueryEngine`、`NewCallPathTracer`、同步过滤器等 | 仅兼容/测试使用，标记 Deprecated，不进入 scanengine 生产链 | 保留边界 |
 | MCP 旧 API | `mcp/query` 的无 context 方法 | 维持 API 兼容；迁移到 v2 前不得宣称完整取消/错误传播 | 明确范围 |
@@ -27,7 +27,7 @@ SQLite 的原子快照目前覆盖 GraphQuery 的 dispatch projection 输入。�
 
 `GraphReadSessionProvider` 适用于通用组合测试和非 codeindex 适配器；SQLite/SwitchableProvider 的生产路径通过 `ContextGraphSessionSource` 直接把当前后端的 `GraphReadPort` 与 `ContextQueryReader` 传给同一个 session。这样不会在已有读租约内重新获取 `RWMutex.RLock`，避免升级写锁等待时形成自锁。
 
-`graph_store.Store` 的同步读取方法暂时保留给 parser、indexer 和 resolver 的协调读写流程。它们不属于 GraphQuery 的公开读边界；MCP、scanengine 和应用组合根只使用 context read ports。只有完成 mutation pipeline 拆分后，才评估从 `Store` 删除同步读取方法。
+`GraphMutationPort` 已从 `graph_store.Store` 中显式抽出，纯写入辅助函数优先依赖该端口。`graph_store.Store` 的同步读取方法暂时保留给 parser、indexer 和 resolver 的协调读写流程。它们不属于 GraphQuery 的公开读边界；MCP、scanengine 和应用组合根只使用 context read ports。待混合读写 mutation pipeline 完成拆分后，再评估从 `Store` 删除同步读取方法。
 
 ## 验收命令
 

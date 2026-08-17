@@ -112,6 +112,7 @@ type Store struct {
 
 // Compile-time static assertion: *Store fully implements graph_store.Store.
 var _ graph_store.Store = (*Store)(nil)
+var _ graph_store.GraphMutationPort = (*Store)(nil)
 var _ graph_store.EdgeQueryReader = (*Store)(nil)
 var _ graph_store.NodeQueryReader = (*Store)(nil)
 

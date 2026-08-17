@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -265,10 +266,7 @@ func memberExpressionBase(name string) string {
 }
 
 // rewriteEdgeFrom safely rewrites the From endpoint of an edge by deleting and re-adding.
-func rewriteEdgeFrom(g interface {
-	RemoveEdge(string, string, basetypes.EdgeKind) bool
-	AddEdge(*basetypes.Edge)
-}, e *basetypes.Edge, newFrom string, confidence float64, origin string) bool {
+func rewriteEdgeFrom(g graph_store.GraphMutationPort, e *basetypes.Edge, newFrom string, confidence float64, origin string) bool {
 	if e == nil || newFrom == "" || e.From == newFrom {
 		return false
 	}

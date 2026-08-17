@@ -55,52 +55,9 @@ type Store interface {
 	// GraphQuery while write operations remain synchronous.
 	ContextReadPort
 
-	// ========== Data Write / Modify Methods ==========
-
-	// AddNode adds a single node.
-	AddNode(n *basetypes.Node)
-
-	// AddBatch adds nodes and edge relations in bulk.
-	AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge)
-
-	// AddEdge adds a single edge relation.
-	AddEdge(e *basetypes.Edge)
-
-	// SetEdgeProvenance updates the resolution origin level of a single edge;
-	// returns whether an actual change occurred.
-	SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool
-
-	// PersistEdgeAttributes persists mutable attributes for an existing edge.
-	PersistEdgeAttributes(e *basetypes.Edge)
-
-	// ReindexEdge re-indexes a single edge: synchronously updates the index
-	// when the target node changes.
-	ReindexEdge(e *basetypes.Edge, oldTo string)
-
-	// ReindexEdges re-indexes edges in bulk (batch version of the single-edge
-	// operation). The disk backend can merge transactions to reduce per-call
-	// overhead; the in-memory backend simply loops. A single parser pass may
-	// modify tens of thousands of edges, so the disk backend must rely on the
-	// batch interface for performance. Caller rule: modify the Edge's internal
-	// fields first, then pass it to the interface; the interface reads the
-	// modified state to update the index.
-	ReindexEdges(batch []EdgeReindex)
-
-	// SetEdgeProvenanceBatch updates the resolution origin of multiple edges in
-	// bulk; returns the number of edges that actually changed.
-	SetEdgeProvenanceBatch(batch []EdgeProvenanceUpdate) (changed int)
-
-	// RemoveEdge deletes the edge relation with the specified source, target,
-	// and type; returns whether the deletion succeeded.
-	RemoveEdge(from, to string, kind basetypes.EdgeKind) bool
-
-	// EvictFile evicts data by file: clears all nodes and edges under the given
-	// file; returns the count of removed nodes and edges.
-	EvictFile(filePath string) (nodesRemoved, edgesRemoved int)
-
-	// EvictRepo evicts data by repo: clears all data for the entire repo;
-	// returns the count of removed nodes and edges.
-	EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int)
+	// GraphMutationPort is the explicit write capability used by parser,
+	// indexer, and resolver mutation flows.
+	GraphMutationPort
 
 	// ========== Single-Point Exact Query ==========
 
