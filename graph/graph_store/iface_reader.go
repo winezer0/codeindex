@@ -2,6 +2,7 @@ package graph_store
 
 import (
 	"context"
+	"errors"
 	"iter"
 
 	"github.com/winezer0/parser/basetypes"
@@ -16,6 +17,24 @@ type ContextReader interface {
 	GetInEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
 	GetOutEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
 	GetInEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
+}
+
+// ErrContextReaderUnavailable identifies a legacy Reader that cannot honor
+// cancellation or return backend read errors through the context contract.
+var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")
+
+// RequireContextReader makes the context-aware migration boundary explicit.
+// New query paths should fail closed instead of silently falling back to
+// synchronous Reader methods.
+func RequireContextReader(reader Reader) (ContextReader, error) {
+	if reader == nil {
+		return nil, ErrContextReaderUnavailable
+	}
+	contextReader, ok := reader.(ContextReader)
+	if !ok {
+		return nil, ErrContextReaderUnavailable
+	}
+	return contextReader, nil
 }
 
 // EdgeQueryReader is the optional read-only capability for bounded edge-kind

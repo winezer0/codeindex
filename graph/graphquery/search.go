@@ -12,6 +12,15 @@ func NewDefaultQueryEngine(reader graph_store.Reader) *QueryEngine {
 	return NewQueryEngine(reader, NewRouteProjector(reader), NewDispatchProjector(reader))
 }
 
+// NewDefaultContextQueryEngine creates the production query engine only when
+// the Reader can propagate context cancellation and backend errors.
+func NewDefaultContextQueryEngine(reader graph_store.Reader) (*QueryEngine, error) {
+	if _, err := graph_store.RequireContextReader(reader); err != nil {
+		return nil, err
+	}
+	return NewDefaultQueryEngine(reader), nil
+}
+
 // QueryForward finds bounded paths starting at source nodes.
 func (e *QueryEngine) QueryForward(ctx context.Context, sources []string, policy Policy) QueryResult {
 	return e.Query(ctx, QueryRequest{Starts: sources, Direction: DirectionForward, Policy: policy})

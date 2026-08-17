@@ -22,7 +22,7 @@ mgsast 负责：规则加载、source/sink/sanitizer、漏洞分类、严重度�
 
 ### INDEX-P0-008 双向 BFS 调用路径与 Gap 证据
 
-**状态：核心查询器已实施，继续完成验收收敛。** `graph/graphquery.CallPathTracer` 已提供有界双向 BFS、最短路径和 Gap 证据，MCP `TraceCallPath` 已改为复用该查询器。剩余工作是补齐路由/接口投影的显式策略、memory/SQLite 性能基准和完整验收矩阵。详细背景、契约、算法、边界语义、实施阶段与验收矩阵见：[INDEX-P0-008 双向 BFS 调用路径与 Gap 证据实施方案](TODO/双向 BFS 调用路径与 Gap 证据实施方案.md)。
+**状态：核心查询器和策略矩阵已实施，继续完成验收收敛。** `graph/graphquery.CallPathTracer` 已提供有界双向 BFS、最短路径和 Gap 证据，MCP `TraceCallPath` 已改为复用该查询器；通用 `QueryEngine` 已覆盖 route/dispatch/speculative 策略，ContextReader 缺失时查询适配器会显式失败。剩余工作是 memory/SQLite 大规模性能基准和完整验收矩阵。详细背景、契约、算法、边界语义、实施阶段与验收矩阵见：[INDEX-P0-008 双向 BFS 调用路径与 Gap 证据实施方案](TODO/双向 BFS 调用路径与 Gap 证据实施方案.md)。
 
 - 将 `trace_call_path` 从单向有界遍历升级为双向 BFS，优先返回最短调用路径。
 - 新增 `Gap` 结果结构，区分源节点不存在、目标节点不存在、无入/出边、动态分发边界、外部边界、深度超限和预算截断。

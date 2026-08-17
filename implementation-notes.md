@@ -910,3 +910,12 @@
 call traversal, preserves deterministic shortest paths, and reports filtered,
 external, missing-node, depth, budget, and path-limit gaps. A gap is
 incomplete evidence rather than an unreachable or safe conclusion.
+## 2026-08-17 bounded evidence consumption and context boundary
+
+- `mgsast/auditflow/scan` maps `ChainGap` values into durable boundary evidence
+  and review reasons instead of dropping bounded-query uncertainty before the
+  report/SARIF projection.
+- Route, dispatch, and speculative relation policies now have regression
+  coverage. `graph_store.RequireContextReader` is the explicit migration
+  boundary for production query adapters; legacy Readers are rejected rather
+  than silently queried synchronously.
