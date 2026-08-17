@@ -25,7 +25,9 @@
 
 SQLite 的原子快照目前覆盖 GraphQuery 的 dispatch projection 输入。普通单次查询由 SQLite 的单条语句快照保证；需要跨多次读取保持一致时，必须通过 session/快照能力扩展，不能自行连续调用两个 Reader 方法并假设它们属于同一快照。
 
-`GraphReadSessionProvider` 适用于通用组合测试和非 codeindex 适配器；SQLite/SwitchableProvider 的生产路径通过 `ContextGraphSessionSource` 直接把当前后端的 `GraphReadPort` 与 `ContextQueryReader` 传给同一个 session。这样不会在已有读租约内重新获取 `RWMutex.RLock`，避免升级写锁等待时形成自锁。
+codeindex 只负责提供 `ContextQueryReader` 及其投影快照能力；上层适配器的生产 session 必须在一次后端租约内同时绑定普通 `GraphReadPort` 和 `ContextQueryReader`。这样不会在已有读租约内重新获取 `RWMutex.RLock`，避免升级写锁等待时形成自锁。
+
+Context 接口按实际消费者收敛：节点、边、快照和投影端口保留；无独立消费者的 `ContextNodeQueryReader` 已删除，GraphQuery 继续使用语义明确的 `ContextQueryReader` 作为唯一完整查询边界。
 
 `GraphMutationPort` 已从 `graph_store.Store` 中显式抽出，纯写入辅助函数优先依赖该端口。`graph_store.Store` 的同步读取方法暂时保留给 parser、indexer 和 resolver 的协调读写流程。它们不属于 GraphQuery 的公开读边界；MCP、scanengine 和应用组合根只使用 context read ports。待混合读写 mutation pipeline 完成拆分后，再评估从 `Store` 删除同步读取方法。
 

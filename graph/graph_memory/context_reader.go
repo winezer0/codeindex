@@ -8,7 +8,6 @@ import (
 )
 
 var _ graph_store.ContextQueryReader = (*Graph)(nil)
-var _ graph_store.ContextNodeQueryReader = (*Graph)(nil)
 var _ graph_store.ContextReadPort = (*Graph)(nil)
 var _ graph_store.ContextImportBindingReader = (*Graph)(nil)
 

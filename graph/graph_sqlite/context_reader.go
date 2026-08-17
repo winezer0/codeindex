@@ -11,7 +11,6 @@ import (
 )
 
 var _ graph_store.ContextQueryReader = (*Store)(nil)
-var _ graph_store.ContextNodeQueryReader = (*Store)(nil)
 var _ graph_store.ContextReadPort = (*Store)(nil)
 var _ graph_store.ContextImportBindingReader = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)

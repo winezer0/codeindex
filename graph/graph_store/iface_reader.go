@@ -14,12 +14,6 @@ type ContextNodeReader interface {
 	GetNodesByIDsContext(context.Context, []string) (map[string]*basetypes.Node, error)
 }
 
-// ContextNodeQueryReader adds storage-level filtering and pagination.
-type ContextNodeQueryReader interface {
-	ContextNodeReader
-	QueryNodesContext(context.Context, NodeQuery) ([]*basetypes.Node, error)
-}
-
 // ContextEdgeReader provides context-aware adjacency lookups.
 type ContextEdgeReader interface {
 	GetOutEdgesContext(context.Context, string) ([]*basetypes.Edge, error)

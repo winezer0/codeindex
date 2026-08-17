@@ -2,6 +2,15 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-17 Graph read interface cleanup
+
+- Removed the unused `ContextNodeQueryReader` composition interface. Consumers
+  retain the narrower node/edge/snapshot ports where appropriate and use
+  `ContextQueryReader` only at the complete GraphQuery boundary.
+- The codeindex package does not define backend session orchestration; callers
+  that switch storage backends must bind the graph read port and context reader
+  within one provider lease.
+
 ## Semantic provider switch consolidation
 
 - `DisableSemanticEnrichment` now skips semantic manager creation and provider registration, not only `EnrichAll`.
