@@ -10,9 +10,10 @@ import (
 
 // SeedResolver resolves exact and context-aware fuzzy source/sink symbols.
 type SeedResolver struct {
-	reader        graph_store.Reader
-	contextReader graph_store.ContextGraphReader
-	binding       graph_store.ImportBindingReader
+	reader         graph_store.Reader
+	contextReader  graph_store.ContextGraphReader
+	binding        graph_store.ImportBindingReader
+	contextBinding graph_store.ContextImportBindingReader
 }
 
 // NewSeedResolver creates a resolver over a read-only graph and optional import bindings.
@@ -33,6 +34,9 @@ func NewSeedResolver(reader graph_store.Reader) *SeedResolver {
 // the graph query interface.
 func NewContextSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
 	resolver := &SeedResolver{contextReader: reader}
+	if binding, ok := any(reader).(graph_store.ContextImportBindingReader); ok {
+		resolver.contextBinding = binding
+	}
 	if binding, ok := any(reader).(graph_store.ImportBindingReader); ok {
 		resolver.binding = binding
 	}
@@ -53,7 +57,7 @@ func (r *SeedResolver) Resolve(ctx context.Context, query SeedQuery, policy Seed
 	if err != nil {
 		return nil, err
 	}
-	bindings, err := r.importBindings(query, contextNode)
+	bindings, err := r.importBindings(ctx, query, contextNode)
 	if err != nil {
 		return nil, err
 	}

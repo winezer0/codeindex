@@ -1,5 +1,7 @@
 package graph_store
 
+import "context"
+
 // ImportBinding stores one source-file import binding.
 // The source position identifies the import spec so semantic enrichment can replace
 // parser-derived names without leaving stale rows behind.
@@ -34,4 +36,12 @@ type ImportBindingCleaner interface {
 type ImportBindingReader interface {
 	FindImportBinding(repoPrefix, projectID, filePath, localName string) (ImportBinding, bool, error)
 	ListImportBindings(repoPrefix, projectID, filePath string) ([]ImportBinding, error)
+}
+
+// ContextImportBindingReader is the cancellation-aware binding capability for
+// context-only graph readers. It deliberately does not embed Reader or
+// ImportBindingReader.
+type ContextImportBindingReader interface {
+	FindImportBindingContext(context.Context, string, string, string, string) (ImportBinding, bool, error)
+	ListImportBindingsContext(context.Context, string, string, string) ([]ImportBinding, error)
 }

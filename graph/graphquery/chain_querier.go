@@ -37,7 +37,7 @@ func NewContextChainQueryService(reader any, source SourceProvider, options ...H
 	if err != nil {
 		return nil, err
 	}
-	engine, err := NewDefaultContextQueryEngine(contextReader)
+	engine, err := NewContextQueryEngineWithContext(context.Background(), contextReader)
 	if err != nil {
 		return nil, err
 	}

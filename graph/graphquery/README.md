@@ -1,6 +1,6 @@
 # graphquery
 
-`graphquery` 提供基于 `graph_store.Reader` 的通用代码图查询能力。它不修改图数据库，负责在查询过程中完成：
+`graphquery` 提供基于 `graph_store.ContextQueryReader` 的通用代码图查询能力。它不修改图数据库，负责在查询过程中完成：
 
 - 按 source、sink 或 source/sink 对搜索调用关系；
 - 通过 `QueryRelations` 对调用边执行正向或反向有界遍历；
@@ -133,7 +133,7 @@ func query(reader graph_store.Reader, sourceID, sinkID string) graphquery.QueryR
 ```
 
 生产查询必须使用 `NewDefaultContextQueryEngineWithContext`。它要求底层实现
-`graph_store.ContextReaderV2`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路；
+`graph_store.ContextQueryReader`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路；
 `NewDefaultQueryEngine` 仅作为旧测试和兼容调用入口保留。
 
 `ContextQueryReader` 由节点、邻接和全图快照端口组成，不继承旧的 `Reader`。`ContextReaderV2` 仅保留给兼容层。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。

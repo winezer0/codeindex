@@ -1,6 +1,7 @@
 package graph_memory
 
 import (
+	"context"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -114,6 +115,30 @@ func (g *Graph) ListImportBindings(repoPrefix, projectID, filePath string) ([]gr
 	}
 	sort.Slice(bindings, func(i, j int) bool { return importBindingLess(bindings[i], bindings[j]) })
 	return bindings, nil
+}
+
+// FindImportBindingContext is the context-aware binding lookup.
+func (g *Graph) FindImportBindingContext(ctx context.Context, repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	binding, found, err := g.FindImportBinding(repoPrefix, projectID, filePath, localName)
+	if err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	return binding, found, ctx.Err()
+}
+
+// ListImportBindingsContext is the context-aware binding list lookup.
+func (g *Graph) ListImportBindingsContext(ctx context.Context, repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	bindings, err := g.ListImportBindings(repoPrefix, projectID, filePath)
+	if err != nil {
+		return nil, err
+	}
+	return bindings, ctx.Err()
 }
 
 func importBindingLess(left, right graph_store.ImportBinding) bool {

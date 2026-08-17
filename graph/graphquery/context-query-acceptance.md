@@ -4,7 +4,7 @@
 
 | 能力 | 生产实现 | 验收标准 | 状态 |
 | --- | --- | --- | --- |
-| 路径/链路查询 | `NewDefaultContextQueryEngineWithContext` | 仅使用 `ContextQueryReader`，后端错误和取消可返回 | 已完成 |
+| 路径/链路查询 | `NewContextQueryEngineWithContext` | 仅使用 `ContextQueryReader`，后端错误和取消可返回 | 已完成 |
 | Dispatch projection | `NewContextDispatchProjector` | 一个 `QuerySession` 内只构造一次，不能跨 Reader lease 缓存 | 已完成 |
 | GraphView 并发 | `GraphView` 只保存不可变 ContextQueryReader/Projector | 同一 QueryEngine 可并发查询，无共享错误状态 | 已完成 |
 | SQLite projection 快照 | `ProjectionInputsContext` | 节点与边在同一个只读事务中读取 | 已完成 |
@@ -18,7 +18,7 @@
 
 ## 生命周期约束
 
-`scanengine/codeindexquery.Engine.WithQuerySession` 是请求级组合入口。它在 `WithGraphReader` 回调中创建 `QuerySession`，允许同一次请求复用已构造的 route/dispatch projection；回调结束后 session 不得保存或复用。
+`scanengine/codeindexquery.Engine.WithQuerySession` 是请求级组合入口。它在 `WithContextGraphReader` 回调中创建 `QuerySession`，允许同一次请求复用已构造的 route/dispatch projection；回调结束后 session 不得保存或复用。组合后的 `GraphQuery` 通过 `GraphSessionProvider.WithGraphSession` 暴露同一生命周期，路径、关系和链查询共享该 session。
 
 SQLite 的原子快照目前覆盖 GraphQuery 的 dispatch projection 输入。普通单次查询由 SQLite 的单条语句快照保证；需要跨多次读取保持一致时，必须通过 session/快照能力扩展，不能自行连续调用两个 Reader 方法并假设它们属于同一快照。
 

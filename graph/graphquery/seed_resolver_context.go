@@ -168,8 +168,11 @@ func (r *SeedResolver) contextNode(ctx context.Context, query SeedQuery) (*baset
 	return nil, nil
 }
 
-func (r *SeedResolver) importBindings(query SeedQuery, caller *basetypes.Node) ([]graph_store.ImportBinding, error) {
-	if r.binding == nil {
+func (r *SeedResolver) importBindings(ctx context.Context, query SeedQuery, caller *basetypes.Node) ([]graph_store.ImportBinding, error) {
+	if err := contextError(ctx); err != nil {
+		return nil, err
+	}
+	if r.contextBinding == nil && r.binding == nil {
 		return nil, nil
 	}
 	filePath, repoPrefix, projectID := query.FilePath, query.RepoPrefix, query.ProjectID
@@ -184,6 +187,9 @@ func (r *SeedResolver) importBindings(query SeedQuery, caller *basetypes.Node) (
 	}
 	if filePath == "" {
 		return nil, nil
+	}
+	if r.contextBinding != nil {
+		return r.contextBinding.ListImportBindingsContext(ctx, repoPrefix, projectID, filePath)
 	}
 	return r.binding.ListImportBindings(repoPrefix, projectID, filePath)
 }

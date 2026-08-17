@@ -1,6 +1,7 @@
 package graph_sqlite
 
 import (
+	"context"
 	"database/sql"
 	"strings"
 
@@ -93,6 +94,30 @@ func (s *Store) ListImportBindings(repoPrefix, projectID, filePath string) ([]gr
 		bindings = append(bindings, binding)
 	}
 	return bindings, rows.Err()
+}
+
+// FindImportBindingContext is the context-aware binding lookup.
+func (s *Store) FindImportBindingContext(ctx context.Context, repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	binding, found, err := s.FindImportBinding(repoPrefix, projectID, filePath, localName)
+	if err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	return binding, found, ctx.Err()
+}
+
+// ListImportBindingsContext is the context-aware binding list lookup.
+func (s *Store) ListImportBindingsContext(ctx context.Context, repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	bindings, err := s.ListImportBindings(repoPrefix, projectID, filePath)
+	if err != nil {
+		return nil, err
+	}
+	return bindings, ctx.Err()
 }
 
 // canonicalImportPath normalizes logical source paths before SQLite key operations.

@@ -16,15 +16,16 @@ func NewDefaultQueryEngine(reader graph_store.Reader) *QueryEngine {
 	return NewQueryEngine(reader, NewRouteProjector(reader), NewDispatchProjector(reader))
 }
 
-// NewDefaultContextQueryEngine creates the production query engine only when
-// the Reader can propagate context cancellation and backend errors.
+// NewDefaultContextQueryEngine creates a compatibility query engine from an
+// arbitrary reader value.
+// Deprecated: use NewContextQueryEngineWithContext with ContextQueryReader.
 func NewDefaultContextQueryEngine(reader any) (*QueryEngine, error) {
 	return NewDefaultContextQueryEngineWithContext(context.Background(), reader)
 }
 
-// NewDefaultContextQueryEngineWithContext builds the default projections under
-// the caller's context. This is the preferred composition-root entry when
-// projection construction may scan a large SQLite graph.
+// NewDefaultContextQueryEngineWithContext builds a compatibility query engine
+// after validating the context reader at runtime.
+// Deprecated: use NewContextQueryEngineWithContext with ContextQueryReader.
 func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader any) (*QueryEngine, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
@@ -33,12 +34,24 @@ func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader any) (*
 	if err != nil {
 		return nil, err
 	}
-	route := NewContextRouteProjector(contextReader)
-	dispatch, err := NewContextDispatchProjector(ctx, contextReader)
+	return NewContextQueryEngineWithContext(ctx, contextReader)
+}
+
+// NewContextQueryEngineWithContext builds the production query engine from
+// the strict context-only reader contract.
+func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
+	if err := contextError(ctx); err != nil {
+		return nil, err
+	}
+	if reader == nil {
+		return nil, graph_store.ErrContextReaderUnavailable
+	}
+	route := NewContextRouteProjector(reader)
+	dispatch, err := NewContextDispatchProjector(ctx, reader)
 	if err != nil {
 		return nil, err
 	}
-	return NewContextQueryEngine(contextReader, route, dispatch), nil
+	return NewContextQueryEngine(reader, route, dispatch), nil
 }
 
 // QueryForward finds bounded paths starting at source nodes.

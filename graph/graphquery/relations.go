@@ -35,7 +35,11 @@ type RelationQueryResult struct {
 // Deprecated: construct a context query engine and call its QueryRelations
 // method for production queries.
 func QueryRelations(ctx context.Context, reader graph_store.Reader, request RelationQueryRequest) (RelationQueryResult, error) {
-	engine, err := NewDefaultContextQueryEngineWithContext(ctx, reader)
+	contextReader, err := graph_store.RequireContextQueryReader(reader)
+	if err != nil {
+		return RelationQueryResult{}, err
+	}
+	engine, err := NewContextQueryEngineWithContext(ctx, contextReader)
 	if err != nil {
 		return RelationQueryResult{}, err
 	}
