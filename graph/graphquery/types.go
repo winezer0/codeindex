@@ -77,6 +77,9 @@ type QueryResult struct {
 	Truncated   bool
 	Diagnostics []QueryDiagnostic
 	Stats       QueryStats
+	// Error is populated when a context-aware reader reports a backend failure.
+	// Callers requiring explicit propagation should use QueryContext.
+	Error error
 }
 
 // RelationContext describes the atomic relation selected during traversal.

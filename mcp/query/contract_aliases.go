@@ -18,6 +18,7 @@ type (
 	CallQueryResult             = contract.CallQueryResult
 	CallPathRequest             = contract.CallPathRequest
 	CallPathResult              = contract.CallPathResult
+	Gap                         = contract.Gap
 	GraphPath                   = contract.GraphPath
 	FlowBetweenRequest          = contract.FlowBetweenRequest
 	FlowBetweenResult           = contract.FlowBetweenResult

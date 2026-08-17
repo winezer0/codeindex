@@ -1,6 +1,6 @@
 # MCP Query Contract
 
-> Contract version: `codeindex-query-v1`
+> Contract version: `codeindex-query-v2`
 
 This contract defines the rule-neutral evidence returned by codeindex. Audit rules,
 source/sink/sanitizer semantics, vulnerability categories, findings, and SARIF belong
@@ -39,6 +39,22 @@ Non-positive budget parameters use server defaults. Bounded traversal results re
 | `scanned_nodes` | Distinct traversal nodes observed by the query. |
 | `scanned_edges` | Adjacency records inspected, including records rejected by filters. |
 | `truncated` | Whether additional evidence may exist beyond a configured bound. |
+
+## Call-path gaps
+
+`TraceCallPath` returns `gaps` whenever traversal evidence is incomplete or an
+adjacent relation is intentionally filtered. A gap is not proof of
+unreachability or safety. Each gap may include the boundary nodes, edge kind,
+provenance (`origin`, `tier`, `via`) and a `truncated` marker.
+
+The primary gap codes are `source_not_found`, `target_not_found`,
+`source_no_out_edges`, `target_no_in_edges`, `filtered_edge`,
+`external_boundary`, `max_depth`, `scan_budget`, `path_limit`, and
+`no_path_within_bounds`.
+
+`lower_bound` is the shortest path length found so far. It is zero when no
+path length has been established. A truncated result must be treated as
+incomplete evidence even when `paths` is empty.
 | `truncation_reason` | `limit`, `max_depth`, or `scan_budget`. |
 
 Truncation is not an empty-result conclusion. Consumers must propagate it as incomplete

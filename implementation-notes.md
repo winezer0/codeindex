@@ -903,3 +903,10 @@
 - Shadow replacement now stages file mtimes and `RepoIndexState` together with graph rows and generated import bindings; the SQLite transaction is the single commit boundary for a full repository snapshot.
 - `ExtractorVersions` now records a reserved context contract plus explicit per-language extractor revisions. Bump the corresponding language revision whenever extractor output identity semantics change.
 - Ruby `Gemfile` and Elixir `mix.exs` are now scanned for module names and dependency specs. Unsupported backends must implement the scoped shadow contracts before they can replace a persisted repository safely.
+## 2026-08-17 call-path evidence tracer
+
+`mcp/query.TraceCallPath` now delegates traversal to the backend-neutral
+`graph/graphquery.CallPathTracer`. The tracer performs bounded bidirectional
+call traversal, preserves deterministic shortest paths, and reports filtered,
+external, missing-node, depth, budget, and path-limit gaps. A gap is
+incomplete evidence rather than an unreachable or safe conclusion.

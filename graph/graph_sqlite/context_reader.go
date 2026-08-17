@@ -64,6 +64,36 @@ func (s *Store) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basety
 	return s.queryEdgesContext(ctx, s.stmtInEdges, nodeID)
 }
 
+func (s *Store) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	out := make(map[string][]*basetypes.Edge, len(ids))
+	for _, id := range ids {
+		edges, err := s.GetOutEdgesContext(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = edges
+	}
+	return out, nil
+}
+
+func (s *Store) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	out := make(map[string][]*basetypes.Edge, len(ids))
+	for _, id := range ids {
+		edges, err := s.GetInEdgesContext(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = edges
+	}
+	return out, nil
+}
+
 func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetypes.Node, error) {
 	args := stringArgs(ids)
 	query := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE id IN (` + placeholders(len(args)) + `)`

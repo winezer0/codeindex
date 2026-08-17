@@ -71,6 +71,34 @@ func (g *Graph) GetInEdgesContext(ctx context.Context, nodeID string) ([]*basety
 	return edges, nil
 }
 
+func (g *Graph) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	out := make(map[string][]*basetypes.Edge, len(ids))
+	for _, id := range ids {
+		if err := contextErr(ctx); err != nil {
+			return nil, err
+		}
+		out[id] = g.GetOutEdges(id)
+	}
+	return out, nil
+}
+
+func (g *Graph) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	out := make(map[string][]*basetypes.Edge, len(ids))
+	for _, id := range ids {
+		if err := contextErr(ctx); err != nil {
+			return nil, err
+		}
+		out[id] = g.GetInEdges(id)
+	}
+	return out, nil
+}
+
 func contextErr(ctx context.Context) error {
 	if ctx == nil {
 		return nil

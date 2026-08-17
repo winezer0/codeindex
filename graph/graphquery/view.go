@@ -12,6 +12,7 @@ import (
 type GraphView struct {
 	reader     graph_store.Reader
 	projectors []Projector
+	lastErr    error
 }
 
 // NewGraphView creates a read-only query view over an existing graph reader.
@@ -23,6 +24,7 @@ func NewGraphView(reader graph_store.Reader, projectors ...Projector) *GraphView
 func (v *GraphView) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
 	edges, err := v.OutgoingContext(ctx, nodeID, policy)
 	if err != nil {
+		v.lastErr = err
 		return nil
 	}
 	return edges
@@ -50,10 +52,15 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 func (v *GraphView) Incoming(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
 	edges, err := v.IncomingContext(ctx, nodeID, policy)
 	if err != nil {
+		v.lastErr = err
 		return nil
 	}
 	return edges
 }
+
+func (v *GraphView) resetError() { v.lastErr = nil }
+
+func (v *GraphView) queryError() error { return v.lastErr }
 
 // IncomingContext returns incoming edges and preserves backend query errors.
 func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {

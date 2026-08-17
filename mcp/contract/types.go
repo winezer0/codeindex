@@ -175,10 +175,26 @@ type CallPathRequest struct {
 // CallPathResult contains ordered node paths and call edges.
 type CallPathResult struct {
 	Paths            []GraphPath `json:"paths,omitempty"`
+	Gaps             []Gap       `json:"gaps,omitempty"`
 	ScannedNodes     int         `json:"scanned_nodes"`
 	ScannedEdges     int         `json:"scanned_edges"`
 	Truncated        bool        `json:"truncated"`
+	LowerBound       int         `json:"lower_bound,omitempty"`
 	TruncationReason string      `json:"truncation_reason,omitempty"`
+}
+
+// Gap explains incomplete call-path evidence. It must not be interpreted as
+// proof that a target is unreachable or that a finding is safe.
+type Gap struct {
+	Code       string             `json:"code"`
+	From       string             `json:"from,omitempty"`
+	To         string             `json:"to,omitempty"`
+	Kind       basetypes.EdgeKind `json:"kind,omitempty"`
+	Origin     string             `json:"origin,omitempty"`
+	Tier       string             `json:"tier,omitempty"`
+	Via        string             `json:"via,omitempty"`
+	Truncated  bool               `json:"truncated,omitempty"`
+	LowerBound int                `json:"lower_bound,omitempty"`
 }
 
 // GraphPath is an ordered graph traversal path.
@@ -186,6 +202,8 @@ type GraphPath struct {
 	NodeIDs      []string   `json:"node_ids"`
 	Edges        []EdgeInfo `json:"edges,omitempty"`
 	Explanations []string   `json:"explanations,omitempty"`
+	Truncated    bool       `json:"truncated,omitempty"`
+	LowerBound   int        `json:"lower_bound,omitempty"`
 }
 
 // AuditContextRequest configures a bounded audit-navigation context query.
@@ -226,6 +244,7 @@ type ReachableSinksResult struct {
 	Root             NodeInfo    `json:"root"`
 	Sinks            []NodeInfo  `json:"sinks,omitempty"`
 	Paths            []GraphPath `json:"paths,omitempty"`
+	Gaps             []Gap       `json:"gaps,omitempty"`
 	ScannedNodes     int         `json:"scanned_nodes"`
 	ScannedEdges     int         `json:"scanned_edges"`
 	Truncated        bool        `json:"truncated"`

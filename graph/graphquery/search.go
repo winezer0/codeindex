@@ -32,6 +32,7 @@ func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResu
 	if e == nil || e.view == nil {
 		return QueryResult{}
 	}
+	e.view.resetError()
 	policy := normalizePolicy(request.Policy)
 	var result QueryResult
 	switch request.Direction {
@@ -61,7 +62,21 @@ func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResu
 		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
 		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
 	}
+	result.Error = e.view.queryError()
 	return result
+}
+
+// QueryContext is the error-propagating form of Query. It preserves backend
+// and cancellation errors instead of turning them into an empty traversal.
+func (e *QueryEngine) QueryContext(ctx context.Context, request QueryRequest) (QueryResult, error) {
+	result := e.Query(ctx, request)
+	if result.Error != nil {
+		return result, result.Error
+	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
+	return result, nil
 }
 
 func expandedKinds(policy Policy) []basetypes.EdgeKind {

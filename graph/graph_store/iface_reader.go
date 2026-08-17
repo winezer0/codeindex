@@ -14,6 +14,8 @@ type ContextReader interface {
 	GetNodesByIDsContext(context.Context, []string) (map[string]*basetypes.Node, error)
 	GetOutEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
 	GetInEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
+	GetOutEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
+	GetInEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
 }
 
 // EdgeQueryReader is the optional read-only capability for bounded edge-kind

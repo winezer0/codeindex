@@ -1,20 +1,16 @@
 package query
 
 import (
+	"context"
 	"sort"
 
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
 
 type callStep struct {
 	id    string
 	depth int
-}
-
-type pathState struct {
-	id    string
-	nodes []string
-	edges []EdgeInfo
 }
 
 type callSearch struct {
@@ -176,71 +172,33 @@ func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
 	if err != nil {
 		return CallPathResult{}, err
 	}
-	search := newCallSearch(s, normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget), source.ID)
-	paths := search.findPaths(source.ID, target.ID)
-	return CallPathResult{
-		Paths: paths, ScannedNodes: search.stats.scannedNodes, ScannedEdges: search.stats.scannedEdges,
-		Truncated: search.stats.truncated, TruncationReason: search.stats.truncationReason,
-	}, nil
-}
-
-func (s *callSearch) findPaths(sourceID, targetID string) []GraphPath {
-	if sourceID == targetID {
-		return []GraphPath{{NodeIDs: []string{sourceID}}}
+	traced, err := graphquery.NewCallPathTracer(s.store).Trace(context.Background(), source.ID, target.ID, graphquery.CallPathPolicy{
+		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
+	})
+	if err != nil {
+		return CallPathResult{}, err
 	}
-	queue := []pathState{{id: sourceID, nodes: []string{sourceID}}}
-	paths := make([]GraphPath, 0, s.budget.limit)
-	for len(queue) > 0 && !s.stats.truncated {
-		cur := queue[0]
-		queue = queue[1:]
-		if len(cur.edges) >= s.budget.maxDepth {
-			s.scanPathBoundary(cur)
-			continue
-		}
-		for _, edge := range s.adjacent(cur.id, false) {
-			if !s.scan(edge) {
-				break
-			}
-			nextID, ok := nextCallNode(edge, false)
-			if !ok || containsID(cur.nodes, nextID) {
-				continue
-			}
-			s.trackNode(nextID)
-			next := extendPath(cur, edge)
-			if nextID != targetID {
-				queue = append(queue, next)
-				continue
-			}
-			if len(paths) >= s.budget.limit {
-				s.stats.truncate(truncationLimit)
-				break
-			}
-			paths = append(paths, graphPath(next.nodes, next.edges))
-		}
+	result := CallPathResult{
+		ScannedNodes: traced.Stats.VisitedStates,
+		ScannedEdges: traced.Stats.TraversedEdges,
+		Truncated:    traced.Truncated,
+		LowerBound:   traced.LowerBound,
 	}
-	s.finish()
-	return paths
-}
-
-func graphPath(nodes []string, edges []EdgeInfo) GraphPath {
-	explanations := make([]string, 0, len(edges))
-	for _, edge := range edges {
-		explanations = append(explanations, edgeDescription(edge.Kind))
+	if len(traced.Stats.TruncationReasons) > 0 {
+		result.TruncationReason = traced.Stats.TruncationReasons[len(traced.Stats.TruncationReasons)-1]
 	}
-	return GraphPath{NodeIDs: nodes, Edges: edges, Explanations: explanations}
-}
-
-func (s *callSearch) scanPathBoundary(path pathState) {
-	for _, edge := range s.adjacent(path.id, false) {
-		if !s.scan(edge) {
-			return
+	for _, path := range traced.Paths {
+		converted := GraphPath{NodeIDs: append([]string(nil), path.Nodes...), LowerBound: traced.LowerBound}
+		for _, edge := range path.Edges {
+			converted.Edges = append(converted.Edges, edgeInfo(edge))
+			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
 		}
-		nextID, ok := nextCallNode(edge, false)
-		if ok && !containsID(path.nodes, nextID) {
-			s.depthBound = true
-			return
-		}
+		result.Paths = append(result.Paths, converted)
 	}
+	for _, gap := range traced.Gaps {
+		result.Gaps = append(result.Gaps, Gap{Code: gap.Code, From: gap.From, To: gap.To, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier, Via: gap.Via, Truncated: gap.Truncated, LowerBound: gap.LowerBound})
+	}
+	return result, nil
 }
 
 func (s *callSearch) finish() {
@@ -255,21 +213,4 @@ func (s *callSearch) trackNode(id string) {
 	}
 	s.seen[id] = true
 	s.stats.scannedNodes++
-}
-
-func extendPath(path pathState, edge *basetypes.Edge) pathState {
-	return pathState{
-		id:    edge.To,
-		nodes: append(append([]string(nil), path.nodes...), edge.To),
-		edges: append(append([]EdgeInfo(nil), path.edges...), edgeInfo(edge)),
-	}
-}
-
-func containsID(ids []string, id string) bool {
-	for _, item := range ids {
-		if item == id {
-			return true
-		}
-	}
-	return false
 }
