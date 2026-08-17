@@ -159,8 +159,3 @@ func NewPathHydrator(reader graph_store.ContextQueryReader, source SourceProvide
 	}
 	return &PathHydrator{reader: reader, source: source, options: configured}
 }
-
-// NewContextPathHydrator is an explicit alias for the context-aware hydrator.
-func NewContextPathHydrator(reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) *PathHydrator {
-	return NewPathHydrator(reader, source, options...)
-}

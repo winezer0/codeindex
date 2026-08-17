@@ -10,6 +10,8 @@
 - The codeindex package does not define backend session orchestration; callers
   that switch storage backends must bind the graph read port and context reader
   within one provider lease.
+- Removed the remaining context-reader alias constructors from `graphquery`:
+  callers now use the explicit `NewContext*` or primary query constructors.
 
 ## Semantic provider switch consolidation
 

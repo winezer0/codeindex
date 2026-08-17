@@ -17,11 +17,6 @@ func NewContextRouteProjector(reader graph_store.ContextQueryReader) *RouteProje
 	return &RouteProjector{reader: reader}
 }
 
-// NewRouteProjector is the primary constructor name.
-func NewRouteProjector(reader graph_store.ContextQueryReader) *RouteProjector {
-	return NewContextRouteProjector(reader)
-}
-
 // Outgoing returns route-to-provider edges derived from provider-to-route edges.
 func (p *RouteProjector) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
 	edges, _ := p.OutgoingContext(ctx, nodeID, policy)

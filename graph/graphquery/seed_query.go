@@ -85,7 +85,7 @@ func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuer
 	if e == nil || e.view == nil || e.view.ContextReader() == nil {
 		return nil, nil
 	}
-	resolver := NewContextSeedResolver(e.view.ContextReader())
+	resolver := NewSeedResolver(e.view.ContextReader())
 	if legacy, ok := e.view.ContextReader().(interface{ legacySeedResolver() *SeedResolver }); ok {
 		resolver = legacy.legacySeedResolver()
 	}

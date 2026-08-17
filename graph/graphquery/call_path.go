@@ -50,17 +50,12 @@ type CallPathTracer struct {
 	reader graph_store.ContextQueryReader
 }
 
-// NewCallPathTracer creates a tracer over the strict context-aware reader.
+// NewContextCallPathTracer creates a tracer over the strict context-aware reader.
 func NewContextCallPathTracer(reader graph_store.ContextQueryReader) *CallPathTracer {
 	if reader == nil {
 		return &CallPathTracer{}
 	}
 	return &CallPathTracer{reader: reader}
-}
-
-// NewCallPathTracer is retained as the primary constructor name.
-func NewCallPathTracer(reader graph_store.ContextQueryReader) *CallPathTracer {
-	return NewContextCallPathTracer(reader)
 }
 
 // Trace performs a bounded bidirectional search for shortest call paths.

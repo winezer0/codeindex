@@ -12,7 +12,7 @@
 | Graph session lease | `ContextGraphSessionSource` / `GraphReadSessionProvider` | 读端与 QuerySession 绑定同一后端，升级或关闭必须等待 session 结束 | 已完成 |
 | Store boundary | `GraphMutationPort` / `ContextReadPort` / `graph_store.Store` | pure mutation helpers use `GraphMutationPort`; coordinated parser/indexer/resolver flows may use `Store`; GraphQuery/MCP/application may not add sync reads | 第一阶段完成 |
 | Production composition | `codeindexquery.NewGraphQuery` | production has one graph assembly root; direct `ComposeGraphQuery` is test/adapter-only | 已完成 |
-| 兼容同步入口 | `NewQueryEngine`、`NewCallPathTracer`、同步过滤器等 | 仅兼容/测试使用，标记 Deprecated，不进入 scanengine 生产链 | 保留边界 |
+| 兼容同步入口 | 旧 Reader、旧 session 和别名构造器 | 已删除；GraphQuery 只保留正式 context-aware 构造器 | 已完成 |
 | MCP 旧 API | `mcp/query` 的无 context 方法 | 维持 API 兼容；迁移到 v2 前不得宣称完整取消/错误传播 | 明确范围 |
 
 ## Reader 隔离边界

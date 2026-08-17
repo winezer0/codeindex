@@ -18,7 +18,7 @@ func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
 			graph.AddEdge(&basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
 		}
 	}
-	tracer := NewCallPathTracer(graph)
+	tracer := NewContextCallPathTracer(graph)
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

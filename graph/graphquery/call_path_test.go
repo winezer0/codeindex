@@ -17,7 +17,7 @@ func TestCallPathTracerFindsMultipleShortestPaths(t *testing.T) {
 		callPathEdge("source", "right"), callPathEdge("right", "target"),
 	})
 
-	result, err := NewCallPathTracer(graph).Trace(context.Background(), "source", "target", CallPathPolicy{MaxDepth: 4, MaxPaths: 4, ScanBudget: 100})
+	result, err := NewContextCallPathTracer(graph).Trace(context.Background(), "source", "target", CallPathPolicy{MaxDepth: 4, MaxPaths: 4, ScanBudget: 100})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 	graph.AddNode(callPathNode("source"))
 	graph.AddEdge(callPathEdge("source", "external"))
 
-	result, err := NewCallPathTracer(graph).Trace(context.Background(), "source", "missing", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
+	result, err := NewContextCallPathTracer(graph).Trace(context.Background(), "source", "missing", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 		t.Fatalf("target gaps = %+v", result.Gaps)
 	}
 
-	result, err = NewCallPathTracer(graph).Trace(context.Background(), "source", "source", CallPathPolicy{})
+	result, err = NewContextCallPathTracer(graph).Trace(context.Background(), "source", "source", CallPathPolicy{})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Nodes) != 1 {
 		t.Fatalf("self path = %+v, err=%v", result, err)
 	}

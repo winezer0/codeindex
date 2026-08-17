@@ -213,7 +213,7 @@ func TestGraphViewDeduplicatesPersistedRouteProjection(t *testing.T) {
 	addQueryEdge(graph, "handler", "route", basetypes.EdgeProvides)
 	addQueryEdge(graph, "route", "handler", basetypes.EdgeRouteDispatches)
 
-	view := NewGraphView(graph, NewRouteProjector(graph))
+	view := NewContextGraphView(graph, NewContextRouteProjector(graph))
 	edges := view.Outgoing(context.Background(), "route", Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}, IncludeRoutes: true,
 	})
@@ -224,7 +224,7 @@ func TestGraphViewDeduplicatesPersistedRouteProjection(t *testing.T) {
 func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {
 	graph := newQueryGraph()
 	addQueryNode(graph, &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"})
-	view := NewGraphView(graph)
+	view := NewContextGraphView(graph)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 

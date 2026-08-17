@@ -24,11 +24,6 @@ func NewSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
 	return resolver
 }
 
-// NewContextSeedResolver is an explicit alias for NewSeedResolver.
-func NewContextSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
-	return NewSeedResolver(reader)
-}
-
 // Resolve returns ranked nodes matching a seed query without mutating the graph.
 func (r *SeedResolver) Resolve(ctx context.Context, query SeedQuery, policy SeedResolvePolicy) ([]SeedCandidate, error) {
 	if r == nil || r.contextReader == nil {

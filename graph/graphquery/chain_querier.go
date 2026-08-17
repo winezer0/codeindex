@@ -42,7 +42,7 @@ func NewContextChainQueryService(reader graph_store.ContextQueryReader, source S
 	}
 	return &ChainQueryService{
 		engine:   engine,
-		hydrator: NewContextPathHydrator(contextReader, source, options...),
+		hydrator: NewPathHydrator(contextReader, source, options...),
 	}, nil
 }
 

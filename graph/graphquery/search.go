@@ -10,7 +10,7 @@ import (
 // NewDefaultQueryEngine creates an engine with route and method dispatch
 // projections enabled by policy.
 func NewDefaultQueryEngine(reader graph_store.ContextQueryReader) *QueryEngine {
-	return NewContextQueryEngine(reader, NewRouteProjector(reader), NewDispatchProjector(reader))
+	return NewContextQueryEngine(reader, NewContextRouteProjector(reader), NewDispatchProjector(reader))
 }
 
 // NewDefaultContextQueryEngine creates a context-aware query engine.
