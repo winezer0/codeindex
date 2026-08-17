@@ -37,13 +37,6 @@ func NewContextDispatchProjector(ctx context.Context, reader graph_store.Context
 	return p, nil
 }
 
-// NewDispatchProjector is the primary constructor name. It uses a background
-// context for callers that do not need construction-time cancellation.
-func NewDispatchProjector(reader graph_store.ContextProjectionReader) *DispatchProjector {
-	p, _ := NewContextDispatchProjector(context.Background(), reader)
-	return p
-}
-
 // Outgoing returns interface-to-concrete method dispatch edges.
 func (p *DispatchProjector) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
 	edges, _ := p.OutgoingContext(ctx, nodeID, policy)

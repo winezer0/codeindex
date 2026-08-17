@@ -26,7 +26,7 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 			store := test.store(t)
 			addCrossFileCallChain(store)
 
-			result := NewDefaultQueryEngine(store).QueryBetween(
+			result := mustQueryEngine(t, store).QueryBetween(
 				context.Background(),
 				[]string{"handler"},
 				[]string{"command"},
@@ -51,7 +51,7 @@ func TestQueryBetweenSeedsFindsCrossFileCallChain(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileCallChain(store)
 
-	result, err := NewDefaultQueryEngine(store).QueryBetweenSeeds(
+	result, err := mustQueryEngine(t, store).QueryBetweenSeeds(
 		context.Background(),
 		[]SeedQuery{{QualName: "handlers.Handle", FilePath: "internal/handlers/handler.go"}},
 		[]SeedQuery{{QualName: "os/exec.Command", FilePath: "stdlib/os/exec.go"}},
@@ -72,7 +72,7 @@ func TestChainQueryServiceHydratesCrossFileChain(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileCallChain(store)
 
-	chains, err := NewChainQueryService(store, nil).QueryChains(
+	chains, err := mustChainQueryService(t, store, nil).QueryChains(
 		context.Background(),
 		QueryRequest{
 			Starts:    []string{"handler"},
@@ -96,7 +96,7 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileDispatchChain(store)
 
-	result := NewDefaultQueryEngine(store).QueryBetween(
+	result := mustQueryEngine(t, store).QueryBetween(
 		context.Background(),
 		[]string{"dispatch-handler"},
 		[]string{"command"},

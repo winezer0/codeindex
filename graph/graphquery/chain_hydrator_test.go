@@ -74,7 +74,8 @@ func TestRawResultCarriesNodesForReaderIndependentHydration(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
 	query := QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph.GetOutEdges(source.ID)}}}
 
-	raw := query.RawWithReader(graph)
+	raw, err := query.RawContext(context.Background(), graph)
+	require.NoError(t, err)
 	chains, err := NewPathHydrator(nil, nil).HydrateResult(context.Background(), raw)
 
 	require.NoError(t, err)

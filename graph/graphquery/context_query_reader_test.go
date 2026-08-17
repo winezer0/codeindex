@@ -95,9 +95,9 @@ func TestContextQueryEngineAcceptsReaderlessContextSource(t *testing.T) {
 		nodes: []*basetypes.Node{{ID: "source", Kind: basetypes.KindFunction}, {ID: "sink", Kind: basetypes.KindFunction}},
 		edges: []*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeCalls}},
 	}
-	engine, err := NewDefaultContextQueryEngine(reader)
+	engine, err := NewContextQueryEngineWithContext(context.Background(), reader)
 	if err != nil {
-		t.Fatalf("NewDefaultContextQueryEngine() error = %v", err)
+		t.Fatalf("NewContextQueryEngineWithContext() error = %v", err)
 	}
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,

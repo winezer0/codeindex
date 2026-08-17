@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -29,21 +28,6 @@ type RelationQueryRequest struct {
 type RelationQueryResult struct {
 	Edges     []*basetypes.Edge
 	Truncated bool
-}
-
-// QueryRelations executes a bounded call-relation traversal over reader.
-// Deprecated: construct a context query engine and call its QueryRelations
-// method for production queries.
-func QueryRelations(ctx context.Context, reader graph_store.ContextQueryReader, request RelationQueryRequest) (RelationQueryResult, error) {
-	contextReader, err := graph_store.RequireContextQueryReader(reader)
-	if err != nil {
-		return RelationQueryResult{}, err
-	}
-	engine, err := NewContextQueryEngineWithContext(ctx, contextReader)
-	if err != nil {
-		return RelationQueryResult{}, err
-	}
-	return engine.QueryRelations(ctx, request)
 }
 
 // QueryRelations executes a bounded call-relation traversal over the query

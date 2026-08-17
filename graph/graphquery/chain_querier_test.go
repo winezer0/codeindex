@@ -15,7 +15,7 @@ func TestChainQueryServiceQueryChains(t *testing.T) {
 	addQueryNode(graph, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"})
 	addQueryEdge(graph, "source", "sink", basetypes.EdgeCalls)
 
-	service := NewChainQueryService(graph, nil)
+	service := mustChainQueryService(t, graph, nil)
 	chains, err := service.QueryChains(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{MaxDepth: 2},
@@ -35,7 +35,7 @@ func TestChainQueryServiceQuerySinkOnly(t *testing.T) {
 	addQueryNode(graph, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"})
 	addQueryEdge(graph, "caller", "sink", basetypes.EdgeCalls)
 
-	service := NewChainQueryService(graph, nil)
+	service := mustChainQueryService(t, graph, nil)
 	chains, err := service.QuerySinkOnly(context.Background(), []SeedQuery{{Text: "Sink"}}, Policy{MaxDepth: 2, AllowFuzzySeeds: true}, HydrateOptions{})
 	if err != nil {
 		t.Fatalf("QuerySinkOnly() error = %v", err)
@@ -49,7 +49,7 @@ func TestChainQueryServiceQuerySinkOnly(t *testing.T) {
 func TestChainQueryServiceCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	service := NewChainQueryService(newQueryGraph(), nil)
+	service := mustChainQueryService(t, newQueryGraph(), nil)
 	_, err := service.QueryChains(ctx, QueryRequest{}, HydrateOptions{})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("QueryChains(cancelled) error = %v", err)

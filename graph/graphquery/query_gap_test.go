@@ -13,7 +13,7 @@ func TestQueryBetweenReportsNoPathGap(t *testing.T) {
 	graph.AddNode(&basetypes.Node{ID: "source"})
 	graph.AddNode(&basetypes.Node{ID: "sink"})
 
-	result, err := NewDefaultQueryEngine(graph).QueryContext(context.Background(), QueryRequest{
+	result, err := mustQueryEngine(t, graph).QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{MaxDepth: 2, MaxPaths: 2},
 	})
@@ -33,7 +33,7 @@ func TestQueryBetweenReportsBoundedGap(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
 	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 
-	result, err := NewDefaultQueryEngine(graph).QueryContext(context.Background(), QueryRequest{
+	result, err := mustQueryEngine(t, graph).QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{MaxDepth: 1, MaxPaths: 2},
 	})

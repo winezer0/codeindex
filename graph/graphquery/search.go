@@ -7,19 +7,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// NewDefaultQueryEngine creates an engine with route and method dispatch
-// projections enabled by policy.
-func NewDefaultQueryEngine(reader graph_store.ContextQueryReader) *QueryEngine {
-	return NewContextQueryEngine(reader, NewContextRouteProjector(reader), NewDispatchProjector(reader))
-}
-
-// NewDefaultContextQueryEngine creates a context-aware query engine.
-func NewDefaultContextQueryEngine(reader graph_store.ContextQueryReader) (*QueryEngine, error) {
-	return NewDefaultContextQueryEngineWithContext(context.Background(), reader)
-}
-
-// NewDefaultContextQueryEngineWithContext builds a query engine under ctx.
-func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
+// NewContextQueryEngineWithContext builds the default query engine under ctx.
+func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
@@ -27,24 +16,12 @@ func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader graph_s
 	if err != nil {
 		return nil, err
 	}
-	return NewContextQueryEngineWithContext(ctx, contextReader)
-}
-
-// NewContextQueryEngineWithContext builds the production query engine from
-// the strict context-only reader contract.
-func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
-	if err := contextError(ctx); err != nil {
-		return nil, err
-	}
-	if reader == nil {
-		return nil, graph_store.ErrContextReaderUnavailable
-	}
-	route := NewContextRouteProjector(reader)
-	dispatch, err := NewContextDispatchProjector(ctx, reader)
+	route := NewContextRouteProjector(contextReader)
+	dispatch, err := NewContextDispatchProjector(ctx, contextReader)
 	if err != nil {
 		return nil, err
 	}
-	return NewContextQueryEngine(reader, route, dispatch), nil
+	return NewContextQueryEngine(contextReader, route, dispatch), nil
 }
 
 // QueryForward finds bounded paths starting at source nodes.
@@ -152,8 +129,7 @@ func NewQueryEngine(reader graph_store.ContextQueryReader, projectors ...Project
 }
 
 // NewContextQueryEngine creates an engine over the complete context-aware
-// reader contract. Production callers should use this constructor or
-// NewDefaultContextQueryEngine.
+// reader contract and caller-supplied projections.
 func NewContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...Projector) *QueryEngine {
 	return &QueryEngine{view: NewContextGraphView(reader, projectors...)}
 }

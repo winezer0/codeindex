@@ -73,7 +73,7 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	graph.AddEdge(provides)
 	graph.AddEdge(calls)
 
-	result := NewDefaultQueryEngine(graph).QueryForward(context.Background(), []string{"route"}, Policy{
+	result := mustQueryEngine(t, graph).QueryForward(context.Background(), []string{"route"}, Policy{
 		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationContract, basetypes.RelationExecution},
 		IncludeRoutes:   true,
 		MaxDepth:        4,
@@ -103,7 +103,7 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
-	result := NewQueryEngine(graph, NewDispatchProjector(graph)).QueryForward(context.Background(), []string{"source"}, Policy{
+	result := NewQueryEngine(graph, mustDispatchProjector(t, graph)).QueryForward(context.Background(), []string{"source"}, Policy{
 		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
 		IncludeDispatch: true,
 		MaxDepth:        4,

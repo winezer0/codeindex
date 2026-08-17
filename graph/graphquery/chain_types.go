@@ -20,11 +20,21 @@ func RawFromQueryResult(result QueryResult) RawVulnerabilityResult {
 	return RawVulnerabilityResult{QueryResult: result}
 }
 
-// RawFromQueryResultWithReader converts a query result and loads its original graph nodes.
-// The name is retained for source compatibility; reads use the strict context contract.
-func RawFromQueryResultWithReader(result QueryResult, reader graph_store.ContextQueryReader) RawVulnerabilityResult {
-	nodes, _ := collectResultNodesContext(context.Background(), reader, result)
-	return RawVulnerabilityResult{QueryResult: result, Nodes: nodes}
+// RawFromQueryResultContext converts a query result and captures its graph
+// nodes under the supplied request context.
+func RawFromQueryResultContext(ctx context.Context, result QueryResult, reader graph_store.ContextQueryReader) (RawVulnerabilityResult, error) {
+	if err := contextError(ctx); err != nil {
+		return RawVulnerabilityResult{}, err
+	}
+	contextReader, err := graph_store.RequireContextQueryReader(reader)
+	if err != nil {
+		return RawVulnerabilityResult{}, err
+	}
+	nodes, err := collectResultNodesContext(ctx, contextReader, result)
+	if err != nil {
+		return RawVulnerabilityResult{}, err
+	}
+	return RawVulnerabilityResult{QueryResult: result, Nodes: nodes}, nil
 }
 
 // Raw returns an ordinary query result in the raw vulnerability result form.
@@ -32,11 +42,10 @@ func (r QueryResult) Raw() RawVulnerabilityResult {
 	return RawFromQueryResult(r)
 }
 
-// RawWithReader converts a query result and loads its original graph nodes.
-// Deprecated: use Raw and context-aware hydration in the production
-// composition root.
-func (r QueryResult) RawWithReader(reader graph_store.ContextQueryReader) RawVulnerabilityResult {
-	return RawFromQueryResultWithReader(r, reader)
+// RawContext converts a query result and captures its graph nodes under the
+// supplied request context.
+func (r QueryResult) RawContext(ctx context.Context, reader graph_store.ContextQueryReader) (RawVulnerabilityResult, error) {
+	return RawFromQueryResultContext(ctx, r, reader)
 }
 
 // Raw returns the unhydrated result represented by a seed query result.

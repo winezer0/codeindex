@@ -19,7 +19,7 @@ func TestQueryForwardTraversesRouteProjection(t *testing.T) {
 	addQueryEdge(graph, "handler", "route", basetypes.EdgeProvides)
 	addQueryEdge(graph, "handler", "sink", basetypes.EdgeCalls)
 
-	engine := NewDefaultQueryEngine(graph)
+	engine := mustQueryEngine(t, graph)
 	result := engine.QueryForward(context.Background(), []string{"route"}, Policy{
 		AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
 		IncludeRoutes: true,
@@ -38,7 +38,7 @@ func TestQueryReverseUsesSinkAsInput(t *testing.T) {
 	addQueryEdge(graph, "handler", "route", basetypes.EdgeProvides)
 	addQueryEdge(graph, "handler", "sink", basetypes.EdgeCalls)
 
-	engine := NewDefaultQueryEngine(graph)
+	engine := mustQueryEngine(t, graph)
 	result := engine.QueryReverse(context.Background(), []string{"sink"}, Policy{
 		AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
 		IncludeRoutes: true,
@@ -180,7 +180,7 @@ func TestQueryForwardProjectsInterfaceDispatch(t *testing.T) {
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
-	engine := NewQueryEngine(graph, NewDispatchProjector(graph))
+	engine := NewQueryEngine(graph, mustDispatchProjector(t, graph))
 	result := engine.Query(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides}, IncludeDispatch: true},
@@ -200,7 +200,7 @@ func TestQueryForwardProjectsInterfaceDispatchWithUnownedInterfaceMethod(t *test
 	addQueryEdge(graph, "impl", "iface", basetypes.EdgeImplements)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
-	projector := NewDispatchProjector(graph)
+	projector := mustDispatchProjector(t, graph)
 	edges := projector.Outgoing(context.Background(), "ifaceRun", Policy{IncludeDispatch: true})
 	require.Len(t, edges, 1)
 	require.Equal(t, "implRun", edges[0].To)
@@ -239,7 +239,7 @@ func TestDispatchProjectorScopesSameNamedTypes(t *testing.T) {
 	addScopedDispatchFixture(graph, "pkgA", "ifaceA", "implA", "ifaceRunA", "implRunA")
 	addScopedDispatchFixture(graph, "pkgB", "ifaceB", "implB", "ifaceRunB", "implRunB")
 
-	projector := NewDispatchProjector(graph)
+	projector := mustDispatchProjector(t, graph)
 	edges := projector.Outgoing(context.Background(), "ifaceRunA", Policy{IncludeDispatch: true})
 	require.Len(t, edges, 1)
 	require.Equal(t, "implRunA", edges[0].To)

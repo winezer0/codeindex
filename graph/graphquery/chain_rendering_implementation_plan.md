@@ -33,7 +33,7 @@ The graph reader remains a read-only graph abstraction. Source files are read by
 
 `RawVulnerabilityResult` embeds the existing `QueryResult` and adds `Sources` and `Targets`. Seed queries expose this result through `SeedQueryResult.Raw()`. Ordinary ID-based queries can be wrapped with `RawFromQueryResult`.
 
-The `Nodes` map contains the original `*basetypes.Node` values for every path and endpoint node when the result was produced by a query engine or by `RawWithReader`. This makes the raw result self-contained for later hydration; `PathHydrator` prefers these captured nodes before consulting its current reader.
+The `Nodes` map contains the original `*basetypes.Node` values for every path and endpoint node when the result was produced by a seed query or by `RawContext`. This makes the raw result self-contained for later hydration; `PathHydrator` prefers these captured nodes before consulting its current reader.
 
 The raw layer remains suitable for database/API transport because it preserves:
 

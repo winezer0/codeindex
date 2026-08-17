@@ -42,7 +42,7 @@ VulnerabilityChain -> Text / Markdown / JSON
 3. 根据策略启用查询时投影；
 4. 按 `From + To + Kind` 去重。
 
-默认的 `NewDefaultQueryEngine` 启用两个投影器，但投影是否参与查询仍由策略控制：
+默认的 `NewContextQueryEngineWithContext` 启用两个投影器，但投影是否参与查询仍由策略控制：
 
 | 投影器 | 开关 | 关系来源 | 查询时生成的关系 |
 | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ import (
 )
 
 func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graphquery.QueryResult {
-	engine, err := graphquery.NewDefaultContextQueryEngine(reader)
+	engine, err := graphquery.NewContextQueryEngineWithContext(context.Background(), reader)
 	if err != nil {
 		return graphquery.QueryResult{Gaps: []graphquery.QueryGap{{Code: "context_reader_unavailable"}}}
 	}
@@ -132,9 +132,8 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 }
 ```
 
-生产查询必须使用 `NewDefaultContextQueryEngineWithContext`。它要求底层实现
+生产查询必须使用 `NewContextQueryEngineWithContext`。它要求底层实现
 `graph_store.ContextQueryReader`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路。
-`NewDefaultQueryEngine` 是不返回构造错误的便捷工厂，仅适用于已确认 reader 有效的本地调用。
 
 `ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
 
@@ -146,8 +145,7 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 
 | 用途 | 构造器 |
 | --- | --- |
-| 默认 context-aware 查询 | `NewDefaultContextQueryEngineWithContext` |
-| 默认查询（使用 background context） | `NewDefaultContextQueryEngine` |
+| 默认 context-aware 查询 | `NewContextQueryEngineWithContext` |
 | 自定义投影 | `NewContextQueryEngine` 或 `NewQueryEngine` |
 | 图视图 | `NewContextGraphView` |
 | 路由投影 | `NewContextRouteProjector` |
@@ -301,14 +299,17 @@ if err != nil {
 raw := seedResult.Raw()
 ```
 
-普通节点 ID 查询建议使用 `RawWithReader`，这样结果会保存路径涉及的原始节点：
+普通节点 ID 查询如需保存路径涉及的原始节点，使用带 context 的 `RawContext`：
 
 ```go
 queryResult := engine.QueryBetween(ctx, sourceIDs, sinkIDs, policy)
-raw := queryResult.RawWithReader(reader)
+raw, err := queryResult.RawContext(ctx, reader)
+if err != nil {
+    return err
+}
 ```
 
-`Raw()` 只包装查询结果；如果后续需要在没有 Reader 的环境中恢复函数元信息，应使用 `RawWithReader` 或 Seed 查询生成的 `Nodes`。
+`Raw()` 只包装查询结果；如果后续需要在没有 reader 的环境中恢复函数元信息，应使用 `RawContext` 或 Seed 查询生成的 `Nodes`。
 
 ### 2. 水合节点元信息
 
@@ -428,7 +429,7 @@ QueryForward / QueryReverse / QueryBetween
 检查候选证据、Confidence、Visited、Truncated
       |
       v
-Raw() / RawWithReader()
+Raw() / RawContext()
       |
       v
 PathHydrator
@@ -444,7 +445,7 @@ RenderText / RenderMarkdown / RenderJSON
 3. 生产环境设置 `MaxDepth`、`MaxPaths`、`MaxFanout` 和 `MaxStates`；
 4. 处理结果前检查 `Truncated` 和 Seed 候选的 `Ambiguous`；
 5. 需要多实现或路由入口时分别启用 `IncludeDispatch`、`IncludeRoutes`；
-6. 对外返回建议使用 `RawWithReader` 或 Seed 结果的 `Nodes`，避免后续 Reader 状态变化导致节点信息缺失。
+6. 对外返回建议使用 `RawContext` 或 Seed 结果的 `Nodes`，避免后续 reader 状态变化导致节点信息缺失。
 
 ## 七、边界和限制
 

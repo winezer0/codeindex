@@ -26,7 +26,9 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	require.NotEqual(t, start.FilePath, middle.FilePath)
 	require.NotEqual(t, middle.FilePath, target.FilePath)
 
-	result := graphquery.NewDefaultQueryEngine(graph).QueryBetween(
+	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), graph)
+	require.NoError(t, err)
+	result := engine.QueryBetween(
 		t.Context(), []string{start.ID}, []string{target.ID}, graphquery.Policy{
 			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 			MaxDepth:     4,
@@ -57,7 +59,9 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	require.NotEqual(t, start.FilePath, middle.FilePath)
 	require.NotEqual(t, middle.FilePath, target.FilePath)
 
-	result := graphquery.NewDefaultQueryEngine(graph).QueryBetween(
+	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), graph)
+	require.NoError(t, err)
+	result := engine.QueryBetween(
 		t.Context(), []string{start.ID}, []string{target.ID}, graphquery.Policy{
 			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 			MaxDepth:     4,

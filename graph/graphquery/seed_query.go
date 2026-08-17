@@ -86,9 +86,6 @@ func (e *QueryEngine) resolveSeedQueries(ctx context.Context, queries []SeedQuer
 		return nil, nil
 	}
 	resolver := NewSeedResolver(e.view.ContextReader())
-	if legacy, ok := e.view.ContextReader().(interface{ legacySeedResolver() *SeedResolver }); ok {
-		resolver = legacy.legacySeedResolver()
-	}
 	resolvePolicy := SeedResolvePolicy{
 		AllowFuzzy:    policy.AllowFuzzySeeds,
 		MinScore:      policy.MinSeedConfidence,

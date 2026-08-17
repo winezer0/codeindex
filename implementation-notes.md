@@ -13,6 +13,20 @@
 - Removed the remaining context-reader alias constructors from `graphquery`:
   callers now use the explicit `NewContext*` or primary query constructors.
 
+## 2026-08-17 Graph query constructor cleanup
+
+- Removed background-context and no-error GraphQuery constructors. Chain,
+  dispatch, and default query construction now require an explicit context and
+  propagate construction failures.
+- Removed the package-level relation-query wrapper and the `RawWithReader`
+  compatibility surface. `QueryEngine.QueryRelations` and `RawContext` are the
+  explicit replacements.
+- Removed the dead legacy seed-resolver hook and updated graphquery examples
+  and rendering documentation to describe the context-aware APIs.
+- Added a SQLite concurrent batch-write regression test proving that one
+  `ProjectionInputsContext` result cannot contain an edge whose endpoint is
+  absent from the same read snapshot.
+
 ## Semantic provider switch consolidation
 
 - `DisableSemanticEnrichment` now skips semantic manager creation and provider registration, not only `EnrichAll`.

@@ -19,7 +19,7 @@ func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: "handler", To: "route", Kind: basetypes.EdgeProvides})
 	graph.AddEdge(&basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls})
 
-	without := NewDefaultQueryEngine(graph)
+	without := mustQueryEngine(t, graph)
 	result, err := without.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"route"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{MaxDepth: 3, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}},
@@ -49,7 +49,7 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	graph.AddEdge(&basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
 	graph.AddEdge(&basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
 
-	engine := NewDefaultQueryEngine(graph)
+	engine := mustQueryEngine(t, graph)
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"iface-method"}, Targets: []string{"impl-method"}, Direction: DirectionBidirectional,
 		Policy: Policy{MaxDepth: 2, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeOverrides}, IncludeDispatch: true},

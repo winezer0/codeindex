@@ -18,7 +18,7 @@ func TestQueryRelationsUsesCanonicalCallTraversal(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 	graph.AddEdge(&basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeValueFlow})
 
-	result, err := QueryRelations(context.Background(), graph, RelationQueryRequest{NodeID: "source", MaxDepth: 3})
+	result, err := mustQueryEngine(t, graph).QueryRelations(context.Background(), RelationQueryRequest{NodeID: "source", MaxDepth: 3})
 	require.NoError(t, err)
 	require.False(t, result.Truncated)
 	require.Len(t, result.Edges, 2)
@@ -36,7 +36,7 @@ func TestQueryRelationsReversePreservesEdgeDirection(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
 	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 
-	result, err := QueryRelations(context.Background(), graph, RelationQueryRequest{NodeID: "sink", MaxDepth: 2, Reverse: true})
+	result, err := mustQueryEngine(t, graph).QueryRelations(context.Background(), RelationQueryRequest{NodeID: "sink", MaxDepth: 2, Reverse: true})
 	require.NoError(t, err)
 	require.Len(t, result.Edges, 2)
 	require.Equal(t, "middle", result.Edges[0].From)
@@ -53,10 +53,10 @@ func TestQueryRelationsPreservesCancellationAndBudget(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := QueryRelations(ctx, graph, RelationQueryRequest{NodeID: "source"})
+	_, err := mustQueryEngine(t, graph).QueryRelations(ctx, RelationQueryRequest{NodeID: "source"})
 	require.ErrorIs(t, err, context.Canceled)
 
-	result, err := QueryRelations(context.Background(), graph, RelationQueryRequest{NodeID: "source", MaxEdges: 1})
+	result, err := mustQueryEngine(t, graph).QueryRelations(context.Background(), RelationQueryRequest{NodeID: "source", MaxEdges: 1})
 	require.NoError(t, err)
 	require.Len(t, result.Edges, 1)
 	require.True(t, result.Truncated)

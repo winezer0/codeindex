@@ -125,8 +125,7 @@ func (v *GraphView) incomingContext(ctx context.Context, nodeID string) ([]*base
 	return nil, nil
 }
 
-// ContextReader returns the context-aware query source. Legacy views may
-// return nil because they were built from the deprecated Reader contract.
+// ContextReader returns the context-aware query source.
 func (v *GraphView) ContextReader() graph_store.ContextQueryReader {
 	if v == nil {
 		return nil
