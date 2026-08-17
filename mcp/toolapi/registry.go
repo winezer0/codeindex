@@ -137,7 +137,7 @@ func (r *Registry) registerPerformanceReport() {
 		Name:        "query_performance_report",
 		Description: "Report bounded aggregate query costs without arguments or source data.",
 		InputSchema: objectSchema(nil, nil),
-		Handler: func(_ context.Context, payload json.RawMessage) (any, error) {
+		Handler: func(ctx context.Context, payload json.RawMessage) (any, error) {
 			if err := decode(payload, &struct{}{}); err != nil {
 				return nil, err
 			}
@@ -169,11 +169,11 @@ func (r *Registry) registerDefaults(service *query.Service) {
 		Name:        "codeindex_status",
 		Description: "Report graph database health, counts, repositories, and available query capabilities.",
 		InputSchema: objectSchema(nil, nil),
-		Handler: func(_ context.Context, payload json.RawMessage) (any, error) {
+		Handler: func(ctx context.Context, payload json.RawMessage) (any, error) {
 			if err := decode(payload, &struct{}{}); err != nil {
 				return nil, err
 			}
-			return service.CodeindexStatus()
+			return service.CodeindexStatus(ctx)
 		},
 	})
 	r.register(Tool{
@@ -186,7 +186,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"language":    stringSchema("Optional programming language filter."),
 			"kinds":       stringArraySchema("Optional node kind filters."),
 		}, []string{"query"}),
-		Handler: wrap(service.SearchSymbols),
+		Handler: wrapContext(service.SearchSymbols),
 	})
 	r.register(Tool{
 		Name:        "search_code",
@@ -277,7 +277,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"limit": integerSchema("Maximum results per section."), "scan_budget": integerSchema("Maximum graph edges scanned."),
 			"include_dataflow": map[string]any{"type": "boolean", "description": "Include local data-flow evidence."},
 		}, nil),
-		Handler: wrap(service.GetAuditContext),
+		Handler: wrapContext(service.GetAuditContext),
 	})
 	r.register(Tool{
 		Name:        "find_reachable_sinks",
@@ -286,7 +286,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"entry": stringSchema("Entry symbol query."), "sink_patterns": stringArraySchema("Sink names, IDs, qualified names, or glob patterns."),
 			"max_depth": integerSchema("Maximum call traversal depth."), "limit": integerSchema("Maximum sinks."), "scan_budget": integerSchema("Maximum graph edges scanned."),
 		}, []string{"entry", "sink_patterns"}),
-		Handler: wrap(service.FindReachableSinks),
+		Handler: wrapContext(service.FindReachableSinks),
 	})
 	r.register(Tool{
 		Name:        "find_source_to_sink_candidates",
@@ -296,7 +296,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"repo_prefix": stringSchema("Optional repository prefix filter."), "language": stringSchema("Optional language filter."),
 			"max_depth": integerSchema("Maximum data-flow traversal depth."), "limit": integerSchema("Maximum candidate pairs."), "candidate_limit": integerSchema("Maximum source or sink candidates per pattern set."), "scan_budget": integerSchema("Maximum graph nodes and edges scanned."), "min_tier": stringSchema("Minimum accepted confidence tier."),
 		}, []string{"source_patterns", "sink_patterns"}),
-		Handler: wrap(service.FindSourceToSinkCandidates),
+		Handler: wrapContext(service.FindSourceToSinkCandidates),
 	})
 	r.register(Tool{
 		Name:        "get_symbol_context",
@@ -307,7 +307,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"max_edges":  integerSchema("Maximum adjacent edges."),
 			"edge_kinds": stringArraySchema("Optional edge kind filters."),
 		}, nil),
-		Handler: wrap(service.GetSymbolContext),
+		Handler: wrapContext(service.GetSymbolContext),
 	})
 	r.register(Tool{
 		Name:        "get_file_summary",
@@ -317,19 +317,19 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"limit":       integerSchema("Maximum results per summary section."),
 			"scan_budget": integerSchema("Maximum number of scanned edges."),
 		}, []string{"file_path"}),
-		Handler: wrap(service.GetFileSummary),
+		Handler: wrapContext(service.GetFileSummary),
 	})
 	r.register(Tool{
 		Name:        "find_callers",
 		Description: "Find bounded callers for a target symbol.",
 		InputSchema: callQuerySchema(),
-		Handler:     wrap(service.FindCallers),
+		Handler:     wrapContext(service.FindCallers),
 	})
 	r.register(Tool{
 		Name:        "find_callees",
 		Description: "Find bounded callees for a target symbol.",
 		InputSchema: callQuerySchema(),
-		Handler:     wrap(service.FindCallees),
+		Handler:     wrapContext(service.FindCallees),
 	})
 	r.register(Tool{
 		Name:        "trace_call_path",
@@ -346,7 +346,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"limit":                  integerSchema("Maximum number of paths."),
 			"scan_budget":            integerSchema("Maximum number of inspected adjacency edges."),
 		}, []string{"source", "target"}),
-		Handler: wrap(service.TraceCallPath),
+		Handler: wrapContext(service.TraceCallPath),
 	})
 	r.register(Tool{
 		Name:        "flow_between",
@@ -359,7 +359,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"scan_budget": integerSchema("Maximum number of scanned edges."),
 			"min_tier":    stringSchema("Minimum accepted confidence tier."),
 		}, []string{"source_id", "sink_id"}),
-		Handler: wrap(service.FlowBetween),
+		Handler: wrapContext(service.FlowBetween),
 	})
 	r.register(Tool{
 		Name:        "find_dataflow_paths",
@@ -372,7 +372,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"scan_budget": integerSchema("Maximum number of scanned edges."),
 			"min_tier":    stringSchema("Minimum accepted confidence tier."),
 		}, []string{"source_ids", "target_ids"}),
-		Handler: wrap(service.FindDataflowPaths),
+		Handler: wrapContext(service.FindDataflowPaths),
 	})
 	r.register(Tool{
 		Name:        "find_entrypoints",
@@ -383,7 +383,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"limit":         integerSchema("Maximum number of results."),
 			"scan_budget":   integerSchema("Maximum graph nodes scanned."),
 		}, nil),
-		Handler: wrap(service.FindEntrypoints),
+		Handler: wrapContext(service.FindEntrypoints),
 	})
 	r.register(Tool{
 		Name:        "dead_code_candidates",
@@ -393,9 +393,9 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"include_tests": map[string]any{"type": "boolean", "description": "Include test code candidates."},
 			"limit":         integerSchema("Maximum number of results."),
 		}, nil),
-		Handler: wrap(service.DeadCodeCandidates),
+		Handler: wrapContext(service.DeadCodeCandidates),
 	})
-	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(map[string]any{"repo_prefix": stringSchema("Optional repository prefix filter."), "limit": integerSchema("Maximum number of results.")}, nil), Handler: wrap(service.RiskHotspots)})
-	r.register(Tool{Name: "dependency_impact", Description: "Find bounded reverse dependency impact paths.", InputSchema: objectSchema(map[string]any{"target": stringSchema("Target node ID or symbol query."), "max_depth": integerSchema("Maximum reverse traversal depth."), "limit": integerSchema("Maximum affected nodes."), "scan_budget": integerSchema("Maximum scanned edges.")}, []string{"target"}), Handler: wrap(service.DependencyImpact)})
-	r.register(Tool{Name: "explain_node_edges", Description: "Explain a node's adjacent graph edges and evidence.", InputSchema: objectSchema(map[string]any{"id": stringSchema("Exact node ID."), "query": stringSchema("Node query."), "max_edges": integerSchema("Maximum evidence edges per edge type.")}, nil), Handler: wrap(service.ExplainNodeEdges)})
+	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(map[string]any{"repo_prefix": stringSchema("Optional repository prefix filter."), "limit": integerSchema("Maximum number of results.")}, nil), Handler: wrapContext(service.RiskHotspots)})
+	r.register(Tool{Name: "dependency_impact", Description: "Find bounded reverse dependency impact paths.", InputSchema: objectSchema(map[string]any{"target": stringSchema("Target node ID or symbol query."), "max_depth": integerSchema("Maximum reverse traversal depth."), "limit": integerSchema("Maximum affected nodes."), "scan_budget": integerSchema("Maximum scanned edges.")}, []string{"target"}), Handler: wrapContext(service.DependencyImpact)})
+	r.register(Tool{Name: "explain_node_edges", Description: "Explain a node's adjacent graph edges and evidence.", InputSchema: objectSchema(map[string]any{"id": stringSchema("Exact node ID."), "query": stringSchema("Node query."), "max_edges": integerSchema("Maximum evidence edges per edge type.")}, nil), Handler: wrapContext(service.ExplainNodeEdges)})
 }

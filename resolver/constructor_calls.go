@@ -1,6 +1,10 @@
 package resolver
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
 
 func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *basetypes.Edge) bool {
 	if e == nil || e.Kind != basetypes.EdgeCalls || !basetypes.IsUnresolvedTarget(e.To) {
@@ -52,7 +56,7 @@ func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetNam
 }
 
 func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	for _, other := range r.graph.GetOutEdges(edge.From) {
+	for _, other := range graph_store.ReadOutEdges(context.Background(), r.graph, edge.From) {
 		if other == nil || other.Kind != basetypes.EdgeInstantiates || other.Line != edge.Line {
 			continue
 		}

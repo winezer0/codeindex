@@ -1,6 +1,7 @@
 package crossrepo
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -31,7 +32,7 @@ func (cr *CrossRepoResolver) SetWorkspaceMembership(fn func(repoPrefix string) s
 
 func (cr *CrossRepoResolver) ResolveAll() int {
 	count := 0
-	for _, e := range cr.g.AllEdges() {
+	for _, e := range graph_store.ReadAllEdges(context.Background(), cr.g) {
 		if e == nil || isResolved(e.To) {
 			continue
 		}
@@ -124,7 +125,7 @@ func isResolved(to string) bool {
 }
 
 func callerPkgName(g graph_store.Store, nodeID string) string {
-	n := g.GetNode(nodeID)
+	n := graph_store.ReadNode(context.Background(), g, nodeID)
 	if n == nil {
 		return ""
 	}
@@ -149,7 +150,7 @@ func extractCrossRepoName(nodeID string) string {
 }
 
 func callerWorkspace(g graph_store.Store, nodeID string, wsFn func(string) string) string {
-	n := g.GetNode(nodeID)
+	n := graph_store.ReadNode(context.Background(), g, nodeID)
 	if n == nil {
 		return ""
 	}
@@ -166,7 +167,7 @@ func sameWorkspace(g graph_store.Store, nodeID, wsID string) bool {
 	if wsID == "" {
 		return true
 	}
-	n := g.GetNode(nodeID)
+	n := graph_store.ReadNode(context.Background(), g, nodeID)
 	if n == nil {
 		return false
 	}

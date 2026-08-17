@@ -3,8 +3,6 @@ package graph_store
 import (
 	"context"
 	"errors"
-	"iter"
-
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -22,12 +20,6 @@ type ContextEdgeReader interface {
 	GetInEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
 }
 
-// ContextReader is the lower-level node and adjacency contract.
-type ContextReader interface {
-	ContextNodeReader
-	ContextEdgeReader
-}
-
 // ContextSnapshotReader provides context-aware full graph snapshots.
 type ContextSnapshotReader interface {
 	AllNodesContext(context.Context) ([]*basetypes.Node, error)
@@ -43,7 +35,8 @@ type ContextStatsReader interface {
 // ContextGraphReader combines node, adjacency, and snapshot reads needed by
 // graph-level resolution without requiring statistics.
 type ContextGraphReader interface {
-	ContextReader
+	ContextNodeReader
+	ContextEdgeReader
 	ContextSnapshotReader
 }
 
@@ -53,24 +46,29 @@ type ContextQueryReader interface {
 	ContextGraphReader
 }
 
-// ContextReadPort is the complete cancellation-aware read surface used by
-// MCP and resolver modules. It replaces the removed synchronous Reader
-// contract without widening GraphQuery's minimal dependency.
-type ContextReadPort interface {
-	ContextQueryReader
+// ContextReader is the complete cancellation-aware read surface used by
+// query, MCP, resolver, and other application modules. Every graph read goes
+// through this contract; composition roots provide the initial context.
+type ContextReader interface {
+	ContextGraphReader
 	ContextStatsReader
 	GetNodeByQualNameContext(context.Context, string) (*basetypes.Node, error)
+	GetNodesByQualNamesContext(context.Context, []string) (map[string]*basetypes.Node, error)
 	FindNodesByNameContext(context.Context, string) ([]*basetypes.Node, error)
+	FindNodesByNameInRepoContext(context.Context, string, string) ([]*basetypes.Node, error)
 	FindNodesByNameContainingContext(context.Context, string, int) ([]*basetypes.Node, error)
+	FindNodesByNamesContext(context.Context, []string) (map[string][]*basetypes.Node, error)
 	GetFileNodesContext(context.Context, string) ([]*basetypes.Node, error)
 	GetRepoNodesContext(context.Context, string) ([]*basetypes.Node, error)
 	RepoPrefixesContext(context.Context) ([]string, error)
 	GetRepoEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
 	NodesByKindContext(context.Context, basetypes.NodeKind) ([]*basetypes.Node, error)
 	EdgesByKindContext(context.Context, basetypes.EdgeKind) ([]*basetypes.Edge, error)
+	EdgesWithUnresolvedTargetContext(context.Context) ([]*basetypes.Edge, error)
 	NodeCountContext(context.Context) (int, error)
 	EdgeCountContext(context.Context) (int, error)
 	EdgeIdentityRevisionsContext(context.Context) (int, error)
+	VerifyEdgeIdentitiesContext(context.Context) error
 }
 
 // RequireContextQueryReader validates the strict query-reader contract.
@@ -97,9 +95,3 @@ type ContextProjectionSnapshotReader interface {
 // ErrContextReaderUnavailable identifies a backend that cannot honor
 // cancellation or return backend read errors through the context contract.
 var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")
-
-// EdgeQueryReader is the optional read-only capability for bounded edge-kind
-// iteration.
-type EdgeQueryReader interface {
-	EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge]
-}

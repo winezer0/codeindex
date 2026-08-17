@@ -3,6 +3,7 @@
 package codescan
 
 import (
+	"context"
 	"regexp"
 	"strings"
 
@@ -36,13 +37,13 @@ func (e *HandlerBindExtractor) SupportedLanguages() []string {
 	return []string{basetypes.LanguageRuby}
 }
 
-func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, ".rb") {
 		return nil
 	}
 	var nodes []*basetypes.Node
 	if store != nil {
-		nodes = store.AllNodes()
+		nodes = memstore.ReadAllNodes(context.Background(), store)
 	}
 	return e.extractRails(filePath, src, nodes)
 }

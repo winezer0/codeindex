@@ -2,6 +2,7 @@
 package pipeline
 
 import (
+	"context"
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -16,6 +17,7 @@ type WorkspaceMembership func(repoPrefix string) string
 
 // Input represents the context required by the Phase3 resolver.
 type Input struct {
+	Context             context.Context
 	Graph               graph_store.Store
 	Resolver            *resolver.Resolver
 	WorkspaceMembership WorkspaceMembership
@@ -41,12 +43,17 @@ func Run(input Input) Result {
 	if input.Graph == nil {
 		return Result{}
 	}
+	ctx := input.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	r := input.Resolver
 	if r == nil {
 		r = resolver.New(input.Graph)
 	} else {
 		r.SetGraph(input.Graph)
 	}
+	r.SetContext(ctx)
 	if input.WorkspaceMembership != nil {
 		r.SetWorkspaceMembership(resolver.WorkspaceMembership(input.WorkspaceMembership))
 	}
@@ -62,6 +69,9 @@ func Run(input Input) Result {
 
 	result := Result{Resolver: r}
 	runPass := func(name string, pass func() int) {
+		if ctx.Err() != nil {
+			return
+		}
 		started := time.Now()
 		resolved := pass()
 		result.Resolved += resolved
@@ -81,6 +91,9 @@ func Run(input Input) Result {
 	runPass("resolve_language_builtins", func() int { return passes.ResolveLanguageBuiltins(r.Graph()) })
 
 	cr := crossrepo.NewCrossRepoResolver(r.Graph())
+	if ctx.Err() != nil {
+		return result
+	}
 	if input.WorkspaceMembership != nil {
 		cr.SetWorkspaceMembership(func(repoPrefix string) string {
 			return input.WorkspaceMembership(repoPrefix)
@@ -97,6 +110,13 @@ func RunCrossRepoFinalize(input Input) Result {
 	if input.Graph == nil {
 		return Result{}
 	}
+	ctx := input.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return Result{Resolver: input.Resolver}
+	}
 	mu := input.Graph.ResolveMutex()
 	mu.Lock()
 	defer mu.Unlock()
@@ -105,6 +125,9 @@ func RunCrossRepoFinalize(input Input) Result {
 		cr.SetWorkspaceMembership(func(repoPrefix string) string {
 			return input.WorkspaceMembership(repoPrefix)
 		})
+	}
+	if err := ctx.Err(); err != nil {
+		return Result{Resolver: input.Resolver}
 	}
 	total := cr.ResolveAll()
 	total += passes.GuardCrossPackageCalls(input.Graph)

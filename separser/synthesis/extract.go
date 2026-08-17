@@ -22,7 +22,7 @@ type Input struct {
 
 // Extractor defines the single-file contract extractor behavior.
 type Extractor interface {
-	Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract
+	Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract
 	SupportedLanguages() []string
 }
 

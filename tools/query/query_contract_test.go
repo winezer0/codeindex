@@ -1,6 +1,9 @@
 package query
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestQueryContractStableValues(t *testing.T) {
 	tests := []struct {
@@ -21,7 +24,7 @@ func TestQueryContractStableValues(t *testing.T) {
 		})
 	}
 
-	status, err := newTestService(t).CodeindexStatus()
+	status, err := newTestService(t).CodeindexStatus(context.Background())
 	if err != nil {
 		t.Fatalf("CodeindexStatus: %v", err)
 	}

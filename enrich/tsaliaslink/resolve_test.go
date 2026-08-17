@@ -1,11 +1,13 @@
 package tsaliaslink
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -34,7 +36,7 @@ func TestResolveRewritesAliasImportEdge(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("resolved count = %d, want 1", count)
 	}
-	edges := g.GetOutEdges("src/main.ts::main")
+	edges := graph_store.ReadOutEdges(context.Background(), g, "src/main.ts::main")
 	if len(edges) != 1 || edges[0].To != "src/lib/helper.ts" {
 		t.Fatalf("edge target = %+v, want src/lib/helper.ts", edges)
 	}
@@ -81,7 +83,7 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 			if count != 1 {
 				t.Fatalf("resolved count = %d, want 1", count)
 			}
-			edges := g.GetOutEdges("src/main.ts::main")
+			edges := graph_store.ReadOutEdges(context.Background(), g, "src/main.ts::main")
 			if len(edges) != 1 || edges[0].To != relPath {
 				t.Fatalf("edge target = %+v, want %s", edges, relPath)
 			}

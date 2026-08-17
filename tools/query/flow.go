@@ -1,5 +1,7 @@
 package query
 
+import "context"
+
 import "github.com/winezer0/codeindex/others/dataflow"
 
 // FlowBetween 查询两个节点之间的数据流路径。
@@ -10,7 +12,7 @@ import "github.com/winezer0/codeindex/others/dataflow"
 // 返回值：
 //   - FlowBetweenResult：数据流路径集合。
 //   - error：源或汇节点 ID 为空时返回 ErrEmptyQuery。
-func (s *Service) FlowBetween(req FlowBetweenRequest) (FlowBetweenResult, error) {
+func (s *Service) FlowBetween(ctx context.Context, req FlowBetweenRequest) (FlowBetweenResult, error) {
 	if req.SourceID == "" || req.SinkID == "" {
 		return FlowBetweenResult{}, ErrEmptyQuery
 	}
@@ -33,7 +35,7 @@ func (s *Service) FlowBetween(req FlowBetweenRequest) (FlowBetweenResult, error)
 // 返回值：
 //   - DataflowPathsResult：路径证据、扫描量和截断状态。
 //   - error：源节点或目标节点集合为空时返回 ErrEmptyQuery。
-func (s *Service) FindDataflowPaths(req DataflowPathsRequest) (DataflowPathsResult, error) {
+func (s *Service) FindDataflowPaths(ctx context.Context, req DataflowPathsRequest) (DataflowPathsResult, error) {
 	if len(req.SourceIDs) == 0 || len(req.TargetIDs) == 0 {
 		return DataflowPathsResult{}, ErrEmptyQuery
 	}

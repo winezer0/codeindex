@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -13,7 +14,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 		return 0
 	}
 	existing := map[string]bool{}
-	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
 		if e == nil {
 			continue
 		}
@@ -33,7 +34,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 	}
 	var specs []specEdge
 	seen := map[string]bool{}
-	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
 		if e == nil || e.Meta == nil {
 			continue
 		}
@@ -103,7 +104,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 
 func findByName(g graph_store.Store, name string) []*basetypes.Node {
 	var out []*basetypes.Node
-	for _, n := range g.FindNodesByName(name) {
+	for _, n := range graph_store.ReadNodesByName(context.Background(), g, name) {
 		if n != nil && n.Name == name {
 			out = append(out, n)
 		}

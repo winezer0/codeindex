@@ -1,6 +1,7 @@
 package indexer_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -62,7 +64,7 @@ func newRealIndexer(t *testing.T) *indexer.Indexer {
 //
 // Test coverage:
 //  1. After full index (IndexCtx) execution, semanticMgr.EnrichAll is called
-//  2. semanticMgr.Stats() returns correct Provider status
+//  2. graph_store.ReadStats(context.Background(), semanticMgr, ) returns correct Provider status
 //  3. After semantic enrichment, edges in the graph are confirmed (confidence → 1.0 / EXTRACTED)
 //  4. After semantic enrichment, node metadata is supplemented
 func TestIndexFile_RunsIncrementalSemanticEnrichment(t *testing.T) {
@@ -162,7 +164,7 @@ main();
 	t.Run("edges_confirmed", func(t *testing.T) {
 		// After semantic enrichment, at least some edges should have EXTRACTED confidence
 		confirmedCount := 0
-		for _, e := range idx.Graph().AllEdges() {
+		for _, e := range graph_store.ReadAllEdges(context.Background(), idx.Graph()) {
 			if e.Confidence >= 1.0 && e.ConfidenceLabel == "EXTRACTED" {
 				confirmedCount++
 			}
@@ -176,7 +178,7 @@ main();
 
 	t.Run("structural_edges_present", func(t *testing.T) {
 		edgeKinds := map[string]int{}
-		for _, e := range idx.Graph().AllEdges() {
+		for _, e := range graph_store.ReadAllEdges(context.Background(), idx.Graph()) {
 			edgeKinds[string(e.Kind)]++
 		}
 		// Verify basic structural relation edges exist
@@ -229,7 +231,7 @@ func main() {
 
 	t.Run("go_nodes", func(t *testing.T) {
 		nodeKinds := map[string]int{}
-		for _, n := range idx.Graph().AllNodes() {
+		for _, n := range graph_store.ReadAllNodes(context.Background(), idx.Graph()) {
 			nodeKinds[string(n.Kind)]++
 		}
 		// Go should parse out function / method / interface and other nodes
@@ -240,7 +242,7 @@ func main() {
 
 	t.Run("go_edges", func(t *testing.T) {
 		edgeKinds := map[string]int{}
-		for _, e := range idx.Graph().AllEdges() {
+		for _, e := range graph_store.ReadAllEdges(context.Background(), idx.Graph()) {
 			edgeKinds[string(e.Kind)]++
 		}
 		assert.Greater(t, edgeKinds[string(basetypes.EdgeDefines)], 0, "should have defines edges")
@@ -322,11 +324,11 @@ main();
 
 	t.Run("php_inheritance", func(t *testing.T) {
 		nodeKinds := map[string]int{}
-		for _, n := range idx.Graph().AllNodes() {
+		for _, n := range graph_store.ReadAllNodes(context.Background(), idx.Graph()) {
 			nodeKinds[string(n.Kind)]++
 		}
 		edgeKinds := map[string]int{}
-		for _, e := range idx.Graph().AllEdges() {
+		for _, e := range graph_store.ReadAllEdges(context.Background(), idx.Graph()) {
 			edgeKinds[string(e.Kind)]++
 		}
 

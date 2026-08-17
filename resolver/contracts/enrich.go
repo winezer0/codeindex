@@ -2,6 +2,7 @@
 package contracts
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -19,9 +20,9 @@ const (
 )
 
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
-func EnrichFromDataflow(g memstore.Store) int {
-	edges := g.AllEdges()
-	nodes := g.AllNodes()
+func EnrichFromDataflow(g memstore.ContextStore) int {
+	edges := memstore.ReadAllEdges(context.Background(), g)
+	nodes := memstore.ReadAllNodes(context.Background(), g)
 
 	type info struct {
 		respTypes []string

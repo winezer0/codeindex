@@ -25,7 +25,7 @@ const lookupEdgeCols = `from_id, to_id, kind, source, file_path, line, confidenc
 // no index accelerates an unanchored substring — matching the in-memory
 // strings.Contains fallback. % and _ in substr are escaped so they match
 // literally.
-func (s *Store) FindNodesByNameContaining(substr string, limit int) []*basetypes.Node {
+func (s *Store) findNodesByNameContaining(substr string, limit int) []*basetypes.Node {
 	if substr == "" {
 		return nil
 	}
@@ -40,7 +40,7 @@ func (s *Store) FindNodesByNameContaining(substr string, limit int) []*basetypes
 // GetNodesByQualNames returns a map qualName→*Node (first match per
 // qual_name) for the batch — the qual-name twin of FindNodesByNames, used to
 // pre-warm import resolution. Driven by the scoped QualName index.
-func (s *Store) GetNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
+func (s *Store) getNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
 	uniq := dedupeNonEmpty(qualNames)
 	if len(uniq) == 0 {
 		return nil
@@ -64,12 +64,12 @@ func (s *Store) GetNodesByQualNames(qualNames []string) map[string]*basetypes.No
 
 // GetOutEdgesByNodeIDs batches per-node out-edge fan-out into one query per
 // chunk. Missing IDs are simply absent from the returned map.
-func (s *Store) GetOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
+func (s *Store) getOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	return s.edgesByNodeIDs(ids, "from_id", func(e *basetypes.Edge) string { return e.From })
 }
 
 // GetInEdgesByNodeIDs is the incoming-edge twin of GetOutEdgesByNodeIDs.
-func (s *Store) GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
+func (s *Store) getInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	return s.edgesByNodeIDs(ids, "to_id", func(e *basetypes.Edge) string { return e.To })
 }
 

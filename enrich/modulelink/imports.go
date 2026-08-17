@@ -1,6 +1,7 @@
 package modulelink
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -13,7 +14,7 @@ func LinkModuleImports(g graph_store.Store, specs []manifest.Spec, ownModulePath
 	if g == nil {
 		return 0
 	}
-	return LinkModuleImportsIn(g, g.AllNodes(), specs, ownModulePath)
+	return LinkModuleImportsIn(g, graph_store.ReadAllNodes(context.Background(), g), specs, ownModulePath)
 }
 
 // LinkModuleImportsIn generates external module dependency edges for the specified set of import nodes.

@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,7 +61,7 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	result, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.True(t, result.ContextContractRebuilt)
-	require.Nil(t, store.GetNode("old"))
+	require.Nil(t, graph_store.ReadNode(context.Background(), store, "old"))
 	state, found, err := store.GetRepoIndexState("repo")
 	require.NoError(t, err)
 	require.True(t, found)

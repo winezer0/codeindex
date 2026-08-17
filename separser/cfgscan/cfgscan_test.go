@@ -10,7 +10,7 @@ import (
 )
 
 type testExtractor interface {
-	Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract
+	Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract
 	SupportedLanguages() []string
 }
 

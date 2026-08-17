@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"context"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -15,7 +16,7 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) int {
 		return 0
 	}
 	var edges []*basetypes.Edge
-	for _, e := range r.graph.AllEdges() {
+	for _, e := range graph_store.ReadAllEdges(context.Background(), r.graph) {
 		if !needsFromResolution(e) {
 			continue
 		}
@@ -97,7 +98,7 @@ func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetNam
 	if resolvedCallTargetMatches(call, targetName) {
 		return true
 	}
-	node := r.graph.GetNode(call.To)
+	node := graph_store.ReadNode(context.Background(), r.graph, call.To)
 	if node == nil {
 		return false
 	}

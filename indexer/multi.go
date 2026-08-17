@@ -160,12 +160,15 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	}
 
 	for _, repo := range indexed {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
 		repo.indexer.Phase2EnrichGraph()
 	}
-	beforeCrossRepo := mi.countCrossRepoEdges()
-	global := mi.runGlobalResolve()
+	beforeCrossRepo := mi.countCrossRepoEdges(ctx)
+	global := mi.runGlobalResolve(ctx)
 	res.ResolverPassCount = len(global.Passes)
-	res.CrossRepoResolved = mi.countCrossRepoEdges() - beforeCrossRepo
+	res.CrossRepoResolved = mi.countCrossRepoEdges(ctx) - beforeCrossRepo
 	for _, repo := range indexed {
 		repo.indexer.runSemanticEnrichment(repo.indexer.prectx.Repo)
 		contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
@@ -313,8 +316,9 @@ func repoPrefixOf(repo RepoConfig) string {
 	return repo.Precontext.Repo.RepoPrefix
 }
 
-func (mi *MultiIndexer) runGlobalResolve() resolverpipeline.Result {
+func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) resolverpipeline.Result {
 	return resolverpipeline.Run(resolverpipeline.Input{
+		Context: ctx,
 		Graph: mi.graph,
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
@@ -323,13 +327,13 @@ func (mi *MultiIndexer) runGlobalResolve() resolverpipeline.Result {
 }
 
 // countCrossRepoEdges counts concrete edges whose endpoints belong to different repositories.
-func (mi *MultiIndexer) countCrossRepoEdges() int {
+func (mi *MultiIndexer) countCrossRepoEdges(ctx context.Context) int {
 	count := 0
-	for _, edge := range mi.graph.AllEdges() {
+	for _, edge := range graph_store.ReadAllEdges(ctx, mi.graph) {
 		if edge == nil || edge.To == "" || basetypes.IsUnresolvedTarget(edge.To) {
 			continue
 		}
-		from, target := mi.graph.GetNode(edge.From), mi.graph.GetNode(edge.To)
+		from, target := graph_store.ReadNode(ctx, mi.graph, edge.From), graph_store.ReadNode(ctx, mi.graph, edge.To)
 		if from != nil && target != nil && from.RepoPrefix != "" && target.RepoPrefix != "" && from.RepoPrefix != target.RepoPrefix {
 			count++
 		}

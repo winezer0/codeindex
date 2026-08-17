@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -64,7 +65,7 @@ func TestBuildRegistryUsesBatchIncomingEdgesWhenAvailable(t *testing.T) {
 		{From: "provider-handler", To: provider.ID, Kind: basetypes.EdgeProvides},
 		{From: "consumer-handler", To: consumer.ID, Kind: basetypes.EdgeConsumes},
 	})
-	store := &batchTrackingStore{Store: base}
+	store := &batchTrackingStore{ContextStore: base, Store: base}
 
 	reg := BuildRegistry(store, "")
 	contracts := reg.All()
@@ -98,7 +99,8 @@ func contractByRole(contracts []contractmodel.Contract, role contractmodel.Role)
 }
 
 type batchTrackingStore struct {
-	memstore.Store
+	memstore.ContextStore
+	Store      memstore.ContextStore
 	batchCalls int
 	batchIDs   []string
 }
@@ -108,7 +110,7 @@ func (s *batchTrackingStore) GetInEdgesByNodeIDs(ids []string) map[string][]*bas
 	s.batchIDs = append([]string(nil), ids...)
 	out := make(map[string][]*basetypes.Edge, len(ids))
 	for _, id := range ids {
-		out[id] = s.Store.GetInEdges(id)
+		out[id] = memstore.ReadInEdges(context.Background(), s.Store, id)
 	}
 	return out
 }

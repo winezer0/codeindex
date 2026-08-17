@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -27,7 +28,7 @@ func BenchmarkTraceCallPathBackends(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				result, err = service.TraceCallPath(req)
+				result, err = service.TraceCallPath(context.Background(), req)
 				if err != nil || len(result.Paths) != 1 {
 					b.Fatalf("TraceCallPath() = %+v, %v", result, err)
 				}
@@ -57,7 +58,7 @@ func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 				b.ReportAllocs()
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
-					result, err = service.TraceCallPath(req)
+					result, err = service.TraceCallPath(context.Background(), req)
 					if err != nil {
 						b.Fatalf("TraceCallPath() = %+v, %v", result, err)
 					}
@@ -89,7 +90,7 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewService: %v", err)
 				}
-				result, err := service.TraceCallPath(CallPathRequest{Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
+				result, err := service.TraceCallPath(context.Background(), CallPathRequest{Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
 				if err != nil {
 					t.Fatalf("TraceCallPath: %v", err)
 				}
@@ -101,7 +102,7 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 	}
 }
 
-func benchmarkCallPathStore(b testing.TB, backend string, count int) graph_store.ContextReadPort {
+func benchmarkCallPathStore(b testing.TB, backend string, count int) graph_store.ContextReader {
 	b.Helper()
 	nodes := make([]*basetypes.Node, 0, count)
 	edges := make([]*basetypes.Edge, 0, count-1)
@@ -115,7 +116,7 @@ func benchmarkCallPathStore(b testing.TB, backend string, count int) graph_store
 	return benchmarkBackendStore(b, backend, nodes, edges)
 }
 
-func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node, edges []*basetypes.Edge) graph_store.ContextReadPort {
+func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node, edges []*basetypes.Edge) graph_store.ContextReader {
 	b.Helper()
 	if backend == "memory" {
 		store := graph_memory.New()

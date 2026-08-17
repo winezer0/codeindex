@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -8,7 +9,7 @@ import (
 )
 
 type summaryReaderOnly struct {
-	graph_store.ContextReadPort
+	graph_store.ContextReader
 }
 
 func TestCallQueriesReportStableTruncation(t *testing.T) {
@@ -25,7 +26,7 @@ func TestCallQueriesReportStableTruncation(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result, err := newTestService(t).FindCallees(test.request)
+			result, err := newTestService(t).FindCallees(context.Background(), test.request)
 			if err != nil {
 				t.Fatalf("FindCallees: %v", err)
 			}
@@ -38,7 +39,7 @@ func TestCallQueriesReportStableTruncation(t *testing.T) {
 }
 
 func TestCallPathsReportScanBudget(t *testing.T) {
-	result, err := newTestService(t).TraceCallPath(CallPathRequest{
+	result, err := newTestService(t).TraceCallPath(context.Background(), CallPathRequest{
 		Source: "main.go::Handle", Target: "std::os/exec::Command", ScanBudget: 1,
 	})
 	if err != nil {
@@ -57,16 +58,16 @@ func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService fast path: %v", err)
 	}
-	fallbackService, err := NewService(summaryReaderOnly{ContextReadPort: graph})
+	fallbackService, err := NewService(summaryReaderOnly{ContextReader: graph})
 	if err != nil {
 		t.Fatalf("NewService fallback: %v", err)
 	}
 	request := FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 3}
-	fast, err := fastService.GetFileSummary(request)
+	fast, err := fastService.GetFileSummary(context.Background(), request)
 	if err != nil {
 		t.Fatalf("GetFileSummary fast path: %v", err)
 	}
-	fallback, err := fallbackService.GetFileSummary(request)
+	fallback, err := fallbackService.GetFileSummary(context.Background(), request)
 	if err != nil {
 		t.Fatalf("GetFileSummary fallback: %v", err)
 	}

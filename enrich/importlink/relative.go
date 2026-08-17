@@ -1,6 +1,7 @@
 package importlink
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 
@@ -9,13 +10,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func ResolveRelativeImports(g graph_store.Store) int {
+func ResolveRelativeImports(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+	for e := range graph_store.ReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
 		if e == nil {
 			continue
 		}
@@ -26,13 +27,13 @@ func ResolveRelativeImports(g graph_store.Store) int {
 		if !strings.HasPrefix(relPath, "./") && !strings.HasPrefix(relPath, "../") {
 			continue
 		}
-		caller := g.GetNode(e.From)
+		caller := graph_store.ReadNode(ctx, g, e.From)
 		if caller == nil || caller.FilePath == "" {
 			continue
 		}
 		dir := filepath.Dir(caller.FilePath)
 		resolvedPath := filepath.ToSlash(filepath.Join(dir, relPath))
-		if n := findFileNodeInGraph(g, resolvedPath); n != nil {
+		if n := findFileNodeInGraph(ctx, g, resolvedPath); n != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = n.ID
 			e.Confidence = 0.95
@@ -46,13 +47,13 @@ func ResolveRelativeImports(g graph_store.Store) int {
 	return resolved
 }
 
-func ResolveNPMImports(g graph_store.Store) int {
+func ResolveNPMImports(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+	for e := range graph_store.ReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
 		if e == nil {
 			continue
 		}
@@ -63,7 +64,7 @@ func ResolveNPMImports(g graph_store.Store) int {
 		if strings.HasPrefix(pkgPath, ".") || strings.HasPrefix(pkgPath, "/") {
 			continue
 		}
-		if mod := findModuleByPath(g, pkgPath); mod != nil {
+		if mod := findModuleByPath(ctx, g, pkgPath); mod != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = mod.ID
 			e.Confidence = 0.9
@@ -77,13 +78,13 @@ func ResolveNPMImports(g graph_store.Store) int {
 	return resolved
 }
 
-func ResolveWorkspaceImports(g graph_store.Store) int {
+func ResolveWorkspaceImports(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+	for e := range graph_store.ReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
 		if e == nil {
 			continue
 		}
@@ -92,7 +93,7 @@ func ResolveWorkspaceImports(g graph_store.Store) int {
 			continue
 		}
 		name := strings.TrimPrefix(importPath, "workspace:")
-		for n := range g.NodesByKind(basetypes.KindModule) {
+		for n := range graph_store.ReadNodesByKind(ctx, g, basetypes.KindModule) {
 			if n != nil && n.Name == name {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 				e.To = n.ID
@@ -109,13 +110,13 @@ func ResolveWorkspaceImports(g graph_store.Store) int {
 	return resolved
 }
 
-func ResolveProjectInternalImports(g graph_store.Store, idx *pkgindex.PackageIndex) int {
+func ResolveProjectInternalImports(ctx context.Context, g graph_store.Store, idx *pkgindex.PackageIndex) int {
 	if g == nil || idx == nil {
 		return 0
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+	for e := range graph_store.ReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
 		if e == nil {
 			continue
 		}
@@ -126,13 +127,13 @@ func ResolveProjectInternalImports(g graph_store.Store, idx *pkgindex.PackageInd
 		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
 			continue
 		}
-		callerNode := g.GetNode(e.From)
+		callerNode := graph_store.ReadNode(ctx, g, e.From)
 		callerDir := ""
 		if callerNode != nil && callerNode.FilePath != "" {
 			callerDir = filepath.Dir(callerNode.FilePath)
 		}
 		if dir, ok := idx.Resolve(callerDir, importPath); ok {
-			if n := findFileInDir(g, dir); n != nil {
+			if n := findFileInDir(ctx, g, dir); n != nil {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 				e.To = n.ID
 				e.Confidence = 0.85
@@ -147,13 +148,13 @@ func ResolveProjectInternalImports(g graph_store.Store, idx *pkgindex.PackageInd
 	return resolved
 }
 
-func ResolveGoModuleImports(g graph_store.Store) int {
+func ResolveGoModuleImports(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+	for e := range graph_store.ReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
 		if e == nil {
 			continue
 		}
@@ -164,7 +165,7 @@ func ResolveGoModuleImports(g graph_store.Store) int {
 		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
 			continue
 		}
-		if mod := findModuleByPath(g, importPath); mod != nil {
+		if mod := findModuleByPath(ctx, g, importPath); mod != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = mod.ID
 			e.Confidence = 0.85
@@ -178,8 +179,8 @@ func ResolveGoModuleImports(g graph_store.Store) int {
 	return resolved
 }
 
-func findFileNodeInGraph(g graph_store.Store, filePath string) *basetypes.Node {
-	for n := range g.NodesByKind(basetypes.KindFile) {
+func findFileNodeInGraph(ctx context.Context, g graph_store.Store, filePath string) *basetypes.Node {
+	for n := range graph_store.ReadNodesByKind(ctx, g, basetypes.KindFile) {
 		if n != nil && (n.FilePath == filePath || n.ID == filePath) {
 			return n
 		}
@@ -187,16 +188,16 @@ func findFileNodeInGraph(g graph_store.Store, filePath string) *basetypes.Node {
 	return nil
 }
 
-func findFileInDir(g graph_store.Store, dir string) *basetypes.Node {
+func findFileInDir(ctx context.Context, g graph_store.Store, dir string) *basetypes.Node {
 	if dir == "." || dir == "" {
-		for n := range g.NodesByKind(basetypes.KindFile) {
+		for n := range graph_store.ReadNodesByKind(ctx, g, basetypes.KindFile) {
 			if n != nil && n.FilePath != "" && !strings.Contains(n.FilePath, "/") {
 				return n
 			}
 		}
 	}
 	prefix := dir + "/"
-	for n := range g.NodesByKind(basetypes.KindFile) {
+	for n := range graph_store.ReadNodesByKind(ctx, g, basetypes.KindFile) {
 		if n != nil && n.FilePath != "" {
 			if n.FilePath == dir || strings.HasPrefix(n.FilePath, prefix) {
 				return n

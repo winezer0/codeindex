@@ -3,6 +3,7 @@
 package indexer_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,6 +15,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 )
 
@@ -26,7 +28,7 @@ func TestIndexCrossFileGoFixtureWithGopls(t *testing.T) {
 	_, err := idx.IndexCtx(t.Context(), fixture)
 	require.NoError(t, err)
 
-	store := memstore.NewMemoryStore(graph.AllNodes(), graph.AllEdges())
+	store := memstore.NewMemoryStore(graph_store.ReadAllNodes(context.Background(), graph), graph_store.ReadAllEdges(context.Background(), graph))
 	mgr := semmgr.NewManager(semtypes.Config{
 		Enabled:        true,
 		TimeoutSeconds: 120,
@@ -54,9 +56,9 @@ func newASTOnlyIndexer(t *testing.T) (*indexer.Indexer, *graph_memory.Graph) {
 // assertGoplsInterfaceEdges verifies implementation edges and the concrete dispatch evidence.
 func assertGoplsInterfaceEdges(t *testing.T, store *memstore.MemoryStore) {
 	t.Helper()
-	interfaceNode := store.GetNodeByQualName("services.Runner")
-	implementationNode := store.GetNodeByQualName("services.ShellRunner")
-	implementationMethod := store.GetNodeByQualName("services.ShellRunner.Run")
+	interfaceNode := graph_store.ReadNodeByQualName(context.Background(), store, "services.Runner")
+	implementationNode := graph_store.ReadNodeByQualName(context.Background(), store, "services.ShellRunner")
+	implementationMethod := graph_store.ReadNodeByQualName(context.Background(), store, "services.ShellRunner.Run")
 	require.NotNil(t, interfaceNode)
 	require.NotNil(t, implementationNode)
 	require.NotNil(t, implementationMethod)
@@ -75,12 +77,12 @@ func assertGoplsInterfaceEdges(t *testing.T, store *memstore.MemoryStore) {
 // logConcreteMethodEvidence reports non-call edges that still identify the concrete method.
 func logConcreteMethodEvidence(t *testing.T, store *memstore.MemoryStore, fromQualName, targetID string) {
 	t.Helper()
-	from := store.GetNodeByQualName(fromQualName)
+	from := graph_store.ReadNodeByQualName(context.Background(), store, fromQualName)
 	if from == nil {
 		t.Log("gopls produced no source node for the interface call")
 		return
 	}
-	for _, edge := range store.GetOutEdges(from.ID) {
+	for _, edge := range graph_store.ReadOutEdges(context.Background(), store, from.ID) {
 		if edge != nil && edge.To == targetID {
 			t.Logf("gopls concrete method evidence: kind=%s origin=%s", edge.Kind, edge.Origin)
 		}
@@ -89,7 +91,7 @@ func logConcreteMethodEvidence(t *testing.T, store *memstore.MemoryStore, fromQu
 
 // hasEdge checks an exact edge in a semantic memory store.
 func hasEdge(store *memstore.MemoryStore, from, to string, kind basetypes.EdgeKind) bool {
-	for _, edge := range store.AllEdges() {
+	for _, edge := range graph_store.ReadAllEdges(context.Background(), store) {
 		if edge != nil && edge.From == from && edge.To == to && edge.Kind == kind {
 			return true
 		}
@@ -99,8 +101,8 @@ func hasEdge(store *memstore.MemoryStore, from, to string, kind basetypes.EdgeKi
 
 // hasCallPathInStore checks calls edges between qualified graph nodes.
 func hasCallPathInStore(store *memstore.MemoryStore, fromQualName, toQualName string) bool {
-	from := store.GetNodeByQualName(fromQualName)
-	to := store.GetNodeByQualName(toQualName)
+	from := graph_store.ReadNodeByQualName(context.Background(), store, fromQualName)
+	to := graph_store.ReadNodeByQualName(context.Background(), store, toQualName)
 	if from == nil || to == nil {
 		return false
 	}
@@ -109,7 +111,7 @@ func hasCallPathInStore(store *memstore.MemoryStore, fromQualName, toQualName st
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
-		for _, edge := range store.GetOutEdges(current) {
+		for _, edge := range graph_store.ReadOutEdges(context.Background(), store, current) {
 			if edge == nil || edge.Kind != basetypes.EdgeCalls || visited[edge.To] {
 				continue
 			}

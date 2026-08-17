@@ -51,10 +51,10 @@ func (c ConcurrencyAnnotation) Any() bool {
 // and session temporary views without modification.
 // It does not depend on the code parser, fully reusing underlying data produced by existing extractors:
 //
-// 1. EdgeMemberOf: associates methods/fields/closures with their parent type or enclosing function.
-// 2. EdgeSpawns: associates callers with asynchronously launched functions/closures
-//    (goroutines, async tasks, Promises, thread pools, etc.).
-// 3. Field nodes store original declaration type text via Meta[basetypes.MetaFieldType].
+//  1. EdgeMemberOf: associates methods/fields/closures with their parent type or enclosing function.
+//  2. EdgeSpawns: associates callers with asynchronously launched functions/closures
+//     (goroutines, async tasks, Promises, thread pools, etc.).
+//  3. Field nodes store original declaration type text via Meta[basetypes.MetaFieldType].
 //
 // Language support notes:
 //   - sync_guarded (lock protection flag): relies on field nodes with type information.
@@ -68,7 +68,7 @@ func (c ConcurrencyAnnotation) Any() bool {
 //     TS, Python, Rust, Kotlin, C# support identified async launch scenarios.
 //
 // Rule: when a node does not exist or cannot be found, returns a zero-value annotation directly.
-func ClassifyConcurrency(r graph_store.ContextReadPort, nodeID string) ConcurrencyAnnotation {
+func ClassifyConcurrency(r graph_store.ContextReader, nodeID string) ConcurrencyAnnotation {
 	var ann ConcurrencyAnnotation
 	node, _ := r.GetNodeContext(context.Background(), nodeID)
 	if r == nil || node == nil {
@@ -91,7 +91,7 @@ func ClassifyConcurrency(r graph_store.ContextReadPort, nodeID string) Concurren
 // otherwise returns an empty string.
 // Prioritizes extracting the launch type (goroutine/async task/Promise/worker pool) from
 // relationship edge metadata and generates the corresponding description.
-func spawnedAsConcurrent(r graph_store.ContextReadPort, nodeID string) string {
+func spawnedAsConcurrent(r graph_store.ContextReader, nodeID string) string {
 	edges, _ := r.GetInEdgesContext(context.Background(), nodeID)
 	for _, e := range edges {
 		if e.Kind != basetypes.EdgeSpawns {
@@ -118,7 +118,7 @@ func spawnedAsConcurrent(r graph_store.ContextReadPort, nodeID string) string {
 // and returns the first lock-type field name and type name under that type.
 // If the current node is not a method, the receiver type cannot be resolved,
 // or the type has no lock fields, uniformly returns ("", "").
-func receiverLockField(r graph_store.ContextReadPort, n *basetypes.Node) (field, typeName string) {
+func receiverLockField(r graph_store.ContextReader, n *basetypes.Node) (field, typeName string) {
 	if n == nil || (n.Kind != basetypes.KindMethod && n.Kind != basetypes.KindClosure) {
 		return "", ""
 	}
@@ -154,7 +154,7 @@ func receiverLockField(r graph_store.ContextReadPort, n *basetypes.Node) (field,
 // jumps up one more level of ownership to ensure closures defined inside a method can also
 // trace back to that method's receiver type.
 // Performs at most two hops of lookup; returns nil if no type/interface node is found.
-func receiverTypeOf(r graph_store.ContextReadPort, n *basetypes.Node) *basetypes.Node {
+func receiverTypeOf(r graph_store.ContextReader, n *basetypes.Node) *basetypes.Node {
 	edges, _ := r.GetOutEdgesContext(context.Background(), n.ID)
 	for _, e := range edges {
 		if e.Kind != basetypes.EdgeMemberOf {

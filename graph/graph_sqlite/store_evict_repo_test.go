@@ -1,6 +1,7 @@
 package graph_sqlite
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -41,7 +42,7 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	nodes, edges := s.EvictRepo("repo")
 	require.Equal(t, 2, nodes)
 	require.Equal(t, 1, edges)
-	require.Equal(t, 0, len(s.GetRepoNodes("repo")))
+	require.Equal(t, 0, len(graph_store.ReadRepoNodes(context.Background(), s, "repo")))
 
 	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment", "repo_index_state"} {
 		var count int
@@ -65,9 +66,9 @@ func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 	require.NoError(t, s.AddShadowBatch([]*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo"}}, nil))
 	s.AbortShadowLoad()
 
-	require.NotNil(t, s.GetNode("old"))
-	require.Nil(t, s.GetNode("new"))
-	require.NotNil(t, s.GetNode("other"))
+	require.NotNil(t, graph_store.ReadNode(context.Background(), s, "old"))
+	require.Nil(t, graph_store.ReadNode(context.Background(), s, "new"))
+	require.NotNil(t, graph_store.ReadNode(context.Background(), s, "other"))
 }
 
 func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
@@ -87,8 +88,8 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	}))
 	require.NoError(t, s.FinishShadowLoad())
 
-	require.Nil(t, s.GetNode("old"))
-	require.NotNil(t, s.GetNode("new"))
+	require.Nil(t, graph_store.ReadNode(context.Background(), s, "old"))
+	require.NotNil(t, graph_store.ReadNode(context.Background(), s, "new"))
 	bindings, err := s.ListImportBindings("repo", "", "new.go")
 	require.NoError(t, err)
 	require.Len(t, bindings, 1)

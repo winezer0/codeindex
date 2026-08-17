@@ -123,7 +123,7 @@ func (s *Store) DeleteChurn(nodeIDs []string) error {
 // ChurnRows returns every churn row for repoPrefix; an EMPTY repoPrefix
 // returns ALL rows across repos. This is an index-only read over the
 // (small) enriched set — the whole point of the sidecar, replacing the
-// AllNodes()+meta-decode scan get_churn_rate used to do.
+// allNodes()+meta-decode scan get_churn_rate used to do.
 func (s *Store) ChurnRows(repoPrefix string) []graphsidecar.Churn {
 	var (
 		rows *sql.Rows

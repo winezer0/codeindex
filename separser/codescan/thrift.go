@@ -2,6 +2,7 @@
 package codescan
 
 import (
+	"context"
 	"regexp"
 	"strings"
 
@@ -19,7 +20,7 @@ func (e *ThriftExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans Thrift patterns in source code and returns contracts.
-func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	var out []contractmodel.Contract
 	text := string(src)
 	if strings.HasSuffix(filePath, ".thrift") {
@@ -92,13 +93,13 @@ func findClosingBrace(text string, openOffset int) int {
 	return -1
 }
 
-func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore.Store) []contractmodel.Contract {
+func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore.ContextStore) []contractmodel.Contract {
 	if !isThriftConsumerFile(filePath) || !hasThriftConsumerEvidence(text) {
 		return nil
 	}
 
 	lines := strings.Split(text, "\n")
-	fileNodes := store.GetFileNodes(filePath)
+	fileNodes := memstore.ReadFileNodes(context.Background(), store, filePath)
 	clientServices := thriftClientServices(text)
 	return thriftMethodConsumers(filePath, text, lines, fileNodes, clientServices)
 }

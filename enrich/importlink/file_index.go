@@ -1,6 +1,7 @@
 package importlink
 
 import (
+	"context"
 	"path/filepath"
 	"strings"
 
@@ -15,14 +16,14 @@ type fileIndex struct {
 	filesByDir  map[string][]*basetypes.Node
 }
 
-func buildFileIndex(g graph_store.Store) *fileIndex {
+func buildFileIndex(ctx context.Context, g graph_store.Store) *fileIndex {
 	idx := &fileIndex{
 		fileByPath:  make(map[string]*basetypes.Node),
 		filesByBase: make(map[string][]*basetypes.Node),
 		filesByStem: make(map[string][]*basetypes.Node),
 		filesByDir:  make(map[string][]*basetypes.Node),
 	}
-	for node := range g.NodesByKind(basetypes.KindFile) {
+	for node := range graph_store.ReadNodesByKind(ctx, g, basetypes.KindFile) {
 		if node == nil || node.FilePath == "" {
 			continue
 		}

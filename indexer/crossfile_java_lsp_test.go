@@ -3,10 +3,12 @@
 package indexer_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -34,7 +36,7 @@ func TestIndexCrossFileJavaCommandFixtureWithLSP(t *testing.T) {
 	t.Logf("LSP-enabled index: files=%d nodes=%d edges=%d", result.FileCount, result.NodeCount, result.EdgeCount)
 
 	lspEdges := 0
-	for _, edge := range graph.AllEdges() {
+	for _, edge := range graph_store.ReadAllEdges(context.Background(), graph) {
 		if edge != nil && edge.Origin == basetypes.OriginLSPResolved {
 			lspEdges++
 			t.Logf("LSP edge: %s -> %s", edge.From, edge.To)

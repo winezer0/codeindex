@@ -2,6 +2,7 @@
 package codescan
 
 import (
+	"context"
 	"regexp"
 	"sort"
 	"strings"
@@ -21,7 +22,7 @@ func (e *GRPCExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans gRPC patterns in source code and returns contracts.
-func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".proto") {
 		lang = "protobuf"
@@ -83,7 +84,7 @@ func parseProtoMethods(body string) []string {
 	return methods
 }
 
-func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if lang != "go" {
 		return nil
 	}
@@ -113,7 +114,7 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	return out
 }
 
-func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	text := string(src)
 	lines := strings.Split(text, "\n")
 	fileNodes := sortedFileNodes(store, filePath)
@@ -227,8 +228,8 @@ func isGrpcClientCall(serviceName string, text string, offset int) bool {
 		strings.Contains(prefix, "proto")
 }
 
-func sortedFileNodes(store memstore.Store, filePath string) []*basetypes.Node {
-	fileNodes := store.GetFileNodes(filePath)
+func sortedFileNodes(store memstore.ContextStore, filePath string) []*basetypes.Node {
+	fileNodes := memstore.ReadFileNodes(context.Background(), store, filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 	return fileNodes
 }

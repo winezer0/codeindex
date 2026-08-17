@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/separser/contractmodel"
@@ -8,7 +9,7 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-func bindHandlerSymbols(g memstore.Store, repoPrefix string) {
+func bindHandlerSymbols(g memstore.ContextStore, repoPrefix string) {
 	if g == nil {
 		return
 	}
@@ -28,7 +29,7 @@ func bindHandlerSymbols(g memstore.Store, repoPrefix string) {
 	}
 }
 
-func contractNodesMissingSymbol(g memstore.Store, repoPrefix string) []*basetypes.Node {
+func contractNodesMissingSymbol(g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, n := range ContractNodes(g, repoPrefix) {
 		if n == nil || n.Kind != basetypes.KindContract || n.Meta == nil {
@@ -62,11 +63,11 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 	return controller, action
 }
 
-func graphNodesInScope(g memstore.Store, repoPrefix string) []*basetypes.Node {
+func graphNodesInScope(g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 	if repoPrefix == "" {
-		return g.AllNodes()
+		return memstore.ReadAllNodes(context.Background(), g)
 	}
-	return g.GetRepoNodes(repoPrefix)
+	return memstore.ReadRepoNodes(context.Background(), g, repoPrefix)
 }
 
 func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *basetypes.Node {
@@ -96,7 +97,7 @@ func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
 	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
 }
 
-func addHandlerProvideEdge(g memstore.Store, actionNode, contractNode *basetypes.Node) {
+func addHandlerProvideEdge(g memstore.ContextStore, actionNode, contractNode *basetypes.Node) {
 	if hasContractProvideEdge(g, actionNode.ID, contractNode.ID) {
 		return
 	}
@@ -121,8 +122,8 @@ func addHandlerProvideEdge(g memstore.Store, actionNode, contractNode *basetypes
 	g.AddEdge(edge)
 }
 
-func hasContractProvideEdge(g memstore.Store, from, to string) bool {
-	for _, e := range g.GetInEdges(to) {
+func hasContractProvideEdge(g memstore.ContextStore, from, to string) bool {
+	for _, e := range memstore.ReadInEdges(context.Background(), g, to) {
 		if e != nil && e.From == from && e.Kind == basetypes.EdgeProvides {
 			return true
 		}

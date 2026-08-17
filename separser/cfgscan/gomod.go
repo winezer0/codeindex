@@ -17,7 +17,7 @@ type GoModExtractor struct {
 
 func (e *GoModExtractor) SupportedLanguages() []string { return []string{"go"} }
 
-func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, "go.mod") {
 		return nil
 	}

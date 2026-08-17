@@ -1,10 +1,12 @@
 package resolver
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,7 +25,7 @@ func newTestStore() *graph_memory.Graph {
 }
 
 func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	for _, e := range store.GetOutEdges(from) {
+	for _, e := range graph_store.ReadOutEdges(context.Background(), store, from) {
 		if e != nil && e.To == to && e.Kind == kind {
 			return e
 		}
@@ -216,7 +218,7 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 		},
 	)
 
-	importlink.ResolveFileImports(store)
+	importlink.ResolveFileImports(context.Background(), store)
 	r := New(store)
 	r.ResolveAll()
 
@@ -266,7 +268,7 @@ func TestResolveImport_DirectoryMatch(t *testing.T) {
 		},
 	)
 
-	importlink.ResolveFileImports(store)
+	importlink.ResolveFileImports(context.Background(), store)
 
 	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
 		t.Fatal("import should resolve to directory-matched file node")
@@ -311,7 +313,7 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 		},
 	)
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 	if len(ctx.nodesByName["Alpha"]) != 2 {
 		t.Errorf("expected 2 Alpha nodes, got %d", len(ctx.nodesByName["Alpha"]))
 	}
@@ -404,7 +406,7 @@ func TestResolveImport_CanonicalImportToNode(t *testing.T) {
 		},
 	)
 
-	importlink.ResolveFileImports(store)
+	importlink.ResolveFileImports(context.Background(), store)
 
 	resolved := findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports)
 	if resolved == nil {
@@ -432,7 +434,7 @@ func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
 		},
 	)
 
-	importlink.ResolveFileImports(store)
+	importlink.ResolveFileImports(context.Background(), store)
 
 	if findEdge(store, "fn_caller", "file_target", basetypes.EdgeImports) == nil {
 		t.Fatal("resolved canonical import ToNode should still resolve to the file node")

@@ -1,8 +1,10 @@
 package resolver
 
 import (
+	"context"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 )
@@ -80,7 +82,7 @@ func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, re
 	}
 	var best *basetypes.Node
 	bestLine := -1
-	for _, edge := range r.graph.GetInEdges(e.From) {
+	for _, edge := range graph_store.ReadInEdges(context.Background(), r.graph, e.From) {
 		node := receiverMemberLocal(ctx, edge, receiver, e)
 		if node == nil {
 			continue
@@ -114,7 +116,7 @@ func receiverMemberLocal(ctx *ResolverContext, edge *basetypes.Edge, receiver st
 
 // localTypedAsType reads the type name from the local variable's typed_as edge.
 func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string {
-	for _, edge := range r.graph.GetOutEdges(localID) {
+	for _, edge := range graph_store.ReadOutEdges(context.Background(), r.graph, localID) {
 		if edge == nil || edge.Kind != basetypes.EdgeTypedAs {
 			continue
 		}
@@ -130,7 +132,7 @@ func (r *Resolver) localConstructorType(ctx *ResolverContext, call *basetypes.Ed
 	if local == nil || call == nil {
 		return ""
 	}
-	for _, edge := range r.graph.GetOutEdges(call.From) {
+	for _, edge := range graph_store.ReadOutEdges(context.Background(), r.graph, call.From) {
 		if edge == nil || edge.Line != local.StartLine {
 			continue
 		}
@@ -201,7 +203,7 @@ func (r *Resolver) memberOwnerType(ctx *ResolverContext, methodID string) string
 	if r == nil || r.graph == nil || ctx == nil || methodID == "" {
 		return ""
 	}
-	for _, edge := range r.graph.GetOutEdges(methodID) {
+	for _, edge := range graph_store.ReadOutEdges(context.Background(), r.graph, methodID) {
 		if edge == nil || edge.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
@@ -288,7 +290,7 @@ func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, 
 		IsResolved: true,
 	}
 	nodeID := toNode.ToNodeID()
-	if r.graph.GetNode(nodeID) == nil {
+	if graph_store.ReadNode(context.Background(), r.graph, nodeID) == nil {
 		r.graph.AddNode(&basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindBuiltin,
@@ -332,7 +334,7 @@ func (r *Resolver) resolveUnmatchedReceiverCall(e *basetypes.Edge, tn basetypes.
 		IsResolved: true,
 	}
 	nodeID := toNode.ToNodeID()
-	if r.graph.GetNode(nodeID) == nil {
+	if graph_store.ReadNode(context.Background(), r.graph, nodeID) == nil {
 		r.graph.AddNode(&basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindMethod,

@@ -64,12 +64,12 @@ func (p Path) Length() int { return len(p.Edges) }
 // Engine 数据流查询执行器，持有图存储引用，对外暴露两套MCP标准查询接口
 // 仅依赖graph_store读接口，原生并发安全；若挂载Refiner精细化器则非并发安全（精细化器缓存单函数CFG，仅单次查询复用）
 type Engine struct {
-	g       graph_store.ContextReadPort
+	g       graph_store.ContextReader
 	refiner *Refiner
 }
 
 // New 创建绑定指定图存储的数据流引擎
-func New(g graph_store.ContextReadPort) *Engine { return &Engine{g: g} }
+func New(g graph_store.ContextReader) *Engine { return &Engine{g: g} }
 
 // WithRefiner 挂载基于CFG到达定值的精细化分析器
 // FlowBetween / TaintPaths 结果中，同函数value_flow跳转将携带 confirmed_intraprocedural / pruned 标记

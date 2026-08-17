@@ -1,11 +1,13 @@
 package graph_sqlite
 
 import (
+	"context"
 	"database/sql"
 	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,7 +25,7 @@ func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 	}
 	store.AddNode(node)
 
-	got := store.GetNode(node.ID)
+	got := graph_store.ReadNode(context.Background(), store, node.ID)
 	require.NotNil(t, got)
 	require.Equal(t, node.StartCol, got.StartCol)
 	require.Equal(t, node.EndCol, got.EndCol)
@@ -54,7 +56,7 @@ func TestScopedQualNameIndexMigration(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	store.AddNode(&basetypes.Node{ID: "a", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "a.go", Language: basetypes.LanguageGo, RepoPrefix: "a"})
 	store.AddNode(&basetypes.Node{ID: "b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, RepoPrefix: "b"})
-	require.Equal(t, 2, store.NodeCount())
+	require.Equal(t, 2, graph_store.ReadNodeCount(context.Background(), store))
 }
 
 // TestScopedQualNameAllowsIndependentRepositories verifies that QualName uniqueness is scoped by workspace and repository.
@@ -66,7 +68,7 @@ func TestScopedQualNameAllowsIndependentRepositories(t *testing.T) {
 	second := &basetypes.Node{ID: "repo-b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "b"}
 	store.AddNode(first)
 	store.AddNode(second)
-	require.Equal(t, 2, store.NodeCount())
+	require.Equal(t, 2, graph_store.ReadNodeCount(context.Background(), store))
 }
 
 // TestScopedQualNameAllowsDuplicateSymbols preserves distinct nodes sharing a local QualName.
@@ -83,7 +85,7 @@ func TestScopedQualNameAllowsDuplicateSymbols(t *testing.T) {
 		FilePath: "b.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: "project",
 	}
 	store.AddBatch([]*basetypes.Node{first, second}, nil)
-	require.Equal(t, 2, store.NodeCount())
-	require.NotNil(t, store.GetNode(first.ID))
-	require.NotNil(t, store.GetNode(second.ID))
+	require.Equal(t, 2, graph_store.ReadNodeCount(context.Background(), store))
+	require.NotNil(t, graph_store.ReadNode(context.Background(), store, first.ID))
+	require.NotNil(t, graph_store.ReadNode(context.Background(), store, second.ID))
 }

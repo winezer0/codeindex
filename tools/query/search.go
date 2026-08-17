@@ -7,8 +7,8 @@ import (
 )
 
 // SearchSymbols preserves the narrow symbol-search contract over the hybrid engine.
-func (s *Service) SearchSymbols(req SearchSymbolsRequest) ([]SymbolSearchHit, error) {
-	hits, err := s.searchCode(context.Background(), SearchCodeRequest{
+func (s *Service) SearchSymbols(ctx context.Context, req SearchSymbolsRequest) ([]SymbolSearchHit, error) {
+	hits, err := s.searchCode(ctx, SearchCodeRequest{
 		Query: req.Query, Limit: req.Limit, RepoPrefix: req.RepoPrefix,
 		Language: req.Language, Kinds: req.Kinds,
 	}, true)
@@ -22,14 +22,17 @@ func (s *Service) SearchSymbols(req SearchSymbolsRequest) ([]SymbolSearchHit, er
 		})
 	}
 	kinds := nodeKindSet(req.Kinds)
-	return s.decorateResolution(result, req, kinds), nil
+	return s.decorateResolution(ctx, result, req, kinds)
 }
 
-func (s *Service) decorateResolution(hits []SymbolSearchHit, req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) []SymbolSearchHit {
+func (s *Service) decorateResolution(ctx context.Context, hits []SymbolSearchHit, req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) ([]SymbolSearchHit, error) {
 	if len(hits) == 0 {
-		return hits
+		return hits, nil
 	}
-	exactCount := s.exactCandidateCount(req, kinds)
+	exactCount, err := s.exactCandidateCount(ctx, req, kinds)
+	if err != nil {
+		return nil, err
+	}
 	state := "fuzzy"
 	if exactCount == 1 {
 		state = "exact"
@@ -48,23 +51,31 @@ func (s *Service) decorateResolution(hits []SymbolSearchHit, req SearchSymbolsRe
 		hits[index].CandidateCount = exactCount
 		hits[index].Recommended = index == recommended
 	}
-	return hits
+	return hits, nil
 }
 
-func (s *Service) exactCandidateCount(req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) int {
-	if node := readNode(s.store, req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
-		return 1
+func (s *Service) exactCandidateCount(ctx context.Context, req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) (int, error) {
+	if node, err := readNode(ctx, s.store, req.Query); err != nil {
+		return 0, err
+	} else if nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
+		return 1, nil
 	}
-	if node := readNodeByQualName(s.store, req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
-		return 1
+	if node, err := readNodeByQualName(ctx, s.store, req.Query); err != nil {
+		return 0, err
+	} else if nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
+		return 1, nil
 	}
 	count := 0
-	for _, node := range readNodesByName(s.store, req.Query) {
+	nodes, err := readNodesByName(ctx, s.store, req.Query)
+	if err != nil {
+		return 0, err
+	}
+	for _, node := range nodes {
 		if nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
 			count++
 		}
 	}
-	return count
+	return count, nil
 }
 
 func nodeAllowed(n *basetypes.Node, repoPrefix, language string, kinds map[basetypes.NodeKind]bool) bool {

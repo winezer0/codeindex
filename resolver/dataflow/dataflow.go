@@ -2,6 +2,7 @@
 package dataflow
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -36,10 +37,10 @@ func MaterializeParams(g graph_store.Store) {
 	}
 	// Collect rewrites first to avoid modifying the graph during EdgesByKind iteration.
 	var argEdges, retEdges []*basetypes.Edge
-	for e := range g.EdgesByKind(basetypes.EdgeArgOf) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeArgOf) {
 		argEdges = append(argEdges, e)
 	}
-	for e := range g.EdgesByKind(basetypes.EdgeReturnsTo) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeReturnsTo) {
 		retEdges = append(retEdges, e)
 	}
 	// Apply rewrites after iteration completes.
@@ -108,7 +109,7 @@ func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 // string used at extraction time, so that when two calls are on the same line, the wrong call is not
 // promoted. Otherwise falls back to the first match.
 func findCallTarget(g graph_store.Store, callerID string, line int, calleeText string) string {
-	out := g.GetOutEdges(callerID)
+	out := graph_store.ReadOutEdges(context.Background(), g, callerID)
 	var fallback string
 	for _, e := range out {
 		if e.Kind != basetypes.EdgeCalls {
@@ -166,13 +167,13 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
 func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
-	in := g.GetInEdges(ownerID)
-	wantName := paramNameAtPosition(g.GetNode(ownerID), pos)
+	in := graph_store.ReadInEdges(context.Background(), g, ownerID)
+	wantName := paramNameAtPosition(graph_store.ReadNode(context.Background(), g, ownerID), pos)
 	for _, e := range in {
 		if e.Kind != basetypes.EdgeParamOf {
 			continue
 		}
-		n := g.GetNode(e.From)
+		n := graph_store.ReadNode(context.Background(), g, e.From)
 		if n == nil || n.Kind != basetypes.KindParam {
 			continue
 		}

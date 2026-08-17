@@ -2,6 +2,7 @@
 package contracts
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/prefix"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/wrapper"
@@ -19,7 +20,7 @@ type Options struct {
 
 // Resolve performs full-graph contract resolution and writes derived edges into the graph.
 // Returns the match result for testing and caller observation.
-func Resolve(g memstore.Store, opts Options) matching.MatchResult {
+func Resolve(g memstore.ContextStore, opts Options) matching.MatchResult {
 	if g == nil {
 		return matching.MatchResult{}
 	}
@@ -34,7 +35,7 @@ func Resolve(g memstore.Store, opts Options) matching.MatchResult {
 	return result
 }
 
-func commitMatchedEdges(g memstore.Store, result matching.MatchResult) {
+func commitMatchedEdges(g memstore.ContextStore, result matching.MatchResult) {
 	for _, link := range result.Matched {
 		edge := matchEdge(link.Provider, link.Consumer, link.CrossRepo)
 		if edge == nil {
@@ -44,18 +45,18 @@ func commitMatchedEdges(g memstore.Store, result matching.MatchResult) {
 	}
 }
 
-func inlineWrappers(g memstore.Store, reg *contractmodel.Registry, opts Options) {
+func inlineWrappers(g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
 	if opts.ReadSourceForNode == nil {
 		return
 	}
 	reverseEdges := make(map[string][]*basetypes.Edge)
-	for _, e := range g.AllEdges() {
+	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
 		reverseEdges[e.To] = append(reverseEdges[e.To], e)
 	}
 	inlined := wrapper.InlineWrappers(
 		reg.All(),
 		func(id string) []*basetypes.Edge { return reverseEdges[id] },
-		func(id string) *basetypes.Node { return g.GetNode(id) },
+		func(id string) *basetypes.Node { return memstore.ReadNode(context.Background(), g, id) },
 		opts.ReadSourceForNode,
 	)
 	for _, c := range inlined {
@@ -63,14 +64,14 @@ func inlineWrappers(g memstore.Store, reg *contractmodel.Registry, opts Options)
 	}
 }
 
-func joinPrefixes(g memstore.Store, reg *contractmodel.Registry, opts Options) {
+func joinPrefixes(g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
 	if opts.ReadSourceForPath == nil {
 		return
 	}
 	prefix.JoinRouterPrefixes(reg, scanFilePaths(g, opts.RepoPrefix), opts.ReadSourceForPath)
 }
 
-func scanFilePaths(g memstore.Store, repoPrefix string) []string {
+func scanFilePaths(g memstore.ContextStore, repoPrefix string) []string {
 	seen := make(map[string]struct{})
 
 	var paths []string

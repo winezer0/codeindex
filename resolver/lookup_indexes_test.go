@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -19,7 +20,7 @@ func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 		Source: basetypes.SourceLocal, SourceFile: "src/main.cs",
 	})
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
@@ -39,7 +40,7 @@ func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 		Source: basetypes.SourceMiss, SourceFile: "src/main.cs",
 	})
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
@@ -55,7 +56,7 @@ func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 		Source: basetypes.SourceImport, SourceFile: "cmd/main.go",
 	})
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 
 	_, reachable := ctx.reachableDirsByFile["cmd/main.go"]["internal/service"]
 	assert.True(t, reachable)
@@ -75,7 +76,7 @@ func TestBuildResolverContextOrdersCandidates(t *testing.T) {
 		nil,
 	)
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 	got := make([]string, 0, len(ctx.nodesByName["Run"]))
 	for _, node := range ctx.nodesByName["Run"] {
 		got = append(got, node.ID)
@@ -113,7 +114,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 		},
 	})
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 
 	got, ok := ctx.importedSymbol("main.ts", "runService")
 	assert.True(t, ok)
@@ -143,7 +144,7 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 	}, basetypes.EdgeInstantiates, `src\main.ts`, 3)
 	store.AddEdge(call)
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 	if !New(store).resolveEdge(ctx, call) {
 		t.Fatal("expected mixed-separator constructor import to resolve")
 	}

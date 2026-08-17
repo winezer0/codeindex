@@ -113,8 +113,6 @@ type Store struct {
 // Compile-time static assertion: *Store fully implements graph_store.Store.
 var _ graph_store.Store = (*Store)(nil)
 var _ graph_store.GraphMutationPort = (*Store)(nil)
-var _ graph_store.EdgeQueryReader = (*Store)(nil)
-var _ graph_store.NodeQueryReader = (*Store)(nil)
 
 // ResolveMutex returns the graph-parse coordination mutex, used to serialize
 // edge-modification operations across cross-repo / temporal / external resolution flows.
@@ -968,7 +966,7 @@ func (s *Store) evictByScopeLocked(selectIDs, deleteNodes *sql.Stmt, scope strin
 // -- reads ---------------------------------------------------------------
 
 // GetNode looks up a single node by its unique ID; returns nil if not found.
-func (s *Store) GetNode(id string) *basetypes.Node {
+func (s *Store) getNode(id string) *basetypes.Node {
 	row := s.stmtGetNode.QueryRow(id)
 	n, err := scanNode(row)
 	if err != nil {
@@ -982,7 +980,7 @@ func (s *Store) GetNode(id string) *basetypes.Node {
 }
 
 // GetNodeByQualName looks up the unique node by its fully-qualified name; returns nil if none.
-func (s *Store) GetNodeByQualName(qualName string) *basetypes.Node {
+func (s *Store) getNodeByQualName(qualName string) *basetypes.Node {
 	if qualName == "" {
 		return nil
 	}
@@ -999,27 +997,27 @@ func (s *Store) GetNodeByQualName(qualName string) *basetypes.Node {
 }
 
 // FindNodesByName queries all nodes matching the given name.
-func (s *Store) FindNodesByName(name string) []*basetypes.Node {
+func (s *Store) findNodesByName(name string) []*basetypes.Node {
 	return s.queryNodes(s.stmtFindByName, name)
 }
 
 // FindNodesByNameInRepo queries nodes matching the name within a given repository.
-func (s *Store) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
+func (s *Store) findNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
 	return s.queryNodes(s.stmtFindByNameInRepo, name, repoPrefix)
 }
 
 // GetFileNodes queries all nodes within a single file.
-func (s *Store) GetFileNodes(filePath string) []*basetypes.Node {
+func (s *Store) getFileNodes(filePath string) []*basetypes.Node {
 	return s.queryNodes(s.stmtFileNodes, filePath)
 }
 
 // GetRepoNodes queries all nodes under a given repository prefix.
-func (s *Store) GetRepoNodes(repoPrefix string) []*basetypes.Node {
+func (s *Store) getRepoNodes(repoPrefix string) []*basetypes.Node {
 	return s.queryNodes(s.stmtRepoNodes, repoPrefix)
 }
 
 // AllNodes queries every node in the store (full table scan).
-func (s *Store) AllNodes() []*basetypes.Node {
+func (s *Store) allNodes() []*basetypes.Node {
 	return s.queryNodes(s.stmtAllNodes)
 }
 
@@ -1045,23 +1043,23 @@ func (s *Store) queryNodes(stmt *sql.Stmt, args ...any) []*basetypes.Node {
 }
 
 // GetOutEdges queries all outgoing edges of a node.
-func (s *Store) GetOutEdges(nodeID string) []*basetypes.Edge {
+func (s *Store) getOutEdges(nodeID string) []*basetypes.Edge {
 	return s.queryEdges(s.stmtOutEdges, nodeID)
 }
 
 // GetInEdges queries all incoming edges of a node.
-func (s *Store) GetInEdges(nodeID string) []*basetypes.Edge {
+func (s *Store) getInEdges(nodeID string) []*basetypes.Edge {
 	return s.queryEdges(s.stmtInEdges, nodeID)
 }
 
 // AllEdges queries every edge in the store (full table scan).
-func (s *Store) AllEdges() []*basetypes.Edge {
+func (s *Store) allEdges() []*basetypes.Edge {
 	return s.queryEdges(s.stmtAllEdges)
 }
 
 // GetRepoEdges queries all edges for a given repository in one JOIN by node repo prefix,
 // replacing the per-node loop and substantially speeding up repo statistics.
-func (s *Store) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
+func (s *Store) getRepoEdges(repoPrefix string) []*basetypes.Edge {
 	if repoPrefix == "" {
 		return nil
 	}
@@ -1092,7 +1090,7 @@ func (s *Store) queryEdges(stmt *sql.Stmt, args ...any) []*basetypes.Edge {
 // -- counts and stats -----------------------------------------------------
 
 // NodeCount returns the total number of nodes in the store.
-func (s *Store) NodeCount() int {
+func (s *Store) nodeCount() int {
 	var n int
 	if err := s.stmtNodeCount.QueryRow().Scan(&n); err != nil {
 		panicOnFatal(err)
@@ -1102,7 +1100,7 @@ func (s *Store) NodeCount() int {
 }
 
 // EdgeCount returns the total number of edges in the store.
-func (s *Store) EdgeCount() int {
+func (s *Store) edgeCount() int {
 	var n int
 	if err := s.stmtEdgeCount.QueryRow().Scan(&n); err != nil {
 		panicOnFatal(err)
@@ -1113,13 +1111,13 @@ func (s *Store) EdgeCount() int {
 
 // Stats returns whole-store aggregate statistics: total nodes, total edges, distribution by kind,
 // and distribution by language.
-func (s *Store) Stats() graph_store.GraphStats {
+func (s *Store) stats() graph_store.GraphStats {
 	st := graph_store.GraphStats{
 		ByKind:     map[string]int{},
 		ByLanguage: map[string]int{},
 	}
-	st.TotalNodes = s.NodeCount()
-	st.TotalEdges = s.EdgeCount()
+	st.TotalNodes = s.nodeCount()
+	st.TotalEdges = s.edgeCount()
 
 	rows, err := s.stmtStatsByKind.Query()
 	if err != nil {
@@ -1159,7 +1157,7 @@ func (s *Store) Stats() graph_store.GraphStats {
 
 // RepoStats returns per-repository breakdown statistics: total nodes, total edges, kind
 // distribution, and language distribution for each repository.
-func (s *Store) RepoStats() map[string]graph_store.GraphStats {
+func (s *Store) repoStats() map[string]graph_store.GraphStats {
 	out := map[string]graph_store.GraphStats{}
 	rows, err := s.stmtRepoStatsNodes.Query()
 	if err != nil {
@@ -1210,7 +1208,7 @@ func (s *Store) RepoStats() map[string]graph_store.GraphStats {
 }
 
 // RepoPrefixes queries the list of all existing repository prefixes, filtering out empty ones.
-func (s *Store) RepoPrefixes() []string {
+func (s *Store) repoPrefixes() []string {
 	rows, err := s.stmtRepoPrefixes.Query()
 	if err != nil {
 		panicOnFatal(err)
@@ -1359,7 +1357,7 @@ func panicOnFatal(err error) {
 // EdgesByKind iterates all edges of a given kind. It materialises the result slice
 // before iterating so the database connection is released, preventing deadlocks from
 // re-entrant queries inside the callback.
-func (s *Store) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
+func (s *Store) edgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		out := s.queryEdgesSQL(`SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
 		for _, e := range out {
@@ -1372,7 +1370,7 @@ func (s *Store) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 
 // NodesByKind iterates nodes of a given kind, pre-loading the result slice to avoid
 // connection deadlocks.
-func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
+func (s *Store) nodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
 		out := s.queryNodesSQL(`SELECT `+lookupNodeCols+` FROM nodes WHERE kind = ?`, string(kind))
 		for _, n := range out {
@@ -1391,7 +1389,7 @@ func (s *Store) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 //     unresolved edges is small, the scan overhead is negligible.
 //
 // The query logic aligns exactly with the two formats recognised by graph.IsUnresolvedTarget.
-func (s *Store) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
+func (s *Store) edgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
 		out := s.queryEdgesSQL(`SELECT ` + lookupEdgeCols + `
 		FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
@@ -1454,7 +1452,7 @@ const lookupChunkSize = 5000
 // invokes this interface hundreds of thousands of times; chunked batch queries compress what
 // would take hundreds of seconds down to single-digit seconds. Internally it dedupes the
 // input IDs, filters out empty ones, executes chunked IN queries, and returns an ID→node map.
-func (s *Store) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
+func (s *Store) getNodesByIDs(ids []string) map[string]*basetypes.Node {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -1495,7 +1493,7 @@ func (s *Store) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
 // grouping results by name in Go memory. The name column is indexed, so each query is an
 // index seek; the returned map is structurally identical to assembling results by looping
 // FindNodesByName manually.
-func (s *Store) FindNodesByNames(names []string) map[string][]*basetypes.Node {
+func (s *Store) findNodesByNames(names []string) map[string][]*basetypes.Node {
 	if len(names) == 0 {
 		return nil
 	}

@@ -1,6 +1,7 @@
 package testdata_indexer_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -44,7 +45,7 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			parserGraph := graph_memory.New()
 			parseTestdataLanguage(t, parserGraph, filepath.Join(repoRoot, "testdata", tc.dir), tc.language)
-			parserEdges := indexerGoCloneEdges(parserGraph.AllEdges())
+			parserEdges := indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), parserGraph))
 
 			resolvedEdges := indexLanguageWithResolver(t, filepath.Join(repoRoot, "testdata", tc.dir))
 			diff := indexerGoDiffEdges(parserEdges, resolvedEdges)
@@ -119,7 +120,7 @@ func indexLanguageWithResolver(t *testing.T, root string) []*basetypes.Edge {
 	res, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.NotNil(t, res)
-	return indexerGoCloneEdges(idx.Graph().AllEdges())
+	return indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), idx.Graph()))
 }
 
 func writeLanguageDiffArtifacts(

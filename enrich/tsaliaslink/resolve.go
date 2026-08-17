@@ -2,6 +2,7 @@
 package tsaliaslink
 
 import (
+	"context"
 	"path"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 
 // Input represents the graph and context required for TypeScript path alias linking.
 type Input struct {
+	Context    context.Context
 	Graph      graph_store.Store
 	Cache      *tsalias.Cache
 	RepoPrefix string
@@ -25,6 +27,10 @@ type Input struct {
 func Resolve(input Input) int {
 	if input.Graph == nil || input.Cache == nil {
 		return 0
+	}
+	ctx := input.Context
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	logger := input.Logger
 	if logger == nil {
@@ -52,7 +58,7 @@ func Resolve(input Input) int {
 	}
 
 	var files []string
-	for _, node := range input.Graph.AllNodes() {
+	for _, node := range graph_store.ReadAllNodes(ctx, input.Graph) {
 		if node.Kind == basetypes.KindFile {
 			ext := path.Ext(node.FilePath)
 			if tsExtensions[ext] {
@@ -74,7 +80,7 @@ func Resolve(input Input) int {
 		}
 		// Resolve all unresolved import edges for this file.
 		srcDir := path.Dir(filePath)
-		for _, e := range input.Graph.AllEdges() {
+		for _, e := range graph_store.ReadAllEdges(ctx, input.Graph) {
 			if e.Kind != basetypes.EdgeImports || e.SourceFile != filePath {
 				continue
 			}
@@ -91,7 +97,7 @@ func Resolve(input Input) int {
 				continue
 			}
 			// Find the target file node.
-			targetNode := findFileNode(input.Graph, resolved)
+			targetNode := findFileNode(ctx, input.Graph, resolved)
 			if targetNode == nil {
 				continue
 			}
@@ -112,9 +118,9 @@ func Resolve(input Input) int {
 
 // findFileNode finds a file node by its repo-relative path.
 // Probes common source file extensions for extensionless alias targets.
-func findFileNode(g graph_store.Store, filePath string) *basetypes.Node {
+func findFileNode(ctx context.Context, g graph_store.Store, filePath string) *basetypes.Node {
 	// Direct match first.
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_store.ReadAllNodes(ctx, g) {
 		if n.Kind == basetypes.KindFile && n.FilePath == filePath {
 			return n
 		}
@@ -122,7 +128,7 @@ func findFileNode(g graph_store.Store, filePath string) *basetypes.Node {
 	// Extension probe for alias targets (TypeScript allows omitting extensions).
 	exts := []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"}
 	for _, ext := range exts {
-		for _, n := range g.AllNodes() {
+		for _, n := range graph_store.ReadAllNodes(ctx, g) {
 			if n.Kind == basetypes.KindFile && n.FilePath == filePath+ext {
 				return n
 			}

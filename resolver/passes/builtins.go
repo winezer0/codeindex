@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
@@ -9,7 +10,7 @@ import (
 // ResolveBuiltins resolves Go builtin identifiers (make, new, panic, etc.) to canonical nodes.
 func ResolveBuiltins(g graph_store.Store) int {
 	count := 0
-	for _, e := range g.AllEdges() {
+	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
 		if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
 			continue
 		}
@@ -23,7 +24,7 @@ func ResolveBuiltins(g graph_store.Store) int {
 			if !graph_store.RewriteEdgeTarget(g, e, canonID) {
 				continue
 			}
-			if g.GetNode(canonID) == nil {
+			if graph_store.ReadNode(context.Background(), g, canonID) == nil {
 				g.AddNode(&basetypes.Node{
 					ID:       canonID,
 					Kind:     tn.NodeKind,

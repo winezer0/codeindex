@@ -1,6 +1,10 @@
 package resolver
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
 
 func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
 	if !syntheticEligibleEdge(e.Kind) || targetName == "" {
@@ -27,7 +31,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	}
 	source := basetypes.SourceUnknown
 	nodeID := toNode.ToNodeID()
-	if r.graph.GetNode(nodeID) == nil {
+	if graph_store.ReadNode(context.Background(), r.graph, nodeID) == nil {
 		meta := syntheticNodeMeta(source, map[string]any{
 			basetypes.MetaSpeculative:    true,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,

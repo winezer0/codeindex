@@ -1,10 +1,12 @@
 package passes
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -179,7 +181,7 @@ func TestImportlinkResolveGoModuleImports_UsesCanonicalImportPath(t *testing.T) 
 	edge := &basetypes.Edge{From: "file", To: importTo, Kind: basetypes.EdgeImports}
 	g.AddEdge(edge)
 
-	count := importlink.ResolveGoModuleImports(g)
+	count := importlink.ResolveGoModuleImports(context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 import rewrite, got %d", count)
 	}
@@ -222,7 +224,7 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 	if edge.To != want {
 		t.Fatalf("unexpected synthesized target: got %s want %s", edge.To, want)
 	}
-	node := g.GetNode(edge.To)
+	node := graph_store.ReadNode(context.Background(), g, edge.To)
 	if node == nil {
 		t.Fatal("expected synthesized node")
 	}
@@ -268,7 +270,7 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 	if edge.Confidence != 0.95 {
 		t.Fatalf("expected confidence to be preserved, got %f", edge.Confidence)
 	}
-	node := g.GetNode(edge.To)
+	node := graph_store.ReadNode(context.Background(), g, edge.To)
 	if node == nil {
 		t.Fatal("expected synthesized stdlib node")
 	}
@@ -389,7 +391,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if parsed.ProjectID != "proj-a" {
 		t.Fatalf("expected project proj-a, got %q", parsed.ProjectID)
 	}
-	node := g.GetNode(edge.To)
+	node := graph_store.ReadNode(context.Background(), g, edge.To)
 	if node == nil {
 		t.Fatal("expected synthesized node to exist")
 	}
@@ -436,7 +438,7 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	if edge.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("expected ast_resolved origin, got %s", edge.Origin)
 	}
-	node := g.GetNode(toID)
+	node := graph_store.ReadNode(context.Background(), g, toID)
 	if node == nil {
 		t.Fatal("expected structured stdlib receiver node to exist")
 	}
@@ -500,7 +502,7 @@ func TestInferImplements_DuplicateInterfaceNames(t *testing.T) {
 		}
 	}
 	for _, store := range stores {
-		edges := store.GetOutEdges("impl")
+		edges := graph_store.ReadOutEdges(context.Background(), store, "impl")
 		if len(edges) != 1 || edges[0].To != "iface-a" {
 			t.Fatalf("implements target = %v, want iface-a", edges)
 		}

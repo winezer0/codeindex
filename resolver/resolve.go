@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"context"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,7 +34,7 @@ type depModuleEntry struct {
 	node       *basetypes.Node
 }
 
-func buildResolverContext(g graph_store.Store) *ResolverContext {
+func buildResolverContext(runCtx context.Context, g graph_store.Store) *ResolverContext {
 	ctx := &ResolverContext{
 		nodeByID:            make(map[string]*basetypes.Node),
 		nodesByName:         make(map[string][]*basetypes.Node),
@@ -47,9 +48,9 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		typeParents:         make(map[string]map[string]struct{}),
 		paramCountsByNode:   make(map[string]int),
 	}
-	ctx.callsBySite = buildCallsiteIndex(resolverEdges(g))
+	ctx.callsBySite = buildCallsiteIndex(resolverEdges(runCtx, g))
 
-	nodes := g.AllNodes()
+	nodes := graph_store.ReadAllNodes(runCtx, g)
 	for _, n := range nodes {
 		if n == nil {
 			continue
@@ -60,7 +61,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		}
 	}
 
-	for n := range g.NodesByKind(basetypes.KindFile) {
+	for n := range graph_store.ReadNodesByKind(runCtx, g, basetypes.KindFile) {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
@@ -72,7 +73,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
 	}
 
-	for n := range g.NodesByKind(basetypes.KindContract) {
+	for n := range graph_store.ReadNodesByKind(runCtx, g, basetypes.KindContract) {
 		if n == nil {
 			continue
 		}
@@ -88,7 +89,7 @@ func buildResolverContext(g graph_store.Store) *ResolverContext {
 	}
 	sortResolverContext(ctx)
 
-	for e := range g.EdgesByKind(basetypes.EdgeParamOf) {
+	for e := range graph_store.ReadEdgesByKind(runCtx, g, basetypes.EdgeParamOf) {
 		if e == nil || e.To == "" {
 			continue
 		}
@@ -148,11 +149,11 @@ func resolverEdgeKey(edge *basetypes.Edge) string {
 }
 
 // resolverEdges returns a stable graph-wide edge snapshot for resolver passes.
-func resolverEdges(g graph_store.Store) []*basetypes.Edge {
+func resolverEdges(runCtx context.Context, g graph_store.Store) []*basetypes.Edge {
 	if g == nil {
 		return nil
 	}
-	edges := g.AllEdges()
+	edges := graph_store.ReadAllEdges(runCtx, g)
 	sort.SliceStable(edges, func(i, j int) bool {
 		return resolverEdgeKey(edges[i]) < resolverEdgeKey(edges[j])
 	})
@@ -263,11 +264,15 @@ func dirMatchesImport(dir, importPath string) bool {
 }
 
 func (r *Resolver) ResolveAllWithContext() int {
-	ctx := buildResolverContext(r.graph)
-	edges := resolverEdges(r.graph)
+	runCtx := r.runContext()
+	ctx := buildResolverContext(runCtx, r.graph)
+	edges := resolverEdges(runCtx, r.graph)
 	count := 0
 	var batch []graph_store.EdgeReindex
 	for _, e := range edges {
+		if err := runCtx.Err(); err != nil {
+			return count
+		}
 		if e.Kind == basetypes.EdgeImports {
 			continue
 		}
@@ -289,6 +294,9 @@ func (r *Resolver) ResolveAllWithContext() int {
 		}
 	}
 	for _, e := range edges {
+		if err := runCtx.Err(); err != nil {
+			return count
+		}
 		if e.Kind != basetypes.EdgeCalls {
 			continue
 		}

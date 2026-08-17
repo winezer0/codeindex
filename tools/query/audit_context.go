@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"path"
 	"strings"
 
@@ -8,8 +9,8 @@ import (
 )
 
 // GetAuditContext returns bounded graph evidence around a symbol, entry point, or file.
-func (s *Service) GetAuditContext(req AuditContextRequest) (AuditContextResult, error) {
-	anchor, err := s.auditAnchor(req)
+func (s *Service) GetAuditContext(ctx context.Context, req AuditContextRequest) (AuditContextResult, error) {
+	anchor, err := s.auditAnchor(ctx, req)
 	if err != nil {
 		return AuditContextResult{}, err
 	}
@@ -17,15 +18,15 @@ func (s *Service) GetAuditContext(req AuditContextRequest) (AuditContextResult, 
 	budget := normalizeBudget(limit, req.MaxDepth, req.ScanBudget)
 	tracker := newQueryBudgetTracker(budget.scanBudget)
 	result := AuditContextResult{Anchor: &anchor}
-	context, err := s.GetSymbolContext(SymbolContextRequest{ID: anchor.ID, MaxEdges: limit})
+	symbolContext, err := s.GetSymbolContext(ctx, SymbolContextRequest{ID: anchor.ID, MaxEdges: limit})
 	if err != nil {
 		return AuditContextResult{}, err
 	}
 	if !req.IncludeDataflow {
-		context.DataFlows = nil
+		symbolContext.DataFlows = nil
 	}
-	result.SymbolContext = &context
-	callers, err := s.FindCallers(CallQueryRequest{Symbol: anchor.ID, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	result.SymbolContext = &symbolContext
+	callers, err := s.FindCallers(ctx, CallQueryRequest{Symbol: anchor.ID, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
 	if err != nil {
 		return AuditContextResult{}, err
 	}
@@ -36,7 +37,7 @@ func (s *Service) GetAuditContext(req AuditContextRequest) (AuditContextResult, 
 		result.Uncertainties = []string{"shared_scan_budget_exhausted"}
 		return result, nil
 	}
-	callees, err := s.FindCallees(CallQueryRequest{Symbol: anchor.ID, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	callees, err := s.FindCallees(ctx, CallQueryRequest{Symbol: anchor.ID, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
 	if err != nil {
 		return AuditContextResult{}, err
 	}
@@ -47,7 +48,7 @@ func (s *Service) GetAuditContext(req AuditContextRequest) (AuditContextResult, 
 		result.Uncertainties = []string{"shared_scan_budget_exhausted"}
 		return result, nil
 	}
-	impact, err := s.DependencyImpact(DependencyImpactRequest{Target: anchor.ID, MaxDepth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	impact, err := s.DependencyImpact(ctx, DependencyImpactRequest{Target: anchor.ID, MaxDepth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
 	if err != nil {
 		return AuditContextResult{}, err
 	}
@@ -59,16 +60,16 @@ func (s *Service) GetAuditContext(req AuditContextRequest) (AuditContextResult, 
 		return result, nil
 	}
 	result.Truncated = callers.Truncated || callees.Truncated || impact.Truncated
-	result.Uncertainties = append(result.Uncertainties, context.Uncertainties...)
+	result.Uncertainties = append(result.Uncertainties, symbolContext.Uncertainties...)
 	if anchor.FilePath != "" {
-		summary, summaryErr := s.GetFileSummary(FileSummaryRequest{FilePath: anchor.FilePath, Limit: limit, ScanBudget: tracker.remaining})
+		summary, summaryErr := s.GetFileSummary(ctx, FileSummaryRequest{FilePath: anchor.FilePath, Limit: limit, ScanBudget: tracker.remaining})
 		if summaryErr == nil {
 			result.FileSummary = &summary
 			tracker.consumeResult(summary.ScannedNodes, summary.ScannedEdges, summary.Truncated, summary.TruncationReason)
 			result.Truncated = result.Truncated || summary.Truncated
 		}
 	}
-	entrypoints, entryErr := s.FindEntrypoints(FindEntrypointsRequest{RepoPrefix: anchor.RepoPrefix, Limit: limit, ScanBudget: tracker.remaining})
+	entrypoints, entryErr := s.FindEntrypoints(ctx, FindEntrypointsRequest{RepoPrefix: anchor.RepoPrefix, Limit: limit, ScanBudget: tracker.remaining})
 	if entryErr == nil {
 		result.Entrypoints = entrypoints.Findings
 		result.Truncated = result.Truncated || entrypoints.Truncated
@@ -80,16 +81,19 @@ func (s *Service) GetAuditContext(req AuditContextRequest) (AuditContextResult, 
 	return result, nil
 }
 
-func (s *Service) auditAnchor(req AuditContextRequest) (NodeInfo, error) {
+func (s *Service) auditAnchor(ctx context.Context, req AuditContextRequest) (NodeInfo, error) {
 	query := firstNonEmpty(req.Entry, req.Symbol)
 	if query != "" {
-		node, err := s.resolveNode(query)
+		node, err := s.resolveNode(ctx, query)
 		return nodeInfo(node), err
 	}
 	if req.FilePath == "" {
 		return NodeInfo{}, ErrEmptyQuery
 	}
-	nodes := readFileNodes(s.store, req.FilePath)
+	nodes, err := readFileNodes(ctx, s.store, req.FilePath)
+	if err != nil {
+		return NodeInfo{}, err
+	}
 	if len(nodes) == 0 {
 		return NodeInfo{}, ErrNodeNotFound
 	}
@@ -98,17 +102,21 @@ func (s *Service) auditAnchor(req AuditContextRequest) (NodeInfo, error) {
 }
 
 // FindReachableSinks finds caller-provided sink patterns reachable from an entry.
-func (s *Service) FindReachableSinks(req ReachableSinksRequest) (ReachableSinksResult, error) {
+func (s *Service) FindReachableSinks(ctx context.Context, req ReachableSinksRequest) (ReachableSinksResult, error) {
 	if req.Entry == "" || len(req.SinkPatterns) == 0 {
 		return ReachableSinksResult{}, ErrEmptyQuery
 	}
-	root, err := s.resolveNode(req.Entry)
+	root, err := s.resolveNode(ctx, req.Entry)
 	if err != nil {
 		return ReachableSinksResult{}, err
 	}
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	tracker := newQueryBudgetTracker(budget.scanBudget)
-	sinks := matchingNodes(readAllNodes(s.store), req.SinkPatterns, "", "", budget.limit, tracker)
+	allNodes, err := readAllNodes(ctx, s.store)
+	if err != nil {
+		return ReachableSinksResult{}, err
+	}
+	sinks := matchingNodes(allNodes, req.SinkPatterns, "", "", budget.limit, tracker)
 	result := ReachableSinksResult{Root: nodeInfo(root)}
 	for _, sink := range sinks {
 		if len(result.Sinks) >= budget.limit {
@@ -119,7 +127,7 @@ func (s *Service) FindReachableSinks(req ReachableSinksRequest) (ReachableSinksR
 			result.Truncated, result.TruncationReason = true, truncationScanBudget
 			break
 		}
-		pathResult, pathErr := s.TraceCallPath(CallPathRequest{Source: root.ID, Target: sink.ID, MaxDepth: budget.maxDepth, Limit: 1, ScanBudget: tracker.remaining})
+		pathResult, pathErr := s.TraceCallPath(ctx, CallPathRequest{Source: root.ID, Target: sink.ID, MaxDepth: budget.maxDepth, Limit: 1, ScanBudget: tracker.remaining})
 		result.ScannedNodes += pathResult.ScannedNodes
 		result.ScannedEdges += pathResult.ScannedEdges
 		tracker.consumeResult(pathResult.ScannedNodes, pathResult.ScannedEdges, pathResult.Truncated, pathResult.TruncationReason)
@@ -139,15 +147,19 @@ func (s *Service) FindReachableSinks(req ReachableSinksRequest) (ReachableSinksR
 }
 
 // FindSourceToSinkCandidates finds static data-flow candidates from caller-specified patterns.
-func (s *Service) FindSourceToSinkCandidates(req SourceSinkCandidatesRequest) (SourceSinkCandidatesResult, error) {
+func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req SourceSinkCandidatesRequest) (SourceSinkCandidatesResult, error) {
 	if len(req.SourcePatterns) == 0 || len(req.SinkPatterns) == 0 {
 		return SourceSinkCandidatesResult{}, ErrEmptyQuery
 	}
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	tracker := newQueryBudgetTracker(budget.scanBudget)
 	candidateLimit := positiveOrDefault(req.CandidateLimit, budget.limit)
-	sources := matchingNodes(readAllNodes(s.store), req.SourcePatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
-	sinks := matchingNodes(readAllNodes(s.store), req.SinkPatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
+	allNodes, err := readAllNodes(ctx, s.store)
+	if err != nil {
+		return SourceSinkCandidatesResult{}, err
+	}
+	sources := matchingNodes(allNodes, req.SourcePatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
+	sinks := matchingNodes(allNodes, req.SinkPatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
 	result := SourceSinkCandidatesResult{ScannedNodes: tracker.stats.scannedNodes}
 	for _, source := range sources {
 		for _, sink := range sinks {
@@ -159,7 +171,7 @@ func (s *Service) FindSourceToSinkCandidates(req SourceSinkCandidatesRequest) (S
 				result.Truncated, result.TruncationReason = true, reason
 				return result, nil
 			}
-			paths, err := s.FindDataflowPaths(DataflowPathsRequest{SourceIDs: []string{source.ID}, TargetIDs: []string{sink.ID}, MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: tracker.remaining, MinTier: req.MinTier})
+			paths, err := s.FindDataflowPaths(ctx, DataflowPathsRequest{SourceIDs: []string{source.ID}, TargetIDs: []string{sink.ID}, MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: tracker.remaining, MinTier: req.MinTier})
 			if err != nil {
 				return result, err
 			}

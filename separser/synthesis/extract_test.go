@@ -344,7 +344,7 @@ type staticExtractor struct {
 	contracts []contractmodel.Contract
 }
 
-func (e staticExtractor) Extract(_ string, _ []byte, _ memstore.Store) []contractmodel.Contract {
+func (e staticExtractor) Extract(_ string, _ []byte, _ memstore.ContextStore) []contractmodel.Contract {
 	return e.contracts
 }
 

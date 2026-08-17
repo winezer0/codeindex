@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,6 +10,8 @@ import (
 )
 
 type summaryCollector struct {
+	ctx    context.Context
+	err    error
 	budget queryBudget
 	stats  queryStats
 	result FileSummaryResult
@@ -22,20 +25,27 @@ type summaryCollector struct {
 // 返回值：
 //   - FileSummaryResult：文件级子图摘要、扫描量和截断状态。
 //   - error：文件路径为空时返回 ErrEmptyQuery。
-func (s *Service) GetFileSummary(req FileSummaryRequest) (FileSummaryResult, error) {
+func (s *Service) GetFileSummary(ctx context.Context, req FileSummaryRequest) (FileSummaryResult, error) {
 	if req.FilePath == "" {
 		return FileSummaryResult{}, ErrEmptyQuery
 	}
 	collector := summaryCollector{
+		ctx:    ctx,
 		budget: normalizeBudget(req.Limit, 0, req.ScanBudget),
 		result: FileSummaryResult{FilePath: req.FilePath, KindCounts: make(map[string]int)},
 	}
-	nodes, graphEdges := fileSummaryGraph(s.store, req.FilePath)
+	nodes, graphEdges, err := fileSummaryGraph(ctx, s.store, req.FilePath)
+	if err != nil {
+		return FileSummaryResult{}, err
+	}
 	nodeIDs, fileIDs := collector.collectNodes(nodes)
 	if graphEdges != nil {
 		collector.collectEdges(graphEdges, nodeIDs, boolSet(fileIDs))
 	} else {
 		collector.collectFallbackEdges(s, req.FilePath, nodeIDs, fileIDs)
+	}
+	if collector.err != nil {
+		return FileSummaryResult{}, collector.err
 	}
 	collector.finish()
 	return collector.result, nil
@@ -116,7 +126,11 @@ func (c *summaryCollector) collectFallbackEdges(
 			continue
 		}
 		seenSources[id] = true
-		edges := readOutEdges(service.store, id)
+		edges, err := readOutEdges(c.ctx, service.store, id)
+		if err != nil {
+			c.err = err
+			return
+		}
 		c.collectEdges(edges, nodeIDs, boolSet(fileIDs))
 		if c.stats.truncationReason == truncationScanBudget {
 			return
@@ -146,11 +160,13 @@ func (c *summaryCollector) finish() {
 	c.result.TruncationReason = c.stats.truncationReason
 }
 
-func fileSummaryGraph(store graph_store.ContextReadPort, filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
+func fileSummaryGraph(ctx context.Context, store graph_store.ContextReader, filePath string) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	if reader, ok := store.(graph_store.FileSubGraphReader); ok {
-		return reader.GetFileSubGraph(filePath)
+		nodes, edges := reader.GetFileSubGraph(filePath)
+		return nodes, edges, nil
 	}
-	return readFileNodes(store, filePath), nil
+	nodes, err := readFileNodes(ctx, store, filePath)
+	return nodes, nil, err
 }
 
 func boolSet(values []string) map[string]bool {

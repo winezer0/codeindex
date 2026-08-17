@@ -1,6 +1,10 @@
 package resolver
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
 
 type externalMethodSpec struct {
 	pkgName      string
@@ -43,7 +47,7 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 		return ""
 	}
 	types := make(map[string]struct{})
-	for _, ownerEdge := range r.graph.GetInEdges(caller.ID) {
+	for _, ownerEdge := range graph_store.ReadInEdges(context.Background(), r.graph, caller.ID) {
 		if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
@@ -51,7 +55,7 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 		if !receiverLocalInCall(local, call) {
 			continue
 		}
-		for _, binding := range r.graph.GetInEdges(local.ID) {
+		for _, binding := range graph_store.ReadInEdges(context.Background(), r.graph, local.ID) {
 			if !isPriorReturnsTo(binding, call) {
 				continue
 			}
@@ -155,7 +159,7 @@ func (r *Resolver) resolveExternalMethod(edge *basetypes.Edge, spec externalMeth
 		Meta:     syntheticNodeMeta(basetypes.SourceStd, map[string]any{"external_call": true}),
 	}
 	node.ID = node.NodeID()
-	if r.graph.GetNode(node.ID) == nil {
+	if graph_store.ReadNode(context.Background(), r.graph, node.ID) == nil {
 		r.graph.AddNode(node)
 	}
 	edge.To = node.ID

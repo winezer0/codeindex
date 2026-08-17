@@ -1,10 +1,12 @@
 package importlink
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -21,14 +23,14 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	}
 	store.AddEdge(edge)
 
-	fileResolved := ResolveFileImports(store)
-	moduleResolved := ResolveExternalImports(store)
+	fileResolved := ResolveFileImports(context.Background(), store)
+	moduleResolved := ResolveExternalImports(context.Background(), store)
 
 	assert.Equal(t, 0, fileResolved)
 	assert.Equal(t, 1, moduleResolved)
 	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
 	assert.Equal(t, basetypes.SourceMiss, edge.Source)
-	assert.Equal(t, basetypes.SourceMiss, store.GetNode(edge.To).Source)
+	assert.Equal(t, basetypes.SourceMiss, graph_store.ReadNode(context.Background(), store, edge.To).Source)
 	assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])
 	assert.Equal(t, basetypes.ResolverReasonLocalMiss, edge.Meta[basetypes.MetaResolverReason])
 }
@@ -52,7 +54,7 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 			edge := importEdge(test.sourceFile, test.importPath, basetypes.SourceLocal)
 			store.AddEdge(edge)
 
-			assert.Equal(t, 1, ResolveFileImports(store))
+			assert.Equal(t, 1, ResolveFileImports(context.Background(), store))
 			assert.Equal(t, test.filePath, edge.To)
 			assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 		})
@@ -70,7 +72,7 @@ func TestResolveFileImportsUsesStructuredImportPath(t *testing.T) {
 	}
 	store.AddEdge(edge)
 
-	assert.Equal(t, 1, ResolveFileImports(store))
+	assert.Equal(t, 1, ResolveFileImports(context.Background(), store))
 	assert.Equal(t, "alpha/Service.kt", edge.To)
 	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 }
@@ -94,11 +96,11 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 			edge := importEdge("src/main.ts", test.importPath, test.source)
 			store.AddEdge(edge)
 
-			assert.Equal(t, 1, ResolveExternalImports(store))
+			assert.Equal(t, 1, ResolveExternalImports(context.Background(), store))
 			assert.Equal(t, test.wantSource, edge.Source)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
 			assert.Equal(t, test.wantSpec, edge.Meta[basetypes.MetaSpeculative])
-			node := store.GetNode(edge.To)
+			node := graph_store.ReadNode(context.Background(), store, edge.To)
 			assert.Equal(t, test.wantSource, node.Source)
 			assert.Equal(t, test.wantReason, node.Meta[basetypes.MetaResolverReason])
 			assert.Equal(t, test.wantSpec, node.Meta[basetypes.MetaSpeculative])
@@ -134,8 +136,8 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 	}
 	store.AddEdge(edge)
 
-	fileResolved := ResolveFileImports(store)
-	externalResolved := ResolveExternalImports(store)
+	fileResolved := ResolveFileImports(context.Background(), store)
+	externalResolved := ResolveExternalImports(context.Background(), store)
 
 	assert.Equal(t, 1, fileResolved)
 	assert.Equal(t, 0, externalResolved)
@@ -158,7 +160,7 @@ func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 	}
 	store.AddEdge(edge)
 
-	resolved := ResolveFileImports(store)
+	resolved := ResolveFileImports(context.Background(), store)
 
 	assert.Equal(t, 1, resolved)
 	assert.Equal(t, "src/handler.h", edge.To)
@@ -178,7 +180,7 @@ func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
 	}
 	store.AddEdge(edge)
 
-	resolved := ResolveFileImports(store)
+	resolved := ResolveFileImports(context.Background(), store)
 
 	assert.Equal(t, 1, resolved)
 	assert.Equal(t, "service.ts", edge.To)

@@ -1,6 +1,7 @@
 package testdata_indexer_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -429,11 +430,11 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	require.NotNil(t, res)
 
 	// Save edges after IndexCtx (including Resolver results)
-	resolvedEdges := indexerGoCloneEdges(idx.Graph().AllEdges())
+	resolvedEdges := indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), idx.Graph()))
 
 	// Create an independent resolver from the parsed graph, run ResolveAll to get resolved edges
 	resolverGraph := graph_memory.New()
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
 		if n != nil {
 			resolverGraph.AddNode(n)
 		}
@@ -446,7 +447,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	r := resolver.New(resolverGraph)
 	resolverStats := r.ResolveAll()
 	require.NotNil(t, resolverStats)
-	finalEdges := indexerGoCloneEdges(resolverGraph.AllEdges())
+	finalEdges := indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), resolverGraph))
 
 	diff := indexerGoDiffEdges(resolvedEdges, finalEdges)
 	summary := indexerGoSummarizeEdges(diff)

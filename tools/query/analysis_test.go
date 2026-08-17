@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -29,7 +30,7 @@ func TestFindEntrypoints(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			result, err := newAnalysisService(t).FindEntrypoints(tc.req)
+			result, err := newAnalysisService(t).FindEntrypoints(context.Background(), tc.req)
 			if err != nil {
 				t.Fatalf("FindEntrypoints: %v", err)
 			}
@@ -45,7 +46,7 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 	svc := newAnalysisService(t)
 
 	t.Run("reports scanned nodes", func(t *testing.T) {
-		result, err := svc.FindEntrypoints(FindEntrypointsRequest{})
+		result, err := svc.FindEntrypoints(context.Background(), FindEntrypointsRequest{})
 		if err != nil {
 			t.Fatalf("FindEntrypoints: %v", err)
 		}
@@ -58,7 +59,7 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 	})
 
 	t.Run("reports limit truncation", func(t *testing.T) {
-		result, err := svc.FindEntrypoints(FindEntrypointsRequest{Limit: 1})
+		result, err := svc.FindEntrypoints(context.Background(), FindEntrypointsRequest{Limit: 1})
 		if err != nil {
 			t.Fatalf("FindEntrypoints: %v", err)
 		}
@@ -100,7 +101,7 @@ func TestDeadCodeCandidates(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			result, err := tc.service.DeadCodeCandidates(tc.req)
+			result, err := tc.service.DeadCodeCandidates(context.Background(), tc.req)
 			if err != nil {
 				t.Fatalf("DeadCodeCandidates: %v", err)
 			}
@@ -117,7 +118,7 @@ func TestDeadCodeCandidates(t *testing.T) {
 func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	svc := newAnalysisService(t)
 
-	result, err := svc.DeadCodeCandidates(DeadCodeCandidatesRequest{})
+	result, err := svc.DeadCodeCandidates(context.Background(), DeadCodeCandidatesRequest{})
 	if err != nil {
 		t.Fatalf("DeadCodeCandidates: %v", err)
 	}
@@ -129,7 +130,7 @@ func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	}
 
 	// Force truncation with limit=0 clamped to 1 candidate while 2 exist (include tests)
-	result2, err := svc.DeadCodeCandidates(DeadCodeCandidatesRequest{IncludeTests: true, Limit: 1})
+	result2, err := svc.DeadCodeCandidates(context.Background(), DeadCodeCandidatesRequest{IncludeTests: true, Limit: 1})
 	if err != nil {
 		t.Fatalf("DeadCodeCandidates: %v", err)
 	}
@@ -207,7 +208,7 @@ func newAnalysisService(t *testing.T) *Service {
 
 func newFallbackAnalysisService(t *testing.T) *Service {
 	t.Helper()
-	service, err := NewService(readerOnly{ContextReadPort: newAnalysisStore()})
+	service, err := NewService(readerOnly{ContextReader: newAnalysisStore()})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -240,7 +241,7 @@ func frameworkEntry(from, to string) *basetypes.Edge {
 }
 
 type readerOnly struct {
-	graph_store.ContextReadPort
+	graph_store.ContextReader
 }
 
 func entrypointIDs(findings []EntrypointFinding) []string {

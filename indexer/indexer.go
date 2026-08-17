@@ -64,6 +64,7 @@ type Indexer struct {
 	// contextContractRebuild marks a stale persisted graph. A stale graph must
 	// be replaced through the scoped shadow transaction before it is removed.
 	contextContractRebuild bool
+	runCtx                 context.Context
 }
 
 // NewRegistry creates the standard parser registry owned by codeindex.
@@ -83,6 +84,13 @@ func (idx *Indexer) logPhase(name string, started time.Time) {
 		return
 	}
 	idx.logger.Debug("indexer phase completed", zap.String("phase", name), zap.Int64("elapsed_ms", time.Since(started).Milliseconds()))
+}
+
+func (idx *Indexer) runContext() context.Context {
+	if idx == nil || idx.runCtx == nil {
+		return context.Background()
+	}
+	return idx.runCtx
 }
 
 // New creates a new Indexer with the given graph store, parser registry, and configuration
@@ -209,6 +217,10 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		return nil, err
 	}
 	defer idx.endIndex()
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	idx.runCtx = ctx
 
 	start := time.Now()
 	phaseStart := start

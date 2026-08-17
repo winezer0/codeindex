@@ -8,9 +8,9 @@ import (
 )
 
 // NodesByKind 遍历指定类型的节点。
-func (g *Graph) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
+func (g *Graph) nodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
-		for _, node := range g.AllNodes() {
+		for _, node := range g.allNodes() {
 			if node != nil && node.Kind == kind && !yield(node) {
 				return
 			}
@@ -19,7 +19,7 @@ func (g *Graph) NodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
 }
 
 // GetNodesByIDs 批量读取存在的节点并忽略空 ID 与重复 ID。
-func (g *Graph) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
+func (g *Graph) getNodesByIDs(ids []string) map[string]*basetypes.Node {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -28,7 +28,7 @@ func (g *Graph) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
 		if id == "" || out[id] != nil {
 			continue
 		}
-		if node := g.GetNode(id); node != nil {
+		if node := g.getNode(id); node != nil {
 			out[id] = node
 		}
 	}
@@ -36,7 +36,7 @@ func (g *Graph) GetNodesByIDs(ids []string) map[string]*basetypes.Node {
 }
 
 // FindNodesByNames 批量按名称读取节点。
-func (g *Graph) FindNodesByNames(names []string) map[string][]*basetypes.Node {
+func (g *Graph) findNodesByNames(names []string) map[string][]*basetypes.Node {
 	if len(names) == 0 {
 		return nil
 	}
@@ -48,7 +48,7 @@ func (g *Graph) FindNodesByNames(names []string) map[string][]*basetypes.Node {
 		if _, exists := out[name]; exists {
 			continue
 		}
-		if matches := g.FindNodesByName(name); len(matches) > 0 {
+		if matches := g.findNodesByName(name); len(matches) > 0 {
 			out[name] = matches
 		}
 	}
@@ -69,7 +69,7 @@ func (g *Graph) NodeFanCounts(
 	seen := make(map[string]struct{}, len(ids))
 	out := make([]graph_store.NodeFanRow, 0, len(ids))
 	for _, id := range ids {
-		if id == "" || g.GetNode(id) == nil {
+		if id == "" || g.getNode(id) == nil {
 			continue
 		}
 		if _, exists := seen[id]; exists {
@@ -77,8 +77,8 @@ func (g *Graph) NodeFanCounts(
 		}
 		seen[id] = struct{}{}
 		row := graph_store.NodeFanRow{NodeID: id}
-		row.FanIn = countFanEdges(g.GetInEdges(id), inSet)
-		row.FanOut = countFanEdges(g.GetOutEdges(id), outSet)
+		row.FanIn = countFanEdges(g.getInEdges(id), inSet)
+		row.FanOut = countFanEdges(g.getOutEdges(id), outSet)
 		out = append(out, row)
 	}
 	return out
@@ -109,7 +109,7 @@ func countFanEdges(edges []*basetypes.Edge, kinds map[basetypes.EdgeKind]struct{
 }
 
 // GetNodeByQualName 按完全限定名读取节点。
-func (g *Graph) GetNodeByQualName(qualName string) *basetypes.Node {
+func (g *Graph) getNodeByQualName(qualName string) *basetypes.Node {
 	for _, shard := range g.shards {
 		shard.mu.RLock()
 		node := shard.byQual[qualName]

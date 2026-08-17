@@ -1,6 +1,7 @@
 package crossrepo
 
 import (
+	"context"
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -31,7 +32,7 @@ func (c *scopeCache) CachedGetNodeByQualName(qualName string) *basetypes.Node {
 		}
 		return nil
 	}
-	n := c.store.GetNodeByQualName(qualName)
+	n := graph_store.ReadNodeByQualName(context.Background(), c.store, qualName)
 	c.nodeByQualName[qualName] = n
 	return n
 }
@@ -44,7 +45,7 @@ func (c *scopeCache) Candidates(wsID, name string) []*basetypes.Node {
 		return cached
 	}
 	var result []*basetypes.Node
-	for _, n := range c.store.FindNodesByName(name) {
+	for _, n := range graph_store.ReadNodesByName(context.Background(), c.store, name) {
 		if n == nil {
 			continue
 		}

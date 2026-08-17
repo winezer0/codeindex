@@ -2,6 +2,7 @@
 package wrapper
 
 import (
+	"context"
 	"os"
 	"regexp"
 	"strings"
@@ -168,13 +169,15 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 	return callArg{}
 }
 
-// InlineWrappersFromStore inlines wrapper contracts directly based on memstore.Store.
-// Functionally equivalent to InlineWrappers, but accepts a memstore.Store parameter directly
+// InlineWrappersFromStore inlines wrapper contracts directly based on memstore.ContextStore.
+// Functionally equivalent to InlineWrappers, but accepts a memstore.ContextStore parameter directly
 // and implements callback logic internally.
-func InlineWrappersFromStore(contracts []contractmodel.Contract, store memstore.Store) []contractmodel.Contract {
+func InlineWrappersFromStore(contracts []contractmodel.Contract, store memstore.ContextStore) []contractmodel.Contract {
 	return InlineWrappers(contracts,
-		func(nodeID string) []*basetypes.Edge { return store.GetInEdges(nodeID) },
-		func(nodeID string) *basetypes.Node { return store.GetNode(nodeID) },
+		func(nodeID string) []*basetypes.Edge {
+			return memstore.ReadInEdges(context.Background(), store, nodeID)
+		},
+		func(nodeID string) *basetypes.Node { return memstore.ReadNode(context.Background(), store, nodeID) },
 		func(n *basetypes.Node) ([]byte, bool) {
 			if n == nil || n.FilePath == "" {
 				return nil, false

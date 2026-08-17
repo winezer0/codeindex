@@ -28,7 +28,7 @@ func (e *DrupalExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans route definitions in Drupal routing.yml and returns contracts.
-func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *DrupalExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.Contains(filePath, ".routing.yml") {
 		return nil
 	}

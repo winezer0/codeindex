@@ -28,11 +28,11 @@ func (g *Graph) DeadCodeCandidates(allowedNodeKinds []basetypes.NodeKind, allowe
 	for _, k := range allowedNodeKinds {
 		allowed, hasAllow := allowedSet[k]
 		anyKindCounts := !hasAllow || len(allowed) == 0
-		for n := range g.NodesByKind(k) {
+		for n := range g.nodesByKind(k) {
 			if n == nil {
 				continue
 			}
-			incoming := g.GetInEdges(n.ID)
+			incoming := g.getInEdges(n.ID)
 			dead := true
 			for _, e := range incoming {
 				if e == nil {

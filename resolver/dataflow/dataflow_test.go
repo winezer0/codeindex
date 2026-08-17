@@ -1,9 +1,11 @@
 package dataflow
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -25,7 +27,7 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 
 			MaterializeParams(graph)
 
-			edges := graph.GetOutEdges("caller")
+			edges := graph_store.ReadOutEdges(context.Background(), graph, "caller")
 			if len(edges) != 1 || edges[0].To != "callee#param:x" {
 				t.Fatalf("arg edge = %+v, want target callee#param:x", edges)
 			}
@@ -69,7 +71,7 @@ func TestMaterializeParamsRewritesReturnSource(t *testing.T) {
 
 			MaterializeParams(graph)
 
-			edges := graph.GetInEdges("result")
+			edges := graph_store.ReadInEdges(context.Background(), graph, "result")
 			if len(edges) != 1 || edges[0].From != test.want || edges[0].Kind != basetypes.EdgeReturnsTo {
 				t.Fatalf("return edges = %+v, want %s --returns_to--> result", edges, test.want)
 			}

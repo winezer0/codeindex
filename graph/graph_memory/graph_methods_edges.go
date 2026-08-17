@@ -13,9 +13,9 @@ import (
 // and the multi-repo composite form <repo>::UNRS::<name>.
 // In-memory implementation: scans all edges and matches by prefix; the on-disk backend
 // uses a target index for range-scan performance.
-func (g *Graph) EdgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
+func (g *Graph) edgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
-		for _, e := range g.AllEdges() {
+		for _, e := range g.allEdges() {
 			if e == nil {
 				continue
 			}
@@ -63,7 +63,7 @@ func (g *Graph) DrainEdges() iter.Seq[*basetypes.Edge] {
 }
 
 // GetOutEdges returns the out-edges of a node.
-func (g *Graph) GetOutEdges(nodeID string) []*basetypes.Edge {
+func (g *Graph) getOutEdges(nodeID string) []*basetypes.Edge {
 	s := g.shardFor(nodeID)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -74,7 +74,7 @@ func (g *Graph) GetOutEdges(nodeID string) []*basetypes.Edge {
 }
 
 // GetInEdges returns the in-edges of a node.
-func (g *Graph) GetInEdges(nodeID string) []*basetypes.Edge {
+func (g *Graph) getInEdges(nodeID string) []*basetypes.Edge {
 	s := g.shardFor(nodeID)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -91,7 +91,7 @@ func (g *Graph) GetInEdges(nodeID string) []*basetypes.Edge {
 // coalesce N single-point lookups into one batch query for major I/O improvement.
 // Returns nil for an empty input slice; automatically deduplicates node IDs; nodes that
 // do not exist are omitted from the result.
-func (g *Graph) GetOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
+func (g *Graph) getOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -103,14 +103,14 @@ func (g *Graph) GetOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge 
 		if _, ok := out[id]; ok {
 			continue
 		}
-		out[id] = g.GetOutEdges(id)
+		out[id] = g.getOutEdges(id)
 	}
 	return out
 }
 
 // GetInEdgesByNodeIDs batch-queries in-edges for multiple nodes; the counterpart of
 // GetOutEdgesByNodeIDs. Usage conventions match GetOutEdgesByNodeIDs.
-func (g *Graph) GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
+func (g *Graph) getInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 	if len(ids) == 0 {
 		return nil
 	}
@@ -122,7 +122,7 @@ func (g *Graph) GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
 		if _, ok := out[id]; ok {
 			continue
 		}
-		out[id] = g.GetInEdges(id)
+		out[id] = g.getInEdges(id)
 	}
 	return out
 }

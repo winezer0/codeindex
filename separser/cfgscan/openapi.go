@@ -20,7 +20,7 @@ func (e *OpenAPIExtractor) SupportedLanguages() []string {
 }
 
 // Extract extracts contracts from OpenAPI specification files (supports JSON and YAML).
-func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *OpenAPIExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	ext := strings.ToLower(filePath)
 	if !strings.HasSuffix(ext, ".yaml") && !strings.HasSuffix(ext, ".yml") && !strings.HasSuffix(ext, ".json") {
 		return nil

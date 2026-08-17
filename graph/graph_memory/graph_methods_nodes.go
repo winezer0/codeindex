@@ -64,7 +64,7 @@ func (g *Graph) DrainNodes() iter.Seq[*basetypes.Node] {
 // The in-memory implementation relies on the per-shard qualified-name index, giving O(1)
 // per query. This interface primarily exists to align with the storage-layer contract; the
 // on-disk backend can coalesce multiple single lookups into one batch retrieval for efficiency.
-func (g *Graph) GetNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
+func (g *Graph) getNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
 	out := make(map[string]*basetypes.Node, len(qualNames))
 	for _, q := range qualNames {
 		if q == "" {
@@ -94,7 +94,7 @@ func (g *Graph) GetNodesByQualNames(qualNames []string) map[string]*basetypes.No
 // append approach triggered repeated slice growth on hot shards, which cold-start memory
 // analysis showed cumulatively allocated 5.22 GB — 14% of total. The benefit is especially
 // pronounced for names with many shared nodes such as Visit, init, and create.
-func (g *Graph) FindNodesByName(name string) []*basetypes.Node {
+func (g *Graph) findNodesByName(name string) []*basetypes.Node {
 	total := 0
 	for _, s := range g.shards {
 		s.mu.RLock()
@@ -123,9 +123,9 @@ func (g *Graph) FindNodesByName(name string) []*basetypes.Node {
 // Functionally equivalent to a full name query followed by repo filtering, but this
 // implementation skips the intermediate temporary slice, reducing memory overhead.
 // When repoPrefix is empty (single-repo graph), behavior is identical to FindNodesByName.
-func (g *Graph) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
+func (g *Graph) findNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
 	if repoPrefix == "" {
-		return g.FindNodesByName(name)
+		return g.findNodesByName(name)
 	}
 	// First pass: count matches that pass the repo filter. Counting in
 	// a separate pass keeps `out` right-sized even when ~95% of the
@@ -165,7 +165,7 @@ func (g *Graph) FindNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node
 // Result ordering: iteration order within a single shard is deterministic, but the overall
 // cross-shard order is not guaranteed stable. Callers requiring a stable order must sort
 // the results themselves.
-func (g *Graph) FindNodesByNameContaining(substr string, limit int) []*basetypes.Node {
+func (g *Graph) findNodesByNameContaining(substr string, limit int) []*basetypes.Node {
 	if substr == "" {
 		return nil
 	}

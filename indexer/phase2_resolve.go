@@ -1,8 +1,9 @@
 package indexer
 
 import (
-	"go.uber.org/zap"
 	"time"
+
+	"go.uber.org/zap"
 
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -32,7 +33,12 @@ func (idx *Indexer) Phase2EnrichGraph() {
 	mu.Lock()
 	defer mu.Unlock()
 	ctx := idx.prectx
+	runCtx := idx.runContext()
+	if err := runCtx.Err(); err != nil {
+		return
+	}
 	enrich.Run(enrich.Input{
+		Context:      runCtx,
 		Graph:        idx.graph,
 		Specs:        ctx.Manifests,
 		Workspace:    ctx.Workspace,
@@ -55,6 +61,10 @@ func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 	if idx == nil || idx.graph == nil {
 		return Phase3Report{}
 	}
+	runCtx := idx.runContext()
+	if err := runCtx.Err(); err != nil {
+		return Phase3Report{}
+	}
 	var lspHelper any
 	repo := idx.prectx.Repo
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
@@ -62,6 +72,7 @@ func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 	}
 
 	res := resolverpipeline.Run(resolverpipeline.Input{
+		Context:             runCtx,
 		Graph:               idx.graph,
 		Resolver:            idx.resolver,
 		WorkspaceMembership: idx.workspaceFn,

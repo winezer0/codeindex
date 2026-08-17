@@ -3,6 +3,7 @@
 package resolver
 
 import (
+	"context"
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -17,10 +18,26 @@ type Resolver struct {
 	graph               graph_store.Store
 	mu                  *sync.Mutex
 	workspaceMembership WorkspaceMembership
+	context             context.Context
 }
 
 func New(g graph_store.Store) *Resolver {
-	return &Resolver{graph: g, mu: g.ResolveMutex()}
+	return &Resolver{graph: g, mu: g.ResolveMutex(), context: context.Background()}
+}
+
+// SetContext installs the cancellation context for the current resolver run.
+func (r *Resolver) SetContext(ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	r.context = ctx
+}
+
+func (r *Resolver) runContext() context.Context {
+	if r == nil || r.context == nil {
+		return context.Background()
+	}
+	return r.context
 }
 
 func (r *Resolver) SetGraph(g graph_store.Store) {

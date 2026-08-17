@@ -1,9 +1,11 @@
 package graph_memory
 
 import (
+	"context"
 	"fmt"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -49,7 +51,7 @@ func BenchmarkGraph_GetNode(b *testing.B) {
 	}
 	b.ResetTimer()
 	for i := range b.N {
-		g.GetNode(fmt.Sprintf("node%d", i%1000))
+		graph_store.ReadNode(context.Background(), g, fmt.Sprintf("node%d", i%1000))
 	}
 }
 
@@ -64,7 +66,7 @@ func BenchmarkGraph_FindNodesByName(b *testing.B) {
 	}
 	b.ResetTimer()
 	for i := range b.N {
-		g.FindNodesByName(fmt.Sprintf("func%d", i%50))
+		graph_store.ReadNodesByName(context.Background(), g, fmt.Sprintf("func%d", i%50))
 	}
 }
 
@@ -79,7 +81,7 @@ func BenchmarkGraph_AllNodes(b *testing.B) {
 	}
 	b.ResetTimer()
 	for b.Loop() {
-		g.AllNodes()
+		graph_store.ReadAllNodes(context.Background(), g)
 	}
 }
 
@@ -102,6 +104,6 @@ func BenchmarkGraph_Stats(b *testing.B) {
 	}
 	b.ResetTimer()
 	for b.Loop() {
-		g.Stats()
+		graph_store.ReadStats(context.Background(), g)
 	}
 }

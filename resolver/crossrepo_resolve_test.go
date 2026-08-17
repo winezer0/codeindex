@@ -1,9 +1,11 @@
 package resolver
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -203,7 +205,7 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 
 // findEdgeInGraph searches for an edge matching from+to+kind in the graph.
 func findEdgeInGraph(g *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	for _, e := range g.GetOutEdges(from) {
+	for _, e := range graph_store.ReadOutEdges(context.Background(), g, from) {
 		if e != nil && e.To == to && e.Kind == kind {
 			return e
 		}

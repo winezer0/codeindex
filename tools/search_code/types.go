@@ -30,10 +30,10 @@ type Hit struct {
 }
 
 type Searcher struct {
-	store graph_store.ContextReadPort
+	store graph_store.ContextReader
 }
 
-func New(store graph_store.ContextReadPort) (*Searcher, error) {
+func New(store graph_store.ContextReader) (*Searcher, error) {
 	if store == nil {
 		return nil, errors.New("search code: nil graph store")
 	}

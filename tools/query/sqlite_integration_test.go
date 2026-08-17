@@ -19,7 +19,7 @@ import (
 )
 
 type sqliteCapabilitySpy struct {
-	graph_store.ContextReadPort
+	graph_store.ContextReader
 	store          *graph_sqlite.Store
 	fileSubgraphs  int
 	nodeFanQueries int
@@ -125,7 +125,7 @@ func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	result, err := service.FindDataflowPaths(contract.DataflowPathsRequest{
+	result, err := service.FindDataflowPaths(context.Background(), contract.DataflowPathsRequest{
 		SourceIDs: []string{source.ID}, TargetIDs: []string{target.ID},
 		MaxDepth: 4, Limit: 4, ScanBudget: 100,
 	})
@@ -185,7 +185,7 @@ func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	status, err := service.CodeindexStatus()
+	status, err := service.CodeindexStatus(context.Background())
 	if err != nil {
 		t.Fatalf("CodeindexStatus: %v", err)
 	}
@@ -201,26 +201,26 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	t.Helper()
 	alpha := singleNodeByName(t, store, "Alpha")
 	beta := singleNodeByName(t, store, "Beta")
-	spy := &sqliteCapabilitySpy{ContextReadPort: store, store: store}
+	spy := &sqliteCapabilitySpy{ContextReader: store, store: store}
 	service, err := query.NewService(spy)
 	if err != nil {
 		t.Fatalf("NewService spy: %v", err)
 	}
-	summary, err := service.GetFileSummary(contract.FileSummaryRequest{FilePath: alpha.FilePath})
+	summary, err := service.GetFileSummary(context.Background(), contract.FileSummaryRequest{FilePath: alpha.FilePath})
 	if err != nil || len(summary.Symbols) < 3 || spy.fileSubgraphs != 1 {
 		t.Fatalf("file summary symbols=%d calls=%d err=%v, want SQLite subgraph path", len(summary.Symbols), spy.fileSubgraphs, err)
 	}
-	paths, err := service.TraceCallPath(contract.CallPathRequest{Source: "main", Target: beta.ID, MaxDepth: 3})
+	paths, err := service.TraceCallPath(context.Background(), contract.CallPathRequest{Source: "main", Target: beta.ID, MaxDepth: 3})
 	if err != nil || len(paths.Paths) != 1 || paths.ScannedNodes != 3 || paths.ScannedEdges != 2 || paths.Truncated || len(paths.Gaps) != 0 {
 		t.Fatalf("call paths=%+v err=%v, want complete bounded path without unrelated gaps", paths, err)
 	}
-	hotspots, err := service.RiskHotspots(contract.RiskHotspotsRequest{Limit: 10})
+	hotspots, err := service.RiskHotspots(context.Background(), contract.RiskHotspotsRequest{Limit: 10})
 	if err != nil || len(hotspots.Hotspots) == 0 || spy.nodeFanQueries != 1 {
 		t.Fatalf("hotspots=%+v fan queries=%d err=%v, want aggregator path", hotspots, spy.nodeFanQueries, err)
 	}
 }
 
-func singleNodeByName(t *testing.T, store graph_store.ContextReadPort, name string) *basetypes.Node {
+func singleNodeByName(t *testing.T, store graph_store.ContextReader, name string) *basetypes.Node {
 	t.Helper()
 	nodes, _ := store.FindNodesByNameContext(context.Background(), name)
 	if len(nodes) != 1 {

@@ -8,7 +8,7 @@ import (
 
 // GraphMutationPort exposes the core graph mutation capabilities.
 //
-// Query code should depend on ContextReadPort instead. Store embeds this port
+// Query code should depend on ContextReader instead. Store embeds this port
 // for compatibility with parser and resolver flows that coordinate reads and
 // writes through one backend object.
 type GraphMutationPort interface {

@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -19,7 +20,7 @@ func (idx *Indexer) buildIndexMetadata(files []walkedFile, graph graph_store.Sto
 		}
 		mtimes[filepath.ToSlash(rel)] = file.mtimeNano
 	}
-	stats := graph.Stats()
+	stats := graph_store.ReadStats(context.Background(), graph)
 	return mtimes, graph_store.RepoIndexState{
 		RepoPrefix:        idx.repoPrefix,
 		IndexedAt:         time.Now().UTC().Unix(),

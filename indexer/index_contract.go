@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -62,7 +63,7 @@ func (idx *Indexer) prepareContextContract() (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read repo index state: %w", err)
 	}
-	stale := !found && idx.graph.NodeCount() > 0
+	stale := !found && graph_store.ReadNodeCount(context.Background(), idx.graph) > 0
 	if found {
 		stale = ContextContractStale(state.ExtractorVersions)
 	}

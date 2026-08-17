@@ -22,7 +22,7 @@ func (e *FileBasedExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans file-system route patterns in file paths and returns contracts.
-func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (e *FileBasedExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if lang != basetypes.LanguageTypeScript && lang != basetypes.LanguageJavaScript {
 		return nil

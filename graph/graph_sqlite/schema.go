@@ -26,7 +26,7 @@ package graph_sqlite
 //
 //   - Secondary indexes mirror the in-memory store's hot lookup paths:
 //     nodes_by_name      -- FindNodesByName / FindNodesByNameInRepo
-//     nodes_by_kind      -- Stats (group-by-kind)
+//     nodes_by_kind      -- stats (group-by-kind)
 //     nodes_by_file      -- GetFileNodes, EvictFile
 //     nodes_by_repo      -- GetRepoNodes, RepoStats, EvictRepo
 //     (partial index -- empty repo_prefix is
@@ -34,7 +34,7 @@ package graph_sqlite
 //     be pure overhead)
 //     nodes_by_scoped_qual -- QualName lookup within a workspace/repo/project/language
 //     scope, allowing repeated local symbol names and different repos to coexist
-//     edges_by_from      -- GetOutEdges (kind included so RemoveEdge
+//     edges_by_from      -- getOutEdges (kind included so RemoveEdge
 //     can probe by (from, kind) without a
 //     second hop)
 //     edges_by_to        -- GetInEdges

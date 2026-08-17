@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"context"
 	"path/filepath"
 	"strconv"
 
@@ -18,7 +19,7 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 	}
 	synthesized := 0
 	var reindexBatch []graph_store.EdgeReindex
-	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
 		source, ok := externalTargetSource(e)
 		if !ok {
 			continue
@@ -63,13 +64,13 @@ func NormalizeExternalCallProvenance(g graph_store.Store) int {
 	}
 	updated := 0
 	calls := make(map[string][]*basetypes.Edge)
-	for _, edge := range g.AllEdges() {
+	for _, edge := range graph_store.ReadAllEdges(context.Background(), g) {
 		if edge != nil && edge.Kind == basetypes.EdgeCalls {
 			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
 			calls[key] = append(calls[key], edge)
 		}
 	}
-	for _, edge := range g.AllEdges() {
+	for _, edge := range graph_store.ReadAllEdges(context.Background(), g) {
 		if edge == nil {
 			continue
 		}
@@ -162,7 +163,7 @@ func ensureExternalCallNode(g graph_store.Store, e *basetypes.Edge, source strin
 // addExternalCallNode writes the external-call placeholder node.
 func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source string) {
 	nodeID := toNode.ToNodeID()
-	if g.GetNode(nodeID) != nil {
+	if graph_store.ReadNode(context.Background(), g, nodeID) != nil {
 		return
 	}
 	node := &basetypes.Node{
@@ -221,7 +222,7 @@ func isCanonicalExternalCallTarget(target string, g graph_store.Store) bool {
 	if tn.NodeKind != basetypes.KindModule && tn.NodeKind != basetypes.KindFunction && tn.NodeKind != basetypes.KindMethod {
 		return false
 	}
-	node := g.GetNode(target)
+	node := graph_store.ReadNode(context.Background(), g, target)
 	if node == nil || node.Meta == nil {
 		return false
 	}

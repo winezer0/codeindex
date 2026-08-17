@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
@@ -13,21 +14,21 @@ func TestAdvancedTools(t *testing.T) {
 		run  func() error
 	}{
 		{name: "hotspots", run: func() error {
-			result, err := svc.RiskHotspots(RiskHotspotsRequest{})
+			result, err := svc.RiskHotspots(context.Background(), RiskHotspotsRequest{})
 			if err == nil && result.Formula != "score = 2*fan_in + fan_out + 5*entrypoint_reachable" {
 				t.Fatalf("formula = %q", result.Formula)
 			}
 			return err
 		}},
 		{name: "impact budget", run: func() error {
-			result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", ScanBudget: 1})
+			result, err := svc.DependencyImpact(context.Background(), DependencyImpactRequest{Target: "std::os/exec::Command", ScanBudget: 1})
 			if err == nil && !result.Truncated {
 				t.Fatalf("expected truncation")
 			}
 			return err
 		}},
 		{name: "edge explanation", run: func() error {
-			result, err := svc.ExplainNodeEdges(ExplainNodeEdgesRequest{ID: "main.go::Handle"})
+			result, err := svc.ExplainNodeEdges(context.Background(), ExplainNodeEdgesRequest{ID: "main.go::Handle"})
 			if err == nil && len(result.Edges) == 0 {
 				t.Fatalf("explanations empty")
 			}
@@ -47,7 +48,7 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 	svc := newTestService(t)
 
 	t.Run("reports scanned nodes on full traversal", func(t *testing.T) {
-		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 10, ScanBudget: 100})
+		result, err := svc.DependencyImpact(context.Background(), DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 10, ScanBudget: 100})
 		if err != nil {
 			t.Fatalf("DependencyImpact: %v", err)
 		}
@@ -67,7 +68,7 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 	})
 
 	t.Run("reports max_depth truncation", func(t *testing.T) {
-		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 1, Limit: 10, ScanBudget: 100})
+		result, err := svc.DependencyImpact(context.Background(), DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 1, Limit: 10, ScanBudget: 100})
 		if err != nil {
 			t.Fatalf("DependencyImpact: %v", err)
 		}
@@ -84,7 +85,7 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 	})
 
 	t.Run("reports limit truncation", func(t *testing.T) {
-		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 1, ScanBudget: 100})
+		result, err := svc.DependencyImpact(context.Background(), DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 1, ScanBudget: 100})
 		if err != nil {
 			t.Fatalf("DependencyImpact: %v", err)
 		}
@@ -104,7 +105,7 @@ func TestDependencyImpactScannedNodesAndDepthTruncation(t *testing.T) {
 		// Target RunCommand has in-edges: Handle->RunCommand (calls) + param:cmd->RunCommand (param_of)
 		// Only calls/imports/references are impactKinds, so only 1 impact edge at root.
 		// Use full depth to ensure scan_budget fires at deeper level.
-		result, err := svc.DependencyImpact(DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 10, ScanBudget: 1})
+		result, err := svc.DependencyImpact(context.Background(), DependencyImpactRequest{Target: "std::os/exec::Command", MaxDepth: 5, Limit: 10, ScanBudget: 1})
 		if err != nil {
 			t.Fatalf("DependencyImpact: %v", err)
 		}

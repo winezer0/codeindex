@@ -1,6 +1,7 @@
 package graph_memory
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -16,10 +17,10 @@ func TestGraphMutationPortWritesGraph(t *testing.T) {
 		[]*basetypes.Edge{{From: "caller", To: "callee", Kind: basetypes.EdgeCalls}},
 	)
 
-	if got := g.GetNode("caller"); got == nil {
+	if got := graph_store.ReadNode(context.Background(), g, "caller"); got == nil {
 		t.Fatal("mutation port did not persist caller node")
 	}
-	if got := g.GetOutEdges("caller"); len(got) != 1 || got[0].To != "callee" {
+	if got := graph_store.ReadOutEdges(context.Background(), g, "caller"); len(got) != 1 || got[0].To != "callee" {
 		t.Fatalf("mutation port did not persist edge: %+v", got)
 	}
 	if !mutations.RemoveEdge("caller", "callee", basetypes.EdgeCalls) {

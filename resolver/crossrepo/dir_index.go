@@ -1,6 +1,7 @@
 package crossrepo
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -20,7 +21,7 @@ func buildDirIndex(g graph_store.Store) *dirIndex {
 		byDir:    make(map[string][]*basetypes.Node),
 		lastComp: make(map[string][]*basetypes.Node),
 	}
-	for n := range g.NodesByKind(basetypes.KindFile) {
+	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindFile) {
 		if n == nil || n.FilePath == "" {
 			continue
 		}

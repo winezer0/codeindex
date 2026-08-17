@@ -9,7 +9,7 @@ func (g *Graph) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 	if filePath == "" {
 		return nil, nil
 	}
-	nodes := g.GetFileNodes(filePath)
+	nodes := g.getFileNodes(filePath)
 	if len(nodes) == 0 {
 		return nil, nil
 	}
@@ -19,8 +19,8 @@ func (g *Graph) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 			ids = append(ids, n.ID)
 		}
 	}
-	outByID := g.GetOutEdgesByNodeIDs(ids)
-	inByID := g.GetInEdgesByNodeIDs(ids)
+	outByID := g.getOutEdgesByNodeIDs(ids)
+	inByID := g.getInEdgesByNodeIDs(ids)
 	type edgeKey struct {
 		from string
 		to   string

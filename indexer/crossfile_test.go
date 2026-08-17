@@ -1,6 +1,7 @@
 package indexer_test
 
 import (
+	"context"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -64,7 +65,7 @@ func crossFileFixturePath(t *testing.T) string {
 
 func findNodes(graph graph_store.Store, name string) []*basetypes.Node {
 	var nodes []*basetypes.Node
-	for _, node := range graph.AllNodes() {
+	for _, node := range graph_store.ReadAllNodes(context.Background(), graph) {
 		if node != nil && node.Name == name {
 			nodes = append(nodes, node)
 		}
@@ -73,8 +74,8 @@ func findNodes(graph graph_store.Store, name string) []*basetypes.Node {
 }
 
 func hasCallPath(graph graph_store.Store, fromQualName, toQualName string) bool {
-	from := graph.GetNodeByQualName(fromQualName)
-	to := graph.GetNodeByQualName(toQualName)
+	from := graph_store.ReadNodeByQualName(context.Background(), graph, fromQualName)
+	to := graph_store.ReadNodeByQualName(context.Background(), graph, toQualName)
 	if from == nil || to == nil {
 		return false
 	}
@@ -83,7 +84,7 @@ func hasCallPath(graph graph_store.Store, fromQualName, toQualName string) bool 
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
-		for _, edge := range graph.GetOutEdges(current) {
+		for _, edge := range graph_store.ReadOutEdges(context.Background(), graph, current) {
 			if edge == nil || edge.Kind != basetypes.EdgeCalls || visited[edge.To] {
 				continue
 			}
@@ -98,11 +99,11 @@ func hasCallPath(graph graph_store.Store, fromQualName, toQualName string) bool 
 }
 
 func hasReturnsTo(graph graph_store.Store, fromSymbol, toQualName string) bool {
-	target := graph.GetNodeByQualName(toQualName)
+	target := graph_store.ReadNodeByQualName(context.Background(), graph, toQualName)
 	if target == nil {
 		return false
 	}
-	for _, edge := range graph.AllEdges() {
+	for _, edge := range graph_store.ReadAllEdges(context.Background(), graph) {
 		if edge == nil || edge.Kind != basetypes.EdgeReturnsTo || edge.To != target.ID {
 			continue
 		}
@@ -116,15 +117,15 @@ func hasReturnsTo(graph graph_store.Store, fromSymbol, toQualName string) bool {
 }
 
 func hasArgOfToPackage(graph graph_store.Store, fromQualName, packageName string) bool {
-	from := graph.GetNodeByQualName(fromQualName)
+	from := graph_store.ReadNodeByQualName(context.Background(), graph, fromQualName)
 	if from == nil {
 		return false
 	}
-	for _, edge := range graph.GetOutEdges(from.ID) {
+	for _, edge := range graph_store.ReadOutEdges(context.Background(), graph, from.ID) {
 		if edge == nil || edge.Kind != basetypes.EdgeArgOf {
 			continue
 		}
-		target := graph.GetNode(edge.To)
+		target := graph_store.ReadNode(context.Background(), graph, edge.To)
 		if target != nil && target.PkgName == packageName {
 			return true
 		}

@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
@@ -46,7 +47,7 @@ func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 }
 
 func ensureBuiltinSymbolNode(g graph_store.Store, tn basetypes.ToNode, nodeID string) {
-	if g.GetNode(nodeID) != nil {
+	if graph_store.ReadNode(context.Background(), g, nodeID) != nil {
 		return
 	}
 	g.AddNode(&basetypes.Node{
@@ -61,7 +62,7 @@ func ensureBuiltinSymbolNode(g graph_store.Store, tn basetypes.ToNode, nodeID st
 }
 
 func resolverCallerLanguage(g graph_store.Store, nodeID string) string {
-	node := g.GetNode(nodeID)
+	node := graph_store.ReadNode(context.Background(), g, nodeID)
 	if node == nil {
 		return ""
 	}

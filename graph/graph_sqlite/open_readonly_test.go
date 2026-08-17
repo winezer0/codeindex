@@ -1,9 +1,11 @@
 package graph_sqlite
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,7 +25,7 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if node := reader.GetNode("n1"); node == nil || node.Name != "Handler" {
+	if node := graph_store.ReadNode(context.Background(), reader, "n1"); node == nil || node.Name != "Handler" {
 		t.Fatalf("read-only node = %#v", node)
 	}
 }

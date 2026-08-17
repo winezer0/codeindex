@@ -11,9 +11,9 @@ import (
 // In-memory implementation: fetches all edges first, then filters while iterating;
 // cost is equivalent to the traditional full-scan approach.
 // The on-disk backend uses a dedicated index for scanning and performs better.
-func (g *Graph) EdgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
+func (g *Graph) edgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 	return func(yield func(*basetypes.Edge) bool) {
-		for _, e := range g.AllEdges() {
+		for _, e := range g.allEdges() {
 			if e == nil || e.Kind != kind {
 				continue
 			}

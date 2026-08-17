@@ -25,7 +25,7 @@ func (g *Graph) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 // into SQL to avoid materializing the full graph.
 func (g *Graph) QueryNodes(query graph_store.NodeQuery) []*basetypes.Node {
 	matched := make([]*basetypes.Node, 0)
-	for _, node := range g.AllNodes() {
+	for _, node := range g.allNodes() {
 		if nodeMatchesQuery(node, query) {
 			matched = append(matched, node)
 		}

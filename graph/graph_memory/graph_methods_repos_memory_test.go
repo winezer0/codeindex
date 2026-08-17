@@ -1,9 +1,11 @@
 package graph_memory
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/estimate"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -182,13 +184,13 @@ func TestAllRepoMemoryEstimates_AggregatesAcrossRepos(t *testing.T) {
 func walkRepoCounts(g *Graph) (nodes, edges map[string]int) {
 	nodes = make(map[string]int)
 	edges = make(map[string]int)
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
 		if n.RepoPrefix != "" {
 			nodes[n.RepoPrefix]++
 		}
 	}
-	for _, e := range g.AllEdges() {
-		src := g.GetNode(e.From)
+	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
+		src := graph_store.ReadNode(context.Background(), g, e.From)
 		if src != nil && src.RepoPrefix != "" {
 			edges[src.RepoPrefix]++
 		}

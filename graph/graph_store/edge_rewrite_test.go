@@ -1,6 +1,7 @@
 package graph_store_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -15,9 +16,9 @@ func TestRewriteEdgeTargetUpdatesIndexes(t *testing.T) {
 	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 2}
 	graph.AddEdge(edge)
 	require.True(t, graph_store.RewriteEdgeTarget(graph, edge, "new"))
-	require.Empty(t, graph.GetInEdges("old"))
-	require.Len(t, graph.GetInEdges("new"), 1)
-	require.Equal(t, "new", graph.GetOutEdges("caller")[0].To)
+	require.Empty(t, graph_store.ReadInEdges(context.Background(), graph, "old"))
+	require.Len(t, graph_store.ReadInEdges(context.Background(), graph, "new"), 1)
+	require.Equal(t, "new", graph_store.ReadOutEdges(context.Background(), graph, "caller")[0].To)
 	require.NoError(t, graph.VerifyEdgeIdentities())
 }
 

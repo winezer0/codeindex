@@ -1,8 +1,10 @@
 package resolver
 
 import (
+	"context"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -42,7 +44,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 	if findEdge(store, "fn_caller", "method_local_exec", basetypes.EdgeCalls) != nil {
 		t.Fatal("receiver-typed Runtime.exec must not resolve to local VulnParent.exec")
 	}
-	requireRuntimeBuiltinEdge(t, store.GetOutEdges("fn_caller"), basetypes.LanguageJava)
+	requireRuntimeBuiltinEdge(t, graph_store.ReadOutEdges(context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
 
 func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *testing.T) {
@@ -82,7 +84,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 	if findEdge(store, "fn_caller", "method_local_exec", basetypes.EdgeCalls) != nil {
 		t.Fatal("receiver-typed Runtime.exec must not use imported wildcard fallback")
 	}
-	requireRuntimeBuiltinEdge(t, store.GetOutEdges("fn_caller"), basetypes.LanguageJava)
+	requireRuntimeBuiltinEdge(t, graph_store.ReadOutEdges(context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
 
 func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
@@ -413,7 +415,7 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	if findEdge(store, "fn_caller", "method_parent_exec", basetypes.EdgeCalls) != nil {
 		t.Fatal("unrelated receiver must not resolve to local parent method")
 	}
-	requireRuntimeBuiltinEdge(t, store.GetOutEdges("fn_caller"), basetypes.LanguageJava)
+	requireRuntimeBuiltinEdge(t, graph_store.ReadOutEdges(context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
 
 // TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch verifies that an unknown receiver does not text-match to a local same-name method.
@@ -454,7 +456,7 @@ func TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch
 	if findEdge(store, "fn_main", "method_local_run", basetypes.EdgeCalls) != nil {
 		t.Fatal("SpringApplication.run must not text-match to local InterfaceImpl.run")
 	}
-	for _, edge := range store.GetOutEdges("fn_main") {
+	for _, edge := range graph_store.ReadOutEdges(context.Background(), store, "fn_main") {
 		target := basetypes.ParseUnifiedNodeID(edge.To)
 		if target.TypeName == "SpringApplication" && target.Method == "run" {
 			return

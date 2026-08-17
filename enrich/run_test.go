@@ -1,9 +1,11 @@
 package enrich
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -20,7 +22,7 @@ func TestRunMaterializesModuleSpec(t *testing.T) {
 	})
 
 	found := false
-	for _, node := range g.AllNodes() {
+	for _, node := range graph_store.ReadAllNodes(context.Background(), g) {
 		if node.Kind == basetypes.KindModule && node.Meta[basetypes.MetaPath] == "github.com/acme/lib" {
 			found = true
 			break

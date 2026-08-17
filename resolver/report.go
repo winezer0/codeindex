@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -66,7 +67,7 @@ func BuildResolutionReport(graph graph_store.Store) ResolutionReport {
 	if graph == nil {
 		return report
 	}
-	for _, edge := range graph.AllEdges() {
+	for _, edge := range graph_store.ReadAllEdges(context.Background(), graph) {
 		if edge == nil || edge.Kind == basetypes.EdgeImports {
 			continue
 		}

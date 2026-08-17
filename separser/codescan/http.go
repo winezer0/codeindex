@@ -2,6 +2,7 @@
 package codescan
 
 import (
+	"context"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -28,7 +29,7 @@ func (h *HTTPExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans HTTP route patterns in source code and returns contracts.
-func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Store) []contractmodel.Contract {
+func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang := detectLanguage(filePath)
 	if markers, ok := prefilterMarkers[lang]; ok && !hasAny(src, markers) {
 		if !mentionsAnyAlias(src, h.ClientAliases) {
@@ -39,11 +40,11 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Stor
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
-	fileNodes := store.GetFileNodes(filePath)
+	fileNodes := memstore.ReadFileNodes(context.Background(), store, filePath)
 	if len(fileNodes) == 0 {
 		normalizedPath := filepath.ToSlash(filePath)
 		if normalizedPath != filePath {
-			fileNodes = store.GetFileNodes(normalizedPath)
+			fileNodes = memstore.ReadFileNodes(context.Background(), store, normalizedPath)
 		}
 	}
 	sort.Slice(fileNodes, func(i, j int) bool {

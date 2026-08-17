@@ -1,11 +1,13 @@
 package graph_memory
 
 import (
+	"context"
 	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -27,11 +29,11 @@ func TestAddAndGetNode(t *testing.T) {
 	n := makeNode("a.go::Foo", "Foo", basetypes.KindFunction, "a.go", "go")
 	g.AddNode(n)
 
-	assert.Equal(t, n, g.GetNode("a.go::Foo"))
-	assert.Equal(t, n, g.GetNodeByQualName("pkg.Foo"))
-	assert.Equal(t, []*basetypes.Node{n}, g.FindNodesByName("Foo"))
-	assert.Equal(t, []*basetypes.Node{n}, g.GetFileNodes("a.go"))
-	assert.Nil(t, g.GetNode("nonexistent"))
+	assert.Equal(t, n, graph_store.ReadNode(context.Background(), g, "a.go::Foo"))
+	assert.Equal(t, n, graph_store.ReadNodeByQualName(context.Background(), g, "pkg.Foo"))
+	assert.Equal(t, []*basetypes.Node{n}, graph_store.ReadNodesByName(context.Background(), g, "Foo"))
+	assert.Equal(t, []*basetypes.Node{n}, graph_store.ReadFileNodes(context.Background(), g, "a.go"))
+	assert.Nil(t, graph_store.ReadNode(context.Background(), g, "nonexistent"))
 }
 
 func TestAddAndGetEdge(t *testing.T) {
@@ -44,11 +46,11 @@ func TestAddAndGetEdge(t *testing.T) {
 	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 5}
 	g.AddEdge(e)
 
-	out := g.GetOutEdges(n1.ID)
+	out := graph_store.ReadOutEdges(context.Background(), g, n1.ID)
 	require.Len(t, out, 1)
 	assert.Equal(t, basetypes.EdgeCalls, out[0].Kind)
 
-	in := g.GetInEdges(n2.ID)
+	in := graph_store.ReadInEdges(context.Background(), g, n2.ID)
 	require.Len(t, in, 1)
 	assert.Equal(t, n1.ID, in[0].From)
 }
@@ -69,12 +71,12 @@ func TestEvictFile(t *testing.T) {
 	assert.Equal(t, 2, nodesRm)
 	assert.Equal(t, 2, edgesRm) // both edges reference evicted node IDs
 
-	assert.Nil(t, g.GetNode("a.go::Foo"))
-	assert.Nil(t, g.GetNode("a.go::Bar"))
-	assert.NotNil(t, g.GetNode("b.go::Baz"))
+	assert.Nil(t, graph_store.ReadNode(context.Background(), g, "a.go::Foo"))
+	assert.Nil(t, graph_store.ReadNode(context.Background(), g, "a.go::Bar"))
+	assert.NotNil(t, graph_store.ReadNode(context.Background(), g, "b.go::Baz"))
 
 	// Edge from b.go to a.go::Bar should also be cleaned from inEdges.
-	assert.Empty(t, g.GetOutEdges("a.go::Foo"))
+	assert.Empty(t, graph_store.ReadOutEdges(context.Background(), g, "a.go::Foo"))
 }
 
 func TestEvictFile_NoNodes(t *testing.T) {
@@ -90,8 +92,8 @@ func TestNodeAndEdgeCount(t *testing.T) {
 	g.AddNode(makeNode("b.go::B", "B", basetypes.KindType, "b.go", "go"))
 	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
 
-	assert.Equal(t, 2, g.NodeCount())
-	assert.Equal(t, 1, g.EdgeCount())
+	assert.Equal(t, 2, graph_store.ReadNodeCount(context.Background(), g))
+	assert.Equal(t, 1, graph_store.ReadEdgeCount(context.Background(), g))
 }
 
 func TestStats(t *testing.T) {
@@ -101,7 +103,7 @@ func TestStats(t *testing.T) {
 	g.AddNode(makeNode("c.ts::C", "C", basetypes.KindFunction, "c.ts", "typescript"))
 	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
 
-	s := g.Stats()
+	s := graph_store.ReadStats(context.Background(), g)
 	assert.Equal(t, 3, s.TotalNodes)
 	assert.Equal(t, 1, s.TotalEdges)
 	assert.Equal(t, 2, s.ByKind["function"])
@@ -116,8 +118,8 @@ func TestAllNodesAndEdges(t *testing.T) {
 	g.AddNode(makeNode("b.go::B", "B", basetypes.KindFunction, "b.go", "go"))
 	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
 
-	assert.Len(t, g.AllNodes(), 2)
-	assert.Len(t, g.AllEdges(), 1)
+	assert.Len(t, graph_store.ReadAllNodes(context.Background(), g), 2)
+	assert.Len(t, graph_store.ReadAllEdges(context.Background(), g), 1)
 }
 
 func TestConcurrency(t *testing.T) {
@@ -141,9 +143,9 @@ func TestConcurrency(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_ = g.NodeCount()
-			_ = g.GetFileNodes("file.go")
-			_ = g.Stats()
+			_ = graph_store.ReadNodeCount(context.Background(), g)
+			_ = graph_store.ReadFileNodes(context.Background(), g, "file.go")
+			_ = graph_store.ReadStats(context.Background(), g)
 		}()
 	}
 
@@ -179,9 +181,9 @@ func TestAddNode_ByRepoIndex(t *testing.T) {
 	g.AddNode(n2)
 	g.AddNode(n3)
 
-	repoANodes := g.GetRepoNodes("repoA")
+	repoANodes := graph_store.ReadRepoNodes(context.Background(), g, "repoA")
 	assert.Len(t, repoANodes, 2)
-	repoBNodes := g.GetRepoNodes("repoB")
+	repoBNodes := graph_store.ReadRepoNodes(context.Background(), g, "repoB")
 	assert.Len(t, repoBNodes, 1)
 	assert.Equal(t, "Bar", repoBNodes[0].Name)
 }
@@ -192,8 +194,8 @@ func TestAddNode_EmptyPkgName(t *testing.T) {
 	g.AddNode(n)
 
 	// Nodes without PkgName should not appear in byRepo.
-	assert.Empty(t, g.GetRepoNodes(""))
-	assert.Empty(t, g.RepoPrefixes())
+	assert.Empty(t, graph_store.ReadRepoNodes(context.Background(), g, ""))
+	assert.Empty(t, graph_store.ReadRepoPrefixes(context.Background(), g))
 }
 
 func TestGetRepoNodes_ReturnsCopy(t *testing.T) {
@@ -201,14 +203,14 @@ func TestGetRepoNodes_ReturnsCopy(t *testing.T) {
 	n := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 	g.AddNode(n)
 
-	nodes := g.GetRepoNodes("repoA")
+	nodes := graph_store.ReadRepoNodes(context.Background(), g, "repoA")
 	nodes[0] = nil // mutate the returned slice
-	assert.NotNil(t, g.GetRepoNodes("repoA")[0], "GetRepoNodes should return a copy")
+	assert.NotNil(t, graph_store.ReadRepoNodes(context.Background(), g, "repoA")[0], "GetRepoNodes should return a copy")
 }
 
 func TestGetRepoNodes_NotFound(t *testing.T) {
 	g := New()
-	assert.Empty(t, g.GetRepoNodes("nonexistent"))
+	assert.Empty(t, graph_store.ReadRepoNodes(context.Background(), g, "nonexistent"))
 }
 
 func TestEvictRepo(t *testing.T) {
@@ -230,22 +232,22 @@ func TestEvictRepo(t *testing.T) {
 	assert.Equal(t, 3, edgesRm) // all 3 edges reference repoA nodes
 
 	// repoA nodes gone.
-	assert.Nil(t, g.GetNode("repoA/a.go::Foo"))
-	assert.Nil(t, g.GetNode("repoA/a.go::Bar"))
-	assert.Empty(t, g.GetRepoNodes("repoA"))
+	assert.Nil(t, graph_store.ReadNode(context.Background(), g, "repoA/a.go::Foo"))
+	assert.Nil(t, graph_store.ReadNode(context.Background(), g, "repoA/a.go::Bar"))
+	assert.Empty(t, graph_store.ReadRepoNodes(context.Background(), g, "repoA"))
 
 	// repoB node still present.
-	assert.NotNil(t, g.GetNode("repoB/b.go::Baz"))
-	assert.Len(t, g.GetRepoNodes("repoB"), 1)
+	assert.NotNil(t, graph_store.ReadNode(context.Background(), g, "repoB/b.go::Baz"))
+	assert.Len(t, graph_store.ReadRepoNodes(context.Background(), g, "repoB"), 1)
 
 	// byName cleaned for evicted nodes.
-	assert.Empty(t, g.FindNodesByName("Foo"))
-	assert.Empty(t, g.FindNodesByName("Bar"))
-	assert.Len(t, g.FindNodesByName("Baz"), 1)
+	assert.Empty(t, graph_store.ReadNodesByName(context.Background(), g, "Foo"))
+	assert.Empty(t, graph_store.ReadNodesByName(context.Background(), g, "Bar"))
+	assert.Len(t, graph_store.ReadNodesByName(context.Background(), g, "Baz"), 1)
 
 	// byFile cleaned for evicted nodes.
-	assert.Empty(t, g.GetFileNodes("repoA/a.go"))
-	assert.Len(t, g.GetFileNodes("repoB/b.go"), 1)
+	assert.Empty(t, graph_store.ReadFileNodes(context.Background(), g, "repoA/a.go"))
+	assert.Len(t, graph_store.ReadFileNodes(context.Background(), g, "repoB/b.go"), 1)
 }
 
 func TestEvictRepo_NoNodes(t *testing.T) {
@@ -260,9 +262,9 @@ func TestEvictRepo_QualNameCleaned(t *testing.T) {
 	n := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 	g.AddNode(n)
 
-	assert.NotNil(t, g.GetNodeByQualName("repoA.Foo"))
+	assert.NotNil(t, graph_store.ReadNodeByQualName(context.Background(), g, "repoA.Foo"))
 	g.EvictRepo("repoA")
-	assert.Nil(t, g.GetNodeByQualName("repoA.Foo"))
+	assert.Nil(t, graph_store.ReadNodeByQualName(context.Background(), g, "repoA.Foo"))
 }
 
 func TestRepoStats(t *testing.T) {
@@ -276,7 +278,7 @@ func TestRepoStats(t *testing.T) {
 	// Cross-repo edge from repoA to repoB.
 	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Foo", To: "repoB/c.ts::Baz", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
 
-	stats := g.RepoStats()
+	stats := graph_store.ReadRepoStats(context.Background(), g)
 	require.Len(t, stats, 2)
 
 	sA := stats["repoA"]
@@ -295,7 +297,7 @@ func TestRepoStats(t *testing.T) {
 
 func TestRepoStats_Empty(t *testing.T) {
 	g := New()
-	stats := g.RepoStats()
+	stats := graph_store.ReadRepoStats(context.Background(), g)
 	assert.Empty(t, stats)
 }
 
@@ -305,14 +307,14 @@ func TestRepoPrefixes(t *testing.T) {
 	g.AddNode(makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB"))
 	g.AddNode(makeRepoNode("repoA/c.go::Baz", "Baz", basetypes.KindFunction, "repoA/c.go", "go", "repoA"))
 
-	prefixes := g.RepoPrefixes()
+	prefixes := graph_store.ReadRepoPrefixes(context.Background(), g)
 	assert.Len(t, prefixes, 2)
 	assert.ElementsMatch(t, []string{"repoA", "repoB"}, prefixes)
 }
 
 func TestRepoPrefixes_Empty(t *testing.T) {
 	g := New()
-	assert.Empty(t, g.RepoPrefixes())
+	assert.Empty(t, graph_store.ReadRepoPrefixes(context.Background(), g))
 }
 
 func TestEvictFile_CleansByRepoIndex(t *testing.T) {
@@ -322,12 +324,12 @@ func TestEvictFile_CleansByRepoIndex(t *testing.T) {
 	g.AddNode(n1)
 	g.AddNode(n2)
 
-	assert.Len(t, g.GetRepoNodes("repoA"), 2)
+	assert.Len(t, graph_store.ReadRepoNodes(context.Background(), g, "repoA"), 2)
 
 	g.EvictFile("repoA/a.go")
 
 	// Only n2 should remain in byRepo.
-	repoNodes := g.GetRepoNodes("repoA")
+	repoNodes := graph_store.ReadRepoNodes(context.Background(), g, "repoA")
 	require.Len(t, repoNodes, 1)
 	assert.Equal(t, "Bar", repoNodes[0].Name)
 }
@@ -339,8 +341,8 @@ func TestEvictFile_CleansByRepoIndex_LastNode(t *testing.T) {
 
 	g.EvictFile("repoA/a.go")
 
-	assert.Empty(t, g.GetRepoNodes("repoA"))
-	assert.Empty(t, g.RepoPrefixes())
+	assert.Empty(t, graph_store.ReadRepoNodes(context.Background(), g, "repoA"))
+	assert.Empty(t, graph_store.ReadRepoPrefixes(context.Background(), g))
 }
 
 // Feature: multi-repo-support, Property 7: Per-repo index correctness
@@ -359,25 +361,25 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		g.AddNode(n3)
 
 		// GetRepoNodes returns exactly matching nodes
-		repoA := g.GetRepoNodes("repoA")
+		repoA := graph_store.ReadRepoNodes(context.Background(), g, "repoA")
 		assert.Len(t, repoA, 2)
 		for _, n := range repoA {
 			assert.Equal(t, "repoA", n.RepoPrefix)
 		}
 
-		repoB := g.GetRepoNodes("repoB")
+		repoB := graph_store.ReadRepoNodes(context.Background(), g, "repoB")
 		assert.Len(t, repoB, 1)
 		assert.Equal(t, "repoB", repoB[0].RepoPrefix)
 
 		// Union of all GetRepoNodes equals all nodes with RepoPrefix
-		prefixes := g.RepoPrefixes()
+		prefixes := graph_store.ReadRepoPrefixes(context.Background(), g)
 		unionIDs := make(map[string]bool)
 		for _, p := range prefixes {
-			for _, n := range g.GetRepoNodes(p) {
+			for _, n := range graph_store.ReadRepoNodes(context.Background(), g, p) {
 				unionIDs[n.ID] = true
 			}
 		}
-		allNodes := g.AllNodes()
+		allNodes := graph_store.ReadAllNodes(context.Background(), g)
 		repoNodeIDs := make(map[string]bool)
 		for _, n := range allNodes {
 			if n.RepoPrefix != "" {
@@ -402,7 +404,7 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		}
 
 		for prefix, wantIDs := range expected {
-			got := g.GetRepoNodes(prefix)
+			got := graph_store.ReadRepoNodes(context.Background(), g, prefix)
 			gotIDs := make([]string, len(got))
 			for i, n := range got {
 				gotIDs[i] = n.ID
@@ -421,8 +423,8 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
 
 		// Edices don't affect GetRepoNodes correctness
-		assert.Len(t, g.GetRepoNodes("repoA"), 1)
-		assert.Len(t, g.GetRepoNodes("repoB"), 1)
+		assert.Len(t, graph_store.ReadRepoNodes(context.Background(), g, "repoA"), 1)
+		assert.Len(t, graph_store.ReadRepoNodes(context.Background(), g, "repoB"), 1)
 	})
 }
 
@@ -443,16 +445,16 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 
 		nodesRm, _ := g.EvictRepo("repoA")
 		assert.Equal(t, 2, nodesRm)
-		assert.Empty(t, g.GetRepoNodes("repoA"))
-		assert.Len(t, g.GetRepoNodes("repoB"), 1)
+		assert.Empty(t, graph_store.ReadRepoNodes(context.Background(), g, "repoA"))
+		assert.Len(t, graph_store.ReadRepoNodes(context.Background(), g, "repoB"), 1)
 
 		// No nodes with evicted prefix remain
-		for _, n := range g.AllNodes() {
+		for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
 			assert.NotEqual(t, "repoA", n.RepoPrefix)
 		}
 
 		// No edges reference evicted nodes
-		for _, e := range g.AllEdges() {
+		for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
 			assert.NotEqual(t, n1.ID, e.From)
 			assert.NotEqual(t, n2.ID, e.From)
 			assert.NotEqual(t, n1.ID, e.To)
@@ -473,14 +475,14 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 		}
 
 		otherCounts := map[string]int{
-			"alpha": len(g.GetRepoNodes("alpha")),
-			"gamma": len(g.GetRepoNodes("gamma")),
+			"alpha": len(graph_store.ReadRepoNodes(context.Background(), g, "alpha")),
+			"gamma": len(graph_store.ReadRepoNodes(context.Background(), g, "gamma")),
 		}
 
 		nodesRm, _ := g.EvictRepo("beta")
 		assert.Equal(t, 3, nodesRm)
-		assert.Empty(t, g.GetRepoNodes("beta"))
-		assert.Equal(t, otherCounts["alpha"], len(g.GetRepoNodes("alpha")))
-		assert.Equal(t, otherCounts["gamma"], len(g.GetRepoNodes("gamma")))
+		assert.Empty(t, graph_store.ReadRepoNodes(context.Background(), g, "beta"))
+		assert.Equal(t, otherCounts["alpha"], len(graph_store.ReadRepoNodes(context.Background(), g, "alpha")))
+		assert.Equal(t, otherCounts["gamma"], len(graph_store.ReadRepoNodes(context.Background(), g, "gamma")))
 	})
 }

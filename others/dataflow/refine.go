@@ -123,7 +123,7 @@ func (r *Refiner) refineStep(step *EdgeStep) string {
 	if defStmt == nil {
 		return ""
 	}
-	toNode := r.g.GetNode(step.To)
+	toNode := graph_store.ReadNode(context.Background(), r.g, step.To)
 	if toNode == nil || toNode.StartLine == 0 {
 		return ""
 	}
@@ -180,7 +180,7 @@ func (r *Refiner) bindingDefStmt(ent *refEntry, id, name string) *cfg2.Statement
 		}
 		return nil
 	}
-	node := r.g.GetNode(id)
+	node := graph_store.ReadNode(context.Background(), r.g, id)
 	if node == nil || node.StartLine == 0 {
 		return nil
 	}
@@ -195,7 +195,7 @@ func (r *Refiner) entryFor(ownerID string) *refEntry {
 	ent := &refEntry{}
 	r.insert(ownerID, ent)
 
-	fn := r.g.GetNode(ownerID)
+	fn := graph_store.ReadNode(context.Background(), r.g, ownerID)
 	if fn == nil || (fn.Kind != basetypes.KindFunction && fn.Kind != basetypes.KindMethod) {
 		return ent
 	}
@@ -230,7 +230,7 @@ func (r *Refiner) insert(key string, ent *refEntry) {
 }
 
 // ownerByEdgeMemberOf 通过 EdgeMemberOf 边查找节点所属函数。
-func ownerByEdgeMemberOf(g graph_store.ContextReadPort, id string) string {
+func ownerByEdgeMemberOf(g graph_store.ContextReader, id string) string {
 	edges, _ := g.GetOutEdgesContext(context.Background(), id)
 	for _, e := range edges {
 		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {

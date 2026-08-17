@@ -1,10 +1,12 @@
 package indexer_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -17,8 +19,8 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	_, err := idx.IndexCtx(t.Context(), crossFileFixturePath(t))
 	require.NoError(t, err)
 
-	start := graph.GetNodeByQualName("handlers.Handle")
-	middle := graph.GetNodeByQualName("services.Execute")
+	start := graph_store.ReadNodeByQualName(context.Background(), graph, "handlers.Handle")
+	middle := graph_store.ReadNodeByQualName(context.Background(), graph, "services.Execute")
 	target := findNode(graph, basetypes.KindFunction, "Command", "os/exec")
 	require.NotNil(t, start)
 	require.NotNil(t, middle)
@@ -50,8 +52,8 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	_, err := idx.IndexCtx(t.Context(), crossFileFixturePath(t))
 	require.NoError(t, err)
 
-	start := graph.GetNodeByQualName("example.crossfile.controller.CommandController.handle")
-	middle := graph.GetNodeByQualName("example.crossfile.service.CommandService.executeRuntime")
+	start := graph_store.ReadNodeByQualName(context.Background(), graph, "example.crossfile.controller.CommandController.handle")
+	middle := graph_store.ReadNodeByQualName(context.Background(), graph, "example.crossfile.service.CommandService.executeRuntime")
 	target := findBuiltin(graph, "java.lang.Runtime", "Runtime.exec")
 	require.NotNil(t, start)
 	require.NotNil(t, middle)

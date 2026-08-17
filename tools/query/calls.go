@@ -16,10 +16,12 @@ type callStep struct {
 
 type callSearch struct {
 	service    *Service
+	ctx        context.Context
 	budget     queryBudget
 	stats      queryStats
 	seen       map[string]bool
 	depthBound bool
+	err        error
 }
 
 // FindCallers 查询目标符号的调用者。
@@ -30,8 +32,8 @@ type callSearch struct {
 // 返回值：
 //   - CallQueryResult：根节点、调用者节点、调用边和截断状态。
 //   - error：目标符号无法解析时返回错误。
-func (s *Service) FindCallers(req CallQueryRequest) (CallQueryResult, error) {
-	return s.findCalls(req, true)
+func (s *Service) FindCallers(ctx context.Context, req CallQueryRequest) (CallQueryResult, error) {
+	return s.findCalls(ctx, req, true)
 }
 
 // FindCallees 查询目标符号调用的下游符号。
@@ -42,17 +44,20 @@ func (s *Service) FindCallers(req CallQueryRequest) (CallQueryResult, error) {
 // 返回值：
 //   - CallQueryResult：根节点、被调用节点、调用边和截断状态。
 //   - error：目标符号无法解析时返回错误。
-func (s *Service) FindCallees(req CallQueryRequest) (CallQueryResult, error) {
-	return s.findCalls(req, false)
+func (s *Service) FindCallees(ctx context.Context, req CallQueryRequest) (CallQueryResult, error) {
+	return s.findCalls(ctx, req, false)
 }
 
-func (s *Service) findCalls(req CallQueryRequest, reverse bool) (CallQueryResult, error) {
-	root, err := s.resolveNode(req.Symbol)
+func (s *Service) findCalls(ctx context.Context, req CallQueryRequest, reverse bool) (CallQueryResult, error) {
+	root, err := s.resolveNode(ctx, req.Symbol)
 	if err != nil {
 		return CallQueryResult{}, err
 	}
-	search := newCallSearch(s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID)
+	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID)
 	nodes, edges := search.walk(root.ID, reverse)
+	if search.err != nil {
+		return CallQueryResult{}, search.err
+	}
 	return CallQueryResult{
 		Root: nodeInfo(root), Nodes: nodes, Edges: edges,
 		ScannedNodes: search.stats.scannedNodes, ScannedEdges: search.stats.scannedEdges,
@@ -60,9 +65,9 @@ func (s *Service) findCalls(req CallQueryRequest, reverse bool) (CallQueryResult
 	}, nil
 }
 
-func newCallSearch(service *Service, budget queryBudget, rootID string) *callSearch {
+func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string) *callSearch {
 	return &callSearch{
-		service: service, budget: budget,
+		service: service, ctx: ctx, budget: budget,
 		seen:  map[string]bool{rootID: true},
 		stats: queryStats{scannedNodes: 1},
 	}
@@ -91,7 +96,11 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]NodeInfo, []EdgeInfo) 
 				s.stats.truncate(truncationLimit)
 				break
 			}
-			node := readNode(s.service.store, nextID)
+			node, err := readNode(s.ctx, s.service.store, nextID)
+			if err != nil {
+				s.err = err
+				break
+			}
 			if node == nil {
 				continue
 			}
@@ -122,9 +131,17 @@ func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 func (s *callSearch) adjacent(id string, reverse bool) []*basetypes.Edge {
 	var edges []*basetypes.Edge
 	if reverse {
-		edges = append(edges, readInEdges(s.service.store, id)...)
+		var err error
+		edges, err = readInEdges(s.ctx, s.service.store, id)
+		if err != nil {
+			s.err = err
+		}
 	} else {
-		edges = append(edges, readOutEdges(s.service.store, id)...)
+		var err error
+		edges, err = readOutEdges(s.ctx, s.service.store, id)
+		if err != nil {
+			s.err = err
+		}
 	}
 	sort.SliceStable(edges, func(i, j int) bool { return callEdgeKey(edges[i]) < callEdgeKey(edges[j]) })
 	return edges
@@ -164,15 +181,15 @@ func callEdgeKey(edge *basetypes.Edge) string {
 // 返回值：
 //   - CallPathResult：调用路径、扫描量和截断状态。
 //   - error：起点或终点无法解析时返回错误。
-func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
-	source, err := s.resolveNode(req.Source)
+func (s *Service) TraceCallPath(ctx context.Context, req CallPathRequest) (CallPathResult, error) {
+	source, err := s.resolveNode(ctx, req.Source)
 	if errors.Is(err, ErrNodeNotFound) {
 		return CallPathResult{Gaps: []Gap{{Code: "source_not_found", From: req.Source, BreakpointNodeID: req.Source, TargetNodeID: req.Target}}}, nil
 	}
 	if err != nil {
 		return CallPathResult{}, err
 	}
-	target, err := s.resolveNode(req.Target)
+	target, err := s.resolveNode(ctx, req.Target)
 	if errors.Is(err, ErrNodeNotFound) {
 		return CallPathResult{Gaps: []Gap{{Code: "target_not_found", To: req.Target, BreakpointNodeID: req.Target, TargetNodeID: req.Target}}}, nil
 	}
@@ -184,11 +201,11 @@ func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
 		MinTier: req.MinTier, IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
 	}
-	tracer, err := s.newCallPathTracer(context.Background(), policy)
+	tracer, err := s.newCallPathTracer(ctx, policy)
 	if err != nil {
 		return CallPathResult{}, err
 	}
-	traced, err := tracer.Trace(context.Background(), source.ID, target.ID, policy)
+	traced, err := tracer.Trace(ctx, source.ID, target.ID, policy)
 	if err != nil {
 		return CallPathResult{}, err
 	}

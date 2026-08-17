@@ -1,10 +1,12 @@
 package resolver
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -29,13 +31,13 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	}
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "main.ts", 2)
 	store.AddEdge(call)
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 	imported, ok := ctx.importedSymbol("main.ts", "runService")
 	require.True(t, ok)
 	require.Equal(t, "external-sdk", imported.importPath)
 	require.Equal(t, basetypes.SourceDep, imported.source)
 	var resolvedCall *basetypes.Edge
-	for _, edge := range store.GetOutEdges(caller.ID) {
+	for _, edge := range graph_store.ReadOutEdges(context.Background(), store, caller.ID) {
 		if edge.Kind == basetypes.EdgeCalls {
 			resolvedCall = edge
 			break
@@ -75,7 +77,7 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "app/Main.kt", 2)
 	store.AddEdge(call)
 
-	ctx := buildResolverContext(store)
+	ctx := buildResolverContext(context.Background(), store)
 	require.True(t, New(store).resolveEdge(ctx, call))
 	require.Equal(t, wanted.ID, call.To)
 	require.NotEqual(t, decoy.ID, call.To)

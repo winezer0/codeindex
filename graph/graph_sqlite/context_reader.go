@@ -11,7 +11,7 @@ import (
 )
 
 var _ graph_store.ContextQueryReader = (*Store)(nil)
-var _ graph_store.ContextReadPort = (*Store)(nil)
+var _ graph_store.ContextReader = (*Store)(nil)
 var _ graph_store.ContextImportBindingReader = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
 
@@ -262,8 +262,36 @@ func (s *Store) GetNodeByQualNameContext(ctx context.Context, name string) (*bas
 	return rows[0], nil
 }
 
+func (s *Store) GetNodesByQualNamesContext(ctx context.Context, names []string) (map[string]*basetypes.Node, error) {
+	uniq := dedupeNonEmpty(names)
+	if len(uniq) == 0 {
+		return nil, contextErr(ctx)
+	}
+	out := make(map[string]*basetypes.Node, len(uniq))
+	for start := 0; start < len(uniq); start += lookupChunkSize {
+		end := minInt(start+lookupChunkSize, len(uniq))
+		query := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE qual_name IN (` + inPlaceholders(end-start) + `)`
+		rows, err := queryNodesRowsContext(ctx, s.db, query, toAnyArgs(uniq[start:end])...)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range rows {
+			if node != nil {
+				if _, exists := out[node.QualName]; !exists {
+					out[node.QualName] = node
+				}
+			}
+		}
+	}
+	return out, contextErr(ctx)
+}
+
 func (s *Store) FindNodesByNameContext(ctx context.Context, name string) ([]*basetypes.Node, error) {
 	return queryNodesRowsContext(ctx, s.db, `SELECT `+lookupNodeCols+` FROM nodes WHERE name = ?`, name)
+}
+
+func (s *Store) FindNodesByNameInRepoContext(ctx context.Context, name, repo string) ([]*basetypes.Node, error) {
+	return queryNodesRowsContext(ctx, s.db, `SELECT `+lookupNodeCols+` FROM nodes WHERE name = ? AND repo_prefix = ?`, name, repo)
 }
 
 func (s *Store) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
@@ -277,6 +305,28 @@ func (s *Store) FindNodesByNameContainingContext(ctx context.Context, name strin
 		args = append(args, limit)
 	}
 	return queryNodesRowsContext(ctx, s.db, query, args...)
+}
+
+func (s *Store) FindNodesByNamesContext(ctx context.Context, names []string) (map[string][]*basetypes.Node, error) {
+	uniq := dedupeNonEmpty(names)
+	if len(uniq) == 0 {
+		return nil, contextErr(ctx)
+	}
+	out := make(map[string][]*basetypes.Node, len(uniq))
+	for start := 0; start < len(uniq); start += lookupChunkSize {
+		end := minInt(start+lookupChunkSize, len(uniq))
+		query := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE name IN (` + inPlaceholders(end-start) + `)`
+		rows, err := queryNodesRowsContext(ctx, s.db, query, toAnyArgs(uniq[start:end])...)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range rows {
+			if node != nil {
+				out[node.Name] = append(out[node.Name], node)
+			}
+		}
+	}
+	return out, contextErr(ctx)
 }
 
 func (s *Store) GetFileNodesContext(ctx context.Context, path string) ([]*basetypes.Node, error) {
@@ -317,6 +367,10 @@ func (s *Store) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind)
 	return queryEdgesRowsContext(ctx, s.db, `SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
 }
 
+func (s *Store) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	return queryEdgesRowsContext(ctx, s.db, `SELECT `+lookupEdgeCols+` FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
+}
+
 func (s *Store) NodeCountContext(ctx context.Context) (int, error) {
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes`).Scan(&count)
@@ -334,6 +388,13 @@ func (s *Store) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	return s.EdgeIdentityRevisions(), nil
+}
+
+func (s *Store) VerifyEdgeIdentitiesContext(ctx context.Context) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	return s.VerifyEdgeIdentities()
 }
 
 func scanStatsContext(ctx context.Context, stmt *sql.Stmt, add func(string, int)) error {

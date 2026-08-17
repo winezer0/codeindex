@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"context"
 	"sort"
 	"strconv"
 	"strings"
@@ -67,7 +68,7 @@ func edgeNames(g graph_store.Store, edge *basetypes.Edge) edgeNameKey {
 	if edge == nil {
 		return edgeNameKey{}
 	}
-	fromNode := g.GetNode(edge.From)
+	fromNode := graph_store.ReadNode(context.Background(), g, edge.From)
 	fromName := ""
 	if fromNode != nil {
 		fromName = fromNode.Name
@@ -135,7 +136,7 @@ type relationshipIndex struct {
 func newRelationshipIndex(g graph_store.Store) relationshipIndex {
 	index := relationshipIndex{methodOwners: map[string]string{}, methodsByOwner: map[string]map[string]*basetypes.Node{}, nodesByID: map[string]*basetypes.Node{}, parents: map[string][]string{}}
 	byName := map[string][]*basetypes.Node{}
-	for _, node := range g.AllNodes() {
+	for _, node := range graph_store.ReadAllNodes(context.Background(), g) {
 		if node == nil {
 			continue
 		}
@@ -157,7 +158,7 @@ func newRelationshipIndex(g graph_store.Store) relationshipIndex {
 	for name := range byName {
 		sort.SliceStable(byName[name], func(i, j int) bool { return byName[name][i].ID < byName[name][j].ID })
 	}
-	index.edges = g.AllEdges()
+	index.edges = graph_store.ReadAllEdges(context.Background(), g)
 	sort.SliceStable(index.edges, func(i, j int) bool { return relationshipEdgeKey(index.edges[i]) < relationshipEdgeKey(index.edges[j]) })
 	for _, edge := range index.edges {
 		if edge != nil && edge.Kind == basetypes.EdgeExtends {
@@ -259,11 +260,11 @@ func extractMethodSetWithInheritance(n *basetypes.Node, all []*basetypes.Node, g
 
 // collectInheritedMethods recursively collects methods from parent types via EdgeExtends.
 func collectInheritedMethods(n *basetypes.Node, all []*basetypes.Node, g graph_store.Store, methods map[string]bool) {
-	for _, e := range g.AllEdges() {
+	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
 		if e.Kind != basetypes.EdgeExtends || e.From != n.ID {
 			continue
 		}
-		parent := g.GetNode(e.To)
+		parent := graph_store.ReadNode(context.Background(), g, e.To)
 		if parent == nil {
 			continue
 		}
@@ -333,7 +334,7 @@ func implementsAll(impl, iface map[string]bool) bool {
 // package path (matching by ID suffix or FilePath).
 func findNodeID(g graph_store.Store, name string) string {
 	var fallback *basetypes.Node
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
 		if n == nil || n.Name != name {
 			continue
 		}
@@ -356,7 +357,7 @@ func findNodeID(g graph_store.Store, name string) string {
 
 func childrenOf(g graph_store.Store, parent *basetypes.Node) []*basetypes.Node {
 	var children []*basetypes.Node
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
 		if n != nil && n.ID != parent.ID && n.FilePath == parent.FilePath {
 			children = append(children, n)
 		}

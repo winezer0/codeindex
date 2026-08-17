@@ -18,13 +18,8 @@ type NodeQuery struct {
 	Offset       int
 }
 
-// NodeQueryReader is an optional capability for pushing structured node
-// filtering and pagination into the storage backend.
-type NodeQueryReader interface {
-	QueryNodes(query NodeQuery) []*basetypes.Node
-}
-
-// ContextNodeQueryReader is the cancellable form of NodeQueryReader.
+// ContextNodeQueryReader is the cancellable capability for pushing structured
+// node filtering and pagination into the storage backend.
 type ContextNodeQueryReader interface {
 	QueryNodesContext(context.Context, NodeQuery) ([]*basetypes.Node, error)
 }

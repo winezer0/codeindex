@@ -1,6 +1,7 @@
 package graph_sqlite_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -11,7 +12,7 @@ import (
 )
 
 func TestSQLiteStoreConformance(t *testing.T) {
-	storetest.RunConformance(t, func(t *testing.T) graph_store.Store {
+	storetest.RunConformance(t, func(t *testing.T) storetest.ConformanceStore {
 		dir := t.TempDir()
 		s, err := graph_sqlite.Open(filepath.Join(dir, "test.sqlite"))
 		if err != nil {
@@ -32,7 +33,7 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 	defer s.Close()
 
 	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}})
-	got := s.GetNode("external")
+	got := graph_store.ReadNode(context.Background(), s, "external")
 	if got == nil || got.Source != basetypes.SourceDep {
 		t.Fatalf("Node.Source = %v, want %q", got, basetypes.SourceDep)
 	}
@@ -56,11 +57,11 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", Source: basetypes.SourceStd, FilePath: "."})
 	s.AddEdge(&basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
 
-	node := s.GetNode("external")
+	node := graph_store.ReadNode(context.Background(), s, "external")
 	if node == nil || node.FilePath != "" || node.StartLine != 0 {
 		t.Fatalf("normalized external node = %#v", node)
 	}
-	edges := s.GetOutEdges("caller")
+	edges := graph_store.ReadOutEdges(context.Background(), s, "caller")
 	if len(edges) != 1 || edges[0].SourceFile != "" || edges[0].Line != 0 {
 		t.Fatalf("normalized edge = %#v", edges)
 	}
@@ -90,10 +91,10 @@ func TestShadowBatchWriterCommitsMultipleBatchesTogether(t *testing.T) {
 	if err := s.FinishShadowLoad(); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.NodeCount(); got != 2 {
+	if got := graph_store.ReadNodeCount(context.Background(), s); got != 2 {
 		t.Fatalf("node count = %d, want 2", got)
 	}
-	if got := s.EdgeCount(); got != 1 {
+	if got := graph_store.ReadEdgeCount(context.Background(), s); got != 1 {
 		t.Fatalf("edge count = %d, want 1", got)
 	}
 }

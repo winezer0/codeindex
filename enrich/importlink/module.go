@@ -2,6 +2,7 @@
 package importlink
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -11,12 +12,12 @@ import (
 // ResolveModuleLinks resolves canonical external import targets to concrete module nodes
 // created during Phase 0 (manifest scanning).
 // Returns the number of edges resolved.
-func ResolveModuleLinks(g graph_store.Store) int {
+func ResolveModuleLinks(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	count := 0
-	for _, e := range g.AllEdges() {
+	for _, e := range graph_store.ReadAllEdges(ctx, g) {
 		if e.Kind != basetypes.EdgeImports || !basetypes.IsExternalSource(e.Source) {
 			continue
 		}
@@ -24,7 +25,7 @@ func ResolveModuleLinks(g graph_store.Store) int {
 		if !ok {
 			continue
 		}
-		if mod := findModuleByPath(g, importPath); mod != nil {
+		if mod := findModuleByPath(ctx, g, importPath); mod != nil {
 			e.To = mod.ID
 			count++
 		}
@@ -32,10 +33,10 @@ func ResolveModuleLinks(g graph_store.Store) int {
 	return count
 }
 
-func findModuleByPath(g graph_store.Store, importPath string) *basetypes.Node {
+func findModuleByPath(ctx context.Context, g graph_store.Store, importPath string) *basetypes.Node {
 	var best *basetypes.Node
 	bestLen := 0
-	for _, n := range g.AllNodes() {
+	for _, n := range graph_store.ReadAllNodes(ctx, g) {
 		if n == nil || n.Kind != basetypes.KindModule {
 			continue
 		}

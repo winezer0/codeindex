@@ -89,9 +89,6 @@ type constValueEntry struct {
 var _ graph_store.Store = (*Graph)(nil)
 var _ graph_store.GraphMutationPort = (*Graph)(nil)
 
-var _ graph_store.EdgeQueryReader = (*Graph)(nil)
-var _ graph_store.NodeQueryReader = (*Graph)(nil)
-
 // Compile-time interface assertion: verifies that the in-memory Graph fully
 // implements all symbol / enrichment data read/write interfaces. Guarantees
 // functional consistency so the test suite can reuse the same code logic for

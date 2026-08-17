@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -100,8 +102,8 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 
 	// Verify edge1 (@/lib/helper) is resolved to the src/lib/helper.ts file node
 	resolved := false
-	for _, e := range g.GetOutEdges(prefix + "/src/main.ts::main") {
-		target := g.GetNode(e.To)
+	for _, e := range graph_store.ReadOutEdges(context.Background(), g, prefix+"/src/main.ts::main") {
+		target := graph_store.ReadNode(context.Background(), g, e.To)
 		if target != nil && target.FilePath == prefix+"/src/lib/helper.ts" {
 			resolved = true
 			assert.Equal(t, 0.9, e.Confidence, "alias resolution confidence should be 0.9")

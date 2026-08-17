@@ -9,7 +9,7 @@ import (
 // GetRepoNodes returns all nodes under the specified repo prefix.
 // Each shard maintains a repo-grouped node slice; this method aggregates data across all
 // shards and returns it.
-func (g *Graph) GetRepoNodes(repoPrefix string) []*basetypes.Node {
+func (g *Graph) getRepoNodes(repoPrefix string) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, s := range g.shards {
 		s.mu.RLock()
@@ -26,7 +26,7 @@ func (g *Graph) GetRepoNodes(repoPrefix string) []*basetypes.Node {
 // nodes within each shard and concatenates their out-edges. Avoids per-node edge-fetch slice
 // copies; performance matches the original scan logic. An empty repo prefix returns nil;
 // callers should use AllEdges for the full edge set.
-func (g *Graph) GetRepoEdges(repoPrefix string) []*basetypes.Edge {
+func (g *Graph) getRepoEdges(repoPrefix string) []*basetypes.Edge {
 	if repoPrefix == "" {
 		return nil
 	}
@@ -82,7 +82,7 @@ func (g *Graph) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 }
 
 // RepoStats aggregates node and edge metrics by repo, returning per-repo statistics.
-func (g *Graph) RepoStats() map[string]graph_store.GraphStats {
+func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 	g.lockAllRead()
 	defer g.unlockAllRead()
 
@@ -186,7 +186,7 @@ func (g *Graph) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 }
 
 // RepoPrefixes returns a list of all unique repo prefixes in the graph.
-func (g *Graph) RepoPrefixes() []string {
+func (g *Graph) repoPrefixes() []string {
 	seen := make(map[string]struct{})
 	for _, s := range g.shards {
 		s.mu.RLock()

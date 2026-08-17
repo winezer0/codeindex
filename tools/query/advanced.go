@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -21,10 +22,19 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 // 返回值：
 //   - RiskHotspotsResult：按固定评分排序的热点，分数不代表漏洞结论。
 //   - error：当前实现不产生运行时错误。
-func (s *Service) RiskHotspots(req RiskHotspotsRequest) (RiskHotspotsResult, error) {
-	nodes := hotspotNodes(s.store, req.RepoPrefix)
-	fans := hotspotFans(s.store, nodes)
-	reachable := entrypointReachability(s.store, nodes, 5000)
+func (s *Service) RiskHotspots(ctx context.Context, req RiskHotspotsRequest) (RiskHotspotsResult, error) {
+	nodes, err := hotspotNodes(ctx, s.store, req.RepoPrefix)
+	if err != nil {
+		return RiskHotspotsResult{}, err
+	}
+	fans, err := hotspotFans(ctx, s.store, nodes)
+	if err != nil {
+		return RiskHotspotsResult{}, err
+	}
+	reachable, err := entrypointReachability(ctx, s.store, nodes, 5000)
+	if err != nil {
+		return RiskHotspotsResult{}, err
+	}
 	hotspots := make([]RiskHotspot, 0, len(nodes))
 	for _, node := range nodes {
 		fan := fans[node.ID]
@@ -44,11 +54,15 @@ func (s *Service) RiskHotspots(req RiskHotspotsRequest) (RiskHotspotsResult, err
 	return RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 5*entrypoint_reachable"}, nil
 }
 
-func entrypointReachability(store graph_store.ContextReadPort, nodes []*basetypes.Node, budget int) map[string]bool {
+func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, budget int) (map[string]bool, error) {
 	reachable := make(map[string]bool)
 	queue := make([]string, 0)
 	for _, node := range nodes {
-		if len(entrypointKinds(node)) > 0 || len(entrypointEvidence(readInEdges(store, node.ID))) > 0 {
+		inEdges, err := readInEdges(ctx, store, node.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(entrypointKinds(node)) > 0 || len(entrypointEvidence(inEdges)) > 0 {
 			reachable[node.ID] = true
 			queue = append(queue, node.ID)
 		}
@@ -56,7 +70,11 @@ func entrypointReachability(store graph_store.ContextReadPort, nodes []*basetype
 	for len(queue) > 0 && budget > 0 {
 		id := queue[0]
 		queue = queue[1:]
-		for _, edge := range readOutEdges(store, id) {
+		edges, err := readOutEdges(ctx, store, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, edge := range edges {
 			budget--
 			if budget < 0 || edge == nil || edge.Kind != basetypes.EdgeCalls || reachable[edge.To] {
 				continue
@@ -65,22 +83,26 @@ func entrypointReachability(store graph_store.ContextReadPort, nodes []*basetype
 			queue = append(queue, edge.To)
 		}
 	}
-	return reachable
+	return reachable, nil
 }
 
-func hotspotNodes(store graph_store.ContextReadPort, repo string) []*basetypes.Node {
+func hotspotNodes(ctx context.Context, store graph_store.ContextReader, repo string) ([]*basetypes.Node, error) {
 	out := make([]*basetypes.Node, 0)
 	for _, kind := range deadCodeNodeKinds {
-		for _, node := range readNodesByKind(store, kind) {
+		nodes, err := readNodesByKind(ctx, store, kind)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range nodes {
 			if nodeAllowed(node, repo, "", nil) {
 				out = append(out, node)
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
-func hotspotFans(store graph_store.ContextReadPort, nodes []*basetypes.Node) map[string]graph_store.NodeFanRow {
+func hotspotFans(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node) (map[string]graph_store.NodeFanRow, error) {
 	ids := make([]string, 0, len(nodes))
 	for _, node := range nodes {
 		ids = append(ids, node.ID)
@@ -90,12 +112,20 @@ func hotspotFans(store graph_store.ContextReadPort, nodes []*basetypes.Node) map
 		for _, row := range agg.NodeFanCounts(ids, []basetypes.EdgeKind{basetypes.EdgeCalls}, []basetypes.EdgeKind{basetypes.EdgeCalls}) {
 			out[row.NodeID] = row
 		}
-		return out
+		return out, nil
 	}
 	for _, node := range nodes {
-		out[node.ID] = graph_store.NodeFanRow{NodeID: node.ID, FanIn: countEdges(readInEdges(store, node.ID), basetypes.EdgeCalls), FanOut: countEdges(readOutEdges(store, node.ID), basetypes.EdgeCalls)}
+		inEdges, err := readInEdges(ctx, store, node.ID)
+		if err != nil {
+			return nil, err
+		}
+		outEdges, err := readOutEdges(ctx, store, node.ID)
+		if err != nil {
+			return nil, err
+		}
+		out[node.ID] = graph_store.NodeFanRow{NodeID: node.ID, FanIn: countEdges(inEdges, basetypes.EdgeCalls), FanOut: countEdges(outEdges, basetypes.EdgeCalls)}
 	}
-	return out
+	return out, nil
 }
 
 func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) RiskHotspot {
@@ -132,8 +162,8 @@ func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 // 返回值：
 //   - DependencyImpactResult：受影响节点、反向证据路径和截断状态。
 //   - error：目标无法解析时返回错误。
-func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpactResult, error) {
-	root, err := s.resolveNode(req.Target)
+func (s *Service) DependencyImpact(ctx context.Context, req DependencyImpactRequest) (DependencyImpactResult, error) {
+	root, err := s.resolveNode(ctx, req.Target)
 	if err != nil {
 		return DependencyImpactResult{}, err
 	}
@@ -154,10 +184,16 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 		current := queue[0]
 		queue = queue[1:]
 		if current.depth >= depth {
-			scanImpactDepthBoundary(s, current.id, seen, &depthBound)
+			if err := scanImpactDepthBoundary(ctx, s, current.id, seen, &depthBound); err != nil {
+				return DependencyImpactResult{}, err
+			}
 			continue
 		}
-		for _, edge := range readInEdges(s.store, current.id) {
+		edges, err := readInEdges(ctx, s.store, current.id)
+		if err != nil {
+			return DependencyImpactResult{}, err
+		}
+		for _, edge := range edges {
 			result.ScannedEdges++
 			if result.ScannedEdges > budget {
 				result.Truncated = true
@@ -169,7 +205,10 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 			}
 			seen[edge.From] = true
 			result.ScannedNodes++
-			node := readNode(s.store, edge.From)
+			node, err := readNode(ctx, s.store, edge.From)
+			if err != nil {
+				return DependencyImpactResult{}, err
+			}
 			if node == nil {
 				continue
 			}
@@ -194,16 +233,21 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 }
 
 // scanImpactDepthBoundary checks whether unvisited nodes exist beyond the depth boundary.
-func scanImpactDepthBoundary(s *Service, id string, seen map[string]bool, depthBound *bool) {
-	for _, edge := range readInEdges(s.store, id) {
+func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen map[string]bool, depthBound *bool) error {
+	edges, err := readInEdges(ctx, s.store, id)
+	if err != nil {
+		return err
+	}
+	for _, edge := range edges {
 		if edge == nil || !impactKinds[edge.Kind] {
 			continue
 		}
 		if !seen[edge.From] {
 			*depthBound = true
-			return
+			return nil
 		}
 	}
+	return nil
 }
 
 // ExplainNodeEdges 解释指定节点的相邻图边及其来源证据。
@@ -214,12 +258,12 @@ func scanImpactDepthBoundary(s *Service, id string, seen map[string]bool, depthB
 // 返回值：
 //   - ExplainNodeEdgesResult：按边类型分组的说明和证据。
 //   - error：节点无法解析时返回错误。
-func (s *Service) ExplainNodeEdges(req ExplainNodeEdgesRequest) (ExplainNodeEdgesResult, error) {
+func (s *Service) ExplainNodeEdges(ctx context.Context, req ExplainNodeEdgesRequest) (ExplainNodeEdgesResult, error) {
 	query := req.ID
 	if query == "" {
 		query = req.Query
 	}
-	node, err := s.resolveNode(query)
+	node, err := s.resolveNode(ctx, query)
 	if err != nil {
 		return ExplainNodeEdgesResult{}, err
 	}
@@ -228,7 +272,15 @@ func (s *Service) ExplainNodeEdges(req ExplainNodeEdgesRequest) (ExplainNodeEdge
 		limit = defaultMaxEdges
 	}
 	groups := map[basetypes.EdgeKind][]EdgeInfo{}
-	for _, edges := range [][]*basetypes.Edge{readInEdges(s.store, node.ID), readOutEdges(s.store, node.ID)} {
+	inEdges, err := readInEdges(ctx, s.store, node.ID)
+	if err != nil {
+		return ExplainNodeEdgesResult{}, err
+	}
+	outEdges, err := readOutEdges(ctx, s.store, node.ID)
+	if err != nil {
+		return ExplainNodeEdgesResult{}, err
+	}
+	for _, edges := range [][]*basetypes.Edge{inEdges, outEdges} {
 		for _, edge := range edges {
 			if edge != nil && len(groups[edge.Kind]) < limit {
 				groups[edge.Kind] = append(groups[edge.Kind], edgeInfo(edge))

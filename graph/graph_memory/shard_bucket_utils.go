@@ -82,8 +82,9 @@ func removeNodeFromBucket(bucket map[string][]*basetypes.Node, idx map[string]ma
 //	               from the old edge's Origin (i.e. provenance upgrade)
 //
 // keys: a parallel slice recording the edgeKey hash at each position's insertion time,
-//       so removeEdgeFromBucket can use it directly without recomputing keyOf on a
-//       possibly-mutated Edge.
+//
+//	so removeEdgeFromBucket can use it directly without recomputing keyOf on a
+//	possibly-mutated Edge.
 //
 // Purpose of originChanged: exposes the "provenance upgrade on re-add" path rather than
 // the in-place mutation path; the logical key is unchanged, the slot is reused, but the

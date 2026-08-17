@@ -1,6 +1,7 @@
 package crossrepo
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -15,7 +16,7 @@ func buildWorkspaceIndex(g graph_store.Store, wsFn func(repoPrefix string) strin
 		return idx
 	}
 	seen := make(map[string]bool)
-	for n := range g.NodesByKind(basetypes.KindFile) {
+	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindFile) {
 		if n == nil || n.RepoPrefix == "" || seen[n.RepoPrefix] {
 			continue
 		}
@@ -66,21 +67,21 @@ func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 		set[dir] = struct{}{}
 	}
 
-	for n := range g.NodesByKind(basetypes.KindFile) {
+	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindFile) {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
 
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeImports) {
 		if e.To == "" || isUnresolvedImport(e.To) {
 			continue
 		}
 		callerFile := e.SourceFile
-		if n := g.GetNode(e.From); n != nil && n.FilePath != "" {
+		if n := graph_store.ReadNode(context.Background(), g, e.From); n != nil && n.FilePath != "" {
 			callerFile = n.FilePath
 		}
-		if target := g.GetNode(e.To); target != nil && target.FilePath != "" {
+		if target := graph_store.ReadNode(context.Background(), g, e.To); target != nil && target.FilePath != "" {
 			add(callerFile, canonicalGraphDir(target.FilePath))
 		}
 	}

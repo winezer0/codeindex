@@ -1,6 +1,7 @@
 package modulelink
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
@@ -9,6 +10,7 @@ import (
 
 // MaterializeInput represents the input required for module context graph enrichment.
 type MaterializeInput struct {
+	Context        context.Context
 	Graph          graph_store.Store
 	Specs          []manifest.Spec
 	Workspace      *workspace.WorkspaceManifest
@@ -22,9 +24,13 @@ func Materialize(input MaterializeInput) {
 	if input.Graph == nil {
 		return
 	}
+	ctx := input.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	materializeDependencySpecs(input.Graph, input.ManifestSource, input.Specs)
 	materializeWorkspaceContext(input.Graph, input.Workspace, input.Members)
-	LinkModuleImportsIn(input.Graph, collectImportNodes(input.Graph), input.Specs, input.OwnModulePath)
+	LinkModuleImportsIn(input.Graph, collectImportNodes(ctx, input.Graph), input.Specs, input.OwnModulePath)
 }
 
 func materializeDependencySpecs(g graph_store.Store, filePath string, specs []manifest.Spec) {
@@ -48,9 +54,9 @@ func materializeWorkspaceContext(g graph_store.Store, ws *workspace.WorkspaceMan
 }
 
 // collectImportNodes returns all import nodes in the graph.
-func collectImportNodes(g graph_store.Store) []*basetypes.Node {
+func collectImportNodes(ctx context.Context, g graph_store.Store) []*basetypes.Node {
 	var nodes []*basetypes.Node
-	for _, node := range g.AllNodes() {
+	for _, node := range graph_store.ReadAllNodes(ctx, g) {
 		if node != nil && node.Kind == basetypes.KindImport {
 			nodes = append(nodes, node)
 		}

@@ -24,7 +24,7 @@ const (
 
 // Service 提供基于数据库图产物的 MCP 技能核心实现。
 type Service struct {
-	store             graph_store.ContextReadPort
+	store             graph_store.ContextReader
 	flow              *dataflow.Engine
 	codeSearcher      *searchcode.Searcher
 	grepSearcher      *grepcode.Searcher
@@ -43,12 +43,12 @@ type Service struct {
 // 返回值：
 //   - *Service：可用于执行 P0 MCP 查询技能的服务对象。
 //   - error：store 为空时返回错误。
-func NewService(store graph_store.ContextReadPort) (*Service, error) {
+func NewService(store graph_store.ContextReader) (*Service, error) {
 	return NewServiceWithRoot(store, "")
 }
 
 // NewServiceWithRoot creates a query service with an optional raw-search root.
-func NewServiceWithRoot(store graph_store.ContextReadPort, root string) (*Service, error) {
+func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service, error) {
 	if store == nil {
 		return nil, ErrNilStore
 	}
@@ -184,21 +184,29 @@ func nodeKindSet(kinds []basetypes.NodeKind) map[basetypes.NodeKind]bool {
 	return out
 }
 
-func (s *Service) resolveNode(query string) (*basetypes.Node, error) {
+func (s *Service) resolveNode(ctx context.Context, query string) (*basetypes.Node, error) {
 	if query == "" {
 		return nil, ErrEmptyQuery
 	}
-	if n := readNode(s.store, query); n != nil {
+	if n, err := readNode(ctx, s.store, query); err != nil {
+		return nil, err
+	} else if n != nil {
 		return n, nil
 	}
-	if n := readNodeByQualName(s.store, query); n != nil {
+	if n, err := readNodeByQualName(ctx, s.store, query); err != nil {
+		return nil, err
+	} else if n != nil {
 		return n, nil
 	}
-	if nodes := readNodesByName(s.store, query); len(nodes) > 0 {
+	if nodes, err := readNodesByName(ctx, s.store, query); err != nil {
+		return nil, err
+	} else if len(nodes) > 0 {
 		sortNodes(nodes)
 		return nodes[0], nil
 	}
-	if nodes := readNodesContaining(s.store, query, 1); len(nodes) > 0 {
+	if nodes, err := readNodesContaining(ctx, s.store, query, 1); err != nil {
+		return nil, err
+	} else if len(nodes) > 0 {
 		return nodes[0], nil
 	}
 	return nil, ErrNodeNotFound

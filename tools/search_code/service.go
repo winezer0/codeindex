@@ -90,13 +90,6 @@ func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]
 		}
 		return
 	}
-	if reader, ok := s.store.(graph_store.NodeQueryReader); ok {
-		nodes := reader.QueryNodes(query)
-		for index, node := range nodes {
-			s.addNodeRank(candidates, node, req, kinds, "keyword", term, lexicalScore(node, req.Query, term), index+1)
-		}
-		return
-	}
 	nodes := readNames(ctx, s.store, term, limit)
 	for index, node := range nodes {
 		s.addNodeRank(candidates, node, req, kinds, "fallback", term, lexicalScore(node, req.Query, term), index+1)
@@ -177,7 +170,7 @@ func nodeAllowed(node *basetypes.Node, req Request, kinds map[basetypes.NodeKind
 	return len(kinds) == 0 || kinds[node.Kind]
 }
 
-func readNames(ctx context.Context, store graph_store.ContextReadPort, term string, limit int) []*basetypes.Node {
+func readNames(ctx context.Context, store graph_store.ContextReader, term string, limit int) []*basetypes.Node {
 	nodes, _ := store.FindNodesByNameContext(ctx, term)
 	if len(nodes) >= limit {
 		return nodes
@@ -186,12 +179,12 @@ func readNames(ctx context.Context, store graph_store.ContextReadPort, term stri
 	return append(nodes, more...)
 }
 
-func readInEdges(ctx context.Context, store graph_store.ContextReadPort, id string) []*basetypes.Edge {
+func readInEdges(ctx context.Context, store graph_store.ContextReader, id string) []*basetypes.Edge {
 	edges, _ := store.GetInEdgesContext(ctx, id)
 	return edges
 }
 
-func readOutEdges(ctx context.Context, store graph_store.ContextReadPort, id string) []*basetypes.Edge {
+func readOutEdges(ctx context.Context, store graph_store.ContextReader, id string) []*basetypes.Edge {
 	edges, _ := store.GetOutEdgesContext(ctx, id)
 	return edges
 }

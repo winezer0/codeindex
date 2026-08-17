@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -75,7 +76,7 @@ func TestContextReaderEmptyBatchMatchesLegacyReader(t *testing.T) {
 	got, err := store.GetNodesByIDsContext(context.Background(), nil)
 	require.NoError(t, err)
 	require.Nil(t, got)
-	require.Equal(t, store.GetNodesByIDs(nil), got)
+	require.Equal(t, graph_store.ReadNodesByIDs(context.Background(), store, nil), got)
 }
 
 func TestContextReaderCancellationWhileWaitingForSQLiteConnection(t *testing.T) {

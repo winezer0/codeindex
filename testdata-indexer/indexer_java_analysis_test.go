@@ -1,6 +1,7 @@
 package testdata_indexer_test
 
 import (
+	"context"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -42,7 +44,7 @@ func indexerJavaAnalyze(t *testing.T, absRoot string) (allEdges []*basetypes.Edg
 	t.Logf("IndexCtx result: files=%d nodes=%d edges=%d failed=%d skipped=%d",
 		res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles)
 
-	return idx.Graph().AllEdges(), idx.Graph().AllNodes()
+	return graph_store.ReadAllEdges(context.Background(), idx.Graph()), graph_store.ReadAllNodes(context.Background(), idx.Graph())
 }
 
 func indexerClassifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {

@@ -97,19 +97,19 @@ func (s *Service) GraphQuery(ctx context.Context, req GraphQueryRequest) (GraphQ
 	}
 	switch strings.ToLower(strings.TrimSpace(req.QueryType)) {
 	case "resolve", "resolve_node":
-		result, err := s.GetSymbolContext(SymbolContextRequest{Query: req.Symbol})
+		result, err := s.GetSymbolContext(ctx, SymbolContextRequest{Query: req.Symbol})
 		if err != nil {
 			return GraphQueryResult{}, err
 		}
 		return GraphQueryResult{QueryType: "resolve_node", Node: &result.Node}, nil
 	case "find_callers":
-		result, err := s.FindCallers(CallQueryRequest{Symbol: req.Symbol, Depth: req.Depth})
+		result, err := s.FindCallers(ctx, CallQueryRequest{Symbol: req.Symbol, Depth: req.Depth})
 		if err != nil {
 			return GraphQueryResult{}, err
 		}
 		return GraphQueryResult{QueryType: "find_callers", Node: &result.Root, Nodes: result.Nodes}, nil
 	case "find_callees":
-		result, err := s.FindCallees(CallQueryRequest{Symbol: req.Symbol, Depth: req.Depth})
+		result, err := s.FindCallees(ctx, CallQueryRequest{Symbol: req.Symbol, Depth: req.Depth})
 		if err != nil {
 			return GraphQueryResult{}, err
 		}
@@ -118,15 +118,15 @@ func (s *Service) GraphQuery(ctx context.Context, req GraphQueryRequest) (GraphQ
 		if strings.TrimSpace(req.Target) == "" {
 			return GraphQueryResult{}, ErrEmptyQuery
 		}
-		source, err := s.resolveNode(req.Symbol)
+		source, err := s.resolveNode(ctx, req.Symbol)
 		if err != nil {
 			return GraphQueryResult{}, err
 		}
-		target, err := s.resolveNode(req.Target)
+		target, err := s.resolveNode(ctx, req.Target)
 		if err != nil {
 			return GraphQueryResult{}, err
 		}
-		flow, err := s.FlowBetween(FlowBetweenRequest{SourceID: source.ID, SinkID: target.ID, MaxDepth: req.Depth})
+		flow, err := s.FlowBetween(ctx, FlowBetweenRequest{SourceID: source.ID, SinkID: target.ID, MaxDepth: req.Depth})
 		if err != nil {
 			return GraphQueryResult{}, err
 		}

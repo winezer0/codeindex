@@ -13,7 +13,7 @@ func (s *Store) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 	if filePath == "" {
 		return nil, nil
 	}
-	nodes := s.GetFileNodes(filePath)
+	nodes := s.getFileNodes(filePath)
 	if len(nodes) == 0 {
 		return nil, nil
 	}
@@ -23,8 +23,8 @@ func (s *Store) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 			ids = append(ids, n.ID)
 		}
 	}
-	outByID := s.GetOutEdgesByNodeIDs(ids)
-	inByID := s.GetInEdgesByNodeIDs(ids)
+	outByID := s.getOutEdgesByNodeIDs(ids)
+	inByID := s.getInEdgesByNodeIDs(ids)
 	type travEdgeKey struct {
 		from string
 		to   string

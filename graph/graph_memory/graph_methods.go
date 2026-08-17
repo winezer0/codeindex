@@ -218,7 +218,7 @@ func (g *Graph) shardFor(id string) *shard {
 }
 
 // GetNode retrieves a node by ID; returns nil if it does not exist.
-func (g *Graph) GetNode(id string) *basetypes.Node {
+func (g *Graph) getNode(id string) *basetypes.Node {
 	s := g.shardFor(id)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -226,7 +226,7 @@ func (g *Graph) GetNode(id string) *basetypes.Node {
 }
 
 // NodeCount returns the total number of nodes in the entire graph.
-func (g *Graph) NodeCount() int {
+func (g *Graph) nodeCount() int {
 	total := 0
 	for _, s := range g.shards {
 		s.mu.RLock()
@@ -237,7 +237,7 @@ func (g *Graph) NodeCount() int {
 }
 
 // EdgeCount returns the total number of out-edges in the entire graph.
-func (g *Graph) EdgeCount() int {
+func (g *Graph) edgeCount() int {
 	total := 0
 	for _, s := range g.shards {
 		s.mu.RLock()
@@ -253,7 +253,7 @@ func (g *Graph) EdgeCount() int {
 // Acquires read locks on all shards to guarantee a consistent overall data view.
 // Suitable for scenarios requiring a complete, stable node set: data snapshots,
 // contract extraction, etc.
-func (g *Graph) AllNodes() []*basetypes.Node {
+func (g *Graph) allNodes() []*basetypes.Node {
 	g.lockAllRead()
 	defer g.unlockAllRead()
 	total := 0
@@ -281,7 +281,7 @@ func (g *Graph) AllNodes() []*basetypes.Node {
 // Caller constraint: the returned slice must be treated as read-only — mutating slice
 // elements causes data races. The underlying Edge instances are shared with the graph and
 // may be modified by ReindexEdge and SetEdgeProvenance; readers observe those changes live.
-func (g *Graph) AllEdges() []*basetypes.Edge {
+func (g *Graph) allEdges() []*basetypes.Edge {
 	curGen := g.edgeMutGen.Load()
 	g.allEdgesCacheMu.Lock()
 	defer g.allEdgesCacheMu.Unlock()
@@ -313,7 +313,7 @@ func (g *Graph) AllEdges() []*basetypes.Edge {
 
 // Stats aggregates graph-wide metrics by node type and programming language,
 // returning the overall statistics.
-func (g *Graph) Stats() graph_store.GraphStats {
+func (g *Graph) stats() graph_store.GraphStats {
 	g.lockAllRead()
 	defer g.unlockAllRead()
 

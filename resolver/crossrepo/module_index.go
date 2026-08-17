@@ -1,6 +1,7 @@
 package crossrepo
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -20,7 +21,7 @@ type depModuleEntry struct {
 // buildDepModuleIndex collects dep:: contract nodes per repo.
 func buildDepModuleIndex(g graph_store.Store) *depModuleIndex {
 	idx := &depModuleIndex{byRepo: make(map[string][]depModuleEntry)}
-	for n := range g.NodesByKind(basetypes.KindContract) {
+	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindContract) {
 		if n == nil {
 			continue
 		}

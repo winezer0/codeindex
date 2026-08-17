@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -18,8 +19,8 @@ func RunFileAttributionPasses(g graph_store.Store) int {
 
 // WalkFileUnresolvedEdges iterates each unresolved outgoing edge in a file.
 func WalkFileUnresolvedEdges(g graph_store.Store, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) {
-	for _, n := range g.GetFileNodes(filePath) {
-		for _, e := range g.GetOutEdges(n.ID) {
+	for _, n := range graph_store.ReadFileNodes(context.Background(), g, filePath) {
+		for _, e := range graph_store.ReadOutEdges(context.Background(), g, n.ID) {
 			if e == nil || !isUnresolvedTarget(e.To) {
 				continue
 			}

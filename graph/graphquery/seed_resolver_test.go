@@ -109,7 +109,7 @@ func TestSeedResolverHonorsScoreThresholdAndCandidateLimit(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNode(seedMethod("query-a", "app.QueryContextA", "app", "", basetypes.SourceLocal))
 	graph.AddNode(seedMethod("query-b", "app.QueryContextB", "app", "", basetypes.SourceLocal))
-	for _, node := range graph.AllNodes() {
+	for _, node := range graph_store.ReadAllNodes(context.Background(), graph) {
 		node.Name = "QueryContext"
 		graph.AddNode(node)
 	}

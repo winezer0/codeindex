@@ -2,6 +2,7 @@
 package enrich
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/enrich/importlink"
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
@@ -15,6 +16,7 @@ import (
 
 // Input represents the context required for Phase2 enrich.
 type Input struct {
+	Context      context.Context
 	Graph        graph_store.Store
 	Specs        []manifest.Spec
 	Workspace    *workspace.WorkspaceManifest
@@ -31,8 +33,16 @@ func Run(input Input) int {
 	if input.Graph == nil {
 		return 0
 	}
+	ctx := input.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return 0
+	}
 	total := 0
 	moduleenrich.Materialize(moduleenrich.MaterializeInput{
+		Context:       ctx,
 		Graph:         input.Graph,
 		Specs:         input.Specs,
 		Workspace:     input.Workspace,
@@ -40,31 +50,35 @@ func Run(input Input) int {
 		OwnModulePath: ownModulePath(input.PackageIndex),
 	})
 	total += tsaliaslink.Resolve(tsaliaslink.Input{
+		Context:    ctx,
 		Graph:      input.Graph,
 		Cache:      input.TSAliasCache,
 		RepoPrefix: input.RepoPrefix,
 		RootPath:   input.RootPath,
 		Logger:     input.Logger,
 	})
-	total += ResolveImports(input.Graph, input.PackageIndex)
+	if err := ctx.Err(); err != nil {
+		return total
+	}
+	total += ResolveImports(ctx, input.Graph, input.PackageIndex)
 	return total
 }
 
 // ResolveImports performs deterministic linking of import paths to graph nodes.
-func ResolveImports(g graph_store.Store, idx *pkgindex.PackageIndex) int {
+func ResolveImports(ctx context.Context, g graph_store.Store, idx *pkgindex.PackageIndex) int {
 	if g == nil {
 		return 0
 	}
 	total := 0
-	total += importlink.ResolveRelativeImports(g)
-	total += importlink.ResolveFileImports(g)
-	total += importlink.ResolveNPMImports(g)
-	total += importlink.ResolveWorkspaceImports(g)
-	total += importlink.ResolveGoModuleImports(g)
+	total += importlink.ResolveRelativeImports(ctx, g)
+	total += importlink.ResolveFileImports(ctx, g)
+	total += importlink.ResolveNPMImports(ctx, g)
+	total += importlink.ResolveWorkspaceImports(ctx, g)
+	total += importlink.ResolveGoModuleImports(ctx, g)
 	if idx != nil {
-		total += importlink.ResolveProjectInternalImports(g, idx)
+		total += importlink.ResolveProjectInternalImports(ctx, g, idx)
 	}
-	total += importlink.ResolveExternalImports(g)
+	total += importlink.ResolveExternalImports(ctx, g)
 	return total
 }
 

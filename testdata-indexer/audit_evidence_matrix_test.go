@@ -1,6 +1,7 @@
 package testdata_indexer_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sort"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	"github.com/winezer0/parser/basetypes"
@@ -91,7 +93,7 @@ func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes
 	result, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.Empty(t, result.FailedFiles)
-	return graph.AllNodes(), graph.AllEdges()
+	return graph_store.ReadAllNodes(context.Background(), graph), graph_store.ReadAllEdges(context.Background(), graph)
 }
 
 func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) auditEvidence {

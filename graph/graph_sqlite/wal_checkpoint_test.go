@@ -1,12 +1,14 @@
 package graph_sqlite
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -49,7 +51,7 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 		t.Fatalf("wal not bounded after checkpoint: %d bytes", fi.Size())
 	}
 
-	if got := s.NodeCount(); got != n {
+	if got := graph_store.ReadNodeCount(context.Background(), s); got != n {
 		t.Fatalf("checkpoint lost data: NodeCount = %d, want %d", got, n)
 	}
 }

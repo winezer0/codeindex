@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"context"
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -16,7 +17,7 @@ func GuardCrossPackageCalls(g graph_store.Store) int {
 		return 0
 	}
 	rolledBack := 0
-	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
 		if e == nil || e.Confidence >= resolverconfidence.StrongEvidence || e.Confidence == 0 {
 			continue
 		}
@@ -24,7 +25,7 @@ func GuardCrossPackageCalls(g graph_store.Store) int {
 			continue
 		}
 		callerFile := edgeCallerFile(g, e)
-		target := g.GetNode(e.To)
+		target := graph_store.ReadNode(context.Background(), g, e.To)
 		if callerFile == "" || target == nil || target.FilePath == "" {
 			continue
 		}
@@ -51,20 +52,20 @@ func buildImportClosure(g graph_store.Store) map[string]map[string]struct{} {
 		}
 		set[dir] = struct{}{}
 	}
-	for n := range g.NodesByKind(basetypes.KindFile) {
+	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindFile) {
 		if n.FilePath != "" {
 			add(n.FilePath, filepath.Dir(n.FilePath))
 		}
 	}
-	for e := range g.EdgesByKind(basetypes.EdgeImports) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeImports) {
 		if e.To == "" || isImportClosureExternalTarget(e.To) || isUnresolvedTarget(e.To) {
 			continue
 		}
 		callerFile := e.SourceFile
-		if n := g.GetNode(e.From); n != nil && n.FilePath != "" {
+		if n := graph_store.ReadNode(context.Background(), g, e.From); n != nil && n.FilePath != "" {
 			callerFile = n.FilePath
 		}
-		if target := g.GetNode(e.To); target != nil && target.FilePath != "" {
+		if target := graph_store.ReadNode(context.Background(), g, e.To); target != nil && target.FilePath != "" {
 			add(callerFile, filepath.Dir(target.FilePath))
 		}
 	}
@@ -94,7 +95,7 @@ func isBareNameTarget(target string) bool {
 }
 
 func edgeCallerFile(g graph_store.Store, e *basetypes.Edge) string {
-	if n := g.GetNode(e.From); n != nil && n.FilePath != "" {
+	if n := graph_store.ReadNode(context.Background(), g, e.From); n != nil && n.FilePath != "" {
 		return n.FilePath
 	}
 	return e.SourceFile

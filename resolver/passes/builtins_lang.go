@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -13,7 +14,7 @@ import (
 // Returns the number of edges resolved.
 func ResolveLanguageBuiltins(g graph_store.Store) int {
 	count := 0
-	for e := range g.EdgesByKind(basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
 		if e == nil {
 			continue
 		}
@@ -96,7 +97,7 @@ func simpleBuiltinType(name string) string {
 }
 
 func ensureLanguageBuiltinNode(g graph_store.Store, tn basetypes.ToNode, canonID string) {
-	if g.GetNode(canonID) != nil {
+	if graph_store.ReadNode(context.Background(), g, canonID) != nil {
 		return
 	}
 	g.AddNode(&basetypes.Node{
@@ -113,7 +114,7 @@ func ensureLanguageBuiltinNode(g graph_store.Store, tn basetypes.ToNode, canonID
 }
 
 func callerLanguage(g graph_store.Store, nodeID string) string {
-	n := g.GetNode(nodeID)
+	n := graph_store.ReadNode(context.Background(), g, nodeID)
 	if n == nil {
 		return ""
 	}
