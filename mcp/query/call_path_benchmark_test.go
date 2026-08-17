@@ -1,0 +1,167 @@
+package query
+
+import (
+	"path/filepath"
+	"strconv"
+	"testing"
+
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func BenchmarkTraceCallPathBackends(b *testing.B) {
+	for _, backend := range []string{"memory", "sqlite"} {
+		b.Run(backend, func(b *testing.B) {
+			store := benchmarkCallPathStore(b, backend, 1024)
+			service, err := NewService(store)
+			if err != nil {
+				b.Fatalf("NewService: %v", err)
+			}
+			req := CallPathRequest{
+				Source: "node-0", Target: "node-1023", IncludeDispatch: benchmarkBoolPointer(false),
+				MaxDepth: 1024, Limit: 1, ScanBudget: 10000,
+			}
+			var result CallPathResult
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				result, err = service.TraceCallPath(req)
+				if err != nil || len(result.Paths) != 1 {
+					b.Fatalf("TraceCallPath() = %+v, %v", result, err)
+				}
+			}
+			b.ReportMetric(float64(result.ScannedNodes), "scanned_nodes/op")
+			b.ReportMetric(float64(result.ScannedEdges), "scanned_edges/op")
+		})
+	}
+}
+
+func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
+	for _, backend := range []string{"memory", "sqlite"} {
+		for _, scenario := range []string{"high_fanout_reachable", "high_fanout_unreachable", "unbalanced_frontiers"} {
+			backend, scenario := backend, scenario
+			b.Run(backend+"/"+scenario, func(b *testing.B) {
+				nodes, edges, maxDepth := benchmarkBackendShape(scenario)
+				store := benchmarkBackendStore(b, backend, nodes, edges)
+				service, err := NewService(store)
+				if err != nil {
+					b.Fatalf("NewService: %v", err)
+				}
+				req := CallPathRequest{
+					Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false),
+					MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000,
+				}
+				var result CallPathResult
+				b.ReportAllocs()
+				b.ResetTimer()
+				for i := 0; i < b.N; i++ {
+					result, err = service.TraceCallPath(req)
+					if err != nil {
+						b.Fatalf("TraceCallPath() = %+v, %v", result, err)
+					}
+				}
+				b.ReportMetric(float64(result.ScannedNodes), "scanned_nodes/op")
+				b.ReportMetric(float64(result.ScannedEdges), "scanned_edges/op")
+			})
+		}
+	}
+}
+
+func TestTraceCallPathBackendScanBaselines(t *testing.T) {
+	tests := []struct {
+		name      string
+		wantPaths int
+		wantNodes int
+		wantEdges int
+	}{
+		{name: "high_fanout_reachable", wantPaths: 1, wantNodes: 258, wantEdges: 257},
+		{name: "high_fanout_unreachable", wantPaths: 0, wantNodes: 258, wantEdges: 256},
+		{name: "unbalanced_frontiers", wantPaths: 1, wantNodes: 3, wantEdges: 2},
+	}
+	for _, backend := range []string{"memory", "sqlite"} {
+		for _, test := range tests {
+			backend, test := backend, test
+			t.Run(backend+"/"+test.name, func(t *testing.T) {
+				nodes, edges, maxDepth := benchmarkBackendShape(test.name)
+				service, err := NewService(benchmarkBackendStore(t, backend, nodes, edges))
+				if err != nil {
+					t.Fatalf("NewService: %v", err)
+				}
+				result, err := service.TraceCallPath(CallPathRequest{Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
+				if err != nil {
+					t.Fatalf("TraceCallPath: %v", err)
+				}
+				if len(result.Paths) != test.wantPaths || result.ScannedNodes != test.wantNodes || result.ScannedEdges != test.wantEdges {
+					t.Fatalf("result = %+v, want paths=%d nodes=%d edges=%d", result, test.wantPaths, test.wantNodes, test.wantEdges)
+				}
+			})
+		}
+	}
+}
+
+func benchmarkCallPathStore(b testing.TB, backend string, count int) graph_store.ContextReadPort {
+	b.Helper()
+	nodes := make([]*basetypes.Node, 0, count)
+	edges := make([]*basetypes.Edge, 0, count-1)
+	for i := 0; i < count; i++ {
+		id := "node-" + strconv.Itoa(i)
+		nodes = append(nodes, &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+		if i > 0 {
+			edges = append(edges, &basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
+		}
+	}
+	return benchmarkBackendStore(b, backend, nodes, edges)
+}
+
+func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node, edges []*basetypes.Edge) graph_store.ContextReadPort {
+	b.Helper()
+	if backend == "memory" {
+		store := graph_memory.New()
+		store.AddBatch(nodes, edges)
+		return store
+	}
+	store, err := graph_sqlite.Open(filepath.Join(b.TempDir(), "call-path.sqlite"))
+	if err != nil {
+		b.Fatalf("Open SQLite: %v", err)
+	}
+	b.Cleanup(func() { _ = store.Close() })
+	store.AddBatch(nodes, edges)
+	return store
+}
+
+func benchmarkBackendShape(scenario string) ([]*basetypes.Node, []*basetypes.Edge, int) {
+	nodes := []*basetypes.Node{
+		{ID: "source", Kind: basetypes.KindFunction},
+		{ID: "target", Kind: basetypes.KindFunction},
+	}
+	edges := make([]*basetypes.Edge, 0, 300)
+	switch scenario {
+	case "high_fanout_reachable", "high_fanout_unreachable":
+		for i := 0; i < 256; i++ {
+			branch := "branch-" + strconv.Itoa(i)
+			nodes = append(nodes, &basetypes.Node{ID: branch, Kind: basetypes.KindFunction})
+			edges = append(edges, &basetypes.Edge{From: "source", To: branch, Kind: basetypes.EdgeCalls})
+		}
+		if scenario == "high_fanout_reachable" {
+			edges = append(edges, &basetypes.Edge{From: "branch-0", To: "target", Kind: basetypes.EdgeCalls})
+		}
+	case "unbalanced_frontiers":
+		nodes = append(nodes, &basetypes.Node{ID: "middle", Kind: basetypes.KindFunction})
+		edges = append(edges,
+			&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls},
+			&basetypes.Edge{From: "middle", To: "target", Kind: basetypes.EdgeCalls},
+		)
+		for i := 0; i < 256; i++ {
+			id := "noise-" + strconv.Itoa(i)
+			nodes = append(nodes, &basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+			edges = append(edges, &basetypes.Edge{From: id, To: "target", Kind: basetypes.EdgeCalls})
+		}
+	}
+	return nodes, edges, 2
+}
+
+func benchmarkBoolPointer(value bool) *bool {
+	return &value
+}

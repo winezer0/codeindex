@@ -62,6 +62,49 @@ func TestHandleToolsCallReturnsContentText(t *testing.T) {
 	}
 }
 
+func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
+	server := newTestServer(t)
+	raw := `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"main.go","target":"missing","include_dispatch":false,"include_evidence_edges":true}}}`
+	resp := callAndDecode(t, server, raw)
+	if resp.Error != nil {
+		t.Fatalf("jsonrpc error = %+v, want tool result", resp.Error)
+	}
+	var toolResult toolCallResult
+	if err := json.Unmarshal(resp.Result, &toolResult); err != nil {
+		t.Fatalf("decode tool result: %v", err)
+	}
+	if toolResult.IsError || len(toolResult.Content) != 1 {
+		t.Fatalf("tool result = %+v, want successful content", toolResult)
+	}
+	var result mcp.CallPathResult
+	if err := json.Unmarshal([]byte(toolResult.Content[0].Text), &result); err != nil {
+		t.Fatalf("decode call path result: %v text=%s", err, toolResult.Content[0].Text)
+	}
+	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != "target_not_found" || result.Gaps[0].LowerBound != nil {
+		t.Fatalf("result = %+v, want target gap with null lower bound", result)
+	}
+}
+
+func TestHandleToolsCallTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
+	server := newCallPathServer(t)
+	raw := `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"trace_call_path","arguments":{"source":"source","target":"target","include_dispatch":false}}}`
+	resp := callAndDecode(t, server, raw)
+	if resp.Error != nil {
+		t.Fatalf("jsonrpc error = %+v, want tool result", resp.Error)
+	}
+	var toolResult toolCallResult
+	if err := json.Unmarshal(resp.Result, &toolResult); err != nil {
+		t.Fatalf("decode tool result: %v", err)
+	}
+	var result mcp.CallPathResult
+	if len(toolResult.Content) != 1 || toolResult.IsError || json.Unmarshal([]byte(toolResult.Content[0].Text), &result) != nil {
+		t.Fatalf("tool result = %+v, want successful path content", toolResult)
+	}
+	if len(result.Paths) != 1 || result.LowerBound == nil || *result.LowerBound != 2 || len(result.Paths[0].Edges) != 2 {
+		t.Fatalf("result = %+v, want complete two-hop path", result)
+	}
+}
+
 func TestHandleToolsCallReturnsToolErrorResult(t *testing.T) {
 	server := newTestServer(t)
 	raw := `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"search_symbols","arguments":{}}}`
@@ -274,6 +317,35 @@ func newTestServer(t *testing.T) *Server {
 		},
 		[]*basetypes.Edge{
 			testEdge("main.go", "main.go::Handle", basetypes.EdgeDefines, 3),
+		},
+	)
+	service, err := mcp.NewService(g)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	registry, err := toolapi.NewRegistry(service)
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
+	}
+	server, err := NewServer(registry)
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+	return server
+}
+
+func newCallPathServer(t *testing.T) *Server {
+	t.Helper()
+	g := graph_memory.New()
+	g.AddBatch(
+		[]*basetypes.Node{
+			testNode("source", basetypes.KindFunction, "source", "main.go", 1),
+			testNode("middle", basetypes.KindFunction, "middle", "main.go", 2),
+			testNode("target", basetypes.KindFunction, "target", "main.go", 3),
+		},
+		[]*basetypes.Edge{
+			testEdge("source", "middle", basetypes.EdgeCalls, 1),
+			testEdge("middle", "target", basetypes.EdgeCalls, 2),
 		},
 	)
 	service, err := mcp.NewService(g)

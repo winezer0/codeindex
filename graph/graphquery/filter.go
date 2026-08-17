@@ -52,6 +52,7 @@ type FilterOptions struct {
 	MinConfidence      float64
 	IncludeSpeculative bool
 	OnlyPrecise        bool
+	MinTier            string
 	Origins            []string
 	Tiers              []string
 }
@@ -106,6 +107,9 @@ func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 	if !opts.IncludeSpeculative && isSpeculative(edge) {
 		return Decision{Reason: ReasonSpeculative}
 	}
+	if opts.MinTier != "" && !meetsMinTier(edge.Origin, opts.MinTier) {
+		return Decision{Reason: ReasonConfidence}
+	}
 	if opts.OnlyPrecise && !isPrecise(edge) {
 		return Decision{Reason: ReasonConfidence}
 	}
@@ -125,6 +129,19 @@ func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 		}
 	}
 	return Decision{Allowed: true}
+}
+
+func meetsMinTier(origin, minimum string) bool {
+	ranks := map[string]int{
+		basetypes.TierHeuristic: 1,
+		basetypes.TierAST:       2,
+		basetypes.TierLSP:       3,
+	}
+	required, ok := ranks[minimum]
+	if !ok {
+		return false
+	}
+	return ranks[basetypes.OriginToTier(origin)] >= required
 }
 
 // ExpandedKinds returns the deterministic union of exact and family selectors.

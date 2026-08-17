@@ -27,7 +27,7 @@ func TestContextCallPathTracerHonorsCancellation(t *testing.T) {
 	graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "target"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := NewContextCallPathTracer(graph).Trace(ctx, "source", "target", CallPathPolicy{})
+	_, err := NewCallPathTracer(NewContextGraphView(graph)).Trace(ctx, "source", "target", CallPathPolicy{})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("trace error = %v, want context.Canceled", err)
 	}

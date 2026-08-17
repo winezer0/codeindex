@@ -17,11 +17,11 @@ func TestCallPathTracerFindsMultipleShortestPaths(t *testing.T) {
 		callPathEdge("source", "right"), callPathEdge("right", "target"),
 	})
 
-	result, err := NewContextCallPathTracer(graph).Trace(context.Background(), "source", "target", CallPathPolicy{MaxDepth: 4, MaxPaths: 4, ScanBudget: 100})
+	result, err := NewCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{MaxDepth: 4, MaxPaths: 4, ScanBudget: 100})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
-	if result.Truncated || result.LowerBound != 2 || len(result.Paths) != 2 {
+	if result.Truncated || result.LowerBound == nil || *result.LowerBound != 2 || len(result.Paths) != 2 {
 		t.Fatalf("result = %+v, want two complete shortest paths", result)
 	}
 	if got := result.Paths[0].Nodes; len(got) != 3 || got[0] != "source" || got[2] != "target" {
@@ -34,7 +34,7 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 	graph.AddNode(callPathNode("source"))
 	graph.AddEdge(callPathEdge("source", "external"))
 
-	result, err := NewContextCallPathTracer(graph).Trace(context.Background(), "source", "missing", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
+	result, err := NewCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "missing", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -42,10 +42,215 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 		t.Fatalf("target gaps = %+v", result.Gaps)
 	}
 
-	result, err = NewContextCallPathTracer(graph).Trace(context.Background(), "source", "source", CallPathPolicy{})
+	result, err = NewCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "source", CallPathPolicy{})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Nodes) != 1 {
 		t.Fatalf("self path = %+v, err=%v", result, err)
 	}
+}
+
+func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
+	graph := graph_memory.New()
+	for _, node := range []*basetypes.Node{
+		{ID: "caller", Kind: basetypes.KindFunction},
+		{ID: "iface-type", Kind: basetypes.KindType, Name: "Runner"},
+		{ID: "impl-type", Kind: basetypes.KindType, Name: "ConcreteRunner"},
+		{ID: "iface-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"},
+		{ID: "impl-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ConcreteRunner"},
+	} {
+		graph.AddNode(node)
+	}
+	graph.AddEdge(&basetypes.Edge{From: "caller", To: "iface-method", Kind: basetypes.EdgeCalls})
+	graph.AddEdge(&basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
+	graph.AddEdge(&basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
+	graph.AddEdge(&basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
+	dispatch, err := NewContextDispatchProjector(context.Background(), graph)
+	if err != nil {
+		t.Fatalf("NewContextDispatchProjector: %v", err)
+	}
+	result, err := NewCallPathTracer(NewContextGraphView(graph, dispatch)).Trace(context.Background(), "caller", "impl-method", CallPathPolicy{
+		IncludeDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides}, MaxDepth: 3, MaxPaths: 4, ScanBudget: 20,
+	})
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[1].Kind != basetypes.EdgeOverrides {
+		t.Fatalf("result = %+v, want call plus projected dispatch path", result)
+	}
+}
+
+func TestCallPathTracerReportsTierAndCandidateEvidence(t *testing.T) {
+	graph := graph_memory.New()
+	graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("target")}, []*basetypes.Edge{
+		{From: "source", To: "target", Kind: basetypes.EdgeReferences, Origin: basetypes.OriginTextMatched},
+	})
+	result, err := NewCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{
+		MinTier: basetypes.TierLSP, IncludeEvidenceEdges: true, MaxDepth: 2, MaxPaths: 2, ScanBudget: 10,
+	})
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(result.Gaps) == 0 || result.Gaps[0].Code != "low_confidence_filtered" || len(result.Gaps[0].EvidenceEdges) != 1 {
+		t.Fatalf("result = %+v, want low-confidence evidence gap", result)
+	}
+}
+
+func TestCallPathTracerGapMatrix(t *testing.T) {
+	t.Run("source has no outgoing edges", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("target")}, nil)
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{})
+		assertCallPathGap(t, result, "source_no_out_edges")
+	})
+
+	t.Run("target has no incoming edges", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("branch"), callPathNode("target")}, []*basetypes.Edge{
+			callPathEdge("source", "branch"),
+		})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{})
+		assertCallPathGap(t, result, "target_no_in_edges")
+	})
+
+	t.Run("complete search reports no path", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("left"), callPathNode("right"), callPathNode("target")}, []*basetypes.Edge{
+			callPathEdge("source", "left"), callPathEdge("right", "target"),
+		})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{})
+		assertCallPathGap(t, result, "no_path_within_bounds")
+		if result.Truncated {
+			t.Fatalf("result = %+v, want complete no-path evidence", result)
+		}
+	})
+
+	t.Run("external boundary preserves edge evidence", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("target")}, []*basetypes.Edge{
+			callPathEdge("source", "external"),
+		})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{IncludeEvidenceEdges: true})
+		gap := findCallPathGap(result, "external_boundary")
+		if gap == nil || len(gap.EvidenceEdges) != 1 {
+			t.Fatalf("result = %+v, want external boundary evidence", result)
+		}
+	})
+
+	t.Run("depth limit reports a lower bound", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("middle"), callPathNode("target")}, []*basetypes.Edge{
+			callPathEdge("source", "middle"), callPathEdge("middle", "target"),
+		})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{MaxDepth: 1})
+		gap := findCallPathGap(result, "max_depth")
+		if gap == nil || !gap.Truncated || gap.LowerBound == nil || *gap.LowerBound != 2 {
+			t.Fatalf("result = %+v, want max-depth lower bound 2", result)
+		}
+	})
+
+	t.Run("scan budget reports a frontier lower bound", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("middle"), callPathNode("target")}, []*basetypes.Edge{
+			callPathEdge("source", "middle"), callPathEdge("middle", "target"),
+		})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{ScanBudget: 1})
+		gap := findCallPathGap(result, "scan_budget")
+		if gap == nil || !gap.Truncated || gap.LowerBound == nil || *gap.LowerBound != 1 {
+			t.Fatalf("result = %+v, want scan-budget lower bound 1", result)
+		}
+	})
+
+	t.Run("path limit preserves shortest path and reports more evidence", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("left"), callPathNode("right"), callPathNode("target")}, []*basetypes.Edge{
+			callPathEdge("source", "left"), callPathEdge("left", "target"),
+			callPathEdge("source", "right"), callPathEdge("right", "target"),
+		})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{MaxPaths: 1})
+		gap := findCallPathGap(result, "result_limit")
+		if len(result.Paths) != 1 || gap == nil || gap.LowerBound == nil || *gap.LowerBound != 2 {
+			t.Fatalf("result = %+v, want one shortest path and result-limit gap", result)
+		}
+	})
+}
+
+func TestCallPathTracerProjectsRoutes(t *testing.T) {
+	graph := graph_memory.New()
+	route := &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: "http"}}
+	graph.AddBatch([]*basetypes.Node{route, callPathNode("handler"), callPathNode("sink")}, []*basetypes.Edge{
+		{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
+		callPathEdge("handler", "sink"),
+	})
+	result := mustTraceCallPathWithView(t, NewContextGraphView(graph, NewContextRouteProjector(graph)), "route", "sink", CallPathPolicy{
+		IncludeRoutes: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}, MaxDepth: 3,
+	})
+	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteDispatches {
+		t.Fatalf("result = %+v, want route projection path", result)
+	}
+}
+
+func TestCallPathTracerSeparatesFilteredAndDynamicEvidence(t *testing.T) {
+	t.Run("ordinary relation is filtered", func(t *testing.T) {
+		graph := graph_memory.New()
+		graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("target")}, []*basetypes.Edge{
+			{From: "source", To: "target", Kind: basetypes.EdgeDefines},
+		})
+		result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{IncludeEvidenceEdges: true})
+		gap := findCallPathGap(result, "filtered_edge")
+		if gap == nil || gap.Kind != basetypes.EdgeDefines || len(gap.EvidenceEdges) != 1 {
+			t.Fatalf("result = %+v, want filtered edge evidence", result)
+		}
+		if len(result.Paths) != 0 {
+			t.Fatalf("result = %+v, references must not become path hops", result)
+		}
+	})
+
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeReferences, basetypes.EdgeMatches} {
+		kind := kind
+		t.Run(string(kind)+" is dynamic evidence", func(t *testing.T) {
+			graph := graph_memory.New()
+			graph.AddBatch([]*basetypes.Node{callPathNode("source"), callPathNode("target")}, []*basetypes.Edge{
+				{From: "source", To: "target", Kind: kind, Origin: basetypes.OriginTextMatched},
+			})
+			result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{IncludeEvidenceEdges: true})
+			gap := findCallPathGap(result, "dynamic_dispatch_boundary")
+			if gap == nil || gap.DispatchReason == "" || len(gap.CandidateNodeIDs) != 1 || gap.CandidateNodeIDs[0] != "target" || len(gap.EvidenceEdges) != 1 {
+				t.Fatalf("result = %+v, want dynamic evidence for %s", result, kind)
+			}
+			if len(result.Paths) != 0 {
+				t.Fatalf("result = %+v, evidence edge must not become path hop", result)
+			}
+		})
+	}
+}
+
+func mustTraceCallPath(t *testing.T, graph *graph_memory.Graph, source, target string, policy CallPathPolicy) CallPathResult {
+	t.Helper()
+	return mustTraceCallPathWithView(t, NewContextGraphView(graph), source, target, policy)
+}
+
+func mustTraceCallPathWithView(t *testing.T, view *GraphView, source, target string, policy CallPathPolicy) CallPathResult {
+	t.Helper()
+	result, err := NewCallPathTracer(view).Trace(context.Background(), source, target, policy)
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	return result
+}
+
+func assertCallPathGap(t *testing.T, result CallPathResult, code string) {
+	t.Helper()
+	if findCallPathGap(result, code) == nil {
+		t.Fatalf("result = %+v, want %q gap", result, code)
+	}
+}
+
+func findCallPathGap(result CallPathResult, code string) *CallPathGap {
+	for i := range result.Gaps {
+		if result.Gaps[i].Code == code {
+			return &result.Gaps[i]
+		}
+	}
+	return nil
 }
 
 func callPathNode(id string) *basetypes.Node {

@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"errors"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
@@ -165,16 +166,29 @@ func callEdgeKey(edge *basetypes.Edge) string {
 //   - error：起点或终点无法解析时返回错误。
 func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
 	source, err := s.resolveNode(req.Source)
+	if errors.Is(err, ErrNodeNotFound) {
+		return CallPathResult{Gaps: []Gap{{Code: "source_not_found", From: req.Source, BreakpointNodeID: req.Source, TargetNodeID: req.Target}}}, nil
+	}
 	if err != nil {
 		return CallPathResult{}, err
 	}
 	target, err := s.resolveNode(req.Target)
+	if errors.Is(err, ErrNodeNotFound) {
+		return CallPathResult{Gaps: []Gap{{Code: "target_not_found", To: req.Target, BreakpointNodeID: req.Target, TargetNodeID: req.Target}}}, nil
+	}
 	if err != nil {
 		return CallPathResult{}, err
 	}
-	traced, err := graphquery.NewContextCallPathTracer(s.store).Trace(context.Background(), source.ID, target.ID, graphquery.CallPathPolicy{
+	policy := graphquery.CallPathPolicy{
+		AllowedKinds: req.EdgeKinds, IncludeRoutes: req.IncludeRoutes, IncludeDispatch: callPathIncludeDispatch(req.IncludeDispatch),
+		MinTier: req.MinTier, IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
-	})
+	}
+	tracer, err := s.newCallPathTracer(context.Background(), policy)
+	if err != nil {
+		return CallPathResult{}, err
+	}
+	traced, err := tracer.Trace(context.Background(), source.ID, target.ID, policy)
 	if err != nil {
 		return CallPathResult{}, err
 	}
@@ -196,9 +210,37 @@ func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
 		result.Paths = append(result.Paths, converted)
 	}
 	for _, gap := range traced.Gaps {
-		result.Gaps = append(result.Gaps, Gap{Code: gap.Code, From: gap.From, To: gap.To, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier, Via: gap.Via, Truncated: gap.Truncated, LowerBound: gap.LowerBound})
+		result.Gaps = append(result.Gaps, callPathGapInfo(gap))
 	}
 	return result, nil
+}
+
+func callPathIncludeDispatch(value *bool) bool {
+	if value == nil {
+		return true
+	}
+	return *value
+}
+
+func callPathGapInfo(gap graphquery.CallPathGap) Gap {
+	result := Gap{
+		Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID,
+		TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier,
+		Via: gap.Via, DispatchReason: gap.DispatchReason, CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...),
+		Truncated: gap.Truncated, LowerBound: cloneIntPointer(gap.LowerBound),
+	}
+	for _, edge := range gap.EvidenceEdges {
+		result.EvidenceEdges = append(result.EvidenceEdges, edgeInfo(edge))
+	}
+	return result
+}
+
+func cloneIntPointer(value *int) *int {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
 }
 
 func (s *callSearch) finish() {

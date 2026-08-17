@@ -36,6 +36,12 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 		{name: "call path scan truncation", query: func(service *Service) (any, error) {
 			return service.TraceCallPath(CallPathRequest{Source: "main.go::Handle", Target: "std::os/exec::Command", ScanBudget: 1})
 		}},
+		{name: "call path gap evidence", query: func(service *Service) (any, error) {
+			return service.TraceCallPath(CallPathRequest{
+				Source: "main.go::Handle", Target: "std::os/exec::Command", IncludeDispatch: boolPointer(false), IncludeEvidenceEdges: true,
+				MaxDepth: 3, Limit: 3, ScanBudget: 20,
+			})
+		}},
 		{name: "callees limit truncation", query: func(service *Service) (any, error) {
 			return service.FindCallees(CallQueryRequest{Symbol: "main.go::Handle", Depth: 3, Limit: 1, ScanBudget: 20})
 		}},
@@ -85,6 +91,10 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 			}
 		})
 	}
+}
+
+func boolPointer(value bool) *bool {
+	return &value
 }
 
 func newParityServices(t *testing.T) parityServices {

@@ -207,7 +207,7 @@ func TestQueryForwardProjectsInterfaceDispatchWithUnownedInterfaceMethod(t *test
 	require.Equal(t, "implRun", edges[0].To)
 }
 
-func TestGraphViewDeduplicatesPersistedRouteProjection(t *testing.T) {
+func TestGraphViewPreservesDistinctRouteEvidence(t *testing.T) {
 	graph := newQueryGraph()
 	addQueryNode(graph, &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Name: "GET /users", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}})
 	addQueryNode(graph, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler"})
@@ -219,8 +219,9 @@ func TestGraphViewDeduplicatesPersistedRouteProjection(t *testing.T) {
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}, IncludeRoutes: true,
 	})
 	require.NoError(t, err)
-	require.Len(t, edges, 1)
+	require.Len(t, edges, 2)
 	require.Equal(t, basetypes.EdgeRouteDispatches, edges[0].Kind)
+	require.NotEqual(t, edges[0].Via, edges[1].Via)
 }
 
 func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {

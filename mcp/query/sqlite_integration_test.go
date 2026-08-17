@@ -211,8 +211,8 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 		t.Fatalf("file summary symbols=%d calls=%d err=%v, want SQLite subgraph path", len(summary.Symbols), spy.fileSubgraphs, err)
 	}
 	paths, err := service.TraceCallPath(contract.CallPathRequest{Source: "main", Target: beta.ID, MaxDepth: 3})
-	if err != nil || len(paths.Paths) != 1 || paths.ScannedNodes != 3 || paths.ScannedEdges != 2 || paths.Truncated {
-		t.Fatalf("call paths=%+v err=%v, want complete budgeted evidence path", paths, err)
+	if err != nil || len(paths.Paths) != 1 || paths.ScannedNodes != 3 || paths.ScannedEdges != 2 || paths.Truncated || len(paths.Gaps) != 0 {
+		t.Fatalf("call paths=%+v err=%v, want complete bounded path without unrelated gaps", paths, err)
 	}
 	hotspots, err := service.RiskHotspots(contract.RiskHotspotsRequest{Limit: 10})
 	if err != nil || len(hotspots.Hotspots) == 0 || spy.nodeFanQueries != 1 {

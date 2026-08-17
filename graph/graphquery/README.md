@@ -149,7 +149,7 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 | 自定义投影 | `NewContextQueryEngine` |
 | 图视图 | `NewContextGraphView` |
 | 路由投影 | `NewContextRouteProjector` |
-| 调用路径 | `NewContextCallPathTracer` |
+| 调用路径 | `NewCallPathTracer(NewContextGraphView(...))` |
 | 路径水合 | `NewPathHydrator` |
 | Seed 解析 | `NewSeedResolver` |
 

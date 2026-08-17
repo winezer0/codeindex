@@ -10,6 +10,141 @@ import (
 )
 
 func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
+	graph := benchmarkCallPathGraph()
+	tracer := NewCallPathTracer(NewContextGraphView(graph))
+	var result CallPathResult
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		var err error
+		result, err = tracer.Trace(context.Background(), "node-0", "node-255", CallPathPolicy{MaxDepth: 256, MaxPaths: 1, ScanBudget: 1000})
+		if err != nil || len(result.Paths) != 1 {
+			b.Fatalf("Trace() = %+v, %v", result, err)
+		}
+	}
+	b.ReportMetric(float64(result.Stats.VisitedStates), "scanned_nodes/op")
+	b.ReportMetric(float64(result.Stats.TraversedEdges), "scanned_edges/op")
+}
+
+func BenchmarkUnidirectionalCallPath(b *testing.B) {
+	graph := benchmarkCallPathGraph()
+	view := NewContextGraphView(graph)
+	var scannedNodes, scannedEdges int
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		var found bool
+		scannedNodes, scannedEdges, found = benchmarkUnidirectional(view, "node-0", "node-255", 256, 1000)
+		if !found {
+			b.Fatal("unidirectional traversal did not find target")
+		}
+	}
+	b.ReportMetric(float64(scannedNodes), "scanned_nodes/op")
+	b.ReportMetric(float64(scannedEdges), "scanned_edges/op")
+}
+
+func BenchmarkCallPathShapes(b *testing.B) {
+	scenarios := []struct {
+		name   string
+		build  func() *graph_memory.Graph
+		source string
+		target string
+		depth  int
+	}{
+		{name: "high_fanout_reachable", build: benchmarkHighFanoutGraph, source: "source", target: "target", depth: 2},
+		{name: "high_fanout_unreachable", build: benchmarkHighFanoutUnreachableGraph, source: "source", target: "target", depth: 2},
+		{name: "unbalanced_frontiers", build: benchmarkUnbalancedGraph, source: "source", target: "target", depth: 2},
+	}
+	for _, scenario := range scenarios {
+		scenario := scenario
+		b.Run(scenario.name+"/bidirectional", func(b *testing.B) {
+			graph := scenario.build()
+			tracer := NewCallPathTracer(NewContextGraphView(graph))
+			var result CallPathResult
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				result, _ = tracer.Trace(context.Background(), scenario.source, scenario.target, CallPathPolicy{MaxDepth: scenario.depth, MaxPaths: 1, ScanBudget: 10000})
+			}
+			b.ReportMetric(float64(result.Stats.VisitedStates), "scanned_nodes/op")
+			b.ReportMetric(float64(result.Stats.TraversedEdges), "scanned_edges/op")
+		})
+		b.Run(scenario.name+"/unidirectional", func(b *testing.B) {
+			view := NewContextGraphView(scenario.build())
+			var scannedNodes, scannedEdges int
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				scannedNodes, scannedEdges, _ = benchmarkUnidirectional(view, scenario.source, scenario.target, scenario.depth, 10000)
+			}
+			b.ReportMetric(float64(scannedNodes), "scanned_nodes/op")
+			b.ReportMetric(float64(scannedEdges), "scanned_edges/op")
+		})
+	}
+}
+
+func TestCallPathScanBaselines(t *testing.T) {
+	tests := []struct {
+		name      string
+		build     func() *graph_memory.Graph
+		source    string
+		target    string
+		maxDepth  int
+		wantPaths int
+		wantNodes int
+		wantEdges int
+	}{
+		{name: "chain", build: benchmarkCallPathGraph, source: "node-0", target: "node-255", maxDepth: 256, wantPaths: 1, wantNodes: 256, wantEdges: 255},
+		{name: "high fanout reachable", build: benchmarkHighFanoutGraph, source: "source", target: "target", maxDepth: 2, wantPaths: 1, wantNodes: 258, wantEdges: 257},
+		{name: "high fanout unreachable", build: benchmarkHighFanoutUnreachableGraph, source: "source", target: "target", maxDepth: 2, wantPaths: 0, wantNodes: 258, wantEdges: 256},
+		{name: "unbalanced frontiers", build: benchmarkUnbalancedGraph, source: "source", target: "target", maxDepth: 2, wantPaths: 1, wantNodes: 3, wantEdges: 2},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			result, err := NewCallPathTracer(NewContextGraphView(test.build())).Trace(context.Background(), test.source, test.target, CallPathPolicy{MaxDepth: test.maxDepth, MaxPaths: 1, ScanBudget: 10000})
+			if err != nil {
+				t.Fatalf("Trace: %v", err)
+			}
+			if len(result.Paths) != test.wantPaths || result.Stats.VisitedStates != test.wantNodes || result.Stats.TraversedEdges != test.wantEdges {
+				t.Fatalf("result = %+v, want paths=%d nodes=%d edges=%d", result, test.wantPaths, test.wantNodes, test.wantEdges)
+			}
+		})
+	}
+}
+
+func benchmarkHighFanoutGraph() *graph_memory.Graph {
+	graph := graph_memory.New()
+	graph.AddBatch([]*basetypes.Node{{ID: "source"}, {ID: "target"}}, nil)
+	for i := 0; i < 256; i++ {
+		branch := "branch-" + strconv.Itoa(i)
+		graph.AddNode(&basetypes.Node{ID: branch, Kind: basetypes.KindFunction})
+		graph.AddEdge(&basetypes.Edge{From: "source", To: branch, Kind: basetypes.EdgeCalls})
+	}
+	graph.AddEdge(&basetypes.Edge{From: "branch-0", To: "target", Kind: basetypes.EdgeCalls})
+	return graph
+}
+
+func benchmarkHighFanoutUnreachableGraph() *graph_memory.Graph {
+	graph := benchmarkHighFanoutGraph()
+	graph.RemoveEdge("branch-0", "target", basetypes.EdgeCalls)
+	return graph
+}
+
+func benchmarkUnbalancedGraph() *graph_memory.Graph {
+	graph := graph_memory.New()
+	graph.AddBatch([]*basetypes.Node{{ID: "source"}, {ID: "middle"}, {ID: "target"}}, []*basetypes.Edge{
+		{From: "source", To: "middle", Kind: basetypes.EdgeCalls},
+		{From: "middle", To: "target", Kind: basetypes.EdgeCalls},
+	})
+	for i := 0; i < 256; i++ {
+		id := "noise-" + strconv.Itoa(i)
+		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+		graph.AddEdge(&basetypes.Edge{From: id, To: "target", Kind: basetypes.EdgeCalls})
+	}
+	return graph
+}
+
+func benchmarkCallPathGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	for i := 0; i < 256; i++ {
 		id := "node-" + strconv.Itoa(i)
@@ -18,13 +153,40 @@ func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
 			graph.AddEdge(&basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
 		}
 	}
-	tracer := NewContextCallPathTracer(graph)
-	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		result, err := tracer.Trace(context.Background(), "node-0", "node-255", CallPathPolicy{MaxDepth: 256, MaxPaths: 1, ScanBudget: 1000})
-		if err != nil || len(result.Paths) != 1 {
-			b.Fatalf("Trace() = %+v, %v", result, err)
+	return graph
+}
+
+func benchmarkUnidirectional(view *GraphView, sourceID, targetID string, maxDepth, scanBudget int) (int, int, bool) {
+	type state struct {
+		id    string
+		depth int
+	}
+	queue := []state{{id: sourceID}}
+	visited := map[string]struct{}{sourceID: {}}
+	scannedEdges := 0
+	for head := 0; head < len(queue); head++ {
+		current := queue[head]
+		if current.depth >= maxDepth {
+			continue
+		}
+		edges, _ := view.OutgoingEvidenceContext(context.Background(), current.id, Policy{})
+		for _, edge := range edges {
+			if scannedEdges >= scanBudget {
+				return len(visited), scannedEdges, false
+			}
+			scannedEdges++
+			if edge == nil || edge.Kind != basetypes.EdgeCalls {
+				continue
+			}
+			if edge.To == targetID {
+				return len(visited) + 1, scannedEdges, true
+			}
+			if _, ok := visited[edge.To]; ok {
+				continue
+			}
+			visited[edge.To] = struct{}{}
+			queue = append(queue, state{id: edge.To, depth: current.depth + 1})
 		}
 	}
+	return len(visited), scannedEdges, false
 }

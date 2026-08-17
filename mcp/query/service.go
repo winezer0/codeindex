@@ -1,9 +1,12 @@
 package query
 
 import (
+	"context"
 	"sort"
+	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/others/dataflow"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -18,8 +21,12 @@ const (
 
 // Service 提供基于数据库图产物的 MCP 技能核心实现。
 type Service struct {
-	store graph_store.ContextReadPort
-	flow  *dataflow.Engine
+	store             graph_store.ContextReadPort
+	flow              *dataflow.Engine
+	callPathMu        sync.Mutex
+	dispatchProjector *graphquery.DispatchProjector
+	dispatchRevision  int
+	dispatchReady     bool
 }
 
 // NewService 创建 MCP 查询服务。
@@ -38,6 +45,32 @@ func NewService(store graph_store.ContextReadPort) (*Service, error) {
 		store: store,
 		flow:  dataflow.New(store),
 	}, nil
+}
+
+func (s *Service) newCallPathTracer(ctx context.Context, policy graphquery.CallPathPolicy) (*graphquery.CallPathTracer, error) {
+	var projectors []graphquery.ContextProjector
+	if policy.IncludeRoutes {
+		projectors = append(projectors, graphquery.NewContextRouteProjector(s.store))
+	}
+	if policy.IncludeDispatch {
+		revision, err := s.store.EdgeIdentityRevisionsContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		s.callPathMu.Lock()
+		defer s.callPathMu.Unlock()
+		if !s.dispatchReady || s.dispatchRevision != revision {
+			dispatch, buildErr := graphquery.NewContextDispatchProjector(ctx, s.store)
+			if buildErr != nil {
+				return nil, buildErr
+			}
+			s.dispatchProjector = dispatch
+			s.dispatchRevision = revision
+			s.dispatchReady = true
+		}
+		projectors = append(projectors, s.dispatchProjector)
+	}
+	return graphquery.NewCallPathTracer(graphquery.NewContextGraphView(s.store, projectors...)), nil
 }
 
 func nodeInfo(n *basetypes.Node) NodeInfo {

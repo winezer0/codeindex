@@ -56,7 +56,7 @@ func (p *DispatchProjector) IncomingContext(ctx context.Context, nodeID string, 
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	return p.edgesFor(nodeID, p.backward), nil
+	return p.reverseEdgesFor(nodeID), nil
 }
 
 func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) []*basetypes.Edge {
@@ -65,6 +65,19 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) [
 	for _, to := range index[nodeID] {
 		out = append(out, &basetypes.Edge{
 			From: from, To: to, Kind: basetypes.EdgeOverrides,
+			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeOverrides, 0.75),
+			Origin: basetypes.OriginASTInferred, Via: "query-dispatch",
+			Meta: map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
+		})
+	}
+	return out
+}
+
+func (p *DispatchProjector) reverseEdgesFor(nodeID string) []*basetypes.Edge {
+	out := make([]*basetypes.Edge, 0, len(p.backward[nodeID]))
+	for _, parent := range p.backward[nodeID] {
+		out = append(out, &basetypes.Edge{
+			From: parent, To: nodeID, Kind: basetypes.EdgeOverrides,
 			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeOverrides, 0.75),
 			Origin: basetypes.OriginASTInferred, Via: "query-dispatch",
 			Meta: map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},

@@ -1,6 +1,12 @@
 package contract
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 func TestQueryContractStableValues(t *testing.T) {
 	tests := []struct {
@@ -40,5 +46,44 @@ func TestQueryErrorsAreDistinct(t *testing.T) {
 	}
 	if ErrNilStore == ErrEmptyQuery || ErrNilStore == ErrNodeNotFound || ErrEmptyQuery == ErrNodeNotFound {
 		t.Fatal("query errors must be distinct")
+	}
+}
+
+func TestCallPathGapJSONPreservesEvidenceAndUnknownLowerBound(t *testing.T) {
+	value := Gap{
+		Code: "dynamic_dispatch_boundary", BreakpointNodeID: "caller", TargetNodeID: "sink",
+		DispatchReason: "ambiguous_candidates", CandidateNodeIDs: []string{"impl-a"},
+		EvidenceEdges: []EdgeInfo{{From: "caller", To: "iface", Kind: basetypes.EdgeReferences}},
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	text := string(encoded)
+	for _, field := range []string{"breakpoint_node_id", "target_node_id", "dispatch_reason", "candidate_node_ids", "evidence_edges"} {
+		if !strings.Contains(text, `"`+field+`"`) {
+			t.Fatalf("JSON = %s, missing %s", text, field)
+		}
+	}
+	if !strings.Contains(text, `"lower_bound":null`) {
+		t.Fatalf("JSON = %s, want null lower_bound", text)
+	}
+}
+
+func TestCallPathDispatchOptionIsTriState(t *testing.T) {
+	var omitted CallPathRequest
+	encoded, err := json.Marshal(omitted)
+	if err != nil {
+		t.Fatalf("Marshal omitted request: %v", err)
+	}
+	if strings.Contains(string(encoded), "include_dispatch") {
+		t.Fatalf("omitted request JSON = %s, want no include_dispatch field", encoded)
+	}
+	var decoded CallPathRequest
+	if err := json.Unmarshal([]byte(`{"include_dispatch":false}`), &decoded); err != nil {
+		t.Fatalf("Unmarshal explicit false: %v", err)
+	}
+	if decoded.IncludeDispatch == nil || *decoded.IncludeDispatch {
+		t.Fatalf("decoded IncludeDispatch = %v, want explicit false", decoded.IncludeDispatch)
 	}
 }

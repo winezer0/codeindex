@@ -1,0 +1,115 @@
+package graphquery
+
+import (
+	"context"
+	"sort"
+
+	"github.com/winezer0/parser/basetypes"
+)
+
+func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, depth, oppositeDepth int, reverseDirection bool, sourceID, targetID string, distances map[string]int, parents map[string][]*basetypes.Edge, policy CallPathPolicy, result *CallPathResult, addGap func(CallPathGap)) ([]string, int, int, error) {
+	next := make([]string, 0)
+	pending := make([]callPathCandidate, 0)
+	edgesByNode, err := t.edgesBatch(ctx, frontier, reverseDirection, policy)
+	if err != nil {
+		return nil, depth, 0, err
+	}
+	work := 0
+	for _, id := range frontier {
+		edges := sortedCallEdges(edgesByNode[id])
+		work += len(edges)
+		for _, edge := range edges {
+			if !t.consumeEdge(edge, policy, result, id, targetID, depth+oppositeDepth, addGap) {
+				return nil, depth, work, nil
+			}
+			if !traversalAllowed(edge, policy) {
+				addGap(filteredGap(edge, id, targetID, reverseDirection, policy))
+				continue
+			}
+			if depth >= policy.MaxDepth {
+				addGap(CallPathGap{Code: "max_depth", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Via: edge.Via, Truncated: true, LowerBound: intPointer(policy.MaxDepth + 1)})
+				result.Truncated = true
+				result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_depth")
+				continue
+			}
+			if basetypes.IsUnresolvedTarget(edge.To) {
+				addGap(dynamicGap(edge, id, targetID, reverseDirection, "unresolved_symbol", policy))
+				continue
+			}
+			nextID := edge.To
+			if reverseDirection {
+				nextID = edge.From
+			}
+			pending = append(pending, callPathCandidate{edge: edge, nextID: nextID, breakpoint: id})
+		}
+	}
+	if len(pending) > 0 {
+		ids := make([]string, 0, len(pending))
+		seenIDs := make(map[string]struct{}, len(pending))
+		for _, candidate := range pending {
+			if _, seen := seenIDs[candidate.nextID]; seen {
+				continue
+			}
+			seenIDs[candidate.nextID] = struct{}{}
+			ids = append(ids, candidate.nextID)
+		}
+		nodes, nodeErr := t.nodesByIDs(ctx, ids)
+		if nodeErr != nil {
+			return nil, depth, work, nodeErr
+		}
+		for _, candidate := range pending {
+			nextID := candidate.nextID
+			if nodes[nextID] == nil {
+				edge := candidate.edge
+				addGap(CallPathGap{Code: "external_boundary", From: edge.From, To: edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Via: edge.Via, EvidenceEdges: evidenceEdges(edge, policy)})
+				continue
+			}
+			if _, seen := distances[nextID]; seen {
+				if distances[nextID] == depth+1 {
+					parents[nextID] = append(parents[nextID], candidate.edge)
+				}
+				continue
+			}
+			distances[nextID] = depth + 1
+			result.Stats.VisitedStates++
+			parents[nextID] = append(parents[nextID], candidate.edge)
+			next = append(next, nextID)
+		}
+	}
+	if depth == 0 && len(next) == 0 {
+		for _, id := range frontier {
+			code := "source_no_out_edges"
+			if reverseDirection {
+				code = "target_no_in_edges"
+			}
+			addGap(CallPathGap{Code: code, From: id, To: id, BreakpointNodeID: id, TargetNodeID: targetID})
+		}
+	}
+	sort.Strings(next)
+	return next, depth + 1, work, nil
+}
+
+type callPathCandidate struct {
+	edge       *basetypes.Edge
+	nextID     string
+	breakpoint string
+}
+
+func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	if len(ids) == 1 {
+		node, err := t.view.ContextReader().GetNodeContext(ctx, ids[0])
+		if err != nil {
+			return nil, err
+		}
+		return map[string]*basetypes.Node{ids[0]: node}, nil
+	}
+	return t.view.ContextReader().GetNodesByIDsContext(ctx, ids)
+}
+
+func (t *CallPathTracer) edgesBatch(ctx context.Context, ids []string, reverse bool, policy CallPathPolicy) (map[string][]*basetypes.Edge, error) {
+	viewPolicy := Policy{IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch}
+	if reverse {
+		return t.view.IncomingEvidenceContextBatch(ctx, ids, viewPolicy)
+	}
+	return t.view.OutgoingEvidenceContextBatch(ctx, ids, viewPolicy)
+}

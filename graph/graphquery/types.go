@@ -39,6 +39,7 @@ type Policy struct {
 	IncludeDispatch    bool
 	IncludeSpeculative bool
 	MinConfidence      float64
+	MinTier            string
 	MaxDepth           int
 	MaxPaths           int
 	MaxFanout          int

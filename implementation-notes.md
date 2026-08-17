@@ -958,3 +958,48 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 路由、分派投影和 SeedResolver 在 V2 路径中传播取消并返回后端错误；旧 `NewQueryEngine`、同步 Reader 及无错误投影包装器已删除。
 - `NewDefaultContextQueryEngineWithContext` 将投影构造纳入请求生命周期；`QueryRelations` 和 mgsast codeindexquery 已切换到该入口，避免大图投影构造脱离超时控制。
 - `ContextQueryReader` 拆分为节点、边、快照、统计及组合端口，组件按最小能力依赖；DispatchProjector 的复用仍由 composition root 按 context reader 租约管理，未引入可能导致索引陈旧的全局缓存。
+
+## 2026-08-17 call-path contract completion
+
+- Replaced the legacy call-path tracer constructor with an explicit `GraphView`
+  tracer and a default route/dispatch composition root. `TraceCallPath` now
+  uses the same query-time projection boundary as graphquery.
+- Call-path policy now supports allowed edge kinds, route/dispatch projection,
+  minimum resolution tier, and optional evidence edges. References and matches
+  remain Gap evidence rather than traversal hops.
+- Gap results preserve breakpoint/target IDs, dispatch reasons, candidate IDs,
+  provenance, evidence edges, and nullable `lower_bound`. MCP node-resolution
+  misses now return normal evidence gaps; empty queries remain errors.
+- Scanned-edge accounting includes every inspected adjacency row, including
+  rows rejected by the call-path policy. Memory, SQLite, projection, MCP
+  schema, and JSON contract tests cover the new semantics.
+
+## 2026-08-17 call-path acceptance closure
+
+- Scan-budget gaps now carry the current bidirectional frontier lower bound.
+- `include_dispatch` is tri-state at the MCP boundary: omitted enables dispatch
+  projection by default, while explicit `false` disables it.
+- Added the complete call-path Gap matrix, route projection coverage, default
+  dispatch tests, memory/SQLite result parity, and unidirectional/bidirectional
+  plus backend benchmarks.
+- Transport tests now exercise real HTTP and JSON-RPC `trace_call_path` calls,
+  including explicit dispatch disabling and nullable Gap bounds.
+- Benchmark coverage includes long chains, high fan-out reachable/unreachable
+  graphs, unbalanced frontiers, and both Memory and SQLite backends. The results
+  are diagnostic baselines rather than enforced speed claims; unbalanced graphs
+  currently expose extra reverse-side scanning for future algorithm tuning.
+
+## 2026-08-17 call-path traversal tuning
+
+- GraphView evidence de-duplication now preserves distinct edge provenance and
+  location instead of collapsing edges solely by `from/to/kind`.
+- Bidirectional expansion selects the side with lower measured adjacency work;
+  this avoids expanding a large target-side frontier when the source side is
+  demonstrably cheaper.
+- Call-path layers use batch adjacency reads and batch candidate-node hydration,
+  with a single-node fast path for narrow frontiers.
+- MCP services cache the dispatch projector by `EdgeIdentityRevisionsContext`
+  and rebuild it only after graph identity changes.
+- Scan-count baselines are executable tests for chain, high-fanout,
+  unreachable, and unbalanced-frontier shapes. Repeated timing comparisons can
+  be generated with `go test ./graph/graphquery ./mcp/query -run '^$' -bench 'CallPath' -benchmem -count=10` and compared with `benchstat`.

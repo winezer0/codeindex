@@ -72,6 +72,33 @@ func TestHandlerCallsToolsThroughGenericAndRestRoutes(t *testing.T) {
 	}
 }
 
+func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
+	handler := newTestHandler(t)
+	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"main.go","target":"missing","include_dispatch":false,"include_evidence_edges":true}`))
+	var result mcp.CallPathResult
+	if err := json.Unmarshal(env.Result, &result); err != nil {
+		t.Fatalf("decode call path result: %v", err)
+	}
+	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != "target_not_found" {
+		t.Fatalf("result = %+v, want target gap", result)
+	}
+	if result.Gaps[0].LowerBound != nil {
+		t.Fatalf("gap lower bound = %v, want null", result.Gaps[0].LowerBound)
+	}
+}
+
+func TestHandlerTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
+	handler := newCallPathHandler(t)
+	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"source","target":"target","include_dispatch":false}`))
+	var result mcp.CallPathResult
+	if err := json.Unmarshal(env.Result, &result); err != nil {
+		t.Fatalf("decode call path result: %v", err)
+	}
+	if len(result.Paths) != 1 || result.LowerBound == nil || *result.LowerBound != 2 || len(result.Paths[0].Edges) != 2 {
+		t.Fatalf("result = %+v, want complete two-hop path", result)
+	}
+}
+
 func TestHandlerReturnsStableErrors(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -172,6 +199,31 @@ func newTestHandlerWithMaxBody(t *testing.T, maxBody int64) http.Handler {
 	}
 	if maxBody > 0 {
 		return NewHandler(registry, WithMaxBodyBytes(maxBody))
+	}
+	return NewHandler(registry)
+}
+
+func newCallPathHandler(t *testing.T) http.Handler {
+	t.Helper()
+	g := graph_memory.New()
+	g.AddBatch(
+		[]*basetypes.Node{
+			testNode("source", basetypes.KindFunction, "source", "main.go", 1),
+			testNode("middle", basetypes.KindFunction, "middle", "main.go", 2),
+			testNode("target", basetypes.KindFunction, "target", "main.go", 3),
+		},
+		[]*basetypes.Edge{
+			testEdge("source", "middle", basetypes.EdgeCalls, 1),
+			testEdge("middle", "target", basetypes.EdgeCalls, 2),
+		},
+	)
+	service, err := mcp.NewService(g)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	registry, err := toolapi.NewRegistry(service)
+	if err != nil {
+		t.Fatalf("NewRegistry: %v", err)
 	}
 	return NewHandler(registry)
 }

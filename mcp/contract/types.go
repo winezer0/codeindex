@@ -165,11 +165,16 @@ type CallQueryResult struct {
 
 // CallPathRequest asks for bounded call paths between two symbols.
 type CallPathRequest struct {
-	Source     string `json:"source"`
-	Target     string `json:"target"`
-	MaxDepth   int    `json:"max_depth,omitempty"`
-	Limit      int    `json:"limit,omitempty"`
-	ScanBudget int    `json:"scan_budget,omitempty"`
+	Source               string               `json:"source"`
+	Target               string               `json:"target"`
+	EdgeKinds            []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
+	IncludeRoutes        bool                 `json:"include_routes,omitempty"`
+	IncludeDispatch      *bool                `json:"include_dispatch,omitempty"`
+	MinTier              string               `json:"min_tier,omitempty"`
+	IncludeEvidenceEdges bool                 `json:"include_evidence_edges,omitempty"`
+	MaxDepth             int                  `json:"max_depth,omitempty"`
+	Limit                int                  `json:"limit,omitempty"`
+	ScanBudget           int                  `json:"scan_budget,omitempty"`
 }
 
 // CallPathResult contains ordered node paths and call edges.
@@ -179,22 +184,27 @@ type CallPathResult struct {
 	ScannedNodes     int         `json:"scanned_nodes"`
 	ScannedEdges     int         `json:"scanned_edges"`
 	Truncated        bool        `json:"truncated"`
-	LowerBound       int         `json:"lower_bound,omitempty"`
+	LowerBound       *int        `json:"lower_bound"`
 	TruncationReason string      `json:"truncation_reason,omitempty"`
 }
 
 // Gap explains incomplete call-path evidence. It must not be interpreted as
 // proof that a target is unreachable or that a finding is safe.
 type Gap struct {
-	Code       string             `json:"code"`
-	From       string             `json:"from,omitempty"`
-	To         string             `json:"to,omitempty"`
-	Kind       basetypes.EdgeKind `json:"kind,omitempty"`
-	Origin     string             `json:"origin,omitempty"`
-	Tier       string             `json:"tier,omitempty"`
-	Via        string             `json:"via,omitempty"`
-	Truncated  bool               `json:"truncated,omitempty"`
-	LowerBound int                `json:"lower_bound,omitempty"`
+	Code             string             `json:"code"`
+	From             string             `json:"from,omitempty"`
+	To               string             `json:"to,omitempty"`
+	BreakpointNodeID string             `json:"breakpoint_node_id,omitempty"`
+	TargetNodeID     string             `json:"target_node_id,omitempty"`
+	Kind             basetypes.EdgeKind `json:"kind,omitempty"`
+	Origin           string             `json:"origin,omitempty"`
+	Tier             string             `json:"tier,omitempty"`
+	Via              string             `json:"via,omitempty"`
+	DispatchReason   string             `json:"dispatch_reason,omitempty"`
+	EvidenceEdges    []EdgeInfo         `json:"evidence_edges,omitempty"`
+	CandidateNodeIDs []string           `json:"candidate_node_ids,omitempty"`
+	Truncated        bool               `json:"truncated,omitempty"`
+	LowerBound       *int               `json:"lower_bound"`
 }
 
 // GraphPath is an ordered graph traversal path.
@@ -203,7 +213,7 @@ type GraphPath struct {
 	Edges        []EdgeInfo `json:"edges,omitempty"`
 	Explanations []string   `json:"explanations,omitempty"`
 	Truncated    bool       `json:"truncated,omitempty"`
-	LowerBound   int        `json:"lower_bound,omitempty"`
+	LowerBound   *int       `json:"lower_bound"`
 }
 
 // AuditContextRequest configures a bounded audit-navigation context query.

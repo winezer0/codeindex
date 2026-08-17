@@ -124,7 +124,7 @@ func (s *Service) FindReachableSinks(req ReachableSinksRequest) (ReachableSinksR
 		result.ScannedEdges += pathResult.ScannedEdges
 		tracker.consumeResult(pathResult.ScannedNodes, pathResult.ScannedEdges, pathResult.Truncated, pathResult.TruncationReason)
 		for _, gap := range pathResult.Gaps {
-			result.Gaps = append(result.Gaps, Gap{Code: gap.Code, From: gap.From, To: gap.To, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier, Via: gap.Via, Truncated: gap.Truncated, LowerBound: gap.LowerBound})
+			result.Gaps = append(result.Gaps, gap)
 		}
 		if pathErr != nil || len(pathResult.Paths) == 0 {
 			continue

@@ -70,6 +70,23 @@ func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
 	}
 }
 
+func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
+	tool := findToolInfo(t, newTestRegistry(t).List(), "trace_call_path")
+	properties, ok := tool.InputSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
+	}
+	want := []string{"edge_kinds", "include_dispatch", "include_evidence_edges", "include_routes", "limit", "max_depth", "min_tier", "scan_budget", "source", "target"}
+	got := make([]string, 0, len(properties))
+	for name := range properties {
+		got = append(got, name)
+	}
+	sort.Strings(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("properties = %v, want %v", got, want)
+	}
+}
+
 func findToolInfo(t *testing.T, tools []ToolInfo, name string) ToolInfo {
 	t.Helper()
 	for _, tool := range tools {

@@ -45,16 +45,25 @@ Non-positive budget parameters use server defaults. Bounded traversal results re
 `TraceCallPath` returns `gaps` whenever traversal evidence is incomplete or an
 adjacent relation is intentionally filtered. A gap is not proof of
 unreachability or safety. Each gap may include the boundary nodes, edge kind,
-provenance (`origin`, `tier`, `via`) and a `truncated` marker.
+provenance (`origin`, `tier`, `via`), dispatch reason, candidate node IDs,
+related evidence edges, and a `truncated` marker.
+
+Call-path requests may restrict `edge_kinds`, enable `include_routes`, explicitly
+enable or disable `include_dispatch`, apply `min_tier`, and request
+`include_evidence_edges`. When `include_dispatch` is omitted, dispatch projection
+is enabled by default; send `false` to disable it.
+Only allowed call or projected dispatch edges become path hops; references and
+matches remain explanatory evidence.
 
 The primary gap codes are `source_not_found`, `target_not_found`,
 `source_no_out_edges`, `target_no_in_edges`, `filtered_edge`,
-`external_boundary`, `max_depth`, `scan_budget`, `path_limit`, and
-`no_path_within_bounds`.
+`dynamic_dispatch_boundary`, `low_confidence_filtered`, `external_boundary`,
+`max_depth`, `scan_budget`, `result_limit`, and `no_path_within_bounds`.
 
-`lower_bound` is the shortest path length found so far. It is zero when no
+`lower_bound` is the shortest path length found so far. It is `null` when no
 path length has been established. A truncated result must be treated as
-incomplete evidence even when `paths` is empty.
+incomplete evidence even when `paths` is empty. For a scan-budget gap, the
+value is the sum of the currently known forward and reverse frontier depths.
 | `truncation_reason` | `limit`, `max_depth`, or `scan_budget`. |
 
 Truncation is not an empty-result conclusion. Consumers must propagate it as incomplete
@@ -84,6 +93,6 @@ evidence remain audit inputs; they are not confirmed security conclusions.
 
 ## Stability
 
-Within `codeindex-query-v1`, field meanings, truncation reasons, path ordering, and
+Within `codeindex-query-v2`, field meanings, truncation reasons, path ordering, and
 basetypes values are stable. Optional fields may be absent when evidence is unavailable.
 Adding a new optional tool does not change this contract version.

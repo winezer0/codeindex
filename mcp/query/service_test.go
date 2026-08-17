@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -110,6 +111,99 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 		"main.go::Handle-calls-main.go::RunCommand",
 		"main.go::RunCommand-calls-std::os/exec::Command",
 	})
+}
+
+func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
+	result, err := newTestService(t).TraceCallPath(CallPathRequest{Source: "missing-source", Target: "missing-target"})
+	if err != nil {
+		t.Fatalf("TraceCallPath: %v", err)
+	}
+	if len(result.Paths) != 0 || len(result.Gaps) != 1 || result.Gaps[0].Code != "source_not_found" {
+		t.Fatalf("result = %+v, want source-not-found gap", result)
+	}
+}
+
+func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
+	graph := graph_memory.New()
+	graph.AddBatch([]*basetypes.Node{
+		{ID: "caller", Kind: basetypes.KindFunction},
+		{ID: "iface-type", Kind: basetypes.KindType, Name: "Runner"},
+		{ID: "impl-type", Kind: basetypes.KindType, Name: "ConcreteRunner"},
+		{ID: "iface-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"},
+		{ID: "impl-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ConcreteRunner"},
+	}, []*basetypes.Edge{
+		{From: "caller", To: "iface-method", Kind: basetypes.EdgeCalls},
+		{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements},
+		{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf},
+		{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf},
+	})
+	svc, err := NewService(graph)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	result, err := svc.TraceCallPath(CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 2})
+	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 {
+		t.Fatalf("default dispatch result = %+v, err=%v", result, err)
+	}
+	disabled := false
+	result, err = svc.TraceCallPath(CallPathRequest{Source: "caller", Target: "impl-method", IncludeDispatch: &disabled, MaxDepth: 3, Limit: 2})
+	if err != nil || len(result.Paths) != 0 {
+		t.Fatalf("disabled dispatch result = %+v, err=%v", result, err)
+	}
+}
+
+func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
+	graph := &dispatchCountingGraph{Graph: graph_memory.New()}
+	graph.AddBatch([]*basetypes.Node{
+		{ID: "caller", Kind: basetypes.KindFunction},
+		{ID: "iface-type", Kind: basetypes.KindType, Name: "Runner"},
+		{ID: "impl-type", Kind: basetypes.KindType, Name: "ConcreteRunner"},
+		{ID: "iface-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"},
+		{ID: "impl-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ConcreteRunner"},
+	}, []*basetypes.Edge{
+		{From: "caller", To: "iface-method", Kind: basetypes.EdgeCalls},
+		{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements},
+		{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf},
+		{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf},
+	})
+	svc, err := NewService(graph)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	req := CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 1}
+	for i := 0; i < 2; i++ {
+		if result, traceErr := svc.TraceCallPath(req); traceErr != nil || len(result.Paths) != 1 {
+			t.Fatalf("TraceCallPath(%d) = %+v, err=%v", i, result, traceErr)
+		}
+	}
+	if graph.nodeSnapshots != 1 || graph.edgeSnapshots != 1 {
+		t.Fatalf("projection snapshots = nodes:%d edges:%d, want one cached build", graph.nodeSnapshots, graph.edgeSnapshots)
+	}
+	edge := &basetypes.Edge{From: "caller", To: "impl-method", Kind: basetypes.EdgeReferences}
+	graph.AddEdge(edge)
+	graph.SetEdgeProvenance(edge, basetypes.OriginASTResolved)
+	if _, err := svc.TraceCallPath(req); err != nil {
+		t.Fatalf("TraceCallPath after graph revision: %v", err)
+	}
+	if graph.nodeSnapshots != 2 || graph.edgeSnapshots != 2 {
+		t.Fatalf("projection snapshots after revision = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
+	}
+}
+
+type dispatchCountingGraph struct {
+	*graph_memory.Graph
+	nodeSnapshots int
+	edgeSnapshots int
+}
+
+func (g *dispatchCountingGraph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	g.nodeSnapshots++
+	return g.Graph.AllNodesContext(ctx)
+}
+
+func (g *dispatchCountingGraph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	g.edgeSnapshots++
+	return g.Graph.AllEdgesContext(ctx)
 }
 
 func TestFileSummaryAndFlow(t *testing.T) {

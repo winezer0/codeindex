@@ -3,6 +3,7 @@ package graphquery
 import (
 	"context"
 	"sort"
+	"strconv"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -67,6 +68,76 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 	return uniqueEdges(edges), nil
 }
 
+// OutgoingEvidenceContext returns persisted and enabled projected edges before
+// policy filtering so bounded callers can explain rejected relations.
+func (v *GraphView) OutgoingEvidenceContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	return v.evidenceContext(ctx, nodeID, policy, false)
+}
+
+// IncomingEvidenceContext returns persisted and enabled projected edges before
+// policy filtering so bounded callers can explain rejected relations.
+func (v *GraphView) IncomingEvidenceContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	return v.evidenceContext(ctx, nodeID, policy, true)
+}
+
+// OutgoingEvidenceContextBatch returns raw and projected outgoing evidence for
+// a frontier in one backend adjacency query.
+func (v *GraphView) OutgoingEvidenceContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	return v.evidenceContextBatch(ctx, nodeIDs, policy, false)
+}
+
+// IncomingEvidenceContextBatch returns raw and projected incoming evidence for
+// a frontier in one backend adjacency query.
+func (v *GraphView) IncomingEvidenceContextBatch(ctx context.Context, nodeIDs []string, policy Policy) (map[string][]*basetypes.Edge, error) {
+	return v.evidenceContextBatch(ctx, nodeIDs, policy, true)
+}
+
+func (v *GraphView) evidenceContext(ctx context.Context, nodeID string, policy Policy, reverse bool) ([]*basetypes.Edge, error) {
+	all, err := v.evidenceContextBatch(ctx, []string{nodeID}, policy, reverse)
+	if err != nil {
+		return nil, err
+	}
+	return all[nodeID], nil
+}
+
+func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, policy Policy, reverse bool) (map[string][]*basetypes.Edge, error) {
+	result := make(map[string][]*basetypes.Edge, len(nodeIDs))
+	if v == nil || v.contextReader == nil || len(nodeIDs) == 0 {
+		return result, nil
+	}
+	var (
+		edges map[string][]*basetypes.Edge
+		err   error
+	)
+	if reverse {
+		edges, err = v.contextReader.GetInEdgesByNodeIDsContext(ctx, nodeIDs)
+	} else {
+		edges, err = v.contextReader.GetOutEdgesByNodeIDsContext(ctx, nodeIDs)
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, nodeID := range nodeIDs {
+		result[nodeID] = append(result[nodeID], edges[nodeID]...)
+		if !policy.IncludeRoutes && !policy.IncludeDispatch {
+			continue
+		}
+		for _, projector := range v.projectors {
+			var projected []*basetypes.Edge
+			if reverse {
+				projected, err = projectorIncoming(ctx, projector, nodeID, policy)
+			} else {
+				projected, err = projectorOutgoing(ctx, projector, nodeID, policy)
+			}
+			if err != nil {
+				return nil, err
+			}
+			result[nodeID] = append(result[nodeID], projected...)
+		}
+	}
+	return result, nil
+}
+
 func projectorOutgoing(ctx context.Context, projector ContextProjector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	return projector.OutgoingContext(ctx, nodeID, policy)
 }
@@ -120,7 +191,7 @@ func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 		if edge == nil || edge.From == "" || edge.To == "" {
 			continue
 		}
-		key := edgeKey(edge)
+		key := edgeEvidenceKey(edge)
 		if _, exists := seen[key]; exists {
 			continue
 		}
@@ -128,13 +199,14 @@ func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 		out = append(out, edge)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		return edgeKey(out[i]) < edgeKey(out[j])
+		return edgeEvidenceKey(out[i]) < edgeEvidenceKey(out[j])
 	})
 	return out
 }
 
-func edgeKey(edge *basetypes.Edge) string {
-	// Query adjacency represents one logical relation, so a persisted edge and
-	// its query-time projection with different Via values must collapse together.
-	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
+func edgeEvidenceKey(edge *basetypes.Edge) string {
+	if edge == nil {
+		return ""
+	}
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" + edge.Origin + "\x00" + edge.ResolutionTier() + "\x00" + edge.Via
 }
