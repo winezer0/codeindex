@@ -9,6 +9,9 @@
 | GraphView 并发 | `GraphView` 只保存不可变 ContextQueryReader/Projector | 同一 QueryEngine 可并发查询，无共享错误状态 | 已完成 |
 | SQLite projection 快照 | `ProjectionInputsContext` | 节点与边在同一个只读事务中读取 | 已完成 |
 | SQLite 批量边查询 | `Get*EdgesByNodeIDsContext` | 每个 chunk 一条 `IN` 查询，缺失节点返回空切片 | 已完成 |
+| Graph session lease | `ContextGraphSessionSource` / `GraphReadSessionProvider` | 读端与 QuerySession 绑定同一后端，升级或关闭必须等待 session 结束 | 已完成 |
+| Store boundary | `graph_store.Store` vs `ContextReadPort` | parser/indexer/resolver mutation path may use `Store`; GraphQuery/MCP/application may not add sync reads | 已完成 |
+| Production composition | `codeindexquery.NewGraphQuery` | production has one graph assembly root; direct `ComposeGraphQuery` is test/adapter-only | 已完成 |
 | 兼容同步入口 | `NewQueryEngine`、`NewCallPathTracer`、同步过滤器等 | 仅兼容/测试使用，标记 Deprecated，不进入 scanengine 生产链 | 保留边界 |
 | MCP 旧 API | `mcp/query` 的无 context 方法 | 维持 API 兼容；迁移到 v2 前不得宣称完整取消/错误传播 | 明确范围 |
 
@@ -21,6 +24,10 @@
 `scanengine/codeindexquery.Engine.WithQuerySession` 是请求级组合入口。它在 `WithContextGraphReader` 回调中创建 `QuerySession`，允许同一次请求复用已构造的 route/dispatch projection；回调结束后 session 不得保存或复用。组合后的 `GraphQuery` 通过 `GraphSessionProvider.WithGraphSession` 暴露同一生命周期，路径、关系和链查询共享该 session。
 
 SQLite 的原子快照目前覆盖 GraphQuery 的 dispatch projection 输入。普通单次查询由 SQLite 的单条语句快照保证；需要跨多次读取保持一致时，必须通过 session/快照能力扩展，不能自行连续调用两个 Reader 方法并假设它们属于同一快照。
+
+`GraphReadSessionProvider` 适用于通用组合测试和非 codeindex 适配器；SQLite/SwitchableProvider 的生产路径通过 `ContextGraphSessionSource` 直接把当前后端的 `GraphReadPort` 与 `ContextQueryReader` 传给同一个 session。这样不会在已有读租约内重新获取 `RWMutex.RLock`，避免升级写锁等待时形成自锁。
+
+`graph_store.Store` 的同步读取方法暂时保留给 parser、indexer 和 resolver 的协调读写流程。它们不属于 GraphQuery 的公开读边界；MCP、scanengine 和应用组合根只使用 context read ports。只有完成 mutation pipeline 拆分后，才评估从 `Store` 删除同步读取方法。
 
 ## 验收命令
 

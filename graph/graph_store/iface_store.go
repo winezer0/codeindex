@@ -8,7 +8,14 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// Store is the unified persistence and query backend interface.
+// Store is the unified indexing persistence interface.
+//
+// Store intentionally retains synchronous lookup methods because parser,
+// indexer, and resolver passes currently perform coordinated read/write
+// mutations through one concrete store. It is not a GraphQuery read port:
+// new query, MCP, or application code must depend on ContextReadPort or one
+// of its narrower context interfaces. Removing the synchronous methods from
+// Store is a separate migration after those mutation passes are split.
 // It serves as the standard abstraction layer through which other project modules
 // interact with graph data; the current sole implementation is the in-memory *Graph.
 // Future plans add two more implementations: a local embedded disk database and a
