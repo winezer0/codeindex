@@ -5,17 +5,22 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // SeedResolver resolves exact and context-aware fuzzy source/sink symbols.
 type SeedResolver struct {
-	reader  graph_store.Reader
-	binding graph_store.ImportBindingReader
+	reader        graph_store.Reader
+	contextReader graph_store.ContextReaderV2
+	binding       graph_store.ImportBindingReader
 }
 
 // NewSeedResolver creates a resolver over a read-only graph and optional import bindings.
 func NewSeedResolver(reader graph_store.Reader) *SeedResolver {
 	resolver := &SeedResolver{reader: reader}
+	if contextReader, ok := reader.(graph_store.ContextReaderV2); ok {
+		resolver.contextReader = contextReader
+	}
 	if binding, ok := reader.(graph_store.ImportBindingReader); ok {
 		resolver.binding = binding
 	}
@@ -32,22 +37,36 @@ func (r *SeedResolver) Resolve(ctx context.Context, query SeedQuery, policy Seed
 		return nil, err
 	}
 	parts := parseSeedParts(query)
-	contextNode := r.contextNode(query)
+	contextNode, err := r.contextNode(ctx, query)
+	if err != nil {
+		return nil, err
+	}
 	bindings, err := r.importBindings(query, contextNode)
 	if err != nil {
 		return nil, err
 	}
-	receiver := r.inferReceiver(contextNode, query, parts.receiver)
+	receiver, err := r.inferReceiver(ctx, contextNode, query, parts.receiver)
+	if err != nil {
+		return nil, err
+	}
 	candidates := make(map[string]SeedCandidate)
 
-	r.addExactCandidates(candidates, query)
+	if err := r.addExactCandidates(ctx, candidates, query); err != nil {
+		return nil, err
+	}
 	if len(candidates) == 0 || query.ContextNodeID != "" {
-		r.resolveCallerCalls(candidates, query, parts, contextNode, bindings, receiver, policy)
+		if err := r.resolveCallerCalls(ctx, candidates, query, parts, contextNode, bindings, receiver, policy); err != nil {
+			return nil, err
+		}
 	}
 	if policy.AllowFuzzy && len(candidates) == 0 {
-		r.addNameCandidates(candidates, query, parts, contextNode, bindings, receiver, policy)
+		if err := r.addNameCandidates(ctx, candidates, query, parts, contextNode, bindings, receiver, policy); err != nil {
+			return nil, err
+		}
 	}
-	filterSeedCandidates(candidates, query, contextNode, r.reader, policy.Relations)
+	if err := filterSeedCandidatesContext(ctx, candidates, query, contextNode, r, policy.Relations); err != nil {
+		return nil, err
+	}
 
 	result := rankedCandidates(candidates, policy)
 	markAmbiguous(result)
@@ -61,7 +80,7 @@ func normalizeSeedPolicy(policy SeedResolvePolicy) SeedResolvePolicy {
 	return policy
 }
 
-func (r *SeedResolver) addExactCandidates(candidates map[string]SeedCandidate, query SeedQuery) {
+func (r *SeedResolver) addExactCandidates(ctx context.Context, candidates map[string]SeedCandidate, query SeedQuery) error {
 	ids := make([]string, 0, 2)
 	if query.NodeID != "" {
 		ids = append(ids, query.NodeID)
@@ -70,7 +89,11 @@ func (r *SeedResolver) addExactCandidates(candidates map[string]SeedCandidate, q
 		ids = append(ids, strings.TrimSpace(query.Text))
 	}
 	for _, id := range ids {
-		if node := r.reader.GetNode(id); node != nil && seedScopeMatches(node, query, nil) {
+		node, err := r.getNode(ctx, id)
+		if err != nil {
+			return err
+		}
+		if node != nil && seedScopeMatches(node, query, nil) {
 			mergeCandidate(candidates, SeedCandidate{Node: node, Score: seedScoreExact, Reason: "exact node id"})
 		}
 	}
@@ -79,8 +102,41 @@ func (r *SeedResolver) addExactCandidates(candidates map[string]SeedCandidate, q
 		qualName = strings.TrimSpace(query.Text)
 	}
 	if qualName != "" {
-		if node := r.reader.GetNodeByQualName(qualName); node != nil && seedScopeMatches(node, query, nil) {
+		node, err := r.getNodeByQualName(ctx, qualName)
+		if err != nil {
+			return err
+		}
+		if node != nil && seedScopeMatches(node, query, nil) {
 			mergeCandidate(candidates, SeedCandidate{Node: node, Score: seedScoreExact, Reason: "exact qualified name"})
 		}
 	}
+	return nil
+}
+
+func (r *SeedResolver) getNode(ctx context.Context, id string) (*basetypes.Node, error) {
+	if r.contextReader != nil {
+		return r.contextReader.GetNodeContext(ctx, id)
+	}
+	return r.reader.GetNode(id), nil
+}
+
+func (r *SeedResolver) getNodeByQualName(ctx context.Context, qualName string) (*basetypes.Node, error) {
+	if err := contextError(ctx); err != nil {
+		return nil, err
+	}
+	// Reader has no context-aware qualified-name lookup. The V2 path scans the
+	// context-aware node snapshot so it does not silently call GetNodeByQualName.
+	if r.contextReader != nil {
+		nodes, err := r.contextReader.AllNodesContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range nodes {
+			if node != nil && node.QualName == qualName {
+				return node, nil
+			}
+		}
+		return nil, nil
+	}
+	return r.reader.GetNodeByQualName(qualName), nil
 }

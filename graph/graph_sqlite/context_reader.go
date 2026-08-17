@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-var _ graph_store.ContextReader = (*Store)(nil)
+var _ graph_store.ContextReaderV2 = (*Store)(nil)
 
 // GetNodeContext reads one node with a context-aware SQLite query.
 func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
@@ -92,6 +92,157 @@ func (s *Store) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (m
 		out[id] = edges
 	}
 	return out, nil
+}
+
+// AllNodesContext scans all nodes with a context-aware SQLite query.
+func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.stmtAllNodes.QueryContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*basetypes.Node
+	for rows.Next() {
+		node, scanErr := scanNode(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		out = append(out, node)
+		if err := contextErr(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, contextErr(ctx)
+}
+
+// AllEdgesContext scans all edges with a context-aware SQLite query.
+func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.stmtAllEdges.QueryContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []*basetypes.Edge
+	for rows.Next() {
+		edge, scanErr := scanEdge(rows)
+		if scanErr != nil {
+			return nil, scanErr
+		}
+		out = append(out, edge)
+		if err := contextErr(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, contextErr(ctx)
+}
+
+// StatsContext returns aggregate statistics using context-aware SQLite
+// statements. Unlike Stats, backend errors are returned to the caller.
+func (s *Store) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
+	stats := graph_store.GraphStats{ByKind: map[string]int{}, ByLanguage: map[string]int{}}
+	if err := contextErr(ctx); err != nil {
+		return stats, err
+	}
+	if err := s.stmtNodeCount.QueryRowContext(ctx).Scan(&stats.TotalNodes); err != nil {
+		return stats, err
+	}
+	if err := s.stmtEdgeCount.QueryRowContext(ctx).Scan(&stats.TotalEdges); err != nil {
+		return stats, err
+	}
+	if err := scanStatsContext(ctx, s.stmtStatsByKind, func(kind string, count int) { stats.ByKind[kind] = count }); err != nil {
+		return stats, err
+	}
+	if err := scanStatsContext(ctx, s.stmtStatsByLanguage, func(language string, count int) { stats.ByLanguage[language] = count }); err != nil {
+		return stats, err
+	}
+	return stats, contextErr(ctx)
+}
+
+// RepoStatsContext returns per-repository statistics using context-aware
+// SQLite statements. Unlike RepoStats, backend errors are returned.
+func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
+	out := map[string]graph_store.GraphStats{}
+	if err := contextErr(ctx); err != nil {
+		return out, err
+	}
+	rows, err := s.stmtRepoStatsNodes.QueryContext(ctx)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var repo, kind, language string
+		var count int
+		if err := rows.Scan(&repo, &kind, &language, &count); err != nil {
+			_ = rows.Close()
+			return out, err
+		}
+		stats := out[repo]
+		if stats.ByKind == nil {
+			stats.ByKind = map[string]int{}
+			stats.ByLanguage = map[string]int{}
+		}
+		stats.TotalNodes += count
+		stats.ByKind[kind] += count
+		stats.ByLanguage[language] += count
+		out[repo] = stats
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return out, err
+	}
+	_ = rows.Close()
+	rows, err = s.stmtRepoStatsEdges.QueryContext(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var repo string
+		var count int
+		if err := rows.Scan(&repo, &count); err != nil {
+			return out, err
+		}
+		stats := out[repo]
+		if stats.ByKind == nil {
+			stats.ByKind = map[string]int{}
+			stats.ByLanguage = map[string]int{}
+		}
+		stats.TotalEdges = count
+		out[repo] = stats
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	return out, contextErr(ctx)
+}
+
+func scanStatsContext(ctx context.Context, stmt *sql.Stmt, add func(string, int)) error {
+	rows, err := stmt.QueryContext(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var key string
+		var count int
+		if err := rows.Scan(&key, &count); err != nil {
+			return err
+		}
+		add(key, count)
+	}
+	return rows.Err()
 }
 
 func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetypes.Node, error) {

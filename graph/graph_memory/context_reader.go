@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-var _ graph_store.ContextReader = (*Graph)(nil)
+var _ graph_store.ContextReaderV2 = (*Graph)(nil)
 
 // GetNodeContext reads a node while honoring context cancellation.
 func (g *Graph) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
@@ -97,6 +97,56 @@ func (g *Graph) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (m
 		out[id] = g.GetInEdges(id)
 	}
 	return out, nil
+}
+
+// AllNodesContext returns a graph snapshot while honoring cancellation.
+func (g *Graph) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	nodes := g.AllNodes()
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	return nodes, nil
+}
+
+// AllEdgesContext returns a graph snapshot while honoring cancellation.
+func (g *Graph) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	edges := g.AllEdges()
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	return edges, nil
+}
+
+// StatsContext returns graph statistics while honoring cancellation at the
+// snapshot boundary. The in-memory aggregation itself is synchronous.
+func (g *Graph) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
+	if err := contextErr(ctx); err != nil {
+		return graph_store.GraphStats{}, err
+	}
+	stats := g.Stats()
+	if err := contextErr(ctx); err != nil {
+		return graph_store.GraphStats{}, err
+	}
+	return stats, nil
+}
+
+// RepoStatsContext returns per-repository statistics while honoring
+// cancellation at the snapshot boundary.
+func (g *Graph) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	stats := g.RepoStats()
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	return stats, nil
 }
 
 func contextErr(ctx context.Context) error {

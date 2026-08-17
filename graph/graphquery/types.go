@@ -183,3 +183,11 @@ type Projector interface {
 	Outgoing(context.Context, string, Policy) []*basetypes.Edge
 	Incoming(context.Context, string, Policy) []*basetypes.Edge
 }
+
+// ContextProjector is the error-returning projection contract used by the
+// context-aware query engine. Projector remains available for compatibility
+// with existing custom projections.
+type ContextProjector interface {
+	OutgoingContext(context.Context, string, Policy) ([]*basetypes.Edge, error)
+	IncomingContext(context.Context, string, Policy) ([]*basetypes.Edge, error)
+}

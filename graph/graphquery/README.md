@@ -15,7 +15,7 @@
 查询分为四层：
 
 ```text
-graph_store.Reader
+graph_store.ContextReaderV2
         |
         v
 GraphView = 持久化边 + 查询时派生边 + Policy 过滤
@@ -37,7 +37,7 @@ VulnerabilityChain -> Text / Markdown / JSON
 
 `GraphView` 是只读查询视图。每次取出节点的出边或入边时，它会依次执行：
 
-1. 从 `graph_store.Reader` 读取持久化边；
+1. 从 `graph_store.ContextReaderV2` 读取持久化边；
 2. 根据 `AllowedKinds`、`MinConfidence`、`IncludeSpeculative` 过滤边；
 3. 根据策略启用查询时投影；
 4. 按 `From + To + Kind` 去重。
@@ -112,7 +112,10 @@ import (
 )
 
 func query(reader graph_store.Reader, sourceID, sinkID string) graphquery.QueryResult {
-	engine := graphquery.NewDefaultQueryEngine(reader)
+	engine, err := graphquery.NewDefaultContextQueryEngine(reader)
+	if err != nil {
+		return graphquery.QueryResult{Gaps: []graphquery.QueryGap{{Code: "context_reader_unavailable"}}}
+	}
 	policy := graphquery.Policy{
 		IncludeRoutes:  true,
 		IncludeDispatch: true,
@@ -128,6 +131,10 @@ func query(reader graph_store.Reader, sourceID, sinkID string) graphquery.QueryR
 	)
 }
 ```
+
+生产查询必须使用 `NewDefaultContextQueryEngine`。它要求底层实现
+`graph_store.ContextReaderV2`，确保取消、超时和 SQLite 后端错误能够贯穿查询链路；
+`NewDefaultQueryEngine` 仅作为旧测试和兼容调用入口保留。
 
 如果不需要路由和接口派生关系，可以使用 `NewQueryEngine(reader)`；也可以显式传入自定义 `Projector`。
 

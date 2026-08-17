@@ -19,6 +19,18 @@ type ContextReader interface {
 	GetInEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
 }
 
+// ContextReaderV2 is the complete context-aware read contract used by the
+// graph query engine. ContextReader is kept as the lower-level extension so
+// existing adapters can migrate incrementally without changing Reader.
+type ContextReaderV2 interface {
+	Reader
+	ContextReader
+	AllNodesContext(context.Context) ([]*basetypes.Node, error)
+	AllEdgesContext(context.Context) ([]*basetypes.Edge, error)
+	StatsContext(context.Context) (GraphStats, error)
+	RepoStatsContext(context.Context) (map[string]GraphStats, error)
+}
+
 // ErrContextReaderUnavailable identifies a legacy Reader that cannot honor
 // cancellation or return backend read errors through the context contract.
 var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")
@@ -31,6 +43,19 @@ func RequireContextReader(reader Reader) (ContextReader, error) {
 		return nil, ErrContextReaderUnavailable
 	}
 	contextReader, ok := reader.(ContextReader)
+	if !ok {
+		return nil, ErrContextReaderUnavailable
+	}
+	return contextReader, nil
+}
+
+// RequireContextReaderV2 makes the complete context-aware query boundary
+// explicit. Callers must not silently fall back to synchronous Reader methods.
+func RequireContextReaderV2(reader Reader) (ContextReaderV2, error) {
+	if reader == nil {
+		return nil, ErrContextReaderUnavailable
+	}
+	contextReader, ok := reader.(ContextReaderV2)
 	if !ok {
 		return nil, ErrContextReaderUnavailable
 	}

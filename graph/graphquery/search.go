@@ -15,10 +15,16 @@ func NewDefaultQueryEngine(reader graph_store.Reader) *QueryEngine {
 // NewDefaultContextQueryEngine creates the production query engine only when
 // the Reader can propagate context cancellation and backend errors.
 func NewDefaultContextQueryEngine(reader graph_store.Reader) (*QueryEngine, error) {
-	if _, err := graph_store.RequireContextReader(reader); err != nil {
+	contextReader, err := graph_store.RequireContextReaderV2(reader)
+	if err != nil {
 		return nil, err
 	}
-	return NewDefaultQueryEngine(reader), nil
+	route := NewRouteProjector(reader)
+	dispatch, err := NewContextDispatchProjector(context.Background(), contextReader)
+	if err != nil {
+		return nil, err
+	}
+	return NewContextQueryEngine(contextReader, route, dispatch), nil
 }
 
 // QueryForward finds bounded paths starting at source nodes.
@@ -125,4 +131,11 @@ type QueryEngine struct {
 // NewQueryEngine creates a query engine over an existing graph reader and projections.
 func NewQueryEngine(reader graph_store.Reader, projectors ...Projector) *QueryEngine {
 	return &QueryEngine{view: NewGraphView(reader, projectors...)}
+}
+
+// NewContextQueryEngine creates an engine over the complete context-aware
+// reader contract. Production callers should use this constructor or
+// NewDefaultContextQueryEngine.
+func NewContextQueryEngine(reader graph_store.ContextReaderV2, projectors ...Projector) *QueryEngine {
+	return &QueryEngine{view: NewContextGraphView(reader, projectors...)}
 }

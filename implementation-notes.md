@@ -919,3 +919,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
   coverage. `graph_store.RequireContextReader` is the explicit migration
   boundary for production query adapters; legacy Readers are rejected rather
   than silently queried synchronously.
+## ContextReaderV2 query boundary
+
+- 生产 graphquery 入口现在要求 `graph_store.ContextReaderV2`，不再把仅实现旧 `Reader` 的对象静默降级为同步读取。
+- `ContextReaderV2` 覆盖节点、邻接、全图快照和统计读取；Memory 与 SQLite 均提供 context-aware 实现，SQLite 使用 `QueryContext`/`QueryRowContext`。
+- 路由、分派投影和 SeedResolver 在 V2 路径中传播取消并返回后端错误；旧 `NewQueryEngine` 及同步 Reader 仅保留兼容用途。
