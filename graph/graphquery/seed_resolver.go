@@ -10,42 +10,28 @@ import (
 
 // SeedResolver resolves exact and context-aware fuzzy source/sink symbols.
 type SeedResolver struct {
-	reader         graph_store.Reader
 	contextReader  graph_store.ContextGraphReader
-	binding        graph_store.ImportBindingReader
 	contextBinding graph_store.ContextImportBindingReader
 }
 
-// NewSeedResolver creates a resolver over a read-only graph and optional import bindings.
-// Deprecated: use NewContextSeedResolver for production queries.
-func NewSeedResolver(reader graph_store.Reader) *SeedResolver {
-	resolver := &SeedResolver{reader: reader}
-	if contextReader, ok := reader.(graph_store.ContextGraphReader); ok {
-		resolver.contextReader = contextReader
-	}
-	if binding, ok := reader.(graph_store.ImportBindingReader); ok {
-		resolver.binding = binding
-	}
-	return resolver
-}
-
-// NewContextSeedResolver creates a resolver without retaining the legacy
-// Reader contract. Optional import bindings are discovered independently of
-// the graph query interface.
-func NewContextSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
+// NewSeedResolver creates a resolver over the strict context-aware graph
+// reader. Optional import bindings are discovered independently.
+func NewSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
 	resolver := &SeedResolver{contextReader: reader}
 	if binding, ok := any(reader).(graph_store.ContextImportBindingReader); ok {
 		resolver.contextBinding = binding
 	}
-	if binding, ok := any(reader).(graph_store.ImportBindingReader); ok {
-		resolver.binding = binding
-	}
 	return resolver
+}
+
+// NewContextSeedResolver is an explicit alias for NewSeedResolver.
+func NewContextSeedResolver(reader graph_store.ContextQueryReader) *SeedResolver {
+	return NewSeedResolver(reader)
 }
 
 // Resolve returns ranked nodes matching a seed query without mutating the graph.
 func (r *SeedResolver) Resolve(ctx context.Context, query SeedQuery, policy SeedResolvePolicy) ([]SeedCandidate, error) {
-	if r == nil || (r.reader == nil && r.contextReader == nil) {
+	if r == nil || r.contextReader == nil {
 		return nil, nil
 	}
 	policy = normalizeSeedPolicy(policy)
@@ -130,29 +116,21 @@ func (r *SeedResolver) addExactCandidates(ctx context.Context, candidates map[st
 }
 
 func (r *SeedResolver) getNode(ctx context.Context, id string) (*basetypes.Node, error) {
-	if r.contextReader != nil {
-		return r.contextReader.GetNodeContext(ctx, id)
-	}
-	return r.reader.GetNode(id), nil
+	return r.contextReader.GetNodeContext(ctx, id)
 }
 
 func (r *SeedResolver) getNodeByQualName(ctx context.Context, qualName string) (*basetypes.Node, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	// Reader has no context-aware qualified-name lookup. The V2 path scans the
-	// context-aware node snapshot so it does not silently call GetNodeByQualName.
-	if r.contextReader != nil {
-		nodes, err := r.contextReader.AllNodesContext(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, node := range nodes {
-			if node != nil && node.QualName == qualName {
-				return node, nil
-			}
-		}
-		return nil, nil
+	nodes, err := r.contextReader.AllNodesContext(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return r.reader.GetNodeByQualName(qualName), nil
+	for _, node := range nodes {
+		if node != nil && node.QualName == qualName {
+			return node, nil
+		}
+	}
+	return nil, nil
 }

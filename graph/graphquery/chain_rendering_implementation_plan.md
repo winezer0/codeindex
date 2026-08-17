@@ -17,7 +17,7 @@ QueryEngine
 RawVulnerabilityResult
     | paths + SeedCandidate evidence + diagnostics
     v
-PathHydrator(graph_store.Reader, SourceProvider)
+PathHydrator(graph_store.ContextQueryReader, SourceProvider)
     | NodeSnapshot + ChainHop + unresolved ToNode metadata
     v
 VulnerabilityChain
@@ -65,7 +65,7 @@ _ = markdown
 
 ## Hydrated chain contract
 
-`PathHydrator` resolves each path ID through `graph_store.Reader.GetNode`. Resolved nodes become immutable `NodeSnapshot` values containing package, type, language, file, source position, and method information. Missing nodes are parsed through `basetypes.ParseUnifiedNodeID`; canonical `UNRS` targets remain visible with `Resolved=false` instead of being discarded.
+`PathHydrator` resolves each path ID through `graph_store.ContextQueryReader.GetNodeContext`. Resolved nodes become immutable `NodeSnapshot` values containing package, type, language, file, source position, and method information. Missing nodes are parsed through `basetypes.ParseUnifiedNodeID`; canonical `UNRS` targets remain visible with `Resolved=false` instead of being discarded.
 
 Each `ChainHop` keeps the original edge and adds:
 
@@ -94,7 +94,7 @@ Rendering is pure and does not access the graph or filesystem. The caller can th
 
 ## Safety and compatibility decisions
 
-- No changes to `graph_store.Reader` or graph schema.
+- No changes to `graph_store.ContextQueryReader` or graph schema.
 - No mutation of unresolved edges during hydration.
 - Missing source files are visible as `available=false` with an error message; they do not hide the vulnerability path.
 - Source paths are constrained to the configured root to prevent path traversal and ordinary symlink escape.

@@ -47,28 +47,25 @@ type CallPathResult struct {
 
 // CallPathTracer is shared by MCP and application-level callers.
 type CallPathTracer struct {
-	reader        graph_store.Reader
-	contextReader graph_store.ContextQueryReader
+	reader graph_store.ContextQueryReader
 }
 
-// Deprecated: use NewContextCallPathTracer for production queries. This
-// constructor cannot propagate backend errors through the legacy Reader API.
-func NewCallPathTracer(reader graph_store.Reader) *CallPathTracer {
-	return &CallPathTracer{reader: reader}
-}
-
-// NewContextCallPathTracer creates a tracer that cannot fall back to
-// synchronous Reader calls.
+// NewCallPathTracer creates a tracer over the strict context-aware reader.
 func NewContextCallPathTracer(reader graph_store.ContextQueryReader) *CallPathTracer {
 	if reader == nil {
 		return &CallPathTracer{}
 	}
-	return &CallPathTracer{contextReader: reader}
+	return &CallPathTracer{reader: reader}
+}
+
+// NewCallPathTracer is retained as the primary constructor name.
+func NewCallPathTracer(reader graph_store.ContextQueryReader) *CallPathTracer {
+	return NewContextCallPathTracer(reader)
 }
 
 // Trace performs a bounded bidirectional search for shortest call paths.
 func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, policy CallPathPolicy) (CallPathResult, error) {
-	if t == nil || (t.reader == nil && t.contextReader == nil) {
+	if t == nil || t.reader == nil {
 		return CallPathResult{}, nil
 	}
 	if err := ctx.Err(); err != nil {
@@ -145,29 +142,14 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 }
 
 func (t *CallPathTracer) node(ctx context.Context, id string) (*basetypes.Node, error) {
-	if t.contextReader != nil {
-		return t.contextReader.GetNodeContext(ctx, id)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return t.reader.GetNode(id), nil
+	return t.reader.GetNodeContext(ctx, id)
 }
 
 func (t *CallPathTracer) edges(ctx context.Context, id string, reverse bool) ([]*basetypes.Edge, error) {
-	if t.contextReader != nil {
-		if reverse {
-			return t.contextReader.GetInEdgesContext(ctx, id)
-		}
-		return t.contextReader.GetOutEdgesContext(ctx, id)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
 	if reverse {
-		return t.reader.GetInEdges(id), nil
+		return t.reader.GetInEdgesContext(ctx, id)
 	}
-	return t.reader.GetOutEdges(id), nil
+	return t.reader.GetOutEdgesContext(ctx, id)
 }
 
 func (t *CallPathTracer) bidirectional(ctx context.Context, sourceID, targetID string, policy CallPathPolicy, result *CallPathResult, addGap func(CallPathGap)) (int, map[string]int, map[string]int, map[string][]*basetypes.Edge, map[string][]*basetypes.Edge, error) {

@@ -34,7 +34,7 @@ func (s *Service) FindEntrypoints(req FindEntrypointsRequest) (FindEntrypointsRe
 	findings := make([]EntrypointFinding, 0, limit)
 	scanned := 0
 	for _, kind := range deadCodeNodeKinds {
-		for node := range s.store.NodesByKind(kind) {
+		for _, node := range readNodesByKind(s.store, kind) {
 			if scanned >= budget {
 				return FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: true, TruncationReason: truncationScanBudget}, nil
 			}
@@ -49,7 +49,7 @@ func (s *Service) FindEntrypoints(req FindEntrypointsRequest) (FindEntrypointsRe
 			findings = append(findings, EntrypointFinding{
 				Node:     nodeInfo(node),
 				Kinds:    kinds,
-				Evidence: entrypointEvidence(s.store.GetInEdges(node.ID)),
+				Evidence: entrypointEvidence(readInEdges(s.store, node.ID)),
 			})
 		}
 	}
@@ -101,18 +101,18 @@ func (s *Service) DeadCodeCandidates(req DeadCodeCandidatesRequest) (DeadCodeCan
 	return result, nil
 }
 
-func deadCodeCandidates(store graph_store.Reader) []*basetypes.Node {
+func deadCodeCandidates(store graph_store.ContextReadPort) []*basetypes.Node {
 	if optimized, ok := store.(graph_store.DeadCodeCandidator); ok {
 		return optimized.DeadCodeCandidates(deadCodeNodeKinds, deadCodeIncomingKinds)
 	}
 	return deadCodeFallback(store)
 }
 
-func deadCodeFallback(store graph_store.Reader) []*basetypes.Node {
+func deadCodeFallback(store graph_store.ContextReadPort) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0)
 	for _, kind := range deadCodeNodeKinds {
-		for node := range store.NodesByKind(kind) {
-			if node != nil && !hasIncomingCall(store.GetInEdges(node.ID)) {
+		for _, node := range readNodesByKind(store, kind) {
+			if node != nil && !hasIncomingCall(readInEdges(store, node.ID)) {
 				out = append(out, node)
 			}
 		}
@@ -124,12 +124,12 @@ func entrypointAllowed(node *basetypes.Node, req FindEntrypointsRequest) bool {
 	return nodeAllowed(node, req.RepoPrefix, "", nil) && (req.IncludeTests || !isTestNode(node))
 }
 
-func deadCodeAllowed(store graph_store.Reader, node *basetypes.Node, req DeadCodeCandidatesRequest) bool {
+func deadCodeAllowed(store graph_store.ContextReadPort, node *basetypes.Node, req DeadCodeCandidatesRequest) bool {
 	entryRequest := FindEntrypointsRequest{RepoPrefix: req.RepoPrefix, IncludeTests: req.IncludeTests, Limit: req.Limit}
 	if !entrypointAllowed(node, entryRequest) || len(entrypointKinds(node)) > 0 {
 		return false
 	}
-	return len(entrypointEvidence(store.GetInEdges(node.ID))) == 0
+	return len(entrypointEvidence(readInEdges(store, node.ID))) == 0
 }
 
 func entrypointKinds(node *basetypes.Node) []string {

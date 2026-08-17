@@ -21,10 +21,10 @@ func RawFromQueryResult(result QueryResult) RawVulnerabilityResult {
 }
 
 // RawFromQueryResultWithReader converts a query result and loads its original graph nodes.
-// Deprecated: use RawFromQueryResult and hydrate through a context-aware
-// reader in the production composition root.
-func RawFromQueryResultWithReader(result QueryResult, reader graph_store.Reader) RawVulnerabilityResult {
-	return RawVulnerabilityResult{QueryResult: result, Nodes: collectResultNodes(reader, result)}
+// The name is retained for source compatibility; reads use the strict context contract.
+func RawFromQueryResultWithReader(result QueryResult, reader graph_store.ContextQueryReader) RawVulnerabilityResult {
+	nodes, _ := collectResultNodesContext(context.Background(), reader, result)
+	return RawVulnerabilityResult{QueryResult: result, Nodes: nodes}
 }
 
 // Raw returns an ordinary query result in the raw vulnerability result form.
@@ -35,7 +35,7 @@ func (r QueryResult) Raw() RawVulnerabilityResult {
 // RawWithReader converts a query result and loads its original graph nodes.
 // Deprecated: use Raw and context-aware hydration in the production
 // composition root.
-func (r QueryResult) RawWithReader(reader graph_store.Reader) RawVulnerabilityResult {
+func (r QueryResult) RawWithReader(reader graph_store.ContextQueryReader) RawVulnerabilityResult {
 	return RawFromQueryResultWithReader(r, reader)
 }
 
@@ -146,15 +146,13 @@ type HydrateOptions struct {
 
 // PathHydrator expands graph IDs into node metadata and optional source snippets.
 type PathHydrator struct {
-	reader        graph_store.Reader
-	contextReader graph_store.ContextNodeReader
-	source        SourceProvider
-	options       HydrateOptions
+	reader  graph_store.ContextQueryReader
+	source  SourceProvider
+	options HydrateOptions
 }
 
-// NewPathHydrator creates a read-only path hydrator over a graph reader.
-// Deprecated: use NewContextPathHydrator for production queries.
-func NewPathHydrator(reader graph_store.Reader, source SourceProvider, options ...HydrateOptions) *PathHydrator {
+// NewPathHydrator creates a hydrator whose graph reads honor request context.
+func NewPathHydrator(reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) *PathHydrator {
 	configured := HydrateOptions{IncludeDefinitions: true, IncludeCallSites: true}
 	if len(options) > 0 {
 		configured = options[0]
@@ -162,12 +160,7 @@ func NewPathHydrator(reader graph_store.Reader, source SourceProvider, options .
 	return &PathHydrator{reader: reader, source: source, options: configured}
 }
 
-// NewContextPathHydrator creates a hydrator whose graph reads honor the
-// request context and never fall back to synchronous Reader calls.
+// NewContextPathHydrator is an explicit alias for the context-aware hydrator.
 func NewContextPathHydrator(reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) *PathHydrator {
-	configured := HydrateOptions{IncludeDefinitions: true, IncludeCallSites: true}
-	if len(options) > 0 {
-		configured = options[0]
-	}
-	return &PathHydrator{contextReader: reader, source: source, options: configured}
+	return NewPathHydrator(reader, source, options...)
 }

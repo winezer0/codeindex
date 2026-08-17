@@ -172,7 +172,7 @@ func (r *SeedResolver) importBindings(ctx context.Context, query SeedQuery, call
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	if r.contextBinding == nil && r.binding == nil {
+	if r.contextBinding == nil {
 		return nil, nil
 	}
 	filePath, repoPrefix, projectID := query.FilePath, query.RepoPrefix, query.ProjectID
@@ -188,10 +188,7 @@ func (r *SeedResolver) importBindings(ctx context.Context, query SeedQuery, call
 	if filePath == "" {
 		return nil, nil
 	}
-	if r.contextBinding != nil {
-		return r.contextBinding.ListImportBindingsContext(ctx, repoPrefix, projectID, filePath)
-	}
-	return r.binding.ListImportBindings(repoPrefix, projectID, filePath)
+	return r.contextBinding.ListImportBindingsContext(ctx, repoPrefix, projectID, filePath)
 }
 
 func (r *SeedResolver) inferReceiver(ctx context.Context, caller *basetypes.Node, query SeedQuery, receiver string) (receiverInfo, error) {
@@ -260,22 +257,13 @@ func (r *SeedResolver) typeFromEdges(ctx context.Context, local *basetypes.Node)
 }
 
 func (r *SeedResolver) allNodes(ctx context.Context) ([]*basetypes.Node, error) {
-	if r.contextReader != nil {
-		return r.contextReader.AllNodesContext(ctx)
-	}
-	return r.reader.AllNodes(), nil
+	return r.contextReader.AllNodesContext(ctx)
 }
 
 func (r *SeedResolver) getOutEdges(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
-	if r.contextReader != nil {
-		return r.contextReader.GetOutEdgesContext(ctx, nodeID)
-	}
-	return r.reader.GetOutEdges(nodeID), nil
+	return r.contextReader.GetOutEdgesContext(ctx, nodeID)
 }
 
 func (r *SeedResolver) getInEdges(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
-	if r.contextReader != nil {
-		return r.contextReader.GetInEdgesContext(ctx, nodeID)
-	}
-	return r.reader.GetInEdges(nodeID), nil
+	return r.contextReader.GetInEdgesContext(ctx, nodeID)
 }

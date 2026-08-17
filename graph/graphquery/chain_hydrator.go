@@ -84,16 +84,14 @@ func (h *PathHydrator) hydrateNode(ctx context.Context, nodeID string, rawNodes 
 		if node := rawNodes[nodeID]; node != nil {
 			return h.hydrateResolvedNode(ctx, node)
 		}
-		if h.contextReader != nil {
-			node, err := h.contextReader.GetNodeContext(ctx, nodeID)
+		if h.reader != nil {
+			node, err := h.reader.GetNodeContext(ctx, nodeID)
 			if err != nil {
 				return NodeSnapshot{}, err
 			}
 			if node != nil {
 				return h.hydrateResolvedNode(ctx, node)
 			}
-		} else if node := h.reader.GetNode(nodeID); node != nil {
-			return h.hydrateResolvedNode(ctx, node)
 		}
 	}
 	if node := rawNodes[nodeID]; node != nil {
@@ -277,36 +275,6 @@ func cloneNodeMap(nodes map[string]*basetypes.Node) map[string]*basetypes.Node {
 		copyNodes[id] = &copyNode
 	}
 	return copyNodes
-}
-
-// collectResultNodes loads all path and endpoint nodes available from a graph reader.
-func collectResultNodes(reader graph_store.Reader, result QueryResult, candidateGroups ...[]SeedCandidate) map[string]*basetypes.Node {
-	if reader == nil {
-		return nil
-	}
-	ids := make([]string, 0)
-	seen := make(map[string]struct{})
-	for _, path := range result.Paths {
-		for _, id := range path.Nodes {
-			if id != "" {
-				if _, exists := seen[id]; !exists {
-					seen[id] = struct{}{}
-					ids = append(ids, id)
-				}
-			}
-		}
-	}
-	for _, candidates := range candidateGroups {
-		for _, candidate := range candidates {
-			if candidate.Node != nil && candidate.Node.ID != "" {
-				if _, exists := seen[candidate.Node.ID]; !exists {
-					seen[candidate.Node.ID] = struct{}{}
-					ids = append(ids, candidate.Node.ID)
-				}
-			}
-		}
-	}
-	return cloneNodeMap(reader.GetNodesByIDs(ids))
 }
 
 func collectResultNodesContext(ctx context.Context, reader graph_store.ContextNodeReader, result QueryResult, candidateGroups ...[]SeedCandidate) (map[string]*basetypes.Node, error) {

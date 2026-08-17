@@ -10,14 +10,13 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func TestContextComponentsRejectLegacyReader(t *testing.T) {
+func TestContextComponentsRejectNilReader(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
-	legacy := readerOnlyAdapter{Reader: graph}
-	if _, err := NewContextChainQueryService(legacy, nil); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
+	if _, err := NewContextChainQueryService(nil, nil); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
 		t.Fatalf("chain service error = %v, want ErrContextReaderUnavailable", err)
 	}
-	if _, err := QueryRelations(context.Background(), legacy, RelationQueryRequest{NodeID: "source"}); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
+	if _, err := QueryRelations(context.Background(), nil, RelationQueryRequest{NodeID: "source"}); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
 		t.Fatalf("relation query error = %v, want ErrContextReaderUnavailable", err)
 	}
 }

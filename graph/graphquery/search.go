@@ -9,24 +9,17 @@ import (
 
 // NewDefaultQueryEngine creates an engine with route and method dispatch
 // projections enabled by policy.
-//
-// Deprecated: use NewDefaultContextQueryEngine for production queries. This
-// constructor remains for legacy adapters and unit tests.
-func NewDefaultQueryEngine(reader graph_store.Reader) *QueryEngine {
-	return NewQueryEngine(reader, NewRouteProjector(reader), NewDispatchProjector(reader))
+func NewDefaultQueryEngine(reader graph_store.ContextQueryReader) *QueryEngine {
+	return NewContextQueryEngine(reader, NewRouteProjector(reader), NewDispatchProjector(reader))
 }
 
-// NewDefaultContextQueryEngine creates a compatibility query engine from an
-// arbitrary reader value.
-// Deprecated: use NewContextQueryEngineWithContext with ContextQueryReader.
-func NewDefaultContextQueryEngine(reader any) (*QueryEngine, error) {
+// NewDefaultContextQueryEngine creates a context-aware query engine.
+func NewDefaultContextQueryEngine(reader graph_store.ContextQueryReader) (*QueryEngine, error) {
 	return NewDefaultContextQueryEngineWithContext(context.Background(), reader)
 }
 
-// NewDefaultContextQueryEngineWithContext builds a compatibility query engine
-// after validating the context reader at runtime.
-// Deprecated: use NewContextQueryEngineWithContext with ContextQueryReader.
-func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader any) (*QueryEngine, error) {
+// NewDefaultContextQueryEngineWithContext builds a query engine under ctx.
+func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
@@ -153,10 +146,9 @@ type QueryEngine struct {
 	view *GraphView
 }
 
-// NewQueryEngine creates a query engine over an existing graph reader and projections.
-// Deprecated: use NewContextQueryEngine for production queries.
-func NewQueryEngine(reader graph_store.Reader, projectors ...Projector) *QueryEngine {
-	return &QueryEngine{view: NewGraphView(reader, projectors...)}
+// NewQueryEngine creates a query engine over an existing context reader and projections.
+func NewQueryEngine(reader graph_store.ContextQueryReader, projectors ...Projector) *QueryEngine {
+	return &QueryEngine{view: NewContextGraphView(reader, projectors...)}
 }
 
 // NewContextQueryEngine creates an engine over the complete context-aware

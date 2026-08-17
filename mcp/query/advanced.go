@@ -44,11 +44,11 @@ func (s *Service) RiskHotspots(req RiskHotspotsRequest) (RiskHotspotsResult, err
 	return RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 5*entrypoint_reachable"}, nil
 }
 
-func entrypointReachability(store graph_store.Reader, nodes []*basetypes.Node, budget int) map[string]bool {
+func entrypointReachability(store graph_store.ContextReadPort, nodes []*basetypes.Node, budget int) map[string]bool {
 	reachable := make(map[string]bool)
 	queue := make([]string, 0)
 	for _, node := range nodes {
-		if len(entrypointKinds(node)) > 0 || len(entrypointEvidence(store.GetInEdges(node.ID))) > 0 {
+		if len(entrypointKinds(node)) > 0 || len(entrypointEvidence(readInEdges(store, node.ID))) > 0 {
 			reachable[node.ID] = true
 			queue = append(queue, node.ID)
 		}
@@ -56,7 +56,7 @@ func entrypointReachability(store graph_store.Reader, nodes []*basetypes.Node, b
 	for len(queue) > 0 && budget > 0 {
 		id := queue[0]
 		queue = queue[1:]
-		for _, edge := range store.GetOutEdges(id) {
+		for _, edge := range readOutEdges(store, id) {
 			budget--
 			if budget < 0 || edge == nil || edge.Kind != basetypes.EdgeCalls || reachable[edge.To] {
 				continue
@@ -68,10 +68,10 @@ func entrypointReachability(store graph_store.Reader, nodes []*basetypes.Node, b
 	return reachable
 }
 
-func hotspotNodes(store graph_store.Reader, repo string) []*basetypes.Node {
+func hotspotNodes(store graph_store.ContextReadPort, repo string) []*basetypes.Node {
 	out := make([]*basetypes.Node, 0)
 	for _, kind := range deadCodeNodeKinds {
-		for node := range store.NodesByKind(kind) {
+		for _, node := range readNodesByKind(store, kind) {
 			if nodeAllowed(node, repo, "", nil) {
 				out = append(out, node)
 			}
@@ -80,7 +80,7 @@ func hotspotNodes(store graph_store.Reader, repo string) []*basetypes.Node {
 	return out
 }
 
-func hotspotFans(store graph_store.Reader, nodes []*basetypes.Node) map[string]graph_store.NodeFanRow {
+func hotspotFans(store graph_store.ContextReadPort, nodes []*basetypes.Node) map[string]graph_store.NodeFanRow {
 	ids := make([]string, 0, len(nodes))
 	for _, node := range nodes {
 		ids = append(ids, node.ID)
@@ -93,7 +93,7 @@ func hotspotFans(store graph_store.Reader, nodes []*basetypes.Node) map[string]g
 		return out
 	}
 	for _, node := range nodes {
-		out[node.ID] = graph_store.NodeFanRow{NodeID: node.ID, FanIn: countEdges(store.GetInEdges(node.ID), basetypes.EdgeCalls), FanOut: countEdges(store.GetOutEdges(node.ID), basetypes.EdgeCalls)}
+		out[node.ID] = graph_store.NodeFanRow{NodeID: node.ID, FanIn: countEdges(readInEdges(store, node.ID), basetypes.EdgeCalls), FanOut: countEdges(readOutEdges(store, node.ID), basetypes.EdgeCalls)}
 	}
 	return out
 }
@@ -157,7 +157,7 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 			scanImpactDepthBoundary(s, current.id, seen, &depthBound)
 			continue
 		}
-		for _, edge := range s.store.GetInEdges(current.id) {
+		for _, edge := range readInEdges(s.store, current.id) {
 			result.ScannedEdges++
 			if result.ScannedEdges > budget {
 				result.Truncated = true
@@ -169,7 +169,7 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 			}
 			seen[edge.From] = true
 			result.ScannedNodes++
-			node := s.store.GetNode(edge.From)
+			node := readNode(s.store, edge.From)
 			if node == nil {
 				continue
 			}
@@ -195,7 +195,7 @@ func (s *Service) DependencyImpact(req DependencyImpactRequest) (DependencyImpac
 
 // scanImpactDepthBoundary checks whether unvisited nodes exist beyond the depth boundary.
 func scanImpactDepthBoundary(s *Service, id string, seen map[string]bool, depthBound *bool) {
-	for _, edge := range s.store.GetInEdges(id) {
+	for _, edge := range readInEdges(s.store, id) {
 		if edge == nil || !impactKinds[edge.Kind] {
 			continue
 		}
@@ -228,7 +228,7 @@ func (s *Service) ExplainNodeEdges(req ExplainNodeEdgesRequest) (ExplainNodeEdge
 		limit = defaultMaxEdges
 	}
 	groups := map[basetypes.EdgeKind][]EdgeInfo{}
-	for _, edges := range [][]*basetypes.Edge{s.store.GetInEdges(node.ID), s.store.GetOutEdges(node.ID)} {
+	for _, edges := range [][]*basetypes.Edge{readInEdges(s.store, node.ID), readOutEdges(s.store, node.ID)} {
 		for _, edge := range edges {
 			if edge != nil && len(groups[edge.Kind]) < limit {
 				groups[edge.Kind] = append(groups[edge.Kind], edgeInfo(edge))

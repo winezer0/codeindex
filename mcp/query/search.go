@@ -57,14 +57,14 @@ func (s *Service) decorateResolution(hits []SymbolSearchHit, req SearchSymbolsRe
 }
 
 func (s *Service) exactCandidateCount(req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) int {
-	if node := s.store.GetNode(req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
+	if node := readNode(s.store, req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
 		return 1
 	}
-	if node := s.store.GetNodeByQualName(req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
+	if node := readNodeByQualName(s.store, req.Query); nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
 		return 1
 	}
 	count := 0
-	for _, node := range s.store.FindNodesByName(req.Query) {
+	for _, node := range readNodesByName(s.store, req.Query) {
 		if nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {
 			count++
 		}
@@ -130,7 +130,7 @@ func (s *Service) filterFTSHits(
 ) []SymbolSearchHit {
 	out := make([]SymbolSearchHit, 0, min(len(hits), limit))
 	for _, h := range hits {
-		n := s.store.GetNode(h.NodeID)
+		n := readNode(s.store, h.NodeID)
 		if !nodeAllowed(n, repoPrefix, language, kindFilter) {
 			continue
 		}
@@ -147,9 +147,9 @@ func (s *Service) searchSymbolsFallback(
 	limit int,
 	kindFilter map[basetypes.NodeKind]bool,
 ) []SymbolSearchHit {
-	candidates := append([]*basetypes.Node{}, s.store.FindNodesByName(req.Query)...)
+	candidates := append([]*basetypes.Node{}, readNodesByName(s.store, req.Query)...)
 	if len(candidates) < limit {
-		candidates = append(candidates, s.store.FindNodesByNameContaining(req.Query, limit*2)...)
+		candidates = append(candidates, readNodesContaining(s.store, req.Query, limit*2)...)
 	}
 	sortNodes(candidates)
 	out := make([]SymbolSearchHit, 0, limit)
@@ -180,8 +180,8 @@ func (s *Service) symbolHit(n *basetypes.Node, score float64) SymbolSearchHit {
 	return SymbolSearchHit{
 		Node:     nodeInfo(n),
 		Score:    score,
-		InEdges:  edgeInfos(s.store.GetInEdges(n.ID), defaultMaxEdges, nil),
-		OutEdges: edgeInfos(s.store.GetOutEdges(n.ID), defaultMaxEdges, nil),
+		InEdges:  edgeInfos(readInEdges(s.store, n.ID), defaultMaxEdges, nil),
+		OutEdges: edgeInfos(readOutEdges(s.store, n.ID), defaultMaxEdges, nil),
 	}
 }
 

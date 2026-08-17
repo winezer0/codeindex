@@ -10,8 +10,9 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-var _ graph_store.ContextReaderV2 = (*Store)(nil)
 var _ graph_store.ContextQueryReader = (*Store)(nil)
+var _ graph_store.ContextNodeQueryReader = (*Store)(nil)
+var _ graph_store.ContextReadPort = (*Store)(nil)
 var _ graph_store.ContextImportBindingReader = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
 
@@ -249,6 +250,91 @@ func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.Gr
 		return out, err
 	}
 	return out, contextErr(ctx)
+}
+
+func (s *Store) GetNodeByQualNameContext(ctx context.Context, name string) (*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := queryNodesRowsContext(ctx, s.db, `SELECT `+lookupNodeCols+` FROM nodes WHERE qual_name = ? LIMIT 1`, name)
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	return rows[0], nil
+}
+
+func (s *Store) FindNodesByNameContext(ctx context.Context, name string) ([]*basetypes.Node, error) {
+	return queryNodesRowsContext(ctx, s.db, `SELECT `+lookupNodeCols+` FROM nodes WHERE name = ?`, name)
+}
+
+func (s *Store) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
+	if name == "" {
+		return nil, nil
+	}
+	query := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE LOWER(name) LIKE ? ESCAPE '\' ORDER BY id`
+	args := []any{strings.ToLower("%" + escapeLikePattern(name) + "%")}
+	if limit > 0 {
+		query += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	return queryNodesRowsContext(ctx, s.db, query, args...)
+}
+
+func (s *Store) GetFileNodesContext(ctx context.Context, path string) ([]*basetypes.Node, error) {
+	return queryNodesRowsContext(ctx, s.db, `SELECT `+lookupNodeCols+` FROM nodes WHERE file_path = ?`, path)
+}
+
+func (s *Store) GetRepoNodesContext(ctx context.Context, repo string) ([]*basetypes.Node, error) {
+	return queryNodesRowsContext(ctx, s.db, `SELECT `+lookupNodeCols+` FROM nodes WHERE repo_prefix = ?`, repo)
+}
+
+func (s *Store) RepoPrefixesContext(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT repo_prefix FROM nodes WHERE repo_prefix <> '' ORDER BY repo_prefix`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		out = append(out, value)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetRepoEdgesContext(ctx context.Context, repo string) ([]*basetypes.Edge, error) {
+	query := `SELECT ` + lookupEdgeCols + ` FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`
+	return queryEdgesRowsContext(ctx, s.db, query, repo)
+}
+
+func (s *Store) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
+	return queryNodesRowsContext(ctx, s.db, `SELECT `+lookupNodeCols+` FROM nodes WHERE kind = ?`, string(kind))
+}
+
+func (s *Store) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind) ([]*basetypes.Edge, error) {
+	return queryEdgesRowsContext(ctx, s.db, `SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
+}
+
+func (s *Store) NodeCountContext(ctx context.Context) (int, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes`).Scan(&count)
+	return count, err
+}
+
+func (s *Store) EdgeCountContext(ctx context.Context) (int, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges`).Scan(&count)
+	return count, err
+}
+
+func (s *Store) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
+	if err := contextErr(ctx); err != nil {
+		return 0, err
+	}
+	return s.EdgeIdentityRevisions(), nil
 }
 
 func scanStatsContext(ctx context.Context, stmt *sql.Stmt, add func(string, int)) error {

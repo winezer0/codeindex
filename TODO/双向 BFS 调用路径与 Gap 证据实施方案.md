@@ -17,7 +17,7 @@
 
 ### 2.1 已有能力
 
-- `graph/graph_store.Reader` 同时提供 `GetInEdges`、`GetOutEdges`，memory 和 SQLite 都实现了同一只读接口。
+- `graph/graph_store.ContextQueryReader` 同时提供 `GetInEdgesContext`、`GetOutEdgesContext`，memory 和 SQLite 都实现了同一只读接口。
 - `graph/graphquery` 已存在 `QueryBetween` 和双向搜索雏形，也有 `RouteProjector`、`DispatchProjector`。
 - `mcp/contract.EdgeInfo` 已返回 `kind`、`origin`、`tier`、`via`，可以复用为 Gap 的边证据载体。
 - `TraceCallPath` 已统计 `scanned_nodes`、`scanned_edges`，并支持 `limit`、`max_depth`、`scan_budget`。
@@ -120,7 +120,7 @@ Gap {
 
 ### 5.1 统一查询视图
 
-在 `graph/graphquery` 增加可复用的调用路径追踪器，MCP 只做请求/结果适配，不在 `mcp/query` 重写 BFS。追踪器依赖 `graph_store.Reader` 和一个可配置的查询视图：
+在 `graph/graphquery` 增加可复用的调用路径追踪器，MCP 只做请求/结果适配，不在 `mcp/query` 重写 BFS。追踪器依赖 `graph_store.ContextQueryReader` 和一个可配置的查询视图：
 
 1. 原始边由 `GetOutEdges`/`GetInEdges` 提供。
 2. 调用路径默认允许 `EdgeCalls`。

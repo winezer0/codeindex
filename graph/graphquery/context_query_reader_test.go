@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// contextOnlyReader intentionally implements no legacy graph_store.Reader
+// contextOnlyReader intentionally implements only the context graph reader
 // methods. It verifies that the context query path has no hidden Reader cast.
 type contextOnlyReader struct {
 	nodes []*basetypes.Node

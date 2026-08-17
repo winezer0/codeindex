@@ -45,6 +45,21 @@ func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, n
 	return FilterEdges(edges, opts), nil
 }
 
+func AllEdges(reader graph_store.ContextSnapshotReader, opts FilterOptions) []*basetypes.Edge {
+	edges, _ := AllEdgesContext(context.Background(), reader, opts)
+	return edges
+}
+
+func OutEdges(reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) []*basetypes.Edge {
+	edges, _ := OutEdgesContext(context.Background(), reader, nodeID, opts)
+	return edges
+}
+
+func InEdges(reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) []*basetypes.Edge {
+	edges, _ := InEdgesContext(context.Background(), reader, nodeID, opts)
+	return edges
+}
+
 // FilterOptions defines query-side edge filtering conditions.
 type FilterOptions struct {
 	AllowedKinds       []basetypes.EdgeKind
@@ -78,33 +93,6 @@ const (
 	DiagnosticUnknownFamily = "unknown_relation_family"
 	DiagnosticEmptyFamily   = "empty_relation_family"
 )
-
-// Deprecated: use AllEdgesContext from a context-aware production path.
-// AllEdges returns all edges matching the filter conditions.
-func AllEdges(reader graph_store.Reader, opts FilterOptions) []*basetypes.Edge {
-	if reader == nil {
-		return nil
-	}
-	return FilterEdges(reader.AllEdges(), opts)
-}
-
-// Deprecated: use OutEdgesContext from a context-aware production path.
-// OutEdges returns outgoing edges matching the filter conditions.
-func OutEdges(reader graph_store.Reader, nodeID string, opts FilterOptions) []*basetypes.Edge {
-	if reader == nil {
-		return nil
-	}
-	return FilterEdges(reader.GetOutEdges(nodeID), opts)
-}
-
-// Deprecated: use InEdgesContext from a context-aware production path.
-// InEdges returns incoming edges matching the filter conditions.
-func InEdges(reader graph_store.Reader, nodeID string, opts FilterOptions) []*basetypes.Edge {
-	if reader == nil {
-		return nil
-	}
-	return FilterEdges(reader.GetInEdges(nodeID), opts)
-}
 
 // FilterEdges filters the given edge collection while preserving original order.
 func FilterEdges(edges []*basetypes.Edge, opts FilterOptions) []*basetypes.Edge {

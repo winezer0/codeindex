@@ -207,7 +207,7 @@ func newAnalysisService(t *testing.T) *Service {
 
 func newFallbackAnalysisService(t *testing.T) *Service {
 	t.Helper()
-	service, err := NewService(readerOnly{Reader: newAnalysisStore()})
+	service, err := NewService(readerOnly{ContextReadPort: newAnalysisStore()})
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
@@ -240,7 +240,7 @@ func frameworkEntry(from, to string) *basetypes.Edge {
 }
 
 type readerOnly struct {
-	graph_store.Reader
+	graph_store.ContextReadPort
 }
 
 func entrypointIDs(findings []EntrypointFinding) []string {

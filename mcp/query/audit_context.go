@@ -89,7 +89,7 @@ func (s *Service) auditAnchor(req AuditContextRequest) (NodeInfo, error) {
 	if req.FilePath == "" {
 		return NodeInfo{}, ErrEmptyQuery
 	}
-	nodes := s.store.GetFileNodes(req.FilePath)
+	nodes := readFileNodes(s.store, req.FilePath)
 	if len(nodes) == 0 {
 		return NodeInfo{}, ErrNodeNotFound
 	}
@@ -108,7 +108,7 @@ func (s *Service) FindReachableSinks(req ReachableSinksRequest) (ReachableSinksR
 	}
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	tracker := newQueryBudgetTracker(budget.scanBudget)
-	sinks := matchingNodes(s.store.AllNodes(), req.SinkPatterns, "", "", budget.limit, tracker)
+	sinks := matchingNodes(readAllNodes(s.store), req.SinkPatterns, "", "", budget.limit, tracker)
 	result := ReachableSinksResult{Root: nodeInfo(root)}
 	for _, sink := range sinks {
 		if len(result.Sinks) >= budget.limit {
@@ -146,8 +146,8 @@ func (s *Service) FindSourceToSinkCandidates(req SourceSinkCandidatesRequest) (S
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	tracker := newQueryBudgetTracker(budget.scanBudget)
 	candidateLimit := positiveOrDefault(req.CandidateLimit, budget.limit)
-	sources := matchingNodes(s.store.AllNodes(), req.SourcePatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
-	sinks := matchingNodes(s.store.AllNodes(), req.SinkPatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
+	sources := matchingNodes(readAllNodes(s.store), req.SourcePatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
+	sinks := matchingNodes(readAllNodes(s.store), req.SinkPatterns, req.RepoPrefix, req.Language, candidateLimit, tracker)
 	result := SourceSinkCandidatesResult{ScannedNodes: tracker.stats.scannedNodes}
 	for _, source := range sources {
 		for _, sink := range sinks {

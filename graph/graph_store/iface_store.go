@@ -43,6 +43,11 @@ import (
 //     The lock is owned by the storage backend; callers must **never unlock it**
 //     after obtaining it.
 type Store interface {
+	// All read operations exposed through Store are context-aware. This keeps
+	// parser and resolver callers on the same cancellation/error contract as
+	// GraphQuery while write operations remain synchronous.
+	ContextReadPort
+
 	// ========== Data Write / Modify Methods ==========
 
 	// AddNode adds a single node.

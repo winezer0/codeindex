@@ -14,7 +14,7 @@
 
 codeindex 已具备以下基础，不应重复建设：
 
-- `graph_store.Reader`、Memory/SQLite 存储和 `graphquery` 查询层。
+- `graph_store.ContextReadPort`、Memory/SQLite 存储和 `graphquery` 查询层。
 - 调用、引用、数据流、影响分析、风险热点等 MCP 查询。
 - 边的 `Origin`、`Tier`、`Confidence`、`Via` 等证据字段。
 - `repo_index_state`、文件 mtime、workspace fingerprint、Git SHA 和 extractor version 等索引状态信息。

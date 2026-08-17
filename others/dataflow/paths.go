@@ -1,6 +1,7 @@
 package dataflow
 
 import (
+	"context"
 	"sort"
 	"strings"
 
@@ -71,7 +72,7 @@ func (e *Engine) FindPaths(query Query) QueryResult {
 func (e *Engine) existingIDs(values []string) []string {
 	out := make([]string, 0, len(values))
 	for _, value := range values {
-		if e.g.GetNode(value) != nil {
+		if node, _ := e.g.GetNodeContext(context.Background(), value); node != nil {
 			out = append(out, value)
 		}
 	}
@@ -114,7 +115,8 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 		s.checkDepthBoundary(nodeID, visited)
 		return
 	}
-	edges := append([]*basetypes.Edge(nil), s.engine.g.GetOutEdges(nodeID)...)
+	edgesResult, _ := s.engine.g.GetOutEdgesContext(context.Background(), nodeID)
+	edges := append([]*basetypes.Edge(nil), edgesResult...)
 	sort.SliceStable(edges, func(i, j int) bool { return edgeStableKey(edges[i]) < edgeStableKey(edges[j]) })
 	for _, edge := range edges {
 		if !s.scanEdge(edge) {
@@ -147,7 +149,8 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 }
 
 func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) {
-	edges := append([]*basetypes.Edge(nil), s.engine.g.GetOutEdges(nodeID)...)
+	edgesResult, _ := s.engine.g.GetOutEdgesContext(context.Background(), nodeID)
+	edges := append([]*basetypes.Edge(nil), edgesResult...)
 	sort.SliceStable(edges, func(i, j int) bool { return edgeStableKey(edges[i]) < edgeStableKey(edges[j]) })
 	for _, edge := range edges {
 		if !s.scanEdge(edge) {

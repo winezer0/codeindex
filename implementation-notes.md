@@ -282,7 +282,7 @@
 
 ## 2026-07-26 MCP query capability split
 
-- `graph_store.Reader` now includes repository-prefix and node-kind reads required by query consumers. `mcp.Service` and `others/dataflow.Engine` accept this read-only contract instead of the mutating `graph_store.Store`; indexing and resolver code continue to use `Store`.
+- `graph_store.ContextReadPort` now includes repository-prefix and node-kind reads required by query consumers. `mcp.Service` and `others/dataflow.Engine` accept this read-only contract instead of the mutating `graph_store.Store`; indexing and resolver code continue to use `Store`.
 - `SymbolSearcher` and `VectorSearcher` now contain query operations only. Their mutation/build operations moved to `SymbolIndexWriter` and `VectorIndexWriter`, so future MCP query tools cannot acquire index-write authority merely by supporting search.
 - Added `find_entrypoints`: it reads existing `framework_entry` graph evidence and entry-point metadata, with a constrained Go `main` fallback. It does not rescan source files, preserving the database graph as the MCP query source of truth.
 - Added `dead_code_candidates`: it prefers `DeadCodeCandidator` for backend-side structural filtering and falls back to scanning function/method call in-edges. Framework/main entry points and test code are excluded by default; findings are structural candidates, not deletion recommendations.
@@ -337,7 +337,7 @@
 ## 2026-07-26 query engine consolidation
 
 - Deleted `others/query.Engine` and its package-local tests/design document because no production package imported it.
-- MCP remains the product query orchestration layer and uses the read-only `graph_store.Reader` contract with backend capability fallbacks.
+- MCP remains the product query orchestration layer and uses the read-only `graph_store.ContextReadPort` contract with backend capability fallbacks.
 - The deleted engine held a writable `graph_store.Store` and duplicated capability probing, so wiring it into MCP would have weakened the read/write boundary without adding query behavior.
 
 ## 2026-07-26 SQLite index-to-query integration coverage
@@ -669,7 +669,7 @@
 
 ## 2026-08-12: codeindex graphquery query engine
 
-- Reused the existing `graph/graph_store.Reader` instead of extending the storage interface.
+- Reused the existing context graph read ports instead of extending the storage interface.
 - Added `graph/graphquery` as a read-only query layer with `GraphView` and `QueryEngine`.
 - Route dispatch is projected at query time from `EdgeProvides` into `EdgeRouteDispatches`; no derived edge is persisted.
 - Interface and inheritance dispatch is projected at query time from `EdgeImplements`, `EdgeExtends`, `EdgeMemberOf`, and existing `EdgeOverrides` relations.
@@ -686,7 +686,7 @@
 ## 2026-08-12 Seed-based graph query resolution
 
 - Added `graph/graphquery/SeedResolver` and three seed query entry points. The resolver accepts exact IDs/qualified names plus opt-in expressions such as `db.QueryContext` and returns ranked candidates without changing the graph.
-- Import bindings are consumed through the optional `graph_store.ImportBindingReader`; `graph_store.Reader` itself remains unchanged. Exact import paths outrank package-name fallback, and all fuzzy candidates remain scoped by language, repository, workspace, and project metadata.
+- Import bindings are consumed through the optional `graph_store.ContextImportBindingReader`. Exact import paths outrank package-name fallback, and all fuzzy candidates remain scoped by language, repository, workspace, and project metadata.
 - Canonical unresolved `ToNode` IDs are parsed with `basetypes.ParseUnifiedNodeID`. A contextual unresolved call can therefore resolve through its caller's import binding while preserving the original `UNRS` edge until a separate resolver rewrites it.
 - Resolved caller call edges are treated as high-confidence evidence. Receiver type edges and `database/sql.Open -> DB` return bindings are used before same-project name fallback. Standard-library methods are rejected for an untyped local receiver without compatible SQL evidence.
 - Forward and reverse graph traversal now use one visited set per root, so multiple source/sink seeds do not suppress paths that share an intermediate node. Seed paths expose the minimum of edge and endpoint confidence.
@@ -872,7 +872,7 @@
   length paths, so its test uses `ReturnTopPaths` instead of assuming one
   shortest-path tie break.
 - 2026-08-15: GraphQuery now treats `AllowedFamilies` as a query-only expansion to atomic `EdgeKind` values from `parser/basetypes`; `AllowedKinds` and family selectors form a union, while empty policy behavior remains unchanged. Persisted and projected edges share one filter path, and query paths retain relation context (family, provenance, source location, unresolved/speculative state, and projection source). Reverse traversal keeps original edge objects and TopPaths deduplicates by node plus atomic-edge sequence. Seed exact-location matching accepts explicit `SeedRelations` and defaults to `EdgeCalls`.
-- 2026-08-15: GraphQuery now directly uses `graph_store.Reader`; atomic kind/family/speculative/confidence filtering is implemented in `graph/graphquery` beside traversal and projection policy. The standalone `graph/edgequery` package and its duplicate API were removed, and CLI output now uses the unified GraphQuery filter path.
+- 2026-08-15: GraphQuery uses the context graph read boundary; atomic kind/family/speculative/confidence filtering is implemented in `graph/graphquery` beside traversal and projection policy. The standalone `graph/edgequery` package and its duplicate API were removed, and CLI output now uses the unified GraphQuery filter path.
 - 2026-08-16: Resolver now canonicalizes logical graph paths by replacing
   backslashes with `/` before indexing source files, imports, reachability,
   aliases, callsites, and type relations. MultiIndexer now parses repositories
@@ -919,10 +919,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
   coverage. `graph_store.RequireContextReader` is the explicit migration
   boundary for production query adapters; legacy Readers are rejected rather
   than silently queried synchronously.
-## ContextReaderV2 query boundary
+## Context query boundary
 
-- 生产 graphquery 入口现在要求 `graph_store.ContextReaderV2`，不再把仅实现旧 `Reader` 的对象静默降级为同步读取。
-- `ContextReaderV2` 覆盖节点、邻接、全图快照和统计读取；Memory 与 SQLite 均提供 context-aware 实现，SQLite 使用 `QueryContext`/`QueryRowContext`。
+- 生产 graphquery 入口现在要求 `graph_store.ContextQueryReader`，不再把同步读对象静默降级为 context 查询。
+- `ContextQueryReader` 覆盖节点、邻接、全图快照和统计读取；Memory 与 SQLite 均提供 context-aware 实现，SQLite 使用 `QueryContext`/`QueryRowContext`。
 - 路由、分派投影和 SeedResolver 在 V2 路径中传播取消并返回后端错误；旧 `NewQueryEngine` 及同步 Reader 仅保留兼容用途。
 - `NewDefaultContextQueryEngineWithContext` 将投影构造纳入请求生命周期；`QueryRelations` 和 mgsast codeindexquery 已切换到该入口，避免大图投影构造脱离超时控制。
-- `ContextReaderV2` 拆分为节点、边、快照、统计及组合端口，组件按最小能力依赖；DispatchProjector 的复用仍由 composition root 按 Reader 租约管理，未引入可能导致索引陈旧的全局缓存。
+- `ContextQueryReader` 拆分为节点、边、快照、统计及组合端口，组件按最小能力依赖；DispatchProjector 的复用仍由 composition root 按 context reader 租约管理，未引入可能导致索引陈旧的全局缓存。

@@ -17,8 +17,8 @@ import (
 //   - StatusResult：节点、边、文件、语言、仓库和可选能力统计。
 //   - error：当前实现不产生运行时错误，保留返回值便于 MCP handler 统一处理。
 func (s *Service) CodeindexStatus() (StatusResult, error) {
-	stats := s.store.Stats()
-	repoStats := s.store.RepoStats()
+	stats := readStats(s.store)
+	repoStats := readRepoStats(s.store)
 	result := StatusResult{
 		State:                statusState(stats),
 		QueryContractVersion: QueryContractVersion,
@@ -26,7 +26,7 @@ func (s *Service) CodeindexStatus() (StatusResult, error) {
 		NodeCount:            stats.TotalNodes,
 		EdgeCount:            stats.TotalEdges,
 		FileCount:            countFiles(s.store),
-		RepoPrefixes:         s.store.RepoPrefixes(),
+		RepoPrefixes:         readRepoPrefixes(s.store),
 		ByKind:               stats.ByKind,
 		ByLanguage:           stats.ByLanguage,
 		Capabilities:         capabilities(s.store),
@@ -87,12 +87,8 @@ func preparationResult(status StatusResult) PreparationResult {
 	return result
 }
 
-func countFiles(store graph_store.Reader) int {
-	count := 0
-	for range store.NodesByKind(basetypes.KindFile) {
-		count++
-	}
-	return count
+func countFiles(store graph_store.ContextReadPort) int {
+	return len(readNodesByKind(store, basetypes.KindFile))
 }
 
 func statusState(stats graph_store.GraphStats) string {
@@ -102,7 +98,7 @@ func statusState(stats graph_store.GraphStats) string {
 	return "ready"
 }
 
-func enrichStatusMetadata(store graph_store.Reader, result *StatusResult) error {
+func enrichStatusMetadata(store graph_store.ContextReadPort, result *StatusResult) error {
 	if reporter, ok := store.(graph_store.DBStatReporter); ok {
 		dbBytes, walBytes := reporter.DBStats()
 		result.DBBytes = dbBytes
@@ -155,7 +151,7 @@ func repoIndex(state graph_store.RepoIndexState) RepoIndex {
 	}
 }
 
-func capabilities(store graph_store.Reader) map[string]bool {
+func capabilities(store graph_store.ContextReadPort) map[string]bool {
 	_, symbolSearcher := store.(graph_store.SymbolSearcher)
 	_, bundleSearcher := store.(graph_store.SymbolBundleSearcher)
 	_, deadCode := store.(graph_store.DeadCodeCandidator)

@@ -88,11 +88,6 @@ type constValueEntry struct {
 // early before a different storage implementation is swapped in at runtime.
 var _ graph_store.Store = (*Graph)(nil)
 
-// Compile-time assertion: ensures *Graph fully implements the Reader interface.
-// If the interface later adds a method, or *Graph's corresponding method
-// signature no longer matches, the compiler reports an error immediately,
-// preventing the problem from propagating to distant call sites.
-var _ graph_store.Reader = (*Graph)(nil)
 var _ graph_store.EdgeQueryReader = (*Graph)(nil)
 var _ graph_store.NodeQueryReader = (*Graph)(nil)
 

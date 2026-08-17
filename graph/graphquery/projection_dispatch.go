@@ -11,7 +11,6 @@ import (
 type DispatchProjector struct {
 	forward       map[string][]string
 	backward      map[string][]string
-	reader        graph_store.Reader
 	contextReader graph_store.ContextProjectionReader
 }
 
@@ -21,20 +20,8 @@ type dispatchTypeTarget struct {
 	scope string
 }
 
-// NewDispatchProjector builds a method dispatch index from implementation, inheritance, and membership edges.
-// Deprecated: use NewContextDispatchProjector for production queries.
-func NewDispatchProjector(reader graph_store.Reader) *DispatchProjector {
-	p := &DispatchProjector{reader: reader, forward: make(map[string][]string), backward: make(map[string][]string)}
-	if reader == nil {
-		return p
-	}
-	buildDispatchIndex(p, reader)
-	return p
-}
-
-// NewContextDispatchProjector builds the dispatch index through the complete
-// context-aware reader contract and returns backend errors to the composition
-// root.
+// NewContextDispatchProjector builds the dispatch index through the strict
+// context-aware reader contract.
 func NewContextDispatchProjector(ctx context.Context, reader graph_store.ContextProjectionReader) (*DispatchProjector, error) {
 	p := &DispatchProjector{
 		contextReader: reader,
@@ -48,6 +35,13 @@ func NewContextDispatchProjector(ctx context.Context, reader graph_store.Context
 		return nil, err
 	}
 	return p, nil
+}
+
+// NewDispatchProjector is the primary constructor name. It uses a background
+// context for callers that do not need construction-time cancellation.
+func NewDispatchProjector(reader graph_store.ContextProjectionReader) *DispatchProjector {
+	p, _ := NewContextDispatchProjector(context.Background(), reader)
+	return p
 }
 
 // Outgoing returns interface-to-concrete method dispatch edges.
@@ -96,13 +90,6 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) [
 		})
 	}
 	return out
-}
-
-func buildDispatchIndex(p *DispatchProjector, reader graph_store.Reader) {
-	nodes := reader.AllNodes()
-	edges := reader.AllEdges()
-	nodesByID := reader.GetNodesByIDs(dispatchNodeIDs(edges))
-	buildDispatchIndexFrom(p, nodes, edges, nodesByID)
 }
 
 func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader graph_store.ContextProjectionReader) error {

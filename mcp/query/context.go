@@ -27,8 +27,8 @@ func (s *Service) GetSymbolContext(req SymbolContextRequest) (SymbolContextResul
 		limit = defaultMaxEdges
 	}
 	kinds := edgeKindSet(req.EdgeKinds)
-	inEdges := s.store.GetInEdges(n.ID)
-	outEdges := s.store.GetOutEdges(n.ID)
+	inEdges := readInEdges(s.store, n.ID)
+	outEdges := readOutEdges(s.store, n.ID)
 	result := SymbolContextResult{
 		Node:      nodeInfo(n),
 		InEdges:   edgeInfos(inEdges, limit, kinds),
@@ -37,7 +37,7 @@ func (s *Service) GetSymbolContext(req SymbolContextRequest) (SymbolContextResul
 		Callees:   s.nodesFromEdges(outEdges, false, basetypes.EdgeCalls, limit),
 		DataFlows: s.symbolDataflowEdges(n.ID, inEdges, outEdges, limit),
 	}
-	if req.ID == "" && req.Query != "" && len(s.store.FindNodesByName(req.Query)) > 1 {
+	if req.ID == "" && req.Query != "" && len(readNodesByName(s.store, req.Query)) > 1 {
 		result.Uncertainties = []string{"symbol_query_is_ambiguous"}
 	}
 	return result, nil
@@ -63,7 +63,7 @@ func (s *Service) nodesFromEdges(
 			continue
 		}
 		seen[id] = true
-		if n := s.store.GetNode(id); n != nil {
+		if n := readNode(s.store, id); n != nil {
 			out = append(out, nodeInfo(n))
 		}
 		if len(out) >= limit {
@@ -110,16 +110,16 @@ func (s *Service) symbolDataflowEdges(
 		if e.Kind != basetypes.EdgeParamOf && e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		out = append(out, dataflowEdges(s.store.GetInEdges(e.From), s.store.GetOutEdges(e.From), limit-len(out))...)
+		out = append(out, dataflowEdges(readInEdges(s.store, e.From), readOutEdges(s.store, e.From), limit-len(out))...)
 		if len(out) >= limit {
 			return out
 		}
 	}
-	for _, e := range s.store.GetOutEdges(nodeID) {
+	for _, e := range readOutEdges(s.store, nodeID) {
 		if e == nil || e.Kind != basetypes.EdgeDefines {
 			continue
 		}
-		out = append(out, dataflowEdges(s.store.GetInEdges(e.To), s.store.GetOutEdges(e.To), limit-len(out))...)
+		out = append(out, dataflowEdges(readInEdges(s.store, e.To), readOutEdges(s.store, e.To), limit-len(out))...)
 		if len(out) >= limit {
 			return out
 		}

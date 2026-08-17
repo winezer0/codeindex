@@ -21,9 +21,8 @@ type ChainQueryService struct {
 	hydrator *PathHydrator
 }
 
-// NewChainQueryService creates a chain query service over a graph reader.
-// Deprecated: use NewContextChainQueryService for production queries.
-func NewChainQueryService(reader graph_store.Reader, source SourceProvider, options ...HydrateOptions) *ChainQueryService {
+// NewChainQueryService creates a chain query service over a context reader.
+func NewChainQueryService(reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) *ChainQueryService {
 	return &ChainQueryService{
 		engine:   NewDefaultQueryEngine(reader),
 		hydrator: NewPathHydrator(reader, source, options...),
@@ -32,7 +31,7 @@ func NewChainQueryService(reader graph_store.Reader, source SourceProvider, opti
 
 // NewContextChainQueryService creates the production chain service over the
 // complete context-aware graph reader contract.
-func NewContextChainQueryService(reader any, source SourceProvider, options ...HydrateOptions) (*ChainQueryService, error) {
+func NewContextChainQueryService(reader graph_store.ContextQueryReader, source SourceProvider, options ...HydrateOptions) (*ChainQueryService, error) {
 	contextReader, err := graph_store.RequireContextQueryReader(reader)
 	if err != nil {
 		return nil, err

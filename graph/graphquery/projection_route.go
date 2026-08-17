@@ -9,24 +9,17 @@ import (
 
 // RouteProjector derives route-to-handler dispatch edges from Provides edges.
 type RouteProjector struct {
-	reader        graph_store.Reader
-	contextReader graph_store.ContextGraphReader
+	reader graph_store.ContextGraphReader
 }
 
-// NewRouteProjector creates a route relation projector over reader.
-// Deprecated: use NewContextRouteProjector for production queries.
-func NewRouteProjector(reader graph_store.Reader) *RouteProjector {
-	projector := &RouteProjector{reader: reader}
-	if contextReader, ok := reader.(graph_store.ContextGraphReader); ok {
-		projector.contextReader = contextReader
-	}
-	return projector
-}
-
-// NewContextRouteProjector creates a route projector without retaining the
-// legacy Reader dependency.
+// NewContextRouteProjector creates a route projector over the strict reader.
 func NewContextRouteProjector(reader graph_store.ContextQueryReader) *RouteProjector {
-	return &RouteProjector{contextReader: reader}
+	return &RouteProjector{reader: reader}
+}
+
+// NewRouteProjector is the primary constructor name.
+func NewRouteProjector(reader graph_store.ContextQueryReader) *RouteProjector {
+	return NewContextRouteProjector(reader)
 }
 
 // Outgoing returns route-to-provider edges derived from provider-to-route edges.
@@ -37,30 +30,23 @@ func (p *RouteProjector) Outgoing(ctx context.Context, nodeID string, policy Pol
 
 // OutgoingContext derives route-to-provider edges with context propagation.
 func (p *RouteProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if p == nil || (p.reader == nil && p.contextReader == nil) || !policy.IncludeRoutes {
+	if p == nil || p.reader == nil || !policy.IncludeRoutes {
 		return nil, nil
 	}
 	var node *basetypes.Node
 	var err error
-	if p.contextReader != nil {
-		node, err = p.contextReader.GetNodeContext(ctx, nodeID)
-	} else {
-		node = p.reader.GetNode(nodeID)
-	}
+	node, err = p.reader.GetNodeContext(ctx, nodeID)
 	if err != nil {
 		return nil, err
 	}
 	if !isRouteNode(node) {
 		return nil, nil
 	}
-	if p.contextReader != nil {
-		edges, err := p.contextReader.GetInEdgesContext(ctx, nodeID)
-		if err != nil {
-			return nil, err
-		}
-		return projectRouteEdges(edges, nodeID), nil
+	edges, err := p.reader.GetInEdgesContext(ctx, nodeID)
+	if err != nil {
+		return nil, err
 	}
-	return projectRouteEdges(p.reader.GetInEdges(nodeID), nodeID), nil
+	return projectRouteEdges(edges, nodeID), nil
 }
 
 // Incoming returns route-to-provider edges when walking backwards from a provider.
@@ -71,17 +57,14 @@ func (p *RouteProjector) Incoming(ctx context.Context, nodeID string, policy Pol
 
 // IncomingContext derives provider-to-route edges with context propagation.
 func (p *RouteProjector) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if p == nil || (p.reader == nil && p.contextReader == nil) || !policy.IncludeRoutes {
+	if p == nil || p.reader == nil || !policy.IncludeRoutes {
 		return nil, nil
 	}
-	if p.contextReader != nil {
-		edges, err := p.contextReader.GetOutEdgesContext(ctx, nodeID)
-		if err != nil {
-			return nil, err
-		}
-		return projectRouteEdges(edges, nodeID), nil
+	edges, err := p.reader.GetOutEdgesContext(ctx, nodeID)
+	if err != nil {
+		return nil, err
 	}
-	return projectRouteEdges(p.reader.GetOutEdges(nodeID), nodeID), nil
+	return projectRouteEdges(edges, nodeID), nil
 }
 
 func projectRouteEdges(edges []*basetypes.Edge, endpoint string) []*basetypes.Edge {

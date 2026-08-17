@@ -25,7 +25,7 @@ QueryEngine
 QueryResult / SeedQueryResult
 ```
 
-`graph_store.Reader` remains unchanged. Import data is consumed through the optional `graph_store.ImportBindingReader` capability.
+`graph_store.ContextQueryReader` is the graph query read boundary. Import data is consumed through the optional `graph_store.ContextImportBindingReader` capability.
 
 ## Seed resolution order
 
@@ -118,7 +118,7 @@ Forward and reverse traversal now use a per-root visited set. This preserves pat
 
 Completed in `graph/graphquery`:
 
-- `SeedResolver` is independent of parser and semantic packages; it consumes only `graph_store.Reader` and the optional `ImportBindingReader` capability.
+- `SeedResolver` is independent of parser and semantic packages; it consumes only the context graph read ports and the optional `ContextImportBindingReader` capability.
 - Canonical `UNRS` targets are parsed with `basetypes.ParseUnifiedNodeID`, so unresolved call edges do not depend on legacy string splitting.
 - High-confidence resolved call edges are trusted as semantic evidence. Import aliases, typed receivers, factory-return evidence, and same-project fallback remain separately scored.
 - `local.QueryContext` cannot select `database/sql.DB.QueryContext` without compatible import, receiver, or resolved-call evidence.

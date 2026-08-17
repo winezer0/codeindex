@@ -19,7 +19,7 @@ import (
 )
 
 type sqliteCapabilitySpy struct {
-	graph_store.Reader
+	graph_store.ContextReadPort
 	store          *graph_sqlite.Store
 	fileSubgraphs  int
 	nodeFanQueries int
@@ -201,7 +201,7 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	t.Helper()
 	alpha := singleNodeByName(t, store, "Alpha")
 	beta := singleNodeByName(t, store, "Beta")
-	spy := &sqliteCapabilitySpy{Reader: store, store: store}
+	spy := &sqliteCapabilitySpy{ContextReadPort: store, store: store}
 	service, err := query.NewService(spy)
 	if err != nil {
 		t.Fatalf("NewService spy: %v", err)
@@ -220,9 +220,9 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	}
 }
 
-func singleNodeByName(t *testing.T, store graph_store.Reader, name string) *basetypes.Node {
+func singleNodeByName(t *testing.T, store graph_store.ContextReadPort, name string) *basetypes.Node {
 	t.Helper()
-	nodes := store.FindNodesByName(name)
+	nodes, _ := store.FindNodesByNameContext(context.Background(), name)
 	if len(nodes) != 1 {
 		t.Fatalf("FindNodesByName(%q) = %d nodes, want 1", name, len(nodes))
 	}

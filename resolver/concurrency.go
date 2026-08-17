@@ -2,6 +2,7 @@
 package resolver
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -67,16 +68,17 @@ func (c ConcurrencyAnnotation) Any() bool {
 //     TS, Python, Rust, Kotlin, C# support identified async launch scenarios.
 //
 // Rule: when a node does not exist or cannot be found, returns a zero-value annotation directly.
-func ClassifyConcurrency(r graph_store.Reader, nodeID string) ConcurrencyAnnotation {
+func ClassifyConcurrency(r graph_store.ContextReadPort, nodeID string) ConcurrencyAnnotation {
 	var ann ConcurrencyAnnotation
-	if r == nil || r.GetNode(nodeID) == nil {
+	node, _ := r.GetNodeContext(context.Background(), nodeID)
+	if r == nil || node == nil {
 		return ann
 	}
 	if why := spawnedAsConcurrent(r, nodeID); why != "" {
 		ann.CrossConcurrent = true
 		ann.CrossConcurrentWhy = why
 	}
-	if field, typeName := receiverLockField(r, r.GetNode(nodeID)); field != "" {
+	if field, typeName := receiverLockField(r, node); field != "" {
 		ann.SyncGuarded = true
 		ann.SyncGuardedWhy = "receiver type " + typeName +
 			" holds a lock (" + field + "); calls from here are presumptively lock-protected"
@@ -89,8 +91,9 @@ func ClassifyConcurrency(r graph_store.Reader, nodeID string) ConcurrencyAnnotat
 // otherwise returns an empty string.
 // Prioritizes extracting the launch type (goroutine/async task/Promise/worker pool) from
 // relationship edge metadata and generates the corresponding description.
-func spawnedAsConcurrent(r graph_store.Reader, nodeID string) string {
-	for _, e := range r.GetInEdges(nodeID) {
+func spawnedAsConcurrent(r graph_store.ContextReadPort, nodeID string) string {
+	edges, _ := r.GetInEdgesContext(context.Background(), nodeID)
+	for _, e := range edges {
 		if e.Kind != basetypes.EdgeSpawns {
 			continue
 		}
@@ -115,7 +118,7 @@ func spawnedAsConcurrent(r graph_store.Reader, nodeID string) string {
 // and returns the first lock-type field name and type name under that type.
 // If the current node is not a method, the receiver type cannot be resolved,
 // or the type has no lock fields, uniformly returns ("", "").
-func receiverLockField(r graph_store.Reader, n *basetypes.Node) (field, typeName string) {
+func receiverLockField(r graph_store.ContextReadPort, n *basetypes.Node) (field, typeName string) {
 	if n == nil || (n.Kind != basetypes.KindMethod && n.Kind != basetypes.KindClosure) {
 		return "", ""
 	}
@@ -128,11 +131,12 @@ func receiverLockField(r graph_store.Reader, n *basetypes.Node) (field, typeName
 		return "", ""
 	}
 	// Iterate over all inbound ownership edges of the target type, filtering its subordinate fields.
-	for _, e := range r.GetInEdges(typeNode.ID) {
+	edges, _ := r.GetInEdgesContext(context.Background(), typeNode.ID)
+	for _, e := range edges {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		fn := r.GetNode(e.From)
+		fn, _ := r.GetNodeContext(context.Background(), e.From)
 		if fn == nil || fn.Kind != basetypes.KindField {
 			continue
 		}
@@ -150,12 +154,13 @@ func receiverLockField(r graph_store.Reader, n *basetypes.Node) (field, typeName
 // jumps up one more level of ownership to ensure closures defined inside a method can also
 // trace back to that method's receiver type.
 // Performs at most two hops of lookup; returns nil if no type/interface node is found.
-func receiverTypeOf(r graph_store.Reader, n *basetypes.Node) *basetypes.Node {
-	for _, e := range r.GetOutEdges(n.ID) {
+func receiverTypeOf(r graph_store.ContextReadPort, n *basetypes.Node) *basetypes.Node {
+	edges, _ := r.GetOutEdgesContext(context.Background(), n.ID)
+	for _, e := range edges {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		owner := r.GetNode(e.To)
+		owner, _ := r.GetNodeContext(context.Background(), e.To)
 		if owner == nil {
 			continue
 		}
@@ -164,11 +169,12 @@ func receiverTypeOf(r graph_store.Reader, n *basetypes.Node) *basetypes.Node {
 		}
 		// Closure → enclosing method → receiver type (second hop).
 		if n.Kind == basetypes.KindClosure && owner.Kind == basetypes.KindMethod {
-			for _, e2 := range r.GetOutEdges(owner.ID) {
+			edges2, _ := r.GetOutEdgesContext(context.Background(), owner.ID)
+			for _, e2 := range edges2 {
 				if e2.Kind != basetypes.EdgeMemberOf {
 					continue
 				}
-				t := r.GetNode(e2.To)
+				t, _ := r.GetNodeContext(context.Background(), e2.To)
 				if t != nil && (t.Kind == basetypes.KindType || t.Kind == basetypes.KindInterface) {
 					return t
 				}

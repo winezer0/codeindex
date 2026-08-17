@@ -32,7 +32,7 @@
 
 ```
 Engine
-├── g: graph_store.Reader    // 只读图存储接口（并发安全）
+├── g: graph_store.ContextReadPort    // 只读图存储接口（并发安全）
 ├── refiner: *Refiner        // 可选的 CFG 精细化器（非并发安全）
 ├── FindPaths(Query)         // 多源多目标有界查询（MCP 主入口）
 ├── FlowBetween()            // 单源单汇快捷接口

@@ -116,7 +116,7 @@ func (c *summaryCollector) collectFallbackEdges(
 			continue
 		}
 		seenSources[id] = true
-		edges := service.store.GetOutEdges(id)
+		edges := readOutEdges(service.store, id)
 		c.collectEdges(edges, nodeIDs, boolSet(fileIDs))
 		if c.stats.truncationReason == truncationScanBudget {
 			return
@@ -146,11 +146,11 @@ func (c *summaryCollector) finish() {
 	c.result.TruncationReason = c.stats.truncationReason
 }
 
-func fileSummaryGraph(store graph_store.Reader, filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
+func fileSummaryGraph(store graph_store.ContextReadPort, filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
 	if reader, ok := store.(graph_store.FileSubGraphReader); ok {
 		return reader.GetFileSubGraph(filePath)
 	}
-	return store.GetFileNodes(filePath), nil
+	return readFileNodes(store, filePath), nil
 }
 
 func boolSet(values []string) map[string]bool {

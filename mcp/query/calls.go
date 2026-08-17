@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -91,7 +90,7 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]NodeInfo, []EdgeInfo) 
 				s.stats.truncate(truncationLimit)
 				break
 			}
-			node := s.service.store.GetNode(nextID)
+			node := readNode(s.service.store, nextID)
 			if node == nil {
 				continue
 			}
@@ -122,9 +121,9 @@ func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 func (s *callSearch) adjacent(id string, reverse bool) []*basetypes.Edge {
 	var edges []*basetypes.Edge
 	if reverse {
-		edges = append(edges, s.service.store.GetInEdges(id)...)
+		edges = append(edges, readInEdges(s.service.store, id)...)
 	} else {
-		edges = append(edges, s.service.store.GetOutEdges(id)...)
+		edges = append(edges, readOutEdges(s.service.store, id)...)
 	}
 	sort.SliceStable(edges, func(i, j int) bool { return callEdgeKey(edges[i]) < callEdgeKey(edges[j]) })
 	return edges
@@ -165,10 +164,6 @@ func callEdgeKey(edge *basetypes.Edge) string {
 //   - CallPathResult：调用路径、扫描量和截断状态。
 //   - error：起点或终点无法解析时返回错误。
 func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
-	contextReader, err := graph_store.RequireContextReaderV2(s.store)
-	if err != nil {
-		return CallPathResult{}, err
-	}
 	source, err := s.resolveNode(req.Source)
 	if err != nil {
 		return CallPathResult{}, err
@@ -177,7 +172,7 @@ func (s *Service) TraceCallPath(req CallPathRequest) (CallPathResult, error) {
 	if err != nil {
 		return CallPathResult{}, err
 	}
-	traced, err := graphquery.NewContextCallPathTracer(contextReader).Trace(context.Background(), source.ID, target.ID, graphquery.CallPathPolicy{
+	traced, err := graphquery.NewContextCallPathTracer(s.store).Trace(context.Background(), source.ID, target.ID, graphquery.CallPathPolicy{
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
 	})
 	if err != nil {

@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func BenchmarkContextReaderV2AllNodes(b *testing.B) {
+func BenchmarkContextQueryReaderAllNodes(b *testing.B) {
 	store, err := Open(":memory:")
 	if err != nil {
 		b.Fatal(err)

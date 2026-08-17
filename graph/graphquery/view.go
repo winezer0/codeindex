@@ -23,6 +23,12 @@ func NewContextGraphView(reader graph_store.ContextQueryReader, projectors ...Pr
 	return &GraphView{contextReader: reader, projectors: projectors}
 }
 
+// NewGraphView is the context-only graph view constructor. The old
+// synchronous Reader-based overload was removed with the legacy interface.
+func NewGraphView(reader graph_store.ContextQueryReader, projectors ...Projector) *GraphView {
+	return NewContextGraphView(reader, projectors...)
+}
+
 // Outgoing returns edges that can be followed from nodeID.
 func (v *GraphView) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
 	edges, err := v.OutgoingContext(ctx, nodeID, policy)

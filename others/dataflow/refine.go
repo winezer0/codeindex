@@ -1,6 +1,7 @@
 package dataflow
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -229,8 +230,9 @@ func (r *Refiner) insert(key string, ent *refEntry) {
 }
 
 // ownerByEdgeMemberOf 通过 EdgeMemberOf 边查找节点所属函数。
-func ownerByEdgeMemberOf(g graph_store.Reader, id string) string {
-	for _, e := range g.GetOutEdges(id) {
+func ownerByEdgeMemberOf(g graph_store.ContextReadPort, id string) string {
+	edges, _ := g.GetOutEdgesContext(context.Background(), id)
+	for _, e := range edges {
 		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
 			return e.To
 		}

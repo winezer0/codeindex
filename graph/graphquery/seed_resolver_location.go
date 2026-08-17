@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -90,84 +89,9 @@ func exactRelationEdgeMatch(edge *basetypes.Edge, candidate *basetypes.Node, que
 	return query.ExactSymbol == "" || seedSymbolMatches(candidate, query.ExactSymbol)
 }
 
-// filterSeedCandidates applies strict location constraints after semantic resolution.
-func filterSeedCandidates(candidates map[string]SeedCandidate, query SeedQuery, contextNode *basetypes.Node, reader graph_store.Reader, relations []basetypes.EdgeKind) {
-	if !hasExactSeedLocation(query) {
-		return
-	}
-	for id, candidate := range candidates {
-		if candidate.Node == nil {
-			delete(candidates, id)
-			continue
-		}
-		matches := false
-		if query.ContextNodeID != "" {
-			matches = contextNode != nil && exactRelationSiteMatch(reader, contextNode.ID, candidate.Node, query, relations)
-		} else {
-			matches = exactDefinitionMatch(candidate.Node, query)
-		}
-		if !matches {
-			delete(candidates, id)
-		}
-	}
-}
-
 // hasExactSeedLocation reports whether strict seed location filtering was requested.
 func hasExactSeedLocation(query SeedQuery) bool {
 	return query.ExactFilePath != "" || query.ExactLine > 0 || query.ExactEndLine > 0 || query.ExactSymbol != ""
-}
-
-// exactRelationSiteMatch checks a caller-to-target relation against exact query fields.
-func exactRelationSiteMatch(reader graph_store.Reader, callerID string, candidate *basetypes.Node, query SeedQuery, relations []basetypes.EdgeKind) bool {
-	if reader == nil || callerID == "" || candidate == nil || candidate.ID == "" {
-		return false
-	}
-	for _, edge := range reader.GetOutEdges(callerID) {
-		if edge == nil || !seedRelationAllowed(edge.Kind, relations) || !edgeTargetsCandidate(reader, edge.To, candidate.ID) {
-			continue
-		}
-		if query.ExactFilePath != "" && !sameSeedPath(edge.SourceFile, query.ExactFilePath) {
-			continue
-		}
-		if query.ExactLine > 0 && edge.Line != query.ExactLine {
-			continue
-		}
-		if query.ExactEndLine > 0 && edge.Line != query.ExactEndLine {
-			continue
-		}
-		if query.ExactSymbol != "" && !seedSymbolMatches(candidate, query.ExactSymbol) {
-			continue
-		}
-		return true
-	}
-	return false
-}
-
-// exactCallSiteMatch preserves the calls-only helper for package-local callers.
-func exactCallSiteMatch(reader graph_store.Reader, callerID string, candidate *basetypes.Node, query SeedQuery) bool {
-	return exactRelationSiteMatch(reader, callerID, candidate, query, []basetypes.EdgeKind{basetypes.EdgeCalls})
-}
-
-// edgeTargetsCandidate accepts resolved and canonical unresolved call targets.
-func edgeTargetsCandidate(reader graph_store.Reader, edgeTargetID, candidateID string) bool {
-	if edgeTargetID == candidateID {
-		return true
-	}
-	if reader == nil {
-		return false
-	}
-	edgeTarget := reader.GetNode(edgeTargetID)
-	candidate := reader.GetNode(candidateID)
-	if edgeTarget != nil && candidate != nil {
-		return edgeTarget.Name == candidate.Name &&
-			(edgeTarget.QualName == "" || candidate.QualName == "" || edgeTarget.QualName == candidate.QualName)
-	}
-	parsed := basetypes.ParseUnifiedNodeID(edgeTargetID)
-	if parsed.ID == "" || candidate == nil {
-		return false
-	}
-	return parsed.Name == candidate.Name &&
-		(parsed.Method == "" || parsed.Method == candidate.Name || parsed.Method == candidate.TypeName)
 }
 
 // exactDefinitionMatch checks a resolved node against exact definition fields.

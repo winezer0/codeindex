@@ -1,11 +1,11 @@
 # GraphQuery 上下文查询验收矩阵
 
-本文记录 codeindex GraphQuery 与 scanengine 对接后的运行时边界。生产查询必须在一个 Reader lease 内完成；兼容 API 保留给旧调用方，不得从新的业务入口调用。
+本文记录 codeindex GraphQuery 与 scanengine 对接后的运行时边界。生产查询必须在一个 context reader lease 内完成；新的业务入口不得绕过该边界。
 
 | 能力 | 生产实现 | 验收标准 | 状态 |
 | --- | --- | --- | --- |
 | 路径/链路查询 | `NewContextQueryEngineWithContext` | 仅使用 `ContextQueryReader`，后端错误和取消可返回 | 已完成 |
-| Dispatch projection | `NewContextDispatchProjector` | 一个 `QuerySession` 内只构造一次，不能跨 Reader lease 缓存 | 已完成 |
+| Dispatch projection | `NewContextDispatchProjector` | 一个 `QuerySession` 内只构造一次，不能跨 context reader lease 缓存 | 已完成 |
 | GraphView 并发 | `GraphView` 只保存不可变 ContextQueryReader/Projector | 同一 QueryEngine 可并发查询，无共享错误状态 | 已完成 |
 | SQLite projection 快照 | `ProjectionInputsContext` | 节点与边在同一个只读事务中读取 | 已完成 |
 | SQLite 批量边查询 | `Get*EdgesByNodeIDsContext` | 每个 chunk 一条 `IN` 查询，缺失节点返回空切片 | 已完成 |
@@ -14,7 +14,7 @@
 
 ## Reader 隔离边界
 
-`ContextQueryReader` 是 GraphQuery 的最小读接口，不继承旧的 `Reader`。`ContextReaderV2` 仅作为后端迁移和兼容入口保留；deprecated 构造函数、旧 MCP API 和非查询辅助能力可以继续使用 `Reader`。新的 GraphQuery、GraphView、QuerySession 不应新增 `Reader` 字段或参数。
+`ContextQueryReader` 是 GraphQuery 的最小读接口，也是当前唯一的查询读边界。旧的同步 `Reader` 及其兼容构造入口已经删除；新的 GraphQuery、GraphView、QuerySession 不得新增同步读入口。
 
 ## 生命周期约束
 

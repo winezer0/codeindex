@@ -18,7 +18,7 @@ const (
 
 // Service 提供基于数据库图产物的 MCP 技能核心实现。
 type Service struct {
-	store graph_store.Reader
+	store graph_store.ContextReadPort
 	flow  *dataflow.Engine
 }
 
@@ -30,7 +30,7 @@ type Service struct {
 // 返回值：
 //   - *Service：可用于执行 P0 MCP 查询技能的服务对象。
 //   - error：store 为空时返回错误。
-func NewService(store graph_store.Reader) (*Service, error) {
+func NewService(store graph_store.ContextReadPort) (*Service, error) {
 	if store == nil {
 		return nil, ErrNilStore
 	}
@@ -125,17 +125,17 @@ func (s *Service) resolveNode(query string) (*basetypes.Node, error) {
 	if query == "" {
 		return nil, ErrEmptyQuery
 	}
-	if n := s.store.GetNode(query); n != nil {
+	if n := readNode(s.store, query); n != nil {
 		return n, nil
 	}
-	if n := s.store.GetNodeByQualName(query); n != nil {
+	if n := readNodeByQualName(s.store, query); n != nil {
 		return n, nil
 	}
-	if nodes := s.store.FindNodesByName(query); len(nodes) > 0 {
+	if nodes := readNodesByName(s.store, query); len(nodes) > 0 {
 		sortNodes(nodes)
 		return nodes[0], nil
 	}
-	if nodes := s.store.FindNodesByNameContaining(query, 1); len(nodes) > 0 {
+	if nodes := readNodesContaining(s.store, query, 1); len(nodes) > 0 {
 		return nodes[0], nil
 	}
 	return nil, ErrNodeNotFound

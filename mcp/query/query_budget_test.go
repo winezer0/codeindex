@@ -8,7 +8,7 @@ import (
 )
 
 type summaryReaderOnly struct {
-	graph_store.Reader
+	graph_store.ContextReadPort
 }
 
 func TestCallQueriesReportStableTruncation(t *testing.T) {
@@ -57,7 +57,7 @@ func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService fast path: %v", err)
 	}
-	fallbackService, err := NewService(summaryReaderOnly{Reader: graph})
+	fallbackService, err := NewService(summaryReaderOnly{ContextReadPort: graph})
 	if err != nil {
 		t.Fatalf("NewService fallback: %v", err)
 	}
