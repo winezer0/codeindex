@@ -8,15 +8,50 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// ContextReader is an optional context-aware extension for read-only graph access.
-// Reader remains synchronous for compatibility; query engines use this capability when available.
-type ContextReader interface {
+// ContextNodeReader provides context-aware node lookups.
+type ContextNodeReader interface {
 	GetNodeContext(context.Context, string) (*basetypes.Node, error)
 	GetNodesByIDsContext(context.Context, []string) (map[string]*basetypes.Node, error)
+}
+
+// ContextEdgeReader provides context-aware adjacency lookups.
+type ContextEdgeReader interface {
 	GetOutEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
 	GetInEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
 	GetOutEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
 	GetInEdgesByNodeIDsContext(context.Context, []string) (map[string][]*basetypes.Edge, error)
+}
+
+// ContextReader is the lower-level node and adjacency contract.
+type ContextReader interface {
+	ContextNodeReader
+	ContextEdgeReader
+}
+
+// ContextSnapshotReader provides context-aware full graph snapshots.
+type ContextSnapshotReader interface {
+	AllNodesContext(context.Context) ([]*basetypes.Node, error)
+	AllEdgesContext(context.Context) ([]*basetypes.Edge, error)
+}
+
+// ContextStatsReader provides context-aware graph statistics.
+type ContextStatsReader interface {
+	StatsContext(context.Context) (GraphStats, error)
+	RepoStatsContext(context.Context) (map[string]GraphStats, error)
+}
+
+// ContextGraphReader combines node, adjacency, and snapshot reads needed by
+// graph-level resolution without requiring statistics.
+type ContextGraphReader interface {
+	ContextReader
+	ContextSnapshotReader
+}
+
+// ContextProjectionReader is the narrow contract needed to build graph
+// projections from nodes and full edge snapshots.
+type ContextProjectionReader interface {
+	ContextNodeReader
+	ContextSnapshotReader
 }
 
 // ContextReaderV2 is the complete context-aware read contract used by the
@@ -24,11 +59,8 @@ type ContextReader interface {
 // existing adapters can migrate incrementally without changing Reader.
 type ContextReaderV2 interface {
 	Reader
-	ContextReader
-	AllNodesContext(context.Context) ([]*basetypes.Node, error)
-	AllEdgesContext(context.Context) ([]*basetypes.Edge, error)
-	StatsContext(context.Context) (GraphStats, error)
-	RepoStatsContext(context.Context) (map[string]GraphStats, error)
+	ContextGraphReader
+	ContextStatsReader
 }
 
 // ErrContextReaderUnavailable identifies a legacy Reader that cannot honor

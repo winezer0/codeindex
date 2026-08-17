@@ -7,7 +7,11 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// NewDefaultQueryEngine creates an engine with route and method dispatch projections enabled by policy.
+// NewDefaultQueryEngine creates an engine with route and method dispatch
+// projections enabled by policy.
+//
+// Deprecated: use NewDefaultContextQueryEngine for production queries. This
+// constructor remains for legacy adapters and unit tests.
 func NewDefaultQueryEngine(reader graph_store.Reader) *QueryEngine {
 	return NewQueryEngine(reader, NewRouteProjector(reader), NewDispatchProjector(reader))
 }
@@ -15,12 +19,22 @@ func NewDefaultQueryEngine(reader graph_store.Reader) *QueryEngine {
 // NewDefaultContextQueryEngine creates the production query engine only when
 // the Reader can propagate context cancellation and backend errors.
 func NewDefaultContextQueryEngine(reader graph_store.Reader) (*QueryEngine, error) {
+	return NewDefaultContextQueryEngineWithContext(context.Background(), reader)
+}
+
+// NewDefaultContextQueryEngineWithContext builds the default projections under
+// the caller's context. This is the preferred composition-root entry when
+// projection construction may scan a large SQLite graph.
+func NewDefaultContextQueryEngineWithContext(ctx context.Context, reader graph_store.Reader) (*QueryEngine, error) {
+	if err := contextError(ctx); err != nil {
+		return nil, err
+	}
 	contextReader, err := graph_store.RequireContextReaderV2(reader)
 	if err != nil {
 		return nil, err
 	}
 	route := NewRouteProjector(reader)
-	dispatch, err := NewContextDispatchProjector(context.Background(), contextReader)
+	dispatch, err := NewContextDispatchProjector(ctx, contextReader)
 	if err != nil {
 		return nil, err
 	}
@@ -129,6 +143,7 @@ type QueryEngine struct {
 }
 
 // NewQueryEngine creates a query engine over an existing graph reader and projections.
+// Deprecated: use NewContextQueryEngine for production queries.
 func NewQueryEngine(reader graph_store.Reader, projectors ...Projector) *QueryEngine {
 	return &QueryEngine{view: NewGraphView(reader, projectors...)}
 }

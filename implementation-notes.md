@@ -924,3 +924,5 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 生产 graphquery 入口现在要求 `graph_store.ContextReaderV2`，不再把仅实现旧 `Reader` 的对象静默降级为同步读取。
 - `ContextReaderV2` 覆盖节点、邻接、全图快照和统计读取；Memory 与 SQLite 均提供 context-aware 实现，SQLite 使用 `QueryContext`/`QueryRowContext`。
 - 路由、分派投影和 SeedResolver 在 V2 路径中传播取消并返回后端错误；旧 `NewQueryEngine` 及同步 Reader 仅保留兼容用途。
+- `NewDefaultContextQueryEngineWithContext` 将投影构造纳入请求生命周期；`QueryRelations` 和 mgsast codeindexquery 已切换到该入口，避免大图投影构造脱离超时控制。
+- `ContextReaderV2` 拆分为节点、边、快照、统计及组合端口，组件按最小能力依赖；DispatchProjector 的复用仍由 composition root 按 Reader 租约管理，未引入可能导致索引陈旧的全局缓存。

@@ -11,7 +11,7 @@ import (
 // GraphView merges persisted graph edges with optional query-time projections.
 type GraphView struct {
 	reader        graph_store.Reader
-	contextReader graph_store.ContextReaderV2
+	contextReader graph_store.ContextEdgeReader
 	projectors    []Projector
 	lastErr       error
 }

@@ -84,7 +84,15 @@ func (h *PathHydrator) hydrateNode(ctx context.Context, nodeID string, rawNodes 
 		if node := rawNodes[nodeID]; node != nil {
 			return h.hydrateResolvedNode(ctx, node)
 		}
-		if node := h.reader.GetNode(nodeID); node != nil {
+		if h.contextReader != nil {
+			node, err := h.contextReader.GetNodeContext(ctx, nodeID)
+			if err != nil {
+				return NodeSnapshot{}, err
+			}
+			if node != nil {
+				return h.hydrateResolvedNode(ctx, node)
+			}
+		} else if node := h.reader.GetNode(nodeID); node != nil {
 			return h.hydrateResolvedNode(ctx, node)
 		}
 	}

@@ -132,9 +132,11 @@ func query(reader graph_store.Reader, sourceID, sinkID string) graphquery.QueryR
 }
 ```
 
-生产查询必须使用 `NewDefaultContextQueryEngine`。它要求底层实现
-`graph_store.ContextReaderV2`，确保取消、超时和 SQLite 后端错误能够贯穿查询链路；
+生产查询必须使用 `NewDefaultContextQueryEngineWithContext`。它要求底层实现
+`graph_store.ContextReaderV2`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路；
 `NewDefaultQueryEngine` 仅作为旧测试和兼容调用入口保留。
+
+`ContextReaderV2` 由节点、邻接、全图快照和统计端口组成。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
 
 如果不需要路由和接口派生关系，可以使用 `NewQueryEngine(reader)`；也可以显式传入自定义 `Projector`。
 

@@ -1,6 +1,7 @@
 package query_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -22,6 +23,46 @@ type sqliteCapabilitySpy struct {
 	store          *graph_sqlite.Store
 	fileSubgraphs  int
 	nodeFanQueries int
+}
+
+func (s *sqliteCapabilitySpy) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
+	return s.store.GetNodeContext(ctx, id)
+}
+
+func (s *sqliteCapabilitySpy) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	return s.store.GetNodesByIDsContext(ctx, ids)
+}
+
+func (s *sqliteCapabilitySpy) GetOutEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	return s.store.GetOutEdgesContext(ctx, id)
+}
+
+func (s *sqliteCapabilitySpy) GetInEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	return s.store.GetInEdgesContext(ctx, id)
+}
+
+func (s *sqliteCapabilitySpy) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	return s.store.GetOutEdgesByNodeIDsContext(ctx, ids)
+}
+
+func (s *sqliteCapabilitySpy) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	return s.store.GetInEdgesByNodeIDsContext(ctx, ids)
+}
+
+func (s *sqliteCapabilitySpy) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	return s.store.AllNodesContext(ctx)
+}
+
+func (s *sqliteCapabilitySpy) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	return s.store.AllEdgesContext(ctx)
+}
+
+func (s *sqliteCapabilitySpy) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
+	return s.store.StatsContext(ctx)
+}
+
+func (s *sqliteCapabilitySpy) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
+	return s.store.RepoStatsContext(ctx)
 }
 
 func (s *sqliteCapabilitySpy) GetFileSubGraph(path string) ([]*basetypes.Node, []*basetypes.Edge) {

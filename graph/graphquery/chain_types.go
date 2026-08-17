@@ -142,9 +142,10 @@ type HydrateOptions struct {
 
 // PathHydrator expands graph IDs into node metadata and optional source snippets.
 type PathHydrator struct {
-	reader  graph_store.Reader
-	source  SourceProvider
-	options HydrateOptions
+	reader        graph_store.Reader
+	contextReader graph_store.ContextNodeReader
+	source        SourceProvider
+	options       HydrateOptions
 }
 
 // NewPathHydrator creates a read-only path hydrator over a graph reader.
@@ -154,4 +155,14 @@ func NewPathHydrator(reader graph_store.Reader, source SourceProvider, options .
 		configured = options[0]
 	}
 	return &PathHydrator{reader: reader, source: source, options: configured}
+}
+
+// NewContextPathHydrator creates a hydrator whose graph reads honor the
+// request context and never fall back to synchronous Reader calls.
+func NewContextPathHydrator(reader graph_store.ContextReaderV2, source SourceProvider, options ...HydrateOptions) *PathHydrator {
+	hydrator := NewPathHydrator(reader, source, options...)
+	if hydrator != nil {
+		hydrator.contextReader = reader
+	}
+	return hydrator
 }

@@ -33,7 +33,11 @@ type RelationQueryResult struct {
 
 // QueryRelations executes a bounded call-relation traversal over reader.
 func QueryRelations(ctx context.Context, reader graph_store.Reader, request RelationQueryRequest) (RelationQueryResult, error) {
-	return NewDefaultQueryEngine(reader).QueryRelations(ctx, request)
+	engine, err := NewDefaultContextQueryEngineWithContext(ctx, reader)
+	if err != nil {
+		return RelationQueryResult{}, err
+	}
+	return engine.QueryRelations(ctx, request)
 }
 
 // QueryRelations executes a bounded call-relation traversal over the query

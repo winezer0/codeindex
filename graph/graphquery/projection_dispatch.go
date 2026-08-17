@@ -12,7 +12,7 @@ type DispatchProjector struct {
 	forward       map[string][]string
 	backward      map[string][]string
 	reader        graph_store.Reader
-	contextReader graph_store.ContextReaderV2
+	contextReader graph_store.ContextProjectionReader
 }
 
 type dispatchTypeTarget struct {
@@ -34,9 +34,8 @@ func NewDispatchProjector(reader graph_store.Reader) *DispatchProjector {
 // NewContextDispatchProjector builds the dispatch index through the complete
 // context-aware reader contract and returns backend errors to the composition
 // root.
-func NewContextDispatchProjector(ctx context.Context, reader graph_store.ContextReaderV2) (*DispatchProjector, error) {
+func NewContextDispatchProjector(ctx context.Context, reader graph_store.ContextProjectionReader) (*DispatchProjector, error) {
 	p := &DispatchProjector{
-		reader:        reader,
 		contextReader: reader,
 		forward:       make(map[string][]string),
 		backward:      make(map[string][]string),
@@ -105,7 +104,7 @@ func buildDispatchIndex(p *DispatchProjector, reader graph_store.Reader) {
 	buildDispatchIndexFrom(p, nodes, edges, nodesByID)
 }
 
-func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader graph_store.ContextReaderV2) error {
+func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader graph_store.ContextProjectionReader) error {
 	nodes, err := reader.AllNodesContext(ctx)
 	if err != nil {
 		return err

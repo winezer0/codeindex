@@ -10,13 +10,13 @@ import (
 // RouteProjector derives route-to-handler dispatch edges from Provides edges.
 type RouteProjector struct {
 	reader        graph_store.Reader
-	contextReader graph_store.ContextReaderV2
+	contextReader graph_store.ContextGraphReader
 }
 
 // NewRouteProjector creates a route relation projector over reader.
 func NewRouteProjector(reader graph_store.Reader) *RouteProjector {
 	projector := &RouteProjector{reader: reader}
-	if contextReader, ok := reader.(graph_store.ContextReaderV2); ok {
+	if contextReader, ok := reader.(graph_store.ContextGraphReader); ok {
 		projector.contextReader = contextReader
 	}
 	return projector

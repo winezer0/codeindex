@@ -11,14 +11,14 @@ import (
 // SeedResolver resolves exact and context-aware fuzzy source/sink symbols.
 type SeedResolver struct {
 	reader        graph_store.Reader
-	contextReader graph_store.ContextReaderV2
+	contextReader graph_store.ContextGraphReader
 	binding       graph_store.ImportBindingReader
 }
 
 // NewSeedResolver creates a resolver over a read-only graph and optional import bindings.
 func NewSeedResolver(reader graph_store.Reader) *SeedResolver {
 	resolver := &SeedResolver{reader: reader}
-	if contextReader, ok := reader.(graph_store.ContextReaderV2); ok {
+	if contextReader, ok := reader.(graph_store.ContextGraphReader); ok {
 		resolver.contextReader = contextReader
 	}
 	if binding, ok := reader.(graph_store.ImportBindingReader); ok {

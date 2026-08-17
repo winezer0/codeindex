@@ -47,11 +47,21 @@ type CallPathResult struct {
 
 // CallPathTracer is shared by MCP and application-level callers.
 type CallPathTracer struct {
-	reader graph_store.Reader
+	reader        graph_store.Reader
+	contextReader graph_store.ContextReader
 }
 
 func NewCallPathTracer(reader graph_store.Reader) *CallPathTracer {
 	return &CallPathTracer{reader: reader}
+}
+
+// NewContextCallPathTracer creates a tracer that cannot fall back to
+// synchronous Reader calls.
+func NewContextCallPathTracer(reader graph_store.ContextReaderV2) *CallPathTracer {
+	if reader == nil {
+		return &CallPathTracer{}
+	}
+	return &CallPathTracer{reader: reader, contextReader: reader}
 }
 
 // Trace performs a bounded bidirectional search for shortest call paths.
@@ -133,6 +143,9 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 }
 
 func (t *CallPathTracer) node(ctx context.Context, id string) (*basetypes.Node, error) {
+	if t.contextReader != nil {
+		return t.contextReader.GetNodeContext(ctx, id)
+	}
 	if reader, ok := t.reader.(graph_store.ContextReader); ok {
 		return reader.GetNodeContext(ctx, id)
 	}
@@ -143,6 +156,12 @@ func (t *CallPathTracer) node(ctx context.Context, id string) (*basetypes.Node, 
 }
 
 func (t *CallPathTracer) edges(ctx context.Context, id string, reverse bool) ([]*basetypes.Edge, error) {
+	if t.contextReader != nil {
+		if reverse {
+			return t.contextReader.GetInEdgesContext(ctx, id)
+		}
+		return t.contextReader.GetOutEdgesContext(ctx, id)
+	}
 	if reader, ok := t.reader.(graph_store.ContextReader); ok {
 		if reverse {
 			return reader.GetInEdgesContext(ctx, id)
