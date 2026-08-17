@@ -133,12 +133,29 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 ```
 
 生产查询必须使用 `NewDefaultContextQueryEngineWithContext`。它要求底层实现
-`graph_store.ContextQueryReader`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路；
-`NewDefaultQueryEngine` 仅作为旧测试和兼容调用入口保留。
+`graph_store.ContextQueryReader`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路。
+`NewDefaultQueryEngine` 是不返回构造错误的便捷工厂，仅适用于已确认 reader 有效的本地调用。
 
 `ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
 
 如果不需要路由和接口派生关系，可以使用 `NewQueryEngine(reader)`；也可以显式传入自定义 `Projector`。
+
+### 3. Public API boundary
+
+正式构造器如下：
+
+| 用途 | 构造器 |
+| --- | --- |
+| 默认 context-aware 查询 | `NewDefaultContextQueryEngineWithContext` |
+| 默认查询（使用 background context） | `NewDefaultContextQueryEngine` |
+| 自定义投影 | `NewContextQueryEngine` 或 `NewQueryEngine` |
+| 图视图 | `NewContextGraphView` |
+| 路由投影 | `NewContextRouteProjector` |
+| 调用路径 | `NewContextCallPathTracer` |
+| 路径水合 | `NewPathHydrator` |
+| Seed 解析 | `NewSeedResolver` |
+
+旧 Reader、旧 session 和上述构造器别名均不再提供。新增调用应直接使用表中的正式入口。
 
 ### 2. 三种 API
 
