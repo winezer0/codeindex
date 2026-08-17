@@ -201,6 +201,10 @@ func open(path string, readOnly bool) (*Store, error) {
 			_ = db.Close()
 			return nil, fmt.Errorf("sqlite edge columns: %w", err)
 		}
+		if err := ensureSearchIndex(db); err != nil {
+			_ = db.Close()
+			return nil, err
+		}
 	} else if err := requireCodeindexSchema(db); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -223,12 +227,19 @@ func open(path string, readOnly bool) (*Store, error) {
 }
 
 func requireCodeindexSchema(db *sql.DB) error {
-	for _, table := range []string{"nodes", "edges", "repo_index_state"} {
+	for _, table := range []string{"nodes", "edges", "repo_index_state", "node_search_fts", "search_index_meta"} {
 		var name string
 		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=? LIMIT 1", table).Scan(&name)
 		if err != nil || name != table {
 			return fmt.Errorf("sqlite schema: required table %s not found", table)
 		}
+	}
+	var version int
+	if err := db.QueryRow(`SELECT version FROM search_index_meta LIMIT 1`).Scan(&version); err != nil {
+		return fmt.Errorf("sqlite schema: search index version is unavailable: %w", err)
+	}
+	if version != searchIndexVersion {
+		return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d", version, searchIndexVersion)
 	}
 	return nil
 }

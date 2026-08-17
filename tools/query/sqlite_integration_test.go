@@ -10,9 +10,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/codeindex/mcp/contract"
-	"github.com/winezer0/codeindex/mcp/query"
 	"github.com/winezer0/codeindex/others/dataflow"
+	"github.com/winezer0/codeindex/tools/contract"
+	"github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -192,8 +192,8 @@ func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
 	if !status.Ready || status.RepoIndexes[repo].IndexedAt <= 0 {
 		t.Fatalf("status = %+v, want ready persisted repo index", status)
 	}
-	if status.Capabilities["symbol_search"] || status.Capabilities["symbol_bundle_search"] {
-		t.Fatalf("capabilities = %v, SQLite must use generic symbol fallback", status.Capabilities)
+	if !status.Capabilities["symbol_search"] || status.Capabilities["symbol_bundle_search"] {
+		t.Fatalf("capabilities = %v, SQLite must expose FTS symbol search without bundles", status.Capabilities)
 	}
 }
 

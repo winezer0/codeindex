@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/winezer0/codeindex/mcp/contract"
 	"github.com/winezer0/codeindex/mcp/toolapi"
+	"github.com/winezer0/codeindex/tools/contract"
 )
 
 const defaultMaxBodyBytes int64 = 1 << 20
@@ -125,7 +125,7 @@ func (s *Server) handleEndpointCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if name == "codeindex_status" && r.Method == http.MethodGet {
-		s.callRegistry(w, name, nil)
+		s.callRegistry(w, r, name, nil)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -140,7 +140,7 @@ func (s *Server) callTool(w http.ResponseWriter, r *http.Request, name string) {
 	if !ok {
 		return
 	}
-	s.callRegistry(w, name, payload)
+	s.callRegistry(w, r, name, payload)
 }
 
 func (s *Server) readPayload(w http.ResponseWriter, r *http.Request) (json.RawMessage, bool) {
@@ -157,8 +157,8 @@ func (s *Server) readPayload(w http.ResponseWriter, r *http.Request) (json.RawMe
 	return json.RawMessage(body), true
 }
 
-func (s *Server) callRegistry(w http.ResponseWriter, name string, payload json.RawMessage) {
-	result, err := s.registry.Call(name, payload)
+func (s *Server) callRegistry(w http.ResponseWriter, r *http.Request, name string, payload json.RawMessage) {
+	result, err := s.registry.CallContext(r.Context(), name, payload)
 	if err != nil {
 		writeError(w, err)
 		return

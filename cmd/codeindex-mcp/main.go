@@ -16,12 +16,13 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/httpapi"
 	mcpjsonrpc "github.com/winezer0/codeindex/mcp/jsonrpc"
-	"github.com/winezer0/codeindex/mcp/query"
 	"github.com/winezer0/codeindex/mcp/toolapi"
+	"github.com/winezer0/codeindex/tools/query"
 )
 
 type cliArgs struct {
 	dbPath          string
+	repoPath        string
 	addr            string
 	transport       string
 	maxBodyBytes    int64
@@ -51,6 +52,7 @@ func parseArgs(args []string, output io.Writer) (cliArgs, error) {
 	fs := flag.NewFlagSet("codeindex-mcp", flag.ContinueOnError)
 	fs.SetOutput(output)
 	fs.StringVar(&parsed.dbPath, "db", parsed.dbPath, "Path to codeindex SQLite database")
+	fs.StringVar(&parsed.repoPath, "repo", parsed.repoPath, "Repository root for bounded file and raw text tools")
 	fs.StringVar(&parsed.addr, "addr", parsed.addr, "HTTP listen address")
 	fs.StringVar(&parsed.transport, "transport", parsed.transport, "Transport: http or stdio")
 	fs.Int64Var(&parsed.maxBodyBytes, "max-body-bytes", parsed.maxBodyBytes, "Maximum HTTP request body size")
@@ -87,7 +89,7 @@ func run(parent context.Context, args cliArgs) (err error) {
 		}
 	}()
 
-	service, err := query.NewService(store)
+	service, err := query.NewServiceWithRoot(store, args.repoPath)
 	if err != nil {
 		return fmt.Errorf("create mcp service: %w", err)
 	}

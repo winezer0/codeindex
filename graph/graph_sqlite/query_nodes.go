@@ -23,6 +23,7 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	}
 	appendStringInFilter(&parts, &args, "kind", query.Kinds)
 	appendStringInFilter(&parts, &args, "language", query.Languages)
+	appendStringInFilter(&parts, &args, "repo_prefix", query.RepoPrefixes)
 	if len(query.Packages) > 0 {
 		packageParts := make([]string, 0, len(query.Packages))
 		for _, pkg := range query.Packages {
@@ -59,6 +60,7 @@ func (s *Store) QueryNodes(query graph_store.NodeQuery) []*basetypes.Node {
 	}
 	appendStringInFilter(&parts, &args, "kind", query.Kinds)
 	appendStringInFilter(&parts, &args, "language", query.Languages)
+	appendStringInFilter(&parts, &args, "repo_prefix", query.RepoPrefixes)
 	if len(query.Packages) > 0 {
 		packageParts := make([]string, 0, len(query.Packages))
 		for _, pkg := range query.Packages {

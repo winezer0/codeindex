@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/winezer0/codeindex/mcp/contract"
+	"github.com/winezer0/codeindex/tools/contract"
 )
 
 const metricsWindowCapacity = 256

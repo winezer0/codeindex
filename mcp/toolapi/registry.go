@@ -2,12 +2,13 @@
 package toolapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"sort"
 	"time"
 
-	"github.com/winezer0/codeindex/mcp/query"
+	"github.com/winezer0/codeindex/tools/query"
 )
 
 var (
@@ -20,7 +21,7 @@ var (
 )
 
 // Handler 是 transport-neutral 的工具调用函数。
-type Handler func(json.RawMessage) (any, error)
+type Handler func(context.Context, json.RawMessage) (any, error)
 
 // Tool 描述一个可被 HTTP 或 MCP transport 暴露的查询工具。
 type Tool struct {
@@ -100,6 +101,11 @@ func (r *Registry) List() []ToolInfo {
 //   - any：工具调用结果。
 //   - error：未知工具、入参错误或业务查询错误。
 func (r *Registry) Call(name string, payload json.RawMessage) (any, error) {
+	return r.CallContext(context.Background(), name, payload)
+}
+
+// CallContext invokes one registered tool with the caller context.
+func (r *Registry) CallContext(ctx context.Context, name string, payload json.RawMessage) (any, error) {
 	if r == nil {
 		return nil, ErrUnknownTool
 	}
@@ -108,10 +114,10 @@ func (r *Registry) Call(name string, payload json.RawMessage) (any, error) {
 		return nil, ErrUnknownTool
 	}
 	if name == "query_performance_report" {
-		return tool.Handler(payload)
+		return tool.Handler(ctx, payload)
 	}
 	started := time.Now()
-	result, err := tool.Handler(payload)
+	result, err := tool.Handler(ctx, payload)
 	nodes, edges, reason := resultScanStats(result)
 	r.metrics.record(tool, invocationMetric{
 		duration: time.Since(started), scannedNodes: nodes, scannedEdges: edges,
@@ -131,7 +137,7 @@ func (r *Registry) registerPerformanceReport() {
 		Name:        "query_performance_report",
 		Description: "Report bounded aggregate query costs without arguments or source data.",
 		InputSchema: objectSchema(nil, nil),
-		Handler: func(payload json.RawMessage) (any, error) {
+		Handler: func(_ context.Context, payload json.RawMessage) (any, error) {
 			if err := decode(payload, &struct{}{}); err != nil {
 				return nil, err
 			}
@@ -143,6 +149,7 @@ func (r *Registry) registerPerformanceReport() {
 func executionPath(toolName string, capabilities map[string]bool) string {
 	capabilityByTool := map[string]string{
 		"search_symbols":       "symbol_search",
+		"search_code":          "symbol_search",
 		"get_file_summary":     "file_subgraph",
 		"dead_code_candidates": "dead_code_candidates",
 		"risk_hotspots":        "node_fan_counts",
@@ -162,7 +169,7 @@ func (r *Registry) registerDefaults(service *query.Service) {
 		Name:        "codeindex_status",
 		Description: "Report graph database health, counts, repositories, and available query capabilities.",
 		InputSchema: objectSchema(nil, nil),
-		Handler: func(payload json.RawMessage) (any, error) {
+		Handler: func(_ context.Context, payload json.RawMessage) (any, error) {
 			if err := decode(payload, &struct{}{}); err != nil {
 				return nil, err
 			}
@@ -180,6 +187,86 @@ func (r *Registry) registerDefaults(service *query.Service) {
 			"kinds":       stringArraySchema("Optional node kind filters."),
 		}, []string{"query"}),
 		Handler: wrap(service.SearchSymbols),
+	})
+	r.register(Tool{
+		Name:        "search_code",
+		Description: "Search code with graph context, identifier expansion, full-text recall, and stable ranking.",
+		InputSchema: objectSchema(map[string]any{
+			"query":       stringSchema("Audit intent, symbol name, qualified name, ID, or code keyword."),
+			"limit":       integerSchema("Maximum number of ranked results."),
+			"repo_prefix": stringSchema("Optional repository prefix filter."),
+			"language":    stringSchema("Optional programming language filter."),
+			"kinds":       stringArraySchema("Optional node kind filters."),
+		}, []string{"query"}),
+		Handler: wrapContext(service.SearchCode),
+	})
+	r.register(Tool{
+		Name:        "grep_code",
+		Description: "Search raw repository files, comments, configuration, and other text with a bounded regular expression.",
+		InputSchema: objectSchema(map[string]any{
+			"pattern":          stringSchema("Regular expression to search in repository text."),
+			"path":             stringSchema("Optional repository-relative directory or file path."),
+			"glob":             stringSchema("Optional file-name glob filter."),
+			"case_insensitive": booleanSchema("Enable case-insensitive matching."),
+			"max_results":      integerSchema("Maximum number of matches."),
+		}, []string{"pattern"}),
+		Handler: wrapContext(service.GrepCode),
+	})
+	r.register(Tool{
+		Name:        "file_read",
+		Description: "Read bounded source file content within the configured repository root.",
+		InputSchema: objectSchema(map[string]any{
+			"file_path":     stringSchema("Repository-relative source file path."),
+			"offset":        integerSchema("Start line number."),
+			"limit":         integerSchema("Maximum number of lines."),
+			"allowed_paths": stringArraySchema("Optional frozen repository-relative file paths."),
+		}, []string{"file_path"}),
+		Handler: wrapContext(service.ReadFile),
+	})
+	r.register(Tool{
+		Name:        "code_snippet",
+		Description: "Read a bounded source range with surrounding context.",
+		InputSchema: objectSchema(map[string]any{
+			"file_path":     stringSchema("Repository-relative source file path."),
+			"start_line":    integerSchema("First target line."),
+			"end_line":      integerSchema("Last target line."),
+			"context":       integerSchema("Context lines before and after the target."),
+			"allowed_paths": stringArraySchema("Optional frozen repository-relative file paths."),
+		}, []string{"file_path", "start_line"}),
+		Handler: wrapContext(service.CodeSnippet),
+	})
+	r.register(Tool{
+		Name:        "file_list",
+		Description: "List bounded repository entries matching an optional pattern.",
+		InputSchema: objectSchema(map[string]any{
+			"path":          stringSchema("Repository-relative directory path."),
+			"pattern":       stringSchema("Optional file-name glob pattern."),
+			"limit":         integerSchema("Maximum number of entries."),
+			"allowed_paths": stringArraySchema("Optional frozen repository-relative paths."),
+		}, nil),
+		Handler: wrapContext(service.ListFiles),
+	})
+	r.register(Tool{
+		Name:        "file_glob",
+		Description: "List bounded repository entries matching a glob pattern.",
+		InputSchema: objectSchema(map[string]any{
+			"path":          stringSchema("Repository-relative directory path."),
+			"pattern":       stringSchema("File-name glob pattern."),
+			"limit":         integerSchema("Maximum number of entries."),
+			"allowed_paths": stringArraySchema("Optional frozen repository-relative paths."),
+		}, nil),
+		Handler: wrapContext(service.GlobFiles),
+	})
+	r.register(Tool{
+		Name:        "graph_query",
+		Description: "Query the code graph for symbols, call relationships, and bounded data-flow paths.",
+		InputSchema: objectSchema(map[string]any{
+			"query_type": stringSchema("resolve_node, find_callers, find_callees, or find_taint_paths."),
+			"symbol":     stringSchema("Symbol name or qualified name."),
+			"target":     stringSchema("Target symbol for data-flow paths."),
+			"depth":      integerSchema("Maximum traversal depth."),
+		}, []string{"query_type", "symbol"}),
+		Handler: wrapContext(service.GraphQuery),
 	})
 	r.register(Tool{
 		Name:        "get_audit_context",

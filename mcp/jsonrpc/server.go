@@ -99,7 +99,7 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 		if len(bytes.TrimSpace(raw)) == 0 {
 			continue
 		}
-		resp := s.handleMessage(raw)
+		resp := s.handleMessageContext(ctx, raw)
 		if resp == nil {
 			continue
 		}
@@ -111,15 +111,19 @@ func (s *Server) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) er
 
 // handleMessage processes a raw JSON message which may be a single request or a batch array.
 func (s *Server) handleMessage(raw []byte) []byte {
+	return s.handleMessageContext(context.Background(), raw)
+}
+
+func (s *Server) handleMessageContext(ctx context.Context, raw []byte) []byte {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 {
 		return nil
 	}
 	// Detect batch request (JSON array)
 	if trimmed[0] == '[' {
-		return s.handleBatch(trimmed)
+		return s.handleBatchContext(ctx, trimmed)
 	}
-	resp, ok := s.Handle(trimmed)
+	resp, ok := s.HandleContext(ctx, trimmed)
 	if !ok {
 		return nil
 	}
@@ -128,6 +132,10 @@ func (s *Server) handleMessage(raw []byte) []byte {
 
 // handleBatch processes a JSON-RPC batch request array.
 func (s *Server) handleBatch(raw []byte) []byte {
+	return s.handleBatchContext(context.Background(), raw)
+}
+
+func (s *Server) handleBatchContext(ctx context.Context, raw []byte) []byte {
 	var messages []json.RawMessage
 	if err := json.Unmarshal(raw, &messages); err != nil {
 		resp := encodeResponse(responseError(nil, codeParseError, "Parse error", err.Error()))
@@ -139,7 +147,7 @@ func (s *Server) handleBatch(raw []byte) []byte {
 	}
 	responses := make([]json.RawMessage, 0, len(messages))
 	for _, msg := range messages {
-		resp, ok := s.Handle(msg)
+		resp, ok := s.HandleContext(ctx, msg)
 		if ok {
 			responses = append(responses, resp)
 		}
@@ -163,6 +171,11 @@ func (s *Server) handleBatch(raw []byte) []byte {
 //   - []byte：响应 JSON。
 //   - bool：通知消息无需响应时返回 false。
 func (s *Server) Handle(raw []byte) ([]byte, bool) {
+	return s.HandleContext(context.Background(), raw)
+}
+
+// HandleContext processes one JSON-RPC message with the caller's context.
+func (s *Server) HandleContext(ctx context.Context, raw []byte) ([]byte, bool) {
 	var req request
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return encodeResponse(responseError(nil, codeParseError, "Parse error", err.Error())), true
@@ -174,10 +187,14 @@ func (s *Server) Handle(raw []byte) ([]byte, bool) {
 		s.handleNotification(req)
 		return nil, false
 	}
-	return encodeResponse(s.handleRequest(req)), true
+	return encodeResponse(s.handleRequestContext(ctx, req)), true
 }
 
 func (s *Server) handleRequest(req request) response {
+	return s.handleRequestContext(context.Background(), req)
+}
+
+func (s *Server) handleRequestContext(ctx context.Context, req request) response {
 	switch req.Method {
 	case "initialize":
 		return responseResult(req.ID, s.initializeResult())
@@ -186,7 +203,7 @@ func (s *Server) handleRequest(req request) response {
 	case "tools/list":
 		return responseResult(req.ID, toolsListResult{Tools: s.registry.List()})
 	case "tools/call":
-		return s.handleToolsCall(req)
+		return s.handleToolsCallContext(ctx, req)
 	default:
 		return responseError(req.ID, codeMethodNotFound, "Method not found", req.Method)
 	}
@@ -200,6 +217,10 @@ func (s *Server) handleNotification(req request) {
 }
 
 func (s *Server) handleToolsCall(req request) response {
+	return s.handleToolsCallContext(context.Background(), req)
+}
+
+func (s *Server) handleToolsCallContext(ctx context.Context, req request) response {
 	var params toolsCallParams
 	if err := decodeParams(req.Params, &params); err != nil {
 		return responseError(req.ID, codeInvalidParams, "Invalid params", err.Error())
@@ -207,7 +228,7 @@ func (s *Server) handleToolsCall(req request) response {
 	if params.Name == "" {
 		return responseError(req.ID, codeInvalidParams, "Invalid params", "missing tool name")
 	}
-	result, err := s.registry.Call(params.Name, params.Arguments)
+	result, err := s.registry.CallContext(ctx, params.Name, params.Arguments)
 	if err != nil {
 		return responseResult(req.ID, toolErrorResult(err))
 	}

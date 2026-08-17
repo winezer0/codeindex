@@ -1,6 +1,6 @@
 package query
 
-import "github.com/winezer0/codeindex/mcp/contract"
+import "github.com/winezer0/codeindex/tools/contract"
 
 type (
 	NodeInfo                    = contract.NodeInfo
@@ -10,6 +10,22 @@ type (
 	RepoIndex                   = contract.RepoIndex
 	SearchSymbolsRequest        = contract.SearchSymbolsRequest
 	SymbolSearchHit             = contract.SymbolSearchHit
+	SearchCodeRequest           = contract.SearchCodeRequest
+	CodeSearchHit               = contract.CodeSearchHit
+	GrepCodeRequest             = contract.GrepCodeRequest
+	GrepCodeMatch               = contract.GrepCodeMatch
+	GrepCodeResult              = contract.GrepCodeResult
+	ReadFileRequest             = contract.ReadFileRequest
+	ReadFileResult              = contract.ReadFileResult
+	CodeSnippetRequest          = contract.CodeSnippetRequest
+	CodeSnippetResult           = contract.CodeSnippetResult
+	FileInfo                    = contract.FileInfo
+	ListFilesRequest            = contract.ListFilesRequest
+	ListFilesResult             = contract.ListFilesResult
+	GlobFilesRequest            = contract.GlobFilesRequest
+	GlobFilesResult             = contract.GlobFilesResult
+	GraphQueryRequest           = contract.GraphQueryRequest
+	GraphQueryResult            = contract.GraphQueryResult
 	SymbolContextRequest        = contract.SymbolContextRequest
 	SymbolContextResult         = contract.SymbolContextResult
 	FileSummaryRequest          = contract.FileSummaryRequest
@@ -57,7 +73,8 @@ const (
 )
 
 var (
-	ErrNilStore     = contract.ErrNilStore
-	ErrEmptyQuery   = contract.ErrEmptyQuery
-	ErrNodeNotFound = contract.ErrNodeNotFound
+	ErrNilStore           = contract.ErrNilStore
+	ErrEmptyQuery         = contract.ErrEmptyQuery
+	ErrNodeNotFound       = contract.ErrNodeNotFound
+	ErrSearchRootRequired = contract.ErrSearchRootRequired
 )

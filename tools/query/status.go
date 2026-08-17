@@ -152,7 +152,8 @@ func repoIndex(state graph_store.RepoIndexState) RepoIndex {
 }
 
 func capabilities(store graph_store.ContextReadPort) map[string]bool {
-	_, symbolSearcher := store.(graph_store.SymbolSearcher)
+	capability, hasSearchIndex := store.(graph_store.SearchIndexCapability)
+	symbolSearcher := hasSearchIndex && capability.SearchIndexAvailable()
 	_, bundleSearcher := store.(graph_store.SymbolBundleSearcher)
 	_, deadCode := store.(graph_store.DeadCodeCandidator)
 	_, fileSubgraph := store.(graph_store.FileSubGraphReader)

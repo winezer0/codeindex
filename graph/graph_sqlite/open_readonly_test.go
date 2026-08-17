@@ -27,3 +27,28 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 		t.Fatalf("read-only node = %#v", node)
 	}
 }
+
+func TestOpenReadOnlyRequiresCurrentSearchIndex(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "codeindex.sqlite")
+	writer, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`DROP TRIGGER nodes_search_ai`,
+		`DROP TRIGGER nodes_search_ad`,
+		`DROP TRIGGER nodes_search_au`,
+		`DROP TABLE node_search_fts`,
+	} {
+		if _, err := writer.db.Exec(statement); err != nil {
+			_ = writer.Close()
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenReadOnly(filepath.ToSlash(path)); err == nil {
+		t.Fatal("OpenReadOnly should reject a database without the current FTS index")
+	}
+}

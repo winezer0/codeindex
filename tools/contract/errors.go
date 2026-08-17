@@ -9,4 +9,6 @@ var (
 	ErrEmptyQuery = errors.New("empty query")
 	// ErrNodeNotFound indicates that a query target could not be resolved.
 	ErrNodeNotFound = errors.New("node not found")
+	// ErrSearchRootRequired indicates that raw text search has no configured repository root.
+	ErrSearchRootRequired = errors.New("search root required")
 )

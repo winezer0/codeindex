@@ -8,6 +8,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/others/dataflow"
+	fileops "github.com/winezer0/codeindex/tools/file"
+	grepcode "github.com/winezer0/codeindex/tools/grep_code"
+	searchcode "github.com/winezer0/codeindex/tools/search_code"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,6 +26,9 @@ const (
 type Service struct {
 	store             graph_store.ContextReadPort
 	flow              *dataflow.Engine
+	codeSearcher      *searchcode.Searcher
+	grepSearcher      *grepcode.Searcher
+	fileService       *fileops.Service
 	callPathMu        sync.Mutex
 	dispatchProjector *graphquery.DispatchProjector
 	dispatchRevision  int
@@ -38,12 +44,36 @@ type Service struct {
 //   - *Service：可用于执行 P0 MCP 查询技能的服务对象。
 //   - error：store 为空时返回错误。
 func NewService(store graph_store.ContextReadPort) (*Service, error) {
+	return NewServiceWithRoot(store, "")
+}
+
+// NewServiceWithRoot creates a query service with an optional raw-search root.
+func NewServiceWithRoot(store graph_store.ContextReadPort, root string) (*Service, error) {
 	if store == nil {
 		return nil, ErrNilStore
 	}
+	codeSearcher, err := searchcode.New(store)
+	if err != nil {
+		return nil, err
+	}
+	var grepSearcher *grepcode.Searcher
+	var fileService *fileops.Service
+	if root != "" {
+		grepSearcher, err = grepcode.New(root)
+		if err != nil {
+			return nil, err
+		}
+		fileService, err = fileops.New(fileops.Config{RepoRoot: root})
+		if err != nil {
+			return nil, err
+		}
+	}
 	return &Service{
-		store: store,
-		flow:  dataflow.New(store),
+		store:        store,
+		flow:         dataflow.New(store),
+		codeSearcher: codeSearcher,
+		grepSearcher: grepSearcher,
+		fileService:  fileService,
 	}, nil
 }
 

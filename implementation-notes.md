@@ -1003,3 +1003,37 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Scan-count baselines are executable tests for chain, high-fanout,
   unreachable, and unbalanced-frontier shapes. Repeated timing comparisons can
   be generated with `go test ./graph/graphquery ./mcp/query -run '^$' -bench 'CallPath' -benchmem -count=10` and compared with `benchstat`.
+
+## 2026-08-17 unified tools service entrypoints
+
+- Moved the transport-independent query contracts and query service from
+  `mcp/contract` and `mcp/query` to `tools/contract` and `tools/query`.
+- Added the bounded `tools/file` service and structured file/graph contracts;
+  MCP registration now calls the same query service as direct Go callers.
+- `mgsast` now uses an in-process `CodeIndexPort` adapter and no longer embeds
+  an HTTP/MCP client or a duplicate raw-search backend.
+- JSON-RPC and HTTP both propagate their request context into the shared
+  registry; MCP remains an external protocol entrypoint only.
+
+## 2026-08-17 search pipeline enhancement
+
+- Extended `tools/search_code` with bounded deterministic vocabulary expansion,
+  repository-aware structured filtering, and rank-fusion across exact,
+  keyword, graph, and optional text-search channels.
+- Added a versioned SQLite FTS5 symbol index with insert/update/delete
+  triggers, rebuild-on-version-change, repository/language/kind filters, and
+  strict read-only validation of the current search-index schema.
+- Added a fixed audit-query evaluation set covering authentication, command
+  execution, file writes, and database queries; the labels are test fixtures
+  only and are not part of the search result contract.
+
+## 2026-08-17 search quality and lifecycle hardening
+
+- Added an explicit `SearchIndexCapability` probe. SQLite status now reports
+  `symbol_search` only when `node_search_fts` exists; read-only opening rejects
+  databases without the current search-index schema.
+- Expanded deterministic vocabulary coverage for authentication, authorization,
+  command execution, file operations, traversal, injection, SSRF, secrets, and
+  common Chinese security terms.
+- Converted the audit evaluation test into measurable Recall@1, Recall@5, MRR,
+  average latency, maximum latency, and average result-count metrics.

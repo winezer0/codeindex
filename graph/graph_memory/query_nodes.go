@@ -75,6 +75,9 @@ func nodeMatchesQuery(node *basetypes.Node, query graph_store.NodeQuery) bool {
 			return false
 		}
 	}
+	if !matchesString(node.RepoPrefix, query.RepoPrefixes) {
+		return false
+	}
 	return true
 }
 

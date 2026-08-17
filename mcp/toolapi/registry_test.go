@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	mcp "github.com/winezer0/codeindex/mcp/query"
+	mcp "github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -17,10 +17,14 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 
 	got := reg.List()
 	want := []string{
+		"code_snippet",
 		"codeindex_status",
 		"dead_code_candidates",
 		"dependency_impact",
 		"explain_node_edges",
+		"file_glob",
+		"file_list",
+		"file_read",
 		"find_callees",
 		"find_callers",
 		"find_dataflow_paths",
@@ -31,8 +35,11 @@ func TestRegistryListReturnsStableTools(t *testing.T) {
 		"get_audit_context",
 		"get_file_summary",
 		"get_symbol_context",
+		"graph_query",
+		"grep_code",
 		"query_performance_report",
 		"risk_hotspots",
+		"search_code",
 		"search_symbols",
 		"trace_call_path",
 	}
@@ -173,6 +180,21 @@ func TestRegistryCallDispatchesSearchSymbols(t *testing.T) {
 		t.Fatalf("result type = %T, want []mcp.SymbolSearchHit", result)
 	}
 	if len(hits) != 1 || hits[0].Node.ID != "main.go::Handle" {
+		t.Fatalf("hits = %+v, want Handle", hits)
+	}
+}
+
+func TestRegistryCallDispatchesSearchCode(t *testing.T) {
+	reg := newTestRegistry(t)
+	result, err := reg.Call("search_code", json.RawMessage(`{"query":"Handle","limit":5}`))
+	if err != nil {
+		t.Fatalf("Call(search_code): %v", err)
+	}
+	hits, ok := result.([]mcp.CodeSearchHit)
+	if !ok {
+		t.Fatalf("result type = %T, want []mcp.CodeSearchHit", result)
+	}
+	if len(hits) == 0 || hits[0].Node.Name != "Handle" {
 		t.Fatalf("hits = %+v, want Handle", hits)
 	}
 }
