@@ -1,18 +1,18 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/enrichment"
+	"github.com/winezer0/codeindex/graphsidecar"
 )
 
 // BulkSetBlame in-memory implementation: batch write interface for code blame information
-func (g *Graph) BulkSetBlame(repoPrefix string, rows []enrichment.Blame) error {
+func (g *Graph) BulkSetBlame(repoPrefix string, rows []graphsidecar.Blame) error {
 	if len(rows) == 0 {
 		return nil
 	}
 	g.blameEnrichMu.Lock()
 	defer g.blameEnrichMu.Unlock()
 	if g.blameEnrich == nil {
-		g.blameEnrich = make(map[string]enrichment.Blame, len(rows))
+		g.blameEnrich = make(map[string]graphsidecar.Blame, len(rows))
 	}
 	for _, r := range rows {
 		r.RepoPrefix = repoPrefix
@@ -37,10 +37,10 @@ func (g *Graph) DeleteBlame(nodeIDs []string) error {
 }
 
 // BlameRows queries code blame information; passing an empty repo prefix returns data for all repositories
-func (g *Graph) BlameRows(repoPrefix string) []enrichment.Blame {
+func (g *Graph) BlameRows(repoPrefix string) []graphsidecar.Blame {
 	g.blameEnrichMu.Lock()
 	defer g.blameEnrichMu.Unlock()
-	out := make([]enrichment.Blame, 0, len(g.blameEnrich))
+	out := make([]graphsidecar.Blame, 0, len(g.blameEnrich))
 	for _, r := range g.blameEnrich {
 		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
 			continue

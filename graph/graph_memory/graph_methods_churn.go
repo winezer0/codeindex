@@ -1,13 +1,13 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/enrichment"
+	"github.com/winezer0/codeindex/graphsidecar"
 )
 
 // BulkSetChurn is the in-memory implementation of the code-churn batch-write interface.
 // Churn data is a plain value type; storing the reference directly is sufficient — no
 // deep copy is needed.
-func (g *Graph) BulkSetChurn(repoPrefix string, rows []enrichment.Churn) error {
+func (g *Graph) BulkSetChurn(repoPrefix string, rows []graphsidecar.Churn) error {
 	// No data to write; return immediately
 	if len(rows) == 0 {
 		return nil
@@ -19,7 +19,7 @@ func (g *Graph) BulkSetChurn(repoPrefix string, rows []enrichment.Churn) error {
 
 	// Lazily initialize the storage map, pre-sizing for performance
 	if g.churnEnrich == nil {
-		g.churnEnrich = make(map[string]enrichment.Churn, len(rows))
+		g.churnEnrich = make(map[string]graphsidecar.Churn, len(rows))
 	}
 
 	// Iterate and write data, binding the repo identifier uniformly; duplicate nodes
@@ -49,10 +49,10 @@ func (g *Graph) DeleteChurn(nodeIDs []string) error {
 
 // ChurnRows is the in-memory implementation of the code-churn query interface.
 // Queries churn data by repo prefix; an empty repo identifier returns data for all repos.
-func (g *Graph) ChurnRows(repoPrefix string) []enrichment.Churn {
+func (g *Graph) ChurnRows(repoPrefix string) []graphsidecar.Churn {
 	g.churnEnrichMu.Lock()
 	defer g.churnEnrichMu.Unlock()
-	out := make([]enrichment.Churn, 0, len(g.churnEnrich))
+	out := make([]graphsidecar.Churn, 0, len(g.churnEnrich))
 	for _, r := range g.churnEnrich {
 		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
 			continue

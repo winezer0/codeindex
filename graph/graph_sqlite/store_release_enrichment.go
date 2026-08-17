@@ -3,12 +3,12 @@ package graph_sqlite
 import (
 	"database/sql"
 
-	"github.com/winezer0/codeindex/enrichment"
+	"github.com/winezer0/codeindex/graphsidecar"
 )
 
 var (
-	_ enrichment.ReleaseWriter = (*Store)(nil)
-	_ enrichment.ReleaseReader = (*Store)(nil)
+	_ graphsidecar.ReleaseWriter = (*Store)(nil)
+	_ graphsidecar.ReleaseReader = (*Store)(nil)
 )
 
 // releaseChunk bounds rows per multi-row INSERT (3 cols → 3 params/row).
@@ -17,7 +17,7 @@ const releaseChunk = 300
 const releaseCols = `node_id, repo_prefix, added_in`
 
 // BulkSetReleases persists release rows for one repo prefix, chunked.
-func (s *Store) BulkSetReleases(repoPrefix string, rows []enrichment.Release) error {
+func (s *Store) BulkSetReleases(repoPrefix string, rows []graphsidecar.Release) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -110,7 +110,7 @@ func (s *Store) DeleteReleases(nodeIDs []string) error {
 }
 
 // ReleaseRows returns release rows for repoPrefix; empty → all repos.
-func (s *Store) ReleaseRows(repoPrefix string) []enrichment.Release {
+func (s *Store) ReleaseRows(repoPrefix string) []graphsidecar.Release {
 	var (
 		rows *sql.Rows
 		err  error
@@ -125,9 +125,9 @@ func (s *Store) ReleaseRows(repoPrefix string) []enrichment.Release {
 	}
 	defer func() { _ = rows.Close() }()
 
-	var out []enrichment.Release
+	var out []graphsidecar.Release
 	for rows.Next() {
-		var e enrichment.Release
+		var e graphsidecar.Release
 		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.AddedIn); err != nil {
 			return out
 		}

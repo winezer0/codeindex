@@ -1,5 +1,5 @@
 // Package enrichment 定义外部数据源产生的代码补充信息及其可选存储契约。
-package enrichment
+package graphsidecar
 
 // Churn 是节点的代码变更频率信息。
 type Churn struct {

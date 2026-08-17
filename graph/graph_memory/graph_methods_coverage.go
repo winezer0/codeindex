@@ -1,19 +1,19 @@
 package graph_memory
 
 import (
-	"github.com/winezer0/codeindex/enrichment"
+	"github.com/winezer0/codeindex/graphsidecar"
 )
 
 // BulkSetCoverage memory implementation: batch-write interface for code coverage data.
 // Batch-writes coverage statistics for the specified repo; identical node IDs directly overwrite existing records.
-func (g *Graph) BulkSetCoverage(repoPrefix string, rows []enrichment.Coverage) error {
+func (g *Graph) BulkSetCoverage(repoPrefix string, rows []graphsidecar.Coverage) error {
 	if len(rows) == 0 {
 		return nil
 	}
 	g.coverageEnrichMu.Lock()
 	defer g.coverageEnrichMu.Unlock()
 	if g.coverageEnrich == nil {
-		g.coverageEnrich = make(map[string]enrichment.Coverage, len(rows))
+		g.coverageEnrich = make(map[string]graphsidecar.Coverage, len(rows))
 	}
 	for _, r := range rows {
 		r.RepoPrefix = repoPrefix
@@ -41,10 +41,10 @@ func (g *Graph) DeleteCoverage(nodeIDs []string) error {
 // CoverageRows query interface for code coverage data (same logic as the activity query).
 // When an empty repo prefix is given, returns coverage data for all repos; when a repo is specified,
 // returns only the corresponding repo's data.
-func (g *Graph) CoverageRows(repoPrefix string) []enrichment.Coverage {
+func (g *Graph) CoverageRows(repoPrefix string) []graphsidecar.Coverage {
 	g.coverageEnrichMu.Lock()
 	defer g.coverageEnrichMu.Unlock()
-	out := make([]enrichment.Coverage, 0, len(g.coverageEnrich))
+	out := make([]graphsidecar.Coverage, 0, len(g.coverageEnrich))
 	for _, r := range g.coverageEnrich {
 		if repoPrefix != "" && r.RepoPrefix != repoPrefix {
 			continue

@@ -3,7 +3,7 @@ package graph_sqlite
 import (
 	"database/sql"
 
-	"github.com/winezer0/codeindex/enrichment"
+	"github.com/winezer0/codeindex/graphsidecar"
 )
 
 // Compile-time assertions that the SQLite Store satisfies the optional
@@ -12,8 +12,8 @@ import (
 // encoding rarely-read data into the meta blob and get_churn_rate reads
 // via an index instead of an AllNodes scan).
 var (
-	_ enrichment.ChurnWriter = (*Store)(nil)
-	_ enrichment.ChurnReader = (*Store)(nil)
+	_ graphsidecar.ChurnWriter = (*Store)(nil)
+	_ graphsidecar.ChurnReader = (*Store)(nil)
 )
 
 // churnChunk bounds rows per multi-row INSERT. churn_enrichment has 10
@@ -26,7 +26,7 @@ const churnCols = `node_id, repo_prefix, commit_count, age_days, churn_rate, las
 // BulkSetChurn persists every churn row for one repo prefix in a single
 // transaction, chunked under the host-parameter limit. Idempotent on
 // node_id (INSERT OR REPLACE). Empty input is a no-op.
-func (s *Store) BulkSetChurn(repoPrefix string, rows []enrichment.Churn) error {
+func (s *Store) BulkSetChurn(repoPrefix string, rows []graphsidecar.Churn) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -124,7 +124,7 @@ func (s *Store) DeleteChurn(nodeIDs []string) error {
 // returns ALL rows across repos. This is an index-only read over the
 // (small) enriched set — the whole point of the sidecar, replacing the
 // AllNodes()+meta-decode scan get_churn_rate used to do.
-func (s *Store) ChurnRows(repoPrefix string) []enrichment.Churn {
+func (s *Store) ChurnRows(repoPrefix string) []graphsidecar.Churn {
 	var (
 		rows *sql.Rows
 		err  error
@@ -139,9 +139,9 @@ func (s *Store) ChurnRows(repoPrefix string) []enrichment.Churn {
 	}
 	defer func() { _ = rows.Close() }()
 
-	var out []enrichment.Churn
+	var out []graphsidecar.Churn
 	for rows.Next() {
-		var e enrichment.Churn
+		var e graphsidecar.Churn
 		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.CommitCount, &e.AgeDays,
 			&e.ChurnRate, &e.LastAuthor, &e.LastCommitAt, &e.HeadSHA, &e.Branch, &e.ComputedAt); err != nil {
 			return out
