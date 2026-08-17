@@ -61,9 +61,34 @@ func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResu
 		}
 		result.Stats.TruncationReasons = append(result.Stats.TruncationReasons, code)
 		result.Diagnostics = append(result.Diagnostics, QueryDiagnostic{Code: code, Message: message, Count: 1})
+		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
+			Code: code, From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
+			Truncated: true, LowerBound: policy.MaxDepth + 1,
+		})
+	}
+	if len(result.Paths) == 0 && !result.Truncated && len(request.Targets) > 0 {
+		result.Gaps = appendQueryGap(result.Gaps, QueryGap{
+			Code: "no_path", From: firstQueryID(request.Starts), To: firstQueryID(request.Targets),
+		})
 	}
 	result.Error = e.view.queryError()
 	return result
+}
+
+func firstQueryID(ids []string) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	return ids[0]
+}
+
+func appendQueryGap(gaps []QueryGap, gap QueryGap) []QueryGap {
+	for _, existing := range gaps {
+		if existing.Code == gap.Code && existing.From == gap.From && existing.To == gap.To && existing.Kind == gap.Kind {
+			return gaps
+		}
+	}
+	return append(gaps, gap)
 }
 
 // QueryContext is the error-propagating form of Query. It preserves backend

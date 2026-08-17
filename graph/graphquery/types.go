@@ -76,10 +76,23 @@ type QueryResult struct {
 	Visited     int
 	Truncated   bool
 	Diagnostics []QueryDiagnostic
+	Gaps        []QueryGap
 	Stats       QueryStats
 	// Error is populated when a context-aware reader reports a backend failure.
 	// Callers requiring explicit propagation should use QueryContext.
 	Error error
+}
+
+// QueryGap records incomplete reachability evidence without claiming that a
+// target is unreachable. Adapters can preserve this information across
+// process or package boundaries.
+type QueryGap struct {
+	Code       string
+	From       string
+	To         string
+	Kind       basetypes.EdgeKind
+	Truncated  bool
+	LowerBound int
 }
 
 // RelationContext describes the atomic relation selected during traversal.
