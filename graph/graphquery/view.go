@@ -11,25 +11,16 @@ import (
 // GraphView merges persisted graph edges with optional query-time projections.
 type GraphView struct {
 	contextReader graph_store.ContextQueryReader
-	projectors    []Projector
+	projectors    []ContextProjector
 }
 
 // NewContextGraphView creates a query view over the minimal context-only
 // graph reader contract.
-func NewContextGraphView(reader graph_store.ContextQueryReader, projectors ...Projector) *GraphView {
+func NewContextGraphView(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *GraphView {
 	if reader == nil {
 		return &GraphView{}
 	}
 	return &GraphView{contextReader: reader, projectors: projectors}
-}
-
-// Outgoing returns edges that can be followed from nodeID.
-func (v *GraphView) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	edges, err := v.OutgoingContext(ctx, nodeID, policy)
-	if err != nil {
-		return nil
-	}
-	return edges
 }
 
 // OutgoingContext returns outgoing edges and preserves backend query errors.
@@ -54,15 +45,6 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 	return uniqueEdges(edges), nil
 }
 
-// Incoming returns edges that can be followed backwards from nodeID.
-func (v *GraphView) Incoming(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	edges, err := v.IncomingContext(ctx, nodeID, policy)
-	if err != nil {
-		return nil
-	}
-	return edges
-}
-
 // IncomingContext returns incoming edges and preserves backend query errors.
 func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if v == nil || v.contextReader == nil {
@@ -85,18 +67,12 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 	return uniqueEdges(edges), nil
 }
 
-func projectorOutgoing(ctx context.Context, projector Projector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if contextProjector, ok := projector.(ContextProjector); ok {
-		return contextProjector.OutgoingContext(ctx, nodeID, policy)
-	}
-	return projector.Outgoing(ctx, nodeID, policy), nil
+func projectorOutgoing(ctx context.Context, projector ContextProjector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	return projector.OutgoingContext(ctx, nodeID, policy)
 }
 
-func projectorIncoming(ctx context.Context, projector Projector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
-	if contextProjector, ok := projector.(ContextProjector); ok {
-		return contextProjector.IncomingContext(ctx, nodeID, policy)
-	}
-	return projector.Incoming(ctx, nodeID, policy), nil
+func projectorIncoming(ctx context.Context, projector ContextProjector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
+	return projector.IncomingContext(ctx, nodeID, policy)
 }
 
 // outgoing reads through the context-aware capability when the backend provides it.

@@ -45,21 +45,6 @@ func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, n
 	return FilterEdges(edges, opts), nil
 }
 
-func AllEdges(reader graph_store.ContextSnapshotReader, opts FilterOptions) []*basetypes.Edge {
-	edges, _ := AllEdgesContext(context.Background(), reader, opts)
-	return edges
-}
-
-func OutEdges(reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) []*basetypes.Edge {
-	edges, _ := OutEdgesContext(context.Background(), reader, nodeID, opts)
-	return edges
-}
-
-func InEdges(reader graph_store.ContextEdgeReader, nodeID string, opts FilterOptions) []*basetypes.Edge {
-	edges, _ := InEdgesContext(context.Background(), reader, nodeID, opts)
-	return edges
-}
-
 // FilterOptions defines query-side edge filtering conditions.
 type FilterOptions struct {
 	AllowedKinds       []basetypes.EdgeKind

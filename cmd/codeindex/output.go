@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -109,7 +110,10 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 		})
 	}
 
-	edges := graphquery.AllEdges(store, edgeFilterOptions(args))
+	edges, err := graphquery.AllEdgesContext(context.Background(), store, edgeFilterOptions(args))
+	if err != nil {
+		return fmt.Errorf("read graph edges: %w", err)
+	}
 	out.Edges = make([]edgeOutput, 0, len(edges))
 	for _, e := range edges {
 		if e == nil {

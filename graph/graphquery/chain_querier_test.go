@@ -55,3 +55,27 @@ func TestChainQueryServiceCancellation(t *testing.T) {
 		t.Fatalf("QueryChains(cancelled) error = %v", err)
 	}
 }
+
+func TestChainQueryServicePropagatesQueryErrors(t *testing.T) {
+	sentinel := errors.New("reader failed")
+	reader := &failingEdgeReader{
+		contextOnlyReader: &contextOnlyReader{
+			nodes: []*basetypes.Node{
+				{ID: "source", Kind: basetypes.KindFunction},
+				{ID: "sink", Kind: basetypes.KindFunction},
+			},
+		},
+		err: sentinel,
+	}
+	service, err := NewContextChainQueryService(context.Background(), reader, nil)
+	if err != nil {
+		t.Fatalf("NewContextChainQueryService() error = %v", err)
+	}
+	_, err = service.QueryChains(context.Background(), QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
+		Policy: Policy{MaxDepth: 1},
+	}, HydrateOptions{})
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("QueryChains() error = %v, want %v", err, sentinel)
+	}
+}

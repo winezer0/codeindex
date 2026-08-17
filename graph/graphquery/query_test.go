@@ -56,7 +56,7 @@ func TestQueryBidirectionalFindsCallPath(t *testing.T) {
 	addQueryEdge(graph, "source", "middle", basetypes.EdgeCalls)
 	addQueryEdge(graph, "middle", "sink", basetypes.EdgeCalls)
 
-	engine := NewQueryEngine(graph)
+	engine := NewContextQueryEngine(graph)
 	result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 	})
@@ -76,7 +76,7 @@ func TestQueryBidirectionalKeepsShortestPathForSameEndpoints(t *testing.T) {
 	addQueryEdge(graph, "longA", "longB", basetypes.EdgeCalls)
 	addQueryEdge(graph, "longB", "sink", basetypes.EdgeCalls)
 
-	engine := NewQueryEngine(graph)
+	engine := NewContextQueryEngine(graph)
 	result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 	})
@@ -93,7 +93,7 @@ func TestQueryBidirectionalKeepsOnePathPerEndpointPair(t *testing.T) {
 	addQueryEdge(graph, "sourceA", "sinkA", basetypes.EdgeCalls)
 	addQueryEdge(graph, "sourceB", "sinkB", basetypes.EdgeCalls)
 
-	engine := NewQueryEngine(graph)
+	engine := NewContextQueryEngine(graph)
 	result := engine.QueryBetween(context.Background(), []string{"sourceA", "sourceB"}, []string{"sinkA", "sinkB"}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 	})
@@ -113,7 +113,7 @@ func TestQueryBetweenTopPathsReturnsMultipleRoutes(t *testing.T) {
 	addQueryEdge(graph, "source", "branchB", basetypes.EdgeCalls)
 	addQueryEdge(graph, "branchB", "sink", basetypes.EdgeCalls)
 
-	engine := NewQueryEngine(graph)
+	engine := NewContextQueryEngine(graph)
 	result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 		ReturnMode:   ReturnTopPaths,
@@ -133,7 +133,7 @@ func TestQueryBetweenSupportsNamedReturnModes(t *testing.T) {
 	addQueryEdge(graph, "source", "branch", basetypes.EdgeCalls)
 	addQueryEdge(graph, "branch", "sink", basetypes.EdgeCalls)
 
-	engine := NewQueryEngine(graph)
+	engine := NewContextQueryEngine(graph)
 	for _, mode := range []ReturnMode{ReturnBestPairs, ReturnShortestPair, ReturnTopPaths} {
 		result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
 			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
@@ -156,7 +156,7 @@ func TestQueryForwardAndReverseTopPathsReturnMultipleRoutes(t *testing.T) {
 	addQueryEdge(graph, "branchB", "sink", basetypes.EdgeCalls)
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths, MaxPaths: 10}
 
-	engine := NewQueryEngine(graph)
+	engine := NewContextQueryEngine(graph)
 	forward := engine.QueryForward(context.Background(), []string{"source"}, policy)
 	reverse := engine.QueryReverse(context.Background(), []string{"sink"}, policy)
 
@@ -180,7 +180,7 @@ func TestQueryForwardProjectsInterfaceDispatch(t *testing.T) {
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
-	engine := NewQueryEngine(graph, mustDispatchProjector(t, graph))
+	engine := NewContextQueryEngine(graph, mustDispatchProjector(t, graph))
 	result := engine.Query(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides}, IncludeDispatch: true},
@@ -201,7 +201,8 @@ func TestQueryForwardProjectsInterfaceDispatchWithUnownedInterfaceMethod(t *test
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
 	projector := mustDispatchProjector(t, graph)
-	edges := projector.Outgoing(context.Background(), "ifaceRun", Policy{IncludeDispatch: true})
+	edges, err := projector.OutgoingContext(context.Background(), "ifaceRun", Policy{IncludeDispatch: true})
+	require.NoError(t, err)
 	require.Len(t, edges, 1)
 	require.Equal(t, "implRun", edges[0].To)
 }
@@ -214,9 +215,10 @@ func TestGraphViewDeduplicatesPersistedRouteProjection(t *testing.T) {
 	addQueryEdge(graph, "route", "handler", basetypes.EdgeRouteDispatches)
 
 	view := NewContextGraphView(graph, NewContextRouteProjector(graph))
-	edges := view.Outgoing(context.Background(), "route", Policy{
+	edges, err := view.OutgoingContext(context.Background(), "route", Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}, IncludeRoutes: true,
 	})
+	require.NoError(t, err)
 	require.Len(t, edges, 1)
 	require.Equal(t, basetypes.EdgeRouteDispatches, edges[0].Kind)
 }
@@ -240,7 +242,8 @@ func TestDispatchProjectorScopesSameNamedTypes(t *testing.T) {
 	addScopedDispatchFixture(graph, "pkgB", "ifaceB", "implB", "ifaceRunB", "implRunB")
 
 	projector := mustDispatchProjector(t, graph)
-	edges := projector.Outgoing(context.Background(), "ifaceRunA", Policy{IncludeDispatch: true})
+	edges, err := projector.OutgoingContext(context.Background(), "ifaceRunA", Policy{IncludeDispatch: true})
+	require.NoError(t, err)
 	require.Len(t, edges, 1)
 	require.Equal(t, "implRunA", edges[0].To)
 }

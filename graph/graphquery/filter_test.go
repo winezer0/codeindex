@@ -1,6 +1,7 @@
 package graphquery
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -49,7 +50,8 @@ func TestOutEdgesUsesReader(t *testing.T) {
 	store := graph_memory.New()
 	store.AddEdge(&basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	store.AddEdge(&basetypes.Edge{From: "a", To: "c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched})
-	got := OutEdges(store, "a", FilterOptions{OnlyPrecise: true})
+	got, err := OutEdgesContext(context.Background(), store, "a", FilterOptions{OnlyPrecise: true})
+	assert.NoError(t, err)
 	assert.Len(t, got, 1)
 	assert.Equal(t, "b", got[0].To)
 }

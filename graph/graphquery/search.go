@@ -25,21 +25,25 @@ func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.Co
 }
 
 // QueryForward finds bounded paths starting at source nodes.
+// Deprecated: use QueryContext with a DirectionForward request.
 func (e *QueryEngine) QueryForward(ctx context.Context, sources []string, policy Policy) QueryResult {
 	return e.Query(ctx, QueryRequest{Starts: sources, Direction: DirectionForward, Policy: policy})
 }
 
 // QueryReverse finds bounded paths that can reach sink nodes and returns them in source-to-sink order.
+// Deprecated: use QueryContext with a DirectionReverse request.
 func (e *QueryEngine) QueryReverse(ctx context.Context, sinks []string, policy Policy) QueryResult {
 	return e.Query(ctx, QueryRequest{Starts: sinks, Direction: DirectionReverse, Policy: policy})
 }
 
 // QueryBetween finds paths between source and sink nodes using bidirectional traversal.
+// Deprecated: use QueryContext with a DirectionBidirectional request.
 func (e *QueryEngine) QueryBetween(ctx context.Context, sources, sinks []string, policy Policy) QueryResult {
 	return e.Query(ctx, QueryRequest{Starts: sources, Targets: sinks, Direction: DirectionBidirectional, Policy: policy})
 }
 
 // Query executes a forward, reverse, or bidirectional graph query.
+// Deprecated: use QueryContext to preserve backend and cancellation errors.
 func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResult {
 	if e == nil || e.view == nil {
 		return QueryResult{}
@@ -123,13 +127,8 @@ type QueryEngine struct {
 	view *GraphView
 }
 
-// NewQueryEngine creates a query engine over an existing context reader and projections.
-func NewQueryEngine(reader graph_store.ContextQueryReader, projectors ...Projector) *QueryEngine {
-	return &QueryEngine{view: NewContextGraphView(reader, projectors...)}
-}
-
 // NewContextQueryEngine creates an engine over the complete context-aware
 // reader contract and caller-supplied projections.
-func NewContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...Projector) *QueryEngine {
+func NewContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *QueryEngine {
 	return &QueryEngine{view: NewContextGraphView(reader, projectors...)}
 }

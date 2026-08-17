@@ -26,6 +26,13 @@
 - Added a SQLite concurrent batch-write regression test proving that one
   `ProjectionInputsContext` result cannot contain an edge whose endpoint is
   absent from the same read snapshot.
+- Removed the duplicate `NewQueryEngine` entry point and the non-context
+  projector/filter wrappers that discarded backend errors. `ContextProjector`
+  and the `*Context` query APIs are now the only graphquery composition path;
+  the result-only `Query*` helpers remain explicitly deprecated until the next
+  public API break.
+- Chain hydration now calls `QueryContext`, so backend query failures cannot be
+  converted into an empty successful chain result.
 
 ## Semantic provider switch consolidation
 
@@ -948,6 +955,6 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - 生产 graphquery 入口现在要求 `graph_store.ContextQueryReader`，不再把同步读对象静默降级为 context 查询。
 - `ContextQueryReader` 覆盖节点、邻接、全图快照和统计读取；Memory 与 SQLite 均提供 context-aware 实现，SQLite 使用 `QueryContext`/`QueryRowContext`。
-- 路由、分派投影和 SeedResolver 在 V2 路径中传播取消并返回后端错误；旧 `NewQueryEngine` 及同步 Reader 仅保留兼容用途。
+- 路由、分派投影和 SeedResolver 在 V2 路径中传播取消并返回后端错误；旧 `NewQueryEngine`、同步 Reader 及无错误投影包装器已删除。
 - `NewDefaultContextQueryEngineWithContext` 将投影构造纳入请求生命周期；`QueryRelations` 和 mgsast codeindexquery 已切换到该入口，避免大图投影构造脱离超时控制。
 - `ContextQueryReader` 拆分为节点、边、快照、统计及组合端口，组件按最小能力依赖；DispatchProjector 的复用仍由 composition root 按 context reader 租约管理，未引入可能导致索引陈旧的全局缓存。

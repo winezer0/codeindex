@@ -49,8 +49,8 @@ func (s *ChainQueryService) QueryChains(ctx context.Context, request QueryReques
 	if s == nil || s.engine == nil || s.hydrator == nil {
 		return nil, errChainQueryUnavailable
 	}
-	result := s.engine.Query(ctx, request)
-	if err := contextError(ctx); err != nil {
+	result, err := s.engine.QueryContext(ctx, request)
+	if err != nil {
 		return nil, err
 	}
 	return newHydrator(s.hydrator, options).HydrateResult(ctx, result.Raw())

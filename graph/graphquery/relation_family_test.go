@@ -17,7 +17,7 @@ func TestQueryFamilyFilterUsesAtomicKindsAndReportsUnknownFamily(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: "source", To: "call", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	graph.AddEdge(&basetypes.Edge{From: "source", To: "write", Kind: basetypes.EdgeWrites, Origin: basetypes.OriginASTResolved})
 
-	result := NewQueryEngine(graph).QueryForward(context.Background(), []string{"source"}, Policy{
+	result := NewContextQueryEngine(graph).QueryForward(context.Background(), []string{"source"}, Policy{
 		AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls},
 		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationFamily("typo")},
 	})
@@ -35,7 +35,7 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Via: basetypes.ViaSQLCallsite}
 	graph.AddEdge(edge)
 
-	result := NewQueryEngine(graph).QueryReverse(context.Background(), []string{"sink"}, Policy{
+	result := NewContextQueryEngine(graph).QueryReverse(context.Background(), []string{"sink"}, Policy{
 		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
 	})
 
@@ -57,7 +57,7 @@ func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
 	}
 	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 
-	result := NewQueryEngine(graph).QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
+	result := NewContextQueryEngine(graph).QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
 		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
 		ReturnMode:      ReturnTopPaths, MaxPaths: 10,
 	})
@@ -72,7 +72,7 @@ func TestSeedRelationMatchingSupportsExplicitNonCallRelation(t *testing.T) {
 	graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindType, Name: "target", FilePath: "main.go", StartLine: 10})
 	graph.AddEdge(&basetypes.Edge{From: "context", To: "target", Kind: basetypes.EdgeProvides, SourceFile: "main.go", Line: 10})
 
-	result, err := NewQueryEngine(graph).QueryForwardSeeds(context.Background(), []SeedQuery{{
+	result, err := NewContextQueryEngine(graph).QueryForwardSeeds(context.Background(), []SeedQuery{{
 		NodeID: "target", ContextNodeID: "context", ExactFilePath: "main.go", ExactLine: 10,
 	}}, Policy{SeedRelations: []basetypes.EdgeKind{basetypes.EdgeProvides}})
 

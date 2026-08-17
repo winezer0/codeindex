@@ -37,12 +37,6 @@ func NewContextDispatchProjector(ctx context.Context, reader graph_store.Context
 	return p, nil
 }
 
-// Outgoing returns interface-to-concrete method dispatch edges.
-func (p *DispatchProjector) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	edges, _ := p.OutgoingContext(ctx, nodeID, policy)
-	return edges
-}
-
 // OutgoingContext returns interface-to-concrete method dispatch edges.
 func (p *DispatchProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if p == nil || !policy.IncludeDispatch {
@@ -52,12 +46,6 @@ func (p *DispatchProjector) OutgoingContext(ctx context.Context, nodeID string, 
 		return nil, err
 	}
 	return p.edgesFor(nodeID, p.forward), nil
-}
-
-// Incoming returns concrete-to-interface method dispatch edges for reverse traversal.
-func (p *DispatchProjector) Incoming(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	edges, _ := p.IncomingContext(ctx, nodeID, policy)
-	return edges
 }
 
 // IncomingContext returns concrete-to-interface method dispatch edges.

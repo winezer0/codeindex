@@ -178,15 +178,8 @@ type SeedQueryResult struct {
 	Nodes   map[string]*basetypes.Node
 }
 
-// Projector adds non-persisted relations to a GraphView.
-type Projector interface {
-	Outgoing(context.Context, string, Policy) []*basetypes.Edge
-	Incoming(context.Context, string, Policy) []*basetypes.Edge
-}
-
-// ContextProjector is the error-returning projection contract used by the
-// context-aware query engine. Projector remains available for compatibility
-// with existing custom projections.
+// ContextProjector adds non-persisted relations to a GraphView and preserves
+// backend and cancellation errors.
 type ContextProjector interface {
 	OutgoingContext(context.Context, string, Policy) ([]*basetypes.Edge, error)
 	IncomingContext(context.Context, string, Policy) ([]*basetypes.Edge, error)

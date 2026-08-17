@@ -9,7 +9,7 @@
 | GraphView 并发 | `GraphView` 只保存不可变 ContextQueryReader/Projector | 同一 QueryEngine 可并发查询，无共享错误状态 | 已完成 |
 | SQLite projection 快照 | `ProjectionInputsContext` | 节点与边在同一个只读事务中读取 | 已完成 |
 | SQLite 批量边查询 | `Get*EdgesByNodeIDsContext` | 每个 chunk 一条 `IN` 查询，缺失节点返回空切片 | 已完成 |
-| Graph session lease | `ContextGraphSessionSource` / `GraphReadSessionProvider` | 读端与 QuerySession 绑定同一后端，升级或关闭必须等待 session 结束 | 已完成 |
+| Graph session lease | `ContextGraphSessionSource` | 读端与 QuerySession 绑定同一后端，升级或关闭必须等待 session 结束 | 已完成 |
 | Store boundary | `GraphMutationPort` / `ContextReadPort` / `graph_store.Store` | pure mutation helpers use `GraphMutationPort`; coordinated parser/indexer/resolver flows may use `Store`; GraphQuery/MCP/application may not add sync reads | 第一阶段完成 |
 | Production composition | `codeindexquery.NewGraphQuery` | production has one graph assembly root; direct `ComposeGraphQuery` is test/adapter-only | 已完成 |
 | 兼容同步入口 | 旧 Reader、旧 session 和别名构造器 | 已删除；GraphQuery 只保留正式 context-aware 构造器 | 已完成 |

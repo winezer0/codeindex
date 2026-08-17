@@ -25,7 +25,7 @@ func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
-	result, err := NewQueryEngine(graph).QueryBetweenSeeds(context.Background(), []SeedQuery{
+	result, err := NewContextQueryEngine(graph).QueryBetweenSeeds(context.Background(), []SeedQuery{
 		{Text: "ReadParam", ContextNodeID: "handler", FilePath: "handler.go", Line: 12, ExactFilePath: "handler.go", ExactLine: 12, ExactSymbol: "app.ReadParam"},
 	}, []SeedQuery{
 		{Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 31, ExactFilePath: "handler.go", ExactLine: 31, ExactSymbol: "database/sql.DB.QueryContext"},

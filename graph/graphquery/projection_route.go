@@ -17,12 +17,6 @@ func NewContextRouteProjector(reader graph_store.ContextQueryReader) *RouteProje
 	return &RouteProjector{reader: reader}
 }
 
-// Outgoing returns route-to-provider edges derived from provider-to-route edges.
-func (p *RouteProjector) Outgoing(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	edges, _ := p.OutgoingContext(ctx, nodeID, policy)
-	return edges
-}
-
 // OutgoingContext derives route-to-provider edges with context propagation.
 func (p *RouteProjector) OutgoingContext(ctx context.Context, nodeID string, policy Policy) ([]*basetypes.Edge, error) {
 	if p == nil || p.reader == nil || !policy.IncludeRoutes {
@@ -42,12 +36,6 @@ func (p *RouteProjector) OutgoingContext(ctx context.Context, nodeID string, pol
 		return nil, err
 	}
 	return projectRouteEdges(edges, nodeID), nil
-}
-
-// Incoming returns route-to-provider edges when walking backwards from a provider.
-func (p *RouteProjector) Incoming(ctx context.Context, nodeID string, policy Policy) []*basetypes.Edge {
-	edges, _ := p.IncomingContext(ctx, nodeID, policy)
-	return edges
 }
 
 // IncomingContext derives provider-to-route edges with context propagation.

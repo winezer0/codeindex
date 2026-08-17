@@ -15,7 +15,20 @@ type contextOnlyReader struct {
 	edges []*basetypes.Edge
 }
 
+type failingEdgeReader struct {
+	*contextOnlyReader
+	err error
+}
+
 var _ graph_store.ContextQueryReader = (*contextOnlyReader)(nil)
+
+func (r *failingEdgeReader) GetOutEdgesContext(context.Context, string) ([]*basetypes.Edge, error) {
+	return nil, r.err
+}
+
+func (r *failingEdgeReader) GetInEdgesContext(context.Context, string) ([]*basetypes.Edge, error) {
+	return nil, r.err
+}
 
 func (r *contextOnlyReader) GetNodeContext(_ context.Context, id string) (*basetypes.Node, error) {
 	for _, node := range r.nodes {
