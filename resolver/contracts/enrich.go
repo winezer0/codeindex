@@ -20,9 +20,15 @@ const (
 )
 
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
-func EnrichFromDataflow(g memstore.ContextStore) int {
-	edges := memstore.ReadAllEdges(context.Background(), g)
-	nodes := memstore.ReadAllNodes(context.Background(), g)
+func EnrichFromDataflow(ctx context.Context, g memstore.ContextStore) int {
+	edges, err := memstore.ReadAllEdgesStrict(ctx, g)
+	if err != nil {
+		return 0
+	}
+	nodes, err := memstore.ReadAllNodesStrict(ctx, g)
+	if err != nil {
+		return 0
+	}
 
 	type info struct {
 		respTypes []string

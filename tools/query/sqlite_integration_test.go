@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/others/dataflow"
-	"github.com/winezer0/codeindex/tools/contract"
+	contract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"

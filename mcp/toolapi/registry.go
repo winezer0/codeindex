@@ -8,7 +8,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/winezer0/codeindex/tools/query"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 var (
@@ -44,7 +44,7 @@ type ToolInfo struct {
 type Registry struct {
 	tools       map[string]Tool
 	metrics     *performanceMetrics
-	environment query.QueryEnvironment
+	environment toolscontract.QueryEnvironment
 }
 
 // NewRegistry 基于 MCP 查询服务创建默认工具注册表。
@@ -55,7 +55,7 @@ type Registry struct {
 // 返回值：
 //   - *Registry：包含 P0 查询能力的工具注册表。
 //   - error：service 为空时返回 ErrNilService。
-func NewRegistry(service *query.Service) (*Registry, error) {
+func NewRegistry(service toolscontract.QueryService) (*Registry, error) {
 	if service == nil {
 		return nil, ErrNilService
 	}
@@ -164,7 +164,7 @@ func executionPath(toolName string, capabilities map[string]bool) string {
 	return "fallback"
 }
 
-func (r *Registry) registerDefaults(service *query.Service) {
+func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 	r.register(Tool{
 		Name:        "codeindex_status",
 		Description: "Report graph database health, counts, repositories, and available query capabilities.",

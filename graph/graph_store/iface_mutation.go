@@ -1,10 +1,28 @@
 package graph_store
 
 import (
+	"context"
 	"sync"
 
 	"github.com/winezer0/parser/basetypes"
 )
+
+// MutationWriter is the cancellation-aware graph mutation surface. Context
+// is checked before a mutation starts and before a backend enters a potentially
+// expensive batch operation.
+type MutationWriter interface {
+	AddNodeContext(context.Context, *basetypes.Node) error
+	AddBatchContext(context.Context, []*basetypes.Node, []*basetypes.Edge) error
+	AddEdgeContext(context.Context, *basetypes.Edge) error
+	SetEdgeProvenanceContext(context.Context, *basetypes.Edge, string) (bool, error)
+	PersistEdgeAttributesContext(context.Context, *basetypes.Edge) error
+	ReindexEdgeContext(context.Context, *basetypes.Edge, string) error
+	ReindexEdgesContext(context.Context, []EdgeReindex) error
+	SetEdgeProvenanceBatchContext(context.Context, []EdgeProvenanceUpdate) (int, error)
+	RemoveEdgeContext(context.Context, string, string, basetypes.EdgeKind) (bool, error)
+	EvictFileContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
+	EvictRepoContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
+}
 
 // GraphMutationPort exposes the core graph mutation capabilities.
 //

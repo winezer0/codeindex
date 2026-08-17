@@ -33,7 +33,9 @@ func (r *Resolver) RebindReceiverCalls() int {
 		count++
 	}
 	if len(batch) > 0 {
-		r.graph.ReindexEdges(batch)
+		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
+			return count
+		}
 	}
 	return count
 }

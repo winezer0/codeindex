@@ -1,6 +1,7 @@
 package crossrepo
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -105,7 +106,7 @@ func TestCallerWorkspace_DoesNotFallbackToPackageName(t *testing.T) {
 		PkgName: "repo_b",
 	})
 
-	got := callerWorkspace(g, "repo_b/pkg.Caller", nil)
+	got := callerWorkspace(context.Background(), g, "repo_b/pkg.Caller", nil)
 
 	assert.Empty(t, got)
 }
@@ -121,11 +122,11 @@ func TestScopeCache(t *testing.T) {
 	cache := From(g)
 
 	// Query candidates for ws-a
-	cands := cache.Candidates("ws-a", "Helper")
+	cands := cache.Candidates(context.Background(), "ws-a", "Helper")
 	assert.GreaterOrEqual(t, len(cands), 0) // depends on workspace match
 
 	// Cache hit verification (second call should return the same slice)
-	cands2 := cache.Candidates("ws-a", "Helper")
+	cands2 := cache.Candidates(context.Background(), "ws-a", "Helper")
 	assert.Equal(t, len(cands), len(cands2))
 }
 

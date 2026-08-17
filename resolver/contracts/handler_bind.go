@@ -9,15 +9,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-func bindHandlerSymbols(g memstore.ContextStore, repoPrefix string) {
+func bindHandlerSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix string) {
 	if g == nil {
 		return
 	}
-	candidates := contractNodesMissingSymbol(g, repoPrefix)
+	candidates := contractNodesMissingSymbol(ctx, g, repoPrefix)
 	if len(candidates) == 0 {
 		return
 	}
-	nodes := graphNodesInScope(g, repoPrefix)
+	nodes := graphNodesInScope(ctx, g, repoPrefix)
 	for _, contractNode := range candidates {
 		controller, action := railsRouteTarget(contractNode)
 		actionNode := findRailsActionNode(nodes, controller, action)
@@ -25,13 +25,13 @@ func bindHandlerSymbols(g memstore.ContextStore, repoPrefix string) {
 			continue
 		}
 		setContractSymbol(contractNode, actionNode.ID)
-		addHandlerProvideEdge(g, actionNode, contractNode)
+		addHandlerProvideEdge(ctx, g, actionNode, contractNode)
 	}
 }
 
-func contractNodesMissingSymbol(g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
+func contractNodesMissingSymbol(ctx context.Context, g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 	var out []*basetypes.Node
-	for _, n := range ContractNodes(g, repoPrefix) {
+	for _, n := range ContractNodes(ctx, g, repoPrefix) {
 		if n == nil || n.Kind != basetypes.KindContract || n.Meta == nil {
 			continue
 		}
@@ -63,11 +63,11 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 	return controller, action
 }
 
-func graphNodesInScope(g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
+func graphNodesInScope(ctx context.Context, g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 	if repoPrefix == "" {
-		return memstore.ReadAllNodes(context.Background(), g)
+		return memstore.ReadAllNodes(ctx, g)
 	}
-	return memstore.ReadRepoNodes(context.Background(), g, repoPrefix)
+	return memstore.ReadRepoNodes(ctx, g, repoPrefix)
 }
 
 func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *basetypes.Node {
@@ -97,8 +97,8 @@ func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
 	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
 }
 
-func addHandlerProvideEdge(g memstore.ContextStore, actionNode, contractNode *basetypes.Node) {
-	if hasContractProvideEdge(g, actionNode.ID, contractNode.ID) {
+func addHandlerProvideEdge(ctx context.Context, g memstore.ContextStore, actionNode, contractNode *basetypes.Node) {
+	if hasContractProvideEdge(ctx, g, actionNode.ID, contractNode.ID) {
 		return
 	}
 	confidence := contractConfidence(contractNode)
@@ -122,8 +122,8 @@ func addHandlerProvideEdge(g memstore.ContextStore, actionNode, contractNode *ba
 	g.AddEdge(edge)
 }
 
-func hasContractProvideEdge(g memstore.ContextStore, from, to string) bool {
-	for _, e := range memstore.ReadInEdges(context.Background(), g, to) {
+func hasContractProvideEdge(ctx context.Context, g memstore.ContextStore, from, to string) bool {
+	for _, e := range memstore.ReadInEdges(ctx, g, to) {
 		if e != nil && e.From == from && e.Kind == basetypes.EdgeProvides {
 			return true
 		}

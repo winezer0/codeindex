@@ -13,6 +13,7 @@ import (
 
 // Options defines the graph-level callbacks needed during contract resolution.
 type Options struct {
+	Context           context.Context
 	RepoPrefix        string
 	ReadSourceForNode func(*basetypes.Node) ([]byte, bool)
 	ReadSourceForPath func(string) []byte
@@ -24,39 +25,56 @@ func Resolve(g memstore.ContextStore, opts Options) matching.MatchResult {
 	if g == nil {
 		return matching.MatchResult{}
 	}
-	EnrichFromDataflow(g)
-	bindHandlerSymbols(g, opts.RepoPrefix)
-	bindResolvedRouteSymbols(g, opts.RepoPrefix)
-	reg := BuildRegistry(g, opts.RepoPrefix)
-	inlineWrappers(g, reg, opts)
-	joinPrefixes(g, reg, opts)
+	ctx := opts.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return matching.MatchResult{}
+	}
+	EnrichFromDataflow(ctx, g)
+	bindHandlerSymbols(ctx, g, opts.RepoPrefix)
+	bindResolvedRouteSymbols(ctx, g, opts.RepoPrefix)
+	reg := BuildRegistry(ctx, g, opts.RepoPrefix)
+	inlineWrappers(ctx, g, reg, opts)
+	joinPrefixes(ctx, g, reg, opts)
 	result := matching.Match(reg)
-	commitMatchedEdges(g, result)
+	commitMatchedEdges(ctx, g, result)
 	return result
 }
 
-func commitMatchedEdges(g memstore.ContextStore, result matching.MatchResult) {
+func commitMatchedEdges(ctx context.Context, g memstore.ContextStore, result matching.MatchResult) {
 	for _, link := range result.Matched {
 		edge := matchEdge(link.Provider, link.Consumer, link.CrossRepo)
 		if edge == nil {
+			continue
+		}
+		if writer, ok := g.(memstore.MutationWriter); ok {
+			if err := writer.AddEdgeContext(ctx, edge); err != nil {
+				return
+			}
 			continue
 		}
 		g.AddEdge(edge)
 	}
 }
 
-func inlineWrappers(g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
+func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
 	if opts.ReadSourceForNode == nil {
 		return
 	}
 	reverseEdges := make(map[string][]*basetypes.Edge)
-	for _, e := range memstore.ReadAllEdges(context.Background(), g) {
+	edges, err := memstore.ReadAllEdgesStrict(ctx, g)
+	if err != nil {
+		return
+	}
+	for _, e := range edges {
 		reverseEdges[e.To] = append(reverseEdges[e.To], e)
 	}
 	inlined := wrapper.InlineWrappers(
 		reg.All(),
 		func(id string) []*basetypes.Edge { return reverseEdges[id] },
-		func(id string) *basetypes.Node { return memstore.ReadNode(context.Background(), g, id) },
+		func(id string) *basetypes.Node { return memstore.ReadNode(ctx, g, id) },
 		opts.ReadSourceForNode,
 	)
 	for _, c := range inlined {
@@ -64,18 +82,18 @@ func inlineWrappers(g memstore.ContextStore, reg *contractmodel.Registry, opts O
 	}
 }
 
-func joinPrefixes(g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
+func joinPrefixes(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
 	if opts.ReadSourceForPath == nil {
 		return
 	}
-	prefix.JoinRouterPrefixes(reg, scanFilePaths(g, opts.RepoPrefix), opts.ReadSourceForPath)
+	prefix.JoinRouterPrefixes(reg, scanFilePaths(ctx, g, opts.RepoPrefix), opts.ReadSourceForPath)
 }
 
-func scanFilePaths(g memstore.ContextStore, repoPrefix string) []string {
+func scanFilePaths(ctx context.Context, g memstore.ContextStore, repoPrefix string) []string {
 	seen := make(map[string]struct{})
 
 	var paths []string
-	for _, n := range ContractNodes(g, repoPrefix) {
+	for _, n := range ContractNodes(ctx, g, repoPrefix) {
 		if n == nil || n.FilePath == "" {
 			continue
 		}

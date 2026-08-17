@@ -19,9 +19,9 @@ type depModuleEntry struct {
 }
 
 // buildDepModuleIndex collects dep:: contract nodes per repo.
-func buildDepModuleIndex(g graph_store.Store) *depModuleIndex {
+func buildDepModuleIndex(ctx context.Context, g graph_store.Store) *depModuleIndex {
 	idx := &depModuleIndex{byRepo: make(map[string][]depModuleEntry)}
-	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindContract) {
+	for n := range graph_store.ReadNodesByKind(ctx, g, basetypes.KindContract) {
 		if n == nil {
 			continue
 		}

@@ -11,13 +11,13 @@ import (
 
 // BuildRegistry rebuilds a temporary Registry from KindContract nodes in the graph.
 // The return value is only used for the current resolution round and is not a long-term state source.
-func BuildRegistry(g memstore.ContextStore, repoPrefix string) *contractmodel.Registry {
+func BuildRegistry(ctx context.Context, g memstore.ContextStore, repoPrefix string) *contractmodel.Registry {
 	reg := contractmodel.NewRegistry()
 	if g == nil {
 		return reg
 	}
-	nodes := ContractNodes(g, repoPrefix)
-	inEdges := incomingEdgesByContract(g, nodes)
+	nodes := ContractNodes(ctx, g, repoPrefix)
+	inEdges := incomingEdgesByContract(ctx, g, nodes)
 	for _, n := range nodes {
 		if n == nil || n.Kind != basetypes.KindContract {
 			continue
@@ -31,20 +31,27 @@ func BuildRegistry(g memstore.ContextStore, repoPrefix string) *contractmodel.Re
 }
 
 // ContractNodes returns contract candidate nodes within the specified repository scope.
-func ContractNodes(g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
+func ContractNodes(ctx context.Context, g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 	if g == nil {
 		return nil
 	}
 	if repoPrefix == "" {
 		var out []*basetypes.Node
-		for n := range memstore.ReadNodesByKind(context.Background(), g, basetypes.KindContract) {
+		seq, err := memstore.ReadNodesByKindStrict(ctx, g, basetypes.KindContract)
+		if err != nil {
+			return nil
+		}
+		for n := range seq {
 			if n != nil {
 				out = append(out, n)
 			}
 		}
 		return out
 	}
-	nodes := memstore.ReadRepoNodes(context.Background(), g, repoPrefix)
+	nodes, err := memstore.ReadRepoNodesStrict(ctx, g, repoPrefix)
+	if err != nil {
+		return nil
+	}
 	out := make([]*basetypes.Node, 0, len(nodes))
 	for _, n := range nodes {
 		if n != nil && n.Kind == basetypes.KindContract {
@@ -102,7 +109,7 @@ func attachSymbolFromEdges(edges []*basetypes.Edge, c *contractmodel.Contract) {
 	}
 }
 
-func incomingEdgesByContract(g memstore.ContextStore, nodes []*basetypes.Node) map[string][]*basetypes.Edge {
+func incomingEdgesByContract(ctx context.Context, g memstore.ContextStore, nodes []*basetypes.Node) map[string][]*basetypes.Edge {
 	if len(nodes) == 0 {
 		return nil
 	}
@@ -112,11 +119,6 @@ func incomingEdgesByContract(g memstore.ContextStore, nodes []*basetypes.Node) m
 			ids = append(ids, n.ID)
 		}
 	}
-	if batch, ok := any(g).(interface {
-		GetInEdgesByNodeIDs([]string) map[string][]*basetypes.Edge
-	}); ok {
-		return batch.GetInEdgesByNodeIDs(ids)
-	}
-	edges, _ := g.GetInEdgesByNodeIDsContext(context.Background(), ids)
+	edges, _ := g.GetInEdgesByNodeIDsContext(ctx, ids)
 	return edges
 }

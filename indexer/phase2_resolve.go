@@ -87,6 +87,7 @@ func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 
 	contractsStarted := time.Now()
 	contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
+		Context:    runCtx,
 		Graph:      idx.graph,
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,

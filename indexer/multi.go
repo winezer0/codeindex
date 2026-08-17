@@ -172,7 +172,8 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	for _, repo := range indexed {
 		repo.indexer.runSemanticEnrichment(repo.indexer.prectx.Repo)
 		contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
-			Graph: mi.graph, RepoPrefix: repo.indexer.repoPrefix, RootPath: repo.indexer.rootPath,
+			Context: ctx,
+			Graph:   mi.graph, RepoPrefix: repo.indexer.repoPrefix, RootPath: repo.indexer.rootPath,
 		})
 		repo.result.ResolverPassCount = 0
 		repo.result.ContractMatchCount = len(contractResult.Matched)
@@ -319,7 +320,7 @@ func repoPrefixOf(repo RepoConfig) string {
 func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) resolverpipeline.Result {
 	return resolverpipeline.Run(resolverpipeline.Input{
 		Context: ctx,
-		Graph: mi.graph,
+		Graph:   mi.graph,
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
 		},

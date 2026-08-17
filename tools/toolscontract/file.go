@@ -1,4 +1,4 @@
-package contract
+package toolscontract
 
 // ReadFileRequest identifies a bounded source file read.
 type ReadFileRequest struct {

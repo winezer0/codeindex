@@ -26,7 +26,7 @@ func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) 
 	result.Edges[0].To = "scoped-contract-node"
 	store := memstore.NewMemoryStore(result.Nodes, result.Edges)
 
-	reg := BuildRegistry(store, "")
+	reg := BuildRegistry(context.Background(), store, "")
 	all := reg.All()
 
 	require.Len(t, all, 1)
@@ -65,7 +65,7 @@ func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 	})
 
-	reg := BuildRegistry(store, "repo-a")
+	reg := BuildRegistry(context.Background(), store, "repo-a")
 	got, ok := contractByID(reg.All(), "http::GET::/users")
 
 	require.True(t, ok)

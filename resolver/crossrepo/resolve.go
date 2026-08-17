@@ -15,15 +15,37 @@ type CrossRepoResolver struct {
 	depIdx      *depModuleIndex
 	cache       *scopeCache
 	workspaceFn func(repoPrefix string) string
+	ctx         context.Context
 }
 
 func NewCrossRepoResolver(g graph_store.Store) *CrossRepoResolver {
+	ctx := context.Background()
+	return NewCrossRepoResolverWithContext(ctx, g)
+}
+
+// NewCrossRepoResolverWithContext creates a resolver whose index construction
+// observes the caller's cancellation context.
+func NewCrossRepoResolverWithContext(ctx context.Context, g graph_store.Store) *CrossRepoResolver {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	return &CrossRepoResolver{
 		g:      g,
-		dirIdx: buildDirIndex(g),
-		depIdx: buildDepModuleIndex(g),
+		ctx:    ctx,
+		dirIdx: buildDirIndex(ctx, g),
+		depIdx: buildDepModuleIndex(ctx, g),
 		cache:  newScopeCache(g),
 	}
+}
+
+// SetContext installs the cancellation context for this resolution pass.
+func (cr *CrossRepoResolver) SetContext(ctx context.Context) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cr.ctx = ctx
+	cr.dirIdx = buildDirIndex(ctx, cr.g)
+	cr.depIdx = buildDepModuleIndex(ctx, cr.g)
 }
 
 func (cr *CrossRepoResolver) SetWorkspaceMembership(fn func(repoPrefix string) string) {
@@ -32,7 +54,10 @@ func (cr *CrossRepoResolver) SetWorkspaceMembership(fn func(repoPrefix string) s
 
 func (cr *CrossRepoResolver) ResolveAll() int {
 	count := 0
-	for _, e := range graph_store.ReadAllEdges(context.Background(), cr.g) {
+	for _, e := range graph_store.ReadAllEdges(cr.ctx, cr.g) {
+		if err := cr.ctx.Err(); err != nil {
+			return count
+		}
 		if e == nil || isResolved(e.To) {
 			continue
 		}
@@ -59,7 +84,7 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge) bool {
 		cr.rewriteEdge(e, files[0].ID, resolverconfidence.ReceiverType, basetypes.OriginASTResolved)
 		return true
 	}
-	callerRepo := callerPkgName(cr.g, e.From)
+	callerRepo := callerPkgName(cr.ctx, cr.g, e.From)
 	if mod := cr.depIdx.Lookup(callerRepo, importPath); mod != nil {
 		cr.rewriteEdge(e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved)
 		return true
@@ -75,12 +100,12 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 	if target == "" {
 		return false
 	}
-	wsID := callerWorkspace(cr.g, e.From, cr.workspaceFn)
-	cands := cr.cache.Candidates(wsID, target)
+	wsID := callerWorkspace(cr.ctx, cr.g, e.From, cr.workspaceFn)
+	cands := cr.cache.Candidates(cr.ctx, wsID, target)
 	if len(cands) == 0 {
 		return false
 	}
-	callerRepo := callerPkgName(cr.g, e.From)
+	callerRepo := callerPkgName(cr.ctx, cr.g, e.From)
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
 			cr.rewriteEdge(e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched)
@@ -90,7 +115,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) bool {
 	}
 	if wsID != "" {
 		for _, c := range cands {
-			if sameWorkspace(cr.g, c.ID, wsID) {
+			if sameWorkspace(cr.ctx, cr.g, c.ID, wsID) {
 				cr.rewriteEdge(e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
 				e.CrossRepo = true
 				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
@@ -124,8 +149,8 @@ func isResolved(to string) bool {
 		!isCanonicalUnresolvedTarget(to)
 }
 
-func callerPkgName(g graph_store.Store, nodeID string) string {
-	n := graph_store.ReadNode(context.Background(), g, nodeID)
+func callerPkgName(ctx context.Context, g graph_store.Store, nodeID string) string {
+	n := graph_store.ReadNode(ctx, g, nodeID)
 	if n == nil {
 		return ""
 	}
@@ -149,8 +174,8 @@ func extractCrossRepoName(nodeID string) string {
 	return ""
 }
 
-func callerWorkspace(g graph_store.Store, nodeID string, wsFn func(string) string) string {
-	n := graph_store.ReadNode(context.Background(), g, nodeID)
+func callerWorkspace(ctx context.Context, g graph_store.Store, nodeID string, wsFn func(string) string) string {
+	n := graph_store.ReadNode(ctx, g, nodeID)
 	if n == nil {
 		return ""
 	}
@@ -163,11 +188,11 @@ func callerWorkspace(g graph_store.Store, nodeID string, wsFn func(string) strin
 	return ""
 }
 
-func sameWorkspace(g graph_store.Store, nodeID, wsID string) bool {
+func sameWorkspace(ctx context.Context, g graph_store.Store, nodeID, wsID string) bool {
 	if wsID == "" {
 		return true
 	}
-	n := graph_store.ReadNode(context.Background(), g, nodeID)
+	n := graph_store.ReadNode(ctx, g, nodeID)
 	if n == nil {
 		return false
 	}

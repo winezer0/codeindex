@@ -1,6 +1,6 @@
 package query
 
-import "github.com/winezer0/codeindex/tools/contract"
+import contract "github.com/winezer0/codeindex/tools/toolscontract"
 
 type (
 	NodeInfo                    = contract.NodeInfo

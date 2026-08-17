@@ -11,7 +11,8 @@ $forbidden = @(
     "NewContextAdapter",
     "read_compat",
     "\bNodeQueryReader\b",
-    "\bEdgeQueryReader\b"
+    "\bEdgeQueryReader\b",
+    "tools/contract"
 )
 
 foreach ($file in $sourceFiles) {

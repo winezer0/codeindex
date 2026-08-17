@@ -9,16 +9,16 @@ import (
 )
 
 // bindResolvedRouteSymbols materializes Provides edges after RouteDispatches targets resolve.
-func bindResolvedRouteSymbols(g memstore.ContextStore, repoPrefix string) {
+func bindResolvedRouteSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix string) {
 	if g == nil {
 		return
 	}
-	for _, edge := range memstore.ReadAllEdges(context.Background(), g) {
+	for _, edge := range memstore.ReadAllEdges(ctx, g) {
 		if edge == nil || edge.Kind != basetypes.EdgeRouteDispatches {
 			continue
 		}
-		contractNode := memstore.ReadNode(context.Background(), g, edge.From)
-		if target := metadataRouteHandler(g, contractNode, repoPrefix); target != nil && target.ID != edge.To {
+		contractNode := memstore.ReadNode(ctx, g, edge.From)
+		if target := metadataRouteHandler(ctx, g, contractNode, repoPrefix); target != nil && target.ID != edge.To {
 			oldTo := edge.To
 			edge.To = target.ID
 			edge.Confidence = contractConfidence(contractNode)
@@ -28,7 +28,7 @@ func bindResolvedRouteSymbols(g memstore.ContextStore, repoPrefix string) {
 		if !isResolvedRouteDispatch(edge) {
 			continue
 		}
-		handlerNode := memstore.ReadNode(context.Background(), g, edge.To)
+		handlerNode := memstore.ReadNode(ctx, g, edge.To)
 		if !isProviderRouteContract(contractNode) || !isCallableRouteNode(handlerNode) {
 			continue
 		}
@@ -36,13 +36,13 @@ func bindResolvedRouteSymbols(g memstore.ContextStore, repoPrefix string) {
 			continue
 		}
 		setContractSymbol(contractNode, handlerNode.ID)
-		addHandlerProvideEdge(g, handlerNode, contractNode)
+		addHandlerProvideEdge(ctx, g, handlerNode, contractNode)
 	}
 }
 
 // metadataRouteHandler resolves a qualified handler recorded by the route extractor.
 // It prevents same-name handlers in sibling packages from winning a later fallback.
-func metadataRouteHandler(g memstore.ContextStore, contractNode *basetypes.Node, repoPrefix string) *basetypes.Node {
+func metadataRouteHandler(ctx context.Context, g memstore.ContextStore, contractNode *basetypes.Node, repoPrefix string) *basetypes.Node {
 	if g == nil || contractNode == nil || contractNode.Meta == nil {
 		return nil
 	}
@@ -58,7 +58,7 @@ func metadataRouteHandler(g memstore.ContextStore, contractNode *basetypes.Node,
 	if candidate == "" {
 		return nil
 	}
-	if node := memstore.ReadNodeByQualName(context.Background(), g, candidate); isCallableRouteNode(node) && nodeInRepo(node, repoPrefix) {
+	if node := memstore.ReadNodeByQualName(ctx, g, candidate); isCallableRouteNode(node) && nodeInRepo(node, repoPrefix) {
 		return node
 	}
 	name := candidate
@@ -66,7 +66,7 @@ func metadataRouteHandler(g memstore.ContextStore, contractNode *basetypes.Node,
 		name = candidate[index+1:]
 	}
 	matches := make([]*basetypes.Node, 0, 1)
-	for _, node := range memstore.ReadNodesByNameInRepo(context.Background(), g, name, repoPrefix) {
+	for _, node := range memstore.ReadNodesByNameInRepo(ctx, g, name, repoPrefix) {
 		if !isCallableRouteNode(node) {
 			continue
 		}

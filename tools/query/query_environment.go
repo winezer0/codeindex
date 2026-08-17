@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/winezer0/codeindex/tools/contract"
+	contract "github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 // Environment 返回不包含仓库数据的查询执行环境快照。

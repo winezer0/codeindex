@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 
@@ -12,6 +13,7 @@ import (
 
 // ContractInput represents the context required for resolver contract resolution.
 type ContractInput struct {
+	Context    context.Context
 	Graph      graph_store.Store
 	RepoPrefix string
 	RootPath   string
@@ -26,7 +28,12 @@ func ResolveContracts(input ContractInput) matching.MatchResult {
 	mu.Lock()
 	defer mu.Unlock()
 	reader := sourceReader{rootPath: input.RootPath}
+	ctx := input.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	return contracts.Resolve(input.Graph, contracts.Options{
+		Context:           ctx,
 		RepoPrefix:        input.RepoPrefix,
 		ReadSourceForNode: reader.readSourceForNode,
 		ReadSourceForPath: reader.readSourceForPath,

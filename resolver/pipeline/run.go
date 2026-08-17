@@ -90,7 +90,7 @@ func Run(input Input) Result {
 	runPass("resolve_post_rebind", r.ResolveAll)
 	runPass("resolve_language_builtins", func() int { return passes.ResolveLanguageBuiltins(r.Graph()) })
 
-	cr := crossrepo.NewCrossRepoResolver(r.Graph())
+	cr := crossrepo.NewCrossRepoResolverWithContext(ctx, r.Graph())
 	if ctx.Err() != nil {
 		return result
 	}
@@ -120,7 +120,7 @@ func RunCrossRepoFinalize(input Input) Result {
 	mu := input.Graph.ResolveMutex()
 	mu.Lock()
 	defer mu.Unlock()
-	cr := crossrepo.NewCrossRepoResolver(input.Graph)
+	cr := crossrepo.NewCrossRepoResolverWithContext(ctx, input.Graph)
 	if input.WorkspaceMembership != nil {
 		cr.SetWorkspaceMembership(func(repoPrefix string) string {
 			return input.WorkspaceMembership(repoPrefix)

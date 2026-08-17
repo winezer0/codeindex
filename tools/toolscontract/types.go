@@ -1,4 +1,4 @@
-package contract
+package toolscontract
 
 import (
 	"time"
@@ -351,7 +351,7 @@ type FlowBetweenResult struct {
 	TruncationReason string          `json:"truncation_reason,omitempty"`
 }
 
-// DataflowPathsRequest 配置规则无关的多源到多目标数据流查询。
+// DataflowPathsRequest configures a multi-source to multi-target data-flow query.
 type DataflowPathsRequest struct {
 	SourceIDs  []string `json:"source_ids"`
 	TargetIDs  []string `json:"target_ids"`
@@ -361,7 +361,7 @@ type DataflowPathsRequest struct {
 	MinTier    string   `json:"min_tier,omitempty"`
 }
 
-// DataflowPathsResult 返回路径、扫描量和截断状态。
+// DataflowPathsResult contains paths, scan counters, and truncation state.
 type DataflowPathsResult struct {
 	Paths            []dataflow.Path `json:"paths,omitempty"`
 	ScannedNodes     int             `json:"scanned_nodes"`

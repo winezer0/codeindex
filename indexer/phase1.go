@@ -180,7 +180,12 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	timing.postProcess = time.Since(postProcessStarted)
 
 	graphWriteStarted := time.Now()
-	idx.graph.AddBatch(result.Nodes, result.Edges)
+	if err := idx.graph.AddBatchContext(idx.runContext(), result.Nodes, result.Edges); err != nil {
+		idx.updateIndexResult(func() {
+			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+		})
+		return
+	}
 	timing.graphWrite = time.Since(graphWriteStarted)
 	if err := idx.persistParserImportBindings(relPath, lang, pc, result); err != nil {
 		idx.updateIndexResult(func() { res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()}) })

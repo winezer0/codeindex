@@ -34,7 +34,9 @@ func ResolveFileImports(ctx context.Context, g graph_store.Store) int {
 		}
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return resolved
+		}
 	}
 	return resolved
 }
@@ -65,7 +67,9 @@ func ResolveExternalImports(ctx context.Context, g graph_store.Store) int {
 		resolved++
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return resolved
+		}
 	}
 	return resolved
 }

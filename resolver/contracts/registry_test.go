@@ -24,7 +24,7 @@ func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result.Edges[0].To = "scoped-contract-node"
 	store := memstore.NewMemoryStore(result.Nodes, result.Edges)
 
-	reg := BuildRegistry(store, "")
+	reg := BuildRegistry(context.Background(), store, "")
 	all := reg.All()
 
 	require.Len(t, all, 1)
@@ -45,7 +45,7 @@ func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 	})
 
-	reg := BuildRegistry(store, "repo-a")
+	reg := BuildRegistry(context.Background(), store, "repo-a")
 	got, ok := contractByID(reg.All(), "http::GET::/users")
 
 	require.True(t, ok)
@@ -67,7 +67,7 @@ func TestBuildRegistryUsesBatchIncomingEdgesWhenAvailable(t *testing.T) {
 	})
 	store := &batchTrackingStore{ContextStore: base, Store: base}
 
-	reg := BuildRegistry(store, "")
+	reg := BuildRegistry(context.Background(), store, "")
 	contracts := reg.All()
 
 	require.Equal(t, 1, store.batchCalls)
@@ -105,12 +105,12 @@ type batchTrackingStore struct {
 	batchIDs   []string
 }
 
-func (s *batchTrackingStore) GetInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
+func (s *batchTrackingStore) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	s.batchCalls++
 	s.batchIDs = append([]string(nil), ids...)
 	out := make(map[string][]*basetypes.Edge, len(ids))
 	for _, id := range ids {
-		out[id] = memstore.ReadInEdges(context.Background(), s.Store, id)
+		out[id] = memstore.ReadInEdges(ctx, s.Store, id)
 	}
-	return out
+	return out, nil
 }

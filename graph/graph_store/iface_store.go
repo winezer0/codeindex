@@ -6,5 +6,6 @@ package graph_store
 // until the write-side cancellation migration is completed.
 type Store interface {
 	ContextReader
+	MutationWriter
 	GraphMutationPort
 }

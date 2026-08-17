@@ -42,7 +42,9 @@ func ResolveRelativeImports(ctx context.Context, g graph_store.Store) int {
 		}
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return resolved
+		}
 	}
 	return resolved
 }
@@ -73,7 +75,9 @@ func ResolveNPMImports(ctx context.Context, g graph_store.Store) int {
 		}
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return resolved
+		}
 	}
 	return resolved
 }
@@ -105,7 +109,9 @@ func ResolveWorkspaceImports(ctx context.Context, g graph_store.Store) int {
 		}
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return resolved
+		}
 	}
 	return resolved
 }
@@ -143,7 +149,9 @@ func ResolveProjectInternalImports(ctx context.Context, g graph_store.Store, idx
 		}
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return resolved
+		}
 	}
 	return resolved
 }
@@ -174,7 +182,9 @@ func ResolveGoModuleImports(ctx context.Context, g graph_store.Store) int {
 		}
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return resolved
+		}
 	}
 	return resolved
 }

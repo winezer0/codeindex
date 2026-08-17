@@ -1,4 +1,4 @@
-package contract
+package toolscontract
 
 // GraphQueryRequest selects one bounded graph query operation.
 type GraphQueryRequest struct {
