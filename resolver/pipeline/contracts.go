@@ -14,7 +14,7 @@ import (
 // ContractInput represents the context required for resolver contract resolution.
 type ContractInput struct {
 	Context    context.Context
-	Graph      graph_store.Store
+	Graph      graph_store.ContextGraphWriter
 	RepoPrefix string
 	RootPath   string
 }
@@ -29,7 +29,11 @@ func ResolveContracts(input ContractInput) (matching.MatchResult, error) {
 	if ctx == nil {
 		return matching.MatchResult{}, graph_store.ErrNilContext
 	}
-	release, err := input.Graph.AcquireResolution(ctx)
+	coordinator, ok := input.Graph.(graph_store.ContextResolutionCoordinator)
+	if !ok {
+		return matching.MatchResult{}, graph_store.ErrContextReaderUnavailable
+	}
+	release, err := coordinator.AcquireResolution(ctx)
 	if err != nil {
 		return matching.MatchResult{}, err
 	}

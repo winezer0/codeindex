@@ -15,16 +15,13 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 	if runCtx == nil {
 		return 0, graph_store.ErrNilContext
 	}
-	ctx, err := buildResolverContext(runCtx, r.graph)
+	ctx, err := r.buildResolverContextInSession(runCtx)
 	if err != nil {
 		return 0, err
 	}
 	count := 0
 	var batch []graph_store.EdgeReindex
-	edges, err := graph_store.ReadAllEdgesStrict(runCtx, r.graph)
-	if err != nil {
-		return 0, err
-	}
+	edges := ctx.edges
 	for _, edge := range edges {
 		if err := runCtx.Err(); err != nil {
 			return count, err

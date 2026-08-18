@@ -16,7 +16,7 @@ type dirIndex struct {
 }
 
 // buildDirIndex constructs the directory index from file nodes in the graph.
-func buildDirIndex(ctx context.Context, g graph_store.Store) (*dirIndex, error) {
+func buildDirIndex(ctx context.Context, g graph_store.ContextReader) (*dirIndex, error) {
 	idx := &dirIndex{
 		byDir:    make(map[string][]*basetypes.Node),
 		lastComp: make(map[string][]*basetypes.Node),

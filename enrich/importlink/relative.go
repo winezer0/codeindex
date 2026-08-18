@@ -10,17 +10,17 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func ResolveRelativeImports(ctx context.Context, g graph_store.Store) (int, error) {
+func ResolveRelativeImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
-	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImports)
+	snapshot, err := readImportSnapshot(ctx, g, true, false, true)
 	if err != nil {
 		return 0, err
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for _, e := range edges {
+	for _, e := range snapshot.edges {
 		if e == nil {
 			continue
 		}
@@ -31,19 +31,13 @@ func ResolveRelativeImports(ctx context.Context, g graph_store.Store) (int, erro
 		if !strings.HasPrefix(relPath, "./") && !strings.HasPrefix(relPath, "../") {
 			continue
 		}
-		caller, err := g.GetNodeContext(ctx, e.From)
-		if err != nil {
-			return resolved, err
-		}
+		caller := snapshot.callers[e.From]
 		if caller == nil || caller.FilePath == "" {
 			continue
 		}
 		dir := filepath.Dir(caller.FilePath)
 		resolvedPath := filepath.ToSlash(filepath.Join(dir, relPath))
-		n, err := findFileNodeInGraph(ctx, g, resolvedPath)
-		if err != nil {
-			return resolved, err
-		}
+		n := findFileNodeInNodes(snapshot.files, resolvedPath)
 		if n != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = n.ID
@@ -60,17 +54,17 @@ func ResolveRelativeImports(ctx context.Context, g graph_store.Store) (int, erro
 	return resolved, nil
 }
 
-func ResolveNPMImports(ctx context.Context, g graph_store.Store) (int, error) {
+func ResolveNPMImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
-	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImports)
+	snapshot, err := readImportSnapshot(ctx, g, false, true, false)
 	if err != nil {
 		return 0, err
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for _, e := range edges {
+	for _, e := range snapshot.edges {
 		if e == nil {
 			continue
 		}
@@ -81,10 +75,7 @@ func ResolveNPMImports(ctx context.Context, g graph_store.Store) (int, error) {
 		if strings.HasPrefix(pkgPath, ".") || strings.HasPrefix(pkgPath, "/") {
 			continue
 		}
-		mod, err := findModuleByPath(ctx, g, pkgPath)
-		if err != nil {
-			return resolved, err
-		}
+		mod := findModuleByNodes(snapshot.modules, pkgPath)
 		if mod != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = mod.ID
@@ -101,21 +92,17 @@ func ResolveNPMImports(ctx context.Context, g graph_store.Store) (int, error) {
 	return resolved, nil
 }
 
-func ResolveWorkspaceImports(ctx context.Context, g graph_store.Store) (int, error) {
+func ResolveWorkspaceImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
-	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImports)
-	if err != nil {
-		return 0, err
-	}
-	modules, err := g.NodesByKindContext(ctx, basetypes.KindModule)
+	snapshot, err := readImportSnapshot(ctx, g, false, true, false)
 	if err != nil {
 		return 0, err
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for _, e := range edges {
+	for _, e := range snapshot.edges {
 		if e == nil {
 			continue
 		}
@@ -124,7 +111,7 @@ func ResolveWorkspaceImports(ctx context.Context, g graph_store.Store) (int, err
 			continue
 		}
 		name := strings.TrimPrefix(importPath, "workspace:")
-		for _, n := range modules {
+		for _, n := range snapshot.modules {
 			if n != nil && n.Name == name {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 				e.To = n.ID
@@ -143,17 +130,17 @@ func ResolveWorkspaceImports(ctx context.Context, g graph_store.Store) (int, err
 	return resolved, nil
 }
 
-func ResolveProjectInternalImports(ctx context.Context, g graph_store.Store, idx *pkgindex.PackageIndex) (int, error) {
+func ResolveProjectInternalImports(ctx context.Context, g graph_store.ContextGraphWriter, idx *pkgindex.PackageIndex) (int, error) {
 	if g == nil || idx == nil {
 		return 0, nil
 	}
-	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImports)
+	snapshot, err := readImportSnapshot(ctx, g, true, false, true)
 	if err != nil {
 		return 0, err
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for _, e := range edges {
+	for _, e := range snapshot.edges {
 		if e == nil {
 			continue
 		}
@@ -164,19 +151,13 @@ func ResolveProjectInternalImports(ctx context.Context, g graph_store.Store, idx
 		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
 			continue
 		}
-		callerNode, err := g.GetNodeContext(ctx, e.From)
-		if err != nil {
-			return resolved, err
-		}
+		callerNode := snapshot.callers[e.From]
 		callerDir := ""
 		if callerNode != nil && callerNode.FilePath != "" {
 			callerDir = filepath.Dir(callerNode.FilePath)
 		}
 		if dir, ok := idx.Resolve(callerDir, importPath); ok {
-			n, err := findFileInDir(ctx, g, dir)
-			if err != nil {
-				return resolved, err
-			}
+			n := findFileNodeInDir(snapshot.files, dir)
 			if n != nil {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 				e.To = n.ID
@@ -194,17 +175,17 @@ func ResolveProjectInternalImports(ctx context.Context, g graph_store.Store, idx
 	return resolved, nil
 }
 
-func ResolveGoModuleImports(ctx context.Context, g graph_store.Store) (int, error) {
+func ResolveGoModuleImports(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
-	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImports)
+	snapshot, err := readImportSnapshot(ctx, g, false, true, false)
 	if err != nil {
 		return 0, err
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for _, e := range edges {
+	for _, e := range snapshot.edges {
 		if e == nil {
 			continue
 		}
@@ -215,10 +196,7 @@ func ResolveGoModuleImports(ctx context.Context, g graph_store.Store) (int, erro
 		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
 			continue
 		}
-		mod, err := findModuleByPath(ctx, g, importPath)
-		if err != nil {
-			return resolved, err
-		}
+		mod := findModuleByNodes(snapshot.modules, importPath)
 		if mod != nil {
 			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
 			e.To = mod.ID
@@ -233,40 +211,4 @@ func ResolveGoModuleImports(ctx context.Context, g graph_store.Store) (int, erro
 		}
 	}
 	return resolved, nil
-}
-
-func findFileNodeInGraph(ctx context.Context, g graph_store.Store, filePath string) (*basetypes.Node, error) {
-	nodes, err := g.NodesByKindContext(ctx, basetypes.KindFile)
-	if err != nil {
-		return nil, err
-	}
-	for _, n := range nodes {
-		if n != nil && (n.FilePath == filePath || n.ID == filePath) {
-			return n, nil
-		}
-	}
-	return nil, nil
-}
-
-func findFileInDir(ctx context.Context, g graph_store.Store, dir string) (*basetypes.Node, error) {
-	nodes, err := g.NodesByKindContext(ctx, basetypes.KindFile)
-	if err != nil {
-		return nil, err
-	}
-	if dir == "." || dir == "" {
-		for _, n := range nodes {
-			if n != nil && n.FilePath != "" && !strings.Contains(n.FilePath, "/") {
-				return n, nil
-			}
-		}
-	}
-	prefix := dir + "/"
-	for _, n := range nodes {
-		if n != nil && n.FilePath != "" {
-			if n.FilePath == dir || strings.HasPrefix(n.FilePath, prefix) {
-				return n, nil
-			}
-		}
-	}
-	return nil, nil
 }

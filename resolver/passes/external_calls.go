@@ -13,7 +13,7 @@ import (
 
 // SynthesizeExternalCalls creates placeholder nodes for calls to unindexed external packages.
 // Returns the number of edges redirected to synthesized nodes.
-func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) (int, error) {
+func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
@@ -72,7 +72,7 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) (int, err
 
 // NormalizeExternalCallProvenance upgrades structured standard-library calls
 // that were already materialized by another resolver pass.
-func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.Store) (int, error) {
+func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
@@ -169,7 +169,7 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 }
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
-func ensureExternalCallNode(ctx context.Context, g graph_store.Store, e *basetypes.Edge, source string) error {
+func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, source string) error {
 	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
 		return nil
@@ -182,7 +182,7 @@ func ensureExternalCallNode(ctx context.Context, g graph_store.Store, e *basetyp
 }
 
 // addExternalCallNode writes the external-call placeholder node.
-func addExternalCallNode(ctx context.Context, g graph_store.Store, toNode basetypes.ToNode, source string) error {
+func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, source string) error {
 	nodeID := toNode.ToNodeID()
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
@@ -239,7 +239,7 @@ func syntheticExternalCallMeta(source string, extra map[string]any) map[string]a
 	return meta
 }
 
-func isCanonicalExternalCallTarget(ctx context.Context, target string, g graph_store.Store) (bool, error) {
+func isCanonicalExternalCallTarget(ctx context.Context, target string, g graph_store.ContextReader) (bool, error) {
 	tn := basetypes.ParseToNode(target)
 	if !tn.IsResolved || tn.PkgName == "" {
 		return false, nil

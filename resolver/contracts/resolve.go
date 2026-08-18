@@ -20,9 +20,16 @@ type Options struct {
 	ReadSourceForPath func(string) []byte
 }
 
+func withContractReadSession(ctx context.Context, g graph_store.ContextGraphWriter, fn func(graph_store.ContextReader) error) error {
+	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
+		return provider.WithContextReadSession(ctx, fn)
+	}
+	return fn(g)
+}
+
 // Resolve performs full-graph contract resolution and writes derived edges into the graph.
 // Returns the match result for testing and caller observation.
-func Resolve(g graph_store.Store, opts Options) (matching.MatchResult, error) {
+func Resolve(g graph_store.ContextGraphWriter, opts Options) (matching.MatchResult, error) {
 	if g == nil {
 		return matching.MatchResult{}, nil
 	}
@@ -42,7 +49,13 @@ func Resolve(g graph_store.Store, opts Options) (matching.MatchResult, error) {
 	if err := bindResolvedRouteSymbols(ctx, g, opts.RepoPrefix); err != nil {
 		return matching.MatchResult{}, err
 	}
-	reg, err := BuildRegistry(ctx, g, opts.RepoPrefix)
+	var reg *contractmodel.Registry
+	var err error
+	err = withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
+		var err error
+		reg, err = BuildRegistry(ctx, reader, opts.RepoPrefix)
+		return err
+	})
 	if err != nil {
 		return matching.MatchResult{}, err
 	}
@@ -59,7 +72,7 @@ func Resolve(g graph_store.Store, opts Options) (matching.MatchResult, error) {
 	return result, nil
 }
 
-func commitMatchedEdges(ctx context.Context, g graph_store.Store, result matching.MatchResult) error {
+func commitMatchedEdges(ctx context.Context, g graph_store.ContextGraphWriter, result matching.MatchResult) error {
 	for _, link := range result.Matched {
 		edge := matchEdge(link.Provider, link.Consumer, link.CrossRepo)
 		if edge == nil {
@@ -72,15 +85,34 @@ func commitMatchedEdges(ctx context.Context, g graph_store.Store, result matchin
 	return nil
 }
 
-func inlineWrappers(ctx context.Context, g graph_store.Store, reg *contractmodel.Registry, opts Options) error {
+func inlineWrappers(ctx context.Context, g graph_store.ContextGraphWriter, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForNode == nil {
 		return nil
 	}
-	reverseEdges := make(map[string][]*basetypes.Edge)
-	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
+	var edges []*basetypes.Edge
+	var nodes map[string]*basetypes.Node
+	err := withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
+		var err error
+		edges, err = graph_store.ReadAllEdgesStrict(ctx, reader)
+		if err != nil {
+			return err
+		}
+		allNodes, err := graph_store.ReadAllNodesStrict(ctx, reader)
+		if err != nil {
+			return err
+		}
+		nodes = make(map[string]*basetypes.Node, len(allNodes))
+		for _, node := range allNodes {
+			if node != nil {
+				nodes[node.ID] = node
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
+	reverseEdges := make(map[string][]*basetypes.Edge)
 	for _, e := range edges {
 		reverseEdges[e.To] = append(reverseEdges[e.To], e)
 	}
@@ -92,12 +124,7 @@ func inlineWrappers(ctx context.Context, g graph_store.Store, reg *contractmodel
 			if callbackErr != nil {
 				return nil
 			}
-			node, readErr := g.GetNodeContext(ctx, id)
-			if readErr != nil {
-				callbackErr = readErr
-				return nil
-			}
-			return node
+			return nodes[id]
 		},
 		opts.ReadSourceForNode,
 	)
@@ -110,11 +137,16 @@ func inlineWrappers(ctx context.Context, g graph_store.Store, reg *contractmodel
 	return nil
 }
 
-func joinPrefixes(ctx context.Context, g graph_store.Store, reg *contractmodel.Registry, opts Options) error {
+func joinPrefixes(ctx context.Context, g graph_store.ContextGraphWriter, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForPath == nil {
 		return nil
 	}
-	paths, err := scanFilePaths(ctx, g, opts.RepoPrefix)
+	var paths []string
+	err := withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
+		var err error
+		paths, err = scanFilePaths(ctx, reader, opts.RepoPrefix)
+		return err
+	})
 	if err != nil {
 		return err
 	}
@@ -122,7 +154,7 @@ func joinPrefixes(ctx context.Context, g graph_store.Store, reg *contractmodel.R
 	return nil
 }
 
-func scanFilePaths(ctx context.Context, g graph_store.Store, repoPrefix string) ([]string, error) {
+func scanFilePaths(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]string, error) {
 	seen := make(map[string]struct{})
 
 	var paths []string

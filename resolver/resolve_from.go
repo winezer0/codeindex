@@ -16,11 +16,7 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error)
 		return 0, nil
 	}
 	var edges []*basetypes.Edge
-	allEdges, err := graph_store.ReadAllEdgesStrict(ctx.context, r.graph)
-	if err != nil {
-		return 0, err
-	}
-	for _, e := range allEdges {
+	for _, e := range ctx.edges {
 		if !needsFromResolution(e) {
 			continue
 		}

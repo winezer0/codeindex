@@ -9,7 +9,7 @@ import (
 )
 
 // HasLanguage reports whether the graph store contains nodes of the specified language.
-func HasLanguage(ctx context.Context, g graph_store.Store, lang string) (bool, error) {
+func HasLanguage(ctx context.Context, g graph_store.ContextReader, lang string) (bool, error) {
 	if hl, ok := g.(interface{ HasLanguage(string) bool }); ok {
 		return hl.HasLanguage(lang), nil
 	}
@@ -27,7 +27,7 @@ func HasLanguage(ctx context.Context, g graph_store.Store, lang string) (bool, e
 }
 
 // NodesByKindLang yields nodes of the given kind AND language.
-func NodesByKindLang(ctx context.Context, g graph_store.Store, kind basetypes.NodeKind, lang string) (iter.Seq[*basetypes.Node], error) {
+func NodesByKindLang(ctx context.Context, g graph_store.ContextReader, kind basetypes.NodeKind, lang string) (iter.Seq[*basetypes.Node], error) {
 	if nl, ok := g.(interface {
 		NodesByKindLang(basetypes.NodeKind, string) iter.Seq[*basetypes.Node]
 	}); ok {

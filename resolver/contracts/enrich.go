@@ -20,7 +20,17 @@ const (
 )
 
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
-func EnrichFromDataflow(ctx context.Context, g graph_store.Store) (int, error) {
+func EnrichFromDataflow(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
+	var count int
+	err := withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
+		var err error
+		count, err = enrichFromDataflowReader(ctx, reader)
+		return err
+	})
+	return count, err
+}
+
+func enrichFromDataflowReader(ctx context.Context, g graph_store.ContextReader) (int, error) {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
 		return 0, err

@@ -11,7 +11,7 @@ import (
 
 // buildIndexMetadata prepares the complete file-time ledger and repository
 // freshness state for a graph snapshot.
-func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, graph graph_store.Store) (map[string]int64, graph_store.RepoIndexState, error) {
+func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
 	mtimes := make(map[string]int64, len(files))
 	for _, file := range files {
 		rel, err := filepath.Rel(idx.rootPath, file.path)

@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) error {
+func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.ContextReader) error {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx.context, g)
 	if err != nil {
 		return err

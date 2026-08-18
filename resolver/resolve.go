@@ -16,6 +16,7 @@ const unresolvedPrefix = "UNRS::"
 
 type ResolverContext struct {
 	context             context.Context
+	edges               []*basetypes.Edge
 	nodeByID            map[string]*basetypes.Node
 	nodesByName         map[string][]*basetypes.Node
 	fileByPath          map[string]*basetypes.Node
@@ -37,7 +38,7 @@ type depModuleEntry struct {
 	node       *basetypes.Node
 }
 
-func buildResolverContext(runCtx context.Context, g graph_store.Store) (*ResolverContext, error) {
+func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (*ResolverContext, error) {
 	if runCtx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -62,6 +63,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.Store) (*Resolve
 		return nil, err
 	}
 	ctx.callsBySite = buildCallsiteIndex(edges)
+	ctx.edges = edges
 	for _, edge := range edges {
 		if edge == nil {
 			continue
@@ -140,6 +142,20 @@ func buildResolverContext(runCtx context.Context, g graph_store.Store) (*Resolve
 	return ctx, nil
 }
 
+func (r *Resolver) buildResolverContextInSession(ctx context.Context) (*ResolverContext, error) {
+	provider, ok := r.graph.(graph_store.ContextReadSessionProvider)
+	if !ok {
+		return buildResolverContext(ctx, r.graph)
+	}
+	var result *ResolverContext
+	err := provider.WithContextReadSession(ctx, func(reader graph_store.ContextReader) error {
+		var err error
+		result, err = buildResolverContext(ctx, reader)
+		return err
+	})
+	return result, err
+}
+
 // sortResolverContext makes candidate selection independent of graph storage iteration order.
 func sortResolverContext(ctx *ResolverContext) {
 	if ctx == nil {
@@ -188,7 +204,7 @@ func resolverEdgeKey(edge *basetypes.Edge) string {
 }
 
 // resolverEdges returns a stable graph-wide edge snapshot for resolver passes.
-func resolverEdges(runCtx context.Context, g graph_store.Store) ([]*basetypes.Edge, error) {
+func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*basetypes.Edge, error) {
 	if g == nil {
 		return nil, nil
 	}
@@ -319,14 +335,11 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	if runCtx == nil {
 		return 0, graph_store.ErrNilContext
 	}
-	ctx, err := buildResolverContext(runCtx, r.graph)
+	ctx, err := r.buildResolverContextInSession(runCtx)
 	if err != nil {
 		return 0, err
 	}
-	edges, err := resolverEdges(runCtx, r.graph)
-	if err != nil {
-		return 0, err
-	}
+	edges := ctx.edges
 	count := 0
 	var batch []graph_store.EdgeReindex
 	for _, e := range edges {

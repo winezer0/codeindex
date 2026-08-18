@@ -14,15 +14,15 @@ import (
 type WorkspaceMembership func(repoPrefix string) string
 
 type Resolver struct {
-	graph               graph_store.Store
+	graph               graph_store.ContextGraphWriter
 	workspaceMembership WorkspaceMembership
 }
 
-func New(g graph_store.Store) *Resolver {
+func New(g graph_store.ContextGraphWriter) *Resolver {
 	return &Resolver{graph: g}
 }
 
-func (r *Resolver) SetGraph(g graph_store.Store) {
+func (r *Resolver) SetGraph(g graph_store.ContextGraphWriter) {
 	if g == nil {
 		return
 	}
@@ -34,7 +34,7 @@ func (r *Resolver) SetWorkspaceMembership(fn WorkspaceMembership) {
 	r.workspaceMembership = fn
 }
 
-func (r *Resolver) Graph() graph_store.Store { return r.graph }
+func (r *Resolver) Graph() graph_store.ContextGraphWriter { return r.graph }
 
 // ResolveAll resolves UNRS semantic edges in the graph.
 func (r *Resolver) ResolveAll(ctx context.Context) (int, error) {

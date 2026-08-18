@@ -23,7 +23,7 @@ import (
 
 // Indexer is the main entry point for building and maintaining the code graph
 type Indexer struct {
-	graph      graph_store.Store
+	graph      graph_store.ContextGraphWriter
 	indexCount atomic.Int32
 	resultMu   sync.Mutex
 
@@ -87,7 +87,7 @@ func (idx *Indexer) logPhase(name string, started time.Time) {
 
 // New creates a new Indexer with the given graph store, parser registry, and configuration
 func New(
-	g graph_store.Store,
+	g graph_store.ContextGraphWriter,
 	reg *tsmgr.Registry,
 	cfg IndexConfig,
 	logger *zap.Logger,
@@ -376,7 +376,7 @@ func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *
 }
 
 // Graph returns the underlying graph store for inspection in tests.
-func (idx *Indexer) Graph() graph_store.Store { return idx.graph }
+func (idx *Indexer) Graph() graph_store.ContextGraphWriter { return idx.graph }
 
 // SemanticMgr returns the semantic enrichment manager for inspection in tests.
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }

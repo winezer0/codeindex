@@ -13,7 +13,7 @@ import (
 // MaterializeInput represents the input required for module context graph enrichment.
 type MaterializeInput struct {
 	Context        context.Context
-	Graph          graph_store.Store
+	Graph          graph_store.ContextGraphWriter
 	Specs          []manifest.Spec
 	Workspace      *workspace.WorkspaceManifest
 	Members        []workspace.WorkspaceMember
@@ -44,12 +44,12 @@ func Materialize(input MaterializeInput) error {
 	return err
 }
 
-func materializeDependencySpecs(ctx context.Context, g graph_store.Store, filePath string, specs []manifest.Spec) error {
+func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, filePath string, specs []manifest.Spec) error {
 	nodes, edges := BuildGraphArtifacts(filePath, specs)
 	return g.AddBatchContext(ctx, nodes, edges)
 }
 
-func materializeWorkspaceContext(ctx context.Context, g graph_store.Store, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) error {
+func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraphWriter, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) error {
 	node, edges := BuildWorkspaceArtifacts(ws, members)
 	if node != nil {
 		return g.AddBatchContext(ctx, []*basetypes.Node{node}, edges)
@@ -58,16 +58,26 @@ func materializeWorkspaceContext(ctx context.Context, g graph_store.Store, ws *w
 }
 
 // collectImportNodes returns all import nodes in the graph.
-func collectImportNodes(ctx context.Context, g graph_store.Store) ([]*basetypes.Node, error) {
+func collectImportNodes(ctx context.Context, g graph_store.ContextGraphWriter) ([]*basetypes.Node, error) {
 	var nodes []*basetypes.Node
-	allNodes, err := g.AllNodesContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, node := range allNodes {
-		if node != nil && node.Kind == basetypes.KindImport {
-			nodes = append(nodes, node)
+	read := func(reader graph_store.ContextReader) error {
+		allNodes, err := reader.AllNodesContext(ctx)
+		if err != nil {
+			return err
 		}
+		for _, node := range allNodes {
+			if node != nil && node.Kind == basetypes.KindImport {
+				nodes = append(nodes, node)
+			}
+		}
+		return nil
+	}
+	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
+		if err := provider.WithContextReadSession(ctx, read); err != nil {
+			return nil, err
+		}
+	} else if err := read(g); err != nil {
+		return nil, err
 	}
 	return nodes, nil
 }

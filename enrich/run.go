@@ -18,7 +18,7 @@ import (
 // Input represents the context required for Phase2 enrich.
 type Input struct {
 	Context      context.Context
-	Graph        graph_store.Store
+	Graph        graph_store.ContextGraphWriter
 	Specs        []manifest.Spec
 	Workspace    *workspace.WorkspaceManifest
 	Members      []workspace.WorkspaceMember
@@ -76,12 +76,12 @@ func Run(input Input) (int, error) {
 }
 
 // ResolveImports performs deterministic linking of import paths to graph nodes.
-func ResolveImports(ctx context.Context, g graph_store.Store, idx *pkgindex.PackageIndex) (int, error) {
+func ResolveImports(ctx context.Context, g graph_store.ContextGraphWriter, idx *pkgindex.PackageIndex) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
 	total := 0
-	steps := []func(context.Context, graph_store.Store) (int, error){
+	steps := []func(context.Context, graph_store.ContextGraphWriter) (int, error){
 		importlink.ResolveRelativeImports,
 		importlink.ResolveFileImports,
 		importlink.ResolveNPMImports,

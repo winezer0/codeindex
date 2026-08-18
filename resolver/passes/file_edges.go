@@ -9,7 +9,7 @@ import (
 
 // RunFileAttributionPasses orchestrates post-resolution file attribution passes.
 // Returns the total number of edges rewritten.
-func RunFileAttributionPasses(ctx context.Context, g graph_store.Store) (int, error) {
+func RunFileAttributionPasses(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	total := 0
 	count, err := ResolveMethodCallRebind(ctx, g)
 	if err != nil {
@@ -35,7 +35,7 @@ func RunFileAttributionPasses(ctx context.Context, g graph_store.Store) (int, er
 }
 
 // WalkFileUnresolvedEdges iterates each unresolved outgoing edge in a file.
-func WalkFileUnresolvedEdges(ctx context.Context, g graph_store.Store, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) error {
+func WalkFileUnresolvedEdges(ctx context.Context, g graph_store.ContextReader, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) error {
 	nodes, err := graph_store.ReadFileNodesStrict(ctx, g, filePath)
 	if err != nil {
 		return err

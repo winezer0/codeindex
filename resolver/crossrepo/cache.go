@@ -10,12 +10,12 @@ import (
 
 type scopeCache struct {
 	mu                 sync.Mutex
-	store              graph_store.Store
+	store              graph_store.ContextReader
 	nodeByQualName     map[string]*basetypes.Node
 	candidatesBySymbol map[string][]*basetypes.Node
 }
 
-func newScopeCache(g graph_store.Store) *scopeCache {
+func newScopeCache(g graph_store.ContextReader) *scopeCache {
 	return &scopeCache{
 		store:              g,
 		nodeByQualName:     make(map[string]*basetypes.Node),
@@ -77,6 +77,6 @@ func (c *scopeCache) Candidates(ctx context.Context, wsID, name string) ([]*base
 	return result, nil
 }
 
-func From(g graph_store.Store) *scopeCache {
+func From(g graph_store.ContextReader) *scopeCache {
 	return newScopeCache(g)
 }

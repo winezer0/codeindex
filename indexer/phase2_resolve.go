@@ -36,7 +36,11 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) {
 	if err := ctx.Err(); err != nil {
 		return
 	}
-	release, err := idx.graph.AcquireResolution(ctx)
+	coordinator, ok := idx.graph.(graph_store.ContextResolutionCoordinator)
+	if !ok {
+		return
+	}
+	release, err := coordinator.AcquireResolution(ctx)
 	if err != nil {
 		return
 	}
@@ -122,7 +126,12 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 	}
 	semanticStarted := time.Now()
 	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
-	if results, err := idx.semanticMgr.EnrichAll(ctx, idx.graph, roots); err != nil {
+	semanticGraph, err := newSemanticStore(idx.graph)
+	if err != nil {
+		idx.logger.Warn("semantic enrichment unavailable", zap.Error(err))
+		return
+	}
+	if results, err := idx.semanticMgr.EnrichAll(ctx, semanticGraph, roots); err != nil {
 		idx.logger.Warn("semantic enrichment failed", zap.Error(err))
 	} else if len(results) > 0 {
 		idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
