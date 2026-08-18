@@ -16,7 +16,7 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) int {
 		return 0
 	}
 	var edges []*basetypes.Edge
-	for _, e := range graph_store.ReadAllEdges(context.Background(), r.graph) {
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), r.graph) {
 		if !needsFromResolution(e) {
 			continue
 		}
@@ -68,7 +68,7 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(r.graph, e, candidate.ID, ConfidenceReceiverType, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(ctx.runContext(), r.graph, e, candidate.ID, ConfidenceReceiverType, basetypes.OriginASTResolved)
 }
 
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
@@ -77,7 +77,7 @@ func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge
 		if !r.resolvedCallTargetNameMatches(call, targetName) {
 			continue
 		}
-		return rewriteEdgeFrom(r.graph, e, call.To, 0.9, call.Origin)
+		return rewriteEdgeFrom(ctx.runContext(), r.graph, e, call.To, 0.9, call.Origin)
 	}
 	return false
 }
@@ -98,7 +98,7 @@ func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetNam
 	if resolvedCallTargetMatches(call, targetName) {
 		return true
 	}
-	node := graph_store.ReadNode(context.Background(), r.graph, call.To)
+	node := graph_store.MustReadNode(context.Background(), r.graph, call.To)
 	if node == nil {
 		return false
 	}
@@ -111,7 +111,7 @@ func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.E
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(r.graph, e, candidate.ID, ConfidenceReachableImport, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(ctx.runContext(), r.graph, e, candidate.ID, ConfidenceReachableImport, basetypes.OriginASTResolved)
 }
 
 // valueFlowTypeCandidate returns the unique safe candidate for the dataflow source type.
@@ -267,7 +267,7 @@ func memberExpressionBase(name string) string {
 }
 
 // rewriteEdgeFrom safely rewrites the From endpoint of an edge by deleting and re-adding.
-func rewriteEdgeFrom(g graph_store.GraphMutationPort, e *basetypes.Edge, newFrom string, confidence float64, origin string) bool {
+func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *basetypes.Edge, newFrom string, confidence float64, origin string) bool {
 	if e == nil || newFrom == "" || e.From == newFrom {
 		return false
 	}
@@ -278,9 +278,9 @@ func rewriteEdgeFrom(g graph_store.GraphMutationPort, e *basetypes.Edge, newFrom
 	if origin != "" {
 		clone.Origin = origin
 	}
-	if !g.RemoveEdge(oldFrom, e.To, e.Kind) {
+	removed, err := g.RemoveEdgeContext(ctx, oldFrom, e.To, e.Kind)
+	if err != nil || !removed {
 		return false
 	}
-	g.AddEdge(&clone)
-	return true
+	return g.AddEdgeContext(ctx, &clone) == nil
 }

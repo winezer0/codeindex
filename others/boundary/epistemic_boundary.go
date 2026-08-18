@@ -89,7 +89,7 @@ func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) []Episte
 	seen := map[string]bool{}
 	var out []EpistemicBoundary
 	for _, id := range nodeIDs {
-		for _, e := range graph_store.ReadOutEdges(context.Background(), g, id) {
+		for _, e := range graph_store.MustReadOutEdges(context.Background(), g, id) {
 			if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
 				continue
 			}
@@ -132,7 +132,7 @@ func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) []Episte
 	seen := map[string]bool{}
 	var out []EpistemicBoundary
 	for _, id := range nodeIDs {
-		for _, e := range graph_store.ReadOutEdges(context.Background(), g, id) {
+		for _, e := range graph_store.MustReadOutEdges(context.Background(), g, id) {
 			if e.Kind != basetypes.EdgeImplements && e.Kind != basetypes.EdgeOverrides {
 				continue
 			}
@@ -182,7 +182,7 @@ func boundaryTargetName(id string) string {
 // nameForID 根据节点ID获取节点名称
 // 节点不存在则返回空字符串
 func nameForID(g graph_store.Store, id string) string {
-	if n := graph_store.ReadNode(context.Background(), g, id); n != nil {
+	if n := graph_store.MustReadNode(context.Background(), g, id); n != nil {
 		return n.Name
 	}
 	return ""

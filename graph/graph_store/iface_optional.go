@@ -1,18 +1,22 @@
 package graph_store
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 // ShadowLoadCapable 表示后端支持接收内存 shadow graph。
 type ShadowLoadCapable interface {
-	BeginShadowLoad()
-	FinishShadowLoad() error
+	BeginShadowLoadContext(context.Context) error
+	FinishShadowLoadContext(context.Context) error
 }
 
 // ShadowBatchWriter keeps multiple shadow batches inside one backend transaction.
 // The caller must use it between BeginShadowLoad and FinishShadowLoad.
 type ShadowBatchWriter interface {
-	AddShadowBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) error
-	AbortShadowLoad()
+	AddShadowBatchContext(context.Context, []*basetypes.Node, []*basetypes.Edge) error
+	AbortShadowLoadContext(context.Context) error
 }
 
 // ScopedShadowLoadCapable extends shadow loading with repository replacement
@@ -21,21 +25,21 @@ type ShadowBatchWriter interface {
 // visible until the new graph is complete and committed.
 type ScopedShadowLoadCapable interface {
 	ShadowLoadCapable
-	BeginShadowLoadForRepo(repoPrefix string)
+	BeginShadowLoadForRepoContext(context.Context, string) error
 }
 
 // ScopedShadowBatchWriter allows sidecar import bindings to be committed in
 // the same repository replacement transaction as nodes and edges.
 type ScopedShadowBatchWriter interface {
 	ScopedShadowLoadCapable
-	AddShadowImportBindings(bindings []ImportBinding) error
+	AddShadowImportBindingsContext(context.Context, []ImportBinding) error
 }
 
 // ScopedShadowMetadataWriter stages the repository's file ledger and index
 // freshness metadata in the same replacement transaction as graph rows.
 type ScopedShadowMetadataWriter interface {
 	ScopedShadowBatchWriter
-	AddShadowMetadata(mtimes map[string]int64, state RepoIndexState) error
+	AddShadowMetadataContext(context.Context, map[string]int64, RepoIndexState) error
 }
 
 // SymbolHit 表示后端符号搜索结果。

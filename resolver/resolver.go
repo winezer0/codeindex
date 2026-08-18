@@ -64,29 +64,33 @@ func (r *Resolver) ResolveAll() int {
 }
 
 // InferImplements detects interface implementations from method sets.
-func (r *Resolver) InferImplements() int { return passes.InferImplements(r.graph) }
+func (r *Resolver) InferImplements() int { return passes.InferImplements(r.runContext(), r.graph) }
 
 // InferOverrides detects method overrides from parent types.
-func (r *Resolver) InferOverrides() int { return passes.InferOverrides(r.graph) }
+func (r *Resolver) InferOverrides() int { return passes.InferOverrides(r.runContext(), r.graph) }
 
 // SetLSPHelper injects compiler-grade symbol resolution (noop in resolver).
 func (r *Resolver) SetLSPHelper(h interface{}) { /* noop */ }
 
 // ResolveSpeculativeDispatch creates speculative dispatch edges for blind-spot call shapes.
 func (r *Resolver) ResolveSpeculativeDispatch() int {
-	return passes.ResolveSpeculativeDispatch(r.graph)
+	return passes.ResolveSpeculativeDispatch(r.runContext(), r.graph)
 }
 
 // SynthesizeExternalCalls creates placeholder nodes for external calls.
-func (r *Resolver) SynthesizeExternalCalls() int { return passes.SynthesizeExternalCalls(r.graph) }
+func (r *Resolver) SynthesizeExternalCalls() int {
+	return passes.SynthesizeExternalCalls(r.runContext(), r.graph)
+}
 
 // NormalizeExternalCallProvenance upgrades structured external call metadata.
 func (r *Resolver) NormalizeExternalCallProvenance() int {
-	return passes.NormalizeExternalCallProvenance(r.graph)
+	return passes.NormalizeExternalCallProvenance(r.runContext(), r.graph)
 }
 
 // BindBareNames resolves bare identifier references to their definitions.
-func (r *Resolver) BindBareNames() int { return passes.BindBareNameScopeRefs(r.graph) }
+func (r *Resolver) BindBareNames() int { return passes.BindBareNameScopeRefs(r.runContext(), r.graph) }
 
 // RebindReceivers re-resolves method calls after receiver types are inferred.
-func (r *Resolver) RebindReceivers() int { return passes.ResolveMethodCallRebind(r.graph) }
+func (r *Resolver) RebindReceivers() int {
+	return passes.ResolveMethodCallRebind(r.runContext(), r.graph)
+}

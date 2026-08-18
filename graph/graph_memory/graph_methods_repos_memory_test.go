@@ -184,13 +184,13 @@ func TestAllRepoMemoryEstimates_AggregatesAcrossRepos(t *testing.T) {
 func walkRepoCounts(g *Graph) (nodes, edges map[string]int) {
 	nodes = make(map[string]int)
 	edges = make(map[string]int)
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n.RepoPrefix != "" {
 			nodes[n.RepoPrefix]++
 		}
 	}
-	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
-		src := graph_store.ReadNode(context.Background(), g, e.From)
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), g) {
+		src := graph_store.MustReadNode(context.Background(), g, e.From)
 		if src != nil && src.RepoPrefix != "" {
 			edges[src.RepoPrefix]++
 		}

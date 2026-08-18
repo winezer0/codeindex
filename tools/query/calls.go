@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -30,9 +31,9 @@ type callSearch struct {
 //   - req：目标符号、遍历深度、结果限制和扫描预算。
 //
 // 返回值：
-//   - CallQueryResult：根节点、调用者节点、调用边和截断状态。
+//   - toolscontract.CallQueryResult：根节点、调用者节点、调用边和截断状态。
 //   - error：目标符号无法解析时返回错误。
-func (s *Service) FindCallers(ctx context.Context, req CallQueryRequest) (CallQueryResult, error) {
+func (s *Service) FindCallers(ctx context.Context, req toolscontract.CallQueryRequest) (toolscontract.CallQueryResult, error) {
 	return s.findCalls(ctx, req, true)
 }
 
@@ -42,23 +43,23 @@ func (s *Service) FindCallers(ctx context.Context, req CallQueryRequest) (CallQu
 //   - req：目标符号、遍历深度、结果限制和扫描预算。
 //
 // 返回值：
-//   - CallQueryResult：根节点、被调用节点、调用边和截断状态。
+//   - toolscontract.CallQueryResult：根节点、被调用节点、调用边和截断状态。
 //   - error：目标符号无法解析时返回错误。
-func (s *Service) FindCallees(ctx context.Context, req CallQueryRequest) (CallQueryResult, error) {
+func (s *Service) FindCallees(ctx context.Context, req toolscontract.CallQueryRequest) (toolscontract.CallQueryResult, error) {
 	return s.findCalls(ctx, req, false)
 }
 
-func (s *Service) findCalls(ctx context.Context, req CallQueryRequest, reverse bool) (CallQueryResult, error) {
+func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequest, reverse bool) (toolscontract.CallQueryResult, error) {
 	root, err := s.resolveNode(ctx, req.Symbol)
 	if err != nil {
-		return CallQueryResult{}, err
+		return toolscontract.CallQueryResult{}, err
 	}
 	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID)
 	nodes, edges := search.walk(root.ID, reverse)
 	if search.err != nil {
-		return CallQueryResult{}, search.err
+		return toolscontract.CallQueryResult{}, search.err
 	}
-	return CallQueryResult{
+	return toolscontract.CallQueryResult{
 		Root: nodeInfo(root), Nodes: nodes, Edges: edges,
 		ScannedNodes: search.stats.scannedNodes, ScannedEdges: search.stats.scannedEdges,
 		Truncated: search.stats.truncated, TruncationReason: search.stats.truncationReason,
@@ -73,10 +74,10 @@ func newCallSearch(ctx context.Context, service *Service, budget queryBudget, ro
 	}
 }
 
-func (s *callSearch) walk(rootID string, reverse bool) ([]NodeInfo, []EdgeInfo) {
+func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo, []toolscontract.EdgeInfo) {
 	queue := []callStep{{id: rootID}}
-	nodes := make([]NodeInfo, 0, s.budget.limit)
-	edges := make([]EdgeInfo, 0, s.budget.limit)
+	nodes := make([]toolscontract.NodeInfo, 0, s.budget.limit)
+	edges := make([]toolscontract.EdgeInfo, 0, s.budget.limit)
 	for len(queue) > 0 && !s.stats.truncated {
 		cur := queue[0]
 		queue = queue[1:]
@@ -179,22 +180,22 @@ func callEdgeKey(edge *basetypes.Edge) string {
 //   - req：起点、终点、最大深度、路径数量限制和扫描预算。
 //
 // 返回值：
-//   - CallPathResult：调用路径、扫描量和截断状态。
+//   - toolscontract.CallPathResult：调用路径、扫描量和截断状态。
 //   - error：起点或终点无法解析时返回错误。
-func (s *Service) TraceCallPath(ctx context.Context, req CallPathRequest) (CallPathResult, error) {
+func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathRequest) (toolscontract.CallPathResult, error) {
 	source, err := s.resolveNode(ctx, req.Source)
-	if errors.Is(err, ErrNodeNotFound) {
-		return CallPathResult{Gaps: []Gap{{Code: "source_not_found", From: req.Source, BreakpointNodeID: req.Source, TargetNodeID: req.Target}}}, nil
+	if errors.Is(err, toolscontract.ErrNodeNotFound) {
+		return toolscontract.CallPathResult{Gaps: []toolscontract.Gap{{Code: "source_not_found", From: req.Source, BreakpointNodeID: req.Source, TargetNodeID: req.Target}}}, nil
 	}
 	if err != nil {
-		return CallPathResult{}, err
+		return toolscontract.CallPathResult{}, err
 	}
 	target, err := s.resolveNode(ctx, req.Target)
-	if errors.Is(err, ErrNodeNotFound) {
-		return CallPathResult{Gaps: []Gap{{Code: "target_not_found", To: req.Target, BreakpointNodeID: req.Target, TargetNodeID: req.Target}}}, nil
+	if errors.Is(err, toolscontract.ErrNodeNotFound) {
+		return toolscontract.CallPathResult{Gaps: []toolscontract.Gap{{Code: "target_not_found", To: req.Target, BreakpointNodeID: req.Target, TargetNodeID: req.Target}}}, nil
 	}
 	if err != nil {
-		return CallPathResult{}, err
+		return toolscontract.CallPathResult{}, err
 	}
 	policy := graphquery.CallPathPolicy{
 		AllowedKinds: req.EdgeKinds, IncludeRoutes: req.IncludeRoutes, IncludeDispatch: callPathIncludeDispatch(req.IncludeDispatch),
@@ -203,13 +204,13 @@ func (s *Service) TraceCallPath(ctx context.Context, req CallPathRequest) (CallP
 	}
 	tracer, err := s.newCallPathTracer(ctx, policy)
 	if err != nil {
-		return CallPathResult{}, err
+		return toolscontract.CallPathResult{}, err
 	}
 	traced, err := tracer.Trace(ctx, source.ID, target.ID, policy)
 	if err != nil {
-		return CallPathResult{}, err
+		return toolscontract.CallPathResult{}, err
 	}
-	result := CallPathResult{
+	result := toolscontract.CallPathResult{
 		ScannedNodes: traced.Stats.VisitedStates,
 		ScannedEdges: traced.Stats.TraversedEdges,
 		Truncated:    traced.Truncated,
@@ -219,7 +220,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req CallPathRequest) (CallP
 		result.TruncationReason = traced.Stats.TruncationReasons[len(traced.Stats.TruncationReasons)-1]
 	}
 	for _, path := range traced.Paths {
-		converted := GraphPath{NodeIDs: append([]string(nil), path.Nodes...), LowerBound: traced.LowerBound}
+		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), LowerBound: traced.LowerBound}
 		for _, edge := range path.Edges {
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
@@ -239,8 +240,8 @@ func callPathIncludeDispatch(value *bool) bool {
 	return *value
 }
 
-func callPathGapInfo(gap graphquery.CallPathGap) Gap {
-	result := Gap{
+func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
+	result := toolscontract.Gap{
 		Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID,
 		TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier,
 		Via: gap.Via, DispatchReason: gap.DispatchReason, CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...),

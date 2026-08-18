@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	mcp "github.com/winezer0/codeindex/tools/query"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -76,7 +77,7 @@ func TestHandleToolsCallTraceCallPathPreservesGapContract(t *testing.T) {
 	if toolResult.IsError || len(toolResult.Content) != 1 {
 		t.Fatalf("tool result = %+v, want successful content", toolResult)
 	}
-	var result mcp.CallPathResult
+	var result toolscontract.CallPathResult
 	if err := json.Unmarshal([]byte(toolResult.Content[0].Text), &result); err != nil {
 		t.Fatalf("decode call path result: %v text=%s", err, toolResult.Content[0].Text)
 	}
@@ -96,7 +97,7 @@ func TestHandleToolsCallTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 	if err := json.Unmarshal(resp.Result, &toolResult); err != nil {
 		t.Fatalf("decode tool result: %v", err)
 	}
-	var result mcp.CallPathResult
+	var result toolscontract.CallPathResult
 	if len(toolResult.Content) != 1 || toolResult.IsError || json.Unmarshal([]byte(toolResult.Content[0].Text), &result) != nil {
 		t.Fatalf("tool result = %+v, want successful path content", toolResult)
 	}

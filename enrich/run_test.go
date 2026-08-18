@@ -22,7 +22,7 @@ func TestRunMaterializesModuleSpec(t *testing.T) {
 	})
 
 	found := false
-	for _, node := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, node := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if node.Kind == basetypes.KindModule && node.Meta[basetypes.MetaPath] == "github.com/acme/lib" {
 			found = true
 			break

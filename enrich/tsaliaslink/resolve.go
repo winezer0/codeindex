@@ -58,7 +58,7 @@ func Resolve(input Input) int {
 	}
 
 	var files []string
-	for _, node := range graph_store.ReadAllNodes(ctx, input.Graph) {
+	for _, node := range graph_store.MustReadAllNodes(ctx, input.Graph) {
 		if node.Kind == basetypes.KindFile {
 			ext := path.Ext(node.FilePath)
 			if tsExtensions[ext] {
@@ -80,7 +80,7 @@ func Resolve(input Input) int {
 		}
 		// Resolve all unresolved import edges for this file.
 		srcDir := path.Dir(filePath)
-		for _, e := range graph_store.ReadAllEdges(ctx, input.Graph) {
+		for _, e := range graph_store.MustReadAllEdges(ctx, input.Graph) {
 			if e.Kind != basetypes.EdgeImports || e.SourceFile != filePath {
 				continue
 			}
@@ -102,7 +102,8 @@ func Resolve(input Input) int {
 				continue
 			}
 			// Use ReindexEdge to properly update the edge target in graph_memory.
-			if !graph_store.RewriteEdgeTarget(input.Graph, e, targetNode.ID) {
+			changed, err := graph_store.RewriteEdgeTarget(ctx, input.Graph, e, targetNode.ID)
+			if err != nil || !changed {
 				continue
 			}
 			e.Confidence = 0.9
@@ -120,7 +121,7 @@ func Resolve(input Input) int {
 // Probes common source file extensions for extensionless alias targets.
 func findFileNode(ctx context.Context, g graph_store.Store, filePath string) *basetypes.Node {
 	// Direct match first.
-	for _, n := range graph_store.ReadAllNodes(ctx, g) {
+	for _, n := range graph_store.MustReadAllNodes(ctx, g) {
 		if n.Kind == basetypes.KindFile && n.FilePath == filePath {
 			return n
 		}
@@ -128,7 +129,7 @@ func findFileNode(ctx context.Context, g graph_store.Store, filePath string) *ba
 	// Extension probe for alias targets (TypeScript allows omitting extensions).
 	exts := []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"}
 	for _, ext := range exts {
-		for _, n := range graph_store.ReadAllNodes(ctx, g) {
+		for _, n := range graph_store.MustReadAllNodes(ctx, g) {
 			if n.Kind == basetypes.KindFile && n.FilePath == filePath+ext {
 				return n
 			}

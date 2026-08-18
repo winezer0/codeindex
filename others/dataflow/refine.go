@@ -123,7 +123,7 @@ func (r *Refiner) refineStep(step *EdgeStep) string {
 	if defStmt == nil {
 		return ""
 	}
-	toNode := graph_store.ReadNode(context.Background(), r.g, step.To)
+	toNode := graph_store.MustReadNode(context.Background(), r.g, step.To)
 	if toNode == nil || toNode.StartLine == 0 {
 		return ""
 	}
@@ -180,7 +180,7 @@ func (r *Refiner) bindingDefStmt(ent *refEntry, id, name string) *cfg2.Statement
 		}
 		return nil
 	}
-	node := graph_store.ReadNode(context.Background(), r.g, id)
+	node := graph_store.MustReadNode(context.Background(), r.g, id)
 	if node == nil || node.StartLine == 0 {
 		return nil
 	}
@@ -195,7 +195,7 @@ func (r *Refiner) entryFor(ownerID string) *refEntry {
 	ent := &refEntry{}
 	r.insert(ownerID, ent)
 
-	fn := graph_store.ReadNode(context.Background(), r.g, ownerID)
+	fn := graph_store.MustReadNode(context.Background(), r.g, ownerID)
 	if fn == nil || (fn.Kind != basetypes.KindFunction && fn.Kind != basetypes.KindMethod) {
 		return ent
 	}

@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -20,22 +21,22 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 //   - req：仓库范围和结果数量限制。
 //
 // 返回值：
-//   - RiskHotspotsResult：按固定评分排序的热点，分数不代表漏洞结论。
+//   - toolscontract.RiskHotspotsResult：按固定评分排序的热点，分数不代表漏洞结论。
 //   - error：当前实现不产生运行时错误。
-func (s *Service) RiskHotspots(ctx context.Context, req RiskHotspotsRequest) (RiskHotspotsResult, error) {
+func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspotsRequest) (toolscontract.RiskHotspotsResult, error) {
 	nodes, err := hotspotNodes(ctx, s.store, req.RepoPrefix)
 	if err != nil {
-		return RiskHotspotsResult{}, err
+		return toolscontract.RiskHotspotsResult{}, err
 	}
 	fans, err := hotspotFans(ctx, s.store, nodes)
 	if err != nil {
-		return RiskHotspotsResult{}, err
+		return toolscontract.RiskHotspotsResult{}, err
 	}
 	reachable, err := entrypointReachability(ctx, s.store, nodes, 5000)
 	if err != nil {
-		return RiskHotspotsResult{}, err
+		return toolscontract.RiskHotspotsResult{}, err
 	}
-	hotspots := make([]RiskHotspot, 0, len(nodes))
+	hotspots := make([]toolscontract.RiskHotspot, 0, len(nodes))
 	for _, node := range nodes {
 		fan := fans[node.ID]
 		entry := reachable[node.ID]
@@ -51,7 +52,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req RiskHotspotsRequest) (Ri
 	if len(hotspots) > limit {
 		hotspots = hotspots[:limit]
 	}
-	return RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 5*entrypoint_reachable"}, nil
+	return toolscontract.RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 5*entrypoint_reachable"}, nil
 }
 
 func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, budget int) (map[string]bool, error) {
@@ -128,7 +129,7 @@ func hotspotFans(ctx context.Context, store graph_store.ContextReader, nodes []*
 	return out, nil
 }
 
-func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) RiskHotspot {
+func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) toolscontract.RiskHotspot {
 	score := float64(2*fan.FanIn + fan.FanOut)
 	factors := []string{}
 	if fan.FanIn > 0 {
@@ -141,7 +142,7 @@ func makeHotspot(node *basetypes.Node, fan graph_store.NodeFanRow, entry bool) R
 		score += 5
 		factors = append(factors, "entrypoint_reachable")
 	}
-	return RiskHotspot{Node: nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut, EntrypointReachable: entry, Factors: factors}
+	return toolscontract.RiskHotspot{Node: nodeInfo(node), Score: score, FanIn: fan.FanIn, FanOut: fan.FanOut, EntrypointReachable: entry, Factors: factors}
 }
 
 func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
@@ -160,12 +161,12 @@ func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 //   - req：目标符号、深度、结果数和扫描边预算。
 //
 // 返回值：
-//   - DependencyImpactResult：受影响节点、反向证据路径和截断状态。
+//   - toolscontract.DependencyImpactResult：受影响节点、反向证据路径和截断状态。
 //   - error：目标无法解析时返回错误。
-func (s *Service) DependencyImpact(ctx context.Context, req DependencyImpactRequest) (DependencyImpactResult, error) {
+func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.DependencyImpactRequest) (toolscontract.DependencyImpactResult, error) {
 	root, err := s.resolveNode(ctx, req.Target)
 	if err != nil {
-		return DependencyImpactResult{}, err
+		return toolscontract.DependencyImpactResult{}, err
 	}
 	depth, limit, budget := clampDepth(req.MaxDepth), clampLimit(req.Limit), req.ScanBudget
 	if budget <= 0 {
@@ -173,25 +174,25 @@ func (s *Service) DependencyImpact(ctx context.Context, req DependencyImpactRequ
 	}
 	type state struct {
 		id    string
-		path  GraphPath
+		path  toolscontract.GraphPath
 		depth int
 	}
-	queue := []state{{id: root.ID, path: GraphPath{NodeIDs: []string{root.ID}}}}
+	queue := []state{{id: root.ID, path: toolscontract.GraphPath{NodeIDs: []string{root.ID}}}}
 	seen := map[string]bool{root.ID: true}
-	result := DependencyImpactResult{Root: nodeInfo(root), ScannedNodes: 1}
+	result := toolscontract.DependencyImpactResult{Root: nodeInfo(root), ScannedNodes: 1}
 	depthBound := false
 	for len(queue) > 0 && len(result.Affected) < limit {
 		current := queue[0]
 		queue = queue[1:]
 		if current.depth >= depth {
 			if err := scanImpactDepthBoundary(ctx, s, current.id, seen, &depthBound); err != nil {
-				return DependencyImpactResult{}, err
+				return toolscontract.DependencyImpactResult{}, err
 			}
 			continue
 		}
 		edges, err := readInEdges(ctx, s.store, current.id)
 		if err != nil {
-			return DependencyImpactResult{}, err
+			return toolscontract.DependencyImpactResult{}, err
 		}
 		for _, edge := range edges {
 			result.ScannedEdges++
@@ -207,12 +208,12 @@ func (s *Service) DependencyImpact(ctx context.Context, req DependencyImpactRequ
 			result.ScannedNodes++
 			node, err := readNode(ctx, s.store, edge.From)
 			if err != nil {
-				return DependencyImpactResult{}, err
+				return toolscontract.DependencyImpactResult{}, err
 			}
 			if node == nil {
 				continue
 			}
-			path := GraphPath{NodeIDs: append([]string{edge.From}, current.path.NodeIDs...), Edges: append([]EdgeInfo{edgeInfo(edge)}, current.path.Edges...)}
+			path := toolscontract.GraphPath{NodeIDs: append([]string{edge.From}, current.path.NodeIDs...), Edges: append([]toolscontract.EdgeInfo{edgeInfo(edge)}, current.path.Edges...)}
 			result.Affected = append(result.Affected, nodeInfo(node))
 			result.Paths = append(result.Paths, path)
 			queue = append(queue, state{id: node.ID, path: path, depth: current.depth + 1})
@@ -256,29 +257,29 @@ func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen ma
 //   - req：节点 ID 或查询文本，以及最大边数。
 //
 // 返回值：
-//   - ExplainNodeEdgesResult：按边类型分组的说明和证据。
+//   - toolscontract.ExplainNodeEdgesResult：按边类型分组的说明和证据。
 //   - error：节点无法解析时返回错误。
-func (s *Service) ExplainNodeEdges(ctx context.Context, req ExplainNodeEdgesRequest) (ExplainNodeEdgesResult, error) {
+func (s *Service) ExplainNodeEdges(ctx context.Context, req toolscontract.ExplainNodeEdgesRequest) (toolscontract.ExplainNodeEdgesResult, error) {
 	query := req.ID
 	if query == "" {
 		query = req.Query
 	}
 	node, err := s.resolveNode(ctx, query)
 	if err != nil {
-		return ExplainNodeEdgesResult{}, err
+		return toolscontract.ExplainNodeEdgesResult{}, err
 	}
 	limit := req.MaxEdges
 	if limit <= 0 {
 		limit = defaultMaxEdges
 	}
-	groups := map[basetypes.EdgeKind][]EdgeInfo{}
+	groups := map[basetypes.EdgeKind][]toolscontract.EdgeInfo{}
 	inEdges, err := readInEdges(ctx, s.store, node.ID)
 	if err != nil {
-		return ExplainNodeEdgesResult{}, err
+		return toolscontract.ExplainNodeEdgesResult{}, err
 	}
 	outEdges, err := readOutEdges(ctx, s.store, node.ID)
 	if err != nil {
-		return ExplainNodeEdgesResult{}, err
+		return toolscontract.ExplainNodeEdgesResult{}, err
 	}
 	for _, edges := range [][]*basetypes.Edge{inEdges, outEdges} {
 		for _, edge := range edges {
@@ -292,10 +293,10 @@ func (s *Service) ExplainNodeEdges(ctx context.Context, req ExplainNodeEdgesRequ
 		kinds = append(kinds, string(kind))
 	}
 	sort.Strings(kinds)
-	result := ExplainNodeEdgesResult{Node: nodeInfo(node)}
+	result := toolscontract.ExplainNodeEdgesResult{Node: nodeInfo(node)}
 	for _, kind := range kinds {
 		edgeKind := basetypes.EdgeKind(kind)
-		result.Edges = append(result.Edges, EdgeExplanation{Kind: edgeKind, Description: edgeDescription(edgeKind), Edges: groups[edgeKind]})
+		result.Edges = append(result.Edges, toolscontract.EdgeExplanation{Kind: edgeKind, Description: edgeDescription(edgeKind), Edges: groups[edgeKind]})
 	}
 	return result, nil
 }

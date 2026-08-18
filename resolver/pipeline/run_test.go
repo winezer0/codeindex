@@ -19,7 +19,7 @@ func TestRunResolvesUnresolvedCall(t *testing.T) {
 	if result.Resolver == nil {
 		t.Fatal("resolver was not returned")
 	}
-	edges := graph_store.ReadOutEdges(context.Background(), g, "caller")
+	edges := graph_store.MustReadOutEdges(context.Background(), g, "caller")
 	if len(edges) == 0 || edges[0].To != "target" {
 		t.Fatalf("call edge = %+v, want target", edges)
 	}
@@ -44,7 +44,7 @@ func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 	)
 
 	Run(Input{Graph: g})
-	resolved := graph_store.ReadNode(context.Background(), g, graph_store.ReadOutEdges(context.Background(), g, caller.ID)[0].To)
+	resolved := graph_store.MustReadNode(context.Background(), g, graph_store.MustReadOutEdges(context.Background(), g, caller.ID)[0].To)
 	if resolved == nil || resolved.QualName != "database/sql.DB.QueryContext" {
 		t.Fatalf("receiver target = %#v, want database/sql.DB.QueryContext", resolved)
 	}
@@ -82,7 +82,7 @@ func TestRunCrossRepoFinalizeDoesNotRunLocalResolverPasses(t *testing.T) {
 	if result.Resolver != nil {
 		t.Fatal("global finalize must not create local resolver")
 	}
-	if len(graph_store.ReadAllNodes(context.Background(), g)) != 1 {
-		t.Fatalf("node count = %d, want 1", len(graph_store.ReadAllNodes(context.Background(), g)))
+	if len(graph_store.MustReadAllNodes(context.Background(), g)) != 1 {
+		t.Fatalf("node count = %d, want 1", len(graph_store.MustReadAllNodes(context.Background(), g)))
 	}
 }

@@ -111,7 +111,7 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 	require.Greater(t, result.ResolverPassCount, 0)
 
 	var caller, target *basetypes.Node
-	for _, node := range graph_store.ReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
 		if node == nil {
 			continue
 		}
@@ -125,7 +125,7 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 	require.NotNil(t, caller)
 	require.NotNil(t, target)
 	var bound bool
-	for _, edge := range graph_store.ReadOutEdges(context.Background(), graph, caller.ID) {
+	for _, edge := range graph_store.MustReadOutEdges(context.Background(), graph, caller.ID) {
 		if edge != nil && edge.Kind == basetypes.EdgeCalls && edge.To == target.ID {
 			bound = true
 			break
@@ -160,7 +160,7 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	})
 	require.NoError(t, err)
 	if result.CrossRepoContracts == 0 {
-		for _, node := range graph_store.ReadAllNodes(context.Background(), g) {
+		for _, node := range graph_store.MustReadAllNodes(context.Background(), g) {
 			if node.Kind == basetypes.KindContract {
 				t.Logf("contract id=%s repo=%s workspace=%s meta=%v", node.ID, node.RepoPrefix, node.WorkspaceID, node.Meta)
 			}
@@ -237,7 +237,7 @@ func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 func requireContractTruthNode(t *testing.T, g *graph_memory.Graph, repo, role, contractID string) *basetypes.Node {
 	t.Helper()
 	var matches []*basetypes.Node
-	for _, node := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, node := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if node == nil || node.Kind != basetypes.KindContract || node.RepoPrefix != repo {
 			continue
 		}
@@ -285,5 +285,5 @@ func doThing() {}`)
 		require.NoError(t, err)
 	}
 
-	assert.Greater(t, len(graph_store.ReadAllNodes(context.Background(), g)), 0, "graph should have nodes")
+	assert.Greater(t, len(graph_store.MustReadAllNodes(context.Background(), g)), 0, "graph should have nodes")
 }

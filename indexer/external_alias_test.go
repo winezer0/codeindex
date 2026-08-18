@@ -42,7 +42,7 @@ export function main() { runService(); }`,
 				AddFile(tc.localFile, tc.localCode)
 			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
 			var bindingSeen bool
-			for edge := range graph_store.ReadEdgesByKind(context.Background(), graph, basetypes.EdgeImports) {
+			for edge := range graph_store.MustReadEdgesByKind(context.Background(), graph, basetypes.EdgeImports) {
 				if bindings, ok := edge.Meta[basetypes.MetaImportBindings].(map[string]string); ok && bindings["runService"] == "execute" {
 					bindingSeen = true
 				}
@@ -52,13 +52,13 @@ export function main() { runService(); }`,
 				fileSuffix: tc.mainFile, name: "main", kind: basetypes.KindFunction,
 			})
 			var calls []*basetypes.Edge
-			for _, edge := range graph_store.ReadOutEdges(context.Background(), graph, mainNode.ID) {
+			for _, edge := range graph_store.MustReadOutEdges(context.Background(), graph, mainNode.ID) {
 				if edge.Kind == basetypes.EdgeCalls && edge.Line == 2 {
 					calls = append(calls, edge)
 				}
 			}
 			require.Len(t, calls, 1)
-			target := graph_store.ReadNode(context.Background(), graph, calls[0].To)
+			target := graph_store.MustReadNode(context.Background(), graph, calls[0].To)
 			require.NotNil(t, target)
 			require.Equal(t, "execute", target.Name)
 			require.Equal(t, "external-sdk", target.PkgName, "edge=%+v target=%+v", calls[0], target)

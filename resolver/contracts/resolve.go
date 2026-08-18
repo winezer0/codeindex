@@ -3,6 +3,7 @@ package contracts
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/prefix"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/wrapper"
@@ -49,13 +50,9 @@ func commitMatchedEdges(ctx context.Context, g memstore.ContextStore, result mat
 		if edge == nil {
 			continue
 		}
-		if writer, ok := g.(memstore.MutationWriter); ok {
-			if err := writer.AddEdgeContext(ctx, edge); err != nil {
-				return
-			}
-			continue
+		if err := g.AddEdgeContext(ctx, edge); err != nil {
+			return
 		}
-		g.AddEdge(edge)
 	}
 }
 
@@ -74,7 +71,7 @@ func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractm
 	inlined := wrapper.InlineWrappers(
 		reg.All(),
 		func(id string) []*basetypes.Edge { return reverseEdges[id] },
-		func(id string) *basetypes.Node { return memstore.ReadNode(ctx, g, id) },
+		func(id string) *basetypes.Node { return memstore.MustReadNode(ctx, g, id) },
 		opts.ReadSourceForNode,
 	)
 	for _, c := range inlined {

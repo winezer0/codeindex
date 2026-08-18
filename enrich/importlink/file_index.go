@@ -23,7 +23,7 @@ func buildFileIndex(ctx context.Context, g graph_store.Store) *fileIndex {
 		filesByStem: make(map[string][]*basetypes.Node),
 		filesByDir:  make(map[string][]*basetypes.Node),
 	}
-	for node := range graph_store.ReadNodesByKind(ctx, g, basetypes.KindFile) {
+	for node := range graph_store.MustReadNodesByKind(ctx, g, basetypes.KindFile) {
 		if node == nil || node.FilePath == "" {
 			continue
 		}

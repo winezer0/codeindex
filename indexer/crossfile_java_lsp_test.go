@@ -36,7 +36,7 @@ func TestIndexCrossFileJavaCommandFixtureWithLSP(t *testing.T) {
 	t.Logf("LSP-enabled index: files=%d nodes=%d edges=%d", result.FileCount, result.NodeCount, result.EdgeCount)
 
 	lspEdges := 0
-	for _, edge := range graph_store.ReadAllEdges(context.Background(), graph) {
+	for _, edge := range graph_store.MustReadAllEdges(context.Background(), graph) {
 		if edge != nil && edge.Origin == basetypes.OriginLSPResolved {
 			lspEdges++
 			t.Logf("LSP edge: %s -> %s", edge.From, edge.To)

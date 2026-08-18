@@ -110,7 +110,7 @@ func TestIndexMultiFileRepo(t *testing.T) {
 	assert.GreaterOrEqual(t, result.FileCount, 3)
 
 	hasFunc, hasFile := false, false
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n == nil {
 			continue
 		}
@@ -189,13 +189,13 @@ func TestOutputJSON_Marshal(t *testing.T) {
 			DurationMs: result.DurationMs,
 		},
 	}
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n == nil {
 			continue
 		}
 		out.Nodes = append(out.Nodes, nodeOutput{ID: n.ID, Kind: string(n.Kind), Name: n.Name, FilePath: n.FilePath})
 	}
-	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), g) {
 		if e == nil {
 			continue
 		}
@@ -282,8 +282,8 @@ func TestOutputSQLite(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, outputSQLite(store, result))
-	assert.Greater(t, graph_store.ReadNodeCount(context.Background(), store), 0)
-	assert.Greater(t, graph_store.ReadEdgeCount(context.Background(), store), 0)
+	assert.Greater(t, graph_store.MustReadNodeCount(context.Background(), store), 0)
+	assert.Greater(t, graph_store.MustReadEdgeCount(context.Background(), store), 0)
 
 	require.NoError(t, store.Close())
 	idx.Close()

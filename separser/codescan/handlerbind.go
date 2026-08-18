@@ -43,7 +43,7 @@ func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memsto
 	}
 	var nodes []*basetypes.Node
 	if store != nil {
-		nodes = memstore.ReadAllNodes(context.Background(), store)
+		nodes = memstore.MustReadAllNodes(context.Background(), store)
 	}
 	return e.extractRails(filePath, src, nodes)
 }

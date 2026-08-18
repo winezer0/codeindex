@@ -1,5 +1,7 @@
 package graph_store
 
+import "sync"
+
 // Store is the unified persistence interface.
 //
 // All reads go through ContextReader. Mutation methods remain synchronous
@@ -7,5 +9,5 @@ package graph_store
 type Store interface {
 	ContextReader
 	MutationWriter
-	GraphMutationPort
+	ResolveMutex() *sync.Mutex
 }

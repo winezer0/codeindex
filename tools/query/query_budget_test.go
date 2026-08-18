@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 type summaryReaderOnly struct {
@@ -15,14 +16,14 @@ type summaryReaderOnly struct {
 func TestCallQueriesReportStableTruncation(t *testing.T) {
 	tests := []struct {
 		name       string
-		request    CallQueryRequest
+		request    toolscontract.CallQueryRequest
 		wantReason string
 		wantNodes  int
 		wantEdges  int
 	}{
-		{name: "scan budget", request: CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 1}, wantReason: truncationScanBudget, wantNodes: 2, wantEdges: 1},
-		{name: "result limit", request: CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 1}, wantReason: truncationLimit, wantNodes: 2, wantEdges: 2},
-		{name: "maximum depth", request: CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5}, wantReason: truncationMaxDepth, wantNodes: 2, wantEdges: 2},
+		{name: "scan budget", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 1}, wantReason: truncationScanBudget, wantNodes: 2, wantEdges: 1},
+		{name: "result limit", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 1}, wantReason: truncationLimit, wantNodes: 2, wantEdges: 2},
+		{name: "maximum depth", request: toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5}, wantReason: truncationMaxDepth, wantNodes: 2, wantEdges: 2},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -39,7 +40,7 @@ func TestCallQueriesReportStableTruncation(t *testing.T) {
 }
 
 func TestCallPathsReportScanBudget(t *testing.T) {
-	result, err := newTestService(t).TraceCallPath(context.Background(), CallPathRequest{
+	result, err := newTestService(t).TraceCallPath(context.Background(), toolscontract.CallPathRequest{
 		Source: "main.go::Handle", Target: "std::os/exec::Command", ScanBudget: 1,
 	})
 	if err != nil {
@@ -62,7 +63,7 @@ func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService fallback: %v", err)
 	}
-	request := FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 3}
+	request := toolscontract.FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 3}
 	fast, err := fastService.GetFileSummary(context.Background(), request)
 	if err != nil {
 		t.Fatalf("GetFileSummary fast path: %v", err)
@@ -79,7 +80,7 @@ func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
 	assertStringSlice(t, edgeStrings("", fast.DataFlows), edgeStrings("", fallback.DataFlows))
 }
 
-func assertSummaryBudgetState(t *testing.T, result FileSummaryResult) {
+func assertSummaryBudgetState(t *testing.T, result toolscontract.FileSummaryResult) {
 	t.Helper()
 	if !result.Truncated || result.TruncationReason != truncationScanBudget ||
 		result.ScannedNodes != 7 || result.ScannedEdges != 3 {

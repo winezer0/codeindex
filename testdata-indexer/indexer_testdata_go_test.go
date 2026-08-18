@@ -91,7 +91,7 @@ func indexerGoParseTestdata(t *testing.T, g graph_store.Store) {
 		require.True(t, ok)
 		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
-		g.AddBatch(res.Nodes, res.Edges)
+		g.AddBatchContext(context.Background(), res.Nodes, res.Edges)
 	}
 }
 
@@ -430,24 +430,24 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	require.NotNil(t, res)
 
 	// Save edges after IndexCtx (including Resolver results)
-	resolvedEdges := indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), idx.Graph()))
+	resolvedEdges := indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), idx.Graph()))
 
 	// Create an independent resolver from the parsed graph, run ResolveAll to get resolved edges
 	resolverGraph := graph_memory.New()
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n != nil {
-			resolverGraph.AddNode(n)
+			resolverGraph.AddNodeContext(context.Background(), n)
 		}
 	}
 	for _, e := range resolvedEdges {
 		if e != nil {
-			resolverGraph.AddEdge(e)
+			resolverGraph.AddEdgeContext(context.Background(), e)
 		}
 	}
 	r := resolver.New(resolverGraph)
 	resolverStats := r.ResolveAll()
 	require.NotNil(t, resolverStats)
-	finalEdges := indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), resolverGraph))
+	finalEdges := indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), resolverGraph))
 
 	diff := indexerGoDiffEdges(resolvedEdges, finalEdges)
 	summary := indexerGoSummarizeEdges(diff)

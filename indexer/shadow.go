@@ -88,7 +88,7 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) (shadowSwapResult, error) {
 	if idx.contextContractRebuild && metadataWriter == nil {
 		return shadowSwapResult{}, fmt.Errorf("indexer: stale context contract requires atomic shadow metadata support")
 	}
-	if graph_store.ReadNodeCount(context.Background(), idx.graph) > 0 && !scopedOK {
+	if graph_store.MustReadNodeCount(context.Background(), idx.graph) > 0 && !scopedOK {
 		return shadowSwapResult{}, fmt.Errorf("indexer: existing repository requires scoped shadow loading")
 	}
 
@@ -134,6 +134,7 @@ func (idx *Indexer) restoreShadow(res shadowSwapResult) {
 // On success, restores idx.graph to the disk store and cleans up bulkVectorSink.
 // If BulkLoad fails, returns an error; the caller should treat this as the IndexCtx return error.
 func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walkedFile) error {
+	ctx := idx.runContext()
 	if !res.active {
 		return nil
 	}
@@ -143,8 +144,8 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 
 	idx.logger.Info("indexer: drain start (shadow → disk)",
 		zap.String("repo", repoPrefix),
-		zap.Int("shadow_nodes", graph_store.ReadNodeCount(context.Background(), res.shadow)),
-		zap.Int("shadow_edges", graph_store.ReadEdgeCount(context.Background(), res.shadow)),
+		zap.Int("shadow_nodes", graph_store.MustReadNodeCount(context.Background(), res.shadow)),
+		zap.Int("shadow_edges", graph_store.MustReadEdgeCount(context.Background(), res.shadow)),
 	)
 	var shadowMtimes map[string]int64
 	var shadowState graph_store.RepoIndexState
@@ -157,16 +158,20 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 	}
 
 	if res.scopedLoader != nil {
-		res.scopedLoader.BeginShadowLoadForRepo(repoPrefix)
+		if err := res.scopedLoader.BeginShadowLoadForRepoContext(ctx, repoPrefix); err != nil {
+			return fmt.Errorf("indexer: begin scoped shadow load: %w", err)
+		}
 	} else {
-		res.shadowLoader.BeginShadowLoad()
+		if err := res.shadowLoader.BeginShadowLoadContext(ctx); err != nil {
+			return fmt.Errorf("indexer: begin shadow load: %w", err)
+		}
 	}
 	batchWriter, batched := res.disk.(graph_store.ShadowBatchWriter)
 	committed := false
 	if batched {
 		defer func() {
 			if !committed {
-				batchWriter.AbortShadowLoad()
+				_ = batchWriter.AbortShadowLoadContext(context.WithoutCancel(ctx))
 			}
 		}()
 	}
@@ -180,7 +185,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 		nodeBuf = append(nodeBuf, n)
 		if len(nodeBuf) >= chunkSize {
 			started := time.Now()
-			if err := flushShadowBatch(res.disk, batchWriter, nodeBuf, nil); err != nil {
+			if err := flushShadowBatch(ctx, res.disk, batchWriter, nodeBuf, nil); err != nil {
 				return fmt.Errorf("indexer: drain nodes: %w", err)
 			}
 			nodeWriteDuration += time.Since(started)
@@ -191,7 +196,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 	}
 	if len(nodeBuf) > 0 {
 		started := time.Now()
-		if err := flushShadowBatch(res.disk, batchWriter, nodeBuf, nil); err != nil {
+		if err := flushShadowBatch(ctx, res.disk, batchWriter, nodeBuf, nil); err != nil {
 			return fmt.Errorf("indexer: drain nodes (final): %w", err)
 		}
 		nodeWriteDuration += time.Since(started)
@@ -208,7 +213,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 		edgeBuf = append(edgeBuf, e)
 		if len(edgeBuf) >= chunkSize {
 			started := time.Now()
-			if err := flushShadowBatch(res.disk, batchWriter, nil, edgeBuf); err != nil {
+			if err := flushShadowBatch(ctx, res.disk, batchWriter, nil, edgeBuf); err != nil {
 				return fmt.Errorf("indexer: drain edges: %w", err)
 			}
 			edgeWriteDuration += time.Since(started)
@@ -219,7 +224,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 	}
 	if len(edgeBuf) > 0 {
 		started := time.Now()
-		if err := flushShadowBatch(res.disk, batchWriter, nil, edgeBuf); err != nil {
+		if err := flushShadowBatch(ctx, res.disk, batchWriter, nil, edgeBuf); err != nil {
 			return fmt.Errorf("indexer: drain edges (final): %w", err)
 		}
 		edgeWriteDuration += time.Since(started)
@@ -231,19 +236,19 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 	bindings := res.shadow.DrainImportBindings()
 	scopedWriter, scopedBindings := res.disk.(graph_store.ScopedShadowBatchWriter)
 	if res.scopedLoader != nil && scopedBindings && len(bindings) > 0 {
-		if err := scopedWriter.AddShadowImportBindings(bindings); err != nil {
+		if err := scopedWriter.AddShadowImportBindingsContext(ctx, bindings); err != nil {
 			return fmt.Errorf("indexer: stage shadow import bindings: %w", err)
 		}
 	}
 	bindingDuration := time.Since(bindingStarted)
 	if res.metadataWriter != nil && len(metadataFiles) > 0 {
-		if err := res.metadataWriter.AddShadowMetadata(shadowMtimes, shadowState); err != nil {
+		if err := res.metadataWriter.AddShadowMetadataContext(ctx, shadowMtimes, shadowState); err != nil {
 			return fmt.Errorf("indexer: stage shadow metadata: %w", err)
 		}
 	}
 
 	commitStarted := time.Now()
-	if ferr := res.shadowLoader.FinishShadowLoad(); ferr != nil {
+	if ferr := res.shadowLoader.FinishShadowLoadContext(ctx); ferr != nil {
 		return fmt.Errorf("indexer: finish shadow load: %w", ferr)
 	}
 	commitDuration := time.Since(commitStarted)
@@ -306,24 +311,25 @@ func shadowDrainChunkSize() int {
 }
 
 // flushNodeBatch writes a slice of nodes to the store via AddBatch.
-func flushNodeBatch(g graph_store.GraphMutationPort, buf []*basetypes.Node) error {
-	g.AddBatch(buf, nil)
-	return nil
+func flushNodeBatch(ctx context.Context, g graph_store.MutationWriter, buf []*basetypes.Node) error {
+	return g.AddBatchContext(ctx, buf, nil)
 }
 
 // flushEdgeBatch writes a slice of edges to the store via AddBatch.
-func flushEdgeBatch(g graph_store.GraphMutationPort, buf []*basetypes.Edge) error {
-	g.AddBatch(nil, buf)
-	return nil
+func flushEdgeBatch(ctx context.Context, g graph_store.MutationWriter, buf []*basetypes.Edge) error {
+	return g.AddBatchContext(ctx, nil, buf)
 }
 
 // flushShadowBatch uses one backend transaction when the store supports it.
-func flushShadowBatch(g graph_store.GraphMutationPort, writer graph_store.ShadowBatchWriter, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+func flushShadowBatch(ctx context.Context, g graph_store.MutationWriter, writer graph_store.ShadowBatchWriter, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if writer != nil {
-		return writer.AddShadowBatch(nodes, edges)
+		return writer.AddShadowBatchContext(ctx, nodes, edges)
 	}
 	if len(nodes) > 0 {
-		return flushNodeBatch(g, nodes)
+		return flushNodeBatch(ctx, g, nodes)
 	}
-	return flushEdgeBatch(g, edges)
+	return flushEdgeBatch(ctx, g, edges)
 }

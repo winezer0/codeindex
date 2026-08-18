@@ -21,7 +21,7 @@ func TestResolveContracts_BasicMatching(t *testing.T) {
 	resolveTestContracts(idx)
 
 	found := false
-	for _, e := range graph_store.ReadAllEdges(context.Background(), idx.graph) {
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), idx.graph) {
 		if e.Kind == basetypes.EdgeMatches && e.From == "consumer-contract" && e.To == "provider-contract" {
 			found = true
 			break
@@ -44,7 +44,7 @@ func TestResolveContracts_OrphanBinding(t *testing.T) {
 	useMinimalPrecontext(t, idx)
 	addContractFact(idx, "provider-contract", "http::POST::/api/users", contractmodel.RoleProvider, "srv", "srv.go")
 	addContractFact(idx, "consumer-contract", "http::POST::/api/users", contractmodel.RoleConsumer, "", "cli.go")
-	idx.graph.AddNode(&basetypes.Node{ID: "target_fn", Kind: basetypes.KindFunction, Name: "PostUser"})
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target_fn", Kind: basetypes.KindFunction, Name: "PostUser"})
 
 	require.NotPanics(t, func() {
 		resolveTestContracts(idx)
@@ -59,7 +59,7 @@ func TestResolveContracts_SelfPairing(t *testing.T) {
 
 	resolveTestContracts(idx)
 
-	for _, e := range graph_store.ReadAllEdges(context.Background(), idx.graph) {
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), idx.graph) {
 		if e.Kind == basetypes.EdgeMatches {
 			assert.NotEqual(t, e.From, e.To, "should not create self-pairing edge")
 		}
@@ -77,7 +77,7 @@ func TestResolveContracts_WrapperInlining(t *testing.T) {
 }
 
 func addContractFact(idx *Indexer, nodeID, contractID string, role contractmodel.Role, symbolID, filePath string) {
-	idx.graph.AddNode(&basetypes.Node{
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{
 		ID:       nodeID,
 		Kind:     basetypes.KindContract,
 		Name:     contractID,
@@ -99,7 +99,7 @@ func addContractFact(idx *Indexer, nodeID, contractID string, role contractmodel
 	if role == contractmodel.RoleProvider {
 		kind = basetypes.EdgeProvides
 	}
-	idx.graph.AddEdge(&basetypes.Edge{From: symbolID, To: nodeID, Kind: kind, SourceFile: filePath})
+	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: symbolID, To: nodeID, Kind: kind, SourceFile: filePath})
 }
 
 func resolveTestContracts(idx *Indexer) {

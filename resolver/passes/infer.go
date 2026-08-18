@@ -12,8 +12,8 @@ import (
 
 // InferImplements detects interface implementations from method sets.
 // For each type node, compare its method set against known interfaces.
-func InferImplements(g graph_store.Store) int {
-	index := newRelationshipIndex(g)
+func InferImplements(ctx context.Context, g graph_store.Store) int {
+	index := newRelationshipIndex(ctx, g)
 	count := 0
 
 	// Collect existing implements edges to avoid duplicates.
@@ -22,7 +22,7 @@ func InferImplements(g graph_store.Store) int {
 	for _, e := range index.edges {
 		if e.Kind == basetypes.EdgeImplements {
 			existing[basetypes.EdgeKey{From: e.From, To: e.To, Kind: e.Kind}] = true
-			if key := edgeNames(g, e); key.from != "" && key.to != "" {
+			if key := edgeNames(ctx, g, e); key.from != "" && key.to != "" {
 				existingByNames[key] = true
 			}
 		}
@@ -44,11 +44,13 @@ func InferImplements(g graph_store.Store) int {
 					if existing[key] || existingByNames[nameKey] {
 						continue
 					}
-					g.AddEdge(&basetypes.Edge{
+					if err := g.AddEdgeContext(ctx, &basetypes.Edge{
 						From: from, To: to, Kind: basetypes.EdgeImplements,
 						Origin: basetypes.OriginASTInferred,
 						Meta:   basetypes.RelationSubtypeMeta(basetypes.RelationSubtypeInferredMethodSet),
-					})
+					}); err != nil {
+						return count
+					}
 					existing[key] = true
 					existingByNames[nameKey] = true
 					count++
@@ -64,11 +66,11 @@ type edgeNameKey struct {
 	to   string
 }
 
-func edgeNames(g graph_store.Store, edge *basetypes.Edge) edgeNameKey {
+func edgeNames(ctx context.Context, g graph_store.Store, edge *basetypes.Edge) edgeNameKey {
 	if edge == nil {
 		return edgeNameKey{}
 	}
-	fromNode := graph_store.ReadNode(context.Background(), g, edge.From)
+	fromNode := graph_store.MustReadNode(ctx, g, edge.From)
 	fromName := ""
 	if fromNode != nil {
 		fromName = fromNode.Name
@@ -103,17 +105,19 @@ func trailingPackageName(pkg string) string {
 // InferOverrides detects method overrides from parent types.
 // For each method, find its owning type, resolve the parent type via EdgeExtends,
 // then check if the parent type has a method with the same name.
-func InferOverrides(g graph_store.Store) int {
-	index := newRelationshipIndex(g)
+func InferOverrides(ctx context.Context, g graph_store.Store) int {
+	index := newRelationshipIndex(ctx, g)
 	count := 0
 	for _, method := range index.methods {
 		owner := index.methodOwners[method.ID]
 		for _, parent := range index.parents[owner] {
 			if sibling := index.methodsByOwner[parent][method.Name]; sibling != nil && sibling.ID != method.ID {
-				g.AddEdge(&basetypes.Edge{
+				if err := g.AddEdgeContext(ctx, &basetypes.Edge{
 					From: method.ID, To: sibling.ID, Kind: basetypes.EdgeOverrides,
 					Origin: basetypes.OriginASTInferred,
-				})
+				}); err != nil {
+					return count
+				}
 				count++
 			}
 		}
@@ -133,10 +137,10 @@ type relationshipIndex struct {
 }
 
 // newRelationshipIndex snapshots graph facts required by type relationship passes.
-func newRelationshipIndex(g graph_store.Store) relationshipIndex {
+func newRelationshipIndex(ctx context.Context, g graph_store.Store) relationshipIndex {
 	index := relationshipIndex{methodOwners: map[string]string{}, methodsByOwner: map[string]map[string]*basetypes.Node{}, nodesByID: map[string]*basetypes.Node{}, parents: map[string][]string{}}
 	byName := map[string][]*basetypes.Node{}
-	for _, node := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, node := range graph_store.MustReadAllNodes(ctx, g) {
 		if node == nil {
 			continue
 		}
@@ -158,7 +162,7 @@ func newRelationshipIndex(g graph_store.Store) relationshipIndex {
 	for name := range byName {
 		sort.SliceStable(byName[name], func(i, j int) bool { return byName[name][i].ID < byName[name][j].ID })
 	}
-	index.edges = graph_store.ReadAllEdges(context.Background(), g)
+	index.edges = graph_store.MustReadAllEdges(ctx, g)
 	sort.SliceStable(index.edges, func(i, j int) bool { return relationshipEdgeKey(index.edges[i]) < relationshipEdgeKey(index.edges[j]) })
 	for _, edge := range index.edges {
 		if edge != nil && edge.Kind == basetypes.EdgeExtends {
@@ -260,11 +264,11 @@ func extractMethodSetWithInheritance(n *basetypes.Node, all []*basetypes.Node, g
 
 // collectInheritedMethods recursively collects methods from parent types via EdgeExtends.
 func collectInheritedMethods(n *basetypes.Node, all []*basetypes.Node, g graph_store.Store, methods map[string]bool) {
-	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), g) {
 		if e.Kind != basetypes.EdgeExtends || e.From != n.ID {
 			continue
 		}
-		parent := graph_store.ReadNode(context.Background(), g, e.To)
+		parent := graph_store.MustReadNode(context.Background(), g, e.To)
 		if parent == nil {
 			continue
 		}
@@ -334,7 +338,7 @@ func implementsAll(impl, iface map[string]bool) bool {
 // package path (matching by ID suffix or FilePath).
 func findNodeID(g graph_store.Store, name string) string {
 	var fallback *basetypes.Node
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n == nil || n.Name != name {
 			continue
 		}
@@ -357,7 +361,7 @@ func findNodeID(g graph_store.Store, name string) string {
 
 func childrenOf(g graph_store.Store, parent *basetypes.Node) []*basetypes.Node {
 	var children []*basetypes.Node
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n != nil && n.ID != parent.ID && n.FilePath == parent.FilePath {
 			children = append(children, n)
 		}

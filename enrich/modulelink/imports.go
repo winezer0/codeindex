@@ -10,15 +10,15 @@ import (
 )
 
 // LinkModuleImports iterates over all import nodes in the graph and generates external module dependency edges.
-func LinkModuleImports(g graph_store.Store, specs []manifest.Spec, ownModulePath string) int {
+func LinkModuleImports(ctx context.Context, g graph_store.Store, specs []manifest.Spec, ownModulePath string) int {
 	if g == nil {
 		return 0
 	}
-	return LinkModuleImportsIn(g, graph_store.ReadAllNodes(context.Background(), g), specs, ownModulePath)
+	return LinkModuleImportsIn(ctx, g, graph_store.MustReadAllNodes(ctx, g), specs, ownModulePath)
 }
 
 // LinkModuleImportsIn generates external module dependency edges for the specified set of import nodes.
-func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) int {
+func LinkModuleImportsIn(ctx context.Context, g graph_store.Store, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) int {
 	if g == nil || len(specs) == 0 || len(importNodes) == 0 {
 		return 0
 	}
@@ -37,14 +37,16 @@ func LinkModuleImportsIn(g graph_store.Store, importNodes []*basetypes.Node, spe
 			continue
 		}
 		spec := specByPath[matched]
-		g.AddEdge(&basetypes.Edge{
+		if err := g.AddEdgeContext(ctx, &basetypes.Edge{
 			From:       node.ID,
 			To:         manifest.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version),
 			Kind:       basetypes.EdgeDependsOnModule,
 			SourceFile: node.FilePath,
 			Line:       node.StartLine,
 			Origin:     basetypes.OriginASTResolved,
-		})
+		}); err != nil {
+			return emitted
+		}
 		emitted++
 	}
 	return emitted

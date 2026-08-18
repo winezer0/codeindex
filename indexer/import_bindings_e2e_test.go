@@ -36,7 +36,7 @@ func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T
 				fixture.AddFile(".codeindex.imports.yaml", tt.config)
 			}
 			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
-			fileNodes := graph_store.ReadFileNodes(context.Background(), graph, tt.file)
+			fileNodes := graph_store.MustReadFileNodes(context.Background(), graph, tt.file)
 			require.NotEmpty(t, fileNodes)
 			scope := fileNodes[0]
 			reader := any(graph).(graph_store.ImportBindingReader)

@@ -17,7 +17,7 @@ func (r *Resolver) applyImportBinding(edge *basetypes.Edge, target *basetypes.To
 	if !ok {
 		return
 	}
-	caller := graph_store.ReadNode(context.Background(), r.graph, edge.From)
+	caller := graph_store.MustReadNode(context.Background(), r.graph, edge.From)
 	if caller == nil || caller.FilePath == "" {
 		return
 	}

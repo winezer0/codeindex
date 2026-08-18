@@ -8,22 +8,26 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func TestGraphMutationPortWritesGraph(t *testing.T) {
+func TestMutationWriterWritesGraph(t *testing.T) {
 	g := New()
-	var mutations graph_store.GraphMutationPort = g
+	var mutations graph_store.MutationWriter = g
+	ctx := context.Background()
 
-	mutations.AddBatch(
+	if err := mutations.AddBatchContext(ctx,
 		[]*basetypes.Node{{ID: "caller", Name: "caller"}, {ID: "callee", Name: "callee"}},
 		[]*basetypes.Edge{{From: "caller", To: "callee", Kind: basetypes.EdgeCalls}},
-	)
+	); err != nil {
+		t.Fatal(err)
+	}
 
-	if got := graph_store.ReadNode(context.Background(), g, "caller"); got == nil {
+	if got := graph_store.MustReadNode(context.Background(), g, "caller"); got == nil {
 		t.Fatal("mutation port did not persist caller node")
 	}
-	if got := graph_store.ReadOutEdges(context.Background(), g, "caller"); len(got) != 1 || got[0].To != "callee" {
+	if got := graph_store.MustReadOutEdges(context.Background(), g, "caller"); len(got) != 1 || got[0].To != "callee" {
 		t.Fatalf("mutation port did not persist edge: %+v", got)
 	}
-	if !mutations.RemoveEdge("caller", "callee", basetypes.EdgeCalls) {
+	removed, err := mutations.RemoveEdgeContext(ctx, "caller", "callee", basetypes.EdgeCalls)
+	if err != nil || !removed {
 		t.Fatal("mutation port did not remove edge")
 	}
 }

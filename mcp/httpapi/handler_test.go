@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	mcp "github.com/winezer0/codeindex/tools/query"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -64,7 +65,7 @@ func TestHandlerCallsToolsThroughGenericAndRestRoutes(t *testing.T) {
 	assertSearchHit(t, rest)
 
 	status := requestJSON(t, handler, http.MethodGet, "/v1/status", nil)
-	var result mcp.StatusResult
+	var result toolscontract.StatusResult
 	if err := json.Unmarshal(status.Result, &result); err != nil {
 		t.Fatalf("decode status: %v", err)
 	}
@@ -76,7 +77,7 @@ func TestHandlerCallsToolsThroughGenericAndRestRoutes(t *testing.T) {
 func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
 	handler := newTestHandler(t)
 	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"main.go","target":"missing","include_dispatch":false,"include_evidence_edges":true}`))
-	var result mcp.CallPathResult
+	var result toolscontract.CallPathResult
 	if err := json.Unmarshal(env.Result, &result); err != nil {
 		t.Fatalf("decode call path result: %v", err)
 	}
@@ -91,7 +92,7 @@ func TestHandlerTraceCallPathPreservesGapContract(t *testing.T) {
 func TestHandlerTraceCallPathReturnsSuccessPathEvidence(t *testing.T) {
 	handler := newCallPathHandler(t)
 	env := requestJSON(t, handler, http.MethodPost, "/v1/tools/trace_call_path", []byte(`{"source":"source","target":"target","include_dispatch":false}`))
-	var result mcp.CallPathResult
+	var result toolscontract.CallPathResult
 	if err := json.Unmarshal(env.Result, &result); err != nil {
 		t.Fatalf("decode call path result: %v", err)
 	}
@@ -139,7 +140,7 @@ func assertSearchHit(t *testing.T, env testEnvelope) {
 	if !env.OK {
 		t.Fatalf("response not ok: %+v", env)
 	}
-	var hits []mcp.SymbolSearchHit
+	var hits []toolscontract.SymbolSearchHit
 	if err := json.Unmarshal(env.Result, &hits); err != nil {
 		t.Fatalf("decode hits: %v", err)
 	}

@@ -12,9 +12,9 @@ import (
 
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.
 // Returns the number of edges resolved.
-func ResolveLanguageBuiltins(g graph_store.Store) int {
+func ResolveLanguageBuiltins(ctx context.Context, g graph_store.Store) int {
 	count := 0
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeCalls) {
 		if e == nil {
 			continue
 		}
@@ -23,8 +23,11 @@ func ResolveLanguageBuiltins(g graph_store.Store) int {
 			continue
 		}
 		canonID := tn.ToNodeID()
-		ensureLanguageBuiltinNode(g, tn, canonID)
-		if !graph_store.RewriteEdgeTarget(g, e, canonID) {
+		if err := ensureLanguageBuiltinNode(ctx, g, tn, canonID); err != nil {
+			return count
+		}
+		changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
+		if err != nil || !changed {
 			continue
 		}
 		e.Confidence = resolverconfidence.ExactTarget
@@ -96,11 +99,11 @@ func simpleBuiltinType(name string) string {
 	return strings.TrimSpace(name)
 }
 
-func ensureLanguageBuiltinNode(g graph_store.Store, tn basetypes.ToNode, canonID string) {
-	if graph_store.ReadNode(context.Background(), g, canonID) != nil {
-		return
+func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.Store, tn basetypes.ToNode, canonID string) error {
+	if graph_store.MustReadNode(ctx, g, canonID) != nil {
+		return nil
 	}
-	g.AddNode(&basetypes.Node{
+	return g.AddNodeContext(ctx, &basetypes.Node{
 		ID:       canonID,
 		Kind:     tn.NodeKind,
 		Name:     tn.Name,
@@ -114,7 +117,7 @@ func ensureLanguageBuiltinNode(g graph_store.Store, tn basetypes.ToNode, canonID
 }
 
 func callerLanguage(g graph_store.Store, nodeID string) string {
-	n := graph_store.ReadNode(context.Background(), g, nodeID)
+	n := graph_store.MustReadNode(context.Background(), g, nodeID)
 	if n == nil {
 		return ""
 	}

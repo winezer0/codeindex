@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -15,28 +16,28 @@ import (
 // 入参：无。
 //
 // 返回值：
-//   - StatusResult：节点、边、文件、语言、仓库和可选能力统计。
+//   - toolscontract.StatusResult：节点、边、文件、语言、仓库和可选能力统计。
 //   - error：当前实现不产生运行时错误，保留返回值便于 MCP handler 统一处理。
-func (s *Service) CodeindexStatus(ctx context.Context) (StatusResult, error) {
+func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResult, error) {
 	stats, err := readStats(ctx, s.store)
 	if err != nil {
-		return StatusResult{}, err
+		return toolscontract.StatusResult{}, err
 	}
 	repoStats, err := readRepoStats(ctx, s.store)
 	if err != nil {
-		return StatusResult{}, err
+		return toolscontract.StatusResult{}, err
 	}
 	fileCount, err := countFiles(ctx, s.store)
 	if err != nil {
-		return StatusResult{}, err
+		return toolscontract.StatusResult{}, err
 	}
 	repos, err := readRepoPrefixes(ctx, s.store)
 	if err != nil {
-		return StatusResult{}, err
+		return toolscontract.StatusResult{}, err
 	}
-	result := StatusResult{
+	result := toolscontract.StatusResult{
 		State:                statusState(stats),
-		QueryContractVersion: QueryContractVersion,
+		QueryContractVersion: toolscontract.QueryContractVersion,
 		Ready:                stats.TotalNodes > 0,
 		NodeCount:            stats.TotalNodes,
 		EdgeCount:            stats.TotalEdges,
@@ -46,10 +47,10 @@ func (s *Service) CodeindexStatus(ctx context.Context) (StatusResult, error) {
 		ByLanguage:           stats.ByLanguage,
 		Capabilities:         capabilities(s.store),
 		GeneratedAt:          time.Now().UTC(),
-		RepoStats:            make(map[string]GraphSummary, len(repoStats)),
+		RepoStats:            make(map[string]toolscontract.GraphSummary, len(repoStats)),
 	}
 	for repo, stat := range repoStats {
-		result.RepoStats[repo] = GraphSummary{
+		result.RepoStats[repo] = toolscontract.GraphSummary{
 			TotalNodes: stat.TotalNodes,
 			TotalEdges: stat.TotalEdges,
 			ByKind:     stat.ByKind,
@@ -68,8 +69,8 @@ func (s *Service) CodeindexStatus(ctx context.Context) (StatusResult, error) {
 	return result, nil
 }
 
-func preparationResult(status StatusResult) PreparationResult {
-	result := PreparationResult{State: "ready", Freshness: "unknown", RepoCount: len(status.RepoPrefixes)}
+func preparationResult(status toolscontract.StatusResult) toolscontract.PreparationResult {
+	result := toolscontract.PreparationResult{State: "ready", Freshness: "unknown", RepoCount: len(status.RepoPrefixes)}
 	for language := range status.ByLanguage {
 		result.Languages = append(result.Languages, language)
 	}
@@ -114,7 +115,7 @@ func statusState(stats graph_store.GraphStats) string {
 	return "ready"
 }
 
-func enrichStatusMetadata(store graph_store.ContextReader, result *StatusResult) error {
+func enrichStatusMetadata(store graph_store.ContextReader, result *toolscontract.StatusResult) error {
 	if reporter, ok := store.(graph_store.DBStatReporter); ok {
 		dbBytes, walBytes := reporter.DBStats()
 		result.DBBytes = dbBytes
@@ -135,11 +136,11 @@ func enrichStatusMetadata(store graph_store.ContextReader, result *StatusResult)
 func repoIndexes(
 	reader graph_store.RepoIndexStateReader,
 	repos []string,
-) (map[string]RepoIndex, error) {
+) (map[string]toolscontract.RepoIndex, error) {
 	if len(repos) == 0 {
 		return nil, nil
 	}
-	out := make(map[string]RepoIndex, len(repos))
+	out := make(map[string]toolscontract.RepoIndex, len(repos))
 	for _, repo := range repos {
 		state, ok, err := reader.GetRepoIndexState(repo)
 		if err != nil {
@@ -155,8 +156,8 @@ func repoIndexes(
 	return out, nil
 }
 
-func repoIndex(state graph_store.RepoIndexState) RepoIndex {
-	return RepoIndex{
+func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
+	return toolscontract.RepoIndex{
 		IndexedSHA:        state.IndexedSHA,
 		Dirty:             state.Dirty,
 		IndexedAt:         state.IndexedAt,

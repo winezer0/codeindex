@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -33,7 +34,7 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}
 	require.NoError(t, shadow.ReplaceImportBindings("repo", "main.go", []graph_store.ImportBinding{binding}))
-	shadow.AddNode(&basetypes.Node{
+	shadow.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo",
 	})
 

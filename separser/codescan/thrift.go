@@ -99,7 +99,7 @@ func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore
 	}
 
 	lines := strings.Split(text, "\n")
-	fileNodes := memstore.ReadFileNodes(context.Background(), store, filePath)
+	fileNodes := memstore.MustReadFileNodes(context.Background(), store, filePath)
 	clientServices := thriftClientServices(text)
 	return thriftMethodConsumers(filePath, text, lines, fileNodes, clientServices)
 }

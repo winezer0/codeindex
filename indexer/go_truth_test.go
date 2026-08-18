@@ -167,14 +167,14 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 	from := requireTruthNode(t, graph, expected.from)
 	to := requireTruthNode(t, graph, expected.to)
 	callsite := make([]*basetypes.Edge, 0, 1)
-	for _, edge := range graph_store.ReadOutEdges(context.Background(), graph, from.ID) {
+	for _, edge := range graph_store.MustReadOutEdges(context.Background(), graph, from.ID) {
 		if edge == nil || edge.Kind != expected.kind || edge.Line != expected.line {
 			continue
 		}
 		callsite = append(callsite, edge)
 	}
-	require.Len(t, callsite, 1, "%s must have one complete callsite target; outgoing=%v", expected.name, truthEdgeSummaries(graph_store.ReadOutEdges(context.Background(), graph, from.ID)))
-	require.Equal(t, to.ID, callsite[0].To, "imports=%v", truthImportSummaries(graph_store.ReadAllEdges(context.Background(), graph), from.FilePath))
+	require.Len(t, callsite, 1, "%s must have one complete callsite target; outgoing=%v", expected.name, truthEdgeSummaries(graph_store.MustReadOutEdges(context.Background(), graph, from.ID)))
+	require.Equal(t, to.ID, callsite[0].To, "imports=%v", truthImportSummaries(graph_store.MustReadAllEdges(context.Background(), graph), from.FilePath))
 	require.Equal(t, expected.origin, callsite[0].Origin)
 	require.False(t, basetypes.IsExternalSource(callsite[0].Source))
 	for _, forbidden := range expected.forbidden {
@@ -210,7 +210,7 @@ func truthEdgeSummaries(edges []*basetypes.Edge) []string {
 func requireTruthNode(t *testing.T, graph graph_store.Store, expected truthNode) *basetypes.Node {
 	t.Helper()
 	var matches []*basetypes.Node
-	for _, node := range graph_store.ReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
 		if node == nil || node.Name != expected.name || node.Kind != expected.kind {
 			continue
 		}
@@ -230,7 +230,7 @@ func requireTruthNode(t *testing.T, graph graph_store.Store, expected truthNode)
 // requireNoTruthTarget verifies that no edge at the specified call site points to a wrong candidate.
 func requireNoTruthTarget(t *testing.T, graph graph_store.Store, fromID, wrongID string, kind basetypes.EdgeKind, line int) {
 	t.Helper()
-	for _, edge := range graph_store.ReadOutEdges(context.Background(), graph, fromID) {
+	for _, edge := range graph_store.MustReadOutEdges(context.Background(), graph, fromID) {
 		if edge != nil && edge.Kind == kind && edge.Line == line && edge.To == wrongID {
 			t.Fatalf("callsite resolved to forbidden target %s", wrongID)
 		}

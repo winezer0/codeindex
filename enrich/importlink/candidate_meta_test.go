@@ -30,7 +30,7 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.Equal(t, 1, moduleResolved)
 	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
 	assert.Equal(t, basetypes.SourceMiss, edge.Source)
-	assert.Equal(t, basetypes.SourceMiss, graph_store.ReadNode(context.Background(), store, edge.To).Source)
+	assert.Equal(t, basetypes.SourceMiss, graph_store.MustReadNode(context.Background(), store, edge.To).Source)
 	assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])
 	assert.Equal(t, basetypes.ResolverReasonLocalMiss, edge.Meta[basetypes.MetaResolverReason])
 }
@@ -100,7 +100,7 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 			assert.Equal(t, test.wantSource, edge.Source)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
 			assert.Equal(t, test.wantSpec, edge.Meta[basetypes.MetaSpeculative])
-			node := graph_store.ReadNode(context.Background(), store, edge.To)
+			node := graph_store.MustReadNode(context.Background(), store, edge.To)
 			assert.Equal(t, test.wantSource, node.Source)
 			assert.Equal(t, test.wantReason, node.Meta[basetypes.MetaResolverReason])
 			assert.Equal(t, test.wantSpec, node.Meta[basetypes.MetaSpeculative])

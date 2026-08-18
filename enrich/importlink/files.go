@@ -20,7 +20,7 @@ func ResolveFileImports(ctx context.Context, g graph_store.Store) int {
 	resolved := 0
 	files := buildFileIndex(ctx, g)
 	var batch []graph_store.EdgeReindex
-	for e := range graph_store.ReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
 		importPath, ok := parseImportTarget(edgeTarget(e))
 		if !ok {
 			continue
@@ -48,7 +48,7 @@ func ResolveExternalImports(ctx context.Context, g graph_store.Store) int {
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for e := range graph_store.ReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
 		importPath, ok := parseImportTarget(edgeTarget(e))
 		if !ok {
 			continue
@@ -242,9 +242,9 @@ func ensureExternalModule(ctx context.Context, g graph_store.Store, e *basetypes
 		toNode.Name = importPath
 	}
 	nodeID := toNode.ToNodeID()
-	if graph_store.ReadNode(ctx, g, nodeID) == nil {
+	if graph_store.MustReadNode(ctx, g, nodeID) == nil {
 		source := externalImportSource(e, importPath)
-		g.AddNode(&basetypes.Node{
+		_ = g.AddNodeContext(ctx, &basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindModule,
 			Name:     toNode.Name,

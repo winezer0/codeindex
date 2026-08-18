@@ -3,6 +3,8 @@ package query
 import (
 	"context"
 	"testing"
+
+	"github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 func TestAuditNavigationQueries(t *testing.T) {
@@ -14,7 +16,7 @@ func TestAuditNavigationQueries(t *testing.T) {
 		{
 			name: "audit context aggregates graph evidence",
 			run: func(t *testing.T) {
-				result, err := svc.GetAuditContext(context.Background(), AuditContextRequest{Symbol: "Handle", MaxDepth: 2, Limit: 5, ScanBudget: 90, IncludeDataflow: true})
+				result, err := svc.GetAuditContext(context.Background(), toolscontract.AuditContextRequest{Symbol: "Handle", MaxDepth: 2, Limit: 5, ScanBudget: 90, IncludeDataflow: true})
 				if err != nil {
 					t.Fatalf("GetAuditContext: %v", err)
 				}
@@ -26,7 +28,7 @@ func TestAuditNavigationQueries(t *testing.T) {
 		{
 			name: "reachable sinks matches caller pattern",
 			run: func(t *testing.T) {
-				result, err := svc.FindReachableSinks(context.Background(), ReachableSinksRequest{Entry: "Handle", SinkPatterns: []string{"*Command"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
+				result, err := svc.FindReachableSinks(context.Background(), toolscontract.ReachableSinksRequest{Entry: "Handle", SinkPatterns: []string{"*Command"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
 				if err != nil {
 					t.Fatalf("FindReachableSinks: %v", err)
 				}
@@ -38,7 +40,7 @@ func TestAuditNavigationQueries(t *testing.T) {
 		{
 			name: "source sink candidates use caller patterns",
 			run: func(t *testing.T) {
-				result, err := svc.FindSourceToSinkCandidates(context.Background(), SourceSinkCandidatesRequest{SourcePatterns: []string{"input"}, SinkPatterns: []string{"cmd"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
+				result, err := svc.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{SourcePatterns: []string{"input"}, SinkPatterns: []string{"cmd"}, MaxDepth: 3, Limit: 3, ScanBudget: 90})
 				if err != nil {
 					t.Fatalf("FindSourceToSinkCandidates: %v", err)
 				}
@@ -55,7 +57,7 @@ func TestAuditNavigationQueries(t *testing.T) {
 
 func TestSearchResolutionAndPreparationState(t *testing.T) {
 	svc := newTestService(t)
-	hits, err := svc.SearchSymbols(context.Background(), SearchSymbolsRequest{Query: "Handle", Limit: 5})
+	hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Limit: 5})
 	if err != nil {
 		t.Fatalf("SearchSymbols: %v", err)
 	}
@@ -73,14 +75,14 @@ func TestSearchResolutionAndPreparationState(t *testing.T) {
 
 func TestAuditNavigationHonorsSharedBudgetAndExactPatterns(t *testing.T) {
 	svc := newTestService(t)
-	auditResult, err := svc.GetAuditContext(context.Background(), AuditContextRequest{Symbol: "Handle", ScanBudget: 1})
+	auditResult, err := svc.GetAuditContext(context.Background(), toolscontract.AuditContextRequest{Symbol: "Handle", ScanBudget: 1})
 	if err != nil {
 		t.Fatalf("GetAuditContext: %v", err)
 	}
 	if !auditResult.Truncated || auditResult.Callees != nil || len(auditResult.Uncertainties) != 1 {
 		t.Fatalf("context = %+v, want shared-budget truncation before callees", auditResult)
 	}
-	candidates, err := svc.FindSourceToSinkCandidates(context.Background(), SourceSinkCandidatesRequest{SourcePatterns: []string{"put"}, SinkPatterns: []string{"cmd"}, ScanBudget: 90})
+	candidates, err := svc.FindSourceToSinkCandidates(context.Background(), toolscontract.SourceSinkCandidatesRequest{SourcePatterns: []string{"put"}, SinkPatterns: []string{"cmd"}, ScanBudget: 90})
 	if err != nil {
 		t.Fatalf("FindSourceToSinkCandidates: %v", err)
 	}

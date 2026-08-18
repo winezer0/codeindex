@@ -11,7 +11,7 @@ import (
 
 func FindNodesByKind(g graph_store.Store, kind basetypes.NodeKind) []*basetypes.Node {
 	var out []*basetypes.Node
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n != nil && n.Kind == kind {
 			out = append(out, n)
 		}
@@ -21,7 +21,7 @@ func FindNodesByKind(g graph_store.Store, kind basetypes.NodeKind) []*basetypes.
 
 func FindNodesByName(g graph_store.Store, name string) []*basetypes.Node {
 	var out []*basetypes.Node
-	for _, n := range graph_store.ReadAllNodes(context.Background(), g) {
+	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
 		if n != nil && n.Name == name {
 			out = append(out, n)
 		}
@@ -30,12 +30,12 @@ func FindNodesByName(g graph_store.Store, name string) []*basetypes.Node {
 }
 
 func FindNodeByID(g graph_store.Store, id string) *basetypes.Node {
-	return graph_store.ReadNode(context.Background(), g, id)
+	return graph_store.MustReadNode(context.Background(), g, id)
 }
 
 func FindEdgesByKind(g graph_store.Store, kind basetypes.EdgeKind) []*basetypes.Edge {
 	var out []*basetypes.Edge
-	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), g) {
 		if e != nil && e.Kind == kind {
 			out = append(out, e)
 		}
@@ -44,11 +44,11 @@ func FindEdgesByKind(g graph_store.Store, kind basetypes.EdgeKind) []*basetypes.
 }
 
 func FindEdgesFrom(g graph_store.Store, from string) []*basetypes.Edge {
-	return graph_store.ReadOutEdges(context.Background(), g, from)
+	return graph_store.MustReadOutEdges(context.Background(), g, from)
 }
 
 func FindCallEdge(g graph_store.Store, from, to string) *basetypes.Edge {
-	for _, e := range graph_store.ReadOutEdges(context.Background(), g, from) {
+	for _, e := range graph_store.MustReadOutEdges(context.Background(), g, from) {
 		if e != nil && e.To == to && e.Kind == basetypes.EdgeCalls {
 			return e
 		}
@@ -57,7 +57,7 @@ func FindCallEdge(g graph_store.Store, from, to string) *basetypes.Edge {
 }
 
 func FindImportEdge(g graph_store.Store, from, to string) *basetypes.Edge {
-	for _, e := range graph_store.ReadOutEdges(context.Background(), g, from) {
+	for _, e := range graph_store.MustReadOutEdges(context.Background(), g, from) {
 		if e != nil && e.To == to && e.Kind == basetypes.EdgeImports {
 			return e
 		}
@@ -67,7 +67,7 @@ func FindImportEdge(g graph_store.Store, from, to string) *basetypes.Edge {
 
 func CountUnresolved(g graph_store.Store) int {
 	count := 0
-	for _, e := range graph_store.ReadAllEdges(context.Background(), g) {
+	for _, e := range graph_store.MustReadAllEdges(context.Background(), g) {
 		if e != nil && IsUnresolvedTarget(e.To) {
 			count++
 		}
@@ -101,7 +101,7 @@ func AssertNodeNotExists(t *testing.T, g graph_store.Store, name string) {
 func AssertEdgeExists(t *testing.T, g graph_store.Store, from, to string, kind basetypes.EdgeKind) {
 	t.Helper()
 	var found bool
-	for _, e := range graph_store.ReadOutEdges(context.Background(), g, from) {
+	for _, e := range graph_store.MustReadOutEdges(context.Background(), g, from) {
 		if e != nil && e.To == to && e.Kind == kind {
 			found = true
 			break
@@ -118,13 +118,13 @@ func AssertAllEdgesResolved(t *testing.T, g graph_store.Store) {
 
 func AssertNodeCountMin(t *testing.T, g graph_store.Store, min int) {
 	t.Helper()
-	count := len(graph_store.ReadAllNodes(context.Background(), g))
+	count := len(graph_store.MustReadAllNodes(context.Background(), g))
 	assert.GreaterOrEqual(t, count, min, "expected at least %d nodes, got %d", min, count)
 }
 
 func AssertEdgeCountMin(t *testing.T, g graph_store.Store, min int) {
 	t.Helper()
-	count := len(graph_store.ReadAllEdges(context.Background(), g))
+	count := len(graph_store.MustReadAllEdges(context.Background(), g))
 	assert.GreaterOrEqual(t, count, min, "expected at least %d edges, got %d", min, count)
 }
 

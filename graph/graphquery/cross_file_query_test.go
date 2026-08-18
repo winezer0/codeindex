@@ -126,27 +126,27 @@ func newSQLiteTestStore(t *testing.T) graph_store.Store {
 
 // addCrossFileCallChain adds a minimal resolved chain with file-accurate metadata.
 func addCrossFileCallChain(store graph_store.Store) {
-	store.AddNode(crossFileNode("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go"))
-	store.AddNode(crossFileNode("execute", basetypes.KindFunction, "services.Execute", "internal/services/exec.go"))
-	store.AddNode(crossFileNode("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go"))
-	store.AddEdge(crossFileEdge("handler", "execute", "internal/handlers/handler.go", 14))
-	store.AddEdge(crossFileEdge("execute", "command", "internal/services/exec.go", 8))
+	store.AddNodeContext(context.Background(), crossFileNode("handler", basetypes.KindFunction, "handlers.Handle", "internal/handlers/handler.go"))
+	store.AddNodeContext(context.Background(), crossFileNode("execute", basetypes.KindFunction, "services.Execute", "internal/services/exec.go"))
+	store.AddNodeContext(context.Background(), crossFileNode("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go"))
+	store.AddEdgeContext(context.Background(), crossFileEdge("handler", "execute", "internal/handlers/handler.go", 14))
+	store.AddEdgeContext(context.Background(), crossFileEdge("execute", "command", "internal/services/exec.go", 8))
 }
 
 // addCrossFileDispatchChain adds an interface call in one file and its implementation in another.
 func addCrossFileDispatchChain(store graph_store.Store) {
-	store.AddNode(crossFileNode("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go"))
-	store.AddNode(crossFileNode("runner", basetypes.KindInterface, "services.Runner", "internal/services/runner.go"))
-	store.AddNode(crossFileNode("shell-runner", basetypes.KindType, "services.ShellRunner", "internal/services/shell_runner.go"))
-	store.AddNode(crossFileMethod("runner-run", "Runner", "internal/services/runner.go"))
-	store.AddNode(crossFileMethod("shell-run", "ShellRunner", "internal/services/shell_runner.go"))
-	store.AddNode(crossFileNode("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go"))
+	store.AddNodeContext(context.Background(), crossFileNode("dispatch-handler", basetypes.KindFunction, "handlers.Run", "internal/handlers/handler.go"))
+	store.AddNodeContext(context.Background(), crossFileNode("runner", basetypes.KindInterface, "services.Runner", "internal/services/runner.go"))
+	store.AddNodeContext(context.Background(), crossFileNode("shell-runner", basetypes.KindType, "services.ShellRunner", "internal/services/shell_runner.go"))
+	store.AddNodeContext(context.Background(), crossFileMethod("runner-run", "Runner", "internal/services/runner.go"))
+	store.AddNodeContext(context.Background(), crossFileMethod("shell-run", "ShellRunner", "internal/services/shell_runner.go"))
+	store.AddNodeContext(context.Background(), crossFileNode("command", basetypes.KindFunction, "os/exec.Command", "stdlib/os/exec.go"))
 
-	store.AddEdge(crossFileEdge("dispatch-handler", "runner-run", "internal/handlers/handler.go", 8))
-	store.AddEdge(crossFileEdge("shell-run", "command", "internal/services/shell_runner.go", 12))
-	store.AddEdge(&basetypes.Edge{From: "shell-runner", To: "runner", Kind: basetypes.EdgeImplements})
-	store.AddEdge(&basetypes.Edge{From: "runner-run", To: "runner", Kind: basetypes.EdgeMemberOf})
-	store.AddEdge(&basetypes.Edge{From: "shell-run", To: "shell-runner", Kind: basetypes.EdgeMemberOf})
+	store.AddEdgeContext(context.Background(), crossFileEdge("dispatch-handler", "runner-run", "internal/handlers/handler.go", 8))
+	store.AddEdgeContext(context.Background(), crossFileEdge("shell-run", "command", "internal/services/shell_runner.go", 12))
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "shell-runner", To: "runner", Kind: basetypes.EdgeImplements})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "runner-run", To: "runner", Kind: basetypes.EdgeMemberOf})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "shell-run", To: "shell-runner", Kind: basetypes.EdgeMemberOf})
 }
 
 // crossFileNode creates a node whose path proves that the chain crosses files.

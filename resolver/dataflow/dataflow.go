@@ -31,31 +31,31 @@ import (
 // Both rewrite paths use graph.RemoveEdge + graph.AddEdge to keep shard buckets / inverted indexes
 // consistent with the new (From, To, Kind, Line) tuple. Edges whose metadata no longer matches their
 // state are stripped of dataflow markers, making re-running this pass a no-op.
-func MaterializeParams(g graph_store.Store) {
+func MaterializeParams(ctx context.Context, g graph_store.Store) {
 	if g == nil {
 		return
 	}
 	// Collect rewrites first to avoid modifying the graph during EdgesByKind iteration.
 	var argEdges, retEdges []*basetypes.Edge
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeArgOf) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeArgOf) {
 		argEdges = append(argEdges, e)
 	}
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeReturnsTo) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeReturnsTo) {
 		retEdges = append(retEdges, e)
 	}
 	// Apply rewrites after iteration completes.
 	for _, e := range argEdges {
-		rewriteArgOf(g, e)
+		rewriteArgOf(ctx, g, e)
 	}
 	for _, e := range retEdges {
-		rewriteReturnsTo(g, e)
+		rewriteReturnsTo(ctx, g, e)
 	}
 }
 
 // rewriteArgOf iterates over the incoming param_of edges of the resolved callee,
 // and promotes the edge target from the function node to the parameter node at the recorded position.
 // Edges already pointing to a parameter node remain unchanged.
-func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
+func rewriteArgOf(ctx context.Context, g graph_store.Store, e *basetypes.Edge) {
 	if e == nil || e.Meta == nil {
 		return
 	}
@@ -75,12 +75,12 @@ func rewriteArgOf(g graph_store.Store, e *basetypes.Edge) {
 	if paramID == "" {
 		return
 	}
-	graph_store.RewriteEdgeTarget(g, e, paramID)
+	_, _ = graph_store.RewriteEdgeTarget(ctx, g, e, paramID)
 }
 
 // rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
 // from the same caller and line.
-func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
+func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edge) {
 	if e == nil || e.Meta == nil {
 		return
 	}
@@ -99,9 +99,12 @@ func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 		return
 	}
 	oldFrom := e.From
-	g.RemoveEdge(oldFrom, e.To, e.Kind)
+	removed, err := g.RemoveEdgeContext(ctx, oldFrom, e.To, e.Kind)
+	if err != nil || !removed {
+		return
+	}
 	e.From = resolvedCallee
-	g.AddEdge(e)
+	_ = g.AddEdgeContext(ctx, e)
 }
 
 // findCallTarget returns the resolved To of the EdgeCalls edge emitted from callerID at the given line.
@@ -109,7 +112,7 @@ func rewriteReturnsTo(g graph_store.Store, e *basetypes.Edge) {
 // string used at extraction time, so that when two calls are on the same line, the wrong call is not
 // promoted. Otherwise falls back to the first match.
 func findCallTarget(g graph_store.Store, callerID string, line int, calleeText string) string {
-	out := graph_store.ReadOutEdges(context.Background(), g, callerID)
+	out := graph_store.MustReadOutEdges(context.Background(), g, callerID)
 	var fallback string
 	for _, e := range out {
 		if e.Kind != basetypes.EdgeCalls {
@@ -167,13 +170,13 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
 func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
-	in := graph_store.ReadInEdges(context.Background(), g, ownerID)
-	wantName := paramNameAtPosition(graph_store.ReadNode(context.Background(), g, ownerID), pos)
+	in := graph_store.MustReadInEdges(context.Background(), g, ownerID)
+	wantName := paramNameAtPosition(graph_store.MustReadNode(context.Background(), g, ownerID), pos)
 	for _, e := range in {
 		if e.Kind != basetypes.EdgeParamOf {
 			continue
 		}
-		n := graph_store.ReadNode(context.Background(), g, e.From)
+		n := graph_store.MustReadNode(context.Background(), g, e.From)
 		if n == nil || n.Kind != basetypes.KindParam {
 			continue
 		}

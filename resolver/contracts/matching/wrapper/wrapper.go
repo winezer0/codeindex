@@ -175,9 +175,9 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 func InlineWrappersFromStore(contracts []contractmodel.Contract, store memstore.ContextStore) []contractmodel.Contract {
 	return InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge {
-			return memstore.ReadInEdges(context.Background(), store, nodeID)
+			return memstore.MustReadInEdges(context.Background(), store, nodeID)
 		},
-		func(nodeID string) *basetypes.Node { return memstore.ReadNode(context.Background(), store, nodeID) },
+		func(nodeID string) *basetypes.Node { return memstore.MustReadNode(context.Background(), store, nodeID) },
 		func(n *basetypes.Node) ([]byte, bool) {
 			if n == nil || n.FilePath == "" {
 				return nil, false

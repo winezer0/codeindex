@@ -12,7 +12,10 @@ $forbidden = @(
     "read_compat",
     "\bNodeQueryReader\b",
     "\bEdgeQueryReader\b",
-    "tools/contract"
+    "tools/contract",
+    "\bGraphMutationPort\b",
+    "(?:graph_store|memstore)\.Read(?![A-Za-z0-9_]*Strict\b)",
+    "contract_aliases\.go"
 )
 
 foreach ($file in $sourceFiles) {

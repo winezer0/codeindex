@@ -107,7 +107,7 @@ func (idx *Indexer) runSemanticEnrichment(repo precontext.RepoContext) {
 	}
 	semanticStarted := time.Now()
 	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
-	if results, err := idx.semanticMgr.EnrichAll(idx.graph, roots); err != nil {
+	if results, err := idx.semanticMgr.EnrichAll(idx.runContext(), idx.graph, roots); err != nil {
 		idx.logger.Warn("semantic enrichment failed", zap.Error(err))
 	} else if len(results) > 0 {
 		idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))

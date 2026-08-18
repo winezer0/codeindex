@@ -2,7 +2,9 @@ package query
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/others/dataflow"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -12,16 +14,16 @@ import (
 //   - req：节点 ID 或查询文本，以及边数量和边类型过滤条件。
 //
 // 返回值：
-//   - SymbolContextResult：符号上下文。
-//   - error：节点无法解析时返回 ErrNodeNotFound。
-func (s *Service) GetSymbolContext(ctx context.Context, req SymbolContextRequest) (SymbolContextResult, error) {
+//   - toolscontract.SymbolContextResult：符号上下文。
+//   - error：节点无法解析时返回 toolscontract.ErrNodeNotFound。
+func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.SymbolContextRequest) (toolscontract.SymbolContextResult, error) {
 	query := req.ID
 	if query == "" {
 		query = req.Query
 	}
 	n, err := s.resolveNode(ctx, query)
 	if err != nil {
-		return SymbolContextResult{}, err
+		return toolscontract.SymbolContextResult{}, err
 	}
 	limit := req.MaxEdges
 	if limit <= 0 {
@@ -30,25 +32,25 @@ func (s *Service) GetSymbolContext(ctx context.Context, req SymbolContextRequest
 	kinds := edgeKindSet(req.EdgeKinds)
 	inEdges, err := readInEdges(ctx, s.store, n.ID)
 	if err != nil {
-		return SymbolContextResult{}, err
+		return toolscontract.SymbolContextResult{}, err
 	}
 	outEdges, err := readOutEdges(ctx, s.store, n.ID)
 	if err != nil {
-		return SymbolContextResult{}, err
+		return toolscontract.SymbolContextResult{}, err
 	}
 	callers, err := s.nodesFromEdges(ctx, inEdges, true, basetypes.EdgeCalls, limit)
 	if err != nil {
-		return SymbolContextResult{}, err
+		return toolscontract.SymbolContextResult{}, err
 	}
 	callees, err := s.nodesFromEdges(ctx, outEdges, false, basetypes.EdgeCalls, limit)
 	if err != nil {
-		return SymbolContextResult{}, err
+		return toolscontract.SymbolContextResult{}, err
 	}
 	dataFlows, err := s.symbolDataflowEdges(ctx, n.ID, inEdges, outEdges, limit)
 	if err != nil {
-		return SymbolContextResult{}, err
+		return toolscontract.SymbolContextResult{}, err
 	}
-	result := SymbolContextResult{
+	result := toolscontract.SymbolContextResult{
 		Node:      nodeInfo(n),
 		InEdges:   edgeInfos(inEdges, limit, kinds),
 		OutEdges:  edgeInfos(outEdges, limit, kinds),
@@ -58,7 +60,7 @@ func (s *Service) GetSymbolContext(ctx context.Context, req SymbolContextRequest
 	}
 	queryNodes, err := readNodesByName(ctx, s.store, req.Query)
 	if err != nil {
-		return SymbolContextResult{}, err
+		return toolscontract.SymbolContextResult{}, err
 	}
 	if req.ID == "" && req.Query != "" && len(queryNodes) > 1 {
 		result.Uncertainties = []string{"symbol_query_is_ambiguous"}
@@ -72,8 +74,8 @@ func (s *Service) nodesFromEdges(
 	useFrom bool,
 	kind basetypes.EdgeKind,
 	limit int,
-) ([]NodeInfo, error) {
-	out := make([]NodeInfo, 0, min(len(edges), limit))
+) ([]toolscontract.NodeInfo, error) {
+	out := make([]toolscontract.NodeInfo, 0, min(len(edges), limit))
 	seen := make(map[string]bool, len(edges))
 	for _, e := range edges {
 		if e == nil || e.Kind != kind {
@@ -101,8 +103,8 @@ func (s *Service) nodesFromEdges(
 	return out, nil
 }
 
-func dataflowEdges(inEdges, outEdges []*basetypes.Edge, limit int) []EdgeInfo {
-	out := make([]EdgeInfo, 0, limit)
+func dataflowEdges(inEdges, outEdges []*basetypes.Edge, limit int) []toolscontract.EdgeInfo {
+	out := make([]toolscontract.EdgeInfo, 0, limit)
 	add := func(edges []*basetypes.Edge) {
 		for _, e := range edges {
 			if e == nil || !dataflow.IsDataflowKind(e.Kind) {
@@ -127,7 +129,7 @@ func (s *Service) symbolDataflowEdges(
 	inEdges []*basetypes.Edge,
 	outEdges []*basetypes.Edge,
 	limit int,
-) ([]EdgeInfo, error) {
+) ([]toolscontract.EdgeInfo, error) {
 	out := dataflowEdges(inEdges, outEdges, limit)
 	if len(out) >= limit {
 		return out, nil

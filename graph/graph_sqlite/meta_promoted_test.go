@@ -31,7 +31,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		},
 	})
 
-	n := graph_store.ReadNode(context.Background(), s, "f.go::F")
+	n := graph_store.MustReadNode(context.Background(), s, "f.go::F")
 	if n == nil {
 		t.Fatal("GetNode returned nil")
 	}
@@ -84,7 +84,7 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 		Meta:       map[string]any{"candidate_count": 1},
 	})
 
-	edges := graph_store.ReadOutEdges(context.Background(), s, "a.go::A")
+	edges := graph_store.MustReadOutEdges(context.Background(), s, "a.go::A")
 	if len(edges) != 1 {
 		t.Fatalf("GetOutEdges count = %d", len(edges))
 	}
@@ -135,7 +135,7 @@ func TestPromotedColumns_Migration(t *testing.T) {
 		ID: "m", Kind: basetypes.KindFunction, Name: "m", FilePath: "m.go",
 		Meta: map[string]any{basetypes.MetaSignature: "sig"},
 	})
-	n := graph_store.ReadNode(context.Background(), s, "m")
+	n := graph_store.MustReadNode(context.Background(), s, "m")
 	if n == nil {
 		t.Fatal("nil after migration")
 	}

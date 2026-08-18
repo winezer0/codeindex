@@ -52,5 +52,5 @@ func TestContextReaderEmptyBatchMatchesLegacyReader(t *testing.T) {
 	got, err := g.GetNodesByIDsContext(context.Background(), nil)
 	require.NoError(t, err)
 	require.Nil(t, got)
-	require.Equal(t, graph_store.ReadNodesByIDs(context.Background(), g, nil), got)
+	require.Equal(t, graph_store.MustReadNodesByIDs(context.Background(), g, nil), got)
 }

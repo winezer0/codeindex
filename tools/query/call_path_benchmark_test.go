@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -20,11 +21,11 @@ func BenchmarkTraceCallPathBackends(b *testing.B) {
 			if err != nil {
 				b.Fatalf("NewService: %v", err)
 			}
-			req := CallPathRequest{
+			req := toolscontract.CallPathRequest{
 				Source: "node-0", Target: "node-1023", IncludeDispatch: benchmarkBoolPointer(false),
 				MaxDepth: 1024, Limit: 1, ScanBudget: 10000,
 			}
-			var result CallPathResult
+			var result toolscontract.CallPathResult
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
@@ -50,11 +51,11 @@ func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 				if err != nil {
 					b.Fatalf("NewService: %v", err)
 				}
-				req := CallPathRequest{
+				req := toolscontract.CallPathRequest{
 					Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false),
 					MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000,
 				}
-				var result CallPathResult
+				var result toolscontract.CallPathResult
 				b.ReportAllocs()
 				b.ResetTimer()
 				for i := 0; i < b.N; i++ {
@@ -90,7 +91,7 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewService: %v", err)
 				}
-				result, err := service.TraceCallPath(context.Background(), CallPathRequest{Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
+				result, err := service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
 				if err != nil {
 					t.Fatalf("TraceCallPath: %v", err)
 				}

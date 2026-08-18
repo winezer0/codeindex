@@ -25,9 +25,9 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			graph := argumentMaterializeGraph(test.meta, test.paramMeta, test.ownerMeta)
 
-			MaterializeParams(graph)
+			MaterializeParams(context.Background(), graph)
 
-			edges := graph_store.ReadOutEdges(context.Background(), graph, "caller")
+			edges := graph_store.MustReadOutEdges(context.Background(), graph, "caller")
 			if len(edges) != 1 || edges[0].To != "callee#param:x" {
 				t.Fatalf("arg edge = %+v, want target callee#param:x", edges)
 			}
@@ -69,9 +69,9 @@ func TestMaterializeParamsRewritesReturnSource(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			graph := returnMaterializeGraph(test.meta)
 
-			MaterializeParams(graph)
+			MaterializeParams(context.Background(), graph)
 
-			edges := graph_store.ReadInEdges(context.Background(), graph, "result")
+			edges := graph_store.MustReadInEdges(context.Background(), graph, "result")
 			if len(edges) != 1 || edges[0].From != test.want || edges[0].Kind != basetypes.EdgeReturnsTo {
 				t.Fatalf("return edges = %+v, want %s --returns_to--> result", edges, test.want)
 			}

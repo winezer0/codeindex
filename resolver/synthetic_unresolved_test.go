@@ -180,7 +180,7 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 
 func requireSyntheticNode(t *testing.T, store *graph_memory.Graph, id string) *basetypes.Node {
 	t.Helper()
-	node := graph_store.ReadNode(context.Background(), store, id)
+	node := graph_store.MustReadNode(context.Background(), store, id)
 	require.NotNil(t, node)
 	return node
 }
@@ -188,7 +188,7 @@ func requireSyntheticNode(t *testing.T, store *graph_memory.Graph, id string) *b
 func requireSingleOutEdge(t *testing.T, store *graph_memory.Graph, from string, kind basetypes.EdgeKind) *basetypes.Edge {
 	t.Helper()
 	var matched *basetypes.Edge
-	for _, edge := range graph_store.ReadOutEdges(context.Background(), store, from) {
+	for _, edge := range graph_store.MustReadOutEdges(context.Background(), store, from) {
 		if edge == nil || edge.Kind != kind {
 			continue
 		}

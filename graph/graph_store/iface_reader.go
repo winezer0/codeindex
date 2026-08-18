@@ -3,6 +3,7 @@ package graph_store
 import (
 	"context"
 	"errors"
+
 	"github.com/winezer0/parser/basetypes"
 )
 

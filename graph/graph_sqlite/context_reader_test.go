@@ -76,7 +76,7 @@ func TestContextReaderEmptyBatchMatchesLegacyReader(t *testing.T) {
 	got, err := store.GetNodesByIDsContext(context.Background(), nil)
 	require.NoError(t, err)
 	require.Nil(t, got)
-	require.Equal(t, graph_store.ReadNodesByIDs(context.Background(), store, nil), got)
+	require.Equal(t, graph_store.MustReadNodesByIDs(context.Background(), store, nil), got)
 }
 
 func TestContextReaderCancellationWhileWaitingForSQLiteConnection(t *testing.T) {

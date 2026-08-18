@@ -1,12 +1,15 @@
 package query
 
-import "context"
+import (
+	"context"
+	"testing"
 
-import "testing"
+	"github.com/winezer0/codeindex/tools/toolscontract"
+)
 
 func TestSearchCodeExpandsIdentifierTerms(t *testing.T) {
 	svc := newTestService(t)
-	hits, err := svc.SearchCode(context.Background(), SearchCodeRequest{Query: "run_command", Limit: 5})
+	hits, err := svc.SearchCode(context.Background(), toolscontract.SearchCodeRequest{Query: "run_command", Limit: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,7 +23,7 @@ func TestSearchCodeExpandsIdentifierTerms(t *testing.T) {
 
 func TestSearchCodeAppliesFilters(t *testing.T) {
 	svc := newTestService(t)
-	hits, err := svc.SearchCode(context.Background(), SearchCodeRequest{Query: "Handle", Language: "python"})
+	hits, err := svc.SearchCode(context.Background(), toolscontract.SearchCodeRequest{Query: "Handle", Language: "python"})
 	if err != nil {
 		t.Fatal(err)
 	}

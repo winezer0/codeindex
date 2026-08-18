@@ -85,11 +85,11 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 	edge1 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "@/lib/helper", PkgName: "@/lib/helper"}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 1}
 	edge2 := &basetypes.Edge{From: prefix + "/src/main.ts::main", To: basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "@/deep/util", PkgName: "@/deep/util"}.ToNodeID(), Kind: basetypes.EdgeImports, SourceFile: prefix + "/src/main.ts", Line: 3}
 
-	g.AddNode(fileMain)
-	g.AddNode(fileHelper)
-	g.AddNode(fnMain)
-	g.AddEdge(edge1)
-	g.AddEdge(edge2)
+	g.AddNodeContext(context.Background(), fileMain)
+	g.AddNodeContext(context.Background(), fileHelper)
+	g.AddNodeContext(context.Background(), fnMain)
+	g.AddEdgeContext(context.Background(), edge1)
+	g.AddEdgeContext(context.Background(), edge2)
 
 	// Phase 2: TS alias resolution
 	tsaliaslink.Resolve(tsaliaslink.Input{
@@ -102,8 +102,8 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 
 	// Verify edge1 (@/lib/helper) is resolved to the src/lib/helper.ts file node
 	resolved := false
-	for _, e := range graph_store.ReadOutEdges(context.Background(), g, prefix+"/src/main.ts::main") {
-		target := graph_store.ReadNode(context.Background(), g, e.To)
+	for _, e := range graph_store.MustReadOutEdges(context.Background(), g, prefix+"/src/main.ts::main") {
+		target := graph_store.MustReadNode(context.Background(), g, e.To)
 		if target != nil && target.FilePath == prefix+"/src/lib/helper.ts" {
 			resolved = true
 			assert.Equal(t, 0.9, e.Confidence, "alias resolution confidence should be 0.9")

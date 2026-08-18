@@ -7,112 +7,93 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func ReadNode(ctx context.Context, r ContextReader, id string) *basetypes.Node {
-	v, _ := r.GetNodeContext(ctx, id)
-	return v
+func MustReadNode(ctx context.Context, r ContextReader, id string) *basetypes.Node {
+	return mustRead(r.GetNodeContext(ctx, id))
 }
-func ReadNodeByQualName(ctx context.Context, r ContextReader, name string) *basetypes.Node {
-	v, _ := r.GetNodeByQualNameContext(ctx, name)
-	return v
+func MustReadNodeByQualName(ctx context.Context, r ContextReader, name string) *basetypes.Node {
+	return mustRead(r.GetNodeByQualNameContext(ctx, name))
 }
-func ReadNodesByName(ctx context.Context, r ContextReader, name string) []*basetypes.Node {
-	v, _ := r.FindNodesByNameContext(ctx, name)
-	return v
+func MustReadNodesByName(ctx context.Context, r ContextReader, name string) []*basetypes.Node {
+	return mustRead(r.FindNodesByNameContext(ctx, name))
 }
-func ReadNodesByNameInRepo(ctx context.Context, r ContextReader, name, repo string) []*basetypes.Node {
-	v, _ := r.FindNodesByNameInRepoContext(ctx, name, repo)
-	return v
+func MustReadNodesByNameInRepo(ctx context.Context, r ContextReader, name, repo string) []*basetypes.Node {
+	return mustRead(r.FindNodesByNameInRepoContext(ctx, name, repo))
 }
-func ReadNodesByQualNames(ctx context.Context, r ContextReader, names []string) map[string]*basetypes.Node {
-	v, _ := r.GetNodesByQualNamesContext(ctx, names)
-	return v
+func MustReadNodesByQualNames(ctx context.Context, r ContextReader, names []string) map[string]*basetypes.Node {
+	return mustRead(r.GetNodesByQualNamesContext(ctx, names))
 }
-func ReadNodesContaining(ctx context.Context, r ContextReader, name string, limit int) []*basetypes.Node {
-	v, _ := r.FindNodesByNameContainingContext(ctx, name, limit)
-	return v
+func MustReadNodesContaining(ctx context.Context, r ContextReader, name string, limit int) []*basetypes.Node {
+	return mustRead(r.FindNodesByNameContainingContext(ctx, name, limit))
 }
-func ReadNodesByNames(ctx context.Context, r ContextReader, names []string) map[string][]*basetypes.Node {
-	v, _ := r.FindNodesByNamesContext(ctx, names)
-	return v
+func MustReadNodesByNames(ctx context.Context, r ContextReader, names []string) map[string][]*basetypes.Node {
+	return mustRead(r.FindNodesByNamesContext(ctx, names))
 }
-func ReadFileNodes(ctx context.Context, r ContextReader, path string) []*basetypes.Node {
-	v, _ := r.GetFileNodesContext(ctx, path)
-	return v
+func MustReadFileNodes(ctx context.Context, r ContextReader, path string) []*basetypes.Node {
+	return mustRead(r.GetFileNodesContext(ctx, path))
 }
-func ReadRepoNodes(ctx context.Context, r ContextReader, repo string) []*basetypes.Node {
-	v, _ := r.GetRepoNodesContext(ctx, repo)
-	return v
+func MustReadRepoNodes(ctx context.Context, r ContextReader, repo string) []*basetypes.Node {
+	return mustRead(r.GetRepoNodesContext(ctx, repo))
 }
-func ReadOutEdges(ctx context.Context, r ContextReader, id string) []*basetypes.Edge {
-	v, _ := r.GetOutEdgesContext(ctx, id)
-	return v
+func MustReadOutEdges(ctx context.Context, r ContextReader, id string) []*basetypes.Edge {
+	return mustRead(r.GetOutEdgesContext(ctx, id))
 }
-func ReadInEdges(ctx context.Context, r ContextReader, id string) []*basetypes.Edge {
-	v, _ := r.GetInEdgesContext(ctx, id)
-	return v
+func MustReadInEdges(ctx context.Context, r ContextReader, id string) []*basetypes.Edge {
+	return mustRead(r.GetInEdgesContext(ctx, id))
 }
-func ReadOutEdgesByNodeIDs(ctx context.Context, r ContextReader, ids []string) map[string][]*basetypes.Edge {
-	v, _ := r.GetOutEdgesByNodeIDsContext(ctx, ids)
-	return v
+func MustReadOutEdgesByNodeIDs(ctx context.Context, r ContextReader, ids []string) map[string][]*basetypes.Edge {
+	return mustRead(r.GetOutEdgesByNodeIDsContext(ctx, ids))
 }
-func ReadInEdgesByNodeIDs(ctx context.Context, r ContextReader, ids []string) map[string][]*basetypes.Edge {
-	v, _ := r.GetInEdgesByNodeIDsContext(ctx, ids)
-	return v
+func MustReadInEdgesByNodeIDs(ctx context.Context, r ContextReader, ids []string) map[string][]*basetypes.Edge {
+	return mustRead(r.GetInEdgesByNodeIDsContext(ctx, ids))
 }
-func ReadRepoEdges(ctx context.Context, r ContextReader, repo string) []*basetypes.Edge {
-	v, _ := r.GetRepoEdgesContext(ctx, repo)
-	return v
+func MustReadRepoEdges(ctx context.Context, r ContextReader, repo string) []*basetypes.Edge {
+	return mustRead(r.GetRepoEdgesContext(ctx, repo))
 }
-func ReadAllNodes(ctx context.Context, r ContextReader) []*basetypes.Node {
-	v, _ := r.AllNodesContext(ctx)
-	return v
+func MustReadAllNodes(ctx context.Context, r ContextReader) []*basetypes.Node {
+	return mustRead(r.AllNodesContext(ctx))
 }
-func ReadAllEdges(ctx context.Context, r ContextReader) []*basetypes.Edge {
-	v, _ := r.AllEdgesContext(ctx)
-	return v
+func MustReadAllEdges(ctx context.Context, r ContextReader) []*basetypes.Edge {
+	return mustRead(r.AllEdgesContext(ctx))
 }
-func ReadNodesByKind(ctx context.Context, r ContextReader, kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
-	v, _ := r.NodesByKindContext(ctx, kind)
-	return sliceNodes(v)
+func MustReadNodesByKind(ctx context.Context, r ContextReader, kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
+	return sliceNodes(mustRead(r.NodesByKindContext(ctx, kind)))
 }
-func ReadEdgesByKind(ctx context.Context, r ContextReader, kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
-	v, _ := r.EdgesByKindContext(ctx, kind)
-	return sliceEdges(v)
+func MustReadEdgesByKind(ctx context.Context, r ContextReader, kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
+	return sliceEdges(mustRead(r.EdgesByKindContext(ctx, kind)))
 }
-func ReadEdgesWithUnresolvedTarget(ctx context.Context, r ContextReader) iter.Seq[*basetypes.Edge] {
-	v, _ := r.EdgesWithUnresolvedTargetContext(ctx)
-	return sliceEdges(v)
+func MustReadEdgesWithUnresolvedTarget(ctx context.Context, r ContextReader) iter.Seq[*basetypes.Edge] {
+	return sliceEdges(mustRead(r.EdgesWithUnresolvedTargetContext(ctx)))
 }
-func ReadNodesByIDs(ctx context.Context, r ContextReader, ids []string) map[string]*basetypes.Node {
-	v, _ := r.GetNodesByIDsContext(ctx, ids)
-	return v
+func MustReadNodesByIDs(ctx context.Context, r ContextReader, ids []string) map[string]*basetypes.Node {
+	return mustRead(r.GetNodesByIDsContext(ctx, ids))
 }
-func ReadNodeCount(ctx context.Context, r ContextReader) int {
-	v, _ := r.NodeCountContext(ctx)
-	return v
+func MustReadNodeCount(ctx context.Context, r ContextReader) int {
+	return mustRead(r.NodeCountContext(ctx))
 }
-func ReadEdgeCount(ctx context.Context, r ContextReader) int {
-	v, _ := r.EdgeCountContext(ctx)
-	return v
+func MustReadEdgeCount(ctx context.Context, r ContextReader) int {
+	return mustRead(r.EdgeCountContext(ctx))
 }
-func ReadStats(ctx context.Context, r ContextReader) GraphStats {
-	v, _ := r.StatsContext(ctx)
-	return v
+func MustReadStats(ctx context.Context, r ContextReader) GraphStats {
+	return mustRead(r.StatsContext(ctx))
 }
-func ReadRepoStats(ctx context.Context, r ContextReader) map[string]GraphStats {
-	v, _ := r.RepoStatsContext(ctx)
-	return v
+func MustReadRepoStats(ctx context.Context, r ContextReader) map[string]GraphStats {
+	return mustRead(r.RepoStatsContext(ctx))
 }
-func ReadRepoPrefixes(ctx context.Context, r ContextReader) []string {
-	v, _ := r.RepoPrefixesContext(ctx)
-	return v
+func MustReadRepoPrefixes(ctx context.Context, r ContextReader) []string {
+	return mustRead(r.RepoPrefixesContext(ctx))
 }
-func ReadEdgeIdentityRevisions(ctx context.Context, r ContextReader) int {
-	v, _ := r.EdgeIdentityRevisionsContext(ctx)
-	return v
+func MustReadEdgeIdentityRevisions(ctx context.Context, r ContextReader) int {
+	return mustRead(r.EdgeIdentityRevisionsContext(ctx))
 }
 func VerifyEdgeIdentities(ctx context.Context, r ContextReader) error {
 	return r.VerifyEdgeIdentitiesContext(ctx)
+}
+
+func mustRead[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
 }
 
 func sliceNodes(values []*basetypes.Node) iter.Seq[*basetypes.Node] {

@@ -51,7 +51,7 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 		RepoPrefix:        "repo",
 		ExtractorVersions: `{"__codeindex_context_contract":1}`,
 	}))
-	store.AddNode(&basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: "repo"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: "repo"})
 
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
@@ -61,7 +61,7 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	result, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.True(t, result.ContextContractRebuilt)
-	require.Nil(t, graph_store.ReadNode(context.Background(), store, "old"))
+	require.Nil(t, graph_store.MustReadNode(context.Background(), store, "old"))
 	state, found, err := store.GetRepoIndexState("repo")
 	require.NoError(t, err)
 	require.True(t, found)

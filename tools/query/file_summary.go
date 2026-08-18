@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -14,7 +15,7 @@ type summaryCollector struct {
 	err    error
 	budget queryBudget
 	stats  queryStats
-	result FileSummaryResult
+	result toolscontract.FileSummaryResult
 }
 
 // GetFileSummary 返回指定文件的符号、导入、调用和数据流概要。
@@ -23,20 +24,20 @@ type summaryCollector struct {
 //   - req：文件路径、各摘要分区的结果上限和共享扫描预算。
 //
 // 返回值：
-//   - FileSummaryResult：文件级子图摘要、扫描量和截断状态。
-//   - error：文件路径为空时返回 ErrEmptyQuery。
-func (s *Service) GetFileSummary(ctx context.Context, req FileSummaryRequest) (FileSummaryResult, error) {
+//   - toolscontract.FileSummaryResult：文件级子图摘要、扫描量和截断状态。
+//   - error：文件路径为空时返回 toolscontract.ErrEmptyQuery。
+func (s *Service) GetFileSummary(ctx context.Context, req toolscontract.FileSummaryRequest) (toolscontract.FileSummaryResult, error) {
 	if req.FilePath == "" {
-		return FileSummaryResult{}, ErrEmptyQuery
+		return toolscontract.FileSummaryResult{}, toolscontract.ErrEmptyQuery
 	}
 	collector := summaryCollector{
 		ctx:    ctx,
 		budget: normalizeBudget(req.Limit, 0, req.ScanBudget),
-		result: FileSummaryResult{FilePath: req.FilePath, KindCounts: make(map[string]int)},
+		result: toolscontract.FileSummaryResult{FilePath: req.FilePath, KindCounts: make(map[string]int)},
 	}
 	nodes, graphEdges, err := fileSummaryGraph(ctx, s.store, req.FilePath)
 	if err != nil {
-		return FileSummaryResult{}, err
+		return toolscontract.FileSummaryResult{}, err
 	}
 	nodeIDs, fileIDs := collector.collectNodes(nodes)
 	if graphEdges != nil {
@@ -45,7 +46,7 @@ func (s *Service) GetFileSummary(ctx context.Context, req FileSummaryRequest) (F
 		collector.collectFallbackEdges(s, req.FilePath, nodeIDs, fileIDs)
 	}
 	if collector.err != nil {
-		return FileSummaryResult{}, collector.err
+		return toolscontract.FileSummaryResult{}, collector.err
 	}
 	collector.finish()
 	return collector.result, nil
@@ -102,7 +103,7 @@ func (c *summaryCollector) classifyEdge(edge *basetypes.Edge, nodeIDs, fileIDs m
 	}
 }
 
-func (c *summaryCollector) appendEdge(target *[]EdgeInfo, edge *basetypes.Edge) {
+func (c *summaryCollector) appendEdge(target *[]toolscontract.EdgeInfo, edge *basetypes.Edge) {
 	if len(*target) >= c.budget.limit {
 		c.stats.truncate(truncationLimit)
 		return
@@ -186,7 +187,7 @@ func sortedSetKeys(values map[string]bool) []string {
 	return out
 }
 
-func sortEdges(edges []EdgeInfo) {
+func sortEdges(edges []toolscontract.EdgeInfo) {
 	sort.SliceStable(edges, func(i, j int) bool {
 		if edges[i].From != edges[j].From {
 			return edges[i].From < edges[j].From

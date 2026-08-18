@@ -39,8 +39,8 @@ func TestPhase0PreScan_GoMod(t *testing.T) {
 	require.NotNil(t, idx.prectx)
 	require.Len(t, idx.prectx.Manifests, 1)
 	assert.Equal(t, "github.com/gin-gonic/gin", idx.prectx.Manifests[0].Path)
-	assert.Empty(t, graph_store.ReadAllNodes(context.Background(), idx.graph), "phase0 should not write graph nodes")
-	assert.Empty(t, graph_store.ReadAllEdges(context.Background(), idx.graph), "phase0 should not write graph edges")
+	assert.Empty(t, graph_store.MustReadAllNodes(context.Background(), idx.graph), "phase0 should not write graph nodes")
+	assert.Empty(t, graph_store.MustReadAllEdges(context.Background(), idx.graph), "phase0 should not write graph edges")
 }
 
 // TestPhase0PreScan_NoManifests verifies no panic when there are no manifest files.

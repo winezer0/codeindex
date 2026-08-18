@@ -42,7 +42,7 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	nodes, edges := s.EvictRepo("repo")
 	require.Equal(t, 2, nodes)
 	require.Equal(t, 1, edges)
-	require.Equal(t, 0, len(graph_store.ReadRepoNodes(context.Background(), s, "repo")))
+	require.Equal(t, 0, len(graph_store.MustReadRepoNodes(context.Background(), s, "repo")))
 
 	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment", "repo_index_state"} {
 		var count int
@@ -62,13 +62,13 @@ func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 	s.AddNode(&basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo"})
 	s.AddNode(&basetypes.Node{ID: "other", Kind: basetypes.KindFunction, Name: "other", FilePath: "other.go", RepoPrefix: "other"})
 
-	s.BeginShadowLoadForRepo("repo")
-	require.NoError(t, s.AddShadowBatch([]*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo"}}, nil))
-	s.AbortShadowLoad()
+	s.BeginShadowLoadForRepoContext(context.Background(), "repo")
+	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo"}}, nil))
+	s.AbortShadowLoadContext(context.Background())
 
-	require.NotNil(t, graph_store.ReadNode(context.Background(), s, "old"))
-	require.Nil(t, graph_store.ReadNode(context.Background(), s, "new"))
-	require.NotNil(t, graph_store.ReadNode(context.Background(), s, "other"))
+	require.NotNil(t, graph_store.MustReadNode(context.Background(), s, "old"))
+	require.Nil(t, graph_store.MustReadNode(context.Background(), s, "new"))
+	require.NotNil(t, graph_store.MustReadNode(context.Background(), s, "other"))
 }
 
 func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
@@ -77,19 +77,19 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	defer s.Close()
 
 	s.AddNode(&basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo"})
-	s.BeginShadowLoadForRepo("repo")
-	require.NoError(t, s.AddShadowBatch([]*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo"}}, nil))
-	require.NoError(t, s.AddShadowImportBindings([]graph_store.ImportBinding{{
+	s.BeginShadowLoadForRepoContext(context.Background(), "repo")
+	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo"}}, nil))
+	require.NoError(t, s.AddShadowImportBindingsContext(context.Background(), []graph_store.ImportBinding{{
 		RepoPrefix: "repo", FilePath: "new.go", LocalName: "lib", ImportPath: "example/lib",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
-	require.NoError(t, s.AddShadowMetadata(map[string]int64{"new.go": 7}, graph_store.RepoIndexState{
+	require.NoError(t, s.AddShadowMetadataContext(context.Background(), map[string]int64{"new.go": 7}, graph_store.RepoIndexState{
 		RepoPrefix: "repo", ExtractorVersions: `{"__codeindex_context_contract":2}`,
 	}))
-	require.NoError(t, s.FinishShadowLoad())
+	require.NoError(t, s.FinishShadowLoadContext(context.Background()))
 
-	require.Nil(t, graph_store.ReadNode(context.Background(), s, "old"))
-	require.NotNil(t, graph_store.ReadNode(context.Background(), s, "new"))
+	require.Nil(t, graph_store.MustReadNode(context.Background(), s, "old"))
+	require.NotNil(t, graph_store.MustReadNode(context.Background(), s, "new"))
 	bindings, err := s.ListImportBindings("repo", "", "new.go")
 	require.NoError(t, err)
 	require.Len(t, bindings, 1)

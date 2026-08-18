@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -21,17 +22,22 @@ func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *baset
 		return false
 	}
 	if r.hasResolvedInstantiationTarget(ctx, e, target.Name) {
-		return r.graph.RemoveEdge(e.From, e.To, e.Kind)
+		removed, err := r.graph.RemoveEdgeContext(ctx.runContext(), e.From, e.To, e.Kind)
+		return err == nil && removed
 	}
 	return r.replaceConstructorCallWithInstantiation(ctx, e, target.Name)
 }
 
 func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
 	candidate := constructorTypeCandidate(ctx, e, targetName)
-	if candidate == nil || !r.graph.RemoveEdge(e.From, e.To, e.Kind) {
+	if candidate == nil {
 		return false
 	}
-	r.graph.AddEdge(&basetypes.Edge{
+	removed, err := r.graph.RemoveEdgeContext(ctx.runContext(), e.From, e.To, e.Kind)
+	if err != nil || !removed {
+		return false
+	}
+	if err := r.graph.AddEdgeContext(ctx.runContext(), &basetypes.Edge{
 		From:       e.From,
 		To:         candidate.ID,
 		Kind:       basetypes.EdgeInstantiates,
@@ -40,7 +46,9 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 		Source:     e.Source,
 		Origin:     basetypes.OriginASTResolved,
 		Confidence: ConfidenceReceiverType,
-	})
+	}); err != nil {
+		return false
+	}
 	return true
 }
 
@@ -56,7 +64,7 @@ func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetNam
 }
 
 func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	for _, other := range graph_store.ReadOutEdges(context.Background(), r.graph, edge.From) {
+	for _, other := range graph_store.MustReadOutEdges(context.Background(), r.graph, edge.From) {
 		if other == nil || other.Kind != basetypes.EdgeInstantiates || other.Line != edge.Line {
 			continue
 		}

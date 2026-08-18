@@ -33,7 +33,7 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.C
 
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := memstore.ReadFileNodes(context.Background(), store, filePath)
+	fileNodes := memstore.MustReadFileNodes(context.Background(), store, filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 	out := extractGraphQLProviders(filePath, text)

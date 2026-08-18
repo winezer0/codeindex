@@ -2,6 +2,7 @@ package passes
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -9,12 +10,12 @@ import (
 // ResolveSpeculativeDispatch creates speculative dispatch edges for
 // tagged blind-spot call shapes (computed member calls, getattr-style dispatch).
 // Returns the number of speculative edges created.
-func ResolveSpeculativeDispatch(g graph_store.Store) int {
+func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	existing := map[string]bool{}
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeCalls) {
 		if e == nil {
 			continue
 		}
@@ -34,7 +35,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 	}
 	var specs []specEdge
 	seen := map[string]bool{}
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeCalls) {
 		if e == nil || e.Meta == nil {
 			continue
 		}
@@ -46,7 +47,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 		if key == "" {
 			continue
 		}
-		cands := findByName(g, key)
+		cands := findByName(ctx, g, key)
 		if len(cands) == 0 || len(cands) > 40 {
 			continue
 		}
@@ -83,7 +84,7 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 		if conf < 0.05 {
 			conf = 0.05
 		}
-		g.AddEdge(&basetypes.Edge{
+		if err := g.AddEdgeContext(ctx, &basetypes.Edge{
 			From: s.from, To: s.to, Kind: basetypes.EdgeCalls,
 			SourceFile: s.file, Line: s.line,
 			Origin:          basetypes.OriginSpeculative,
@@ -96,15 +97,17 @@ func ResolveSpeculativeDispatch(g graph_store.Store) int {
 				basetypes.MetaCandidateCount: s.n,
 				basetypes.MetaDynKey:         s.key,
 			},
-		})
+		}); err != nil {
+			return created
+		}
 		created++
 	}
 	return created
 }
 
-func findByName(g graph_store.Store, name string) []*basetypes.Node {
+func findByName(ctx context.Context, g graph_store.Store, name string) []*basetypes.Node {
 	var out []*basetypes.Node
-	for _, n := range graph_store.ReadNodesByName(context.Background(), g, name) {
+	for _, n := range graph_store.MustReadNodesByName(ctx, g, name) {
 		if n != nil && n.Name == name {
 			out = append(out, n)
 		}

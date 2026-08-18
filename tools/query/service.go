@@ -11,6 +11,7 @@ import (
 	fileops "github.com/winezer0/codeindex/tools/file"
 	grepcode "github.com/winezer0/codeindex/tools/grep_code"
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -50,7 +51,7 @@ func NewService(store graph_store.ContextReader) (*Service, error) {
 // NewServiceWithRoot creates a query service with an optional raw-search root.
 func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service, error) {
 	if store == nil {
-		return nil, ErrNilStore
+		return nil, toolscontract.ErrNilStore
 	}
 	codeSearcher, err := searchcode.New(store)
 	if err != nil {
@@ -103,11 +104,11 @@ func (s *Service) newCallPathTracer(ctx context.Context, policy graphquery.CallP
 	return graphquery.NewCallPathTracer(graphquery.NewContextGraphView(s.store, projectors...)), nil
 }
 
-func nodeInfo(n *basetypes.Node) NodeInfo {
+func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 	if n == nil {
-		return NodeInfo{}
+		return toolscontract.NodeInfo{}
 	}
-	return NodeInfo{
+	return toolscontract.NodeInfo{
 		ID:          n.ID,
 		Kind:        n.Kind,
 		Name:        n.Name,
@@ -122,11 +123,11 @@ func nodeInfo(n *basetypes.Node) NodeInfo {
 	}
 }
 
-func edgeInfo(e *basetypes.Edge) EdgeInfo {
+func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 	if e == nil {
-		return EdgeInfo{}
+		return toolscontract.EdgeInfo{}
 	}
-	return EdgeInfo{
+	return toolscontract.EdgeInfo{
 		From:       e.From,
 		To:         e.To,
 		Kind:       e.Kind,
@@ -138,11 +139,11 @@ func edgeInfo(e *basetypes.Edge) EdgeInfo {
 	}
 }
 
-func edgeInfos(edges []*basetypes.Edge, limit int, kinds map[basetypes.EdgeKind]bool) []EdgeInfo {
+func edgeInfos(edges []*basetypes.Edge, limit int, kinds map[basetypes.EdgeKind]bool) []toolscontract.EdgeInfo {
 	if limit <= 0 {
 		limit = defaultMaxEdges
 	}
-	out := make([]EdgeInfo, 0, min(len(edges), limit))
+	out := make([]toolscontract.EdgeInfo, 0, min(len(edges), limit))
 	for _, e := range edges {
 		if e == nil {
 			continue
@@ -186,7 +187,7 @@ func nodeKindSet(kinds []basetypes.NodeKind) map[basetypes.NodeKind]bool {
 
 func (s *Service) resolveNode(ctx context.Context, query string) (*basetypes.Node, error) {
 	if query == "" {
-		return nil, ErrEmptyQuery
+		return nil, toolscontract.ErrEmptyQuery
 	}
 	if n, err := readNode(ctx, s.store, query); err != nil {
 		return nil, err
@@ -209,7 +210,7 @@ func (s *Service) resolveNode(ctx context.Context, query string) (*basetypes.Nod
 	} else if len(nodes) > 0 {
 		return nodes[0], nil
 	}
-	return nil, ErrNodeNotFound
+	return nil, toolscontract.ErrNodeNotFound
 }
 
 func sortNodes(nodes []*basetypes.Node) {

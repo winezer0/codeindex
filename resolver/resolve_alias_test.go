@@ -37,7 +37,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.Equal(t, "external-sdk", imported.importPath)
 	require.Equal(t, basetypes.SourceDep, imported.source)
 	var resolvedCall *basetypes.Edge
-	for _, edge := range graph_store.ReadOutEdges(context.Background(), store, caller.ID) {
+	for _, edge := range graph_store.MustReadOutEdges(context.Background(), store, caller.ID) {
 		if edge.Kind == basetypes.EdgeCalls {
 			resolvedCall = edge
 			break

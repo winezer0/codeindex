@@ -17,7 +17,7 @@ func ResolveModuleLinks(ctx context.Context, g graph_store.Store) int {
 		return 0
 	}
 	count := 0
-	for _, e := range graph_store.ReadAllEdges(ctx, g) {
+	for _, e := range graph_store.MustReadAllEdges(ctx, g) {
 		if e.Kind != basetypes.EdgeImports || !basetypes.IsExternalSource(e.Source) {
 			continue
 		}
@@ -36,7 +36,7 @@ func ResolveModuleLinks(ctx context.Context, g graph_store.Store) int {
 func findModuleByPath(ctx context.Context, g graph_store.Store, importPath string) *basetypes.Node {
 	var best *basetypes.Node
 	bestLen := 0
-	for _, n := range graph_store.ReadAllNodes(ctx, g) {
+	for _, n := range graph_store.MustReadAllNodes(ctx, g) {
 		if n == nil || n.Kind != basetypes.KindModule {
 			continue
 		}

@@ -13,19 +13,19 @@ import (
 
 // SynthesizeExternalCalls creates placeholder nodes for calls to unindexed external packages.
 // Returns the number of edges redirected to synthesized nodes.
-func SynthesizeExternalCalls(g graph_store.Store) int {
+func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	synthesized := 0
 	var reindexBatch []graph_store.EdgeReindex
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeCalls) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeCalls) {
 		source, ok := externalTargetSource(e)
 		if !ok {
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
-			ensureExternalCallNode(g, e, source)
+			ensureExternalCallNode(ctx, g, e, source)
 			normalizeExternalEdgeProvenance(e)
 			e.Source = source
 			continue
@@ -42,7 +42,7 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 			continue
 		}
 		nodeID := toNode.ToNodeID()
-		addExternalCallNode(g, toNode, source)
+		addExternalCallNode(ctx, g, toNode, source)
 		oldTo := e.To
 		e.To = nodeID
 		e.Source = source
@@ -51,26 +51,28 @@ func SynthesizeExternalCalls(g graph_store.Store) int {
 		synthesized++
 	}
 	if len(reindexBatch) > 0 {
-		g.ReindexEdges(reindexBatch)
+		if err := g.ReindexEdgesContext(ctx, reindexBatch); err != nil {
+			return 0
+		}
 	}
 	return synthesized
 }
 
 // NormalizeExternalCallProvenance upgrades structured standard-library calls
 // that were already materialized by another resolver pass.
-func NormalizeExternalCallProvenance(g graph_store.Store) int {
+func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.Store) int {
 	if g == nil {
 		return 0
 	}
 	updated := 0
 	calls := make(map[string][]*basetypes.Edge)
-	for _, edge := range graph_store.ReadAllEdges(context.Background(), g) {
+	for _, edge := range graph_store.MustReadAllEdges(ctx, g) {
 		if edge != nil && edge.Kind == basetypes.EdgeCalls {
 			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
 			calls[key] = append(calls[key], edge)
 		}
 	}
-	for _, edge := range graph_store.ReadAllEdges(context.Background(), g) {
+	for _, edge := range graph_store.MustReadAllEdges(ctx, g) {
 		if edge == nil {
 			continue
 		}
@@ -151,19 +153,19 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 }
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
-func ensureExternalCallNode(g graph_store.Store, e *basetypes.Edge, source string) {
+func ensureExternalCallNode(ctx context.Context, g graph_store.Store, e *basetypes.Edge, source string) {
 	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
 		return
 	}
-	addExternalCallNode(g, toNode, source)
+	addExternalCallNode(ctx, g, toNode, source)
 	e.Source = source
 }
 
 // addExternalCallNode writes the external-call placeholder node.
-func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source string) {
+func addExternalCallNode(ctx context.Context, g graph_store.Store, toNode basetypes.ToNode, source string) {
 	nodeID := toNode.ToNodeID()
-	if graph_store.ReadNode(context.Background(), g, nodeID) != nil {
+	if graph_store.MustReadNode(ctx, g, nodeID) != nil {
 		return
 	}
 	node := &basetypes.Node{
@@ -187,7 +189,7 @@ func addExternalCallNode(g graph_store.Store, toNode basetypes.ToNode, source st
 	// This mirrors the parser-side NodeEmitter behaviour which calls UpdateQualName
 	// for every emitted node.
 	node.UpdateQualName(node.Name, node.Kind)
-	g.AddNode(node)
+	_ = g.AddNodeContext(ctx, node)
 }
 
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
@@ -222,7 +224,7 @@ func isCanonicalExternalCallTarget(target string, g graph_store.Store) bool {
 	if tn.NodeKind != basetypes.KindModule && tn.NodeKind != basetypes.KindFunction && tn.NodeKind != basetypes.KindMethod {
 		return false
 	}
-	node := graph_store.ReadNode(context.Background(), g, target)
+	node := graph_store.MustReadNode(context.Background(), g, target)
 	if node == nil || node.Meta == nil {
 		return false
 	}

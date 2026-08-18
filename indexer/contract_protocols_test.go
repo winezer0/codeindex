@@ -23,10 +23,10 @@ func fetchUser() {}
 `)
 
 	graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
-	provider := requireContractNode(t, graph_store.ReadAllNodes(context.Background(), graph), "graphql", "provider", "user")
-	consumer := requireContractNode(t, graph_store.ReadAllNodes(context.Background(), graph), "graphql", "consumer", "user")
-	requireExactContractMatch(t, graph_store.ReadOutEdges(context.Background(), graph, consumer.ID), provider.ID)
-	decoy := requireContractNode(t, graph_store.ReadAllNodes(context.Background(), graph), "graphql", "provider", "users")
+	provider := requireContractNode(t, graph_store.MustReadAllNodes(context.Background(), graph), "graphql", "provider", "user")
+	consumer := requireContractNode(t, graph_store.MustReadAllNodes(context.Background(), graph), "graphql", "consumer", "user")
+	requireExactContractMatch(t, graph_store.MustReadOutEdges(context.Background(), graph, consumer.ID), provider.ID)
+	decoy := requireContractNode(t, graph_store.MustReadAllNodes(context.Background(), graph), "graphql", "provider", "users")
 	require.Nil(t, FindExactEdge(graph, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
 
@@ -45,10 +45,10 @@ func fetch(ctx Context, conn Conn) {
 `)
 
 	graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
-	provider := requireContractNode(t, graph_store.ReadAllNodes(context.Background(), graph), "grpc", "provider", "GetUser")
-	consumer := requireContractNode(t, graph_store.ReadAllNodes(context.Background(), graph), "grpc", "consumer", "GetUser")
-	requireExactContractMatch(t, graph_store.ReadOutEdges(context.Background(), graph, consumer.ID), provider.ID)
-	decoy := requireContractNode(t, graph_store.ReadAllNodes(context.Background(), graph), "grpc", "provider", "ListUsers")
+	provider := requireContractNode(t, graph_store.MustReadAllNodes(context.Background(), graph), "grpc", "provider", "GetUser")
+	consumer := requireContractNode(t, graph_store.MustReadAllNodes(context.Background(), graph), "grpc", "consumer", "GetUser")
+	requireExactContractMatch(t, graph_store.MustReadOutEdges(context.Background(), graph, consumer.ID), provider.ID)
+	decoy := requireContractNode(t, graph_store.MustReadAllNodes(context.Background(), graph), "grpc", "provider", "ListUsers")
 	require.Nil(t, FindExactEdge(graph, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
 

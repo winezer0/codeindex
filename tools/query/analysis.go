@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/entrypoints"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -27,21 +28,21 @@ var deadCodeIncomingKinds = map[basetypes.NodeKind][]basetypes.EdgeKind{
 //   - req：仓库范围、是否包含测试代码和结果数量限制。
 //
 // 返回值：
-//   - FindEntrypointsResult：按节点 ID 稳定排序的入口点和图证据。
+//   - toolscontract.FindEntrypointsResult：按节点 ID 稳定排序的入口点和图证据。
 //   - error：当前实现不产生运行时错误，保留以统一 MCP 调用约定。
-func (s *Service) FindEntrypoints(ctx context.Context, req FindEntrypointsRequest) (FindEntrypointsResult, error) {
+func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEntrypointsRequest) (toolscontract.FindEntrypointsResult, error) {
 	limit := clampLimit(req.Limit)
 	budget := positiveOrDefault(req.ScanBudget, defaultScanBudget)
-	findings := make([]EntrypointFinding, 0, limit)
+	findings := make([]toolscontract.EntrypointFinding, 0, limit)
 	scanned := 0
 	for _, kind := range deadCodeNodeKinds {
 		nodes, err := readNodesByKind(ctx, s.store, kind)
 		if err != nil {
-			return FindEntrypointsResult{}, err
+			return toolscontract.FindEntrypointsResult{}, err
 		}
 		for _, node := range nodes {
 			if scanned >= budget {
-				return FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: true, TruncationReason: truncationScanBudget}, nil
+				return toolscontract.FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: true, TruncationReason: truncationScanBudget}, nil
 			}
 			scanned++
 			if !entrypointAllowed(node, req) {
@@ -53,9 +54,9 @@ func (s *Service) FindEntrypoints(ctx context.Context, req FindEntrypointsReques
 			}
 			edges, err := readInEdges(ctx, s.store, node.ID)
 			if err != nil {
-				return FindEntrypointsResult{}, err
+				return toolscontract.FindEntrypointsResult{}, err
 			}
-			findings = append(findings, EntrypointFinding{
+			findings = append(findings, toolscontract.EntrypointFinding{
 				Node:     nodeInfo(node),
 				Kinds:    kinds,
 				Evidence: entrypointEvidence(edges),
@@ -67,7 +68,7 @@ func (s *Service) FindEntrypoints(ctx context.Context, req FindEntrypointsReques
 	if truncated {
 		findings = findings[:limit]
 	}
-	result := FindEntrypointsResult{Findings: findings, ScannedNodes: scanned}
+	result := toolscontract.FindEntrypointsResult{Findings: findings, ScannedNodes: scanned}
 	if truncated {
 		result.Truncated = true
 		result.TruncationReason = truncationLimit
@@ -81,26 +82,26 @@ func (s *Service) FindEntrypoints(ctx context.Context, req FindEntrypointsReques
 //   - req：仓库范围、是否包含测试代码和结果数量限制。
 //
 // 返回值：
-//   - DeadCodeCandidatesResult：已排除入口点后的结构性死代码候选。
+//   - toolscontract.DeadCodeCandidatesResult：已排除入口点后的结构性死代码候选。
 //   - error：当前实现不产生运行时错误，保留以统一 MCP 调用约定。
-func (s *Service) DeadCodeCandidates(ctx context.Context, req DeadCodeCandidatesRequest) (DeadCodeCandidatesResult, error) {
+func (s *Service) DeadCodeCandidates(ctx context.Context, req toolscontract.DeadCodeCandidatesRequest) (toolscontract.DeadCodeCandidatesResult, error) {
 	limit := clampLimit(req.Limit)
-	candidates := make([]DeadCodeCandidate, 0, limit)
+	candidates := make([]toolscontract.DeadCodeCandidate, 0, limit)
 	scanned := 0
 	nodes, err := deadCodeCandidates(ctx, s.store)
 	if err != nil {
-		return DeadCodeCandidatesResult{}, err
+		return toolscontract.DeadCodeCandidatesResult{}, err
 	}
 	for _, node := range nodes {
 		scanned++
 		allowed, err := deadCodeAllowed(ctx, s.store, node, req)
 		if err != nil {
-			return DeadCodeCandidatesResult{}, err
+			return toolscontract.DeadCodeCandidatesResult{}, err
 		}
 		if !allowed {
 			continue
 		}
-		candidates = append(candidates, DeadCodeCandidate{
+		candidates = append(candidates, toolscontract.DeadCodeCandidate{
 			Node:   nodeInfo(node),
 			Reason: "no incoming call edges",
 		})
@@ -110,7 +111,7 @@ func (s *Service) DeadCodeCandidates(ctx context.Context, req DeadCodeCandidates
 	if truncated {
 		candidates = candidates[:limit]
 	}
-	result := DeadCodeCandidatesResult{Candidates: candidates, ScannedNodes: scanned}
+	result := toolscontract.DeadCodeCandidatesResult{Candidates: candidates, ScannedNodes: scanned}
 	if truncated {
 		result.Truncated = true
 		result.TruncationReason = truncationLimit
@@ -145,12 +146,12 @@ func deadCodeFallback(ctx context.Context, store graph_store.ContextReader) ([]*
 	return out, nil
 }
 
-func entrypointAllowed(node *basetypes.Node, req FindEntrypointsRequest) bool {
+func entrypointAllowed(node *basetypes.Node, req toolscontract.FindEntrypointsRequest) bool {
 	return nodeAllowed(node, req.RepoPrefix, "", nil) && (req.IncludeTests || !isTestNode(node))
 }
 
-func deadCodeAllowed(ctx context.Context, store graph_store.ContextReader, node *basetypes.Node, req DeadCodeCandidatesRequest) (bool, error) {
-	entryRequest := FindEntrypointsRequest{RepoPrefix: req.RepoPrefix, IncludeTests: req.IncludeTests, Limit: req.Limit}
+func deadCodeAllowed(ctx context.Context, store graph_store.ContextReader, node *basetypes.Node, req toolscontract.DeadCodeCandidatesRequest) (bool, error) {
+	entryRequest := toolscontract.FindEntrypointsRequest{RepoPrefix: req.RepoPrefix, IncludeTests: req.IncludeTests, Limit: req.Limit}
 	if !entrypointAllowed(node, entryRequest) || len(entrypointKinds(node)) > 0 {
 		return false, nil
 	}
@@ -169,8 +170,8 @@ func entrypointKinds(node *basetypes.Node) []string {
 	return uniqueStrings(kinds)
 }
 
-func entrypointEvidence(edges []*basetypes.Edge) []EdgeInfo {
-	out := make([]EdgeInfo, 0, len(edges))
+func entrypointEvidence(edges []*basetypes.Edge) []toolscontract.EdgeInfo {
+	out := make([]toolscontract.EdgeInfo, 0, len(edges))
 	for _, edge := range edges {
 		if edge != nil && edge.Kind == basetypes.EdgeFrameworkEntry {
 			out = append(out, edgeInfo(edge))

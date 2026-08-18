@@ -15,6 +15,7 @@ import (
 const unresolvedPrefix = "UNRS::"
 
 type ResolverContext struct {
+	context             context.Context
 	nodeByID            map[string]*basetypes.Node
 	nodesByName         map[string][]*basetypes.Node
 	fileByPath          map[string]*basetypes.Node
@@ -29,6 +30,13 @@ type ResolverContext struct {
 	callsBySite         map[callsiteKey][]*basetypes.Edge
 }
 
+func (ctx *ResolverContext) runContext() context.Context {
+	if ctx == nil || ctx.context == nil {
+		return context.Background()
+	}
+	return ctx.context
+}
+
 type depModuleEntry struct {
 	modulePath string
 	node       *basetypes.Node
@@ -36,6 +44,7 @@ type depModuleEntry struct {
 
 func buildResolverContext(runCtx context.Context, g graph_store.Store) *ResolverContext {
 	ctx := &ResolverContext{
+		context:             runCtx,
 		nodeByID:            make(map[string]*basetypes.Node),
 		nodesByName:         make(map[string][]*basetypes.Node),
 		fileByPath:          make(map[string]*basetypes.Node),
@@ -50,7 +59,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.Store) *Resolver
 	}
 	ctx.callsBySite = buildCallsiteIndex(resolverEdges(runCtx, g))
 
-	nodes := graph_store.ReadAllNodes(runCtx, g)
+	nodes := graph_store.MustReadAllNodes(runCtx, g)
 	for _, n := range nodes {
 		if n == nil {
 			continue
@@ -61,7 +70,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.Store) *Resolver
 		}
 	}
 
-	for n := range graph_store.ReadNodesByKind(runCtx, g, basetypes.KindFile) {
+	for n := range graph_store.MustReadNodesByKind(runCtx, g, basetypes.KindFile) {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
@@ -73,7 +82,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.Store) *Resolver
 		ctx.dirIndex[dir] = append(ctx.dirIndex[dir], n)
 	}
 
-	for n := range graph_store.ReadNodesByKind(runCtx, g, basetypes.KindContract) {
+	for n := range graph_store.MustReadNodesByKind(runCtx, g, basetypes.KindContract) {
 		if n == nil {
 			continue
 		}
@@ -89,7 +98,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.Store) *Resolver
 	}
 	sortResolverContext(ctx)
 
-	for e := range graph_store.ReadEdgesByKind(runCtx, g, basetypes.EdgeParamOf) {
+	for e := range graph_store.MustReadEdgesByKind(runCtx, g, basetypes.EdgeParamOf) {
 		if e == nil || e.To == "" {
 			continue
 		}
@@ -153,7 +162,7 @@ func resolverEdges(runCtx context.Context, g graph_store.Store) []*basetypes.Edg
 	if g == nil {
 		return nil
 	}
-	edges := graph_store.ReadAllEdges(runCtx, g)
+	edges := graph_store.MustReadAllEdges(runCtx, g)
 	sort.SliceStable(edges, func(i, j int) bool {
 		return resolverEdgeKey(edges[i]) < resolverEdgeKey(edges[j])
 	})
@@ -364,10 +373,12 @@ func (r *Resolver) ResolveAllWithContext() int {
 	}
 	count += r.resolveUnresolvedFromEdges(ctx)
 	if len(batch) > 0 {
-		r.graph.ReindexEdges(batch)
+		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
+			return count
+		}
 	}
 	clearResolvedParserMetaAll(edges)
-	passes.NormalizeExternalCallProvenance(r.graph)
+	passes.NormalizeExternalCallProvenance(runCtx, r.graph)
 	return count
 }
 

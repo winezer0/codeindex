@@ -45,7 +45,7 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			parserGraph := graph_memory.New()
 			parseTestdataLanguage(t, parserGraph, filepath.Join(repoRoot, "testdata", tc.dir), tc.language)
-			parserEdges := indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), parserGraph))
+			parserEdges := indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), parserGraph))
 
 			resolvedEdges := indexLanguageWithResolver(t, filepath.Join(repoRoot, "testdata", tc.dir))
 			diff := indexerGoDiffEdges(parserEdges, resolvedEdges)
@@ -76,7 +76,7 @@ func parseTestdataLanguage(t *testing.T, g graph_store.Store, root string, langu
 		require.NoError(t, err)
 		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
-		g.AddBatch(res.Nodes, res.Edges)
+		g.AddBatchContext(context.Background(), res.Nodes, res.Edges)
 	}
 }
 
@@ -120,7 +120,7 @@ func indexLanguageWithResolver(t *testing.T, root string) []*basetypes.Edge {
 	res, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.NotNil(t, res)
-	return indexerGoCloneEdges(graph_store.ReadAllEdges(context.Background(), idx.Graph()))
+	return indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), idx.Graph()))
 }
 
 func writeLanguageDiffArtifacts(

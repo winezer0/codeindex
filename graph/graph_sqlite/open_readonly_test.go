@@ -25,7 +25,7 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if node := graph_store.ReadNode(context.Background(), reader, "n1"); node == nil || node.Name != "Handler" {
+	if node := graph_store.MustReadNode(context.Background(), reader, "n1"); node == nil || node.Name != "Handler" {
 		t.Fatalf("read-only node = %#v", node)
 	}
 }

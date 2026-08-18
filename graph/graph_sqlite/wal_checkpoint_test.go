@@ -51,7 +51,7 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 		t.Fatalf("wal not bounded after checkpoint: %d bytes", fi.Size())
 	}
 
-	if got := graph_store.ReadNodeCount(context.Background(), s); got != n {
+	if got := graph_store.MustReadNodeCount(context.Background(), s); got != n {
 		t.Fatalf("checkpoint lost data: NodeCount = %d, want %d", got, n)
 	}
 }

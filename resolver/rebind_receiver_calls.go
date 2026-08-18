@@ -14,7 +14,7 @@ func (r *Resolver) RebindReceiverCalls() int {
 	ctx := buildResolverContext(runCtx, r.graph)
 	count := 0
 	var batch []graph_store.EdgeReindex
-	for _, edge := range graph_store.ReadAllEdges(runCtx, r.graph) {
+	for _, edge := range graph_store.MustReadAllEdges(runCtx, r.graph) {
 		if err := runCtx.Err(); err != nil {
 			return count
 		}

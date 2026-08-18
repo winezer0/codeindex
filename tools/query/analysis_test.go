@@ -7,13 +7,14 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/entrypoints"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func TestFindEntrypoints(t *testing.T) {
 	tests := []struct {
 		name         string
-		req          FindEntrypointsRequest
+		req          toolscontract.FindEntrypointsRequest
 		wantIDs      []string
 		wantEvidence bool
 	}{
@@ -24,7 +25,7 @@ func TestFindEntrypoints(t *testing.T) {
 		},
 		{
 			name:    "repository filter",
-			req:     FindEntrypointsRequest{RepoPrefix: "other"},
+			req:     toolscontract.FindEntrypointsRequest{RepoPrefix: "other"},
 			wantIDs: nil,
 		},
 	}
@@ -46,7 +47,7 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 	svc := newAnalysisService(t)
 
 	t.Run("reports scanned nodes", func(t *testing.T) {
-		result, err := svc.FindEntrypoints(context.Background(), FindEntrypointsRequest{})
+		result, err := svc.FindEntrypoints(context.Background(), toolscontract.FindEntrypointsRequest{})
 		if err != nil {
 			t.Fatalf("FindEntrypoints: %v", err)
 		}
@@ -59,7 +60,7 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 	})
 
 	t.Run("reports limit truncation", func(t *testing.T) {
-		result, err := svc.FindEntrypoints(context.Background(), FindEntrypointsRequest{Limit: 1})
+		result, err := svc.FindEntrypoints(context.Background(), toolscontract.FindEntrypointsRequest{Limit: 1})
 		if err != nil {
 			t.Fatalf("FindEntrypoints: %v", err)
 		}
@@ -69,8 +70,8 @@ func TestFindEntrypointsReportsBudgetFields(t *testing.T) {
 		if !result.Truncated {
 			t.Fatalf("Truncated = false, want true")
 		}
-		if result.TruncationReason != TruncationReasonLimit {
-			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, TruncationReasonLimit)
+		if result.TruncationReason != toolscontract.TruncationReasonLimit {
+			t.Fatalf("TruncationReason = %q, want %q", result.TruncationReason, toolscontract.TruncationReasonLimit)
 		}
 	})
 }
@@ -79,7 +80,7 @@ func TestDeadCodeCandidates(t *testing.T) {
 	tests := []struct {
 		name    string
 		service *Service
-		req     DeadCodeCandidatesRequest
+		req     toolscontract.DeadCodeCandidatesRequest
 		wantIDs []string
 	}{
 		{
@@ -95,7 +96,7 @@ func TestDeadCodeCandidates(t *testing.T) {
 		{
 			name:    "include tests returns test candidate",
 			service: newAnalysisService(t),
-			req:     DeadCodeCandidatesRequest{IncludeTests: true},
+			req:     toolscontract.DeadCodeCandidatesRequest{IncludeTests: true},
 			wantIDs: []string{"main.go::Unused", "unused_test.go::TestUnused"},
 		},
 	}
@@ -118,7 +119,7 @@ func TestDeadCodeCandidates(t *testing.T) {
 func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	svc := newAnalysisService(t)
 
-	result, err := svc.DeadCodeCandidates(context.Background(), DeadCodeCandidatesRequest{})
+	result, err := svc.DeadCodeCandidates(context.Background(), toolscontract.DeadCodeCandidatesRequest{})
 	if err != nil {
 		t.Fatalf("DeadCodeCandidates: %v", err)
 	}
@@ -130,7 +131,7 @@ func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	}
 
 	// Force truncation with limit=0 clamped to 1 candidate while 2 exist (include tests)
-	result2, err := svc.DeadCodeCandidates(context.Background(), DeadCodeCandidatesRequest{IncludeTests: true, Limit: 1})
+	result2, err := svc.DeadCodeCandidates(context.Background(), toolscontract.DeadCodeCandidatesRequest{IncludeTests: true, Limit: 1})
 	if err != nil {
 		t.Fatalf("DeadCodeCandidates: %v", err)
 	}
@@ -140,8 +141,8 @@ func TestDeadCodeCandidatesReportsBudgetFields(t *testing.T) {
 	if !result2.Truncated {
 		t.Fatalf("Truncated = false, want true")
 	}
-	if result2.TruncationReason != TruncationReasonLimit {
-		t.Fatalf("TruncationReason = %q, want %q", result2.TruncationReason, TruncationReasonLimit)
+	if result2.TruncationReason != toolscontract.TruncationReasonLimit {
+		t.Fatalf("TruncationReason = %q, want %q", result2.TruncationReason, toolscontract.TruncationReasonLimit)
 	}
 }
 
@@ -244,7 +245,7 @@ type readerOnly struct {
 	graph_store.ContextReader
 }
 
-func entrypointIDs(findings []EntrypointFinding) []string {
+func entrypointIDs(findings []toolscontract.EntrypointFinding) []string {
 	ids := make([]string, 0, len(findings))
 	for _, finding := range findings {
 		ids = append(ids, finding.Node.ID)
@@ -252,7 +253,7 @@ func entrypointIDs(findings []EntrypointFinding) []string {
 	return ids
 }
 
-func deadCodeIDs(candidates []DeadCodeCandidate) []string {
+func deadCodeIDs(candidates []toolscontract.DeadCodeCandidate) []string {
 	ids := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {
 		ids = append(ids, candidate.Node.ID)

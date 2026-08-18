@@ -84,7 +84,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 		},
 	}
 
-	nodes := graph_store.ReadAllNodes(context.Background(), store)
+	nodes := graph_store.MustReadAllNodes(context.Background(), store)
 	out.Nodes = make([]nodeOutput, 0, len(nodes))
 	for _, n := range nodes {
 		if n == nil {
@@ -167,7 +167,7 @@ func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error 
 	}
 	zaplogs.Infof("sqlite database written generated_nodes=%d generated_edges=%d stored_nodes=%d stored_edges=%d files=%d",
 		result.NodeCount, result.EdgeCount,
-		graph_store.ReadNodeCount(context.Background(), store),
-		graph_store.ReadEdgeCount(context.Background(), store), result.FileCount)
+		graph_store.MustReadNodeCount(context.Background(), store),
+		graph_store.MustReadEdgeCount(context.Background(), store), result.FileCount)
 	return nil
 }

@@ -25,7 +25,7 @@ func newTestStore() *graph_memory.Graph {
 }
 
 func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	for _, e := range graph_store.ReadOutEdges(context.Background(), store, from) {
+	for _, e := range graph_store.MustReadOutEdges(context.Background(), store, from) {
 		if e != nil && e.To == to && e.Kind == kind {
 			return e
 		}

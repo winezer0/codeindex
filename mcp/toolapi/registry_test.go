@@ -1,14 +1,17 @@
 package toolapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"sort"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	mcp "github.com/winezer0/codeindex/tools/query"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -113,7 +116,7 @@ func TestPerformanceReportAggregatesBoundedSafeMetrics(t *testing.T) {
 			t.Fatalf("Call(find_callers): %v", err)
 		}
 	}
-	if _, err := reg.Call("search_symbols", json.RawMessage(`{}`)); !errors.Is(err, mcp.ErrEmptyQuery) {
+	if _, err := reg.Call("search_symbols", json.RawMessage(`{}`)); !errors.Is(err, toolscontract.ErrEmptyQuery) {
 		t.Fatalf("Call(search_symbols) err = %v, want ErrEmptyQuery", err)
 	}
 	if _, err := reg.Call("get_file_summary", json.RawMessage(`{"file_path":"main.go"}`)); err != nil {
@@ -175,9 +178,9 @@ func TestRegistryCallDispatchesSearchSymbols(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Call(search_symbols): %v", err)
 	}
-	hits, ok := result.([]mcp.SymbolSearchHit)
+	hits, ok := result.([]toolscontract.SymbolSearchHit)
 	if !ok {
-		t.Fatalf("result type = %T, want []mcp.SymbolSearchHit", result)
+		t.Fatalf("result type = %T, want []toolscontract.SymbolSearchHit", result)
 	}
 	if len(hits) != 1 || hits[0].Node.ID != "main.go::Handle" {
 		t.Fatalf("hits = %+v, want Handle", hits)
@@ -190,12 +193,50 @@ func TestRegistryCallDispatchesSearchCode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Call(search_code): %v", err)
 	}
-	hits, ok := result.([]mcp.CodeSearchHit)
+	hits, ok := result.([]toolscontract.CodeSearchHit)
 	if !ok {
-		t.Fatalf("result type = %T, want []mcp.CodeSearchHit", result)
+		t.Fatalf("result type = %T, want []toolscontract.CodeSearchHit", result)
 	}
 	if len(hits) == 0 || hits[0].Node.Name != "Handle" {
 		t.Fatalf("hits = %+v, want Handle", hits)
+	}
+}
+
+func TestRegistrySearchCodeMatchesDirectPackageCall(t *testing.T) {
+	g := graph_memory.New()
+	g.AddBatch(
+		[]*basetypes.Node{testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3)},
+		nil,
+	)
+	service, err := mcp.NewService(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := NewRegistry(service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := toolscontract.SearchCodeRequest{Query: "Handle", Limit: 5}
+	direct, err := service.SearchCode(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	viaMCP, err := registry.CallContext(context.Background(), "search_code", json.RawMessage(`{"query":"Handle","limit":5}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(viaMCP, direct) {
+		t.Fatalf("MCP result = %#v, direct result = %#v", viaMCP, direct)
+	}
+}
+
+func TestRegistryPropagatesCancellation(t *testing.T) {
+	registry := newTestRegistry(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := registry.CallContext(ctx, "search_code", json.RawMessage(`{"query":"Handle"}`))
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("CallContext error = %v, want context.Canceled", err)
 	}
 }
 
@@ -229,9 +270,9 @@ func TestRegistryCallDispatchesStatusWithEmptyPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Call(codeindex_status): %v", err)
 	}
-	status, ok := result.(mcp.StatusResult)
+	status, ok := result.(toolscontract.StatusResult)
 	if !ok {
-		t.Fatalf("result type = %T, want mcp.StatusResult", result)
+		t.Fatalf("result type = %T, want toolscontract.StatusResult", result)
 	}
 	if !status.Ready || status.NodeCount != 2 || status.EdgeCount != 1 {
 		t.Fatalf("status = %+v, want ready graph counts", status)
@@ -247,7 +288,7 @@ func TestRegistryCallReturnsStableErrors(t *testing.T) {
 	}{
 		{name: "unknown tool", tool: "missing", payload: nil, wantErr: ErrUnknownTool},
 		{name: "bad json", tool: "search_symbols", payload: json.RawMessage(`{`), wantErr: ErrInvalidRequest},
-		{name: "empty query", tool: "search_symbols", payload: json.RawMessage(`{}`), wantErr: mcp.ErrEmptyQuery},
+		{name: "empty query", tool: "search_symbols", payload: json.RawMessage(`{}`), wantErr: toolscontract.ErrEmptyQuery},
 	}
 
 	reg := newTestRegistry(t)

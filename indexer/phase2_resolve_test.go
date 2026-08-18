@@ -16,14 +16,14 @@ func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	useMinimalPrecontext(t, idx)
 
 	// Manually add UNRS edge and target node
-	idx.graph.AddNode(&basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "a.go"})
-	idx.graph.AddNode(&basetypes.Node{ID: "target1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
-	idx.graph.AddEdge(&basetypes.Edge{From: "fn1", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "a.go"})
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
+	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn1", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
 
 	idx.Phase3ResolveGraph()
 
 	// Verify edge is resolved
-	allEdges := graph_store.ReadAllEdges(context.Background(), idx.graph)
+	allEdges := graph_store.MustReadAllEdges(context.Background(), idx.graph)
 	for _, e := range allEdges {
 		if e.From == "fn1" {
 			assert.NotEqual(t, "UNRS::doStuff", e.To, "UNRS edge should be resolved")
@@ -37,15 +37,15 @@ func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 	useMinimalPrecontext(t, idx)
 
 	// Create interface and implementation nodes
-	idx.graph.AddNode(&basetypes.Node{ID: "iface", Kind: basetypes.KindInterface, Name: "Writer",
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "iface", Kind: basetypes.KindInterface, Name: "Writer",
 		PkgName: "main", Meta: map[string]any{basetypes.MetaMethods: []any{"Write"}}})
-	idx.graph.AddNode(&basetypes.Node{ID: "impl", Kind: basetypes.KindType, Name: "MyWriter",
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "impl", Kind: basetypes.KindType, Name: "MyWriter",
 		PkgName: "main", Meta: map[string]any{basetypes.MetaMethods: []any{"Write"}}})
 
 	idx.Phase3ResolveGraph()
 
 	// Verify inferred edge is created
-	edges := graph_store.ReadAllEdges(context.Background(), idx.graph)
+	edges := graph_store.MustReadAllEdges(context.Background(), idx.graph)
 	found := false
 	for _, e := range edges {
 		if e.To == "iface" && e.Kind == basetypes.EdgeImplements {
@@ -74,9 +74,9 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	useMinimalPrecontext(t, idx)
 
 	// Add a call edge marked with dyn_shape
-	idx.graph.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main"})
-	idx.graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "handler"})
-	idx.graph.AddEdge(&basetypes.Edge{
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main"})
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "handler"})
+	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "caller", To: "UNRS::handler", Kind: basetypes.EdgeCalls,
 		Meta: map[string]any{basetypes.MetaDynShape: "computed_member", basetypes.MetaDynKey: "handler"},
 	})
@@ -84,7 +84,7 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	idx.Phase3ResolveGraph()
 
 	// Verify speculative or resolved edge is created
-	edges := graph_store.ReadOutEdges(context.Background(), idx.graph, "caller")
+	edges := graph_store.MustReadOutEdges(context.Background(), idx.graph, "caller")
 	assert.GreaterOrEqual(t, len(edges), 1, "should have resolved or speculative edge")
 }
 
@@ -94,9 +94,9 @@ func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	useMinimalPrecontext(t, idx)
 
 	// Add an unreachable weak-confidence edge
-	idx.graph.AddNode(&basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "a", FilePath: "pkg1/a.go", PkgName: "pkg1"})
-	idx.graph.AddNode(&basetypes.Node{ID: "fn2", Kind: basetypes.KindFunction, Name: "b", FilePath: "pkg2/b.go", PkgName: "pkg2"})
-	idx.graph.AddEdge(&basetypes.Edge{
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "a", FilePath: "pkg1/a.go", PkgName: "pkg1"})
+	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn2", Kind: basetypes.KindFunction, Name: "b", FilePath: "pkg2/b.go", PkgName: "pkg2"})
+	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "fn1", To: "fn2", Kind: basetypes.EdgeCalls,
 		Confidence: 0.3, Origin: basetypes.OriginTextMatched, SourceFile: "pkg1/a.go",
 	})
@@ -104,7 +104,7 @@ func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	idx.Phase3ResolveGraph()
 
 	// Unreachable edges should be rolled back (confidence set to 0)
-	edges := graph_store.ReadOutEdges(context.Background(), idx.graph, "fn1")
+	edges := graph_store.MustReadOutEdges(context.Background(), idx.graph, "fn1")
 	for _, e := range edges {
 		if e.To == "fn2" {
 			// May be rolled back or retained, depending on import reachability

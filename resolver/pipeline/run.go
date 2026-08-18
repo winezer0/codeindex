@@ -78,7 +78,7 @@ func Run(input Input) Result {
 		result.Passes = append(result.Passes, PassTiming{Name: name, Elapsed: time.Since(started), Resolved: resolved})
 	}
 	runPass("resolve_unresolved", r.ResolveAll)
-	runPass("materialize_params", func() int { dataflow.MaterializeParams(input.Graph); return 0 })
+	runPass("materialize_params", func() int { dataflow.MaterializeParams(ctx, input.Graph); return 0 })
 	runPass("infer_implements", r.InferImplements)
 	runPass("infer_overrides", r.InferOverrides)
 	runPass("bind_bare_names", r.BindBareNames)
@@ -88,7 +88,7 @@ func Run(input Input) Result {
 	runPass("rebind_receiver_calls", r.RebindReceiverCalls)
 	runPass("normalize_external_call_provenance", r.NormalizeExternalCallProvenance)
 	runPass("resolve_post_rebind", r.ResolveAll)
-	runPass("resolve_language_builtins", func() int { return passes.ResolveLanguageBuiltins(r.Graph()) })
+	runPass("resolve_language_builtins", func() int { return passes.ResolveLanguageBuiltins(ctx, r.Graph()) })
 
 	cr := crossrepo.NewCrossRepoResolverWithContext(ctx, r.Graph())
 	if ctx.Err() != nil {

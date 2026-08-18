@@ -12,11 +12,11 @@ import (
 // ResolveMethodCallRebind fixes Go EdgeMemberOf edges where the target is a
 // placeholder <methodfile>::TypeName ID, rebinding them to the canonical type node.
 // Returns the number of rebound edges.
-func ResolveMethodCallRebind(g graph_store.Store) int {
+func ResolveMethodCallRebind(ctx context.Context, g graph_store.Store) int {
 	type pkgKey struct{ pkg, name string }
 	typesIdx := make(map[pkgKey]string)
 	for _, kind := range []basetypes.NodeKind{basetypes.KindType, basetypes.KindInterface} {
-		for n := range graph_store.ReadNodesByKind(context.Background(), g, kind) {
+		for n := range graph_store.MustReadNodesByKind(ctx, g, kind) {
 			if n.Name == "" || n.FilePath == "" {
 				continue
 			}
@@ -37,7 +37,7 @@ func ResolveMethodCallRebind(g graph_store.Store) int {
 
 	var memberOf []*basetypes.Edge
 	ids := make(map[string]struct{})
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeMemberOf) {
+	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeMemberOf) {
 		memberOf = append(memberOf, e)
 		if e.From != "" {
 			ids[e.From] = struct{}{}
@@ -53,7 +53,7 @@ func ResolveMethodCallRebind(g graph_store.Store) int {
 	for id := range ids {
 		idList = append(idList, id)
 	}
-	nodes := graph_store.ReadNodesByIDs(context.Background(), g, idList)
+	nodes := graph_store.MustReadNodesByIDs(ctx, g, idList)
 
 	var batch []graph_store.EdgeReindex
 	for _, e := range memberOf {
@@ -83,7 +83,9 @@ func ResolveMethodCallRebind(g graph_store.Store) int {
 		batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return 0
+		}
 	}
 	return len(batch)
 }

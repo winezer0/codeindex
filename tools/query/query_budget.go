@@ -1,11 +1,13 @@
 package query
 
+import "github.com/winezer0/codeindex/tools/toolscontract"
+
 const (
 	defaultScanBudget = 5000
 
-	truncationLimit      = TruncationReasonLimit
-	truncationMaxDepth   = TruncationReasonMaxDepth
-	truncationScanBudget = TruncationReasonScanBudget
+	truncationLimit      = toolscontract.TruncationReasonLimit
+	truncationMaxDepth   = toolscontract.TruncationReasonMaxDepth
+	truncationScanBudget = toolscontract.TruncationReasonScanBudget
 )
 
 type queryBudget struct {

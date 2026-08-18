@@ -44,7 +44,7 @@ func indexerJavaAnalyze(t *testing.T, absRoot string) (allEdges []*basetypes.Edg
 	t.Logf("IndexCtx result: files=%d nodes=%d edges=%d failed=%d skipped=%d",
 		res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles)
 
-	return graph_store.ReadAllEdges(context.Background(), idx.Graph()), graph_store.ReadAllNodes(context.Background(), idx.Graph())
+	return graph_store.MustReadAllEdges(context.Background(), idx.Graph()), graph_store.MustReadAllNodes(context.Background(), idx.Graph())
 }
 
 func indexerClassifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {

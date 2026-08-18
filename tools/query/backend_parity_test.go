@@ -8,6 +8,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,58 +24,58 @@ func TestMemorySQLiteQueryParity(t *testing.T) {
 		query func(*Service) (any, error)
 	}{
 		{name: "callees", query: func(service *Service) (any, error) {
-			return service.FindCallees(context.Background(), CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 20})
+			return service.FindCallees(context.Background(), toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5, ScanBudget: 20})
 		}},
 		{name: "partial symbol search fallback", query: func(service *Service) (any, error) {
-			return service.SearchSymbols(context.Background(), SearchSymbolsRequest{Query: "Hand", Limit: 5})
+			return service.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Hand", Limit: 5})
 		}},
 		{name: "callers", query: func(service *Service) (any, error) {
-			return service.FindCallers(context.Background(), CallQueryRequest{Symbol: "std::os/exec::Command", Depth: 2, Limit: 5, ScanBudget: 20})
+			return service.FindCallers(context.Background(), toolscontract.CallQueryRequest{Symbol: "std::os/exec::Command", Depth: 2, Limit: 5, ScanBudget: 20})
 		}},
 		{name: "call path", query: func(service *Service) (any, error) {
-			return service.TraceCallPath(context.Background(), CallPathRequest{Source: "main.go::Handle", Target: "std::os/exec::Command", MaxDepth: 3, Limit: 3, ScanBudget: 20})
+			return service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "main.go::Handle", Target: "std::os/exec::Command", MaxDepth: 3, Limit: 3, ScanBudget: 20})
 		}},
 		{name: "call path scan truncation", query: func(service *Service) (any, error) {
-			return service.TraceCallPath(context.Background(), CallPathRequest{Source: "main.go::Handle", Target: "std::os/exec::Command", ScanBudget: 1})
+			return service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "main.go::Handle", Target: "std::os/exec::Command", ScanBudget: 1})
 		}},
 		{name: "call path gap evidence", query: func(service *Service) (any, error) {
-			return service.TraceCallPath(context.Background(), CallPathRequest{
+			return service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{
 				Source: "main.go::Handle", Target: "std::os/exec::Command", IncludeDispatch: boolPointer(false), IncludeEvidenceEdges: true,
 				MaxDepth: 3, Limit: 3, ScanBudget: 20,
 			})
 		}},
 		{name: "callees limit truncation", query: func(service *Service) (any, error) {
-			return service.FindCallees(context.Background(), CallQueryRequest{Symbol: "main.go::Handle", Depth: 3, Limit: 1, ScanBudget: 20})
+			return service.FindCallees(context.Background(), toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 3, Limit: 1, ScanBudget: 20})
 		}},
 		{name: "callees depth truncation", query: func(service *Service) (any, error) {
-			return service.FindCallees(context.Background(), CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5, ScanBudget: 20})
+			return service.FindCallees(context.Background(), toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 1, Limit: 5, ScanBudget: 20})
 		}},
 		{name: "file summary", query: func(service *Service) (any, error) {
-			return service.GetFileSummary(context.Background(), FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 100})
+			return service.GetFileSummary(context.Background(), toolscontract.FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 100})
 		}},
 		{name: "file summary scan truncation", query: func(service *Service) (any, error) {
-			return service.GetFileSummary(context.Background(), FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 3})
+			return service.GetFileSummary(context.Background(), toolscontract.FileSummaryRequest{FilePath: "main.go", Limit: 20, ScanBudget: 3})
 		}},
 		{name: "dataflow paths", query: func(service *Service) (any, error) {
-			return service.FindDataflowPaths(context.Background(), DataflowPathsRequest{
+			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
 				SourceIDs: []string{"main.go::Handle#param:input"},
 				TargetIDs: []string{"main.go::RunCommand#param:cmd"}, MaxDepth: 4, Limit: 4, ScanBudget: 20,
 			})
 		}},
 		{name: "dataflow depth truncation", query: func(service *Service) (any, error) {
-			return service.FindDataflowPaths(context.Background(), DataflowPathsRequest{
+			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
 				SourceIDs: []string{"main.go::Handle#param:input"},
 				TargetIDs: []string{"main.go::RunCommand#param:cmd"}, MaxDepth: 1, Limit: 4, ScanBudget: 20,
 			})
 		}},
 		{name: "dataflow limit truncation", query: func(service *Service) (any, error) {
-			return service.FindDataflowPaths(context.Background(), DataflowPathsRequest{
+			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
 				SourceIDs: []string{"main.go::Handle#param:input"},
 				TargetIDs: []string{"main.go::RunCommand#param:cmd"}, MaxDepth: 4, Limit: 1, ScanBudget: 20,
 			})
 		}},
 		{name: "dataflow scan truncation", query: func(service *Service) (any, error) {
-			return service.FindDataflowPaths(context.Background(), DataflowPathsRequest{
+			return service.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
 				SourceIDs: []string{"main.go::Handle#param:input"},
 				TargetIDs: []string{"main.go::RunCommand#param:cmd"}, ScanBudget: 1,
 			})

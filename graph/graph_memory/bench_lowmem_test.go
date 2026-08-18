@@ -75,7 +75,7 @@ func BenchmarkGraph_GetNode_Scaled(b *testing.B) {
 			g := buildScaledGraph(sz.nodes, sz.edges)
 			b.ResetTimer()
 			for i := range b.N {
-				graph_store.ReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%sz.nodes)/100, (i%sz.nodes)/10, i%sz.nodes))
+				graph_store.MustReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%sz.nodes)/100, (i%sz.nodes)/10, i%sz.nodes))
 			}
 		})
 	}
@@ -88,7 +88,7 @@ func BenchmarkGraph_AllNodes_Scaled(b *testing.B) {
 			g := buildScaledGraph(sz.nodes, sz.edges)
 			b.ResetTimer()
 			for b.Loop() {
-				graph_store.ReadAllNodes(context.Background(), g)
+				graph_store.MustReadAllNodes(context.Background(), g)
 			}
 		})
 	}
@@ -101,7 +101,7 @@ func BenchmarkGraph_Stats_Scaled(b *testing.B) {
 			g := buildScaledGraph(sz.nodes, sz.edges)
 			b.ResetTimer()
 			for b.Loop() {
-				graph_store.ReadStats(context.Background(), g)
+				graph_store.MustReadStats(context.Background(), g)
 			}
 		})
 	}
@@ -141,7 +141,7 @@ func BenchmarkGraph_ConcurrentRead(b *testing.B) {
 			b.RunParallel(func(pb *testing.PB) {
 				i := 0
 				for pb.Next() {
-					graph_store.ReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%sz.nodes)/100, (i%sz.nodes)/10, i%sz.nodes))
+					graph_store.MustReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%sz.nodes)/100, (i%sz.nodes)/10, i%sz.nodes))
 					i++
 				}
 			})
@@ -166,7 +166,7 @@ func BenchmarkGraph_ConcurrentReadWrite(b *testing.B) {
 							Name: fmt.Sprintf("newFunc%d", i),
 						})
 					} else {
-						graph_store.ReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%sz.nodes)/100, (i%sz.nodes)/10, i%sz.nodes))
+						graph_store.MustReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%sz.nodes)/100, (i%sz.nodes)/10, i%sz.nodes))
 					}
 					i++
 				}
@@ -191,7 +191,7 @@ func BenchmarkGraph_MemoryFootprint(b *testing.B) {
 				b.StartTimer()
 
 				g := buildScaledGraph(sz.nodes, sz.edges)
-				_ = graph_store.ReadNodeCount(context.Background(), g) // prevent optimization
+				_ = graph_store.MustReadNodeCount(context.Background(), g) // prevent optimization
 
 				b.StopTimer()
 				runtime.GC()
@@ -253,11 +253,11 @@ func BenchmarkGraph_LockContention(b *testing.B) {
 					for i := range opsPerGoroutine {
 						switch i % 4 {
 						case 0:
-							graph_store.ReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%1000)/100, (i%1000)/10, i%1000))
+							graph_store.MustReadNode(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%1000)/100, (i%1000)/10, i%1000))
 						case 1:
-							graph_store.ReadAllNodes(context.Background(), g)
+							graph_store.MustReadAllNodes(context.Background(), g)
 						case 2:
-							graph_store.ReadOutEdges(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%1000)/100, (i%1000)/10, i%1000))
+							graph_store.MustReadOutEdges(context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%1000)/100, (i%1000)/10, i%1000))
 						case 3:
 							g.AddNode(&basetypes.Node{
 								ID:   fmt.Sprintf("g%d_n%d", id, i),

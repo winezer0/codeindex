@@ -2,6 +2,7 @@ package passes
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -16,10 +17,10 @@ type scopeNode struct {
 
 // BindBareNameScopeRefs rebinds UNRS::<bareName> edges to matching
 // KindLocal/KindParam nodes within the enclosing function scope.
-func BindBareNameScopeRefs(g graph_store.Store) int {
+func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) int {
 	owned := map[string][]scopeNode{}
-	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindLocal) {
-		owner := enclosingFunction(n.ID, g)
+	for n := range graph_store.MustReadNodesByKind(ctx, g, basetypes.KindLocal) {
+		owner := enclosingFunction(ctx, n.ID, g)
 		if owner == "" {
 			continue
 		}
@@ -27,8 +28,8 @@ func BindBareNameScopeRefs(g graph_store.Store) int {
 			id: n.ID, name: n.Name, startLine: n.StartLine, kind: basetypes.KindLocal,
 		})
 	}
-	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindParam) {
-		owner := enclosingFunction(n.ID, g)
+	for n := range graph_store.MustReadNodesByKind(ctx, g, basetypes.KindParam) {
+		owner := enclosingFunction(ctx, n.ID, g)
 		if owner == "" {
 			continue
 		}
@@ -44,19 +45,21 @@ func BindBareNameScopeRefs(g graph_store.Store) int {
 	for _, kind := range []basetypes.EdgeKind{
 		basetypes.EdgeReads, basetypes.EdgeReferences, basetypes.EdgeArgOf, basetypes.EdgeValueFlow,
 	} {
-		for e := range graph_store.ReadEdgesByKind(context.Background(), g, kind) {
-			if oldTo := tryBindBareName(e, owned, g); oldTo != "" {
+		for e := range graph_store.MustReadEdgesByKind(ctx, g, kind) {
+			if oldTo := tryBindBareName(ctx, e, owned, g); oldTo != "" {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 			}
 		}
 	}
 	if len(batch) > 0 {
-		g.ReindexEdges(batch)
+		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
+			return 0
+		}
 	}
 	return len(batch)
 }
 
-func tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.Store) string {
+func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.Store) string {
 	if e == nil {
 		return ""
 	}
@@ -68,7 +71,7 @@ func tryBindBareName(e *basetypes.Edge, owned map[string][]scopeNode, g graph_st
 		return ""
 	}
 	name := targetNode.Name
-	ownerID := enclosingFunction(e.From, g)
+	ownerID := enclosingFunction(ctx, e.From, g)
 	if ownerID == "" {
 		return ""
 	}
@@ -126,8 +129,8 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 	return paramID
 }
 
-func enclosingFunction(id string, g graph_store.Store) string {
-	for _, e := range graph_store.ReadOutEdges(context.Background(), g, id) {
+func enclosingFunction(ctx context.Context, id string, g graph_store.Store) string {
+	for _, e := range graph_store.MustReadOutEdges(ctx, g, id) {
 		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
 			return e.To
 		}

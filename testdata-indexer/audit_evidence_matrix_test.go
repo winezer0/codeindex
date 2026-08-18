@@ -93,7 +93,7 @@ func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes
 	result, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.Empty(t, result.FailedFiles)
-	return graph_store.ReadAllNodes(context.Background(), graph), graph_store.ReadAllEdges(context.Background(), graph)
+	return graph_store.MustReadAllNodes(context.Background(), graph), graph_store.MustReadAllEdges(context.Background(), graph)
 }
 
 func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) auditEvidence {

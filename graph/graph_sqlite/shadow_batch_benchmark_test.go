@@ -1,6 +1,7 @@
 package graph_sqlite
 
 import (
+	"context"
 	"strconv"
 	"testing"
 
@@ -21,16 +22,16 @@ func BenchmarkShadowBatchSizes(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				store.BeginShadowLoad()
-				if err := store.AddShadowBatch(nodes, nil); err != nil {
+				store.BeginShadowLoadContext(context.Background())
+				if err := store.AddShadowBatchContext(context.Background(), nodes, nil); err != nil {
 					_ = store.Close()
 					b.Fatal(err)
 				}
-				if err := store.AddShadowBatch(nil, edges); err != nil {
+				if err := store.AddShadowBatchContext(context.Background(), nil, edges); err != nil {
 					_ = store.Close()
 					b.Fatal(err)
 				}
-				if err := store.FinishShadowLoad(); err != nil {
+				if err := store.FinishShadowLoadContext(context.Background()); err != nil {
 					_ = store.Close()
 					b.Fatal(err)
 				}

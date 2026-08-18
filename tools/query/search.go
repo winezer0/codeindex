@@ -3,21 +3,22 @@ package query
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // SearchSymbols preserves the narrow symbol-search contract over the hybrid engine.
-func (s *Service) SearchSymbols(ctx context.Context, req SearchSymbolsRequest) ([]SymbolSearchHit, error) {
-	hits, err := s.searchCode(ctx, SearchCodeRequest{
+func (s *Service) SearchSymbols(ctx context.Context, req toolscontract.SearchSymbolsRequest) ([]toolscontract.SymbolSearchHit, error) {
+	hits, err := s.searchCode(ctx, toolscontract.SearchCodeRequest{
 		Query: req.Query, Limit: req.Limit, RepoPrefix: req.RepoPrefix,
 		Language: req.Language, Kinds: req.Kinds,
 	}, true)
 	if err != nil {
 		return nil, err
 	}
-	result := make([]SymbolSearchHit, 0, len(hits))
+	result := make([]toolscontract.SymbolSearchHit, 0, len(hits))
 	for _, hit := range hits {
-		result = append(result, SymbolSearchHit{
+		result = append(result, toolscontract.SymbolSearchHit{
 			Node: hit.Node, Score: hit.Score, InEdges: hit.InEdges, OutEdges: hit.OutEdges,
 		})
 	}
@@ -25,7 +26,7 @@ func (s *Service) SearchSymbols(ctx context.Context, req SearchSymbolsRequest) (
 	return s.decorateResolution(ctx, result, req, kinds)
 }
 
-func (s *Service) decorateResolution(ctx context.Context, hits []SymbolSearchHit, req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) ([]SymbolSearchHit, error) {
+func (s *Service) decorateResolution(ctx context.Context, hits []toolscontract.SymbolSearchHit, req toolscontract.SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) ([]toolscontract.SymbolSearchHit, error) {
 	if len(hits) == 0 {
 		return hits, nil
 	}
@@ -54,7 +55,7 @@ func (s *Service) decorateResolution(ctx context.Context, hits []SymbolSearchHit
 	return hits, nil
 }
 
-func (s *Service) exactCandidateCount(ctx context.Context, req SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) (int, error) {
+func (s *Service) exactCandidateCount(ctx context.Context, req toolscontract.SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) (int, error) {
 	if node, err := readNode(ctx, s.store, req.Query); err != nil {
 		return 0, err
 	} else if nodeAllowed(node, req.RepoPrefix, req.Language, kinds) {

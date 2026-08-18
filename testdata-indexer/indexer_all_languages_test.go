@@ -123,7 +123,7 @@ func indexerRun(t *testing.T, absRoot string) (
 	t.Logf("phase=finalize elapsed=%s", timings.Finalize)
 	t.Logf("phase=total elapsed=%s", timings.Total)
 
-	return graph_store.ReadAllEdges(context.Background(), idx.Graph()), graph_store.ReadAllNodes(context.Background(), idx.Graph()), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles, timings
+	return graph_store.MustReadAllEdges(context.Background(), idx.Graph()), graph_store.MustReadAllNodes(context.Background(), idx.Graph()), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles, timings
 }
 
 func scanVisibleFiles(absRoot string) ([]string, error) {

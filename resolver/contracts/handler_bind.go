@@ -65,9 +65,9 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 
 func graphNodesInScope(ctx context.Context, g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
 	if repoPrefix == "" {
-		return memstore.ReadAllNodes(ctx, g)
+		return memstore.MustReadAllNodes(ctx, g)
 	}
-	return memstore.ReadRepoNodes(ctx, g, repoPrefix)
+	return memstore.MustReadRepoNodes(ctx, g, repoPrefix)
 }
 
 func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *basetypes.Node {
@@ -119,11 +119,11 @@ func addHandlerProvideEdge(ctx context.Context, g memstore.ContextStore, actionN
 		},
 	}
 	edge.NormalizeEdge()
-	g.AddEdge(edge)
+	_ = g.AddEdgeContext(ctx, edge)
 }
 
 func hasContractProvideEdge(ctx context.Context, g memstore.ContextStore, from, to string) bool {
-	for _, e := range memstore.ReadInEdges(ctx, g, to) {
+	for _, e := range memstore.MustReadInEdges(ctx, g, to) {
 		if e != nil && e.From == from && e.Kind == basetypes.EdgeProvides {
 			return true
 		}

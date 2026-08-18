@@ -14,11 +14,13 @@ import (
 func TestRewriteEdgeTargetUpdatesIndexes(t *testing.T) {
 	graph := graph_memory.New()
 	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 2}
-	graph.AddEdge(edge)
-	require.True(t, graph_store.RewriteEdgeTarget(graph, edge, "new"))
-	require.Empty(t, graph_store.ReadInEdges(context.Background(), graph, "old"))
-	require.Len(t, graph_store.ReadInEdges(context.Background(), graph, "new"), 1)
-	require.Equal(t, "new", graph_store.ReadOutEdges(context.Background(), graph, "caller")[0].To)
+	require.NoError(t, graph.AddEdgeContext(context.Background(), edge))
+	changed, err := graph_store.RewriteEdgeTarget(context.Background(), graph, edge, "new")
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.Empty(t, graph_store.MustReadInEdges(context.Background(), graph, "old"))
+	require.Len(t, graph_store.MustReadInEdges(context.Background(), graph, "new"), 1)
+	require.Equal(t, "new", graph_store.MustReadOutEdges(context.Background(), graph, "caller")[0].To)
 	require.NoError(t, graph.VerifyEdgeIdentities())
 }
 

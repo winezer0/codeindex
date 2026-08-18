@@ -330,11 +330,11 @@ func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) resolverpipeline.R
 // countCrossRepoEdges counts concrete edges whose endpoints belong to different repositories.
 func (mi *MultiIndexer) countCrossRepoEdges(ctx context.Context) int {
 	count := 0
-	for _, edge := range graph_store.ReadAllEdges(ctx, mi.graph) {
+	for _, edge := range graph_store.MustReadAllEdges(ctx, mi.graph) {
 		if edge == nil || edge.To == "" || basetypes.IsUnresolvedTarget(edge.To) {
 			continue
 		}
-		from, target := graph_store.ReadNode(ctx, mi.graph, edge.From), graph_store.ReadNode(ctx, mi.graph, edge.To)
+		from, target := graph_store.MustReadNode(ctx, mi.graph, edge.From), graph_store.MustReadNode(ctx, mi.graph, edge.To)
 		if from != nil && target != nil && from.RepoPrefix != "" && target.RepoPrefix != "" && from.RepoPrefix != target.RepoPrefix {
 			count++
 		}

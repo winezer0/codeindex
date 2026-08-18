@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -39,7 +40,7 @@ func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 	svc := newTestService(t)
 
-	hits, err := svc.SearchSymbols(context.Background(), SearchSymbolsRequest{Query: "Handle", Limit: 5})
+	hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Limit: 5})
 	if err != nil {
 		t.Fatalf("SearchSymbols: %v", err)
 	}
@@ -50,7 +51,7 @@ func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 		"main.go::Handle-calls-main.go::RunCommand",
 	})
 
-	ctx, err := svc.GetSymbolContext(context.Background(), SymbolContextRequest{Query: "Handle"})
+	ctx, err := svc.GetSymbolContext(context.Background(), toolscontract.SymbolContextRequest{Query: "Handle"})
 	if err != nil {
 		t.Fatalf("GetSymbolContext: %v", err)
 	}
@@ -72,7 +73,7 @@ func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 func TestCallsAndTraceCallPath(t *testing.T) {
 	svc := newTestService(t)
 
-	callees, err := svc.FindCallees(context.Background(), CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5})
+	callees, err := svc.FindCallees(context.Background(), toolscontract.CallQueryRequest{Symbol: "main.go::Handle", Depth: 2, Limit: 5})
 	if err != nil {
 		t.Fatalf("FindCallees: %v", err)
 	}
@@ -85,7 +86,7 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 		"main.go::RunCommand-calls-std::os/exec::Command",
 	})
 
-	callers, err := svc.FindCallers(context.Background(), CallQueryRequest{Symbol: "std::os/exec::Command", Depth: 2, Limit: 5})
+	callers, err := svc.FindCallers(context.Background(), toolscontract.CallQueryRequest{Symbol: "std::os/exec::Command", Depth: 2, Limit: 5})
 	if err != nil {
 		t.Fatalf("FindCallers: %v", err)
 	}
@@ -94,7 +95,7 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 		"main.go::Handle",
 	})
 
-	path, err := svc.TraceCallPath(context.Background(), CallPathRequest{
+	path, err := svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{
 		Source: "main.go::Handle",
 		Target: "std::os/exec::Command",
 		Limit:  3,
@@ -114,7 +115,7 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 }
 
 func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
-	result, err := newTestService(t).TraceCallPath(context.Background(), CallPathRequest{Source: "missing-source", Target: "missing-target"})
+	result, err := newTestService(t).TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "missing-source", Target: "missing-target"})
 	if err != nil {
 		t.Fatalf("TraceCallPath: %v", err)
 	}
@@ -141,12 +142,12 @@ func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	result, err := svc.TraceCallPath(context.Background(), CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 2})
+	result, err := svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 2})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 {
 		t.Fatalf("default dispatch result = %+v, err=%v", result, err)
 	}
 	disabled := false
-	result, err = svc.TraceCallPath(context.Background(), CallPathRequest{Source: "caller", Target: "impl-method", IncludeDispatch: &disabled, MaxDepth: 3, Limit: 2})
+	result, err = svc.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", IncludeDispatch: &disabled, MaxDepth: 3, Limit: 2})
 	if err != nil || len(result.Paths) != 0 {
 		t.Fatalf("disabled dispatch result = %+v, err=%v", result, err)
 	}
@@ -170,7 +171,7 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	req := CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 1}
+	req := toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 1}
 	for i := 0; i < 2; i++ {
 		if result, traceErr := svc.TraceCallPath(context.Background(), req); traceErr != nil || len(result.Paths) != 1 {
 			t.Fatalf("TraceCallPath(%d) = %+v, err=%v", i, result, traceErr)
@@ -209,7 +210,7 @@ func (g *dispatchCountingGraph) AllEdgesContext(ctx context.Context) ([]*basetyp
 func TestFileSummaryAndFlow(t *testing.T) {
 	svc := newTestService(t)
 
-	summary, err := svc.GetFileSummary(context.Background(), FileSummaryRequest{FilePath: "main.go"})
+	summary, err := svc.GetFileSummary(context.Background(), toolscontract.FileSummaryRequest{FilePath: "main.go"})
 	if err != nil {
 		t.Fatalf("GetFileSummary: %v", err)
 	}
@@ -232,7 +233,7 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		"main.go::Handle#local:tmp@+1-arg_of-main.go::RunCommand#param:cmd",
 		"main.go::Handle#param:input-value_flow-main.go::Handle#local:tmp@+1",
 	})
-	flow, err := svc.FlowBetween(context.Background(), FlowBetweenRequest{
+	flow, err := svc.FlowBetween(context.Background(), toolscontract.FlowBetweenRequest{
 		SourceID: "main.go::Handle#param:input",
 		SinkID:   "main.go::RunCommand#param:cmd",
 	})
@@ -247,7 +248,7 @@ func TestFileSummaryAndFlow(t *testing.T) {
 		"main.go::Handle#local:tmp@+1",
 		"main.go::RunCommand#param:cmd",
 	})
-	paths, err := svc.FindDataflowPaths(context.Background(), DataflowPathsRequest{
+	paths, err := svc.FindDataflowPaths(context.Background(), toolscontract.DataflowPathsRequest{
 		SourceIDs: []string{"main.go::Handle#param:input", "main.go::Handle#param:input"},
 		TargetIDs: []string{"main.go::RunCommand#param:cmd"},
 	})
@@ -266,15 +267,15 @@ func TestFileSummaryAndFlow(t *testing.T) {
 }
 
 func TestServiceValidationErrors(t *testing.T) {
-	if _, err := NewService(nil); !errors.Is(err, ErrNilStore) {
-		t.Fatalf("NewService(nil) err = %v, want ErrNilStore", err)
+	if _, err := NewService(nil); !errors.Is(err, toolscontract.ErrNilStore) {
+		t.Fatalf("NewService(nil) err = %v, want toolscontract.ErrNilStore", err)
 	}
 	svc := newTestService(t)
-	if _, err := svc.SearchSymbols(context.Background(), SearchSymbolsRequest{}); !errors.Is(err, ErrEmptyQuery) {
-		t.Fatalf("SearchSymbols empty err = %v, want ErrEmptyQuery", err)
+	if _, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{}); !errors.Is(err, toolscontract.ErrEmptyQuery) {
+		t.Fatalf("SearchSymbols empty err = %v, want toolscontract.ErrEmptyQuery", err)
 	}
-	if _, err := svc.GetSymbolContext(context.Background(), SymbolContextRequest{Query: "missing"}); !errors.Is(err, ErrNodeNotFound) {
-		t.Fatalf("GetSymbolContext missing err = %v, want ErrNodeNotFound", err)
+	if _, err := svc.GetSymbolContext(context.Background(), toolscontract.SymbolContextRequest{Query: "missing"}); !errors.Is(err, toolscontract.ErrNodeNotFound) {
+		t.Fatalf("GetSymbolContext missing err = %v, want toolscontract.ErrNodeNotFound", err)
 	}
 }
 
@@ -282,7 +283,7 @@ func TestSearchSymbolsLanguageFilter(t *testing.T) {
 	svc := newTestService(t)
 
 	t.Run("matching language returns results", func(t *testing.T) {
-		hits, err := svc.SearchSymbols(context.Background(), SearchSymbolsRequest{Query: "Handle", Language: "go"})
+		hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Language: "go"})
 		if err != nil {
 			t.Fatalf("SearchSymbols: %v", err)
 		}
@@ -295,7 +296,7 @@ func TestSearchSymbolsLanguageFilter(t *testing.T) {
 	})
 
 	t.Run("non-matching language returns empty", func(t *testing.T) {
-		hits, err := svc.SearchSymbols(context.Background(), SearchSymbolsRequest{Query: "Handle", Language: "python"})
+		hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Language: "python"})
 		if err != nil {
 			t.Fatalf("SearchSymbols: %v", err)
 		}
@@ -305,7 +306,7 @@ func TestSearchSymbolsLanguageFilter(t *testing.T) {
 	})
 
 	t.Run("empty language returns all", func(t *testing.T) {
-		hits, err := svc.SearchSymbols(context.Background(), SearchSymbolsRequest{Query: "Handle", Language: ""})
+		hits, err := svc.SearchSymbols(context.Background(), toolscontract.SearchSymbolsRequest{Query: "Handle", Language: ""})
 		if err != nil {
 			t.Fatalf("SearchSymbols: %v", err)
 		}
@@ -387,7 +388,7 @@ func assertStringSlice(t *testing.T, got, want []string) {
 	}
 }
 
-func nodeIDs(nodes []NodeInfo) []string {
+func nodeIDs(nodes []toolscontract.NodeInfo) []string {
 	out := make([]string, 0, len(nodes))
 	for _, n := range nodes {
 		out = append(out, n.ID)
@@ -395,7 +396,7 @@ func nodeIDs(nodes []NodeInfo) []string {
 	return out
 }
 
-func edgeStrings(_ string, edges []EdgeInfo) []string {
+func edgeStrings(_ string, edges []toolscontract.EdgeInfo) []string {
 	out := make([]string, 0, len(edges))
 	for _, e := range edges {
 		out = append(out, e.From+"-"+string(e.Kind)+"-"+e.To)

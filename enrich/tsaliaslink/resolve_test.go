@@ -36,7 +36,7 @@ func TestResolveRewritesAliasImportEdge(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("resolved count = %d, want 1", count)
 	}
-	edges := graph_store.ReadOutEdges(context.Background(), g, "src/main.ts::main")
+	edges := graph_store.MustReadOutEdges(context.Background(), g, "src/main.ts::main")
 	if len(edges) != 1 || edges[0].To != "src/lib/helper.ts" {
 		t.Fatalf("edge target = %+v, want src/lib/helper.ts", edges)
 	}
@@ -83,7 +83,7 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 			if count != 1 {
 				t.Fatalf("resolved count = %d, want 1", count)
 			}
-			edges := graph_store.ReadOutEdges(context.Background(), g, "src/main.ts::main")
+			edges := graph_store.MustReadOutEdges(context.Background(), g, "src/main.ts::main")
 			if len(edges) != 1 || edges[0].To != relPath {
 				t.Fatalf("edge target = %+v, want %s", edges, relPath)
 			}

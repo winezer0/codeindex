@@ -4,14 +4,15 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/winezer0/codeindex/tools/toolscontract"
 	contract "github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 // Environment 返回不包含仓库数据的查询执行环境快照。
 //
 // 返回值：
-//   - QueryEnvironment：稳定后端类别和可选能力集合。
-func (s *Service) Environment() QueryEnvironment {
+//   - toolscontract.QueryEnvironment：稳定后端类别和可选能力集合。
+func (s *Service) Environment() toolscontract.QueryEnvironment {
 	if s == nil || s.store == nil {
 		return contract.QueryEnvironment{Backend: "unknown"}
 	}

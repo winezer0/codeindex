@@ -33,13 +33,13 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 		set[dir] = struct{}{}
 	}
 
-	for n := range graph_store.ReadNodesByKind(context.Background(), g, basetypes.KindFile) {
+	for n := range graph_store.MustReadNodesByKind(context.Background(), g, basetypes.KindFile) {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
 
-	for e := range graph_store.ReadEdgesByKind(context.Background(), g, basetypes.EdgeImports) {
+	for e := range graph_store.MustReadEdgesByKind(context.Background(), g, basetypes.EdgeImports) {
 		ctx.addImportAlias(e)
 		if e.To == "" {
 			continue
@@ -61,7 +61,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 			if basetypes.IsExternalSource(e.Source) {
 				continue
 			}
-			if n := graph_store.ReadNode(context.Background(), g, e.To); n != nil && n.Kind == basetypes.KindFile {
+			if n := graph_store.MustReadNode(context.Background(), g, e.To); n != nil && n.Kind == basetypes.KindFile {
 				add(e.SourceFile, canonicalGraphDir(n.FilePath))
 			}
 			continue
@@ -175,7 +175,7 @@ func localImportModulePath(g graph_store.Store, edge *basetypes.Edge) string {
 	if edge == nil || basetypes.IsExternalSource(edge.Source) {
 		return ""
 	}
-	target := graph_store.ReadNode(context.Background(), g, edge.To)
+	target := graph_store.MustReadNode(context.Background(), g, edge.To)
 	if target == nil || target.Kind != basetypes.KindModule {
 		return ""
 	}

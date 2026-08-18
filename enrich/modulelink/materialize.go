@@ -2,6 +2,7 @@ package modulelink
 
 import (
 	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
@@ -28,35 +29,29 @@ func Materialize(input MaterializeInput) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	materializeDependencySpecs(input.Graph, input.ManifestSource, input.Specs)
-	materializeWorkspaceContext(input.Graph, input.Workspace, input.Members)
-	LinkModuleImportsIn(input.Graph, collectImportNodes(ctx, input.Graph), input.Specs, input.OwnModulePath)
+	materializeDependencySpecs(ctx, input.Graph, input.ManifestSource, input.Specs)
+	materializeWorkspaceContext(ctx, input.Graph, input.Workspace, input.Members)
+	LinkModuleImportsIn(ctx, input.Graph, collectImportNodes(ctx, input.Graph), input.Specs, input.OwnModulePath)
 }
 
-func materializeDependencySpecs(g graph_store.Store, filePath string, specs []manifest.Spec) {
+func materializeDependencySpecs(ctx context.Context, g graph_store.Store, filePath string, specs []manifest.Spec) {
 	nodes, edges := BuildGraphArtifacts(filePath, specs)
-	for _, node := range nodes {
-		g.AddNode(node)
-	}
-	for _, edge := range edges {
-		g.AddEdge(edge)
-	}
+	_ = g.AddBatchContext(ctx, nodes, edges)
 }
 
-func materializeWorkspaceContext(g graph_store.Store, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) {
+func materializeWorkspaceContext(ctx context.Context, g graph_store.Store, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) {
 	node, edges := BuildWorkspaceArtifacts(ws, members)
 	if node != nil {
-		g.AddNode(node)
+		_ = g.AddBatchContext(ctx, []*basetypes.Node{node}, edges)
+		return
 	}
-	for _, edge := range edges {
-		g.AddEdge(edge)
-	}
+	_ = g.AddBatchContext(ctx, nil, edges)
 }
 
 // collectImportNodes returns all import nodes in the graph.
 func collectImportNodes(ctx context.Context, g graph_store.Store) []*basetypes.Node {
 	var nodes []*basetypes.Node
-	for _, node := range graph_store.ReadAllNodes(ctx, g) {
+	for _, node := range graph_store.MustReadAllNodes(ctx, g) {
 		if node != nil && node.Kind == basetypes.KindImport {
 			nodes = append(nodes, node)
 		}
