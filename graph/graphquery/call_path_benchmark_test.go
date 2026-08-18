@@ -11,7 +11,7 @@ import (
 
 func BenchmarkBidirectionalCallPathTracer(b *testing.B) {
 	graph := benchmarkCallPathGraph()
-	tracer := NewCallPathTracer(NewContextGraphView(graph))
+	tracer := newCallPathTracer(NewContextGraphView(graph))
 	var result CallPathResult
 	b.ReportAllocs()
 	b.ResetTimer()
@@ -59,7 +59,7 @@ func BenchmarkCallPathShapes(b *testing.B) {
 		scenario := scenario
 		b.Run(scenario.name+"/bidirectional", func(b *testing.B) {
 			graph := scenario.build()
-			tracer := NewCallPathTracer(NewContextGraphView(graph))
+			tracer := newCallPathTracer(NewContextGraphView(graph))
 			var result CallPathResult
 			b.ReportAllocs()
 			b.ResetTimer()
@@ -101,7 +101,7 @@ func TestCallPathScanBaselines(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			result, err := NewCallPathTracer(NewContextGraphView(test.build())).Trace(context.Background(), test.source, test.target, CallPathPolicy{MaxDepth: test.maxDepth, MaxPaths: 1, ScanBudget: 10000})
+			result, err := newCallPathTracer(NewContextGraphView(test.build())).Trace(context.Background(), test.source, test.target, CallPathPolicy{MaxDepth: test.maxDepth, MaxPaths: 1, ScanBudget: 10000})
 			if err != nil {
 				t.Fatalf("Trace: %v", err)
 			}

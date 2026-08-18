@@ -9,20 +9,25 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func bindHandlerSymbols(ctx context.Context, g graph_store.Store, repoPrefix string) error {
+func bindHandlerSymbols(ctx context.Context, g graph_store.ContextGraphWriter, repoPrefix string) error {
 	if g == nil {
 		return nil
 	}
-	candidates, err := contractNodesMissingSymbol(ctx, g, repoPrefix)
+	var candidates, nodes []*basetypes.Node
+	err := withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
+		var err error
+		candidates, err = contractNodesMissingSymbol(ctx, reader, repoPrefix)
+		if err != nil || len(candidates) == 0 {
+			return err
+		}
+		nodes, err = graphNodesInScope(ctx, reader, repoPrefix)
+		return err
+	})
 	if err != nil {
 		return err
 	}
 	if len(candidates) == 0 {
 		return nil
-	}
-	nodes, err := graphNodesInScope(ctx, g, repoPrefix)
-	if err != nil {
-		return err
 	}
 	for _, contractNode := range candidates {
 		controller, action := railsRouteTarget(contractNode)
@@ -38,7 +43,7 @@ func bindHandlerSymbols(ctx context.Context, g graph_store.Store, repoPrefix str
 	return nil
 }
 
-func contractNodesMissingSymbol(ctx context.Context, g graph_store.Store, repoPrefix string) ([]*basetypes.Node, error) {
+func contractNodesMissingSymbol(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]*basetypes.Node, error) {
 	var out []*basetypes.Node
 	nodes, err := ContractNodes(ctx, g, repoPrefix)
 	if err != nil {
@@ -76,7 +81,7 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 	return controller, action
 }
 
-func graphNodesInScope(ctx context.Context, g graph_store.Store, repoPrefix string) ([]*basetypes.Node, error) {
+func graphNodesInScope(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]*basetypes.Node, error) {
 	if repoPrefix == "" {
 		return g.AllNodesContext(ctx)
 	}
@@ -110,7 +115,7 @@ func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
 	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
 }
 
-func addHandlerProvideEdge(ctx context.Context, g graph_store.Store, actionNode, contractNode *basetypes.Node) error {
+func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter, actionNode, contractNode *basetypes.Node) error {
 	hasEdge, err := hasContractProvideEdge(ctx, g, actionNode.ID, contractNode.ID)
 	if err != nil {
 		return err
@@ -139,7 +144,7 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.Store, actionNode,
 	return g.AddEdgeContext(ctx, edge)
 }
 
-func hasContractProvideEdge(ctx context.Context, g graph_store.Store, from, to string) (bool, error) {
+func hasContractProvideEdge(ctx context.Context, g graph_store.ContextReader, from, to string) (bool, error) {
 	edges, err := g.GetInEdgesContext(ctx, to)
 	if err != nil {
 		return false, err

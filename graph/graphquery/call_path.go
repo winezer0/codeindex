@@ -61,9 +61,15 @@ type CallPathTracer struct {
 	view *GraphView
 }
 
-// NewCallPathTracer creates a tracer over an explicitly configured graph view.
-func NewCallPathTracer(view *GraphView) *CallPathTracer {
+// newCallPathTracer creates a tracer over an explicitly configured graph view.
+func newCallPathTracer(view *GraphView) *CallPathTracer {
 	return &CallPathTracer{view: view}
+}
+
+// NewCallPathQuery creates the bounded call-path query service over an
+// explicitly configured graph view.
+func NewCallPathQuery(view *GraphView) *CallPathTracer {
+	return newCallPathTracer(view)
 }
 
 // NewDefaultCallPathTracer creates only the projectors enabled by policy.
@@ -79,7 +85,7 @@ func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQue
 		}
 		projectors = append(projectors, dispatch)
 	}
-	return NewCallPathTracer(NewContextGraphView(reader, projectors...)), nil
+	return newCallPathTracer(NewContextGraphView(reader, projectors...)), nil
 }
 
 // Trace performs a bounded bidirectional search and retains all shortest paths

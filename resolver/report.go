@@ -59,7 +59,7 @@ func mergeCounts(target, source map[string]int) {
 }
 
 // BuildResolutionReport aggregates resolution status and confidence distribution based on structured edge fields.
-func BuildResolutionReport(ctx context.Context, graph graph_store.Store) (ResolutionReport, error) {
+func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader) (ResolutionReport, error) {
 	report := ResolutionReport{
 		ByOrigin:         make(map[string]int),
 		ByConfidenceBand: make(map[string]int),

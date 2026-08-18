@@ -18,7 +18,7 @@ type WorkspaceMembership func(repoPrefix string) string
 // Input represents the context required by the Phase3 resolver.
 type Input struct {
 	Context             context.Context
-	Graph               graph_store.Store
+	Graph               graph_store.ContextGraphWriter
 	Resolver            *resolver.Resolver
 	WorkspaceMembership WorkspaceMembership
 	LSPHelper           any
@@ -62,7 +62,11 @@ func Run(input Input) (Result, error) {
 	// Resolver passes mutate shared edge targets and nested node metadata. A
 	// MultiIndexer may build several repository Indexers over one graph, so the
 	// complete resolution round must be serialized by the backend-owned gate.
-	release, err := input.Graph.AcquireResolution(ctx)
+	coordinator, ok := input.Graph.(graph_store.ContextResolutionCoordinator)
+	if !ok {
+		return Result{Resolver: r}, graph_store.ErrContextReaderUnavailable
+	}
+	release, err := coordinator.AcquireResolution(ctx)
 	if err != nil {
 		return Result{Resolver: r}, err
 	}
@@ -134,7 +138,11 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{Resolver: input.Resolver}, err
 	}
-	release, err := input.Graph.AcquireResolution(ctx)
+	coordinator, ok := input.Graph.(graph_store.ContextResolutionCoordinator)
+	if !ok {
+		return Result{Resolver: input.Resolver}, graph_store.ErrContextReaderUnavailable
+	}
+	release, err := coordinator.AcquireResolution(ctx)
 	if err != nil {
 		return Result{Resolver: input.Resolver}, err
 	}

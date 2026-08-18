@@ -53,7 +53,7 @@ func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 	}
 }
 
-func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.Store, tn basetypes.ToNode, nodeID string) error {
+func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, nodeID string) error {
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
 		return err
@@ -72,7 +72,7 @@ func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.Store, tn basety
 	})
 }
 
-func resolverCallerLanguage(ctx context.Context, g graph_store.Store, nodeID string) (string, error) {
+func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
 		return "", err

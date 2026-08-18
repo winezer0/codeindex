@@ -101,7 +101,7 @@ func (s *Service) newCallPathTracer(ctx context.Context, policy graphquery.CallP
 		}
 		projectors = append(projectors, s.dispatchProjector)
 	}
-	return graphquery.NewCallPathTracer(graphquery.NewContextGraphView(s.store, projectors...)), nil
+	return graphquery.NewCallPathQuery(graphquery.NewContextGraphView(s.store, projectors...)), nil
 }
 
 func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {

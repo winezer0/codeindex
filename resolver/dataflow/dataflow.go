@@ -31,7 +31,7 @@ import (
 // Both rewrite paths use graph.RemoveEdge + graph.AddEdge to keep shard buckets / inverted indexes
 // consistent with the new (From, To, Kind, Line) tuple. Edges whose metadata no longer matches their
 // state are stripped of dataflow markers, making re-running this pass a no-op.
-func MaterializeParams(ctx context.Context, g graph_store.Store) error {
+func MaterializeParams(ctx context.Context, g graph_store.ContextGraphWriter) error {
 	if g == nil {
 		return nil
 	}
@@ -68,7 +68,7 @@ func MaterializeParams(ctx context.Context, g graph_store.Store) error {
 // rewriteArgOf iterates over the incoming param_of edges of the resolved callee,
 // and promotes the edge target from the function node to the parameter node at the recorded position.
 // Edges already pointing to a parameter node remain unchanged.
-func rewriteArgOf(ctx context.Context, g graph_store.Store, e *basetypes.Edge) error {
+func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge) error {
 	if e == nil || e.Meta == nil {
 		return nil
 	}
@@ -97,7 +97,7 @@ func rewriteArgOf(ctx context.Context, g graph_store.Store, e *basetypes.Edge) e
 
 // rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
 // from the same caller and line.
-func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edge) error {
+func rewriteReturnsTo(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge) error {
 	if e == nil || e.Meta == nil {
 		return nil
 	}
@@ -131,7 +131,7 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edg
 // When `calleeText` is non-empty, it is used as a tiebreaker against the original unresolved target
 // string used at extraction time, so that when two calls are on the same line, the wrong call is not
 // promoted. Otherwise falls back to the first match.
-func findCallTarget(ctx context.Context, g graph_store.Store, callerID string, line int, calleeText string) (string, error) {
+func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID string, line int, calleeText string) (string, error) {
 	out, err := graph_store.ReadOutEdgesStrict(ctx, g, callerID)
 	if err != nil {
 		return "", err
@@ -192,7 +192,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
-func paramNodeAtPosition(ctx context.Context, g graph_store.Store, ownerID string, pos int) (string, error) {
+func paramNodeAtPosition(ctx context.Context, g graph_store.ContextReader, ownerID string, pos int) (string, error) {
 	in, err := graph_store.ReadInEdgesStrict(ctx, g, ownerID)
 	if err != nil {
 		return "", err

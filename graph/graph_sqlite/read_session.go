@@ -1,0 +1,305 @@
+package graph_sqlite
+
+import (
+	"context"
+	"database/sql"
+	"sync/atomic"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type readTxContextKey struct{}
+
+type readQueryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func readTxFromContext(ctx context.Context) *sql.Tx {
+	if ctx == nil {
+		return nil
+	}
+	tx, _ := ctx.Value(readTxContextKey{}).(*sql.Tx)
+	return tx
+}
+
+func (s *Store) readQueryer(ctx context.Context) readQueryer {
+	if tx := readTxFromContext(ctx); tx != nil {
+		return tx
+	}
+	return s.db
+}
+
+func (s *Store) readStmt(ctx context.Context, stmt *sql.Stmt) *sql.Stmt {
+	if tx := readTxFromContext(ctx); tx != nil {
+		return tx.StmtContext(ctx, stmt)
+	}
+	return stmt
+}
+
+// WithContextReadSession executes a callback against one SQLite read snapshot.
+func (s *Store) WithContextReadSession(ctx context.Context, fn func(graph_store.ContextReader) error) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if fn == nil {
+		return graph_store.ErrContextReaderUnavailable
+	}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return backendErr("read_session_begin", err)
+	}
+	reader := &readSessionReader{store: s, tx: tx}
+	committed := false
+	defer func() {
+		reader.close()
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+	if err := fn(reader); err != nil {
+		return err
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return backendErr("read_session_commit", err)
+	}
+	committed = true
+	return nil
+}
+
+type readSessionReader struct {
+	store  *Store
+	tx     *sql.Tx
+	closed atomic.Bool
+}
+
+func (r *readSessionReader) bind(ctx context.Context) (context.Context, error) {
+	if r.closed.Load() {
+		return nil, graph_store.ErrContextReadSessionClosed
+	}
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	return context.WithValue(ctx, readTxContextKey{}, r.tx), nil
+}
+
+func (r *readSessionReader) close() { r.closed.Store(true) }
+
+func (r *readSessionReader) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetNodeContext(ctx, id)
+}
+func (r *readSessionReader) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetNodesByIDsContext(ctx, ids)
+}
+func (r *readSessionReader) GetOutEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetOutEdgesContext(ctx, id)
+}
+func (r *readSessionReader) GetInEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetInEdgesContext(ctx, id)
+}
+func (r *readSessionReader) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetOutEdgesByNodeIDsContext(ctx, ids)
+}
+func (r *readSessionReader) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetInEdgesByNodeIDsContext(ctx, ids)
+}
+func (r *readSessionReader) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.AllNodesContext(ctx)
+}
+func (r *readSessionReader) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.AllEdgesContext(ctx)
+}
+func (r *readSessionReader) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return graph_store.GraphStats{}, err
+	}
+	return r.store.StatsContext(ctx)
+}
+func (r *readSessionReader) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.RepoStatsContext(ctx)
+}
+func (r *readSessionReader) GetNodeByQualNameContext(ctx context.Context, name string) (*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetNodeByQualNameContext(ctx, name)
+}
+func (r *readSessionReader) GetNodesByQualNamesContext(ctx context.Context, names []string) (map[string]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetNodesByQualNamesContext(ctx, names)
+}
+func (r *readSessionReader) FindNodesByNameContext(ctx context.Context, name string) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.FindNodesByNameContext(ctx, name)
+}
+func (r *readSessionReader) FindNodesByNameInRepoContext(ctx context.Context, name, repo string) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.FindNodesByNameInRepoContext(ctx, name, repo)
+}
+func (r *readSessionReader) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.FindNodesByNameContainingContext(ctx, name, limit)
+}
+func (r *readSessionReader) FindNodesByNamesContext(ctx context.Context, names []string) (map[string][]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.FindNodesByNamesContext(ctx, names)
+}
+func (r *readSessionReader) GetFileNodesContext(ctx context.Context, path string) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetFileNodesContext(ctx, path)
+}
+func (r *readSessionReader) GetRepoNodesContext(ctx context.Context, repo string) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetRepoNodesContext(ctx, repo)
+}
+func (r *readSessionReader) RepoPrefixesContext(ctx context.Context) ([]string, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.RepoPrefixesContext(ctx)
+}
+func (r *readSessionReader) GetRepoEdgesContext(ctx context.Context, repo string) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.GetRepoEdgesContext(ctx, repo)
+}
+func (r *readSessionReader) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.NodesByKindContext(ctx, kind)
+}
+func (r *readSessionReader) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.EdgesByKindContext(ctx, kind)
+}
+func (r *readSessionReader) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.EdgesWithUnresolvedTargetContext(ctx)
+}
+func (r *readSessionReader) NodeCountContext(ctx context.Context) (int, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return r.store.NodeCountContext(ctx)
+}
+func (r *readSessionReader) EdgeCountContext(ctx context.Context) (int, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return r.store.EdgeCountContext(ctx)
+}
+func (r *readSessionReader) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return r.store.EdgeIdentityRevisionsContext(ctx)
+}
+func (r *readSessionReader) VerifyEdgeIdentitiesContext(ctx context.Context) error {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return err
+	}
+	return r.store.VerifyEdgeIdentitiesContext(ctx)
+}
+func (r *readSessionReader) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return r.store.ProjectionInputsContext(ctx)
+}
+func (r *readSessionReader) FindImportBindingContext(ctx context.Context, repo, project, file, local string) (graph_store.ImportBinding, bool, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	return r.store.FindImportBindingContext(ctx, repo, project, file, local)
+}
+func (r *readSessionReader) ListImportBindingsContext(ctx context.Context, repo, project, file string) ([]graph_store.ImportBinding, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.ListImportBindingsContext(ctx, repo, project, file)
+}
+
+var _ graph_store.ContextReader = (*readSessionReader)(nil)
+var _ graph_store.ContextProjectionSnapshotReader = (*readSessionReader)(nil)
+var _ graph_store.ImportBindingReader = (*readSessionReader)(nil)

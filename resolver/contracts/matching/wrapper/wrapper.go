@@ -169,10 +169,10 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 	return callArg{}
 }
 
-// InlineWrappersFromStore inlines wrapper contracts directly based on graph_store.Store.
-// Functionally equivalent to InlineWrappers, but accepts a graph_store.Store parameter directly
+// InlineWrappersFromStore inlines wrapper contracts directly from a graph reader.
+// Functionally equivalent to InlineWrappers, but accepts a graph reader directly
 // and implements callback logic internally.
-func InlineWrappersFromStore(ctx context.Context, contracts []contractmodel.Contract, store graph_store.Store) ([]contractmodel.Contract, error) {
+func InlineWrappersFromStore(ctx context.Context, contracts []contractmodel.Contract, store graph_store.ContextReader) ([]contractmodel.Contract, error) {
 	var callbackErr error
 	result := InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge {

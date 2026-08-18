@@ -17,7 +17,7 @@ import (
 // Input represents the graph and context required for TypeScript path alias linking.
 type Input struct {
 	Context    context.Context
-	Graph      graph_store.Store
+	Graph      graph_store.ContextGraphWriter
 	Cache      *tsalias.Cache
 	RepoPrefix string
 	RootPath   string
@@ -58,104 +58,126 @@ func Resolve(input Input) (int, error) {
 		".mts": true,
 	}
 
-	var files []string
-	allNodes, err := input.Graph.AllNodesContext(ctx)
-	if err != nil {
-		return 0, err
+	type rewrite struct {
+		edge   *basetypes.Edge
+		target string
 	}
-	for _, node := range allNodes {
-		if node.Kind == basetypes.KindFile {
-			ext := path.Ext(node.FilePath)
-			if tsExtensions[ext] {
+	var rewrites []rewrite
+	fileCount := 0
+	var err error
+	read := func(reader graph_store.ContextReader) error {
+		allNodes, err := reader.AllNodesContext(ctx)
+		if err != nil {
+			return err
+		}
+		allEdges, err := reader.AllEdgesContext(ctx)
+		if err != nil {
+			return err
+		}
+		var files []string
+		for _, node := range allNodes {
+			if node == nil || node.Kind != basetypes.KindFile {
+				continue
+			}
+			if tsExtensions[path.Ext(node.FilePath)] {
 				files = append(files, node.FilePath)
 			}
 		}
+		for _, filePath := range files {
+			aliasMap, _ := input.Cache.FindForFile(filePath, input.RepoPrefix, input.RootPath)
+			if aliasMap == nil {
+				continue
+			}
+			srcDir := path.Dir(filePath)
+			for _, e := range allEdges {
+				if e == nil || e.Kind != basetypes.EdgeImports || e.SourceFile != filePath {
+					continue
+				}
+				target := e.To
+				if basetypes.IsUnresolvedTarget(target) {
+					var ok bool
+					target, ok = importlink.ParseImportTarget(target)
+					if !ok {
+						continue
+					}
+				}
+				resolved := resolveTSModulePath(target, srcDir, aliasMap, input.RepoPrefix)
+				if resolved == "" {
+					continue
+				}
+				targetNode := findFileNodeInNodes(allNodes, resolved)
+				if targetNode != nil {
+					rewrites = append(rewrites, rewrite{edge: e, target: targetNode.ID})
+				}
+			}
+		}
+		fileCount = len(files)
+		return nil
 	}
-
-	if len(files) == 0 {
-		logger.Debug("no TypeScript/JavaScript files found")
-		return 0, nil
+	if provider, ok := input.Graph.(graph_store.ContextReadSessionProvider); ok {
+		err = provider.WithContextReadSession(ctx, read)
+	} else {
+		err = read(input.Graph)
+	}
+	if err != nil {
+		return 0, err
 	}
 
 	var resolvedCount int
-	for _, filePath := range files {
-		aliasMap, _ := input.Cache.FindForFile(filePath, input.RepoPrefix, input.RootPath)
-		if aliasMap == nil {
-			continue
-		}
-		// Resolve all unresolved import edges for this file.
-		srcDir := path.Dir(filePath)
-		allEdges, err := input.Graph.AllEdgesContext(ctx)
+	for _, item := range rewrites {
+		changed, err := graph_store.RewriteEdgeTarget(ctx, input.Graph, item.edge, item.target)
 		if err != nil {
 			return resolvedCount, err
 		}
-		for _, e := range allEdges {
-			if e.Kind != basetypes.EdgeImports || e.SourceFile != filePath {
-				continue
-			}
-			target := e.To
-			if basetypes.IsUnresolvedTarget(target) {
-				var ok bool
-				target, ok = importlink.ParseImportTarget(target)
-				if !ok {
-					continue
-				}
-			}
-			resolved := resolveTSModulePath(target, srcDir, aliasMap, input.RepoPrefix)
-			if resolved == "" {
-				continue
-			}
-			// Find the target file node.
-			targetNode, err := findFileNode(ctx, input.Graph, resolved)
-			if err != nil {
-				return resolvedCount, err
-			}
-			if targetNode == nil {
-				continue
-			}
-			// Use ReindexEdge to properly update the edge target in graph_memory.
-			changed, err := graph_store.RewriteEdgeTarget(ctx, input.Graph, e, targetNode.ID)
-			if err != nil {
-				return resolvedCount, err
-			}
-			if !changed {
-				continue
-			}
-			e.Confidence = 0.9
-			e.Origin = basetypes.OriginASTResolved
+		if changed {
+			item.edge.Confidence = 0.9
+			item.edge.Origin = basetypes.OriginASTResolved
 			resolvedCount++
 		}
 	}
+	if len(rewrites) == 0 {
+		logger.Debug("no TypeScript/JavaScript imports require alias resolution")
+	}
 
 	logger.Info("TypeScript alias resolution completed",
-		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))
+		zap.Int("files", fileCount), zap.Int("resolved", resolvedCount))
 	return resolvedCount, nil
 }
 
 // findFileNode finds a file node by its repo-relative path.
 // Probes common source file extensions for extensionless alias targets.
 
-func findFileNode(ctx context.Context, g graph_store.Store, filePath string) (*basetypes.Node, error) {
+func findFileNode(ctx context.Context, g graph_store.ContextReader, filePath string) (*basetypes.Node, error) {
 	allNodes, err := g.AllNodesContext(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return findFileNodeInNodes(allNodes, filePath), nil
+}
+
+func findFileNodeInNodes(allNodes []*basetypes.Node, filePath string) *basetypes.Node {
 	// Direct match first.
 	for _, n := range allNodes {
+		if n == nil {
+			continue
+		}
 		if n.Kind == basetypes.KindFile && n.FilePath == filePath {
-			return n, nil
+			return n
 		}
 	}
 	// Extension probe for alias targets (TypeScript allows omitting extensions).
 	exts := []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"}
 	for _, ext := range exts {
 		for _, n := range allNodes {
+			if n == nil {
+				continue
+			}
 			if n.Kind == basetypes.KindFile && n.FilePath == filePath+ext {
-				return n, nil
+				return n
 			}
 		}
 	}
-	return nil, nil
+	return nil
 }
 
 // resolveTSModulePath resolves a TypeScript module path using tsalias.

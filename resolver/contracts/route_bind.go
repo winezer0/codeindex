@@ -9,11 +9,30 @@ import (
 )
 
 // bindResolvedRouteSymbols materializes Provides edges after RouteDispatches targets resolve.
-func bindResolvedRouteSymbols(ctx context.Context, g graph_store.Store, repoPrefix string) error {
+func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWriter, repoPrefix string) error {
 	if g == nil {
 		return nil
 	}
-	edges, err := g.AllEdgesContext(ctx)
+	var edges []*basetypes.Edge
+	var nodes map[string]*basetypes.Node
+	err := withContractReadSession(ctx, g, func(reader graph_store.ContextReader) error {
+		var err error
+		edges, err = graph_store.ReadAllEdgesStrict(ctx, reader)
+		if err != nil {
+			return err
+		}
+		allNodes, err := graph_store.ReadAllNodesStrict(ctx, reader)
+		if err != nil {
+			return err
+		}
+		nodes = make(map[string]*basetypes.Node, len(allNodes))
+		for _, node := range allNodes {
+			if node != nil {
+				nodes[node.ID] = node
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
@@ -21,14 +40,8 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.Store, repoPref
 		if edge == nil || edge.Kind != basetypes.EdgeRouteDispatches {
 			continue
 		}
-		contractNode, err := g.GetNodeContext(ctx, edge.From)
-		if err != nil {
-			return err
-		}
-		target, err := metadataRouteHandler(ctx, g, contractNode, repoPrefix)
-		if err != nil {
-			return err
-		}
+		contractNode := nodes[edge.From]
+		target := metadataRouteHandlerFromNodes(nodes, contractNode, repoPrefix)
 		if target != nil && target.ID != edge.To {
 			oldTo := edge.To
 			edge.To = target.ID
@@ -41,10 +54,7 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.Store, repoPref
 		if !isResolvedRouteDispatch(edge) {
 			continue
 		}
-		handlerNode, err := g.GetNodeContext(ctx, edge.To)
-		if err != nil {
-			return err
-		}
+		handlerNode := nodes[edge.To]
 		if !isProviderRouteContract(contractNode) || !isCallableRouteNode(handlerNode) {
 			continue
 		}
@@ -61,37 +71,37 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.Store, repoPref
 
 // metadataRouteHandler resolves a qualified handler recorded by the route extractor.
 // It prevents same-name handlers in sibling packages from winning a later fallback.
-func metadataRouteHandler(ctx context.Context, g graph_store.Store, contractNode *basetypes.Node, repoPrefix string) (*basetypes.Node, error) {
-	if g == nil || contractNode == nil || contractNode.Meta == nil {
-		return nil, nil
+func metadataRouteHandlerFromNodes(nodes map[string]*basetypes.Node, contractNode *basetypes.Node, repoPrefix string) *basetypes.Node {
+	if contractNode == nil || contractNode.Meta == nil {
+		return nil
 	}
 	meta, ok := contractNode.Meta[basetypes.MetaContractMeta].(map[string]any)
 	if !ok {
-		return nil, nil
+		return nil
 	}
 	handlers, _ := meta[basetypes.MetaRouteHandlers].([]string)
 	if len(handlers) != 1 {
-		return nil, nil
+		return nil
 	}
 	candidate := strings.TrimSpace(handlers[0])
 	if candidate == "" {
-		return nil, nil
+		return nil
 	}
-	if node, err := g.GetNodeByQualNameContext(ctx, candidate); err != nil {
-		return nil, err
-	} else if isCallableRouteNode(node) && nodeInRepo(node, repoPrefix) {
-		return node, nil
+	for _, node := range nodes {
+		if (node.QualName == candidate || routeHandlerQualifiedName(node) == candidate) &&
+			isCallableRouteNode(node) && nodeInRepo(node, repoPrefix) {
+			return node
+		}
 	}
 	name := candidate
 	if index := strings.LastIndexByte(candidate, '.'); index >= 0 {
 		name = candidate[index+1:]
 	}
 	matches := make([]*basetypes.Node, 0, 1)
-	nodes, err := g.FindNodesByNameInRepoContext(ctx, name, repoPrefix)
-	if err != nil {
-		return nil, err
-	}
 	for _, node := range nodes {
+		if node == nil || node.Name != name || !nodeInRepo(node, repoPrefix) {
+			continue
+		}
 		if !isCallableRouteNode(node) {
 			continue
 		}
@@ -101,9 +111,9 @@ func metadataRouteHandler(ctx context.Context, g graph_store.Store, contractNode
 		matches = append(matches, node)
 	}
 	if len(matches) == 1 {
-		return matches[0], nil
+		return matches[0]
 	}
-	return nil, nil
+	return nil
 }
 
 func routeHandlerQualifiedName(node *basetypes.Node) string {

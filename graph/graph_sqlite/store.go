@@ -964,18 +964,6 @@ func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *
 	return int(n), edgesRemoved, contextErr(ctx)
 }
 
-// -- provenance verification ---------------------------------------------
-
-// EdgeIdentityRevisions returns the in-memory edge provenance change counter value.
-func (s *Store) EdgeIdentityRevisions() int {
-	return int(s.edgeIdentityRevs.Load())
-}
-
-// VerifyEdgeIdentities is a no-op for the SQL backend: each edge occupies exactly one row,
-// which inherently satisfies the bidirectional adjacency-list pointer consistency constraint,
-// so no validation traversal is needed.
-func (s *Store) VerifyEdgeIdentities() error { return nil }
-
 // -- memory estimation (advisory) ----------------------------------------
 
 // perRowByteEstimate is a deliberately rough per-row byte cost --

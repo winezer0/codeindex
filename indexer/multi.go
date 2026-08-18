@@ -27,7 +27,7 @@ type RepoConfig struct {
 
 // MultiIndexer orchestrates indexing multiple repositories into a shared graph.
 type MultiIndexer struct {
-	graph              graph_store.Store
+	graph              graph_store.ContextGraphWriter
 	registry           *tsmgr.Registry
 	logger             *zap.Logger
 	workspaceIndex     map[string]map[string]struct{}
@@ -36,7 +36,7 @@ type MultiIndexer struct {
 }
 
 // NewMultiIndexer creates a multi-repo indexer backed by a shared graph.
-func NewMultiIndexer(g graph_store.Store, reg *tsmgr.Registry, logger *zap.Logger) *MultiIndexer {
+func NewMultiIndexer(g graph_store.ContextGraphWriter, reg *tsmgr.Registry, logger *zap.Logger) *MultiIndexer {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
@@ -207,7 +207,11 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 
 // resolveGlobalContracts matches cross-repo contracts within the same workspace on the shared graph.
 func (mi *MultiIndexer) resolveGlobalContracts(ctx context.Context) (int, error) {
-	release, err := mi.graph.AcquireResolution(ctx)
+	coordinator, ok := mi.graph.(graph_store.ContextResolutionCoordinator)
+	if !ok {
+		return 0, graph_store.ErrContextReaderUnavailable
+	}
+	release, err := coordinator.AcquireResolution(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -386,7 +390,7 @@ func (mi *MultiIndexer) workspaceForRepo(repoPrefix string) string {
 }
 
 // Graph returns the shared graph store.
-func (mi *MultiIndexer) Graph() graph_store.Store { return mi.graph }
+func (mi *MultiIndexer) Graph() graph_store.ContextGraphWriter { return mi.graph }
 
 // MultiIndexResult holds the result of a multi-repo indexing operation.
 type MultiIndexResult struct {

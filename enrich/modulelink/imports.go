@@ -10,11 +10,11 @@ import (
 )
 
 // LinkModuleImports iterates over all import nodes in the graph and generates external module dependency edges.
-func LinkModuleImports(ctx context.Context, g graph_store.Store, specs []manifest.Spec, ownModulePath string) (int, error) {
+func LinkModuleImports(ctx context.Context, g graph_store.ContextGraphWriter, specs []manifest.Spec, ownModulePath string) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
-	importNodes, err := g.AllNodesContext(ctx)
+	importNodes, err := collectImportNodes(ctx, g)
 	if err != nil {
 		return 0, err
 	}
@@ -22,7 +22,7 @@ func LinkModuleImports(ctx context.Context, g graph_store.Store, specs []manifes
 }
 
 // LinkModuleImportsIn generates external module dependency edges for the specified set of import nodes.
-func LinkModuleImportsIn(ctx context.Context, g graph_store.Store, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) (int, error) {
+func LinkModuleImportsIn(ctx context.Context, g graph_store.ContextGraphWriter, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) (int, error) {
 	if g == nil || len(specs) == 0 || len(importNodes) == 0 {
 		return 0, nil
 	}

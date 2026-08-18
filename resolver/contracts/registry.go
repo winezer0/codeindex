@@ -11,7 +11,7 @@ import (
 
 // BuildRegistry rebuilds a temporary Registry from KindContract nodes in the graph.
 // The return value is only used for the current resolution round and is not a long-term state source.
-func BuildRegistry(ctx context.Context, g graph_store.Store, repoPrefix string) (*contractmodel.Registry, error) {
+func BuildRegistry(ctx context.Context, g graph_store.ContextReader, repoPrefix string) (*contractmodel.Registry, error) {
 	reg := contractmodel.NewRegistry()
 	if g == nil {
 		return reg, nil
@@ -37,7 +37,7 @@ func BuildRegistry(ctx context.Context, g graph_store.Store, repoPrefix string) 
 }
 
 // ContractNodes returns contract candidate nodes within the specified repository scope.
-func ContractNodes(ctx context.Context, g graph_store.Store, repoPrefix string) ([]*basetypes.Node, error) {
+func ContractNodes(ctx context.Context, g graph_store.ContextReader, repoPrefix string) ([]*basetypes.Node, error) {
 	if g == nil {
 		return nil, nil
 	}
@@ -115,7 +115,7 @@ func attachSymbolFromEdges(edges []*basetypes.Edge, c *contractmodel.Contract) {
 	}
 }
 
-func incomingEdgesByContract(ctx context.Context, g graph_store.Store, nodes []*basetypes.Node) (map[string][]*basetypes.Edge, error) {
+func incomingEdgesByContract(ctx context.Context, g graph_store.ContextReader, nodes []*basetypes.Node) (map[string][]*basetypes.Edge, error) {
 	if len(nodes) == 0 {
 		return nil, nil
 	}

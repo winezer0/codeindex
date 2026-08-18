@@ -10,7 +10,7 @@ import (
 // ResolveSpeculativeDispatch creates speculative dispatch edges for
 // tagged blind-spot call shapes (computed member calls, getattr-style dispatch).
 // Returns the number of speculative edges created.
-func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) (int, error) {
+func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	if g == nil {
 		return 0, nil
 	}
@@ -112,7 +112,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) (int, 
 	return created, nil
 }
 
-func findByName(ctx context.Context, g graph_store.Store, name string) ([]*basetypes.Node, error) {
+func findByName(ctx context.Context, g graph_store.ContextReader, name string) ([]*basetypes.Node, error) {
 	var out []*basetypes.Node
 	nodes, err := graph_store.ReadNodesByNameStrict(ctx, g, name)
 	if err != nil {

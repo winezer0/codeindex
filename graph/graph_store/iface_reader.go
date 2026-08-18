@@ -72,6 +72,12 @@ type ContextReader interface {
 	VerifyEdgeIdentitiesContext(context.Context) error
 }
 
+// ContextReadSessionProvider executes multiple reads against one consistent
+// backend snapshot and closes the reader when the callback returns.
+type ContextReadSessionProvider interface {
+	WithContextReadSession(context.Context, func(ContextReader) error) error
+}
+
 // RequireContextQueryReader validates the strict query-reader contract.
 func RequireContextQueryReader(reader ContextQueryReader) (ContextQueryReader, error) {
 	if reader == nil {
@@ -96,6 +102,9 @@ type ContextProjectionSnapshotReader interface {
 // ErrContextReaderUnavailable identifies a backend that cannot honor
 // cancellation or return backend read errors through the context contract.
 var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")
+
+// ErrContextReadSessionClosed identifies a reader used after its callback ended.
+var ErrContextReadSessionClosed = errors.New("graph store: context read session closed")
 
 // ErrNilContext identifies an operation invoked without a caller context.
 var ErrNilContext = errors.New("graph store: nil context")

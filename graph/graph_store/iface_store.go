@@ -17,3 +17,16 @@ type Store interface {
 	MutationWriter
 	AcquireResolution(context.Context) (release func(), err error)
 }
+
+// ContextGraphWriter is the narrow graph contract for workflows that read
+// graph state and persist derived mutations.
+type ContextGraphWriter interface {
+	ContextReader
+	MutationWriter
+}
+
+// ContextResolutionCoordinator serializes resolver mutations without exposing
+// the complete persistence store.
+type ContextResolutionCoordinator interface {
+	AcquireResolution(context.Context) (release func(), err error)
+}

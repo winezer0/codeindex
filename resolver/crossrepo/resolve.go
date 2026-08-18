@@ -10,7 +10,7 @@ import (
 )
 
 type CrossRepoResolver struct {
-	g           graph_store.Store
+	g           graph_store.ContextGraphWriter
 	workspaceFn func(repoPrefix string) string
 }
 
@@ -23,9 +23,15 @@ type crossRepoRun struct {
 	cache  *scopeCache
 }
 
+type crossRepoInputs struct {
+	dirIdx *dirIndex
+	depIdx *depModuleIndex
+	edges  []*basetypes.Edge
+}
+
 // NewCrossRepoResolver creates a resolver whose operations receive their
 // cancellation context explicitly through ResolveAll.
-func NewCrossRepoResolver(g graph_store.Store) *CrossRepoResolver {
+func NewCrossRepoResolver(g graph_store.ContextGraphWriter) *CrossRepoResolver {
 	return &CrossRepoResolver{g: g}
 }
 
@@ -37,26 +43,18 @@ func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 	if ctx == nil {
 		return 0, graph_store.ErrNilContext
 	}
-	dirIdx, err := buildDirIndex(ctx, cr.g)
-	if err != nil {
-		return 0, err
-	}
-	depIdx, err := buildDepModuleIndex(ctx, cr.g)
+	inputs, err := buildCrossRepoInputs(ctx, cr.g)
 	if err != nil {
 		return 0, err
 	}
 	run := &crossRepoRun{
 		CrossRepoResolver: cr,
-		dirIdx:            dirIdx,
-		depIdx:            depIdx,
+		dirIdx:            inputs.dirIdx,
+		depIdx:            inputs.depIdx,
 		cache:             newScopeCache(cr.g),
 	}
 	count := 0
-	edges, err := graph_store.ReadAllEdgesStrict(ctx, cr.g)
-	if err != nil {
-		return 0, err
-	}
-	for _, e := range edges {
+	for _, e := range inputs.edges {
 		if err := ctx.Err(); err != nil {
 			return count, err
 		}
@@ -83,6 +81,27 @@ func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
 		}
 	}
 	return count, nil
+}
+
+func buildCrossRepoInputs(ctx context.Context, g graph_store.ContextGraphWriter) (crossRepoInputs, error) {
+	var inputs crossRepoInputs
+	build := func(reader graph_store.ContextReader) error {
+		var err error
+		inputs.dirIdx, err = buildDirIndex(ctx, reader)
+		if err != nil {
+			return err
+		}
+		inputs.depIdx, err = buildDepModuleIndex(ctx, reader)
+		if err != nil {
+			return err
+		}
+		inputs.edges, err = graph_store.ReadAllEdgesStrict(ctx, reader)
+		return err
+	}
+	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
+		return inputs, provider.WithContextReadSession(ctx, build)
+	}
+	return inputs, build(g)
 }
 
 func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (bool, error) {
@@ -176,7 +195,7 @@ func isResolved(to string) bool {
 		!isCanonicalUnresolvedTarget(to)
 }
 
-func callerPkgName(ctx context.Context, g graph_store.Store, nodeID string) (string, error) {
+func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
 		return "", err
@@ -204,7 +223,7 @@ func extractCrossRepoName(nodeID string) string {
 	return ""
 }
 
-func callerWorkspace(ctx context.Context, g graph_store.Store, nodeID string, wsFn func(string) string) (string, error) {
+func callerWorkspace(ctx context.Context, g graph_store.ContextReader, nodeID string, wsFn func(string) string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
 		return "", err
@@ -221,7 +240,7 @@ func callerWorkspace(ctx context.Context, g graph_store.Store, nodeID string, ws
 	return "", nil
 }
 
-func sameWorkspace(ctx context.Context, g graph_store.Store, nodeID, wsID string) (bool, error) {
+func sameWorkspace(ctx context.Context, g graph_store.ContextReader, nodeID, wsID string) (bool, error) {
 	if wsID == "" {
 		return true, nil
 	}

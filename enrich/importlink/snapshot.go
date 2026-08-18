@@ -1,0 +1,114 @@
+package importlink
+
+import (
+	"context"
+	"strings"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type importReadSnapshot struct {
+	edges   []*basetypes.Edge
+	files   []*basetypes.Node
+	modules []*basetypes.Node
+	callers map[string]*basetypes.Node
+}
+
+func withImportReadSession(ctx context.Context, g graph_store.ContextGraphWriter, fn func(graph_store.ContextReader) error) error {
+	if provider, ok := g.(graph_store.ContextReadSessionProvider); ok {
+		return provider.WithContextReadSession(ctx, fn)
+	}
+	return fn(g)
+}
+
+func readImportSnapshot(ctx context.Context, g graph_store.ContextGraphWriter, files, modules, callers bool) (importReadSnapshot, error) {
+	var snapshot importReadSnapshot
+	err := withImportReadSession(ctx, g, func(reader graph_store.ContextReader) error {
+		var err error
+		snapshot.edges, err = reader.EdgesByKindContext(ctx, basetypes.EdgeImports)
+		if err != nil {
+			return err
+		}
+		if files {
+			snapshot.files, err = reader.NodesByKindContext(ctx, basetypes.KindFile)
+			if err != nil {
+				return err
+			}
+		}
+		if modules {
+			snapshot.modules, err = reader.NodesByKindContext(ctx, basetypes.KindModule)
+			if err != nil {
+				return err
+			}
+		}
+		if callers {
+			ids := make([]string, 0, len(snapshot.edges))
+			seen := make(map[string]struct{}, len(snapshot.edges))
+			for _, edge := range snapshot.edges {
+				if edge == nil || edge.From == "" {
+					continue
+				}
+				if _, ok := seen[edge.From]; ok {
+					continue
+				}
+				seen[edge.From] = struct{}{}
+				ids = append(ids, edge.From)
+			}
+			snapshot.callers, err = reader.GetNodesByIDsContext(ctx, ids)
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return snapshot, err
+}
+
+func findFileNodeInNodes(nodes []*basetypes.Node, filePath string) *basetypes.Node {
+	for _, node := range nodes {
+		if node != nil && (node.FilePath == filePath || node.ID == filePath) {
+			return node
+		}
+	}
+	return nil
+}
+
+func findFileNodeInDir(nodes []*basetypes.Node, dir string) *basetypes.Node {
+	if dir == "." || dir == "" {
+		for _, node := range nodes {
+			if node != nil && node.FilePath != "" && !strings.Contains(node.FilePath, "/") {
+				return node
+			}
+		}
+	}
+	prefix := dir + "/"
+	for _, node := range nodes {
+		if node != nil && node.FilePath != "" && (node.FilePath == dir || strings.HasPrefix(node.FilePath, prefix)) {
+			return node
+		}
+	}
+	return nil
+}
+
+func findModuleByNodes(nodes []*basetypes.Node, importPath string) *basetypes.Node {
+	var best *basetypes.Node
+	bestLen := 0
+	for _, node := range nodes {
+		if node == nil || node.Kind != basetypes.KindModule {
+			continue
+		}
+		name := node.Name
+		if name == "" {
+			name = parseModulePath(node.ID)
+		}
+		if importPath == name {
+			return node
+		}
+		if len(name) > bestLen && strings.HasPrefix(importPath, name+"/") {
+			best = node
+			bestLen = len(name)
+		}
+	}
+	return best
+}

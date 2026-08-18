@@ -37,7 +37,7 @@ type shadowSwapResult struct {
 	// shadow is the pure in-memory shadow graph (valid only when active=true)
 	shadow *graph_memory.Graph
 	// disk is the original disk target store (valid only when active=true)
-	disk graph_store.Store
+	disk graph_store.ContextGraphWriter
 	// shadowLoader is the shadow-transfer capability of disk (valid only when active=true)
 	shadowLoader graph_store.ShadowLoadCapable
 	// scopedLoader atomically replaces the repository during the shadow load.

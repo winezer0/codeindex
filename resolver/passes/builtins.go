@@ -9,7 +9,7 @@ import (
 )
 
 // ResolveBuiltins resolves Go builtin identifiers (make, new, panic, etc.) to canonical nodes.
-func ResolveBuiltins(ctx context.Context, g graph_store.Store) (int, error) {
+func ResolveBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	count := 0
 	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {

@@ -11,7 +11,7 @@ import (
 
 // GuardCrossPackageCalls checks and rolls back weak-confidence cross-package
 // call edges that are not reachable via imports. Returns the number of rolled-back edges.
-func GuardCrossPackageCalls(ctx context.Context, g graph_store.Store) (int, error) {
+func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	closure, err := buildImportClosure(ctx, g)
 	if err != nil {
 		return 0, err
@@ -52,7 +52,7 @@ func GuardCrossPackageCalls(ctx context.Context, g graph_store.Store) (int, erro
 	return rolledBack, nil
 }
 
-func buildImportClosure(ctx context.Context, g graph_store.Store) (map[string]map[string]struct{}, error) {
+func buildImportClosure(ctx context.Context, g graph_store.ContextReader) (map[string]map[string]struct{}, error) {
 	closure := make(map[string]map[string]struct{})
 	add := func(file, dir string) {
 		if file == "" || dir == "" {
@@ -123,7 +123,7 @@ func isBareNameTarget(target string) bool {
 	return true
 }
 
-func edgeCallerFile(ctx context.Context, g graph_store.Store, e *basetypes.Edge) (string, error) {
+func edgeCallerFile(ctx context.Context, g graph_store.ContextReader, e *basetypes.Edge) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 	if err != nil {
 		return "", err

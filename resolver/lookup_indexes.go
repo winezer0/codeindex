@@ -17,7 +17,7 @@ type importedSymbol struct {
 	targetFileID string
 }
 
-func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) error {
+func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) error {
 	add := func(callerFile, dir string) {
 		callerFile = canonicalGraphPath(callerFile)
 		dir = canonicalGraphPath(dir)
@@ -188,7 +188,7 @@ func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbo
 }
 
 // localImportModulePath returns the package path of a local import module.
-func localImportModulePath(ctx context.Context, g graph_store.Store, edge *basetypes.Edge) (string, error) {
+func localImportModulePath(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge) (string, error) {
 	if edge == nil || basetypes.IsExternalSource(edge.Source) {
 		return "", nil
 	}

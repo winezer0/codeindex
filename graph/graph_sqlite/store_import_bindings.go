@@ -100,7 +100,7 @@ func (s *Store) FindImportBindingContext(ctx context.Context, repoPrefix, projec
 	if err := contextErr(ctx); err != nil {
 		return graph_store.ImportBinding{}, false, err
 	}
-	row := s.db.QueryRowContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=? AND local_name=?`+importBindingOrder+` LIMIT 1`, repoPrefix, projectID, canonicalImportPath(filePath), localName)
+	row := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=? AND local_name=?`+importBindingOrder+` LIMIT 1`, repoPrefix, projectID, canonicalImportPath(filePath), localName)
 	var b graph_store.ImportBinding
 	err := row.Scan(&b.RepoPrefix, &b.ProjectID, &b.FilePath, &b.Language, &b.ImportPath, &b.LocalName, &b.ImportedName, &b.DeclaredPackageName, &b.StartLine, &b.StartCol, &b.BindingKind, &b.ResolutionSource, &b.Confidence)
 	if err == sql.ErrNoRows {
@@ -114,7 +114,7 @@ func (s *Store) ListImportBindingsContext(ctx context.Context, repoPrefix, proje
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=?`+importBindingOrder, repoPrefix, projectID, canonicalImportPath(filePath))
+	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=?`+importBindingOrder, repoPrefix, projectID, canonicalImportPath(filePath))
 	if err != nil {
 		return nil, backendErr("import_bindings_list", err)
 	}

@@ -17,7 +17,7 @@ type scopeNode struct {
 
 // BindBareNameScopeRefs rebinds UNRS::<bareName> edges to matching
 // KindLocal/KindParam nodes within the enclosing function scope.
-func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) (int, error) {
+func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	owned := map[string][]scopeNode{}
 	locals, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindLocal)
 	if err != nil {
@@ -79,7 +79,7 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) (int, error
 	return len(batch), nil
 }
 
-func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.Store) (string, error) {
+func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.ContextGraphWriter) (string, error) {
 	if e == nil {
 		return "", nil
 	}
@@ -152,7 +152,7 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 	return paramID
 }
 
-func enclosingFunction(ctx context.Context, id string, g graph_store.Store) (string, error) {
+func enclosingFunction(ctx context.Context, id string, g graph_store.ContextReader) (string, error) {
 	edges, err := graph_store.ReadOutEdgesStrict(ctx, g, id)
 	if err != nil {
 		return "", err

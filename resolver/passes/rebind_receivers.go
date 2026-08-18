@@ -12,7 +12,7 @@ import (
 // ResolveMethodCallRebind fixes Go EdgeMemberOf edges where the target is a
 // placeholder <methodfile>::TypeName ID, rebinding them to the canonical type node.
 // Returns the number of rebound edges.
-func ResolveMethodCallRebind(ctx context.Context, g graph_store.Store) (int, error) {
+func ResolveMethodCallRebind(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	type pkgKey struct{ pkg, name string }
 	typesIdx := make(map[pkgKey]string)
 	for _, kind := range []basetypes.NodeKind{basetypes.KindType, basetypes.KindInterface} {
