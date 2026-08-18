@@ -23,7 +23,7 @@ func (g *Graph) BackendName() string { return "memory" }
 
 func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
 	if ctx == nil {
-		ctx = context.Background()
+		return nil, graph_store.ErrNilContext
 	}
 	select {
 	case <-ctx.Done():

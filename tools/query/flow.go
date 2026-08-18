@@ -20,10 +20,13 @@ func (s *Service) FlowBetween(ctx context.Context, req toolscontract.FlowBetween
 		return toolscontract.FlowBetweenResult{}, toolscontract.ErrEmptyQuery
 	}
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
-	result := s.flow.FindPaths(dataflow.Query{
+	result, err := s.flow.FindPathsContext(ctx, dataflow.Query{
 		SourceIDs: []string{req.SourceID}, TargetIDs: []string{req.SinkID},
 		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, MinTier: req.MinTier,
 	})
+	if err != nil {
+		return toolscontract.FlowBetweenResult{}, wrapBackendError("dataflow", err)
+	}
 	return toolscontract.FlowBetweenResult{
 		Paths: result.Paths, ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,
 		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
@@ -43,10 +46,13 @@ func (s *Service) FindDataflowPaths(ctx context.Context, req toolscontract.Dataf
 		return toolscontract.DataflowPathsResult{}, toolscontract.ErrEmptyQuery
 	}
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
-	result := s.flow.FindPaths(dataflow.Query{
+	result, err := s.flow.FindPathsContext(ctx, dataflow.Query{
 		SourceIDs: req.SourceIDs, TargetIDs: req.TargetIDs,
 		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, MinTier: req.MinTier,
 	})
+	if err != nil {
+		return toolscontract.DataflowPathsResult{}, wrapBackendError("dataflow", err)
+	}
 	return toolscontract.DataflowPathsResult{
 		Paths: result.Paths, ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,
 		Truncated: result.Truncated, TruncationReason: result.TruncationReason,

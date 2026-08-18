@@ -82,7 +82,7 @@ func (s *Store) SearchIndexAvailableContext(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, backendErr("search_index_available", err)
 	}
 	return name == "node_search_fts", contextErr(ctx)
 }
@@ -130,7 +130,7 @@ func (s *Store) SearchSymbolsContext(ctx context.Context, query graph_store.Symb
 		if strings.Contains(strings.ToLower(err.Error()), "no such table") {
 			return nil, errSearchIndexUnavailable
 		}
-		return nil, err
+		return nil, backendErr("search_symbols", err)
 	}
 	defer rows.Close()
 	result := make([]graph_store.SymbolHit, 0, limit)
@@ -141,12 +141,12 @@ func (s *Store) SearchSymbolsContext(ctx context.Context, query graph_store.Symb
 		var nodeID string
 		var rank float64
 		if err := rows.Scan(&nodeID, &rank); err != nil {
-			return nil, err
+			return nil, backendErr("search_symbols_scan", err)
 		}
 		result = append(result, graph_store.SymbolHit{NodeID: nodeID, Score: bm25Score(rank)})
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, backendErr("search_symbols_rows", err)
 	}
 	return result, nil
 }

@@ -3,7 +3,8 @@ package contract
 import (
 	"context"
 	"errors"
-	"fmt"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
 var (
@@ -18,38 +19,18 @@ var (
 	// ErrCapabilityUnavailable indicates that an optional backend capability is not available.
 	ErrCapabilityUnavailable = errors.New("capability unavailable")
 	// ErrBackendUnavailable indicates that the graph backend cannot serve the operation.
-	ErrBackendUnavailable = errors.New("backend unavailable")
+	ErrBackendUnavailable = graph_store.ErrBackendUnavailable
 )
 
-// BackendError preserves the failed backend operation while exposing a stable transport code.
-type BackendError struct {
-	Op  string
-	Err error
-}
-
-func (e *BackendError) Error() string {
-	if e == nil {
-		return ErrBackendUnavailable.Error()
-	}
-	if e.Op == "" {
-		return fmt.Sprintf("%s: %v", ErrBackendUnavailable, e.Err)
-	}
-	return fmt.Sprintf("%s: %s: %v", ErrBackendUnavailable, e.Op, e.Err)
-}
-
-func (e *BackendError) Unwrap() error {
-	if e == nil {
-		return ErrBackendUnavailable
-	}
-	return errors.Join(ErrBackendUnavailable, e.Err)
-}
+// BackendError is the shared graph backend error contract.
+type BackendError = graph_store.BackendError
 
 // WrapBackendError marks a backend failure without losing its original cause.
 func WrapBackendError(op string, err error) error {
 	if err == nil {
 		return nil
 	}
-	return &BackendError{Op: op, Err: err}
+	return graph_store.WrapBackendError("query", op, err)
 }
 
 // ErrorCode returns the stable transport-neutral code for a contract error.

@@ -90,19 +90,21 @@ func IsDataflowKind(k basetypes.EdgeKind) bool {
 
 // FlowBetween 正向BFS查询源节点到汇节点的最短数据流路径，最多返回maxPaths条；超过maxDepth无可达路径返回nil
 // maxDepth/maxPaths传0自动填充默认安全阈值
-func (e *Engine) FlowBetween(sourceID, sinkID string, maxDepth, maxPaths int) []Path {
-	return e.FlowBetweenWithTier(sourceID, sinkID, maxDepth, maxPaths, "")
+// FlowBetweenContext is the context-aware, error-returning flow query API.
+func (e *Engine) FlowBetweenContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int) ([]Path, error) {
+	return e.FlowBetweenWithTierContext(ctx, sourceID, sinkID, maxDepth, maxPaths, "")
 }
 
 // FlowBetweenWithTier 带来源分层过滤的flow_between扩展接口
 // 遍历阶段跳过Origin分层低于minTier的边，提前剪枝不可能生成完整高可信度链路的分支；
 // minTier传空等价原生FlowBetween，不启用分层过滤；每条保留边会携带分层标签供上层直接读取
-func (e *Engine) FlowBetweenWithTier(sourceID, sinkID string, maxDepth, maxPaths int, minTier string) []Path {
-	result := e.FindPaths(Query{
+// FlowBetweenWithTierContext is the context-aware tier-filtered flow query API.
+func (e *Engine) FlowBetweenWithTierContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int, minTier string) ([]Path, error) {
+	result, err := e.FindPathsContext(ctx, Query{
 		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID},
 		MaxDepth: maxDepth, Limit: maxPaths, MinTier: minTier,
 	})
-	return result.Paths
+	return result.Paths, err
 }
 
 // edgeOrigin 读取边Origin来源标识；兼容旧版无Origin字段图数据，通过元数据自动推算默认来源分层
@@ -166,9 +168,13 @@ func confidenceFromOrigin(origin, kind string) float64 {
 
 // ResolveCandidates 遍历图，返回最多limit个匹配表达式的符号节点，直接携带节点完整信息避免二次查询
 // 仅遍历污点分析允许的8类节点，不扫描文件、包、导入等无数值语义节点，减少IO开销；匹配后置过滤在内存执行
-func (e *Engine) ResolveCandidates(p TaintPattern, limit int) []*basetypes.Node {
+// ResolveCandidatesContext resolves taint pattern candidates and propagates graph errors.
+func (e *Engine) ResolveCandidatesContext(ctx context.Context, p TaintPattern, limit int) ([]*basetypes.Node, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	if e == nil || e.g == nil || p.Empty() {
-		return nil
+		return nil, nil
 	}
 	if limit <= 0 {
 		limit = 100
@@ -178,9 +184,9 @@ func (e *Engine) ResolveCandidates(p TaintPattern, limit int) []*basetypes.Node 
 		if len(out) >= limit {
 			break
 		}
-		nodes, err := e.g.NodesByKindContext(context.Background(), k)
+		nodes, err := e.g.NodesByKindContext(ctx, k)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		for _, n := range nodes {
 			if n == nil {
@@ -196,7 +202,7 @@ func (e *Engine) ResolveCandidates(p TaintPattern, limit int) []*basetypes.Node 
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	return out, nil
 }
 
 // taintEligibleKinds 污点分析候选节点白名单，仅这类节点可作为数据流源头/汇点
@@ -216,14 +222,19 @@ type TaintFinding struct {
 // TaintPaths 批量污点查询：分别解析源头、汇点表达式候选，对每一组源-汇执行flow_between
 // 自动扩展汇点函数的所有形参节点（Agent直觉：匹配DBQuery函数代表所有入参接收污染数据）
 // 返回最多limit组结果，按最优路径长度、置信度排序
-func (e *Engine) TaintPaths(sourcePattern, sinkPattern TaintPattern, maxDepth, limit int) []TaintFinding {
-	return e.TaintPathsWithTier(sourcePattern, sinkPattern, maxDepth, limit, "")
+// TaintPathsContext is the context-aware, error-returning taint query API.
+func (e *Engine) TaintPathsContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int) ([]TaintFinding, error) {
+	return e.TaintPathsWithTierContext(ctx, sourcePattern, sinkPattern, maxDepth, limit, "")
 }
 
 // TaintPathsWithTier 带分层过滤的批量污点查询，minTier传空等价原生TaintPaths
-func (e *Engine) TaintPathsWithTier(sourcePattern, sinkPattern TaintPattern, maxDepth, limit int, minTier string) []TaintFinding {
+// TaintPathsWithTierContext is the context-aware tier-filtered taint query API.
+func (e *Engine) TaintPathsWithTierContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int, minTier string) ([]TaintFinding, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	if e == nil || e.g == nil {
-		return nil
+		return nil, nil
 	}
 	if maxDepth <= 0 {
 		maxDepth = DefaultMaxDepth
@@ -231,11 +242,20 @@ func (e *Engine) TaintPathsWithTier(sourcePattern, sinkPattern TaintPattern, max
 	if limit <= 0 {
 		limit = 20
 	}
-	sources := e.ResolveCandidates(sourcePattern, 0)
-	rawSinks := e.ResolveCandidates(sinkPattern, 0)
-	sinks := e.expandSinkCandidates(rawSinks)
+	sources, err := e.ResolveCandidatesContext(ctx, sourcePattern, 0)
+	if err != nil {
+		return nil, err
+	}
+	rawSinks, err := e.ResolveCandidatesContext(ctx, sinkPattern, 0)
+	if err != nil {
+		return nil, err
+	}
+	sinks, err := e.expandSinkCandidatesContext(ctx, rawSinks)
+	if err != nil {
+		return nil, err
+	}
 	if len(sources) == 0 || len(sinks) == 0 {
-		return nil
+		return nil, nil
 	}
 	var findings []TaintFinding
 	for _, src := range sources {
@@ -243,7 +263,10 @@ func (e *Engine) TaintPathsWithTier(sourcePattern, sinkPattern TaintPattern, max
 			if src.ID == sink.ID {
 				continue
 			}
-			paths := e.FlowBetweenWithTier(src.ID, sink.ID, maxDepth, DefaultMaxPaths, minTier)
+			paths, err := e.FlowBetweenWithTierContext(ctx, src.ID, sink.ID, maxDepth, DefaultMaxPaths, minTier)
+			if err != nil {
+				return nil, err
+			}
 			if len(paths) == 0 {
 				continue
 			}
@@ -264,14 +287,17 @@ func (e *Engine) TaintPathsWithTier(sourcePattern, sinkPattern TaintPattern, max
 	if len(findings) > limit {
 		findings = findings[:limit]
 	}
-	return findings
+	return findings, nil
 }
 
 // expandSinkCandidates 汇点候选扩展逻辑：匹配到函数/方法时自动追加其所有形参节点，ID去重
 // 原始函数节点保留（少数场景数值直接流向函数符号本身）
-func (e *Engine) expandSinkCandidates(raw []*basetypes.Node) []*basetypes.Node {
+func (e *Engine) expandSinkCandidatesContext(ctx context.Context, raw []*basetypes.Node) ([]*basetypes.Node, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	if len(raw) == 0 || e == nil || e.g == nil {
-		return raw
+		return raw, nil
 	}
 	seen := make(map[string]struct{}, len(raw)*2)
 	out := make([]*basetypes.Node, 0, len(raw)*2)
@@ -290,22 +316,25 @@ func (e *Engine) expandSinkCandidates(raw []*basetypes.Node) []*basetypes.Node {
 		if n.Kind != basetypes.KindFunction && n.Kind != basetypes.KindMethod {
 			continue
 		}
-		edges, err := e.g.GetInEdgesContext(context.Background(), n.ID)
+		edges, err := e.g.GetInEdgesContext(ctx, n.ID)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		for _, edge := range edges {
 			if edge.Kind != basetypes.EdgeParamOf {
 				continue
 			}
-			pNode, _ := e.g.GetNodeContext(context.Background(), edge.From)
+			pNode, err := e.g.GetNodeContext(ctx, edge.From)
+			if err != nil {
+				return nil, err
+			}
 			if pNode == nil || pNode.Kind != basetypes.KindParam {
 				continue
 			}
 			add(pNode)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // bestPath 返回一组结果中排序最优的单条路径，无路径返回空结构体

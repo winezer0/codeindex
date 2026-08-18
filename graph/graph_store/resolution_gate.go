@@ -15,7 +15,7 @@ type ResolutionGate struct {
 // Acquire waits for ownership and returns an idempotent release function.
 func (g *ResolutionGate) Acquire(ctx context.Context) (func(), error) {
 	if ctx == nil {
-		ctx = context.Background()
+		return nil, ErrNilContext
 	}
 	g.once.Do(func() {
 		g.token = make(chan struct{}, 1)

@@ -146,23 +146,11 @@ func projectorIncoming(ctx context.Context, projector ContextProjector, nodeID s
 	return projector.IncomingContext(ctx, nodeID, policy)
 }
 
-// outgoing reads through the context-aware capability when the backend provides it.
-func (v *GraphView) outgoing(ctx context.Context, nodeID string) []*basetypes.Edge {
-	edges, _ := v.outgoingContext(ctx, nodeID)
-	return edges
-}
-
 func (v *GraphView) outgoingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {
 	if v.contextReader != nil {
 		return v.contextReader.GetOutEdgesContext(ctx, nodeID)
 	}
 	return nil, nil
-}
-
-// incoming reads through the context-aware capability when the backend provides it.
-func (v *GraphView) incoming(ctx context.Context, nodeID string) []*basetypes.Edge {
-	edges, _ := v.incomingContext(ctx, nodeID)
-	return edges
 }
 
 func (v *GraphView) incomingContext(ctx context.Context, nodeID string) ([]*basetypes.Edge, error) {

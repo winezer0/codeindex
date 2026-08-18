@@ -27,7 +27,7 @@ func ResolveContracts(input ContractInput) (matching.MatchResult, error) {
 	reader := sourceReader{rootPath: input.RootPath}
 	ctx := input.Context
 	if ctx == nil {
-		ctx = context.Background()
+		return matching.MatchResult{}, graph_store.ErrNilContext
 	}
 	release, err := input.Graph.AcquireResolution(ctx)
 	if err != nil {

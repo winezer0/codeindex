@@ -46,7 +46,10 @@ func TestResolveContractsSerializesNestedMetadataMutation(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			ResolveContracts(ContractInput{Graph: g})
+			_, err := ResolveContracts(ContractInput{Context: context.Background(), Graph: g})
+			if err != nil {
+				t.Errorf("resolve contracts: %v", err)
+			}
 		}()
 	}
 	wg.Wait()

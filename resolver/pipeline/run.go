@@ -45,7 +45,7 @@ func Run(input Input) (Result, error) {
 	}
 	ctx := input.Context
 	if ctx == nil {
-		ctx = context.Background()
+		return Result{}, graph_store.ErrNilContext
 	}
 	r := input.Resolver
 	if r == nil {
@@ -133,7 +133,7 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 	}
 	ctx := input.Context
 	if ctx == nil {
-		ctx = context.Background()
+		return Result{Resolver: input.Resolver}, graph_store.ErrNilContext
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{Resolver: input.Resolver}, err

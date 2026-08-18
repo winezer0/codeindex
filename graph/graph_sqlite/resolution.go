@@ -1,10 +1,14 @@
 package graph_sqlite
 
-import "context"
+import (
+	"context"
+
+	"github.com/winezer0/codeindex/graph/graph_store"
+)
 
 func (s *Store) AcquireResolution(ctx context.Context) (func(), error) {
 	if ctx == nil {
-		ctx = context.Background()
+		return nil, graph_store.ErrNilContext
 	}
 	select {
 	case <-ctx.Done():

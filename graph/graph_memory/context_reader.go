@@ -312,7 +312,7 @@ func (g *Graph) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 
 func contextErr(ctx context.Context) error {
 	if ctx == nil {
-		return nil
+		return graph_store.ErrNilContext
 	}
 	return ctx.Err()
 }

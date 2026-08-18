@@ -106,6 +106,7 @@ func addContractFact(idx *Indexer, nodeID, contractID string, role contractmodel
 func resolveTestContracts(idx *Indexer) {
 	repo := idx.prectx.Repo
 	resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
+		Context:    context.Background(),
 		Graph:      idx.graph,
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,

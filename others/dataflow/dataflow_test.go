@@ -35,7 +35,7 @@ func TestEngine_FlowBetween_Direct(t *testing.T) {
 	g := newGraphWithNodes("A", "B")
 	addEdge(g, basetypes.EdgeValueFlow, "A", "B")
 	e := New(g)
-	paths := e.FlowBetween("A", "B", 0, 0)
+	paths := mustFlow(t, e, "A", "B", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected 1 path, got %d", len(paths))
 	}
@@ -53,7 +53,7 @@ func TestEngine_FlowBetween_MultiHop(t *testing.T) {
 	addEdge(g, basetypes.EdgeArgOf, "B", "C")
 	addEdge(g, basetypes.EdgeReturnsTo, "C", "D")
 	e := New(g)
-	paths := e.FlowBetween("A", "D", 0, 0)
+	paths := mustFlow(t, e, "A", "D", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected 1 path, got %d: %+v", len(paths), paths)
 	}
@@ -66,7 +66,7 @@ func TestEngine_FlowBetween_NoPath(t *testing.T) {
 	g := newGraphWithNodes("A", "B", "C")
 	addEdge(g, basetypes.EdgeValueFlow, "A", "B")
 	e := New(g)
-	paths := e.FlowBetween("A", "C", 0, 0)
+	paths := mustFlow(t, e, "A", "C", 0, 0)
 	if len(paths) != 0 {
 		t.Errorf("expected no paths, got %+v", paths)
 	}
@@ -81,11 +81,11 @@ func TestEngine_FlowBetween_DepthBound(t *testing.T) {
 	addEdge(g, basetypes.EdgeValueFlow, "D", "E")
 	addEdge(g, basetypes.EdgeValueFlow, "E", "F")
 	e := New(g)
-	paths := e.FlowBetween("A", "F", 3, 0)
+	paths := mustFlow(t, e, "A", "F", 3, 0)
 	if len(paths) != 0 {
 		t.Errorf("max_depth=3 should not reach F at hop 5, got %+v", paths)
 	}
-	paths = e.FlowBetween("A", "F", 5, 0)
+	paths = mustFlow(t, e, "A", "F", 5, 0)
 	if len(paths) != 1 {
 		t.Errorf("max_depth=5 should reach F, got %+v", paths)
 	}
@@ -100,7 +100,7 @@ func TestEngine_FlowBetween_MultiplePaths(t *testing.T) {
 	addEdge(g, basetypes.EdgeValueFlow, "A", "C")
 	addEdge(g, basetypes.EdgeValueFlow, "C", "D")
 	e := New(g)
-	paths := e.FlowBetween("A", "D", 0, 0)
+	paths := mustFlow(t, e, "A", "D", 0, 0)
 	if len(paths) != 2 {
 		t.Fatalf("expected 2 paths through diamond, got %d: %+v", len(paths), paths)
 	}
@@ -111,7 +111,7 @@ func TestEngine_FlowBetween_IgnoresNonDataflow(t *testing.T) {
 	// Calls is not a dataflow edge; the BFS must skip it.
 	addEdge(g, basetypes.EdgeCalls, "A", "B")
 	e := New(g)
-	if got := e.FlowBetween("A", "B", 0, 0); len(got) != 0 {
+	if got := mustFlow(t, e, "A", "B", 0, 0); len(got) != 0 {
 		t.Errorf("expected no paths on call-only graph, got %+v", got)
 	}
 }
@@ -119,7 +119,7 @@ func TestEngine_FlowBetween_IgnoresNonDataflow(t *testing.T) {
 func TestEngine_FlowBetween_SelfPath(t *testing.T) {
 	g := newGraphWithNodes("A")
 	e := New(g)
-	paths := e.FlowBetween("A", "A", 0, 0)
+	paths := mustFlow(t, e, "A", "A", 0, 0)
 	if len(paths) != 1 || len(paths[0].IDs) != 1 {
 		t.Errorf("expected one trivial self-path, got %+v", paths)
 	}
@@ -144,7 +144,7 @@ func TestEngine_TaintPaths_PatternMatch(t *testing.T) {
 	e := New(g)
 	src := ParsePattern("name:Env")
 	sink := ParsePattern("name:Query")
-	findings := e.TaintPaths(src, sink, 0, 0)
+	findings := mustTaint(t, e, src, sink, 0, 0)
 	if len(findings) != 1 {
 		t.Fatalf("expected 1 finding, got %d: %+v", len(findings), findings)
 	}
@@ -173,7 +173,7 @@ func TestEngine_TaintPaths_RanksByLength(t *testing.T) {
 	e := New(g)
 	src := ParsePattern("name:src")
 	sink := ParsePattern("exact:sink")
-	findings := e.TaintPaths(src, sink, 0, 0)
+	findings := mustTaint(t, e, src, sink, 0, 0)
 	if len(findings) != 2 {
 		t.Fatalf("expected 2 findings, got %d", len(findings))
 	}

@@ -25,7 +25,7 @@ func (s *Store) GetNodeContext(ctx context.Context, id string) (*basetypes.Node,
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
-		return nil, err
+		return nil, backendErr("get_node", err)
 	}
 	return node, nil
 }
@@ -91,7 +91,7 @@ func (s *Store) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node,
 	}
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, backendErr("projection_begin", err)
 	}
 	committed := false
 	defer func() {
@@ -111,7 +111,7 @@ func (s *Store) ProjectionInputsContext(ctx context.Context) ([]*basetypes.Node,
 		return nil, nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, nil, err
+		return nil, nil, backendErr("projection_commit", err)
 	}
 	committed = true
 	return nodes, edges, nil
@@ -124,14 +124,14 @@ func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) 
 	}
 	rows, err := s.stmtAllNodes.QueryContext(ctx)
 	if err != nil {
-		return nil, err
+		return nil, backendErr("all_nodes", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []*basetypes.Node
 	for rows.Next() {
 		node, scanErr := scanNode(rows)
 		if scanErr != nil {
-			return nil, scanErr
+			return nil, backendErr("all_nodes_scan", scanErr)
 		}
 		out = append(out, node)
 		if err := contextErr(ctx); err != nil {
@@ -139,7 +139,7 @@ func (s *Store) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) 
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, backendErr("all_nodes_rows", err)
 	}
 	return out, contextErr(ctx)
 }
@@ -151,14 +151,14 @@ func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 	}
 	rows, err := s.stmtAllEdges.QueryContext(ctx)
 	if err != nil {
-		return nil, err
+		return nil, backendErr("all_edges", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []*basetypes.Edge
 	for rows.Next() {
 		edge, scanErr := scanEdge(rows)
 		if scanErr != nil {
-			return nil, scanErr
+			return nil, backendErr("all_edges_scan", scanErr)
 		}
 		out = append(out, edge)
 		if err := contextErr(ctx); err != nil {
@@ -166,7 +166,7 @@ func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, backendErr("all_edges_rows", err)
 	}
 	return out, contextErr(ctx)
 }
@@ -179,16 +179,16 @@ func (s *Store) StatsContext(ctx context.Context) (graph_store.GraphStats, error
 		return stats, err
 	}
 	if err := s.stmtNodeCount.QueryRowContext(ctx).Scan(&stats.TotalNodes); err != nil {
-		return stats, err
+		return stats, backendErr("stats_node_count", err)
 	}
 	if err := s.stmtEdgeCount.QueryRowContext(ctx).Scan(&stats.TotalEdges); err != nil {
-		return stats, err
+		return stats, backendErr("stats_edge_count", err)
 	}
 	if err := scanStatsContext(ctx, s.stmtStatsByKind, func(kind string, count int) { stats.ByKind[kind] = count }); err != nil {
-		return stats, err
+		return stats, backendErr("stats_by_kind", err)
 	}
 	if err := scanStatsContext(ctx, s.stmtStatsByLanguage, func(language string, count int) { stats.ByLanguage[language] = count }); err != nil {
-		return stats, err
+		return stats, backendErr("stats_by_language", err)
 	}
 	return stats, contextErr(ctx)
 }
@@ -202,14 +202,14 @@ func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.Gr
 	}
 	rows, err := s.stmtRepoStatsNodes.QueryContext(ctx)
 	if err != nil {
-		return out, err
+		return out, backendErr("repo_stats_nodes", err)
 	}
 	for rows.Next() {
 		var repo, kind, language string
 		var count int
 		if err := rows.Scan(&repo, &kind, &language, &count); err != nil {
 			_ = rows.Close()
-			return out, err
+			return out, backendErr("repo_stats_nodes_scan", err)
 		}
 		stats := out[repo]
 		if stats.ByKind == nil {
@@ -223,19 +223,19 @@ func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.Gr
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
-		return out, err
+		return out, backendErr("repo_stats_nodes_rows", err)
 	}
 	_ = rows.Close()
 	rows, err = s.stmtRepoStatsEdges.QueryContext(ctx)
 	if err != nil {
-		return out, err
+		return out, backendErr("repo_stats_edges", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var repo string
 		var count int
 		if err := rows.Scan(&repo, &count); err != nil {
-			return out, err
+			return out, backendErr("repo_stats_edges_scan", err)
 		}
 		stats := out[repo]
 		if stats.ByKind == nil {
@@ -246,7 +246,7 @@ func (s *Store) RepoStatsContext(ctx context.Context) (map[string]graph_store.Gr
 		out[repo] = stats
 	}
 	if err := rows.Err(); err != nil {
-		return out, err
+		return out, backendErr("repo_stats_edges_rows", err)
 	}
 	return out, contextErr(ctx)
 }
@@ -340,18 +340,18 @@ func (s *Store) GetRepoNodesContext(ctx context.Context, repo string) ([]*basety
 func (s *Store) RepoPrefixesContext(ctx context.Context) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT repo_prefix FROM nodes WHERE repo_prefix <> '' ORDER BY repo_prefix`)
 	if err != nil {
-		return nil, err
+		return nil, backendErr("repo_prefixes", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []string
 	for rows.Next() {
 		var value string
 		if err := rows.Scan(&value); err != nil {
-			return nil, err
+			return nil, backendErr("repo_prefixes_scan", err)
 		}
 		out = append(out, value)
 	}
-	return out, rows.Err()
+	return out, backendErr("repo_prefixes_rows", rows.Err())
 }
 
 func (s *Store) GetRepoEdgesContext(ctx context.Context, repo string) ([]*basetypes.Edge, error) {
@@ -374,13 +374,13 @@ func (s *Store) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basety
 func (s *Store) NodeCountContext(ctx context.Context) (int, error) {
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes`).Scan(&count)
-	return count, err
+	return count, backendErr("node_count", err)
 }
 
 func (s *Store) EdgeCountContext(ctx context.Context) (int, error) {
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges`).Scan(&count)
-	return count, err
+	return count, backendErr("edge_count", err)
 }
 
 func (s *Store) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
@@ -400,18 +400,18 @@ func (s *Store) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 func scanStatsContext(ctx context.Context, stmt *sql.Stmt, add func(string, int)) error {
 	rows, err := stmt.QueryContext(ctx)
 	if err != nil {
-		return err
+		return backendErr("stats_query", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var key string
 		var count int
 		if err := rows.Scan(&key, &count); err != nil {
-			return err
+			return backendErr("stats_scan", err)
 		}
 		add(key, count)
 	}
-	return rows.Err()
+	return backendErr("stats_rows", rows.Err())
 }
 
 func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetypes.Node, error) {
@@ -425,19 +425,19 @@ func queryNodesRowsContext(ctx context.Context, queryer interface {
 }, query string, args ...any) ([]*basetypes.Node, error) {
 	rows, err := queryer.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, backendErr("query_nodes", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []*basetypes.Node
 	for rows.Next() {
 		node, scanErr := scanNode(rows)
 		if scanErr != nil {
-			return nil, scanErr
+			return nil, backendErr("query_nodes_scan", scanErr)
 		}
 		out = append(out, node)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, backendErr("query_nodes_rows", err)
 	}
 	return out, nil
 }
@@ -447,19 +447,19 @@ func queryEdgesRowsContext(ctx context.Context, queryer interface {
 }, query string, args ...any) ([]*basetypes.Edge, error) {
 	rows, err := queryer.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, backendErr("query_edges", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []*basetypes.Edge
 	for rows.Next() {
 		edge, scanErr := scanEdge(rows)
 		if scanErr != nil {
-			return nil, scanErr
+			return nil, backendErr("query_edges_scan", scanErr)
 		}
 		out = append(out, edge)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, backendErr("query_edges_rows", err)
 	}
 	return out, nil
 }
@@ -496,19 +496,19 @@ func (s *Store) queryEdgesByNodeIDsContext(ctx context.Context, ids []string, co
 func (s *Store) queryEdgesContext(ctx context.Context, stmt *sql.Stmt, id string) ([]*basetypes.Edge, error) {
 	rows, err := stmt.QueryContext(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, backendErr("query_edges", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []*basetypes.Edge
 	for rows.Next() {
 		edge, scanErr := scanEdge(rows)
 		if scanErr != nil {
-			return nil, scanErr
+			return nil, backendErr("query_edges_scan", scanErr)
 		}
 		out = append(out, edge)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, backendErr("query_edges_rows", err)
 	}
 	return out, nil
 }
@@ -550,7 +550,17 @@ func placeholders(count int) string {
 
 func contextErr(ctx context.Context) error {
 	if ctx == nil {
-		return nil
+		return graph_store.ErrNilContext
 	}
 	return ctx.Err()
+}
+
+func backendErr(op string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, graph_store.ErrNilContext) || errors.Is(err, graph_store.ErrBackendUnavailable) {
+		return err
+	}
+	return graph_store.WrapBackendError("sqlite", op, err)
 }

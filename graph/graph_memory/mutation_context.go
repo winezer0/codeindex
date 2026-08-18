@@ -9,7 +9,7 @@ import (
 
 func mutationContext(ctx context.Context) error {
 	if ctx == nil {
-		return nil
+		return graph_store.ErrNilContext
 	}
 	return ctx.Err()
 }

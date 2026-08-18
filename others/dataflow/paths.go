@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -31,6 +32,7 @@ type QueryResult struct {
 
 type pathSearch struct {
 	engine     *Engine
+	ctx        context.Context
 	targets    map[string]bool
 	query      Query
 	result     QueryResult
@@ -38,21 +40,32 @@ type pathSearch struct {
 	seenPaths  map[string]bool
 	stop       bool
 	depthBound bool
+	err        error
 }
 
 // FindPaths 查询多个源节点到多个目标节点之间的有界数据流路径。
-func (e *Engine) FindPaths(query Query) QueryResult {
+func (e *Engine) FindPathsContext(ctx context.Context, query Query) (QueryResult, error) {
+	if ctx == nil {
+		return QueryResult{}, graph_store.ErrNilContext
+	}
 	query = normalizeQuery(query)
 	if e == nil || e.g == nil || len(query.SourceIDs) == 0 || len(query.TargetIDs) == 0 {
-		return QueryResult{}
+		return QueryResult{}, nil
 	}
-	query.SourceIDs = e.existingIDs(query.SourceIDs)
-	query.TargetIDs = e.existingIDs(query.TargetIDs)
+	var err error
+	query.SourceIDs, err = e.existingIDs(ctx, query.SourceIDs)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	query.TargetIDs, err = e.existingIDs(ctx, query.TargetIDs)
+	if err != nil {
+		return QueryResult{}, err
+	}
 	if len(query.SourceIDs) == 0 || len(query.TargetIDs) == 0 {
-		return QueryResult{}
+		return QueryResult{}, nil
 	}
 	search := &pathSearch{
-		engine: e, targets: stringSet(query.TargetIDs), query: query,
+		engine: e, ctx: ctx, targets: stringSet(query.TargetIDs), query: query,
 		seenNodes: make(map[string]bool), seenPaths: make(map[string]bool),
 	}
 	for _, sourceID := range uniqueSorted(query.SourceIDs) {
@@ -60,23 +73,32 @@ func (e *Engine) FindPaths(query Query) QueryResult {
 			break
 		}
 		search.fromSource(sourceID)
+		if search.err != nil {
+			return search.result, search.err
+		}
 	}
 	if e.refiner != nil {
-		e.refiner.refinePaths(search.result.Paths)
+		if _, err := e.refiner.refinePathsContext(ctx, search.result.Paths); err != nil {
+			return search.result, err
+		}
 	}
 	rankPaths(search.result.Paths)
 	search.finish()
-	return search.result
+	return search.result, nil
 }
 
-func (e *Engine) existingIDs(values []string) []string {
+func (e *Engine) existingIDs(ctx context.Context, values []string) ([]string, error) {
 	out := make([]string, 0, len(values))
 	for _, value := range values {
-		if node, _ := e.g.GetNodeContext(context.Background(), value); node != nil {
+		node, err := e.g.GetNodeContext(ctx, value)
+		if err != nil {
+			return nil, err
+		}
+		if node != nil {
 			out = append(out, value)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func normalizeQuery(query Query) Query {
@@ -115,7 +137,12 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 		s.checkDepthBoundary(nodeID, visited)
 		return
 	}
-	edgesResult, _ := s.engine.g.GetOutEdgesContext(context.Background(), nodeID)
+	edgesResult, err := s.engine.g.GetOutEdgesContext(s.ctx, nodeID)
+	if err != nil {
+		s.err = err
+		s.stop = true
+		return
+	}
 	edges := append([]*basetypes.Edge(nil), edgesResult...)
 	sort.SliceStable(edges, func(i, j int) bool { return edgeStableKey(edges[i]) < edgeStableKey(edges[j]) })
 	for _, edge := range edges {
@@ -149,7 +176,12 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 }
 
 func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) {
-	edgesResult, _ := s.engine.g.GetOutEdgesContext(context.Background(), nodeID)
+	edgesResult, err := s.engine.g.GetOutEdgesContext(s.ctx, nodeID)
+	if err != nil {
+		s.err = err
+		s.stop = true
+		return
+	}
 	edges := append([]*basetypes.Edge(nil), edgesResult...)
 	sort.SliceStable(edges, func(i, j int) bool { return edgeStableKey(edges[i]) < edgeStableKey(edges[j]) })
 	for _, edge := range edges {

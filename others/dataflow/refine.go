@@ -69,9 +69,12 @@ func NewRefiner(g graph_store.Store, resolve SourceResolver, capacity int) *Refi
 
 // refinePaths 批量标记路径内value_flow跳转的精细化状态，存在pruned跳转则衰减路径置信分
 // 返回true代表至少一条路径置信度发生变化，上层需要重新排序路径
-func (r *Refiner) refinePaths(paths []Path) bool {
+func (r *Refiner) refinePathsContext(ctx context.Context, paths []Path) (bool, error) {
 	if r == nil {
-		return false
+		return false, nil
+	}
+	if ctx == nil {
+		return false, graph_store.ErrNilContext
 	}
 	changed := false
 	for pi := range paths {
@@ -80,7 +83,11 @@ func (r *Refiner) refinePaths(paths []Path) bool {
 			if basetypes.EdgeKind(step.Kind) != basetypes.EdgeValueFlow {
 				continue
 			}
-			switch r.refineStep(step) {
+			refined, err := r.refineStepContext(ctx, step)
+			if err != nil {
+				return changed, err
+			}
+			switch refined {
 			case RefinedConfirmed:
 				step.Refined = RefinedConfirmed
 			case RefinedPruned:
@@ -90,49 +97,63 @@ func (r *Refiner) refinePaths(paths []Path) bool {
 			}
 		}
 	}
-	return changed
+	return changed, nil
 }
 
 // refineStep 校验单条数据流跳转，返回精细化标记；返回空字符串代表超出校验范围：
 // 两端变量不属于同一函数、语言不支持CFG分析、无法定位两端变量对应的CFG语句
-func (r *Refiner) refineStep(step *EdgeStep) string {
+func (r *Refiner) refineStepContext(ctx context.Context, step *EdgeStep) (string, error) {
 	fromOwner, fromName, ok := splitBindingID(step.From)
 	if !ok {
-		return ""
+		return "", nil
 	}
 	toOwner, toName, ok := splitBindingID(step.To)
 	if !ok || fromName == "" || toName == "" {
-		return ""
+		return "", nil
 	}
 	// 统一格式下 owner 为空，通过 EdgeMemberOf 查找所有者
 	if fromOwner == "" {
-		fromOwner = ownerByEdgeMemberOf(r.g, step.From)
+		var err error
+		fromOwner, err = ownerByEdgeMemberOf(ctx, r.g, step.From)
+		if err != nil {
+			return "", err
+		}
 	}
 	if toOwner == "" {
-		toOwner = ownerByEdgeMemberOf(r.g, step.To)
+		var err error
+		toOwner, err = ownerByEdgeMemberOf(ctx, r.g, step.To)
+		if err != nil {
+			return "", err
+		}
 	}
 	if fromOwner == "" || toOwner == "" || fromOwner != toOwner {
-		return ""
+		return "", nil
 	}
-	ent := r.entryFor(fromOwner)
+	ent, err := r.entryFor(ctx, fromOwner)
+	if err != nil {
+		return "", err
+	}
 	if ent == nil || ent.c == nil {
-		return ""
+		return "", nil
 	}
 
-	defStmt := r.bindingDefStmt(ent, step.From, fromName)
-	if defStmt == nil {
-		return ""
-	}
-	toNode, err := graph_store.ReadNodeStrict(context.Background(), r.g, step.To)
+	defStmt, err := r.bindingDefStmt(ctx, ent, step.From, fromName)
 	if err != nil {
-		return ""
+		return "", err
+	}
+	if defStmt == nil {
+		return "", nil
+	}
+	toNode, err := graph_store.ReadNodeStrict(ctx, r.g, step.To)
+	if err != nil {
+		return "", err
 	}
 	if toNode == nil || toNode.StartLine == 0 {
-		return ""
+		return "", nil
 	}
 	useStmt := ent.c.StatementAt(toNode.StartLine, toName)
 	if useStmt == nil || useStmt.Index == defStmt.Index {
-		return ""
+		return "", nil
 	}
 	// The hop claims `toName`'s definition consumes `fromName`. If
 	// the CFG statement doesn't even read fromName the extraction
@@ -146,7 +167,7 @@ func (r *Refiner) refineStep(step *EdgeStep) string {
 		}
 	}
 	if !reads {
-		return ""
+		return "", nil
 	}
 	for _, ch := range ent.r.ChainsFor(useStmt.Index) {
 		if ch.Var != fromName {
@@ -154,19 +175,19 @@ func (r *Refiner) refineStep(step *EdgeStep) string {
 		}
 		for _, d := range ch.Defs {
 			if d == defStmt.Index {
-				return RefinedConfirmed
+				return RefinedConfirmed, nil
 			}
 		}
 	}
 	// fromName is read at the target statement, but the specific
 	// definition this hop starts from never reaches it — every path
 	// kills it first.
-	return RefinedPruned
+	return RefinedPruned, nil
 }
 
 // bindingDefStmt 根据绑定节点ID定位其定义语句：
 // 参数变量匹配CFG入口块合成param语句；局部变量匹配覆盖该绑定行的定义语句
-func (r *Refiner) bindingDefStmt(ent *refEntry, id, name string) *cfg2.Statement {
+func (r *Refiner) bindingDefStmt(ctx context.Context, ent *refEntry, id, name string) (*cfg2.Statement, error) {
 	// 统一格式：解析 ToNode 判断 KindParam
 	tn := basetypes.ParseUnifiedNodeID(id)
 	isParam := tn.NodeKind == basetypes.KindParam
@@ -177,54 +198,54 @@ func (r *Refiner) bindingDefStmt(ent *refEntry, id, name string) *cfg2.Statement
 			}
 			for _, d := range st.Defs {
 				if d == name {
-					return st
+					return st, nil
 				}
 			}
 		}
-		return nil
+		return nil, nil
 	}
-	node, err := graph_store.ReadNodeStrict(context.Background(), r.g, id)
+	node, err := graph_store.ReadNodeStrict(ctx, r.g, id)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	if node == nil || node.StartLine == 0 {
-		return nil
+		return nil, nil
 	}
-	return ent.c.StatementAt(node.StartLine, name)
+	return ent.c.StatementAt(node.StartLine, name), nil
 }
 
 // entryFor 获取函数缓存条目，不存在则首次解析构建CFG与到达定值结果，失败写入负缓存避免重复重试
-func (r *Refiner) entryFor(ownerID string) *refEntry {
+func (r *Refiner) entryFor(ctx context.Context, ownerID string) (*refEntry, error) {
 	if ent, ok := r.entries[ownerID]; ok {
-		return ent
+		return ent, nil
 	}
 	ent := &refEntry{}
 	r.insert(ownerID, ent)
 
-	fn, err := graph_store.ReadNodeStrict(context.Background(), r.g, ownerID)
+	fn, err := graph_store.ReadNodeStrict(ctx, r.g, ownerID)
 	if err != nil {
-		return ent
+		return ent, err
 	}
 	if fn == nil || (fn.Kind != basetypes.KindFunction && fn.Kind != basetypes.KindMethod) {
-		return ent
+		return ent, nil
 	}
 	if !cfg2.SupportedLanguage(fn.Language) || fn.StartLine == 0 || fn.EndLine == 0 {
-		return ent
+		return ent, nil
 	}
 	src, err := r.resolve(fn)
 	if err != nil || len(src.Src) == 0 {
-		return ent
+		return ent, nil
 	}
 	c, err := cfg2.Build(src.Src, fn.Language, cfg2.Options{
 		LineOffset: src.StartLine - 1,
 		FuncName:   fn.Name,
 	})
 	if err != nil {
-		return ent
+		return ent, nil
 	}
 	ent.c = c
 	ent.r = c.ReachingDefinitions()
-	return ent
+	return ent, nil
 }
 
 // insert 写入缓存，超出容量淘汰最早访问的函数条目
@@ -239,14 +260,17 @@ func (r *Refiner) insert(key string, ent *refEntry) {
 }
 
 // ownerByEdgeMemberOf 通过 EdgeMemberOf 边查找节点所属函数。
-func ownerByEdgeMemberOf(g graph_store.ContextReader, id string) string {
-	edges, _ := g.GetOutEdgesContext(context.Background(), id)
+func ownerByEdgeMemberOf(ctx context.Context, g graph_store.ContextReader, id string) (string, error) {
+	edges, err := g.GetOutEdgesContext(ctx, id)
+	if err != nil {
+		return "", err
+	}
 	for _, e := range edges {
 		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
-			return e.To
+			return e.To, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // splitBindingID 从绑定节点ID中提取变量名。

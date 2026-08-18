@@ -80,7 +80,7 @@ func TestRefinerConfirmsTrueFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
 
-	paths := e.FlowBetween(refineOwner+"#param:a", refineOwner+"#local:b@+2", 0, 0)
+	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:b@+2", 0, 0)
 	if len(paths) != 1 || paths[0].Length() != 1 {
 		t.Fatalf("expected one single-hop path, got %+v", paths)
 	}
@@ -94,7 +94,7 @@ func TestRefinerConfirmsChainedFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
 
-	paths := e.FlowBetween(refineOwner+"#local:b@+2", refineOwner+"#local:c@+3", 0, 0)
+	paths := mustFlow(t, e, refineOwner+"#local:b@+2", refineOwner+"#local:c@+3", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
 	}
@@ -107,7 +107,7 @@ func TestRefinerPrunesStaleFlow(t *testing.T) {
 	g := refineGraph(t)
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
 
-	paths := e.FlowBetween(refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
+	paths := mustFlow(t, e, refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
 	}
@@ -117,7 +117,7 @@ func TestRefinerPrunesStaleFlow(t *testing.T) {
 	}
 
 	// Pruning must cost confidence relative to the unrefined run.
-	plain := New(g).FlowBetween(refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
+	plain := mustFlow(t, New(g), refineOwner+"#local:b@+2", refineOwner+"#local:d@+5", 0, 0)
 	if !(paths[0].Confidence < plain[0].Confidence) {
 		t.Errorf("pruned path confidence %v must drop below unrefined %v",
 			paths[0].Confidence, plain[0].Confidence)
@@ -142,7 +142,7 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 	}
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
 
-	paths := e.FlowBetween(refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
+	paths := mustFlow(t, e, refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
 	if len(paths) != 2 {
 		t.Fatalf("expected two competing paths, got %+v", paths)
 	}
@@ -178,7 +178,7 @@ func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 		return FuncSource{Src: []byte("func F(a int) int {\n\tb := a\n\treturn b\n}"), StartLine: 1}, nil
 	}
 	e := New(g).WithRefiner(NewRefiner(g, resolve, 0))
-	paths := e.FlowBetween(paramID, localID, 0, 0)
+	paths := mustFlow(t, e, paramID, localID, 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
 	}
@@ -209,7 +209,7 @@ func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "main.go::Mid", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
 
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
-	paths := e.FlowBetween(refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
+	paths := mustFlow(t, e, refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
 	if len(paths) < 2 {
 		t.Fatalf("expected at least two competing paths, got %+v", paths)
 	}
@@ -238,7 +238,7 @@ func TestRefinerCachesPerFunctionCFG(t *testing.T) {
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, &calls), 0))
 
 	// Two hops inside the same function: a→b→c. One CFG build.
-	paths := e.FlowBetween(refineOwner+"#param:a", refineOwner+"#local:c@+3", 0, 0)
+	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:c@+3", 0, 0)
 	if len(paths) != 1 || paths[0].Length() != 2 {
 		t.Fatalf("expected one two-hop path, got %+v", paths)
 	}
@@ -263,7 +263,7 @@ func TestRefinerLeavesOutOfScopeHopsUnmarked(t *testing.T) {
 
 	resolverCalls := 0
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, &resolverCalls), 0))
-	paths := e.FlowBetween("A", "B", 0, 0)
+	paths := mustFlow(t, e, "A", "B", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("expected one path, got %+v", paths)
 	}
@@ -281,7 +281,7 @@ func TestRefinerSurvivesResolverFailure(t *testing.T) {
 		return FuncSource{}, errors.New("disk gone")
 	}
 	e := New(g).WithRefiner(NewRefiner(g, failing, 0))
-	paths := e.FlowBetween(refineOwner+"#param:a", refineOwner+"#local:b@+2", 0, 0)
+	paths := mustFlow(t, e, refineOwner+"#param:a", refineOwner+"#local:b@+2", 0, 0)
 	if len(paths) != 1 {
 		t.Fatalf("paths must survive resolver failure, got %+v", paths)
 	}

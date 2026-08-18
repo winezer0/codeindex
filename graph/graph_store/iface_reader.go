@@ -96,3 +96,6 @@ type ContextProjectionSnapshotReader interface {
 // ErrContextReaderUnavailable identifies a backend that cannot honor
 // cancellation or return backend read errors through the context contract.
 var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")
+
+// ErrNilContext identifies an operation invoked without a caller context.
+var ErrNilContext = errors.New("graph store: nil context")

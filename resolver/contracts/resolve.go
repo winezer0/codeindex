@@ -34,7 +34,9 @@ func Resolve(g memstore.ContextStore, opts Options) (matching.MatchResult, error
 	if err := ctx.Err(); err != nil {
 		return matching.MatchResult{}, err
 	}
-	EnrichFromDataflow(ctx, g)
+	if _, err := EnrichFromDataflow(ctx, g); err != nil {
+		return matching.MatchResult{}, err
+	}
 	if err := bindHandlerSymbols(ctx, g, opts.RepoPrefix); err != nil {
 		return matching.MatchResult{}, err
 	}

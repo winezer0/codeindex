@@ -44,7 +44,7 @@ func TestEngineFindPaths(t *testing.T) {
 			query.SourceIDs = test.sources
 			query.TargetIDs = test.targets
 
-			result := engine.FindPaths(query)
+			result := mustFindPaths(t, engine, query)
 
 			assert.Equal(t, test.wantPaths, pathIDs(result.Paths))
 			assert.Equal(t, test.wantReason, result.TruncationReason)
@@ -63,7 +63,7 @@ func TestEngineFindPathsPreservesDistinctEdgeEvidence(t *testing.T) {
 	addEdge(graph, basetypes.EdgeValueFlow, "S", "T")
 	addEdge(graph, basetypes.EdgeArgOf, "S", "T")
 
-	result := New(graph).FindPaths(Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
+	result := mustFindPaths(t, New(graph), Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
 
 	require.Len(t, result.Paths, 2)
 	assert.Equal(t, basetypes.EdgeKind(basetypes.EdgeArgOf), basetypes.EdgeKind(result.Paths[0].Edges[0].Kind))
@@ -78,7 +78,7 @@ func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 		SourceFile: "test.go", Origin: basetypes.OriginASTResolved, Via: basetypes.ViaGRPCStub,
 	})
 
-	result := New(graph).FindPaths(Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
+	result := mustFindPaths(t, New(graph), Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
 
 	require.Len(t, result.Paths, 1)
 	assert.Equal(t, basetypes.ViaGRPCStub, result.Paths[0].Edges[0].Via)
@@ -86,7 +86,7 @@ func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 
 // TestEngineFindPathsRejectsMissingNodes 验证查询不会为不存在的节点生成零跳路径。
 func TestEngineFindPathsRejectsMissingNodes(t *testing.T) {
-	result := newPathTestEngine().FindPaths(Query{
+	result := mustFindPaths(t, newPathTestEngine(), Query{
 		SourceIDs: []string{"missing"}, TargetIDs: []string{"missing"},
 	})
 

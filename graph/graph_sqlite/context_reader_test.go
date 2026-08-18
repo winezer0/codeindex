@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -101,5 +102,15 @@ func TestContextReaderReturnsSQLiteErrorAfterClose(t *testing.T) {
 	require.NoError(t, store.Close())
 
 	_, err = store.GetOutEdgesContext(context.Background(), "missing")
-	require.Error(t, err)
+	require.ErrorIs(t, err, graph_store.ErrBackendUnavailable)
+	require.Contains(t, err.Error(), "sqlite/query_edges")
+}
+
+func TestContextReaderRejectsNilContext(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	defer func() { require.NoError(t, store.Close()) }()
+
+	_, err = store.GetNodeContext(nil, "missing")
+	require.ErrorIs(t, err, graph_store.ErrNilContext)
 }
