@@ -17,9 +17,12 @@ func TestQueryFamilyFilterUsesAtomicKindsAndReportsUnknownFamily(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "call", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "write", Kind: basetypes.EdgeWrites, Origin: basetypes.OriginASTResolved})
 
-	result := NewContextQueryEngine(graph).QueryForward(context.Background(), []string{"source"}, Policy{
-		AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls},
-		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationFamily("typo")},
+	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+		Starts: []string{"source"}, Direction: DirectionForward,
+		Policy: Policy{
+			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls},
+			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationFamily("typo")},
+		},
 	})
 
 	require.Len(t, result.Paths, 2)
@@ -35,8 +38,9 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Via: basetypes.ViaSQLCallsite}
 	graph.AddEdgeContext(context.Background(), edge)
 
-	result := NewContextQueryEngine(graph).QueryReverse(context.Background(), []string{"sink"}, Policy{
-		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
+	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+		Starts: []string{"sink"}, Direction: DirectionReverse,
+		Policy: Policy{AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution}},
 	})
 
 	require.Len(t, result.Paths, 1)
@@ -57,9 +61,12 @@ func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 
-	result := NewContextQueryEngine(graph).QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
-		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
-		ReturnMode:      ReturnTopPaths, MaxPaths: 10,
+	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Policy: Policy{
+			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
+			ReturnMode:      ReturnTopPaths, MaxPaths: 10,
+		},
 	})
 
 	require.Len(t, result.Paths, 2)

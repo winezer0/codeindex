@@ -45,19 +45,27 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	require.NoError(t, err)
 	interfaceRun := findInterfaceMethod(graph)
 	require.NotEmpty(t, interfaceRun)
-	query := engine.QueryBetween(t.Context(), []string{runWithInterface.ID}, []string{shellRun.ID}, graphquery.Policy{
-		AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides},
-		IncludeDispatch: true,
+	query, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
+		Starts: []string{runWithInterface.ID}, Targets: []string{shellRun.ID}, Direction: graphquery.DirectionBidirectional,
+		Policy: graphquery.Policy{
+			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides},
+			IncludeDispatch: true,
+		},
 	})
+	require.NoError(t, err)
 	require.NotEmpty(t, query.Paths)
 	require.Equal(t, []string{runWithInterface.ID, interfaceRun, shellRun.ID}, query.Paths[0].Nodes)
 
 	command := findNode(graph, basetypes.KindFunction, "Command", "os/exec")
 	require.NotNil(t, command)
-	chain := engine.QueryBetween(t.Context(), []string{runWithInterface.ID}, []string{command.ID}, graphquery.Policy{
-		AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides},
-		IncludeDispatch: true,
+	chain, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
+		Starts: []string{runWithInterface.ID}, Targets: []string{command.ID}, Direction: graphquery.DirectionBidirectional,
+		Policy: graphquery.Policy{
+			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides},
+			IncludeDispatch: true,
+		},
 	})
+	require.NoError(t, err)
 	require.NotEmpty(t, chain.Paths)
 	require.Equal(t, []string{runWithInterface.ID, interfaceRun, shellRun.ID, command.ID}, chain.Paths[0].Nodes)
 }

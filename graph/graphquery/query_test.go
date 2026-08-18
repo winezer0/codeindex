@@ -20,9 +20,12 @@ func TestQueryForwardTraversesRouteProjection(t *testing.T) {
 	addQueryEdge(graph, "handler", "sink", basetypes.EdgeCalls)
 
 	engine := mustQueryEngine(t, graph)
-	result := engine.QueryForward(context.Background(), []string{"route"}, Policy{
-		AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
-		IncludeRoutes: true,
+	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"route"}, Direction: DirectionForward,
+		Policy: Policy{
+			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
+			IncludeRoutes: true,
+		},
 	})
 
 	require.Len(t, result.Paths, 1)
@@ -39,9 +42,12 @@ func TestQueryReverseUsesSinkAsInput(t *testing.T) {
 	addQueryEdge(graph, "handler", "sink", basetypes.EdgeCalls)
 
 	engine := mustQueryEngine(t, graph)
-	result := engine.QueryReverse(context.Background(), []string{"sink"}, Policy{
-		AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
-		IncludeRoutes: true,
+	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"sink"}, Direction: DirectionReverse,
+		Policy: Policy{
+			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
+			IncludeRoutes: true,
+		},
 	})
 
 	require.NotEmpty(t, result.Paths)
@@ -57,8 +63,9 @@ func TestQueryBidirectionalFindsCallPath(t *testing.T) {
 	addQueryEdge(graph, "middle", "sink", basetypes.EdgeCalls)
 
 	engine := NewContextQueryEngine(graph)
-	result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
-		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	})
 
 	require.Len(t, result.Paths, 1)
@@ -77,8 +84,9 @@ func TestQueryBidirectionalKeepsShortestPathForSameEndpoints(t *testing.T) {
 	addQueryEdge(graph, "longB", "sink", basetypes.EdgeCalls)
 
 	engine := NewContextQueryEngine(graph)
-	result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
-		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	})
 
 	require.Len(t, result.Paths, 1)
@@ -94,8 +102,9 @@ func TestQueryBidirectionalKeepsOnePathPerEndpointPair(t *testing.T) {
 	addQueryEdge(graph, "sourceB", "sinkB", basetypes.EdgeCalls)
 
 	engine := NewContextQueryEngine(graph)
-	result := engine.QueryBetween(context.Background(), []string{"sourceA", "sourceB"}, []string{"sinkA", "sinkB"}, Policy{
-		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"sourceA", "sourceB"}, Targets: []string{"sinkA", "sinkB"}, Direction: DirectionBidirectional,
+		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	})
 
 	require.Len(t, result.Paths, 2)
@@ -114,10 +123,13 @@ func TestQueryBetweenTopPathsReturnsMultipleRoutes(t *testing.T) {
 	addQueryEdge(graph, "branchB", "sink", basetypes.EdgeCalls)
 
 	engine := NewContextQueryEngine(graph)
-	result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
-		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-		ReturnMode:   ReturnTopPaths,
-		MaxPaths:     10,
+	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+		Policy: Policy{
+			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+			ReturnMode:   ReturnTopPaths,
+			MaxPaths:     10,
+		},
 	})
 
 	require.Len(t, result.Paths, 2)
@@ -135,10 +147,13 @@ func TestQueryBetweenSupportsNamedReturnModes(t *testing.T) {
 
 	engine := NewContextQueryEngine(graph)
 	for _, mode := range []ReturnMode{ReturnBestPairs, ReturnShortestPair, ReturnTopPaths} {
-		result := engine.QueryBetween(context.Background(), []string{"source"}, []string{"sink"}, Policy{
-			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-			ReturnMode:   mode,
-			MaxPaths:     10,
+		result := mustQueryContext(t, engine, context.Background(), QueryRequest{
+			Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
+			Policy: Policy{
+				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+				ReturnMode:   mode,
+				MaxPaths:     10,
+			},
 		})
 		require.Len(t, result.Paths, 1, "mode %s", mode)
 		require.Equal(t, []string{"source", "branch", "sink"}, result.Paths[0].Nodes)
@@ -157,8 +172,12 @@ func TestQueryForwardAndReverseTopPathsReturnMultipleRoutes(t *testing.T) {
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths, MaxPaths: 10}
 
 	engine := NewContextQueryEngine(graph)
-	forward := engine.QueryForward(context.Background(), []string{"source"}, policy)
-	reverse := engine.QueryReverse(context.Background(), []string{"sink"}, policy)
+	forward := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"source"}, Direction: DirectionForward, Policy: policy,
+	})
+	reverse := mustQueryContext(t, engine, context.Background(), QueryRequest{
+		Starts: []string{"sink"}, Direction: DirectionReverse, Policy: policy,
+	})
 
 	require.Len(t, forward.Paths, 2)
 	require.Len(t, reverse.Paths, 2)
@@ -181,7 +200,7 @@ func TestQueryForwardProjectsInterfaceDispatch(t *testing.T) {
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
 	engine := NewContextQueryEngine(graph, mustDispatchProjector(t, graph))
-	result := engine.Query(context.Background(), QueryRequest{
+	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides}, IncludeDispatch: true},
 	})

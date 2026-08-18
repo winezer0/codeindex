@@ -26,16 +26,14 @@ func TestQueryBetweenFindsCrossFileCallChain(t *testing.T) {
 			store := test.store(t)
 			addCrossFileCallChain(store)
 
-			result := mustQueryEngine(t, store).QueryBetween(
-				context.Background(),
-				[]string{"handler"},
-				[]string{"command"},
-				Policy{
+			result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
+				Starts: []string{"handler"}, Targets: []string{"command"}, Direction: DirectionBidirectional,
+				Policy: Policy{
 					AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 					MaxDepth:     4,
 					ReturnMode:   ReturnShortestPair,
 				},
-			)
+			})
 
 			require.False(t, result.Truncated)
 			require.Len(t, result.Paths, 1)
@@ -96,16 +94,14 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	store := newSQLiteTestStore(t)
 	addCrossFileDispatchChain(store)
 
-	result := mustQueryEngine(t, store).QueryBetween(
-		context.Background(),
-		[]string{"dispatch-handler"},
-		[]string{"command"},
-		Policy{
+	result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
+		Starts: []string{"dispatch-handler"}, Targets: []string{"command"}, Direction: DirectionBidirectional,
+		Policy: Policy{
 			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides},
 			IncludeDispatch: true,
 			MaxDepth:        5,
 		},
-	)
+	})
 
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{"dispatch-handler", "runner-run", "shell-run", "command"}, result.Paths[0].Nodes)

@@ -296,7 +296,12 @@ seedResult, err := engine.QueryBetweenSeeds(ctx, sources, sinks, policy)
 if err != nil {
 	return err
 }
-raw := seedResult.Raw()
+raw := RawVulnerabilityResult{
+	QueryResult: seedResult.QueryResult,
+	Sources: seedResult.Sources,
+	Targets: seedResult.Targets,
+	Nodes: seedResult.Nodes,
+}
 ```
 
 普通节点 ID 查询如需保存路径涉及的原始节点，使用带 context 的 `RawContext`：

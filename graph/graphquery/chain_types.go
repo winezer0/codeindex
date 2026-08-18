@@ -15,11 +15,6 @@ type RawVulnerabilityResult struct {
 	Nodes   map[string]*basetypes.Node `json:"nodes,omitempty"`
 }
 
-// RawFromQueryResult converts an ordinary graph query result into a raw vulnerability result.
-func RawFromQueryResult(result QueryResult) RawVulnerabilityResult {
-	return RawVulnerabilityResult{QueryResult: result}
-}
-
 // RawFromQueryResultContext converts a query result and captures its graph
 // nodes under the supplied request context.
 func RawFromQueryResultContext(ctx context.Context, result QueryResult, reader graph_store.ContextQueryReader) (RawVulnerabilityResult, error) {
@@ -37,25 +32,10 @@ func RawFromQueryResultContext(ctx context.Context, result QueryResult, reader g
 	return RawVulnerabilityResult{QueryResult: result, Nodes: nodes}, nil
 }
 
-// Raw returns an ordinary query result in the raw vulnerability result form.
-func (r QueryResult) Raw() RawVulnerabilityResult {
-	return RawFromQueryResult(r)
-}
-
 // RawContext converts a query result and captures its graph nodes under the
 // supplied request context.
 func (r QueryResult) RawContext(ctx context.Context, reader graph_store.ContextQueryReader) (RawVulnerabilityResult, error) {
 	return RawFromQueryResultContext(ctx, r, reader)
-}
-
-// Raw returns the unhydrated result represented by a seed query result.
-func (r SeedQueryResult) Raw() RawVulnerabilityResult {
-	return RawVulnerabilityResult{
-		QueryResult: r.QueryResult,
-		Sources:     append([]SeedCandidate(nil), r.Sources...),
-		Targets:     append([]SeedCandidate(nil), r.Targets...),
-		Nodes:       cloneNodeMap(r.Nodes),
-	}
 }
 
 // SourceFile identifies a source file for a source provider.

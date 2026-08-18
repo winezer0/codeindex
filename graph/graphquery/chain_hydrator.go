@@ -31,11 +31,6 @@ func (h *PathHydrator) HydrateResult(ctx context.Context, result RawVulnerabilit
 	return chains, nil
 }
 
-// HydrateSeedResult expands a seed query result while retaining endpoint evidence.
-func (h *PathHydrator) HydrateSeedResult(ctx context.Context, result SeedQueryResult) ([]VulnerabilityChain, error) {
-	return h.HydrateResult(ctx, result.Raw())
-}
-
 // hydratePath hydrates one path and attaches optional endpoint evidence.
 func (h *PathHydrator) hydratePath(ctx context.Context, path Path, sources, targets map[string]SeedCandidate, rawNodes map[string]*basetypes.Node) (VulnerabilityChain, error) {
 	if h == nil {

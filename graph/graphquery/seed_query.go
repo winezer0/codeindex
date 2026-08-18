@@ -17,7 +17,12 @@ func (e *QueryEngine) QueryForwardSeeds(ctx context.Context, sources []SeedQuery
 	if len(candidates) == 0 {
 		return result, nil
 	}
-	result.QueryResult = e.QueryForward(ctx, candidateIDs(candidates), policy)
+	result.QueryResult, err = e.QueryContext(ctx, QueryRequest{
+		Starts: candidateIDs(candidates), Direction: DirectionForward, Policy: policy,
+	})
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
 	result.Nodes, err = e.collectResultNodes(ctx, result.QueryResult, candidates)
 	if err != nil {
 		return SeedQueryResult{}, err
@@ -37,7 +42,12 @@ func (e *QueryEngine) QueryReverseSeeds(ctx context.Context, sinks []SeedQuery, 
 	if len(candidates) == 0 {
 		return result, nil
 	}
-	result.QueryResult = e.QueryReverse(ctx, candidateIDs(candidates), policy)
+	result.QueryResult, err = e.QueryContext(ctx, QueryRequest{
+		Starts: candidateIDs(candidates), Direction: DirectionReverse, Policy: policy,
+	})
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
 	result.Nodes, err = e.collectResultNodes(ctx, result.QueryResult, candidates)
 	if err != nil {
 		return SeedQueryResult{}, err
@@ -61,7 +71,13 @@ func (e *QueryEngine) QueryBetweenSeeds(ctx context.Context, sources, sinks []Se
 	if len(sourceCandidates) == 0 || len(targetCandidates) == 0 {
 		return result, nil
 	}
-	result.QueryResult = e.QueryBetween(ctx, candidateIDs(sourceCandidates), candidateIDs(targetCandidates), policy)
+	result.QueryResult, err = e.QueryContext(ctx, QueryRequest{
+		Starts: candidateIDs(sourceCandidates), Targets: candidateIDs(targetCandidates),
+		Direction: DirectionBidirectional, Policy: policy,
+	})
+	if err != nil {
+		return SeedQueryResult{}, err
+	}
 	result.Nodes, err = e.collectResultNodes(ctx, result.QueryResult, sourceCandidates, targetCandidates)
 	if err != nil {
 		return SeedQueryResult{}, err

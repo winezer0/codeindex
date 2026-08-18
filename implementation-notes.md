@@ -733,7 +733,7 @@
 ## 2026-08-12 Seed-based graph query resolution
 
 - Added `graph/graphquery/SeedResolver` and three seed query entry points. The resolver accepts exact IDs/qualified names plus opt-in expressions such as `db.QueryContext` and returns ranked candidates without changing the graph.
-- Import bindings are consumed through the optional `graph_store.ContextImportBindingReader`. Exact import paths outrank package-name fallback, and all fuzzy candidates remain scoped by language, repository, workspace, and project metadata.
+- Import bindings are consumed through the optional `graph_store.ImportBindingReader`. Exact import paths outrank package-name fallback, and all fuzzy candidates remain scoped by language, repository, workspace, and project metadata.
 - Canonical unresolved `ToNode` IDs are parsed with `basetypes.ParseUnifiedNodeID`. A contextual unresolved call can therefore resolve through its caller's import binding while preserving the original `UNRS` edge until a separate resolver rewrites it.
 - Resolved caller call edges are treated as high-confidence evidence. Receiver type edges and `database/sql.Open -> DB` return bindings are used before same-project name fallback. Standard-library methods are rejected for an untyped local receiver without compatible SQL evidence.
 - Forward and reverse graph traversal now use one visited set per root, so multiple source/sink seeds do not suppress paths that share an intermediate node. Seed paths expose the minimum of edge and endpoint confidence.
@@ -741,8 +741,8 @@
 
 ## 2026-08-12 Query chain hydration and source rendering
 
-- Added `graph/graphquery/RawVulnerabilityResult` and `SeedQueryResult.Raw()` so callers can retain raw source/sink candidates, path IDs, original edges, confidence, and traversal diagnostics.
-- Seed query results now also capture a `Nodes` map of original graph nodes for every path and endpoint node. `QueryResult.RawWithReader` provides the same capture for ordinary ID-based queries, allowing later hydration without rereading a changed graph.
+- Added `graph/graphquery/RawVulnerabilityResult` so callers can retain raw source/sink candidates, path IDs, original edges, confidence, and traversal diagnostics through explicit result construction.
+- Seed query results now also capture a `Nodes` map of original graph nodes for every path and endpoint node. `QueryResult.RawContext` provides the same capture for ordinary ID-based queries, allowing later hydration without rereading a changed graph.
 - Added `PathHydrator`, `NodeSnapshot`, `VulnerabilityEndpoint`, `ChainHop`, and `VulnerabilityChain`. Resolved nodes are copied into stable metadata snapshots; missing canonical `UNRS` targets are parsed through `basetypes.ParseUnifiedNodeID` and remain visible as unresolved endpoints.
 - Added the independent `SourceProvider` contract and root-constrained `FileSourceProvider`. Definition spans use node positions; call-site spans use edge source file and line. Missing files are represented in `SourceSnippet` instead of dropping the graph path, while context cancellation remains an error.
 - Added pure text, Markdown, and JSON chain renderers. Rendering consumes hydrated chains only and never reads or mutates the graph.

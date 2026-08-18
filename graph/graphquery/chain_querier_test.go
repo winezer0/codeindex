@@ -28,23 +28,6 @@ func TestChainQueryServiceQueryChains(t *testing.T) {
 	}
 }
 
-// TestChainQueryServiceQuerySinkOnly verifies reverse sink traversal and endpoint retention.
-func TestChainQueryServiceQuerySinkOnly(t *testing.T) {
-	graph := newQueryGraph()
-	addQueryNode(graph, &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller"})
-	addQueryNode(graph, &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"})
-	addQueryEdge(graph, "caller", "sink", basetypes.EdgeCalls)
-
-	service := mustChainQueryService(t, graph, nil)
-	chains, err := service.QuerySinkOnly(context.Background(), []SeedQuery{{Text: "Sink"}}, Policy{MaxDepth: 2, AllowFuzzySeeds: true}, HydrateOptions{})
-	if err != nil {
-		t.Fatalf("QuerySinkOnly() error = %v", err)
-	}
-	if len(chains) != 1 || chains[0].Sink.Node.ID != "sink" {
-		t.Fatalf("QuerySinkOnly() = %#v", chains)
-	}
-}
-
 // TestChainQueryServiceCancellation verifies cancellation is returned before graph work.
 func TestChainQueryServiceCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())

@@ -55,18 +55,6 @@ func TestPathHydratorReturnsFunctionMetadataAndSourceSpans(t *testing.T) {
 	require.Equal(t, "func Sink() {}", chain.Sink.Node.Definition.Text)
 }
 
-func TestRawVulnerabilityResultPreservesQueryDiagnostics(t *testing.T) {
-	query := QueryResult{Paths: []Path{{Nodes: []string{"source", "sink"}}}, Reachable: []string{"sink"}, Visited: 2, Truncated: true}
-	raw := query.Raw()
-	fromFunction := RawFromQueryResult(query)
-
-	require.Equal(t, query.Paths, raw.Paths)
-	require.Equal(t, query.Reachable, raw.Reachable)
-	require.Equal(t, query.Visited, raw.Visited)
-	require.True(t, raw.Truncated)
-	require.Equal(t, query.Paths, fromFunction.Paths)
-}
-
 func TestRawResultCarriesNodesForReaderIndependentHydration(t *testing.T) {
 	graph := graph_memory.New()
 	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source", QualName: "app.Source"}
@@ -100,7 +88,13 @@ func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 		Targets:     []SeedCandidate{{Node: sink, Score: 1, Reason: "exact node id"}},
 	}
 
-	chains, err := NewPathHydrator(graph, nil).HydrateSeedResult(context.Background(), result)
+	raw := RawVulnerabilityResult{
+		QueryResult: result.QueryResult,
+		Sources:     result.Sources,
+		Targets:     result.Targets,
+		Nodes:       result.Nodes,
+	}
+	chains, err := NewPathHydrator(graph, nil).HydrateResult(context.Background(), raw)
 
 	require.NoError(t, err)
 	require.Len(t, chains, 1)

@@ -31,13 +31,17 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 
 	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), graph)
 	require.NoError(t, err)
-	result := engine.QueryBetween(
-		t.Context(), []string{start.ID}, []string{target.ID}, graphquery.Policy{
-			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-			MaxDepth:     4,
-			ReturnMode:   graphquery.ReturnShortestPair,
+	result, err := engine.QueryContext(
+		t.Context(), graphquery.QueryRequest{
+			Starts: []string{start.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionBidirectional,
+			Policy: graphquery.Policy{
+				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+				MaxDepth:     4,
+				ReturnMode:   graphquery.ReturnShortestPair,
+			},
 		},
 	)
+	require.NoError(t, err)
 
 	require.False(t, result.Truncated)
 	require.Len(t, result.Paths, 1)
@@ -64,14 +68,18 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 
 	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), graph)
 	require.NoError(t, err)
-	result := engine.QueryBetween(
-		t.Context(), []string{start.ID}, []string{target.ID}, graphquery.Policy{
-			AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
-			MaxDepth:     4,
-			MaxPaths:     10,
-			ReturnMode:   graphquery.ReturnTopPaths,
+	result, err := engine.QueryContext(
+		t.Context(), graphquery.QueryRequest{
+			Starts: []string{start.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionBidirectional,
+			Policy: graphquery.Policy{
+				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
+				MaxDepth:     4,
+				MaxPaths:     10,
+				ReturnMode:   graphquery.ReturnTopPaths,
+			},
 		},
 	)
+	require.NoError(t, err)
 
 	require.False(t, result.Truncated)
 	path := findQueryPath(result.Paths, []string{start.ID, middle.ID, target.ID})

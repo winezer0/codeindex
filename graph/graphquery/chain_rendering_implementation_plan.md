@@ -31,7 +31,7 @@ The graph reader remains a read-only graph abstraction. Source files are read by
 
 ## Raw result contract
 
-`RawVulnerabilityResult` embeds the existing `QueryResult` and adds `Sources` and `Targets`. Seed queries expose this result through `SeedQueryResult.Raw()`. Ordinary ID-based queries can be wrapped with `RawFromQueryResult`.
+`RawVulnerabilityResult` embeds the existing `QueryResult` and adds `Sources` and `Targets`. Callers construct it explicitly when seed evidence is available; ordinary ID-based queries use `RawVulnerabilityResult{QueryResult: result}`.
 
 The `Nodes` map contains the original `*basetypes.Node` values for every path and endpoint node when the result was produced by a seed query or by `RawContext`. This makes the raw result self-contained for later hydration; `PathHydrator` prefers these captured nodes before consulting its current reader.
 
@@ -49,7 +49,12 @@ seedResult, err := engine.QueryBetweenSeeds(ctx, sources, sinks, policy)
 if err != nil {
     return err
 }
-raw := seedResult.Raw()
+raw := RawVulnerabilityResult{
+    QueryResult: seedResult.QueryResult,
+    Sources: seedResult.Sources,
+    Targets: seedResult.Targets,
+    Nodes: seedResult.Nodes,
+}
 chains, err := NewPathHydrator(reader, sourceProvider).HydrateResult(ctx, raw)
 if err != nil {
     return err

@@ -24,27 +24,8 @@ func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.Co
 	return NewContextQueryEngine(contextReader, route, dispatch), nil
 }
 
-// QueryForward finds bounded paths starting at source nodes.
-// Deprecated: use QueryContext with a DirectionForward request.
-func (e *QueryEngine) QueryForward(ctx context.Context, sources []string, policy Policy) QueryResult {
-	return e.Query(ctx, QueryRequest{Starts: sources, Direction: DirectionForward, Policy: policy})
-}
-
-// QueryReverse finds bounded paths that can reach sink nodes and returns them in source-to-sink order.
-// Deprecated: use QueryContext with a DirectionReverse request.
-func (e *QueryEngine) QueryReverse(ctx context.Context, sinks []string, policy Policy) QueryResult {
-	return e.Query(ctx, QueryRequest{Starts: sinks, Direction: DirectionReverse, Policy: policy})
-}
-
-// QueryBetween finds paths between source and sink nodes using bidirectional traversal.
-// Deprecated: use QueryContext with a DirectionBidirectional request.
-func (e *QueryEngine) QueryBetween(ctx context.Context, sources, sinks []string, policy Policy) QueryResult {
-	return e.Query(ctx, QueryRequest{Starts: sources, Targets: sinks, Direction: DirectionBidirectional, Policy: policy})
-}
-
-// Query executes a forward, reverse, or bidirectional graph query.
-// Deprecated: use QueryContext to preserve backend and cancellation errors.
-func (e *QueryEngine) Query(ctx context.Context, request QueryRequest) QueryResult {
+// executeQuery performs a directional graph query using the context-aware reader.
+func (e *QueryEngine) executeQuery(ctx context.Context, request QueryRequest) QueryResult {
 	if e == nil || e.view == nil {
 		return QueryResult{}
 	}
@@ -105,10 +86,10 @@ func appendQueryGap(gaps []QueryGap, gap QueryGap) []QueryGap {
 	return append(gaps, gap)
 }
 
-// QueryContext is the error-propagating form of Query. It preserves backend
-// and cancellation errors instead of turning them into an empty traversal.
+// QueryContext executes a directional graph query and propagates backend and
+// cancellation errors instead of turning them into an empty traversal.
 func (e *QueryEngine) QueryContext(ctx context.Context, request QueryRequest) (QueryResult, error) {
-	result := e.Query(ctx, request)
+	result := e.executeQuery(ctx, request)
 	if result.Error != nil {
 		return result, result.Error
 	}

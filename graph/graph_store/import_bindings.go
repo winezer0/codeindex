@@ -37,8 +37,3 @@ type ImportBindingReader interface {
 	FindImportBindingContext(context.Context, string, string, string, string) (ImportBinding, bool, error)
 	ListImportBindingsContext(context.Context, string, string, string) ([]ImportBinding, error)
 }
-
-// ContextImportBindingReader is the cancellation-aware binding capability for
-// context-only graph readers. It deliberately keeps binding capabilities
-// separate from the base store contract.
-type ContextImportBindingReader = ImportBindingReader

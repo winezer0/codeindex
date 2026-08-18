@@ -12,7 +12,6 @@ var errChainQueryUnavailable = errors.New("graphquery: chain query service is un
 // ChainQuerier provides one entry point for hydrated vulnerability-chain queries.
 type ChainQuerier interface {
 	QueryChains(context.Context, QueryRequest, HydrateOptions) ([]VulnerabilityChain, error)
-	QuerySinkOnly(context.Context, []SeedQuery, Policy, HydrateOptions) ([]VulnerabilityChain, error)
 }
 
 // ChainQueryService combines graph traversal with optional path hydration.
@@ -53,22 +52,7 @@ func (s *ChainQueryService) QueryChains(ctx context.Context, request QueryReques
 	if err != nil {
 		return nil, err
 	}
-	return newHydrator(s.hydrator, options).HydrateResult(ctx, result.Raw())
-}
-
-// QuerySinkOnly resolves sink seeds and returns caller-to-sink chains.
-func (s *ChainQueryService) QuerySinkOnly(ctx context.Context, sinks []SeedQuery, policy Policy, options HydrateOptions) ([]VulnerabilityChain, error) {
-	if err := contextError(ctx); err != nil {
-		return nil, err
-	}
-	if s == nil || s.engine == nil || s.hydrator == nil {
-		return nil, errChainQueryUnavailable
-	}
-	result, err := s.engine.QueryReverseSeeds(ctx, sinks, policy)
-	if err != nil {
-		return nil, err
-	}
-	return newHydrator(s.hydrator, options).HydrateSeedResult(ctx, result)
+	return newHydrator(s.hydrator, options).HydrateResult(ctx, RawVulnerabilityResult{QueryResult: result})
 }
 
 // newHydrator creates a request-local hydrator so concurrent queries do not share mutable options.

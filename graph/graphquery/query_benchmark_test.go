@@ -37,7 +37,12 @@ func BenchmarkQueryRelationSelectors(b *testing.B) {
 			b.ReportAllocs()
 			ctx := context.Background()
 			for i := 0; i < b.N; i++ {
-				result := engine.QueryForward(ctx, []string{"node-0"}, benchmark.policy)
+				result, err := engine.QueryContext(ctx, QueryRequest{
+					Starts: []string{"node-0"}, Direction: DirectionForward, Policy: benchmark.policy,
+				})
+				if err != nil {
+					b.Fatal(err)
+				}
 				if len(result.Paths) == 0 {
 					b.Fatal("query returned no path")
 				}
