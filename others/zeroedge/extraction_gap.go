@@ -93,11 +93,14 @@ func UsageInboundEdgeKinds() []basetypes.EdgeKind {
 // 补充规则：
 // 若传入未知符号ID、节点不存在，统一归类为索引提取缺失；
 // 目标不在代码图中，和节点未完成关联绑定的风险等级一致，均不可贸然删改。
-func ClassifyZeroEdge(g graph_store.Store, symbolID string) (ZeroEdgeClass, error) {
+func ClassifyZeroEdge(ctx context.Context, g graph_store.Store, symbolID string) (ZeroEdgeClass, error) {
+	if ctx == nil {
+		return "", graph_store.ErrNilContext
+	}
 	if g == nil || symbolID == "" {
 		return ZeroEdgePossibleExtractionGap, nil
 	}
-	node, err := graph_store.ReadNodeStrict(context.Background(), g, symbolID)
+	node, err := graph_store.ReadNodeStrict(ctx, g, symbolID)
 	if err != nil {
 		return "", err
 	}
@@ -105,11 +108,11 @@ func ClassifyZeroEdge(g graph_store.Store, symbolID string) (ZeroEdgeClass, erro
 		return ZeroEdgePossibleExtractionGap, nil
 	}
 
-	in, err := graph_store.ReadInEdgesStrict(context.Background(), g, symbolID)
+	in, err := graph_store.ReadInEdgesStrict(ctx, g, symbolID)
 	if err != nil {
 		return "", err
 	}
-	out, err := graph_store.ReadOutEdgesStrict(context.Background(), g, symbolID)
+	out, err := graph_store.ReadOutEdgesStrict(ctx, g, symbolID)
 	if err != nil {
 		return "", err
 	}
@@ -146,13 +149,16 @@ const zeroEdgeNotFoundMessage = "no symbol with this id is in the graph — the 
 // CaveatForZeroEdge 用于构建空图查询结果中 symbolID 的结构化警告信息。当
 // 符号存在入边使用边（ZeroEdgeNone）时，该函数返回 nil
 // 非空结果不包含任何警告信息，因此调用者可以无条件地将返回值附加。
-func CaveatForZeroEdge(g graph_store.Store, symbolID string) (*ZeroEdgeCaveat, error) {
+func CaveatForZeroEdge(ctx context.Context, g graph_store.Store, symbolID string) (*ZeroEdgeCaveat, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	// 目标节点根本不存在于代码图中，是查询结果显示“零处引用”最常见的意外原因；
 	// 一般由节点ID书写错误、或是缺失仓库前缀导致。
 	// 此处仍归类为索引数据缺失（extraction-gap），保证安全校验机制正常触发；
 	// 但提示文案将问题指向**节点ID本身**，而非索引提取器。
 	if g != nil && symbolID != "" {
-		node, err := graph_store.ReadNodeStrict(context.Background(), g, symbolID)
+		node, err := graph_store.ReadNodeStrict(ctx, g, symbolID)
 		if err != nil {
 			return nil, err
 		}
@@ -160,7 +166,7 @@ func CaveatForZeroEdge(g graph_store.Store, symbolID string) (*ZeroEdgeCaveat, e
 			return &ZeroEdgeCaveat{Class: ZeroEdgePossibleExtractionGap, Message: zeroEdgeNotFoundMessage}, nil
 		}
 	}
-	class, err := ClassifyZeroEdge(g, symbolID)
+	class, err := ClassifyZeroEdge(ctx, g, symbolID)
 	if err != nil {
 		return nil, err
 	}

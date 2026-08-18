@@ -18,8 +18,11 @@ func TestApplyImportBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := New(g)
+	resolverCtx := mustBuildResolverContext(t, context.Background(), g)
 	target := basetypes.ToNode{PkgName: "anyignore", Name: "Func"}
-	r.applyImportBinding(&basetypes.Edge{From: caller.ID}, &target)
+	if err := r.applyImportBinding(resolverCtx, &basetypes.Edge{From: caller.ID}, &target); err != nil {
+		t.Fatal(err)
+	}
 	if target.PkgName != "github.com/winezer0/go-gitignore" {
 		t.Fatalf("pkg_name = %q", target.PkgName)
 	}

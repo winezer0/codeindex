@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,7 +16,7 @@ import (
 )
 
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
-func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *IndexResult) {
+func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths []string, res *IndexResult) {
 	idx.phase1Stats.reset()
 	workers := workerCount(idx.config.MaxWorkers)
 	if workers > len(relPaths) {
@@ -25,7 +26,7 @@ func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *Index
 	idx.reportProgress(IndexProgress{Phase: "phase1_parse", Total: len(relPaths), Workers: workers})
 	var completed atomic.Int64
 	parseFile := func(relPath string) {
-		idx.parseSingleFile(absRoot, relPath, res)
+		idx.parseSingleFile(ctx, absRoot, relPath, res)
 		idx.reportProgress(IndexProgress{
 			Phase:     "phase1_parse",
 			Completed: int(completed.Add(1)),
@@ -78,7 +79,10 @@ func (idx *Indexer) parseFileBatch(absRoot string, relPaths []string, res *Index
 }
 
 // parseSingleFile parses a single file: transform, extract, coverage domain filtering, repo prefix tagging, graph write.
-func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
+func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string, res *IndexResult) {
+	if ctx == nil || ctx.Err() != nil {
+		return
+	}
 	started := time.Now()
 	timing := fileTiming{path: relPath}
 	defer func() {
@@ -96,7 +100,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	}
 
 	if idx.transforms != nil {
-		src = idx.transforms.run(relPath, src)
+		src = idx.transforms.run(ctx, relPath, src)
 	}
 
 	languageStarted := time.Now()
@@ -160,7 +164,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		EnablePubSub:      idx.config.EnablePubSub,
 	}, result)
 
-	synthesis.AppendFile(idx.runContext(), relPath, lang, src, result, pc)
+	synthesis.AppendFile(ctx, relPath, lang, src, result, pc)
 
 	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 
@@ -180,14 +184,14 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 	timing.postProcess = time.Since(postProcessStarted)
 
 	graphWriteStarted := time.Now()
-	if err := idx.graph.AddBatchContext(idx.runContext(), result.Nodes, result.Edges); err != nil {
+	if err := idx.graph.AddBatchContext(ctx, result.Nodes, result.Edges); err != nil {
 		idx.updateIndexResult(func() {
 			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
 		})
 		return
 	}
 	timing.graphWrite = time.Since(graphWriteStarted)
-	if err := idx.persistParserImportBindings(relPath, lang, pc, result); err != nil {
+	if err := idx.persistParserImportBindings(ctx, relPath, lang, pc, result); err != nil {
 		idx.updateIndexResult(func() { res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()}) })
 	}
 

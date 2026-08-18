@@ -33,19 +33,19 @@ func (s *Store) ReplaceFileMtimesContext(ctx context.Context, repoPrefix string,
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return backendErr("file_mtimes_begin", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM file_mtimes WHERE repo_prefix = ?`, repoPrefix); err != nil {
-		return err
+		return backendErr("file_mtimes_delete", err)
 	}
 	if err := insertMtimesTx(tx, repoPrefix, mtimes); err != nil {
-		return err
+		return backendErr("file_mtimes_insert", err)
 	}
 
 	if err := tx.Commit(); err != nil {
-		return err
+		return backendErr("file_mtimes_commit", err)
 	}
 	return contextErr(ctx)
 }
@@ -99,7 +99,7 @@ func (s *Store) FileMtimesContext(ctx context.Context, repoPrefix string) (map[s
 		repoPrefix,
 	)
 	if err != nil {
-		return nil, err
+		return nil, backendErr("file_mtimes_lookup", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -108,12 +108,12 @@ func (s *Store) FileMtimesContext(ctx context.Context, repoPrefix string) (map[s
 		var path string
 		var ns int64
 		if err := rows.Scan(&path, &ns); err != nil {
-			return nil, err
+			return nil, backendErr("file_mtimes_lookup_scan", err)
 		}
 		out[path] = ns
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, backendErr("file_mtimes_lookup_rows", err)
 	}
 	return out, contextErr(ctx)
 }

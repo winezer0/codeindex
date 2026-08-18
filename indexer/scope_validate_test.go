@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -87,7 +88,7 @@ func TestParseSingleFileChecksScopeBeforeAddBatch(t *testing.T) {
 	defer func() { beforeAddBatchScopeCheck = previous }()
 
 	res := &IndexResult{}
-	idx.parseSingleFile(root, "main.go", res)
+	idx.parseSingleFile(context.Background(), root, "main.go", res)
 	require.True(t, called)
 	require.Empty(t, res.FailedFiles)
 	require.Greater(t, res.NodeCount, 0)
@@ -104,7 +105,7 @@ func TestParseSingleFileRejectsMissingParserPrecontext(t *testing.T) {
 	res := &IndexResult{}
 
 	require.NotPanics(t, func() {
-		idx.parseSingleFile(root, "main.go", res)
+		idx.parseSingleFile(context.Background(), root, "main.go", res)
 	})
 	require.Equal(t, []string{"main.go"}, res.FailedFiles)
 	require.Len(t, res.Errors, 1)

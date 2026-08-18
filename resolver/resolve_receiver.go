@@ -288,7 +288,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	}
 	nodeID := toNode.ToNodeID()
 	if ctx.nodeByID[nodeID] == nil {
-		if err := r.graph.AddNodeContext(r.runContext(), &basetypes.Node{
+		if err := r.graph.AddNodeContext(ctx.context, &basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindBuiltin,
 			Name:     spec.name,
@@ -337,7 +337,7 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 	}
 	nodeID := toNode.ToNodeID()
 	if ctx.nodeByID[nodeID] == nil {
-		if err := r.graph.AddNodeContext(r.runContext(), &basetypes.Node{
+		if err := r.graph.AddNodeContext(ctx.context, &basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindMethod,
 			Name:     methodName,

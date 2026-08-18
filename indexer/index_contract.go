@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -52,17 +53,17 @@ func contextContractSnapshot() string {
 // prepareContextContract records that stale repository data needs a full
 // replacement. The actual removal is deferred to the scoped shadow-load
 // transaction so a parse failure does not destroy the previous graph.
-func (idx *Indexer) prepareContextContract() (bool, error) {
+func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 	idx.contextContractRebuild = false
 	reader, ok := idx.graph.(graph_store.RepoIndexStateReader)
 	if !ok {
 		return false, nil
 	}
-	state, found, err := reader.GetRepoIndexStateContext(idx.runContext(), idx.repoPrefix)
+	state, found, err := reader.GetRepoIndexStateContext(ctx, idx.repoPrefix)
 	if err != nil {
 		return false, fmt.Errorf("read repo index state: %w", err)
 	}
-	nodeCount, err := graph_store.ReadNodeCountStrict(idx.runContext(), idx.graph)
+	nodeCount, err := graph_store.ReadNodeCountStrict(ctx, idx.graph)
 	if err != nil {
 		return false, fmt.Errorf("read graph node count: %w", err)
 	}

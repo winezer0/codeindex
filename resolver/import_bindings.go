@@ -8,7 +8,7 @@ import (
 )
 
 // applyImportBinding replaces a local import identifier with its persisted module path.
-func (r *Resolver) applyImportBinding(edge *basetypes.Edge, target *basetypes.ToNode) error {
+func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.ToNode) error {
 	if r == nil || edge == nil || target == nil || target.PkgName == "" || strings.Contains(target.PkgName, "/") {
 		return nil
 	}
@@ -16,15 +16,14 @@ func (r *Resolver) applyImportBinding(edge *basetypes.Edge, target *basetypes.To
 	if !ok {
 		return nil
 	}
-	ctx := r.runContext()
-	caller, err := graph_store.ReadNodeStrict(ctx, r.graph, edge.From)
+	caller, err := graph_store.ReadNodeStrict(ctx.context, r.graph, edge.From)
 	if err != nil {
 		return err
 	}
 	if caller == nil || caller.FilePath == "" {
 		return nil
 	}
-	bindings, err := reader.ListImportBindingsContext(ctx, caller.RepoPrefix, caller.ProjectID, caller.FilePath)
+	bindings, err := reader.ListImportBindingsContext(ctx.context, caller.RepoPrefix, caller.ProjectID, caller.FilePath)
 	if err != nil {
 		return err
 	}

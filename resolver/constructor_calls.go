@@ -20,7 +20,7 @@ func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *baset
 		return false
 	}
 	if r.hasResolvedInstantiationTarget(ctx, e, target.Name) {
-		removed, err := r.graph.RemoveEdgeContext(ctx.runContext(), e.From, e.To, e.Kind)
+		removed, err := r.graph.RemoveEdgeContext(ctx.context, e.From, e.To, e.Kind)
 		return err == nil && removed
 	}
 	return r.replaceConstructorCallWithInstantiation(ctx, e, target.Name)
@@ -31,11 +31,11 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 	if candidate == nil {
 		return false
 	}
-	removed, err := r.graph.RemoveEdgeContext(ctx.runContext(), e.From, e.To, e.Kind)
+	removed, err := r.graph.RemoveEdgeContext(ctx.context, e.From, e.To, e.Kind)
 	if err != nil || !removed {
 		return false
 	}
-	if err := r.graph.AddEdgeContext(ctx.runContext(), &basetypes.Edge{
+	if err := r.graph.AddEdgeContext(ctx.context, &basetypes.Edge{
 		From:       e.From,
 		To:         candidate.ID,
 		Kind:       basetypes.EdgeInstantiates,
@@ -62,7 +62,7 @@ func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetNam
 }
 
 func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	edges, err := graph_store.ReadOutEdgesStrict(ctx.runContext(), r.graph, edge.From)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx.context, r.graph, edge.From)
 	if err != nil {
 		return false
 	}

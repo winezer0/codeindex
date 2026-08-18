@@ -4,12 +4,12 @@ import (
 	"context"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
 // bindResolvedRouteSymbols materializes Provides edges after RouteDispatches targets resolve.
-func bindResolvedRouteSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix string) error {
+func bindResolvedRouteSymbols(ctx context.Context, g graph_store.Store, repoPrefix string) error {
 	if g == nil {
 		return nil
 	}
@@ -61,7 +61,7 @@ func bindResolvedRouteSymbols(ctx context.Context, g memstore.ContextStore, repo
 
 // metadataRouteHandler resolves a qualified handler recorded by the route extractor.
 // It prevents same-name handlers in sibling packages from winning a later fallback.
-func metadataRouteHandler(ctx context.Context, g memstore.ContextStore, contractNode *basetypes.Node, repoPrefix string) (*basetypes.Node, error) {
+func metadataRouteHandler(ctx context.Context, g graph_store.Store, contractNode *basetypes.Node, repoPrefix string) (*basetypes.Node, error) {
 	if g == nil || contractNode == nil || contractNode.Meta == nil {
 		return nil, nil
 	}

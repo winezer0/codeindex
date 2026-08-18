@@ -1534,7 +1534,7 @@ func (s *Store) findNodesByNames(names []string) map[string][]*basetypes.Node {
 
 // BeginShadowLoad 准备 SQLite 接收 shadow graph；SQLite 无需额外预处理。
 func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
@@ -1545,6 +1545,7 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 	s.shadowErr = nil
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		err = backendErr("shadow_begin", err)
 		s.shadowErr = err
 		return err
 	}
@@ -1558,7 +1559,7 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 // generated rows remain visible to readers until FinishShadowLoad commits;
 // AbortShadowLoad restores them unchanged.
 func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix string) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
@@ -1569,6 +1570,7 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix st
 	s.shadowErr = nil
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
+		err = backendErr("shadow_repo_begin", err)
 		s.shadowErr = err
 		return err
 	}
@@ -1576,6 +1578,7 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix st
 	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
 	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
 	if _, _, err := clearRepoDataTxContext(ctx, tx, repoPrefix); err != nil {
+		err = backendErr("shadow_repo_clear", err)
 		s.shadowErr = err
 		return err
 	}
@@ -1584,7 +1587,7 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix st
 
 // FinishShadowLoad 完成 SQLite shadow graph 转存，返回提交错误。
 func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
@@ -1605,6 +1608,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 			continue
 		}
 		if err := s.insertNodeLocked(ctx, insertNode, node); err != nil {
+			err = backendErr("shadow_add_node", err)
 			s.shadowErr = err
 			return err
 		}
@@ -1614,6 +1618,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 			continue
 		}
 		if err := s.insertEdgeLocked(ctx, insertEdge, edge); err != nil {
+			err = backendErr("shadow_add_edge", err)
 			s.shadowErr = err
 			return err
 		}
@@ -1624,7 +1629,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 // AddShadowImportBindings stages generated import bindings in the active
 // scoped shadow transaction. User-configured rows are never overwritten.
 func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
@@ -1636,6 +1641,7 @@ func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []g
 		return fmt.Errorf("shadow load transaction is not open")
 	}
 	if err := insertImportBindings(s.shadowTx, bindings, true); err != nil {
+		err = backendErr("shadow_add_import_bindings", err)
 		s.shadowErr = err
 		return err
 	}
@@ -1646,7 +1652,7 @@ func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []g
 // active replacement transaction. Empty mtimes are authoritative for a full
 // repository snapshot and therefore clear the previous ledger.
 func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]int64, state graph_store.RepoIndexState) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
@@ -1658,14 +1664,17 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 		return fmt.Errorf("shadow load transaction is not open")
 	}
 	if _, err := s.shadowTx.Exec(`DELETE FROM file_mtimes WHERE repo_prefix = ?`, state.RepoPrefix); err != nil {
+		err = backendErr("shadow_metadata_delete_mtimes", err)
 		s.shadowErr = err
 		return err
 	}
 	if err := insertMtimesTx(s.shadowTx, state.RepoPrefix, mtimes); err != nil {
+		err = backendErr("shadow_metadata_insert_mtimes", err)
 		s.shadowErr = err
 		return err
 	}
 	if err := setRepoIndexStateTx(s.shadowTx, state); err != nil {
+		err = backendErr("shadow_metadata_set_state", err)
 		s.shadowErr = err
 		return err
 	}
@@ -1673,7 +1682,10 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 }
 
 // AbortShadowLoad rolls back a failed shadow transfer.
-func (s *Store) AbortShadowLoadContext(_ context.Context) error {
+func (s *Store) AbortShadowLoadContext(ctx context.Context) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	s.closeShadowStatements()
@@ -1687,7 +1699,7 @@ func (s *Store) AbortShadowLoadContext(_ context.Context) error {
 
 // FinishShadowLoad commits all shadow batches as one SQLite transaction.
 func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
@@ -1709,7 +1721,7 @@ func (s *Store) FinishShadowLoadContext(ctx context.Context) error {
 	s.closeShadowStatements()
 	s.shadowTx = nil
 	s.shadowErr = nil
-	return err
+	return backendErr("shadow_commit", err)
 }
 
 // closeShadowStatements releases transaction-bound prepared statements after a shadow load.

@@ -39,7 +39,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 
 // resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
 func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) (bool, error) {
-	if err := r.applyImportBinding(edge, &target); err != nil {
+	if err := r.applyImportBinding(ctx, edge, &target); err != nil {
 		return false, err
 	}
 	methodName := target.Method

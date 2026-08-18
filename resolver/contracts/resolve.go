@@ -3,14 +3,13 @@ package contracts
 
 import (
 	"context"
-	"errors"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/prefix"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/wrapper"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
 // Options defines the graph-level callbacks needed during contract resolution.
@@ -23,13 +22,13 @@ type Options struct {
 
 // Resolve performs full-graph contract resolution and writes derived edges into the graph.
 // Returns the match result for testing and caller observation.
-func Resolve(g memstore.ContextStore, opts Options) (matching.MatchResult, error) {
+func Resolve(g graph_store.Store, opts Options) (matching.MatchResult, error) {
 	if g == nil {
 		return matching.MatchResult{}, nil
 	}
 	ctx := opts.Context
 	if ctx == nil {
-		return matching.MatchResult{}, errors.New("contracts: nil context")
+		return matching.MatchResult{}, graph_store.ErrNilContext
 	}
 	if err := ctx.Err(); err != nil {
 		return matching.MatchResult{}, err
@@ -60,7 +59,7 @@ func Resolve(g memstore.ContextStore, opts Options) (matching.MatchResult, error
 	return result, nil
 }
 
-func commitMatchedEdges(ctx context.Context, g memstore.ContextStore, result matching.MatchResult) error {
+func commitMatchedEdges(ctx context.Context, g graph_store.Store, result matching.MatchResult) error {
 	for _, link := range result.Matched {
 		edge := matchEdge(link.Provider, link.Consumer, link.CrossRepo)
 		if edge == nil {
@@ -73,12 +72,12 @@ func commitMatchedEdges(ctx context.Context, g memstore.ContextStore, result mat
 	return nil
 }
 
-func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) error {
+func inlineWrappers(ctx context.Context, g graph_store.Store, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForNode == nil {
 		return nil
 	}
 	reverseEdges := make(map[string][]*basetypes.Edge)
-	edges, err := memstore.ReadAllEdgesStrict(ctx, g)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
 		return err
 	}
@@ -111,7 +110,7 @@ func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractm
 	return nil
 }
 
-func joinPrefixes(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) error {
+func joinPrefixes(ctx context.Context, g graph_store.Store, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForPath == nil {
 		return nil
 	}
@@ -123,7 +122,7 @@ func joinPrefixes(ctx context.Context, g memstore.ContextStore, reg *contractmod
 	return nil
 }
 
-func scanFilePaths(ctx context.Context, g memstore.ContextStore, repoPrefix string) ([]string, error) {
+func scanFilePaths(ctx context.Context, g graph_store.Store, repoPrefix string) ([]string, error) {
 	seen := make(map[string]struct{})
 
 	var paths []string

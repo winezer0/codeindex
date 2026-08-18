@@ -128,7 +128,7 @@ func (s *Store) SearchSymbolsContext(ctx context.Context, query graph_store.Symb
 	rows, err := s.db.QueryContext(ctx, sqlQuery, args...)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "no such table") {
-			return nil, errSearchIndexUnavailable
+			return nil, backendErr("search_index_unavailable", errSearchIndexUnavailable)
 		}
 		return nil, backendErr("search_symbols", err)
 	}

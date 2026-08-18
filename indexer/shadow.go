@@ -59,7 +59,7 @@ type shadowSwapResult struct {
 //
 // When returning shadowSwapResult.active=false, the caller needs no cleanup.
 // When returning active=true, the caller is responsible for calling restoreShadow or drainShadow before IndexCtx returns (regardless of errors).
-func (idx *Indexer) maybeShadowSwap(fileCount int) (shadowSwapResult, error) {
+func (idx *Indexer) maybeShadowSwap(ctx context.Context, fileCount int) (shadowSwapResult, error) {
 	repoPrefix := idx.prectx.Repo.RepoPrefix
 	loader, loaderOK := idx.graph.(graph_store.ShadowLoadCapable)
 	scopedLoader, scopedOK := idx.graph.(graph_store.ScopedShadowLoadCapable)
@@ -88,7 +88,7 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) (shadowSwapResult, error) {
 	if idx.contextContractRebuild && metadataWriter == nil {
 		return shadowSwapResult{}, fmt.Errorf("indexer: stale context contract requires atomic shadow metadata support")
 	}
-	nodeCount, err := graph_store.ReadNodeCountStrict(idx.runContext(), idx.graph)
+	nodeCount, err := graph_store.ReadNodeCountStrict(ctx, idx.graph)
 	if err != nil {
 		return shadowSwapResult{}, fmt.Errorf("read graph node count: %w", err)
 	}
@@ -137,8 +137,7 @@ func (idx *Indexer) restoreShadow(res shadowSwapResult) {
 // Extracts nodes and edges from the shadow graph in batches (100k per batch) to avoid peak memory spikes.
 // On success, restores idx.graph to the disk store and cleans up bulkVectorSink.
 // If BulkLoad fails, returns an error; the caller should treat this as the IndexCtx return error.
-func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walkedFile) error {
-	ctx := idx.runContext()
+func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, metadataFiles ...[]walkedFile) error {
 	if !res.active {
 		return nil
 	}
@@ -146,11 +145,11 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 
 	chunkSize := shadowDrainChunkSize()
 
-	shadowNodes, err := graph_store.ReadNodeCountStrict(idx.runContext(), res.shadow)
+	shadowNodes, err := graph_store.ReadNodeCountStrict(ctx, res.shadow)
 	if err != nil {
 		return fmt.Errorf("read shadow node count: %w", err)
 	}
-	shadowEdges, err := graph_store.ReadEdgeCountStrict(idx.runContext(), res.shadow)
+	shadowEdges, err := graph_store.ReadEdgeCountStrict(ctx, res.shadow)
 	if err != nil {
 		return fmt.Errorf("read shadow edge count: %w", err)
 	}
@@ -163,7 +162,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 	var shadowState graph_store.RepoIndexState
 	if res.metadataWriter != nil && len(metadataFiles) > 0 {
 		var err error
-		shadowMtimes, shadowState, err = idx.buildIndexMetadata(idx.runContext(), metadataFiles[0], res.shadow)
+		shadowMtimes, shadowState, err = idx.buildIndexMetadata(ctx, metadataFiles[0], res.shadow)
 		if err != nil {
 			return fmt.Errorf("indexer: build shadow metadata: %w", err)
 		}
@@ -274,7 +273,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 		if !ok {
 			return fmt.Errorf("indexer: drain import bindings: disk store does not support import bindings")
 		}
-		if err := writer.UpsertImportBindingsContext(idx.runContext(), bindings); err != nil {
+		if err := writer.UpsertImportBindingsContext(ctx, bindings); err != nil {
 			return fmt.Errorf("indexer: drain import bindings: %w", err)
 		}
 	}

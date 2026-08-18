@@ -32,19 +32,15 @@ type ResolverContext struct {
 	inEdgesByNode       map[string][]*basetypes.Edge
 }
 
-func (ctx *ResolverContext) runContext() context.Context {
-	if ctx == nil || ctx.context == nil {
-		return context.Background()
-	}
-	return ctx.context
-}
-
 type depModuleEntry struct {
 	modulePath string
 	node       *basetypes.Node
 }
 
 func buildResolverContext(runCtx context.Context, g graph_store.Store) (*ResolverContext, error) {
+	if runCtx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	ctx := &ResolverContext{
 		context:             runCtx,
 		nodeByID:            make(map[string]*basetypes.Node),
@@ -222,7 +218,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			}
 			return r.resolveSyntheticTypeRelation(ctx, e, tn, targetName), nil
 		}
-		if resolved, err := r.resolveBuiltinSymbol(e, tn, targetName); err != nil {
+		if resolved, err := r.resolveBuiltinSymbol(ctx, e, tn, targetName); err != nil {
 			return false, err
 		} else if resolved {
 			return true, nil
@@ -319,8 +315,10 @@ func dirMatchesImport(dir, importPath string) bool {
 	return dir == importPath || strings.HasSuffix(dir, "/"+importPath)
 }
 
-func (r *Resolver) ResolveAllWithContext() (int, error) {
-	runCtx := r.runContext()
+func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
+	if runCtx == nil {
+		return 0, graph_store.ErrNilContext
+	}
 	ctx, err := buildResolverContext(runCtx, r.graph)
 	if err != nil {
 		return 0, err

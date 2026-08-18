@@ -61,19 +61,19 @@ FROM nodes n WHERE n.id IN (` + inPlaceholders(len(chunk)) + `)`
 		args = append(args, toAnyArgs(chunk)...)
 		rows, err := s.db.QueryContext(ctx, query, args...)
 		if err != nil {
-			return nil, err
+			return nil, backendErr("node_fan_counts", err)
 		}
 		for rows.Next() {
 			var row graph_store.NodeFanRow
 			if err := rows.Scan(&row.NodeID, &row.FanIn, &row.FanOut); err != nil {
 				_ = rows.Close()
-				return nil, err
+				return nil, backendErr("node_fan_counts_scan", err)
 			}
 			out = append(out, row)
 		}
 		if err := rows.Err(); err != nil {
 			_ = rows.Close()
-			return nil, err
+			return nil, backendErr("node_fan_counts_rows", err)
 		}
 		_ = rows.Close()
 	}

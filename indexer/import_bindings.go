@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"path/filepath"
 	"sort"
 	"strconv"
@@ -11,13 +12,13 @@ import (
 )
 
 // persistParserImportBindings materializes syntax-level import facts for every language.
-func (idx *Indexer) persistParserImportBindings(relPath, lang string, pc *basetypes.ParserContext, result *basetypes.ExtractionResult) error {
+func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, lang string, pc *basetypes.ParserContext, result *basetypes.ExtractionResult) error {
 	writer, ok := idx.graph.(graph_store.ImportBindingWriter)
 	if !ok || result == nil || pc == nil || pc.Workspace == nil {
 		return nil
 	}
 	bindings := parserImportBindings(relPath, lang, pc, result.Edges)
-	return writer.ReplaceImportBindingsContext(idx.runContext(), pc.Workspace.RepoPrefix, relPath, bindings)
+	return writer.ReplaceImportBindingsContext(ctx, pc.Workspace.RepoPrefix, relPath, bindings)
 }
 
 func parserImportBindings(relPath, lang string, pc *basetypes.ParserContext, edges []*basetypes.Edge) []graph_store.ImportBinding {

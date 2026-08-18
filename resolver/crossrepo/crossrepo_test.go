@@ -13,20 +13,22 @@ import (
 
 func mustNewCrossRepoResolver(t *testing.T, g graph_store.Store) *CrossRepoResolver {
 	t.Helper()
-	cr, err := NewCrossRepoResolver(context.Background(), g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return cr
+	return NewCrossRepoResolver(g)
 }
 
 func mustResolveAll(t *testing.T, cr *CrossRepoResolver) int {
 	t.Helper()
-	count, err := cr.ResolveAll()
+	count, err := cr.ResolveAll(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	return count
+}
+
+func TestResolveAllRejectsNilContext(t *testing.T) {
+	cr := NewCrossRepoResolver(graph_memory.New())
+	_, err := cr.ResolveAll(nil)
+	require.ErrorIs(t, err, graph_store.ErrNilContext)
 }
 
 func mustCandidates(t *testing.T, cache *scopeCache, ctx context.Context, workspace, name string) []*basetypes.Node {

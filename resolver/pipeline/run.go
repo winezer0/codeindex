@@ -53,7 +53,6 @@ func Run(input Input) (Result, error) {
 	} else {
 		r.SetGraph(input.Graph)
 	}
-	r.SetContext(ctx)
 	if input.WorkspaceMembership != nil {
 		r.SetWorkspaceMembership(resolver.WorkspaceMembership(input.WorkspaceMembership))
 	}
@@ -87,13 +86,13 @@ func Run(input Input) (Result, error) {
 		name string
 		pass func() (int, error)
 	}{
-		{"resolve_unresolved", r.ResolveAll},
+		{"resolve_unresolved", func() (int, error) { return r.ResolveAll(ctx) }},
 		{"materialize_params", func() (int, error) { return 0, dataflow.MaterializeParams(ctx, input.Graph) }},
-		{"infer_implements", r.InferImplements}, {"infer_overrides", r.InferOverrides},
-		{"bind_bare_names", r.BindBareNames}, {"rebind_receivers", r.RebindReceivers},
-		{"synthesize_external_calls", r.SynthesizeExternalCalls}, {"resolve_post_external_calls", r.ResolveAll},
-		{"rebind_receiver_calls", r.RebindReceiverCalls}, {"normalize_external_call_provenance", r.NormalizeExternalCallProvenance},
-		{"resolve_post_rebind", r.ResolveAll},
+		{"infer_implements", func() (int, error) { return r.InferImplements(ctx) }}, {"infer_overrides", func() (int, error) { return r.InferOverrides(ctx) }},
+		{"bind_bare_names", func() (int, error) { return r.BindBareNames(ctx) }}, {"rebind_receivers", func() (int, error) { return r.RebindReceivers(ctx) }},
+		{"synthesize_external_calls", func() (int, error) { return r.SynthesizeExternalCalls(ctx) }}, {"resolve_post_external_calls", func() (int, error) { return r.ResolveAll(ctx) }},
+		{"rebind_receiver_calls", func() (int, error) { return r.RebindReceiverCalls(ctx) }}, {"normalize_external_call_provenance", func() (int, error) { return r.NormalizeExternalCallProvenance(ctx) }},
+		{"resolve_post_rebind", func() (int, error) { return r.ResolveAll(ctx) }},
 		{"resolve_language_builtins", func() (int, error) { return passes.ResolveLanguageBuiltins(ctx, r.Graph()) }},
 	}
 	for _, pass := range passesToRun {
@@ -102,10 +101,7 @@ func Run(input Input) (Result, error) {
 		}
 	}
 
-	cr, err := crossrepo.NewCrossRepoResolver(ctx, r.Graph())
-	if err != nil {
-		return result, err
-	}
+	cr := crossrepo.NewCrossRepoResolver(r.Graph())
 	if ctx.Err() != nil {
 		return result, ctx.Err()
 	}
@@ -114,10 +110,10 @@ func Run(input Input) (Result, error) {
 			return input.WorkspaceMembership(repoPrefix)
 		})
 	}
-	if err := runPass("resolve_cross_repo", cr.ResolveAll); err != nil {
+	if err := runPass("resolve_cross_repo", func() (int, error) { return cr.ResolveAll(ctx) }); err != nil {
 		return result, err
 	}
-	if err := runPass("resolve_speculative_dispatch", r.ResolveSpeculativeDispatch); err != nil {
+	if err := runPass("resolve_speculative_dispatch", func() (int, error) { return r.ResolveSpeculativeDispatch(ctx) }); err != nil {
 		return result, err
 	}
 	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(ctx, r.Graph()) }); err != nil {
@@ -143,10 +139,7 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 		return Result{Resolver: input.Resolver}, err
 	}
 	defer release()
-	cr, err := crossrepo.NewCrossRepoResolver(ctx, input.Graph)
-	if err != nil {
-		return Result{Resolver: input.Resolver}, err
-	}
+	cr := crossrepo.NewCrossRepoResolver(input.Graph)
 	if input.WorkspaceMembership != nil {
 		cr.SetWorkspaceMembership(func(repoPrefix string) string {
 			return input.WorkspaceMembership(repoPrefix)
@@ -155,7 +148,7 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{Resolver: input.Resolver}, err
 	}
-	total, err := cr.ResolveAll()
+	total, err := cr.ResolveAll(ctx)
 	if err != nil {
 		return Result{Resolver: input.Resolver, Resolved: total}, err
 	}

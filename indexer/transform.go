@@ -21,7 +21,7 @@ const defaultTransformTimeout = 30 * time.Second
 type contentTransform interface {
 	name() string
 	matches(path string) bool
-	apply(path string, src []byte) ([]byte, error)
+	apply(ctx context.Context, path string, src []byte) ([]byte, error)
 	// asLanguage returns the language this transform reclassifies matched files as, "" means no reclassification.
 	asLanguage() string
 }
@@ -75,8 +75,11 @@ func (p *transformPipeline) addPrePass(t preParseTransform) {
 
 // run applies each matching transform to src in order.
 // Failed transforms are logged and skipped—preserving the previous stage's bytes so a failed handler does not discard the file.
-func (p *transformPipeline) run(path string, src []byte) []byte {
+func (p *transformPipeline) run(ctx context.Context, path string, src []byte) []byte {
 	if p == nil {
+		return src
+	}
+	if ctx == nil {
 		return src
 	}
 	out := src
@@ -99,7 +102,7 @@ func (p *transformPipeline) run(path string, src []byte) []byte {
 		if !t.matches(path) {
 			continue
 		}
-		res, err := t.apply(path, out)
+		res, err := t.apply(ctx, path, out)
 		if err != nil {
 			p.logger.Warn("indexer: content transform failed; keeping untransformed bytes",
 				zap.String("transform", t.name()), zap.String("file", path), zap.Error(err))
@@ -180,7 +183,7 @@ type bomStripTransform struct{}
 func (bomStripTransform) name() string        { return "bom-strip" }
 func (bomStripTransform) matches(string) bool { return true }
 func (bomStripTransform) asLanguage() string  { return "" }
-func (bomStripTransform) apply(_ string, src []byte) ([]byte, error) {
+func (bomStripTransform) apply(_ context.Context, _ string, src []byte) ([]byte, error) {
 	return stripBOM(src), nil
 }
 
@@ -242,8 +245,8 @@ func (c *commandTransform) matches(path string) bool {
 	return matched
 }
 
-func (c *commandTransform) apply(_ string, src []byte) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+func (c *commandTransform) apply(ctx context.Context, _ string, src []byte) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	// argv is operator-declared configuration, not user-derived input.
 	cmd := exec.CommandContext(ctx, c.argv[0], c.argv[1:]...) //nolint:gosec

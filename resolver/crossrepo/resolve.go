@@ -2,7 +2,6 @@ package crossrepo
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -12,75 +11,61 @@ import (
 
 type CrossRepoResolver struct {
 	g           graph_store.Store
-	dirIdx      *dirIndex
-	depIdx      *depModuleIndex
-	cache       *scopeCache
 	workspaceFn func(repoPrefix string) string
-	ctx         context.Context
 }
 
-// NewCrossRepoResolver creates a resolver whose index construction observes
-// the caller's cancellation context.
-func NewCrossRepoResolver(ctx context.Context, g graph_store.Store) (*CrossRepoResolver, error) {
-	if ctx == nil {
-		return nil, errors.New("crossrepo: nil context")
-	}
-	dirIdx, err := buildDirIndex(ctx, g)
-	if err != nil {
-		return nil, err
-	}
-	depIdx, err := buildDepModuleIndex(ctx, g)
-	if err != nil {
-		return nil, err
-	}
-	return &CrossRepoResolver{
-		g:      g,
-		ctx:    ctx,
-		dirIdx: dirIdx,
-		depIdx: depIdx,
-		cache:  newScopeCache(g),
-	}, nil
+// crossRepoRun owns all indexes and caches for one ResolveAll invocation.
+// Keeping this state out of CrossRepoResolver makes concurrent runs independent.
+type crossRepoRun struct {
+	*CrossRepoResolver
+	dirIdx *dirIndex
+	depIdx *depModuleIndex
+	cache  *scopeCache
 }
 
-// SetContext installs the cancellation context for this resolution pass.
-func (cr *CrossRepoResolver) SetContext(ctx context.Context) error {
-	if ctx == nil {
-		return errors.New("crossrepo: nil context")
-	}
-	cr.ctx = ctx
-	dirIdx, err := buildDirIndex(ctx, cr.g)
-	if err != nil {
-		return err
-	}
-	depIdx, err := buildDepModuleIndex(ctx, cr.g)
-	if err != nil {
-		return err
-	}
-	cr.dirIdx = dirIdx
-	cr.depIdx = depIdx
-	return nil
+// NewCrossRepoResolver creates a resolver whose operations receive their
+// cancellation context explicitly through ResolveAll.
+func NewCrossRepoResolver(g graph_store.Store) *CrossRepoResolver {
+	return &CrossRepoResolver{g: g}
 }
 
 func (cr *CrossRepoResolver) SetWorkspaceMembership(fn func(repoPrefix string) string) {
 	cr.workspaceFn = fn
 }
 
-func (cr *CrossRepoResolver) ResolveAll() (int, error) {
+func (cr *CrossRepoResolver) ResolveAll(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	dirIdx, err := buildDirIndex(ctx, cr.g)
+	if err != nil {
+		return 0, err
+	}
+	depIdx, err := buildDepModuleIndex(ctx, cr.g)
+	if err != nil {
+		return 0, err
+	}
+	run := &crossRepoRun{
+		CrossRepoResolver: cr,
+		dirIdx:            dirIdx,
+		depIdx:            depIdx,
+		cache:             newScopeCache(cr.g),
+	}
 	count := 0
-	edges, err := graph_store.ReadAllEdgesStrict(cr.ctx, cr.g)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, cr.g)
 	if err != nil {
 		return 0, err
 	}
 	for _, e := range edges {
-		if err := cr.ctx.Err(); err != nil {
-			return count, cr.ctx.Err()
+		if err := ctx.Err(); err != nil {
+			return count, err
 		}
 		if e == nil || isResolved(e.To) {
 			continue
 		}
 		switch {
 		case e.Kind == basetypes.EdgeImports:
-			resolved, err := cr.resolveImport(e)
+			resolved, err := run.resolveImport(ctx, e)
 			if err != nil {
 				return count, err
 			}
@@ -88,7 +73,7 @@ func (cr *CrossRepoResolver) ResolveAll() (int, error) {
 				count++
 			}
 		case e.Kind == basetypes.EdgeCalls:
-			resolved, err := cr.resolveCall(e)
+			resolved, err := run.resolveCall(ctx, e)
 			if err != nil {
 				return count, err
 			}
@@ -100,64 +85,64 @@ func (cr *CrossRepoResolver) ResolveAll() (int, error) {
 	return count, nil
 }
 
-func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge) (bool, error) {
+func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (bool, error) {
 	importPath, ok := parseImportTarget(e.To)
 	if !ok {
 		return false, nil
 	}
 	if files := cr.dirIdx.matchByDir(importPath); len(files) > 0 {
-		cr.rewriteEdge(e, files[0].ID, resolverconfidence.ReceiverType, basetypes.OriginASTResolved)
+		cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.ReceiverType, basetypes.OriginASTResolved)
 		return true, nil
 	}
-	callerRepo, err := callerPkgName(cr.ctx, cr.g, e.From)
+	callerRepo, err := callerPkgName(ctx, cr.g, e.From)
 	if err != nil {
 		return false, err
 	}
 	if mod := cr.depIdx.Lookup(callerRepo, importPath); mod != nil {
-		cr.rewriteEdge(e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved)
+		cr.rewriteEdge(ctx, e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved)
 		return true, nil
 	}
 	if files := cr.dirIdx.matchByFilePrefix(importPath); len(files) > 0 {
-		cr.rewriteEdge(e, files[0].ID, resolverconfidence.RepositoryFallback, basetypes.OriginASTResolved)
+		cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.RepositoryFallback, basetypes.OriginASTResolved)
 		return true, nil
 	}
 	return false, nil
 }
-func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) (bool, error) {
+func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (bool, error) {
 	target := extractCrossRepoName(e.To)
 	if target == "" {
 		return false, nil
 	}
-	wsID, err := callerWorkspace(cr.ctx, cr.g, e.From, cr.workspaceFn)
+	wsID, err := callerWorkspace(ctx, cr.g, e.From, cr.workspaceFn)
 	if err != nil {
 		return false, err
 	}
-	cands, err := cr.cache.Candidates(cr.ctx, wsID, target)
+	cands, err := cr.cache.Candidates(ctx, wsID, target)
 	if err != nil {
 		return false, err
 	}
 	if len(cands) == 0 {
 		return false, nil
 	}
-	callerRepo, err := callerPkgName(cr.ctx, cr.g, e.From)
+	callerRepo, err := callerPkgName(ctx, cr.g, e.From)
 	if err != nil {
 		return false, err
 	}
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
-			cr.rewriteEdge(e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched)
+			cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched)
 			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback")
 			return true, nil
 		}
 	}
 	if wsID != "" {
 		for _, c := range cands {
-			same, err := sameWorkspace(cr.ctx, cr.g, c.ID, wsID)
+			same, err := sameWorkspace(ctx, cr.g, c.ID, wsID)
 			if err != nil {
 				return false, err
 			}
 			if same {
-				cr.rewriteEdge(e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
+				cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
 				e.CrossRepo = true
 				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
 				return true, nil
@@ -166,7 +151,7 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) (bool, error) {
 		return false, nil
 	}
 	if crs := cands[0]; crs != nil {
-		cr.rewriteEdge(e, crs.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
+		cr.rewriteEdge(ctx, e, crs.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
 		e.CrossRepo = true
 		annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
 		return true, nil
@@ -174,8 +159,8 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) (bool, error) {
 	return false, nil
 }
 
-func (cr *CrossRepoResolver) rewriteEdge(e *basetypes.Edge, newTo string, conf float64, origin string) {
-	changed, err := graph_store.RewriteEdgeTarget(cr.ctx, cr.g, e, newTo)
+func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newTo string, conf float64, origin string) {
+	changed, err := graph_store.RewriteEdgeTarget(ctx, cr.g, e, newTo)
 	if err != nil || !changed {
 		return
 	}

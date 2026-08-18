@@ -6,10 +6,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
 func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
@@ -22,7 +22,7 @@ func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result.Nodes[0].ID = "scoped-contract-node"
 	result.Edges[0].From = "scoped-handler"
 	result.Edges[0].To = "scoped-contract-node"
-	store := memstore.NewMemoryStore(result.Nodes, result.Edges)
+	store := newContractTestStore(result.Nodes, result.Edges)
 
 	reg, err := BuildRegistry(context.Background(), store, "")
 	require.NoError(t, err)
@@ -42,7 +42,7 @@ func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
 	node.PkgName = "example/app"
 	node.Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaModuleName] = "example/app"
 	node.Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaWorkspaceID] = "ws-1"
-	store := memstore.NewMemoryStore([]*basetypes.Node{node}, []*basetypes.Edge{
+	store := newContractTestStore([]*basetypes.Node{node}, []*basetypes.Edge{
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 	})
 
@@ -67,7 +67,7 @@ func TestBuildRegistryUsesBatchIncomingEdgesWhenAvailable(t *testing.T) {
 		{From: "provider-handler", To: provider.ID, Kind: basetypes.EdgeProvides},
 		{From: "consumer-handler", To: consumer.ID, Kind: basetypes.EdgeConsumes},
 	})
-	store := &batchTrackingStore{ContextStore: base, Store: base}
+	store := &batchTrackingStore{Store: base, Base: base}
 
 	reg, err := BuildRegistry(context.Background(), store, "")
 	require.NoError(t, err)
@@ -101,9 +101,17 @@ func contractByRole(contracts []contractmodel.Contract, role contractmodel.Role)
 	return contractmodel.Contract{}, false
 }
 
+func newContractTestStore(nodes []*basetypes.Node, edges []*basetypes.Edge) graph_store.Store {
+	store := graph_memory.New()
+	if err := store.AddBatchContext(context.Background(), nodes, edges); err != nil {
+		panic(err)
+	}
+	return store
+}
+
 type batchTrackingStore struct {
-	memstore.ContextStore
-	Store      memstore.ContextStore
+	graph_store.Store
+	Base       graph_store.Store
 	batchCalls int
 	batchIDs   []string
 }
@@ -113,7 +121,7 @@ func (s *batchTrackingStore) GetInEdgesByNodeIDsContext(ctx context.Context, ids
 	s.batchIDs = append([]string(nil), ids...)
 	out := make(map[string][]*basetypes.Edge, len(ids))
 	for _, id := range ids {
-		out[id], _ = s.Store.GetInEdgesContext(ctx, id)
+		out[id], _ = s.Base.GetInEdgesContext(ctx, id)
 	}
 	return out, nil
 }

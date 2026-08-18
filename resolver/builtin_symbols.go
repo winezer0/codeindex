@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/langmeta/builtin"
 )
 
-func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
+func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
 	if !builtinEligibleEdge(e.Kind) || targetName == "" {
 		return false, nil
 	}
@@ -18,7 +18,7 @@ func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, 
 	}
 	if language == "" {
 		var err error
-		language, err = resolverCallerLanguage(r.runContext(), r.graph, e.From)
+		language, err = resolverCallerLanguage(ctx.context, r.graph, e.From)
 		if err != nil {
 			return false, err
 		}
@@ -34,7 +34,7 @@ func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, 
 		IsResolved: true,
 	}
 	nodeID := toNode.ToNodeID()
-	if err := ensureBuiltinSymbolNode(r.runContext(), r.graph, toNode, nodeID); err != nil {
+	if err := ensureBuiltinSymbolNode(ctx.context, r.graph, toNode, nodeID); err != nil {
 		return false, err
 	}
 	e.To = nodeID

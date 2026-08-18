@@ -2,15 +2,27 @@ package boundary
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
+func TestBoundaryQueriesRejectNilContext(t *testing.T) {
+	g := boundaryGraph()
+	if _, err := CalleeBoundaries(nil, g, []string{"A"}, 1); !errors.Is(err, graph_store.ErrNilContext) {
+		t.Fatalf("CalleeBoundaries(nil) error = %v, want ErrNilContext", err)
+	}
+	if _, err := CallerBoundaries(nil, g, []string{"A"}, 1); !errors.Is(err, graph_store.ErrNilContext) {
+		t.Fatalf("CallerBoundaries(nil) error = %v, want ErrNilContext", err)
+	}
+}
+
 func mustCalleeBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, depth int) []EpistemicBoundary {
 	t.Helper()
-	got, err := CalleeBoundaries(g, ids, depth)
+	got, err := CalleeBoundaries(context.Background(), g, ids, depth)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +31,7 @@ func mustCalleeBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, dep
 
 func mustCallerBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, depth int) []EpistemicBoundary {
 	t.Helper()
-	got, err := CallerBoundaries(g, ids, depth)
+	got, err := CallerBoundaries(context.Background(), g, ids, depth)
 	if err != nil {
 		t.Fatal(err)
 	}

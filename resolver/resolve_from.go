@@ -16,7 +16,7 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error)
 		return 0, nil
 	}
 	var edges []*basetypes.Edge
-	allEdges, err := graph_store.ReadAllEdgesStrict(ctx.runContext(), r.graph)
+	allEdges, err := graph_store.ReadAllEdgesStrict(ctx.context, r.graph)
 	if err != nil {
 		return 0, err
 	}
@@ -84,7 +84,7 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(ctx.runContext(), r.graph, e, candidate.ID, ConfidenceReceiverType, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate.ID, ConfidenceReceiverType, basetypes.OriginASTResolved)
 }
 
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
@@ -97,7 +97,7 @@ func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge
 		if !matches {
 			continue
 		}
-		return rewriteEdgeFrom(ctx.runContext(), r.graph, e, call.To, 0.9, call.Origin), nil
+		return rewriteEdgeFrom(ctx.context, r.graph, e, call.To, 0.9, call.Origin), nil
 	}
 	return false, nil
 }
@@ -118,7 +118,7 @@ func (r *Resolver) resolvedCallTargetNameMatches(ctx *ResolverContext, call *bas
 	if resolvedCallTargetMatches(call, targetName) {
 		return true, nil
 	}
-	node, err := graph_store.ReadNodeStrict(ctx.runContext(), r.graph, call.To)
+	node, err := graph_store.ReadNodeStrict(ctx.context, r.graph, call.To)
 	if err != nil {
 		return false, err
 	}
@@ -134,7 +134,7 @@ func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.E
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(ctx.runContext(), r.graph, e, candidate.ID, ConfidenceReachableImport, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate.ID, ConfidenceReachableImport, basetypes.OriginASTResolved)
 }
 
 // valueFlowTypeCandidate returns the unique safe candidate for the dataflow source type.

@@ -5,8 +5,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
 // Semantic category constants extracted from EdgeArgOf edges.
@@ -20,12 +20,12 @@ const (
 )
 
 // EnrichFromDataflow scans EdgeArgOf semantic labels and enriches Contract nodes.
-func EnrichFromDataflow(ctx context.Context, g memstore.ContextStore) (int, error) {
-	edges, err := memstore.ReadAllEdgesStrict(ctx, g)
+func EnrichFromDataflow(ctx context.Context, g graph_store.Store) (int, error) {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
 		return 0, err
 	}
-	nodes, err := memstore.ReadAllNodesStrict(ctx, g)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, g)
 	if err != nil {
 		return 0, err
 	}

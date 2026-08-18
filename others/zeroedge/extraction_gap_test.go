@@ -43,7 +43,7 @@ func buildClassifyGraph() *graph_memory.Graph {
 
 func mustClassifyZeroEdge(t *testing.T, g graph_store.Store, symbolID string) ZeroEdgeClass {
 	t.Helper()
-	got, err := ClassifyZeroEdge(g, symbolID)
+	got, err := ClassifyZeroEdge(context.Background(), g, symbolID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func mustClassifyZeroEdge(t *testing.T, g graph_store.Store, symbolID string) Ze
 
 func mustCaveatForZeroEdge(t *testing.T, g graph_store.Store, symbolID string) *ZeroEdgeCaveat {
 	t.Helper()
-	got, err := CaveatForZeroEdge(g, symbolID)
+	got, err := CaveatForZeroEdge(context.Background(), g, symbolID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +115,14 @@ func TestClassifyZeroEdge(t *testing.T) {
 
 func TestClassifyZeroEdge_NilGraph(t *testing.T) {
 	assert.Equal(t, ZeroEdgePossibleExtractionGap, mustClassifyZeroEdge(t, graph_store.Store(nil), "svc.go::Used"))
+}
+
+func TestZeroEdgeQueriesRejectNilContext(t *testing.T) {
+	g := buildClassifyGraph()
+	_, err := ClassifyZeroEdge(nil, g, "svc.go::Used")
+	require.ErrorIs(t, err, graph_store.ErrNilContext)
+	_, err = CaveatForZeroEdge(nil, g, "svc.go::Used")
+	require.ErrorIs(t, err, graph_store.ErrNilContext)
 }
 
 func TestCaveatForZeroEdge(t *testing.T) {

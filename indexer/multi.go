@@ -163,7 +163,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		repo.indexer.Phase2EnrichGraph()
+		repo.indexer.Phase2EnrichGraph(ctx)
 	}
 	beforeCrossRepo, err := mi.countCrossRepoEdges(ctx)
 	if err != nil {
@@ -180,7 +180,7 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	}
 	res.CrossRepoResolved = afterCrossRepo - beforeCrossRepo
 	for _, repo := range indexed {
-		repo.indexer.runSemanticEnrichment(repo.indexer.prectx.Repo)
+		repo.indexer.runSemanticEnrichment(ctx, repo.indexer.prectx.Repo)
 		contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 			Context: ctx,
 			Graph:   mi.graph, RepoPrefix: repo.indexer.repoPrefix, RootPath: repo.indexer.rootPath,

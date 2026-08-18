@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -14,7 +15,7 @@ import (
 
 func mustResolveAll(t *testing.T, r *Resolver) int {
 	t.Helper()
-	count, err := r.ResolveAll()
+	count, err := r.ResolveAll(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,6 +29,13 @@ func mustBuildResolverContext(t *testing.T, ctx context.Context, g graph_store.S
 		t.Fatal(err)
 	}
 	return got
+}
+
+func TestResolveAllRejectsNilContext(t *testing.T) {
+	_, err := New(graph_memory.New()).ResolveAll(nil)
+	if !errors.Is(err, graph_store.ErrNilContext) {
+		t.Fatalf("ResolveAll(nil) error = %v, want ErrNilContext", err)
+	}
 }
 
 func mustResolveEdge(t *testing.T, r *Resolver, ctx *ResolverContext, edge *basetypes.Edge) bool {

@@ -64,7 +64,6 @@ type Indexer struct {
 	// contextContractRebuild marks a stale persisted graph. A stale graph must
 	// be replaced through the scoped shadow transaction before it is removed.
 	contextContractRebuild bool
-	runCtx                 context.Context
 }
 
 // NewRegistry creates the standard parser registry owned by codeindex.
@@ -84,13 +83,6 @@ func (idx *Indexer) logPhase(name string, started time.Time) {
 		return
 	}
 	idx.logger.Debug("indexer phase completed", zap.String("phase", name), zap.Int64("elapsed_ms", time.Since(started).Milliseconds()))
-}
-
-func (idx *Indexer) runContext() context.Context {
-	if idx == nil || idx.runCtx == nil {
-		return context.Background()
-	}
-	return idx.runCtx
 }
 
 // New creates a new Indexer with the given graph store, parser registry, and configuration
@@ -149,6 +141,9 @@ func New(
 
 // IndexCtx performs a full index of the absRoot repository, orchestrated as a Phase 0→1→2→3 pipeline.
 func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	if err := idx.beginIndex(); err != nil {
 		return nil, err
 	}
@@ -175,6 +170,9 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 
 // IndexLayout executes single-project multi-repo indexing using a completed project layout context.
 func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) (*IndexResult, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	if layout == nil || len(layout.Repos) == 0 {
 		return nil, fmt.Errorf("precontext layout is empty")
 	}
@@ -218,9 +216,8 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	}
 	defer idx.endIndex()
 	if ctx == nil {
-		ctx = context.Background()
+		return nil, graph_store.ErrNilContext
 	}
-	idx.runCtx = ctx
 
 	start := time.Now()
 	phaseStart := start
@@ -236,7 +233,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.rootPath = absRoot
 	idx.repoPrefix = pc.Repo.RepoPrefix
 	idx.workspaceID = pc.Repo.WorkspaceID
-	contextRebuilt, err := idx.prepareContextContract()
+	contextRebuilt, err := idx.prepareContextContract(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +258,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.logPhase("index.phase1_walk", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
-	swapRes, err := idx.maybeShadowSwap(len(files))
+	swapRes, err := idx.maybeShadowSwap(ctx, len(files))
 	if err != nil {
 		return nil, err
 	}
@@ -276,21 +273,21 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		relPaths = append(relPaths, rel)
 	}
 	phaseStart = time.Now()
-	idx.parseFileBatch(absRoot, relPaths, res)
+	idx.parseFileBatch(ctx, absRoot, relPaths, res)
 	idx.logPhase("index.phase1_parse", phaseStart)
 
 	if resolve {
 		phaseStart = time.Now()
 		// Phase 2: enrich — deterministic import/module/alias graph enhancement
 		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Total: 1})
-		idx.Phase2EnrichGraph()
+		idx.Phase2EnrichGraph(ctx)
 		idx.logPhase("index.phase2_enrich", phaseStart)
 		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
 		phaseStart = time.Now()
 		// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
 		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
-		phase3Report, err := idx.Phase3ResolveGraphReport()
+		phase3Report, err := idx.Phase3ResolveGraphReport(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("phase3 resolve: %w", err)
 		}
@@ -303,14 +300,14 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})
-	if err := idx.drainShadow(&swapRes, files); err != nil {
+	if err := idx.drainShadow(ctx, &swapRes, files); err != nil {
 		return nil, fmt.Errorf("drain shadow: %w", err)
 	}
 	idx.logPhase("index.drain_shadow", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	idx.logPhase("index.total", start)
 
-	res.Resolution, err = resolver.BuildResolutionReport(idx.runContext(), idx.graph)
+	res.Resolution, err = resolver.BuildResolutionReport(ctx, idx.graph)
 	if err != nil {
 		return nil, fmt.Errorf("build resolution report: %w", err)
 	}

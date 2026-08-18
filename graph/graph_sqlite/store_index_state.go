@@ -11,20 +11,20 @@ import (
 // written at the end of every (re)index. One row per repo_prefix.
 // SetRepoIndexStateContext upserts repository freshness metadata with cancellation support.
 func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.RepoIndexState) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return backendErr("repo_index_state_begin", err)
 	}
 	if err := setRepoIndexStateTxContext(ctx, tx, st); err != nil {
 		_ = tx.Rollback()
 		return err
 	}
-	return tx.Commit()
+	return backendErr("repo_index_state_commit", tx.Commit())
 }
 
 func setRepoIndexStateTxContext(ctx context.Context, exec interface {
@@ -63,7 +63,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 // The bool is false when no row exists yet (never-indexed / pre-feature).
 // GetRepoIndexStateContext returns repository freshness metadata with cancellation support.
 func (s *Store) GetRepoIndexStateContext(ctx context.Context, repoPrefix string) (graph_store.RepoIndexState, bool, error) {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return graph_store.RepoIndexState{RepoPrefix: repoPrefix}, false, err
 	}
 	row := s.db.QueryRowContext(ctx, `
@@ -77,7 +77,7 @@ SELECT indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, ext
 		return graph_store.RepoIndexState{RepoPrefix: repoPrefix}, false, nil
 	}
 	if err != nil {
-		return graph_store.RepoIndexState{RepoPrefix: repoPrefix}, false, err
+		return graph_store.RepoIndexState{RepoPrefix: repoPrefix}, false, backendErr("repo_index_state_get", err)
 	}
 	st.Dirty = dirty != 0
 	return st, true, nil

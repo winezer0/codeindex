@@ -1,16 +1,20 @@
 package resolver
 
 import (
+	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // RebindReceiverCalls reruns receiver-based call binding after graph enrichment passes complete.
-func (r *Resolver) RebindReceiverCalls() (int, error) {
+func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 	if r == nil || r.graph == nil {
 		return 0, nil
 	}
-	runCtx := r.runContext()
+	if runCtx == nil {
+		return 0, graph_store.ErrNilContext
+	}
 	ctx, err := buildResolverContext(runCtx, r.graph)
 	if err != nil {
 		return 0, err

@@ -12,12 +12,11 @@ import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
 func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
 	t.Helper()
-	got, err := r.ResolveAll()
+	got, err := r.ResolveAll(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +33,7 @@ func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) 
 	result.Nodes[0].ID = "scoped-contract-node"
 	result.Edges[0].From = "scoped-handler"
 	result.Edges[0].To = "scoped-contract-node"
-	store := memstore.NewMemoryStore(result.Nodes, result.Edges)
+	store := newContractTestStore(result.Nodes, result.Edges)
 
 	reg, err := BuildRegistry(context.Background(), store, "")
 	require.NoError(t, err)
@@ -55,7 +54,7 @@ func TestResolve_WritesContractMatchEdge(t *testing.T) {
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 		{From: "consumer-symbol", To: "consumer-contract", Kind: basetypes.EdgeConsumes},
 	}
-	store := memstore.NewMemoryStore(nodes, edges)
+	store := newContractTestStore(nodes, edges)
 
 	result, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
@@ -73,7 +72,7 @@ func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 	node.PkgName = "example/app"
 	node.Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaModuleName] = "example/app"
 	node.Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaWorkspaceID] = "ws-1"
-	store := memstore.NewMemoryStore([]*basetypes.Node{node}, []*basetypes.Edge{
+	store := newContractTestStore([]*basetypes.Node{node}, []*basetypes.Edge{
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 	})
 
@@ -97,7 +96,7 @@ func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 	consumer := contractNode("consumer-contract", "http::GET::/users", contractmodel.RoleConsumer)
 	consumer.WorkspaceID = "ws-1"
 	consumer.ProjectID = "project-b"
-	store := memstore.NewMemoryStore([]*basetypes.Node{provider, consumer}, []*basetypes.Edge{
+	store := newContractTestStore([]*basetypes.Node{provider, consumer}, []*basetypes.Edge{
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 		{From: "consumer-symbol", To: "consumer-contract", Kind: basetypes.EdgeConsumes},
 	})
@@ -122,7 +121,7 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 		ID: "UsersController.show", Kind: basetypes.KindMethod, Name: "show",
 		QualName: "UsersController.show", FilePath: "app/controllers/users_controller.rb",
 	}
-	store := memstore.NewMemoryStore([]*basetypes.Node{route, action}, nil)
+	store := newContractTestStore([]*basetypes.Node{route, action}, nil)
 
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
@@ -135,7 +134,7 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
-	store := memstore.NewMemoryStore([]*basetypes.Node{route, handler}, []*basetypes.Edge{
+	store := newContractTestStore([]*basetypes.Node{route, handler}, []*basetypes.Edge{
 		{From: route.ID, To: handler.ID, Kind: basetypes.EdgeRouteDispatches, Confidence: 0.75},
 	})
 

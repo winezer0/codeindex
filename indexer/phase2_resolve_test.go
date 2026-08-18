@@ -21,7 +21,7 @@ func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
 	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn1", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
 
-	idx.Phase3ResolveGraph()
+	idx.Phase3ResolveGraph(context.Background())
 
 	// Verify edge is resolved
 	allEdges := graph_testutil.AllEdges(t, context.Background(), idx.graph)
@@ -43,7 +43,7 @@ func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "impl", Kind: basetypes.KindType, Name: "MyWriter",
 		PkgName: "main", Meta: map[string]any{basetypes.MetaMethods: []any{"Write"}}})
 
-	idx.Phase3ResolveGraph()
+	idx.Phase3ResolveGraph(context.Background())
 
 	// Verify inferred edge is created
 	edges := graph_testutil.AllEdges(t, context.Background(), idx.graph)
@@ -65,7 +65,7 @@ func TestPhase3ResolveGraph_EmptyGraph(t *testing.T) {
 	useMinimalPrecontext(t, idx)
 
 	require.NotPanics(t, func() {
-		idx.Phase3ResolveGraph()
+		idx.Phase3ResolveGraph(context.Background())
 	})
 }
 
@@ -82,7 +82,7 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaDynShape: "computed_member", basetypes.MetaDynKey: "handler"},
 	})
 
-	idx.Phase3ResolveGraph()
+	idx.Phase3ResolveGraph(context.Background())
 
 	// Verify speculative or resolved edge is created
 	edges := graph_testutil.OutEdges(t, context.Background(), idx.graph, "caller")
@@ -102,7 +102,7 @@ func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 		Confidence: 0.3, Origin: basetypes.OriginTextMatched, SourceFile: "pkg1/a.go",
 	})
 
-	idx.Phase3ResolveGraph()
+	idx.Phase3ResolveGraph(context.Background())
 
 	// Unreachable edges should be rolled back (confidence set to 0)
 	edges := graph_testutil.OutEdges(t, context.Background(), idx.graph, "fn1")

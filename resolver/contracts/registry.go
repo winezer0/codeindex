@@ -4,14 +4,14 @@ package contracts
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
 // BuildRegistry rebuilds a temporary Registry from KindContract nodes in the graph.
 // The return value is only used for the current resolution round and is not a long-term state source.
-func BuildRegistry(ctx context.Context, g memstore.ContextStore, repoPrefix string) (*contractmodel.Registry, error) {
+func BuildRegistry(ctx context.Context, g graph_store.Store, repoPrefix string) (*contractmodel.Registry, error) {
 	reg := contractmodel.NewRegistry()
 	if g == nil {
 		return reg, nil
@@ -37,13 +37,13 @@ func BuildRegistry(ctx context.Context, g memstore.ContextStore, repoPrefix stri
 }
 
 // ContractNodes returns contract candidate nodes within the specified repository scope.
-func ContractNodes(ctx context.Context, g memstore.ContextStore, repoPrefix string) ([]*basetypes.Node, error) {
+func ContractNodes(ctx context.Context, g graph_store.Store, repoPrefix string) ([]*basetypes.Node, error) {
 	if g == nil {
 		return nil, nil
 	}
 	if repoPrefix == "" {
 		var out []*basetypes.Node
-		seq, err := memstore.ReadNodesByKindStrict(ctx, g, basetypes.KindContract)
+		seq, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindContract)
 		if err != nil {
 			return nil, err
 		}
@@ -54,7 +54,7 @@ func ContractNodes(ctx context.Context, g memstore.ContextStore, repoPrefix stri
 		}
 		return out, nil
 	}
-	nodes, err := memstore.ReadRepoNodesStrict(ctx, g, repoPrefix)
+	nodes, err := graph_store.ReadRepoNodesStrict(ctx, g, repoPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func attachSymbolFromEdges(edges []*basetypes.Edge, c *contractmodel.Contract) {
 	}
 }
 
-func incomingEdgesByContract(ctx context.Context, g memstore.ContextStore, nodes []*basetypes.Node) (map[string][]*basetypes.Edge, error) {
+func incomingEdgesByContract(ctx context.Context, g graph_store.Store, nodes []*basetypes.Node) (map[string][]*basetypes.Edge, error) {
 	if len(nodes) == 0 {
 		return nil, nil
 	}

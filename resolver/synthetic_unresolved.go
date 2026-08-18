@@ -39,7 +39,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 			basetypes.MetaSpeculative:    true,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		})
-		if err := r.graph.AddNodeContext(ctx.runContext(), &basetypes.Node{
+		if err := r.graph.AddNodeContext(ctx.context, &basetypes.Node{
 			ID:          nodeID,
 			Kind:        nodeKind,
 			Name:        targetName,

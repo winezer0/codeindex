@@ -43,7 +43,7 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 		logger: zap.NewNop(),
 	}
 	result := shadowSwapResult{active: true, shadow: shadow, disk: disk, shadowLoader: disk}
-	require.NoError(t, idx.drainShadow(&result))
+	require.NoError(t, idx.drainShadow(context.Background(), &result))
 
 	got, err := disk.ListImportBindingsContext(context.Background(), "repo", "project", "main.go")
 	require.NoError(t, err)

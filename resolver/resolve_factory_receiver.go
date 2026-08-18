@@ -158,7 +158,7 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	}
 	node.ID = node.NodeID()
 	if ctx.nodeByID[node.ID] == nil {
-		if err := r.graph.AddNodeContext(r.runContext(), node); err != nil {
+		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
 			return false, err
 		}
 		ctx.nodeByID[node.ID] = node

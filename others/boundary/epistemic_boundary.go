@@ -79,7 +79,10 @@ func ClassifyDroppedTarget(targetID, source string, kind basetypes.EdgeKind) (Bo
 
 // CalleeBoundaries 扫描指定节点的所有出边，识别正向（被调用方方向）遍历无法继续追踪的调用/引用目标
 // 每一处此类边界，都说明实际可到达的被调用方集合，可能大于当前统计结果
-func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]EpistemicBoundary, error) {
+func CalleeBoundaries(ctx context.Context, g graph_store.Store, nodeIDs []string, limit int) ([]EpistemicBoundary, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	if g == nil {
 		return nil, nil
 	}
@@ -89,7 +92,7 @@ func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]Epist
 	seen := map[string]bool{}
 	var out []EpistemicBoundary
 	for _, id := range nodeIDs {
-		edges, err := graph_store.ReadOutEdgesStrict(context.Background(), g, id)
+		edges, err := graph_store.ReadOutEdgesStrict(ctx, g, id)
 		if err != nil {
 			return nil, err
 		}
@@ -106,7 +109,7 @@ func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]Epist
 				continue
 			}
 			seen[key] = true
-			seedName, err := nameForID(g, id)
+			seedName, err := nameForID(ctx, g, id)
 			if err != nil {
 				return nil, err
 			}
@@ -130,7 +133,10 @@ func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]Epist
 // 原理：若节点实现或重写了接口方法，从结构上就存在接口动态派发调用的可能；
 // 外部调用方可通过接口间接访问该节点，这部分调用不会直接归属到当前节点，导致统计不全。
 // 函数会记录对应的接口信息，方便后续进一步查询接口实现、接口调用方，补全完整调用链路
-func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]EpistemicBoundary, error) {
+func CallerBoundaries(ctx context.Context, g graph_store.Store, nodeIDs []string, limit int) ([]EpistemicBoundary, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
 	if g == nil {
 		return nil, nil
 	}
@@ -140,7 +146,7 @@ func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]Epist
 	seen := map[string]bool{}
 	var out []EpistemicBoundary
 	for _, id := range nodeIDs {
-		edges, err := graph_store.ReadOutEdgesStrict(context.Background(), g, id)
+		edges, err := graph_store.ReadOutEdgesStrict(ctx, g, id)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +159,7 @@ func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]Epist
 				continue
 			}
 			seen[key] = true
-			seedName, err := nameForID(g, id)
+			seedName, err := nameForID(ctx, g, id)
 			if err != nil {
 				return nil, err
 			}
@@ -197,8 +203,8 @@ func boundaryTargetName(id string) string {
 
 // nameForID 根据节点ID获取节点名称
 // 节点不存在则返回空字符串
-func nameForID(g graph_store.Store, id string) (string, error) {
-	n, err := graph_store.ReadNodeStrict(context.Background(), g, id)
+func nameForID(ctx context.Context, g graph_store.Store, id string) (string, error) {
+	n, err := graph_store.ReadNodeStrict(ctx, g, id)
 	if err != nil {
 		return "", err
 	}

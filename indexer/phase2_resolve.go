@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"time"
 
 	"go.uber.org/zap"
@@ -25,30 +26,31 @@ func (idx *Indexer) shouldRunSemanticEnrichment() bool {
 }
 
 // Phase2EnrichGraph performs deterministic graph enhancement without resolving UNRS semantic placeholders.
-func (idx *Indexer) Phase2EnrichGraph() {
+func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) {
 	if idx == nil || idx.graph == nil {
 		return
 	}
-	ctx := idx.prectx
-	runCtx := idx.runContext()
-	if err := runCtx.Err(); err != nil {
+	if ctx == nil {
 		return
 	}
-	release, err := idx.graph.AcquireResolution(runCtx)
+	if err := ctx.Err(); err != nil {
+		return
+	}
+	release, err := idx.graph.AcquireResolution(ctx)
 	if err != nil {
 		return
 	}
 	defer release()
 	if _, err := enrich.Run(enrich.Input{
-		Context:      runCtx,
+		Context:      ctx,
 		Graph:        idx.graph,
-		Specs:        ctx.Manifests,
-		Workspace:    ctx.Workspace,
-		Members:      ctx.Members,
-		PackageIndex: ctx.PackageIndex,
-		TSAliasCache: ctx.TSAliasCache,
-		RepoPrefix:   ctx.Repo.RepoPrefix,
-		RootPath:     ctx.Repo.RootPath,
+		Specs:        idx.prectx.Manifests,
+		Workspace:    idx.prectx.Workspace,
+		Members:      idx.prectx.Members,
+		PackageIndex: idx.prectx.PackageIndex,
+		TSAliasCache: idx.prectx.TSAliasCache,
+		RepoPrefix:   idx.prectx.Repo.RepoPrefix,
+		RootPath:     idx.prectx.Repo.RootPath,
 		Logger:       idx.logger,
 	}); err != nil {
 		idx.logger.Warn("graph enrichment failed", zap.Error(err))
@@ -56,18 +58,20 @@ func (idx *Indexer) Phase2EnrichGraph() {
 }
 
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
-func (idx *Indexer) Phase3ResolveGraph() error {
-	_, err := idx.Phase3ResolveGraphReport()
+func (idx *Indexer) Phase3ResolveGraph(ctx context.Context) error {
+	_, err := idx.Phase3ResolveGraphReport(ctx)
 	return err
 }
 
 // Phase3ResolveGraphReport performs resolver and contract passes and returns their summary.
-func (idx *Indexer) Phase3ResolveGraphReport() (Phase3Report, error) {
+func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report, error) {
 	if idx == nil || idx.graph == nil {
 		return Phase3Report{}, nil
 	}
-	runCtx := idx.runContext()
-	if err := runCtx.Err(); err != nil {
+	if ctx == nil {
+		return Phase3Report{}, graph_store.ErrNilContext
+	}
+	if err := ctx.Err(); err != nil {
 		return Phase3Report{}, err
 	}
 	var lspHelper any
@@ -77,7 +81,7 @@ func (idx *Indexer) Phase3ResolveGraphReport() (Phase3Report, error) {
 	}
 
 	res, err := resolverpipeline.Run(resolverpipeline.Input{
-		Context:             runCtx,
+		Context:             ctx,
 		Graph:               idx.graph,
 		Resolver:            idx.resolver,
 		WorkspaceMembership: idx.workspaceFn,
@@ -91,11 +95,11 @@ func (idx *Indexer) Phase3ResolveGraphReport() (Phase3Report, error) {
 		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", pass.Name), zap.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), zap.Int("resolved", pass.Resolved))
 	}
 
-	idx.runSemanticEnrichment(repo)
+	idx.runSemanticEnrichment(ctx, repo)
 
 	contractsStarted := time.Now()
 	contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
-		Context:    runCtx,
+		Context:    ctx,
 		Graph:      idx.graph,
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,
@@ -112,19 +116,19 @@ func (idx *Indexer) Phase3ResolveGraphReport() (Phase3Report, error) {
 }
 
 // runSemanticEnrichment applies optional compiler-grade enrichment for one repository.
-func (idx *Indexer) runSemanticEnrichment(repo precontext.RepoContext) {
+func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.RepoContext) {
 	if !idx.shouldRunSemanticEnrichment() {
 		return
 	}
 	semanticStarted := time.Now()
 	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
-	if results, err := idx.semanticMgr.EnrichAll(idx.runContext(), idx.graph, roots); err != nil {
+	if results, err := idx.semanticMgr.EnrichAll(ctx, idx.graph, roots); err != nil {
 		idx.logger.Warn("semantic enrichment failed", zap.Error(err))
 	} else if len(results) > 0 {
 		idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
 	}
 	importBindingStarted := time.Now()
-	if err := idx.persistGoPackageImportBindings(); err != nil {
+	if err := idx.persistGoPackageImportBindings(ctx); err != nil {
 		idx.logger.Warn("go import binding enrichment failed", zap.Error(err))
 	} else {
 		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "persist_go_import_bindings"), zap.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
@@ -142,7 +146,7 @@ func countCrossRepoContracts(result matching.MatchResult) int {
 	return count
 }
 
-func (idx *Indexer) persistGoPackageImportBindings() error {
+func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 	writer, ok := idx.graph.(graph_store.ImportBindingWriter)
 	if !ok || idx.semanticMgr == nil || idx.prectx == nil {
 		return nil
@@ -166,5 +170,5 @@ func (idx *Indexer) persistGoPackageImportBindings() error {
 		}
 		stored = append(stored, graph_store.ImportBinding{RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
 	}
-	return writer.UpsertImportBindingsContext(idx.runContext(), stored)
+	return writer.UpsertImportBindingsContext(ctx, stored)
 }

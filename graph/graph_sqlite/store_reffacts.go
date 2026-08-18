@@ -36,7 +36,7 @@ func decodeCandidates(s string) []string {
 // single transaction, chunked under the host-parameter limit. Idempotent on
 // (repo_prefix, from_id, to_id, kind, line). Empty input is a no-op.
 func (s *Store) BulkSetRefFactsContext(ctx context.Context, repoPrefix string, facts []graph_store.RefFact) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	if len(facts) == 0 {
@@ -47,12 +47,12 @@ func (s *Store) BulkSetRefFactsContext(ctx context.Context, repoPrefix string, f
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return backendErr("ref_facts_begin", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
 	for start := 0; start < len(facts); start += refFactChunk {
-		if err := ctx.Err(); err != nil {
+		if err := contextErr(ctx); err != nil {
 			return err
 		}
 		end := start + refFactChunk
@@ -71,16 +71,16 @@ func (s *Store) BulkSetRefFactsContext(ctx context.Context, repoPrefix string, f
 			args = append(args, repoPrefix, f.FromID, f.ToID, f.Kind, f.RefName, f.Line, f.Origin, encodeCandidates(f.Candidates), f.FilePath, f.Lang)
 		}
 		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
-			return err
+			return backendErr("ref_facts_upsert", err)
 		}
 	}
-	return tx.Commit()
+	return backendErr("ref_facts_commit", tx.Commit())
 }
 
 // DeleteRefFactsByFiles drops all facts sourced in the supplied files for one
 // repo prefix, chunked into `file_path IN (…)` DELETEs. Empty input is a no-op.
 func (s *Store) DeleteRefFactsByFilesContext(ctx context.Context, repoPrefix string, files []string) error {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	if len(files) == 0 {
@@ -91,12 +91,12 @@ func (s *Store) DeleteRefFactsByFilesContext(ctx context.Context, repoPrefix str
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return backendErr("ref_facts_delete_begin", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
 	for start := 0; start < len(files); start += refFactChunk {
-		if err := ctx.Err(); err != nil {
+		if err := contextErr(ctx); err != nil {
 			return err
 		}
 		end := start + refFactChunk
@@ -117,39 +117,39 @@ func (s *Store) DeleteRefFactsByFilesContext(ctx context.Context, repoPrefix str
 		}
 		stmt = append(stmt, ')')
 		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
-			return err
+			return backendErr("ref_facts_delete", err)
 		}
 	}
-	return tx.Commit()
+	return backendErr("ref_facts_delete_commit", tx.Commit())
 }
 
 // LoadRefFactsByFiles returns the persisted facts for one repo prefix, scoped
 // to the given files (all files when files is empty). Always non-nil.
 func (s *Store) LoadRefFactsByFilesContext(ctx context.Context, repoPrefix string, files []string) ([]graph_store.RefFact, error) {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
 	out := []graph_store.RefFact{}
 	scan := func(query string, args ...any) error {
 		rows, err := s.db.QueryContext(ctx, query, args...)
 		if err != nil {
-			return err
+			return backendErr("ref_facts_by_files", err)
 		}
 		defer func() { _ = rows.Close() }()
 		for rows.Next() {
-			if err := ctx.Err(); err != nil {
+			if err := contextErr(ctx); err != nil {
 				return err
 			}
 			var f graph_store.RefFact
 			var cand string
 			if err := rows.Scan(&f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
-				return err
+				return backendErr("ref_facts_by_files_scan", err)
 			}
 			f.RepoPrefix = repoPrefix
 			f.Candidates = decodeCandidates(cand)
 			out = append(out, f)
 		}
-		return rows.Err()
+		return backendErr("ref_facts_by_files_rows", rows.Err())
 	}
 	const cols = `from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
 	if len(files) == 0 {
@@ -159,7 +159,7 @@ func (s *Store) LoadRefFactsByFilesContext(ctx context.Context, repoPrefix strin
 		return out, nil
 	}
 	for start := 0; start < len(files); start += refFactChunk {
-		if err := ctx.Err(); err != nil {
+		if err := contextErr(ctx); err != nil {
 			return nil, err
 		}
 		end := start + refFactChunk
@@ -193,7 +193,7 @@ func (s *Store) LoadRefFactsByFilesContext(ctx context.Context, repoPrefix strin
 // the ref_facts_by_target index, chunked under the host-parameter limit.
 // Always non-nil; empty input is a no-op.
 func (s *Store) LoadRefFactsByTargetsContext(ctx context.Context, repoPrefix string, targetIDs []string) (map[string][]graph_store.RefFact, error) {
-	if err := ctx.Err(); err != nil {
+	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
 	out := map[string][]graph_store.RefFact{}
@@ -202,7 +202,7 @@ func (s *Store) LoadRefFactsByTargetsContext(ctx context.Context, repoPrefix str
 	}
 	const cols = `from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
 	for start := 0; start < len(targetIDs); start += refFactChunk {
-		if err := ctx.Err(); err != nil {
+		if err := contextErr(ctx); err != nil {
 			return nil, err
 		}
 		end := start + refFactChunk
@@ -224,10 +224,10 @@ func (s *Store) LoadRefFactsByTargetsContext(ctx context.Context, repoPrefix str
 		stmt = append(stmt, ')')
 		rows, err := s.db.QueryContext(ctx, string(stmt), args...)
 		if err != nil {
-			return nil, err
+			return nil, backendErr("ref_facts_by_targets", err)
 		}
 		for rows.Next() {
-			if err := ctx.Err(); err != nil {
+			if err := contextErr(ctx); err != nil {
 				_ = rows.Close()
 				return nil, err
 			}
@@ -235,7 +235,7 @@ func (s *Store) LoadRefFactsByTargetsContext(ctx context.Context, repoPrefix str
 			var cand string
 			if err := rows.Scan(&f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
 				_ = rows.Close()
-				return nil, err
+				return nil, backendErr("ref_facts_by_targets_scan", err)
 			}
 			f.RepoPrefix = repoPrefix
 			f.Candidates = decodeCandidates(cand)
@@ -244,7 +244,7 @@ func (s *Store) LoadRefFactsByTargetsContext(ctx context.Context, repoPrefix str
 		err = rows.Err()
 		_ = rows.Close()
 		if err != nil {
-			return nil, err
+			return nil, backendErr("ref_facts_by_targets_rows", err)
 		}
 	}
 	return out, nil

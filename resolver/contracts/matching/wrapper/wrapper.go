@@ -7,10 +7,10 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
 // InlineWrappers identifies HTTP client wrapper functions and inlines them into concrete consumer contracts.
@@ -169,10 +169,10 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 	return callArg{}
 }
 
-// InlineWrappersFromStore inlines wrapper contracts directly based on memstore.ContextStore.
-// Functionally equivalent to InlineWrappers, but accepts a memstore.ContextStore parameter directly
+// InlineWrappersFromStore inlines wrapper contracts directly based on graph_store.Store.
+// Functionally equivalent to InlineWrappers, but accepts a graph_store.Store parameter directly
 // and implements callback logic internally.
-func InlineWrappersFromStore(ctx context.Context, contracts []contractmodel.Contract, store memstore.ContextStore) ([]contractmodel.Contract, error) {
+func InlineWrappersFromStore(ctx context.Context, contracts []contractmodel.Contract, store graph_store.Store) ([]contractmodel.Contract, error) {
 	var callbackErr error
 	result := InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge {

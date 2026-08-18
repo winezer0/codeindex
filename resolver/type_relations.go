@@ -9,7 +9,7 @@ import (
 )
 
 func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) error {
-	edges, err := graph_store.ReadAllEdgesStrict(ctx.runContext(), g)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx.context, g)
 	if err != nil {
 		return err
 	}
@@ -138,12 +138,12 @@ func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *base
 	if targetName == "" || !r.hasResolvedRelationTarget(ctx, e, targetName) {
 		return false
 	}
-	removed, err := r.graph.RemoveEdgeContext(ctx.runContext(), e.From, e.To, e.Kind)
+	removed, err := r.graph.RemoveEdgeContext(ctx.context, e.From, e.To, e.Kind)
 	return err == nil && removed
 }
 
 func (r *Resolver) hasResolvedRelationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	edges, err := graph_store.ReadOutEdgesStrict(ctx.runContext(), r.graph, edge.From)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx.context, r.graph, edge.From)
 	if err != nil {
 		return false
 	}

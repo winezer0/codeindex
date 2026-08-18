@@ -35,7 +35,7 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, repoPrefix str
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return backendErr("constant_values_begin", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
@@ -56,10 +56,10 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, repoPrefix str
 			args = append(args, r.NodeID, repoPrefix, r.FilePath, r.Value)
 		}
 		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
-			return err
+			return backendErr("constant_values_upsert", err)
 		}
 	}
-	return tx.Commit()
+	return backendErr("constant_values_commit", tx.Commit())
 }
 
 // DeleteConstantValuesByFilesContext drops all constant values sourced in the
@@ -77,7 +77,7 @@ func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, repoPref
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return backendErr("constant_values_delete_begin", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
@@ -100,10 +100,10 @@ func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, repoPref
 		}
 		stmt = append(stmt, ')')
 		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
-			return err
+			return backendErr("constant_values_delete", err)
 		}
 	}
-	return tx.Commit()
+	return backendErr("constant_values_delete_commit", tx.Commit())
 }
 
 // ConstantValuesByNodeIDsContext returns the persisted values for the supplied
@@ -135,19 +135,19 @@ func (s *Store) ConstantValuesByNodeIDsContext(ctx context.Context, nodeIDs []st
 		stmt = append(stmt, ')')
 		rows, err := s.db.QueryContext(ctx, string(stmt), args...)
 		if err != nil {
-			return nil, err
+			return nil, backendErr("constant_values_lookup", err)
 		}
 		for rows.Next() {
 			var id, val string
 			if err := rows.Scan(&id, &val); err != nil {
 				_ = rows.Close()
-				return nil, err
+				return nil, backendErr("constant_values_lookup_scan", err)
 			}
 			out[id] = val
 		}
 		if err := rows.Err(); err != nil {
 			_ = rows.Close()
-			return nil, err
+			return nil, backendErr("constant_values_lookup_rows", err)
 		}
 		_ = rows.Close()
 	}

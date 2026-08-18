@@ -16,26 +16,10 @@ type WorkspaceMembership func(repoPrefix string) string
 type Resolver struct {
 	graph               graph_store.Store
 	workspaceMembership WorkspaceMembership
-	context             context.Context
 }
 
 func New(g graph_store.Store) *Resolver {
-	return &Resolver{graph: g, context: context.Background()}
-}
-
-// SetContext installs the cancellation context for the current resolver run.
-func (r *Resolver) SetContext(ctx context.Context) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	r.context = ctx
-}
-
-func (r *Resolver) runContext() context.Context {
-	if r == nil || r.context == nil {
-		return context.Background()
-	}
-	return r.context
+	return &Resolver{graph: g}
 }
 
 func (r *Resolver) SetGraph(g graph_store.Store) {
@@ -53,44 +37,68 @@ func (r *Resolver) SetWorkspaceMembership(fn WorkspaceMembership) {
 func (r *Resolver) Graph() graph_store.Store { return r.graph }
 
 // ResolveAll resolves UNRS semantic edges in the graph.
-func (r *Resolver) ResolveAll() (int, error) {
-	return r.ResolveAllWithContext()
+func (r *Resolver) ResolveAll(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return r.resolveAll(ctx)
 }
 
 // InferImplements detects interface implementations from method sets.
-func (r *Resolver) InferImplements() (int, error) {
-	return passes.InferImplements(r.runContext(), r.graph)
+func (r *Resolver) InferImplements(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return passes.InferImplements(ctx, r.graph)
 }
 
 // InferOverrides detects method overrides from parent types.
-func (r *Resolver) InferOverrides() (int, error) {
-	return passes.InferOverrides(r.runContext(), r.graph)
+func (r *Resolver) InferOverrides(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return passes.InferOverrides(ctx, r.graph)
 }
 
 // SetLSPHelper injects compiler-grade symbol resolution (noop in resolver).
 func (r *Resolver) SetLSPHelper(h interface{}) { /* noop */ }
 
 // ResolveSpeculativeDispatch creates speculative dispatch edges for blind-spot call shapes.
-func (r *Resolver) ResolveSpeculativeDispatch() (int, error) {
-	return passes.ResolveSpeculativeDispatch(r.runContext(), r.graph)
+func (r *Resolver) ResolveSpeculativeDispatch(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return passes.ResolveSpeculativeDispatch(ctx, r.graph)
 }
 
 // SynthesizeExternalCalls creates placeholder nodes for external calls.
-func (r *Resolver) SynthesizeExternalCalls() (int, error) {
-	return passes.SynthesizeExternalCalls(r.runContext(), r.graph)
+func (r *Resolver) SynthesizeExternalCalls(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return passes.SynthesizeExternalCalls(ctx, r.graph)
 }
 
 // NormalizeExternalCallProvenance upgrades structured external call metadata.
-func (r *Resolver) NormalizeExternalCallProvenance() (int, error) {
-	return passes.NormalizeExternalCallProvenance(r.runContext(), r.graph)
+func (r *Resolver) NormalizeExternalCallProvenance(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return passes.NormalizeExternalCallProvenance(ctx, r.graph)
 }
 
 // BindBareNames resolves bare identifier references to their definitions.
-func (r *Resolver) BindBareNames() (int, error) {
-	return passes.BindBareNameScopeRefs(r.runContext(), r.graph)
+func (r *Resolver) BindBareNames(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return passes.BindBareNameScopeRefs(ctx, r.graph)
 }
 
 // RebindReceivers re-resolves method calls after receiver types are inferred.
-func (r *Resolver) RebindReceivers() (int, error) {
-	return passes.ResolveMethodCallRebind(r.runContext(), r.graph)
+func (r *Resolver) RebindReceivers(ctx context.Context) (int, error) {
+	if ctx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	return passes.ResolveMethodCallRebind(ctx, r.graph)
 }

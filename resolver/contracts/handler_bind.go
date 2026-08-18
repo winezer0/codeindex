@@ -4,12 +4,12 @@ import (
 	"context"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/memstore"
 )
 
-func bindHandlerSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix string) error {
+func bindHandlerSymbols(ctx context.Context, g graph_store.Store, repoPrefix string) error {
 	if g == nil {
 		return nil
 	}
@@ -38,7 +38,7 @@ func bindHandlerSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix
 	return nil
 }
 
-func contractNodesMissingSymbol(ctx context.Context, g memstore.ContextStore, repoPrefix string) ([]*basetypes.Node, error) {
+func contractNodesMissingSymbol(ctx context.Context, g graph_store.Store, repoPrefix string) ([]*basetypes.Node, error) {
 	var out []*basetypes.Node
 	nodes, err := ContractNodes(ctx, g, repoPrefix)
 	if err != nil {
@@ -76,7 +76,7 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 	return controller, action
 }
 
-func graphNodesInScope(ctx context.Context, g memstore.ContextStore, repoPrefix string) ([]*basetypes.Node, error) {
+func graphNodesInScope(ctx context.Context, g graph_store.Store, repoPrefix string) ([]*basetypes.Node, error) {
 	if repoPrefix == "" {
 		return g.AllNodesContext(ctx)
 	}
@@ -110,7 +110,7 @@ func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
 	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
 }
 
-func addHandlerProvideEdge(ctx context.Context, g memstore.ContextStore, actionNode, contractNode *basetypes.Node) error {
+func addHandlerProvideEdge(ctx context.Context, g graph_store.Store, actionNode, contractNode *basetypes.Node) error {
 	hasEdge, err := hasContractProvideEdge(ctx, g, actionNode.ID, contractNode.ID)
 	if err != nil {
 		return err
@@ -139,7 +139,7 @@ func addHandlerProvideEdge(ctx context.Context, g memstore.ContextStore, actionN
 	return g.AddEdgeContext(ctx, edge)
 }
 
-func hasContractProvideEdge(ctx context.Context, g memstore.ContextStore, from, to string) (bool, error) {
+func hasContractProvideEdge(ctx context.Context, g graph_store.Store, from, to string) (bool, error) {
 	edges, err := g.GetInEdgesContext(ctx, to)
 	if err != nil {
 		return false, err
