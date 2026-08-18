@@ -13,7 +13,7 @@ func TestQueryRejectsEmptyRelationFamilyWithoutBroadening(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls})
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationFamily("unknown")}},
 	})
@@ -36,7 +36,7 @@ func TestQueryPreservesUnresolvedEdgeAndReportsIt(t *testing.T) {
 	}
 	graph.AddEdgeContext(context.Background(), edge)
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 2},
 	})
@@ -55,7 +55,7 @@ func TestQueryReportsStateBudgetTruncation(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxStates: 1},
 	})

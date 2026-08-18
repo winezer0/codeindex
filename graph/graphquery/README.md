@@ -42,7 +42,7 @@ VulnerabilityChain -> Text / Markdown / JSON
 3. 根据策略启用查询时投影；
 4. 按 `From + To + Kind` 去重。
 
-默认的 `NewContextQueryEngineWithContext` 启用两个投影器，但投影是否参与查询仍由策略控制：
+默认的 `NewContextQueryEngine` 安装全部标准投影器，但投影是否参与查询仍由策略控制：
 
 | 投影器 | 开关 | 关系来源 | 查询时生成的关系 |
 | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ import (
 )
 
 func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graphquery.QueryResult {
-	engine, err := graphquery.NewContextQueryEngineWithContext(context.Background(), reader)
+	engine, err := graphquery.NewContextQueryEngine(context.Background(), reader)
 	if err != nil {
 		return graphquery.QueryResult{Gaps: []graphquery.QueryGap{{Code: "context_reader_unavailable"}}}
 	}
@@ -132,12 +132,12 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 }
 ```
 
-生产查询必须使用 `NewContextQueryEngineWithContext`。它要求底层实现
+生产查询必须使用 `NewContextQueryEngine`。它要求底层实现
 `graph_store.ContextQueryReader`，并在构造 route/dispatch 投影时传播调用方上下文，确保取消、超时和 SQLite 后端错误能够贯穿查询链路。
 
 `ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
 
-如果不需要路由和接口派生关系，可以使用 `NewContextQueryEngine(reader)`；也可以显式传入自定义 `ContextProjector`。
+调用方不能省略标准投影器或注入自定义投影器。包内测试需要隔离投影行为时使用私有构造器；兼容入口 `NewContextQueryEngineWithContext` 仅转发到标准构造器。
 
 ### 3. Public API boundary
 
@@ -145,8 +145,8 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 
 | 用途 | 构造器 |
 | --- | --- |
-| 默认 context-aware 查询 | `NewContextQueryEngineWithContext` |
-| 自定义投影 | `NewContextQueryEngine` |
+| 默认 context-aware 查询 | `NewContextQueryEngine` |
+| 旧名称兼容入口 | `NewContextQueryEngineWithContext`（Deprecated） |
 | 图视图 | `NewContextGraphView` |
 | 路由投影 | `NewContextRouteProjector` |
 | 调用路径 | `NewCallPathTracer(NewContextGraphView(...))` |

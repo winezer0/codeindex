@@ -12,7 +12,7 @@ import (
 // BenchmarkQueryRelationSelectors compares exact-kind filtering with family expansion.
 func BenchmarkQueryRelationSelectors(b *testing.B) {
 	graph := benchmarkQueryGraph()
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	benchmarks := []struct {
 		name   string
 		policy Policy

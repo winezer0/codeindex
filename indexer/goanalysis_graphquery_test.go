@@ -41,7 +41,7 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	require.True(t, hasExactEdge(graph, shellRunner.ID, runner.ID, basetypes.EdgeImplements),
 		"goanalysis should add the implicit ShellRunner -> Runner edge")
 
-	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), graph)
+	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 	require.NoError(t, err)
 	interfaceRun := findInterfaceMethod(graph)
 	require.NotEmpty(t, interfaceRun)

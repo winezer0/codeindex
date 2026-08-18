@@ -154,7 +154,7 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 	require.NotNil(t, provide)
 	require.NotNil(t, FindContractEdge(g, basetypes.EdgeConsumes, consumer.ID))
 	require.NotNil(t, FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches))
-	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), g)
+	engine, err := graphquery.NewContextQueryEngine(t.Context(), g)
 	require.NoError(t, err)
 	flow, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
 		Starts: []string{provider.ID}, Targets: []string{provide.From},

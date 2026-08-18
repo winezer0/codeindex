@@ -62,7 +62,7 @@ func TestQueryBidirectionalFindsCallPath(t *testing.T) {
 	addQueryEdge(graph, "source", "middle", basetypes.EdgeCalls)
 	addQueryEdge(graph, "middle", "sink", basetypes.EdgeCalls)
 
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
@@ -83,7 +83,7 @@ func TestQueryBidirectionalKeepsShortestPathForSameEndpoints(t *testing.T) {
 	addQueryEdge(graph, "longA", "longB", basetypes.EdgeCalls)
 	addQueryEdge(graph, "longB", "sink", basetypes.EdgeCalls)
 
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
@@ -101,7 +101,7 @@ func TestQueryBidirectionalKeepsOnePathPerEndpointPair(t *testing.T) {
 	addQueryEdge(graph, "sourceA", "sinkA", basetypes.EdgeCalls)
 	addQueryEdge(graph, "sourceB", "sinkB", basetypes.EdgeCalls)
 
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"sourceA", "sourceB"}, Targets: []string{"sinkA", "sinkB"}, Direction: DirectionBidirectional,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
@@ -122,7 +122,7 @@ func TestQueryBetweenTopPathsReturnsMultipleRoutes(t *testing.T) {
 	addQueryEdge(graph, "source", "branchB", basetypes.EdgeCalls)
 	addQueryEdge(graph, "branchB", "sink", basetypes.EdgeCalls)
 
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{
@@ -145,7 +145,7 @@ func TestQueryBetweenSupportsNamedReturnModes(t *testing.T) {
 	addQueryEdge(graph, "source", "branch", basetypes.EdgeCalls)
 	addQueryEdge(graph, "branch", "sink", basetypes.EdgeCalls)
 
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	for _, mode := range []ReturnMode{ReturnBestPairs, ReturnShortestPair, ReturnTopPaths} {
 		result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 			Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
@@ -171,7 +171,7 @@ func TestQueryForwardAndReverseTopPathsReturnMultipleRoutes(t *testing.T) {
 	addQueryEdge(graph, "branchB", "sink", basetypes.EdgeCalls)
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths, MaxPaths: 10}
 
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	forward := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward, Policy: policy,
 	})
@@ -199,7 +199,7 @@ func TestQueryForwardProjectsInterfaceDispatch(t *testing.T) {
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
-	engine := NewContextQueryEngine(graph, mustDispatchProjector(t, graph))
+	engine := newContextQueryEngine(graph, mustDispatchProjector(t, graph))
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo}, IncludeDispatch: true},

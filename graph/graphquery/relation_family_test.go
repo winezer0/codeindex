@@ -17,7 +17,7 @@ func TestQueryFamilyFilterUsesAtomicKindsAndReportsUnknownFamily(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "call", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "write", Kind: basetypes.EdgeWrites, Origin: basetypes.OriginASTResolved})
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{
 			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls},
@@ -38,7 +38,7 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Via: basetypes.ViaSQLCallsite}
 	graph.AddEdgeContext(context.Background(), edge)
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"sink"}, Direction: DirectionReverse,
 		Policy: Policy{AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution}},
 	})
@@ -61,7 +61,7 @@ func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{
 			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution, basetypes.RelationAccess},
@@ -79,7 +79,7 @@ func TestSeedRelationMatchingSupportsExplicitNonCallRelation(t *testing.T) {
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindType, Name: "target", FilePath: "main.go", StartLine: 10})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "context", To: "target", Kind: basetypes.EdgeProvides, SourceFile: "main.go", Line: 10})
 
-	result, err := NewContextQueryEngine(graph).QueryForwardSeeds(context.Background(), []SeedQuery{{
+	result, err := newContextQueryEngine(graph).QueryForwardSeeds(context.Background(), []SeedQuery{{
 		NodeID: "target", ContextNodeID: "context", ExactFilePath: "main.go", ExactLine: 10,
 	}}, Policy{SeedRelations: []basetypes.EdgeKind{basetypes.EdgeProvides}})
 

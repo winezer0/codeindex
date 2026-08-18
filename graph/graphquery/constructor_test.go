@@ -9,9 +9,9 @@ import (
 
 func mustQueryEngine(t *testing.T, reader graph_store.ContextQueryReader) *QueryEngine {
 	t.Helper()
-	engine, err := NewContextQueryEngineWithContext(context.Background(), reader)
+	engine, err := NewContextQueryEngine(context.Background(), reader)
 	if err != nil {
-		t.Fatalf("NewContextQueryEngineWithContext() error = %v", err)
+		t.Fatalf("NewContextQueryEngine() error = %v", err)
 	}
 	return engine
 }

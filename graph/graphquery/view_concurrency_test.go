@@ -15,9 +15,9 @@ func TestContextQueryEngineCanBeSharedConcurrently(t *testing.T) {
 		[]*basetypes.Node{{ID: "source", Kind: basetypes.KindFunction}, {ID: "sink", Kind: basetypes.KindFunction}},
 		[]*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeCalls}},
 	)
-	engine, err := NewContextQueryEngineWithContext(context.Background(), graph)
+	engine, err := NewContextQueryEngine(context.Background(), graph)
 	if err != nil {
-		t.Fatalf("NewContextQueryEngineWithContext() error = %v", err)
+		t.Fatalf("NewContextQueryEngine() error = %v", err)
 	}
 
 	const workers = 8

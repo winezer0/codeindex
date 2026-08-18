@@ -32,7 +32,7 @@ func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 		},
 		MaxDepth: 8,
 	}
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	wantNodes := []string{"source", "implementation", "handler", "value", "sink"}
 	wantFamilies := []basetypes.RelationFamily{
 		basetypes.RelationType,
@@ -108,7 +108,7 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	addQueryEdge(graph, "ifaceRun", "iface", basetypes.EdgeMemberOf)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph, mustDispatchProjector(t, graph)), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph, mustDispatchProjector(t, graph)), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Direction: DirectionForward,
 		Policy: Policy{
 			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationExecution},
@@ -133,7 +133,7 @@ func TestMixedAccessAndDataFlowFamilies(t *testing.T) {
 	addQueryEdge(graph, "field", "argument", basetypes.EdgeValueFlow)
 	addQueryEdge(graph, "argument", "sink", basetypes.EdgeArgOf)
 
-	result := mustQueryContext(t, NewContextQueryEngine(graph), context.Background(), QueryRequest{
+	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
 		Policy: Policy{
 			AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationAccess, basetypes.RelationDataFlow},

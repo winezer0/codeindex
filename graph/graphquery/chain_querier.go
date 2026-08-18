@@ -30,7 +30,7 @@ func NewContextChainQueryService(ctx context.Context, reader graph_store.Context
 	if err != nil {
 		return nil, err
 	}
-	engine, err := NewContextQueryEngineWithContext(ctx, contextReader)
+	engine, err := NewContextQueryEngine(ctx, contextReader)
 	if err != nil {
 		return nil, err
 	}

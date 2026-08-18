@@ -29,7 +29,7 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	require.NotEqual(t, start.FilePath, middle.FilePath)
 	require.NotEqual(t, middle.FilePath, target.FilePath)
 
-	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), graph)
+	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 	require.NoError(t, err)
 	result, err := engine.QueryContext(
 		t.Context(), graphquery.QueryRequest{
@@ -66,7 +66,7 @@ func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
 	require.NotEqual(t, start.FilePath, middle.FilePath)
 	require.NotEqual(t, middle.FilePath, target.FilePath)
 
-	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), graph)
+	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 	require.NoError(t, err)
 	result, err := engine.QueryContext(
 		t.Context(), graphquery.QueryRequest{

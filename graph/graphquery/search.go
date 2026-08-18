@@ -7,8 +7,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// NewContextQueryEngineWithContext builds the default query engine under ctx.
-func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
+// NewContextQueryEngine builds the complete default query engine under ctx.
+func NewContextQueryEngine(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
@@ -21,7 +21,13 @@ func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.Co
 	if err != nil {
 		return nil, err
 	}
-	return NewContextQueryEngine(contextReader, route, dispatch, NewContextDerivedProjector(contextReader)), nil
+	return newContextQueryEngine(contextReader, route, dispatch, NewContextDerivedProjector(contextReader)), nil
+}
+
+// NewContextQueryEngineWithContext is retained for source compatibility.
+// Deprecated: use NewContextQueryEngine.
+func NewContextQueryEngineWithContext(ctx context.Context, reader graph_store.ContextQueryReader) (*QueryEngine, error) {
+	return NewContextQueryEngine(ctx, reader)
 }
 
 // executeQuery performs a directional graph query using the context-aware reader.
@@ -201,9 +207,7 @@ type QueryEngine struct {
 	projectionInputs int
 }
 
-// NewContextQueryEngine creates an engine over the complete context-aware
-// reader contract and caller-supplied projections.
-func NewContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *QueryEngine {
+func newContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *QueryEngine {
 	inputs := 0
 	for _, projector := range projectors {
 		if dispatch, ok := projector.(*DispatchProjector); ok {

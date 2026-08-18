@@ -13,7 +13,7 @@ func TestDefaultContextQueryEngineRequiresContextReader(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
 
-	if _, err := NewContextQueryEngineWithContext(context.Background(), graph); err != nil {
+	if _, err := NewContextQueryEngine(context.Background(), graph); err != nil {
 		t.Fatalf("memory graph should implement ContextQueryReader: %v", err)
 	}
 }
@@ -21,7 +21,7 @@ func TestDefaultContextQueryEngineRequiresContextReader(t *testing.T) {
 func TestContextQueryEnginePropagatesCancellation(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
-	engine, err := NewContextQueryEngineWithContext(context.Background(), graph)
+	engine, err := NewContextQueryEngine(context.Background(), graph)
 	if err != nil {
 		t.Fatal(err)
 	}

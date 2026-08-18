@@ -16,7 +16,7 @@ func TestContextComponentsRejectNilReader(t *testing.T) {
 	if _, err := NewContextChainQueryService(context.Background(), nil, nil); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
 		t.Fatalf("chain service error = %v, want ErrContextReaderUnavailable", err)
 	}
-	if _, err := NewContextQueryEngineWithContext(context.Background(), nil); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
+	if _, err := NewContextQueryEngine(context.Background(), nil); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
 		t.Fatalf("relation query error = %v, want ErrContextReaderUnavailable", err)
 	}
 }
@@ -38,7 +38,7 @@ func TestContextQueryConstructionHonorsCancellation(t *testing.T) {
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := NewContextQueryEngineWithContext(ctx, graph); !errors.Is(err, context.Canceled) {
+	if _, err := NewContextQueryEngine(ctx, graph); !errors.Is(err, context.Canceled) {
 		t.Fatalf("construction error = %v, want context.Canceled", err)
 	}
 	if _, err := NewContextChainQueryService(ctx, graph, nil); !errors.Is(err, context.Canceled) {

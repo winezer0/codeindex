@@ -12,7 +12,7 @@ import (
 
 func TestSeedQueryEntryPointsReturnPathsForAllDirections(t *testing.T) {
 	graph := newSeedPathGraph()
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}}
 
 	forward, err := engine.QueryForwardSeeds(context.Background(), []SeedQuery{{NodeID: "sourceA"}}, policy)
@@ -48,7 +48,7 @@ func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 	addSeedPathEdge(graph, "source", "longA")
 	addSeedPathEdge(graph, "longA", "longB")
 	addSeedPathEdge(graph, "longB", "sink")
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 
 	tests := []struct {
 		name      string
@@ -81,7 +81,7 @@ func TestSeedQueryKeepsSharedEndpointPerSourceAndSink(t *testing.T) {
 	addSeedPathEdge(graph, "sourceA", "shared")
 	addSeedPathEdge(graph, "sourceB", "shared")
 	addSeedPathEdge(graph, "shared", "sink")
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}}
 
 	forward, err := engine.QueryForwardSeeds(context.Background(), []SeedQuery{
@@ -101,7 +101,7 @@ func TestSeedQueryKeepsSharedEndpointPerSourceAndSink(t *testing.T) {
 
 func TestSeedQueryHonorsCancelledContext(t *testing.T) {
 	graph := newSeedPathGraph()
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -112,7 +112,7 @@ func TestSeedQueryHonorsCancelledContext(t *testing.T) {
 
 func TestSeedQueryHonorsTraversalDepthBudget(t *testing.T) {
 	graph := newSeedPathGraph()
-	engine := NewContextQueryEngine(graph)
+	engine := newContextQueryEngine(graph)
 
 	result, err := engine.QueryBetweenSeeds(context.Background(), []SeedQuery{{NodeID: "sourceA"}}, []SeedQuery{{NodeID: "sinkA"}}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 1,
@@ -135,7 +135,7 @@ func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
-	result, err := NewContextQueryEngine(graph).QueryBetweenSeeds(context.Background(),
+	result, err := newContextQueryEngine(graph).QueryBetweenSeeds(context.Background(),
 		[]SeedQuery{{Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go"}},
 		[]SeedQuery{{NodeID: sink.ID}},
 		Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowFuzzySeeds: true},
