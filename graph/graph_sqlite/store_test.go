@@ -56,15 +56,26 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	defer s.Close()
 
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", Source: basetypes.SourceStd, FilePath: "."})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "invalid-range", Kind: basetypes.KindFunction, Name: "Range", FilePath: "handler.go", StartLine: 8, EndLine: 3})
 	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
+	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "invalid-range", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: -1})
 
 	node := graph_testutil.Node(t, context.Background(), s, "external")
 	if node == nil || node.FilePath != "" || node.StartLine != 0 {
 		t.Fatalf("normalized external node = %#v", node)
 	}
+	rangeNode := graph_testutil.Node(t, context.Background(), s, "invalid-range")
+	if rangeNode == nil || rangeNode.EndLine != 0 || rangeNode.EndCol != 0 {
+		t.Fatalf("normalized invalid range = %#v", rangeNode)
+	}
 	edges := graph_testutil.OutEdges(t, context.Background(), s, "caller")
-	if len(edges) != 1 || edges[0].SourceFile != "" || edges[0].Line != 0 {
-		t.Fatalf("normalized edge = %#v", edges)
+	if len(edges) != 2 {
+		t.Fatalf("normalized edges = %#v", edges)
+	}
+	for _, edge := range edges {
+		if edge.SourceFile == `./UNRS::target` || edge.Line < 0 {
+			t.Fatalf("invalid edge location = %#v", edge)
+		}
 	}
 }
 
