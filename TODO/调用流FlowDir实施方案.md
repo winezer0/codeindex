@@ -345,3 +345,20 @@ Data Flow 通过独立选项查询。
 6. 更新 WebUI 三个调用流页面。
 7. 一致性达标后停止生成和持久化旧派生边。
 8. 完成 codeindex、mgsast、WebUI 全量回归测试。
+
+## 12. 实施结果
+
+已完成以下迁移：
+
+- `FlowDir`、`FlowProfile` 和查询投影边常量统一位于 `parser/basetypes`；
+- parser 和 contract synthesis 不再生成 `RouteDispatches`，只保留 `handler -> Provides -> route`；
+- resolver 和 LSP enrichment 不再生成 `Overrides`，由 `DispatchIndex` 查询期生成 `DispatchesTo`；
+- `AccessesField`、`ExecutesProcess`、`CoveredBy`、`CrossRepo*` 由权威边查询期投影；
+- codeindex 内存与 SQLite 写入口拒绝投影边，旧数据库中的投影边仍兼容读取并与新投影按语义去重；
+- DispatchIndex 绑定 projection revision，会话内只构建一次，并记录构建输入数量；
+- CallFlow、DataFlow、EventFlow、ContractFlow 已实现方向归一化；
+- Chain、Neighborhood、Relation 和 WebUI 调用流统一使用 Profile，调用流页面不再静默降级；
+- 可通过 `ShadowCompare` 对比旧持久化边与新查询投影并输出差异诊断；
+- 规则扫描、入口点解析和候选发现已迁移到权威边或标准查询接口。
+
+旧派生边常量暂时保留，仅用于旧 SQLite 读取、JSON 兼容和显式关系展示，不允许新写入。

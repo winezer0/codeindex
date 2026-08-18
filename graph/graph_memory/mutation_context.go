@@ -19,11 +19,15 @@ func (g *Graph) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 		return err
 	}
 	g.addNode(n)
+	g.edgeMutGen.Add(1)
 	return mutationContext(ctx)
 }
 
 func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
+		return err
+	}
+	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
 		return err
 	}
 	g.addBatch(nodes, edges)
@@ -32,6 +36,9 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 
 func (g *Graph) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
+		return err
+	}
+	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	g.addEdge(e)
@@ -43,6 +50,9 @@ func (g *Graph) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 		return false, err
 	}
 	changed := g.setEdgeProvenance(e, origin)
+	if changed {
+		g.edgeMutGen.Add(1)
+	}
 	return changed, mutationContext(ctx)
 }
 
@@ -51,11 +61,15 @@ func (g *Graph) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 		return err
 	}
 	g.persistEdgeAttributes(e)
+	g.edgeMutGen.Add(1)
 	return mutationContext(ctx)
 }
 
 func (g *Graph) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
+		return err
+	}
+	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	g.reindexEdgeByKey(e, oldKey)
@@ -65,6 +79,11 @@ func (g *Graph) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
+	}
+	for _, update := range batch {
+		if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{update.Edge}); err != nil {
+			return err
+		}
 	}
 	if err := g.reindexEdges(batch); err != nil {
 		return err
@@ -77,6 +96,9 @@ func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 		return 0, err
 	}
 	changed := g.setEdgeProvenanceBatch(batch)
+	if changed > 0 {
+		g.edgeMutGen.Add(1)
+	}
 	return changed, mutationContext(ctx)
 }
 

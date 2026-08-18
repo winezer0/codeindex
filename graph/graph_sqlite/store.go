@@ -54,6 +54,7 @@ type Store struct {
 	shadowInsertEdge *sql.Stmt
 
 	edgeIdentityRevs atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
+	projectionRev    atomic.Uint64
 
 	// WAL prewrite-log background loop lifecycle control.
 	// In WAL mode COMMIT only appends to the -wal file; page migration into the main DB and -wal

@@ -2,6 +2,7 @@ package passes
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -9,6 +10,9 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
+// ErrQueryTimeProjection reports a relation that is no longer persisted.
+var ErrQueryTimeProjection = errors.New("resolver: relation is derived by graphquery at query time")
 
 // InferImplements detects interface implementations from method sets.
 // For each type node, compare its method set against known interfaces.
@@ -112,30 +116,13 @@ func trailingPackageName(pkg string) string {
 	return pkg
 }
 
-// InferOverrides detects method overrides from parent types.
-// For each method, find its owning type, resolve the parent type via EdgeExtends,
-// then check if the parent type has a method with the same name.
+// InferOverrides is retained for source compatibility and fails explicitly.
+// DispatchIndex derives method dispatch from Implements/Extends and ownership.
 func InferOverrides(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
-	index, err := newRelationshipIndex(ctx, g)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	count := 0
-	for _, method := range index.methods {
-		owner := index.methodOwners[method.ID]
-		for _, parent := range index.parents[owner] {
-			if sibling := index.methodsByOwner[parent][method.Name]; sibling != nil && sibling.ID != method.ID {
-				if err := g.AddEdgeContext(ctx, &basetypes.Edge{
-					From: method.ID, To: sibling.ID, Kind: basetypes.EdgeOverrides,
-					Origin: basetypes.OriginASTInferred,
-				}); err != nil {
-					return count, err
-				}
-				count++
-			}
-		}
-	}
-	return count, nil
+	return 0, ErrQueryTimeProjection
 }
 
 type relationshipIndex struct {

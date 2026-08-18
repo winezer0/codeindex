@@ -231,16 +231,14 @@ func TestGraphViewPreservesDistinctRouteEvidence(t *testing.T) {
 	addQueryNode(graph, &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Name: "GET /users", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}})
 	addQueryNode(graph, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler"})
 	addQueryEdge(graph, "handler", "route", basetypes.EdgeProvides)
-	addQueryEdge(graph, "route", "handler", basetypes.EdgeRouteDispatches)
 
 	view := NewContextGraphView(graph, NewContextRouteProjector(graph))
 	edges, err := view.OutgoingContext(context.Background(), "route", Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}, IncludeRoutes: true,
 	})
 	require.NoError(t, err)
-	require.Len(t, edges, 2)
+	require.Len(t, edges, 1)
 	require.Equal(t, basetypes.EdgeRouteDispatches, edges[0].Kind)
-	require.NotEqual(t, edges[0].Via, edges[1].Via)
 }
 
 func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {

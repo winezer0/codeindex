@@ -117,15 +117,9 @@ func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "GetUsers", IsResolved: false}.ToNodeID(),
 		basetypes.EdgeRouteDispatches,
 	)
-	store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
-
-	count := mustResolveAll(t, New(store))
-
-	if count != 1 {
-		t.Fatalf("expected 1 route resolution, got %d", count)
-	}
-	if findEdge(store, route.ID, handler.ID, basetypes.EdgeRouteDispatches) == nil {
-		t.Fatal("expected route dispatch target to resolve to handler")
+	err := store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
+	if !errors.Is(err, graph_store.ErrProjectionEdgePersistence) {
+		t.Fatalf("error = %v", err)
 	}
 }
 

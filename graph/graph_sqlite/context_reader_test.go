@@ -52,6 +52,36 @@ func TestContextReaderMatchesMemoryProvider(t *testing.T) {
 	require.Equal(t, memoryOut, sqliteOut)
 }
 
+func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "projection.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	err = store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo})
+	require.ErrorIs(t, err, graph_store.ErrProjectionEdgePersistence)
+}
+
+func TestProjectionRevisionChangesAfterMutation(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "revision.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	before, err := store.ProjectionRevisionContext(context.Background())
+	require.NoError(t, err)
+	require.NoError(t, store.AddNodeContext(context.Background(), &basetypes.Node{ID: "node"}))
+	after, err := store.ProjectionRevisionContext(context.Background())
+	require.NoError(t, err)
+	require.Greater(t, after, before)
+	edge := &basetypes.Edge{From: "node", To: "target", Kind: basetypes.EdgeCalls}
+	require.NoError(t, store.AddEdgeContext(context.Background(), edge))
+	before, err = store.ProjectionRevisionContext(context.Background())
+	require.NoError(t, err)
+	changed, err := store.SetEdgeProvenanceContext(context.Background(), edge, basetypes.OriginLSPResolved)
+	require.NoError(t, err)
+	require.True(t, changed)
+	after, err = store.ProjectionRevisionContext(context.Background())
+	require.NoError(t, err)
+	require.Greater(t, after, before)
+}
+
 func TestContextReaderRejectsCancellation(t *testing.T) {
 	dir := t.TempDir()
 	store, err := Open(filepath.Join(dir, "cancel.sqlite"))

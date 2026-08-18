@@ -50,7 +50,7 @@ func (s *Store) WithContextReadSession(ctx context.Context, fn func(graph_store.
 	if err != nil {
 		return backendErr("read_session_begin", err)
 	}
-	reader := &readSessionReader{store: s, tx: tx}
+	reader := &readSessionReader{store: s, tx: tx, revision: s.projectionRev.Load()}
 	committed := false
 	defer func() {
 		reader.close()
@@ -72,9 +72,10 @@ func (s *Store) WithContextReadSession(ctx context.Context, fn func(graph_store.
 }
 
 type readSessionReader struct {
-	store  *Store
-	tx     *sql.Tx
-	closed atomic.Bool
+	store    *Store
+	tx       *sql.Tx
+	revision uint64
+	closed   atomic.Bool
 }
 
 func (r *readSessionReader) bind(ctx context.Context) (context.Context, error) {
@@ -270,6 +271,13 @@ func (r *readSessionReader) EdgeIdentityRevisionsContext(ctx context.Context) (i
 		return 0, err
 	}
 	return r.store.EdgeIdentityRevisionsContext(ctx)
+}
+
+func (r *readSessionReader) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
+	if _, err := r.bind(ctx); err != nil {
+		return 0, err
+	}
+	return r.revision, nil
 }
 func (r *readSessionReader) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	ctx, err := r.bind(ctx)

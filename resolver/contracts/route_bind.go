@@ -36,42 +36,42 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWri
 	if err != nil {
 		return err
 	}
-	for _, edge := range edges {
-		if edge == nil || edge.Kind != basetypes.EdgeRouteDispatches {
+	for _, contractNode := range nodes {
+		if !isProviderRouteContract(contractNode) || !nodeInRepo(contractNode, repoPrefix) {
 			continue
 		}
-		contractNode := nodes[edge.From]
-		target := metadataRouteHandlerFromNodes(nodes, contractNode, repoPrefix)
-		if target != nil && target.ID != edge.To {
-			oldKey := basetypes.EdgeKeyOf(edge)
-			edge.To = target.ID
-			edge.Confidence = contractConfidence(contractNode)
-			edge.Origin = basetypes.OriginASTResolved
-			if err := g.ReindexEdgeByKeyContext(ctx, oldKey, edge); err != nil {
+		handlers := metadataRouteHandlersFromNodes(nodes, contractNode, repoPrefix)
+		handlers = appendUniqueRouteNodes(handlers, providersFromEdges(edges, nodes, contractNode.ID)...)
+		for _, handlerNode := range handlers {
+			if !isCallableRouteNode(handlerNode) || !nodeInRepo(handlerNode, repoPrefix) {
+				continue
+			}
+			if err := addHandlerProvideEdge(ctx, g, handlerNode, contractNode); err != nil {
 				return err
 			}
 		}
-		if !isResolvedRouteDispatch(edge) {
-			continue
-		}
-		handlerNode := nodes[edge.To]
-		if !isProviderRouteContract(contractNode) || !isCallableRouteNode(handlerNode) {
-			continue
-		}
-		if !nodeInRepo(contractNode, repoPrefix) || !nodeInRepo(handlerNode, repoPrefix) {
-			continue
-		}
-		setContractSymbol(contractNode, handlerNode.ID)
-		if err := addHandlerProvideEdge(ctx, g, handlerNode, contractNode); err != nil {
-			return err
+		if len(handlers) == 1 {
+			setContractSymbol(contractNode, handlers[0].ID)
 		}
 	}
 	return nil
 }
 
+func providersFromEdges(edges []*basetypes.Edge, nodes map[string]*basetypes.Node, contractID string) []*basetypes.Node {
+	var result []*basetypes.Node
+	for _, edge := range edges {
+		if edge != nil && edge.Kind == basetypes.EdgeProvides && edge.To == contractID {
+			if node := nodes[edge.From]; node != nil {
+				result = appendUniqueRouteNodes(result, node)
+			}
+		}
+	}
+	return result
+}
+
 // metadataRouteHandler resolves a qualified handler recorded by the route extractor.
 // It prevents same-name handlers in sibling packages from winning a later fallback.
-func metadataRouteHandlerFromNodes(nodes map[string]*basetypes.Node, contractNode *basetypes.Node, repoPrefix string) *basetypes.Node {
+func metadataRouteHandlersFromNodes(nodes map[string]*basetypes.Node, contractNode *basetypes.Node, repoPrefix string) []*basetypes.Node {
 	if contractNode == nil || contractNode.Meta == nil {
 		return nil
 	}
@@ -80,10 +80,17 @@ func metadataRouteHandlerFromNodes(nodes map[string]*basetypes.Node, contractNod
 		return nil
 	}
 	handlers, _ := meta[basetypes.MetaRouteHandlers].([]string)
-	if len(handlers) != 1 {
-		return nil
+	var result []*basetypes.Node
+	for _, handler := range handlers {
+		if candidate := resolveRouteHandlerCandidate(nodes, handler, repoPrefix); candidate != nil {
+			result = appendUniqueRouteNodes(result, candidate)
+		}
 	}
-	candidate := strings.TrimSpace(handlers[0])
+	return result
+}
+
+func resolveRouteHandlerCandidate(nodes map[string]*basetypes.Node, value, repoPrefix string) *basetypes.Node {
+	candidate := strings.TrimSpace(value)
 	if candidate == "" {
 		return nil
 	}
@@ -114,6 +121,26 @@ func metadataRouteHandlerFromNodes(nodes map[string]*basetypes.Node, contractNod
 		return matches[0]
 	}
 	return nil
+}
+
+func appendUniqueRouteNodes(values []*basetypes.Node, nodes ...*basetypes.Node) []*basetypes.Node {
+	seen := make(map[string]struct{}, len(values)+len(nodes))
+	for _, node := range values {
+		if node != nil {
+			seen[node.ID] = struct{}{}
+		}
+	}
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		if _, ok := seen[node.ID]; ok {
+			continue
+		}
+		seen[node.ID] = struct{}{}
+		values = append(values, node)
+	}
+	return values
 }
 
 func routeHandlerQualifiedName(node *basetypes.Node) string {

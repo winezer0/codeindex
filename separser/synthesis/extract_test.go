@@ -148,14 +148,8 @@ func TestFromParserEvents_PreservesMultipleRouteHandlers(t *testing.T) {
 
 	result := &basetypes.ExtractionResult{}
 	Append(result, contracts)
-	var dispatchTargets []string
-	for _, edge := range result.Edges {
-		if edge == nil || edge.Kind != basetypes.EdgeRouteDispatches {
-			continue
-		}
-		dispatchTargets = append(dispatchTargets, basetypes.ParseToNode(edge.To).Name)
-	}
-	require.ElementsMatch(t, []string{"auth", "getUsers"}, dispatchTargets)
+	require.Empty(t, result.Edges)
+	require.ElementsMatch(t, []string{"auth", "getUsers"}, result.Nodes[0].Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaRouteHandlers])
 }
 
 func TestFindRouteHandlerNodeRequiresUniqueShortName(t *testing.T) {

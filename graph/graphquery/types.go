@@ -39,6 +39,8 @@ type Policy struct {
 	IncludeRoutes      bool
 	IncludeDispatch    bool
 	IncludeSpeculative bool
+	ShadowCompare      bool
+	DisableProjections bool
 	MinConfidence      float64
 	MinTier            string
 	MaxDepth           int
@@ -127,6 +129,7 @@ type QueryStats struct {
 	MaxFanout         int
 	UnresolvedEdges   int
 	ProjectionEdges   int
+	ProjectionInputs  int
 	TruncationReasons []string
 }
 

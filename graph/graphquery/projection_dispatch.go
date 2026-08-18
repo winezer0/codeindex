@@ -11,6 +11,8 @@ import (
 type DispatchProjector struct {
 	forward       map[string][]string
 	backward      map[string][]string
+	revision      uint64
+	inputCount    int
 	contextReader graph_store.ContextProjectionReader
 }
 
@@ -31,10 +33,33 @@ func NewContextDispatchProjector(ctx context.Context, reader graph_store.Context
 	if reader == nil {
 		return p, nil
 	}
+	if revisions, ok := reader.(graph_store.ContextProjectionRevisionReader); ok {
+		revision, err := revisions.ProjectionRevisionContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		p.revision = revision
+	}
 	if err := buildDispatchIndexContext(ctx, p, reader); err != nil {
 		return nil, err
 	}
 	return p, nil
+}
+
+// Revision returns the graph mutation revision bound to this dispatch index.
+func (p *DispatchProjector) Revision() uint64 {
+	if p == nil {
+		return 0
+	}
+	return p.revision
+}
+
+// InputCount returns the snapshot facts inspected to build the index.
+func (p *DispatchProjector) InputCount() int {
+	if p == nil {
+		return 0
+	}
+	return p.inputCount
 }
 
 // OutgoingContext returns interface-to-concrete method dispatch edges.
@@ -61,8 +86,9 @@ func (p *DispatchProjector) IncomingContext(ctx context.Context, nodeID string, 
 
 func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) []*basetypes.Edge {
 	from := nodeID
-	out := make([]*basetypes.Edge, 0, len(index[nodeID]))
-	for _, to := range index[nodeID] {
+	targets := index[nodeID]
+	out := make([]*basetypes.Edge, 0, len(targets))
+	for _, to := range targets {
 		out = append(out, &basetypes.Edge{
 			From: from, To: to, Kind: basetypes.EdgeDispatchesTo,
 			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeDispatchesTo, 0.75),
@@ -74,8 +100,9 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) [
 }
 
 func (p *DispatchProjector) reverseEdgesFor(nodeID string) []*basetypes.Edge {
-	out := make([]*basetypes.Edge, 0, len(p.backward[nodeID]))
-	for _, parent := range p.backward[nodeID] {
+	targets := p.backward[nodeID]
+	out := make([]*basetypes.Edge, 0, len(targets))
+	for _, parent := range targets {
 		out = append(out, &basetypes.Edge{
 			From: parent, To: nodeID, Kind: basetypes.EdgeDispatchesTo,
 			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeDispatchesTo, 0.75),
@@ -107,6 +134,7 @@ func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader
 			return err
 		}
 	}
+	p.inputCount = len(nodes) + len(edges)
 	nodesByID := nodesByID(nodes)
 	if len(nodesByID) == 0 && len(edges) > 0 {
 		nodesByID, err = reader.GetNodesByIDsContext(ctx, dispatchNodeIDs(edges))

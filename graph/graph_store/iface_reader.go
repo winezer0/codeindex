@@ -99,6 +99,12 @@ type ContextProjectionSnapshotReader interface {
 	ProjectionInputsContext(context.Context) ([]*basetypes.Node, []*basetypes.Edge, error)
 }
 
+// ContextProjectionRevisionReader exposes the mutation revision bound to a
+// projection snapshot for cache identity and diagnostics.
+type ContextProjectionRevisionReader interface {
+	ProjectionRevisionContext(context.Context) (uint64, error)
+}
+
 // ErrContextReaderUnavailable identifies a backend that cannot honor
 // cancellation or return backend read errors through the context contract.
 var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")

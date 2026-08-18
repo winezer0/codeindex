@@ -25,6 +25,14 @@ func TestMutationWriterHonorsCancellation(t *testing.T) {
 	}
 }
 
+func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
+	g := New()
+	err := g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo})
+	if !errors.Is(err, graph_store.ErrProjectionEdgePersistence) {
+		t.Fatalf("error = %v", err)
+	}
+}
+
 func TestContextReaderPropagatesCancellation(t *testing.T) {
 	g := New()
 	ctx, cancel := context.WithCancel(context.Background())

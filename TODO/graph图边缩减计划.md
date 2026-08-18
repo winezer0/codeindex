@@ -273,3 +273,9 @@ function ──ExecutesProcess──> process capability
 ```
 
 这样可以降低图规模，避免重复关系和错误路径，同时保留代码审计所需的调用、类型和数据流证据。
+
+## 9. 当前实施状态
+
+P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`ExecutesProcess`、`CrossRepo*`、`RouteDispatches` 和 `CoveredBy` 均改为查询期投影或基础边过滤。parser、resolver、semantic、规则扫描与 WebUI 消费者已经迁移。存储层禁止新增这些投影边，但继续兼容读取旧数据库。
+
+`EdgeTests`、`EdgeMatches` 和 `EdgeBridges` 仍作为独立权威分析结果保留：它们包含测试识别、跨服务匹配和契约分组信息，不能仅由邻接方向无损恢复。`EdgeSemanticallyRelated` 当前没有生产生成器，因此无需执行数据迁移。

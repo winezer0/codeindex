@@ -12,10 +12,9 @@ import (
 // Graph is a thread-safe in-memory code knowledge graph.
 // Internally shards data by node ID hash; write operations targeting different
 // nodes can execute concurrently, improving throughput.
-//
 type Graph struct {
 	// Data shard array; the number of shards is controlled by numShards.
-	shards [numShards]*shard
+	shards         [numShards]*shard
 	resolutionGate chan struct{}
 
 	// edgeIdentityRevisions: edge identity revision counter.
@@ -28,8 +27,8 @@ type Graph struct {
 	edgeIdentityRevisions atomic.Int64
 
 	// edgeMutGen: edge mutation version number.
-	// Incremented when an edge is added, deleted, or redirected (primary key changed);
-	// provenance-only Origin changes do not trigger an increment.
+	// Incremented whenever nodes or edge identity, provenance, or projection
+	// evidence changes.
 	// Used to validate the full edge query cache, avoiding repeated generation of
 	// massive edge snapshots and optimizing query performance.
 	edgeMutGen atomic.Uint64

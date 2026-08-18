@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -34,7 +35,7 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 		return nil, err
 	}
 	edges = filterEdges(edges, policy)
-	if policy.IncludeRoutes || policy.IncludeDispatch {
+	if projectionsEnabled(policy) {
 		for _, projector := range v.projectors {
 			projected, projectErr := projectorOutgoing(ctx, projector, nodeID, policy)
 			if projectErr != nil {
@@ -56,7 +57,7 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 		return nil, err
 	}
 	edges = filterEdges(edges, policy)
-	if policy.IncludeRoutes || policy.IncludeDispatch {
+	if projectionsEnabled(policy) {
 		for _, projector := range v.projectors {
 			projected, projectErr := projectorIncoming(ctx, projector, nodeID, policy)
 			if projectErr != nil {
@@ -133,7 +134,7 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 	}
 	for _, nodeID := range nodeIDs {
 		result[nodeID] = append(result[nodeID], edges[nodeID]...)
-		if !policy.IncludeRoutes && !policy.IncludeDispatch {
+		if !projectionsEnabled(policy) {
 			continue
 		}
 		for _, projector := range v.projectors {
@@ -150,6 +151,21 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 		}
 	}
 	return result, nil
+}
+
+func projectionsEnabled(policy Policy) bool {
+	if policy.DisableProjections {
+		return false
+	}
+	if policy.IncludeRoutes || policy.IncludeDispatch || policy.Profile != "" {
+		return true
+	}
+	for _, kind := range policy.AllowedKinds {
+		if basetypes.IsProjectionEdge(kind) {
+			return true
+		}
+	}
+	return false
 }
 
 func (v *GraphView) flowEdgesContext(ctx context.Context, nodeID string, policy Policy, incoming bool) ([]*basetypes.Edge, error) {
@@ -228,23 +244,36 @@ func filterEdges(edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {
 }
 
 func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {
-	seen := make(map[string]struct{}, len(edges))
+	seen := make(map[string]int, len(edges))
 	out := make([]*basetypes.Edge, 0, len(edges))
 	for _, edge := range edges {
 		if edge == nil || edge.From == "" || edge.To == "" {
 			continue
 		}
 		key := edgeEvidenceKey(edge)
-		if _, exists := seen[key]; exists {
+		if basetypes.IsProjectionEdge(edge.Kind) {
+			key = edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind)
+		}
+		if index, exists := seen[key]; exists {
+			if basetypes.IsProjectionEdge(edge.Kind) && projectionEvidence(edge) {
+				out[index] = edge
+			}
 			continue
 		}
-		seen[key] = struct{}{}
+		seen[key] = len(out)
 		out = append(out, edge)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		return edgeEvidenceKey(out[i]) < edgeEvidenceKey(out[j])
 	})
 	return out
+}
+
+func projectionEvidence(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	return edge.Via == basetypes.ViaRouteProjection || edge.Via == "query-dispatch" || strings.HasPrefix(edge.Via, "query-")
 }
 
 func edgeEvidenceKey(edge *basetypes.Edge) string {

@@ -14,25 +14,39 @@ func mutationContext(ctx context.Context) error {
 	return ctx.Err()
 }
 
+func (s *Store) projectionMutation(op string, err error) error {
+	if err = backendErr(op, err); err != nil {
+		return err
+	}
+	s.projectionRev.Add(1)
+	return nil
+}
+
 func (s *Store) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	return backendErr("add_node", s.addNodeContext(ctx, n))
+	return s.projectionMutation("add_node", s.addNodeContext(ctx, n))
 }
 
 func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	return backendErr("add_batch", s.addBatchContext(ctx, nodes, edges))
+	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
+		return err
+	}
+	return s.projectionMutation("add_batch", s.addBatchContext(ctx, nodes, edges))
 }
 
 func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	return backendErr("add_edge", s.addEdgeContext(ctx, e))
+	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	return s.projectionMutation("add_edge", s.addEdgeContext(ctx, e))
 }
 
 func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge, origin string) (bool, error) {
@@ -40,28 +54,39 @@ func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 		return false, err
 	}
 	changed, err := s.setEdgeProvenanceContext(ctx, e, origin)
-	return changed, backendErr("set_edge_provenance", err)
+	if err = backendErr("set_edge_provenance", err); err == nil && changed {
+		s.projectionRev.Add(1)
+	}
+	return changed, err
 }
 
 func (s *Store) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	return backendErr("persist_edge_attributes", s.persistEdgeAttributesContext(ctx, e))
+	return s.projectionMutation("persist_edge_attributes", s.persistEdgeAttributesContext(ctx, e))
 }
 
 func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	return backendErr("reindex_edge_by_key", s.reindexEdgeByKeyContext(ctx, oldKey, e))
+	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	return s.projectionMutation("reindex_edge_by_key", s.reindexEdgeByKeyContext(ctx, oldKey, e))
 }
 
 func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	return backendErr("reindex_edges", s.reindexEdgesContext(ctx, batch))
+	for _, update := range batch {
+		if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{update.Edge}); err != nil {
+			return err
+		}
+	}
+	return s.projectionMutation("reindex_edges", s.reindexEdgesContext(ctx, batch))
 }
 
 func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {
@@ -69,7 +94,10 @@ func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 		return 0, err
 	}
 	changed, err := s.setEdgeProvenanceBatchContext(ctx, batch)
-	return changed, backendErr("set_edge_provenance_batch", err)
+	if err = backendErr("set_edge_provenance_batch", err); err == nil && changed > 0 {
+		s.projectionRev.Add(1)
+	}
+	return changed, err
 }
 
 func (s *Store) RemoveEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
@@ -77,7 +105,10 @@ func (s *Store) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 		return false, err
 	}
 	removed, err := s.removeEdgeContext(ctx, from, to, kind)
-	return removed, backendErr("remove_edge", err)
+	if err = backendErr("remove_edge", err); err == nil && removed {
+		s.projectionRev.Add(1)
+	}
+	return removed, err
 }
 
 func (s *Store) EvictFileContext(ctx context.Context, filePath string) (int, int, error) {
@@ -85,7 +116,10 @@ func (s *Store) EvictFileContext(ctx context.Context, filePath string) (int, int
 		return 0, 0, err
 	}
 	nodes, edges, err := s.evictFileContext(ctx, filePath)
-	return nodes, edges, backendErr("evict_file", err)
+	if err = backendErr("evict_file", err); err == nil && nodes+edges > 0 {
+		s.projectionRev.Add(1)
+	}
+	return nodes, edges, err
 }
 
 func (s *Store) EvictRepoContext(ctx context.Context, repoPrefix string) (int, int, error) {
@@ -93,5 +127,8 @@ func (s *Store) EvictRepoContext(ctx context.Context, repoPrefix string) (int, i
 		return 0, 0, err
 	}
 	nodes, edges, err := s.evictRepoContext(ctx, repoPrefix)
-	return nodes, edges, backendErr("evict_repo", err)
+	if err = backendErr("evict_repo", err); err == nil && nodes+edges > 0 {
+		s.projectionRev.Add(1)
+	}
+	return nodes, edges, err
 }

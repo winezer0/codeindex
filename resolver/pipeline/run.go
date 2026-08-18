@@ -92,7 +92,7 @@ func Run(input Input) (Result, error) {
 	}{
 		{"resolve_unresolved", func() (int, error) { return r.ResolveAll(ctx) }},
 		{"materialize_params", func() (int, error) { return 0, dataflow.MaterializeParams(ctx, input.Graph) }},
-		{"infer_implements", func() (int, error) { return r.InferImplements(ctx) }}, {"infer_overrides", func() (int, error) { return r.InferOverrides(ctx) }},
+		{"infer_implements", func() (int, error) { return r.InferImplements(ctx) }},
 		{"bind_bare_names", func() (int, error) { return r.BindBareNames(ctx) }}, {"rebind_receivers", func() (int, error) { return r.RebindReceivers(ctx) }},
 		{"synthesize_external_calls", func() (int, error) { return r.SynthesizeExternalCalls(ctx) }}, {"resolve_post_external_calls", func() (int, error) { return r.ResolveAll(ctx) }},
 		{"rebind_receiver_calls", func() (int, error) { return r.RebindReceiverCalls(ctx) }}, {"normalize_external_call_provenance", func() (int, error) { return r.NormalizeExternalCallProvenance(ctx) }},

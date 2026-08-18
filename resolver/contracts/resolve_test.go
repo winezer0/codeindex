@@ -133,10 +133,9 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
+	route.Meta[basetypes.MetaContractMeta] = map[string]any{basetypes.MetaRouteHandlers: []string{"GetUsers"}}
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
-	store := newContractTestStore([]*basetypes.Node{route, handler}, []*basetypes.Edge{
-		{From: route.ID, To: handler.ID, Kind: basetypes.EdgeRouteDispatches, Confidence: 0.75},
-	})
+	store := newContractTestStore([]*basetypes.Node{route, handler}, nil)
 
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)
@@ -145,25 +144,38 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }
 
+func TestResolve_BindsEveryRouteHandlerWithoutChoosingOneSymbol(t *testing.T) {
+	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
+	route.Meta[basetypes.MetaSymbolID] = ""
+	route.Meta[basetypes.MetaContractMeta] = map[string]any{
+		basetypes.MetaRouteHandlers: []string{"Authenticate", "GetUsers"},
+	}
+	auth := &basetypes.Node{ID: "auth", Kind: basetypes.KindFunction, Name: "Authenticate", FilePath: "handlers.go"}
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
+	store := newContractTestStore([]*basetypes.Node{route, auth, handler}, nil)
+
+	_, err := Resolve(store, Options{Context: context.Background()})
+	require.NoError(t, err)
+
+	require.Empty(t, route.Meta[basetypes.MetaSymbolID])
+	edges := graph_testutil.AllEdges(t, context.Background(), store)
+	require.NotNil(t, findEdge(edges, auth.ID, route.ID, basetypes.EdgeProvides))
+	require.NotNil(t, findEdge(edges, handler.ID, route.ID, basetypes.EdgeProvides))
+}
+
 func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.PkgName = "repo"
+	route.Meta[basetypes.MetaContractMeta] = map[string]any{basetypes.MetaRouteHandlers: []string{"GetUsers"}}
 	handler := &basetypes.Node{
 		ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers",
 		FilePath: "handlers.go", PkgName: "repo", Language: basetypes.LanguageGo,
 	}
-	target := basetypes.ToNode{
-		Name: "GetUsers", Language: basetypes.LanguageGo,
-		NodeKind: basetypes.KindFunction, IsResolved: false,
-	}.ToNodeID()
 	store := graph_memory.New()
-	store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{
-		{From: route.ID, To: target, Kind: basetypes.EdgeRouteDispatches, SourceFile: "routes.go"},
-	})
+	store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, nil)
 
 	resolved := mustResolveAll(t, resolver.New(store))
-	require.Equal(t, 1, resolved)
-	require.Equal(t, handler.ID, graph_testutil.AllEdges(t, context.Background(), store)[0].To)
+	require.Equal(t, 0, resolved)
 
 	_, err := Resolve(store, Options{Context: context.Background()})
 	require.NoError(t, err)

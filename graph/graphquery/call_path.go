@@ -86,6 +86,7 @@ func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQue
 		}
 		projectors = append(projectors, dispatch)
 	}
+	projectors = append(projectors, NewContextDerivedProjector(reader))
 	return newCallPathTracer(NewContextGraphView(reader, projectors...)), nil
 }
 

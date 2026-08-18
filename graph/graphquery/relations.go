@@ -17,6 +17,7 @@ const (
 // Reverse queries preserve the original source-to-target edge direction.
 type RelationQueryRequest struct {
 	NodeID   string
+	Profile  basetypes.FlowProfile
 	MaxDepth int
 	MaxEdges int
 	Reverse  bool
@@ -53,7 +54,11 @@ func (e *QueryEngine) QueryRelations(ctx context.Context, request RelationQueryR
 		maxEdges = defaultRelationEdges
 	}
 
-	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}}
+	profile := request.Profile
+	if profile == "" {
+		profile = basetypes.FlowCall
+	}
+	policy := normalizePolicy(Policy{Profile: profile})
 	visited := map[string]struct{}{request.NodeID: {}}
 	frontier := []string{request.NodeID}
 	result := RelationQueryResult{Edges: make([]*basetypes.Edge, 0, minRelationInt(maxEdges, maxDepth*2))}
@@ -76,7 +81,7 @@ func (e *QueryEngine) QueryRelations(ctx context.Context, request RelationQueryR
 				return RelationQueryResult{}, err
 			}
 			for _, edge := range edges {
-				if edge == nil || edge.Kind != basetypes.EdgeCalls {
+				if edge == nil {
 					continue
 				}
 				key := relationKey{from: edge.From, to: edge.To, kind: edge.Kind, file: edge.SourceFile, line: edge.Line}

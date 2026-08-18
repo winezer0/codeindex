@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -149,9 +150,19 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 	consumer := roles["consumer"]
 	require.NotNil(t, provider)
 	require.NotNil(t, consumer)
-	require.NotNil(t, FindContractEdge(g, basetypes.EdgeProvides, provider.ID))
+	provide := FindContractEdge(g, basetypes.EdgeProvides, provider.ID)
+	require.NotNil(t, provide)
 	require.NotNil(t, FindContractEdge(g, basetypes.EdgeConsumes, consumer.ID))
 	require.NotNil(t, FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches))
+	engine, err := graphquery.NewContextQueryEngineWithContext(t.Context(), g)
+	require.NoError(t, err)
+	flow, err := engine.QueryContext(t.Context(), graphquery.QueryRequest{
+		Starts: []string{provider.ID}, Targets: []string{provide.From},
+		Policy: graphquery.Policy{Profile: basetypes.FlowCall, MaxDepth: 1},
+	})
+	require.NoError(t, err)
+	require.Len(t, flow.Paths, 1)
+	require.Equal(t, basetypes.EdgeRouteDispatches, flow.Paths[0].Edges[0].Kind)
 }
 
 // FindContractEdge finds a local provide or consume edge pointing to the specified contract.

@@ -2,6 +2,7 @@ package passes
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -594,17 +595,17 @@ func TestInferOverrides_Basic(t *testing.T) {
 	g.AddNodeContext(context.Background(), makeTestNode("Child.DoStuff", basetypes.KindMethod, "DoStuff", "types.go"))
 	g.AddNodeContext(context.Background(), makeTestNode("Parent.DoStuff", basetypes.KindMethod, "DoStuff", "types.go"))
 
-	count := mustInferOverrides(t, context.Background(), g)
-	if count < 0 {
-		t.Fatalf("InferOverrides should not return negative, got %d", count)
+	count, err := InferOverrides(context.Background(), g)
+	if !errors.Is(err, ErrQueryTimeProjection) || count != 0 {
+		t.Fatalf("InferOverrides() = (%d, %v)", count, err)
 	}
 }
 
 func TestInferOverrides_EmptyGraph(t *testing.T) {
 	g := newPassStore()
-	count := mustInferOverrides(t, context.Background(), g)
-	if count != 0 {
-		t.Fatalf("expected 0 for empty graph, got %d", count)
+	count, err := InferOverrides(context.Background(), g)
+	if !errors.Is(err, ErrQueryTimeProjection) || count != 0 {
+		t.Fatalf("InferOverrides() = (%d, %v)", count, err)
 	}
 }
 
