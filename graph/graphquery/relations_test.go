@@ -12,11 +12,11 @@ import (
 func TestQueryRelationsUsesCanonicalCallTraversal(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "middle", "sink"} {
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction})
 	}
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
-	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeValueFlow})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeValueFlow})
 
 	result, err := mustQueryEngine(t, graph).QueryRelations(context.Background(), RelationQueryRequest{NodeID: "source", MaxDepth: 3})
 	require.NoError(t, err)
@@ -31,10 +31,10 @@ func TestQueryRelationsUsesCanonicalCallTraversal(t *testing.T) {
 func TestQueryRelationsReversePreservesEdgeDirection(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "middle", "sink"} {
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction})
 	}
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
-	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 
 	result, err := mustQueryEngine(t, graph).QueryRelations(context.Background(), RelationQueryRequest{NodeID: "sink", MaxDepth: 2, Reverse: true})
 	require.NoError(t, err)
@@ -47,9 +47,9 @@ func TestQueryRelationsReversePreservesEdgeDirection(t *testing.T) {
 
 func TestQueryRelationsPreservesCancellationAndBudget(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction})
-	graph.AddNode(&basetypes.Node{ID: "sink", Kind: basetypes.KindFunction})
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -126,7 +126,7 @@ func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
 
 func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddBatch([]*basetypes.Node{
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "caller", Kind: basetypes.KindFunction},
 		{ID: "iface-type", Kind: basetypes.KindType, Name: "Runner"},
 		{ID: "impl-type", Kind: basetypes.KindType, Name: "ConcreteRunner"},
@@ -155,7 +155,7 @@ func TestTraceCallPathDispatchDefaultAndExplicitDisable(t *testing.T) {
 
 func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 	graph := &dispatchCountingGraph{Graph: graph_memory.New()}
-	graph.AddBatch([]*basetypes.Node{
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "caller", Kind: basetypes.KindFunction},
 		{ID: "iface-type", Kind: basetypes.KindType, Name: "Runner"},
 		{ID: "impl-type", Kind: basetypes.KindType, Name: "ConcreteRunner"},
@@ -181,8 +181,8 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 		t.Fatalf("projection snapshots = nodes:%d edges:%d, want one cached build", graph.nodeSnapshots, graph.edgeSnapshots)
 	}
 	edge := &basetypes.Edge{From: "caller", To: "impl-method", Kind: basetypes.EdgeReferences}
-	graph.AddEdge(edge)
-	graph.SetEdgeProvenance(edge, basetypes.OriginASTResolved)
+	graph.AddEdgeContext(context.Background(), edge)
+	graph.SetEdgeProvenanceContext(context.Background(), edge, basetypes.OriginASTResolved)
 	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
 		t.Fatalf("TraceCallPath after graph revision: %v", err)
 	}
@@ -319,7 +319,7 @@ func TestSearchSymbolsLanguageFilter(t *testing.T) {
 func newTestService(t *testing.T) *Service {
 	t.Helper()
 	g := graph_memory.New()
-	g.AddBatch(testNodes(), testEdges())
+	g.AddBatchContext(context.Background(), testNodes(), testEdges())
 	svc, err := NewService(g)
 	if err != nil {
 		t.Fatalf("NewService: %v", err)

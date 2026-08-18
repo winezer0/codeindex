@@ -1,6 +1,7 @@
 package graph_sqlite_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -21,7 +22,7 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	s := openIndexStateStore(t)
 
 	// Absent state reads back as (zero, false, nil).
-	got, ok, err := s.GetRepoIndexState("gortex")
+	got, ok, err := s.GetRepoIndexStateContext(context.Background(), "gortex")
 	require.NoError(t, err)
 	require.False(t, ok)
 	require.Equal(t, "gortex", got.RepoPrefix)
@@ -36,9 +37,9 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 		EdgeCount:         99,
 		ExtractorVersions: `{"go":2}`,
 	}
-	require.NoError(t, s.SetRepoIndexState(want))
+	require.NoError(t, s.SetRepoIndexStateContext(context.Background(), want))
 
-	got, ok, err = s.GetRepoIndexState("gortex")
+	got, ok, err = s.GetRepoIndexStateContext(context.Background(), "gortex")
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, want, got)
@@ -46,15 +47,15 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	// Upsert replaces in place (one row per repo_prefix).
 	want.IndexedSHA = "def456"
 	want.Dirty = false
-	require.NoError(t, s.SetRepoIndexState(want))
-	got, ok, err = s.GetRepoIndexState("gortex")
+	require.NoError(t, s.SetRepoIndexStateContext(context.Background(), want))
+	got, ok, err = s.GetRepoIndexStateContext(context.Background(), "gortex")
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, "def456", got.IndexedSHA)
 	require.False(t, got.Dirty)
 
 	// A different repo is isolated.
-	_, ok, err = s.GetRepoIndexState("other")
+	_, ok, err = s.GetRepoIndexStateContext(context.Background(), "other")
 	require.NoError(t, err)
 	require.False(t, ok)
 }

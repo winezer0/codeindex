@@ -1,4 +1,4 @@
-package toolscontract
+package contract
 
 const (
 	// QueryContractVersion is the consumer contract version.

@@ -33,7 +33,7 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 	}
 	defer s.Close()
 
-	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}})
 	got := graph_testutil.Node(t, context.Background(), s, "external")
 	if got == nil || got.Source != basetypes.SourceDep {
 		t.Fatalf("Node.Source = %v, want %q", got, basetypes.SourceDep)
@@ -55,8 +55,8 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	}
 	defer s.Close()
 
-	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", Source: basetypes.SourceStd, FilePath: "."})
-	s.AddEdge(&basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", Source: basetypes.SourceStd, FilePath: "."})
+	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
 
 	node := graph_testutil.Node(t, context.Background(), s, "external")
 	if node == nil || node.FilePath != "" || node.StartLine != 0 {

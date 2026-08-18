@@ -11,8 +11,8 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/mcp/toolapi"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
-	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -312,7 +312,7 @@ func decodeResponse(t *testing.T, raw []byte) testResponse {
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	g := graph_memory.New()
-	g.AddBatch(
+	g.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			testNode("main.go", basetypes.KindFile, "main.go", "main.go", 1),
 			testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3),
@@ -325,7 +325,7 @@ func newTestServer(t *testing.T) *Server {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	registry, err := toolapi.NewRegistry(service)
+	registry, err := toolapi.NewRegistry(context.Background(), service)
 	if err != nil {
 		t.Fatalf("NewRegistry: %v", err)
 	}
@@ -339,7 +339,7 @@ func newTestServer(t *testing.T) *Server {
 func newCallPathServer(t *testing.T) *Server {
 	t.Helper()
 	g := graph_memory.New()
-	g.AddBatch(
+	g.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			testNode("source", basetypes.KindFunction, "source", "main.go", 1),
 			testNode("middle", basetypes.KindFunction, "middle", "main.go", 2),
@@ -354,7 +354,7 @@ func newCallPathServer(t *testing.T) *Server {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	registry, err := toolapi.NewRegistry(service)
+	registry, err := toolapi.NewRegistry(context.Background(), service)
 	if err != nil {
 		t.Fatalf("NewRegistry: %v", err)
 	}

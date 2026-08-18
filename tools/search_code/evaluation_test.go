@@ -11,7 +11,7 @@ import (
 
 func TestAuditQueryEvaluationSet(t *testing.T) {
 	store := graph_memory.New()
-	store.AddBatch([]*basetypes.Node{
+	store.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "auth.go::Authenticate", Kind: basetypes.KindFunction, Name: "Authenticate", QualName: "auth.Authenticate", FilePath: "auth.go", Language: "go"},
 		{ID: "exec.go::RunCommand", Kind: basetypes.KindFunction, Name: "RunCommand", QualName: "exec.RunCommand", FilePath: "exec.go", Language: "go"},
 		{ID: "file.go::WriteFile", Kind: basetypes.KindFunction, Name: "WriteFile", QualName: "files.WriteFile", FilePath: "file.go", Language: "go"},

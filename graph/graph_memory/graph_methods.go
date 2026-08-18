@@ -2,7 +2,6 @@ package graph_memory
 
 import (
 	"context"
-	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -19,6 +18,9 @@ func New() *Graph {
 	return g
 }
 
+// BackendName identifies the in-memory graph backend.
+func (g *Graph) BackendName() string { return "memory" }
+
 func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -31,18 +33,11 @@ func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
 	}
 }
 
-// ResolveMutex returns the graph-level global resolution mutex.
-// Resolvers use this lock to serialize the resolution phase and avoid concurrent conflicts.
-// All resolvers derived from the same graph instance share this single global lock.
-func (g *Graph) ResolveMutex() *sync.Mutex {
-	return &g.resolveMu
-}
-
 // AddNode inserts or updates a single node in the graph and maintains all secondary indexes.
 // Idempotency: re-adding a node with the same ID overwrites the existing data in place,
 // producing no duplicates. When the node's file path / name / repo identifier changes,
 // index data is migrated atomically under the shard lock.
-func (g *Graph) AddNode(n *basetypes.Node) {
+func (g *Graph) addNode(n *basetypes.Node) {
 	s := g.shardFor(n.ID)
 	s.mu.Lock()
 	g.addNodeLocked(s, n)
@@ -120,7 +115,7 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 // ordering gap — the source-shard out-edge is written first, the target-shard in-edge
 // slightly later. The warmup phase holds a global resolution lock, so business logic does
 // not depend on cross-shard edge strong atomic consistency.
-func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
+func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 	if len(nodes) == 0 && len(edges) == 0 {
 		return
 	}
@@ -192,7 +187,7 @@ func (g *Graph) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 // in-edge data consistency. Idempotency: edges with identical (source, target, kind,
 // file, line) overwrite the slot in place, updating metadata without creating duplicates.
 // Fixes the bug of duplicate edge construction after restart.
-func (g *Graph) AddEdge(e *basetypes.Edge) {
+func (g *Graph) addEdge(e *basetypes.Edge) {
 	if e == nil {
 		return
 	}

@@ -38,9 +38,9 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 		Line:       10,
 	}
 
-	g.AddNode(nodeFuncA)
-	g.AddNode(nodeCaller)
-	g.AddEdge(edge)
+	g.AddNodeContext(context.Background(), nodeFuncA)
+	g.AddNodeContext(context.Background(), nodeCaller)
+	g.AddEdgeContext(context.Background(), edge)
 
 	r := New(g)
 	r.SetWorkspaceMembership(func(repoPrefix string) string {
@@ -87,9 +87,9 @@ func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 		Line:       10,
 	}
 
-	g.AddNode(nodeFuncA)
-	g.AddNode(nodeCaller)
-	g.AddEdge(edge)
+	g.AddNodeContext(context.Background(), nodeFuncA)
+	g.AddNodeContext(context.Background(), nodeCaller)
+	g.AddEdgeContext(context.Background(), edge)
 
 	r := New(g)
 	r.SetWorkspaceMembership(func(repoPrefix string) string {
@@ -140,10 +140,10 @@ func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 		Line:       5,
 	}
 
-	g.AddNode(nodeFuncA)
-	g.AddNode(nodeFuncB)
-	g.AddNode(nodeCaller)
-	g.AddEdge(edge)
+	g.AddNodeContext(context.Background(), nodeFuncA)
+	g.AddNodeContext(context.Background(), nodeFuncB)
+	g.AddNodeContext(context.Background(), nodeCaller)
+	g.AddEdgeContext(context.Background(), edge)
 
 	r := New(g)
 	r.SetWorkspaceMembership(func(repoPrefix string) string {
@@ -187,9 +187,9 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 		Line:       10,
 	}
 
-	g.AddNode(nodeFuncA)
-	g.AddNode(nodeCaller)
-	g.AddEdge(edge)
+	g.AddNodeContext(context.Background(), nodeFuncA)
+	g.AddNodeContext(context.Background(), nodeCaller)
+	g.AddEdgeContext(context.Background(), edge)
 
 	r := New(g)
 	// Do not set workspace membership

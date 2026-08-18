@@ -1,6 +1,8 @@
 package graph_memory
 
 import (
+	"context"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -9,9 +11,12 @@ import (
 // ultimately yielding dead code candidate nodes with no valid references.
 // The in-memory side uses full traversal plus edge filtering; the disk backend can
 // batch-filter via a single query to avoid loading complete in-edge data.
-func (g *Graph) DeadCodeCandidates(allowedNodeKinds []basetypes.NodeKind, allowedInEdgeKinds map[basetypes.NodeKind][]basetypes.EdgeKind) []*basetypes.Node {
+func (g *Graph) DeadCodeCandidatesContext(ctx context.Context, allowedNodeKinds []basetypes.NodeKind, allowedInEdgeKinds map[basetypes.NodeKind][]basetypes.EdgeKind) ([]*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
 	if len(allowedNodeKinds) == 0 {
-		return nil
+		return nil, nil
 	}
 	// Build a per-kind set so the inner loop can match against a map
 	// instead of re-scanning the allowlist slice for every edge.
@@ -52,5 +57,5 @@ func (g *Graph) DeadCodeCandidates(allowedNodeKinds []basetypes.NodeKind, allowe
 			}
 		}
 	}
-	return out
+	return out, contextErr(ctx)
 }

@@ -16,9 +16,9 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	store := graph_memory.New()
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: "main.ts"}
 	local := &basetypes.Node{ID: "local-execute", Kind: basetypes.KindFunction, Name: "execute", FilePath: "local.ts"}
-	store.AddNode(caller)
-	store.AddNode(local)
-	store.AddEdge(&basetypes.Edge{
+	store.AddNodeContext(context.Background(), caller)
+	store.AddNodeContext(context.Background(), local)
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: caller.ID, To: "external-module", Kind: basetypes.EdgeImports,
 		SourceFile: "main.ts", Source: basetypes.SourceDep, Alias: "runService",
 		Meta: map[string]any{
@@ -31,7 +31,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 		Language: basetypes.LanguageTypeScript, IsResolved: false,
 	}
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "main.ts", 2)
-	store.AddEdge(call)
+	store.AddEdgeContext(context.Background(), call)
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	imported, ok := ctx.importedSymbol("main.ts", "runService")
 	require.True(t, ok)
@@ -60,10 +60,10 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: "app/Main.kt"}
 	wanted := &basetypes.Node{ID: "alpha-execute", Kind: basetypes.KindFunction, Name: "execute", FilePath: "alpha/Service.kt"}
 	decoy := &basetypes.Node{ID: "beta-execute", Kind: basetypes.KindFunction, Name: "execute", FilePath: "beta/Service.kt"}
-	store.AddNode(caller)
-	store.AddNode(wanted)
-	store.AddNode(decoy)
-	store.AddEdge(&basetypes.Edge{
+	store.AddNodeContext(context.Background(), caller)
+	store.AddNodeContext(context.Background(), wanted)
+	store.AddNodeContext(context.Background(), decoy)
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: caller.ID, To: "alpha-module", Kind: basetypes.EdgeImports,
 		SourceFile: "app/Main.kt", Source: basetypes.SourceLocal, Alias: "runService",
 		Meta: map[string]any{
@@ -76,7 +76,7 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 		Language: basetypes.LanguageKotlin, IsResolved: false,
 	}
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "app/Main.kt", 2)
-	store.AddEdge(call)
+	store.AddEdgeContext(context.Background(), call)
 
 	ctx := mustBuildResolverContext(t, context.Background(), store)
 	require.True(t, mustResolveEdge(t, New(store), ctx, call))

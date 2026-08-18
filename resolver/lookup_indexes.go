@@ -33,7 +33,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) error {
 		set[dir] = struct{}{}
 	}
 
-	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx.runContext(), g, basetypes.KindFile)
 	if err != nil {
 		return err
 	}
@@ -43,7 +43,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) error {
 		}
 	}
 
-	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeImports)
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx.runContext(), g, basetypes.EdgeImports)
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) error {
 			}
 			continue
 		}
-		modulePath, err := localImportModulePath(g, e)
+		modulePath, err := localImportModulePath(ctx.runContext(), g, e)
 		if err != nil {
 			return err
 		}
@@ -73,7 +73,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) error {
 			if basetypes.IsExternalSource(e.Source) {
 				continue
 			}
-			n, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+			n, err := graph_store.ReadNodeStrict(ctx.runContext(), g, e.To)
 			if err != nil {
 				return err
 			}
@@ -188,11 +188,11 @@ func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbo
 }
 
 // localImportModulePath returns the package path of a local import module.
-func localImportModulePath(g graph_store.Store, edge *basetypes.Edge) (string, error) {
+func localImportModulePath(ctx context.Context, g graph_store.Store, edge *basetypes.Edge) (string, error) {
 	if edge == nil || basetypes.IsExternalSource(edge.Source) {
 		return "", nil
 	}
-	target, err := graph_store.ReadNodeStrict(context.Background(), g, edge.To)
+	target, err := graph_store.ReadNodeStrict(ctx, g, edge.To)
 	if err != nil {
 		return "", err
 	}

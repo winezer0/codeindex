@@ -18,7 +18,7 @@ func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, 
 	}
 	if language == "" {
 		var err error
-		language, err = resolverCallerLanguage(r.graph, e.From)
+		language, err = resolverCallerLanguage(r.runContext(), r.graph, e.From)
 		if err != nil {
 			return false, err
 		}
@@ -72,8 +72,8 @@ func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.Store, tn basety
 	})
 }
 
-func resolverCallerLanguage(g graph_store.Store, nodeID string) (string, error) {
-	node, err := graph_store.ReadNodeStrict(context.Background(), g, nodeID)
+func resolverCallerLanguage(ctx context.Context, g graph_store.Store, nodeID string) (string, error) {
+	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
 		return "", err
 	}

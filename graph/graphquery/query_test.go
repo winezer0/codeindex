@@ -263,11 +263,11 @@ func newQueryGraph() *graph_memory.Graph {
 }
 
 func addQueryNode(graph *graph_memory.Graph, node *basetypes.Node) {
-	graph.AddNode(node)
+	graph.AddNodeContext(context.Background(), node)
 }
 
 func addQueryEdge(graph *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) {
-	graph.AddEdge(&basetypes.Edge{From: from, To: to, Kind: kind})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: from, To: to, Kind: kind})
 }
 
 func intPtr(value int) *int {

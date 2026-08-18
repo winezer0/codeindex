@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -11,11 +12,11 @@ import (
 // TestBuildResolutionReport verifies resolution status, structured external, and confidence tier statistics.
 func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddEdge(&basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Confidence: ConfidenceExactTarget, Origin: basetypes.OriginASTResolved})
-	graph.AddEdge(&basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Confidence: ConfidenceGlobalFallback, Origin: basetypes.OriginTextMatched})
-	graph.AddEdge(&basetypes.Edge{From: "a", To: "UNRS::missing", Kind: basetypes.EdgeCalls, Confidence: ConfidenceSpeculative, Origin: basetypes.OriginASTInferred})
-	graph.AddEdge(&basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Confidence: ConfidenceRepositoryFallback})
-	graph.AddEdge(&basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, Source: basetypes.SourceDep})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Confidence: ConfidenceExactTarget, Origin: basetypes.OriginASTResolved})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Confidence: ConfidenceGlobalFallback, Origin: basetypes.OriginTextMatched})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "UNRS::missing", Kind: basetypes.EdgeCalls, Confidence: ConfidenceSpeculative, Origin: basetypes.OriginASTInferred})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Confidence: ConfidenceRepositoryFallback})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, Source: basetypes.SourceDep})
 
 	report := mustBuildResolutionReport(t, graph)
 	require.Equal(t, 4, report.TotalRelations)

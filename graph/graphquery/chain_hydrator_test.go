@@ -27,9 +27,9 @@ func TestPathHydratorReturnsFunctionMetadataAndSourceSpans(t *testing.T) {
 		PkgName: "app", FilePath: "handler.go", StartLine: 7, EndLine: 7,
 		Language: basetypes.LanguageGo, RepoPrefix: "repo", ProjectID: "app",
 	}
-	graph.AddNode(source)
-	graph.AddNode(sink)
-	graph.AddEdge(&basetypes.Edge{
+	graph.AddNodeContext(context.Background(), source)
+	graph.AddNodeContext(context.Background(), sink)
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls,
 		SourceFile: "handler.go", Line: 4, Origin: basetypes.OriginASTResolved,
 	})
@@ -71,9 +71,9 @@ func TestRawResultCarriesNodesForReaderIndependentHydration(t *testing.T) {
 	graph := graph_memory.New()
 	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source", QualName: "app.Source"}
 	sink := &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink", QualName: "app.Sink"}
-	graph.AddNode(source)
-	graph.AddNode(sink)
-	graph.AddEdge(&basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
+	graph.AddNodeContext(context.Background(), source)
+	graph.AddNodeContext(context.Background(), sink)
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
 	query := QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID)}}}
 
 	raw, err := query.RawContext(context.Background(), graph)
@@ -91,9 +91,9 @@ func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 	graph := graph_memory.New()
 	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"}
 	sink := &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"}
-	graph.AddNode(source)
-	graph.AddNode(sink)
-	graph.AddEdge(&basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
+	graph.AddNodeContext(context.Background(), source)
+	graph.AddNodeContext(context.Background(), sink)
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
 	result := SeedQueryResult{
 		QueryResult: QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID), Confidence: 0.95}}},
 		Sources:     []SeedCandidate{{Node: source, Score: 0.95, Reason: "typed receiver match", Evidence: []string{"import"}}},
@@ -114,12 +114,12 @@ func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 func TestPathHydratorPreservesCanonicalUnresolvedNode(t *testing.T) {
 	graph := graph_memory.New()
 	source := &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"}
-	graph.AddNode(source)
+	graph.AddNodeContext(context.Background(), source)
 	unresolved := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext",
 		TypeName: "DB", PkgName: "database/sql", Language: basetypes.LanguageGo,
 	}
-	graph.AddEdge(&basetypes.Edge{From: source.ID, To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: source.ID, To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls})
 
 	chain, err := NewPathHydrator(graph, nil).HydratePath(context.Background(), Path{
 		Nodes: []string{source.ID, unresolved.ToNodeID()}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID),
@@ -137,7 +137,7 @@ func TestPathHydratorPreservesCanonicalUnresolvedNode(t *testing.T) {
 func TestPathHydratorSupportsMetadataOnlyModeAndCancellation(t *testing.T) {
 	graph := graph_memory.New()
 	node := &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Node", FilePath: "missing.go", StartLine: 1}
-	graph.AddNode(node)
+	graph.AddNodeContext(context.Background(), node)
 	hydrator := NewPathHydrator(graph, nil, HydrateOptions{})
 	chain, err := hydrator.HydratePath(context.Background(), Path{Nodes: []string{node.ID}})
 	require.NoError(t, err)

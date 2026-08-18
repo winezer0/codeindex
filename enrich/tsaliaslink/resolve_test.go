@@ -19,10 +19,10 @@ func TestResolveRewritesAliasImportEdge(t *testing.T) {
 	writeTestFile(t, root, "src/lib/helper.ts", "export const helper = 1\n")
 
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "src/main.ts", Kind: basetypes.KindFile, FilePath: "src/main.ts"})
-	g.AddNode(&basetypes.Node{ID: "src/lib/helper.ts", Kind: basetypes.KindFile, FilePath: "src/lib/helper.ts"})
-	g.AddNode(&basetypes.Node{ID: "src/main.ts::main", Kind: basetypes.KindFunction, FilePath: "src/main.ts"})
-	g.AddEdge(&basetypes.Edge{
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/main.ts", Kind: basetypes.KindFile, FilePath: "src/main.ts"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/lib/helper.ts", Kind: basetypes.KindFile, FilePath: "src/lib/helper.ts"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/main.ts::main", Kind: basetypes.KindFunction, FilePath: "src/main.ts"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "src/main.ts::main",
 		To: basetypes.ToNode{
 			NodeKind: basetypes.KindImport,
@@ -65,9 +65,9 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 			writeTestFile(t, root, relPath, "export const helper = 1\n")
 
 			g := graph_memory.New()
-			g.AddNode(&basetypes.Node{ID: "src/main.ts", Kind: basetypes.KindFile, FilePath: "src/main.ts"})
-			g.AddNode(&basetypes.Node{ID: relPath, Kind: basetypes.KindFile, FilePath: relPath})
-			g.AddNode(&basetypes.Node{ID: "src/main.ts::main", Kind: basetypes.KindFunction, FilePath: "src/main.ts"})
+			g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/main.ts", Kind: basetypes.KindFile, FilePath: "src/main.ts"})
+			g.AddNodeContext(context.Background(), &basetypes.Node{ID: relPath, Kind: basetypes.KindFile, FilePath: relPath})
+			g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/main.ts::main", Kind: basetypes.KindFunction, FilePath: "src/main.ts"})
 			importPath := "@/lib/helper"
 			target := basetypes.ToNode{
 				NodeKind:   basetypes.KindImport,
@@ -76,7 +76,7 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 				ImportType: basetypes.ImportTypeModule,
 				Language:   basetypes.LanguageTypeScript,
 			}
-			g.AddEdge(&basetypes.Edge{
+			g.AddEdgeContext(context.Background(), &basetypes.Edge{
 				From:       "src/main.ts::main",
 				To:         target.ToNodeID(),
 				Kind:       basetypes.EdgeImports,

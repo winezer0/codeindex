@@ -48,8 +48,8 @@ func TestFilterEdgesOriginTierAndMinConfidence(t *testing.T) {
 
 func TestOutEdgesUsesReader(t *testing.T) {
 	store := graph_memory.New()
-	store.AddEdge(&basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
-	store.AddEdge(&basetypes.Edge{From: "a", To: "c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched})
 	got, err := OutEdgesContext(context.Background(), store, "a", FilterOptions{OnlyPrecise: true})
 	assert.NoError(t, err)
 	assert.Len(t, got, 1)

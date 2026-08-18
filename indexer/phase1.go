@@ -160,7 +160,7 @@ func (idx *Indexer) parseSingleFile(absRoot, relPath string, res *IndexResult) {
 		EnablePubSub:      idx.config.EnablePubSub,
 	}, result)
 
-	synthesis.AppendFile(relPath, lang, src, result, pc)
+	synthesis.AppendFile(idx.runContext(), relPath, lang, src, result, pc)
 
 	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 

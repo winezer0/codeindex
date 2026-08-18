@@ -9,7 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -121,7 +121,7 @@ func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node
 	b.Helper()
 	if backend == "memory" {
 		store := graph_memory.New()
-		store.AddBatch(nodes, edges)
+		store.AddBatchContext(context.Background(), nodes, edges)
 		return store
 	}
 	store, err := graph_sqlite.Open(filepath.Join(b.TempDir(), "call-path.sqlite"))
@@ -129,7 +129,7 @@ func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node
 		b.Fatalf("Open SQLite: %v", err)
 	}
 	b.Cleanup(func() { _ = store.Close() })
-	store.AddBatch(nodes, edges)
+	store.AddBatchContext(context.Background(), nodes, edges)
 	return store
 }
 

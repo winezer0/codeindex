@@ -10,8 +10,8 @@ import (
 
 func TestQueryBetweenReportsNoPathGap(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "source"})
-	graph.AddNode(&basetypes.Node{ID: "sink"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink"})
 
 	result, err := mustQueryEngine(t, graph).QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,
@@ -28,10 +28,10 @@ func TestQueryBetweenReportsNoPathGap(t *testing.T) {
 func TestQueryBetweenReportsBoundedGap(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "middle", "sink"} {
-		graph.AddNode(&basetypes.Node{ID: id})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id})
 	}
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
-	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 
 	result, err := mustQueryEngine(t, graph).QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionBidirectional,

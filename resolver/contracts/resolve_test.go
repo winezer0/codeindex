@@ -152,7 +152,7 @@ func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) 
 		NodeKind: basetypes.KindFunction, IsResolved: false,
 	}.ToNodeID()
 	store := graph_memory.New()
-	store.AddBatch([]*basetypes.Node{route, handler}, []*basetypes.Edge{
+	store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{
 		{From: route.ID, To: target, Kind: basetypes.EdgeRouteDispatches, SourceFile: "routes.go"},
 	})
 

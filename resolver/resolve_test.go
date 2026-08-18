@@ -41,7 +41,7 @@ func mustResolveEdge(t *testing.T, r *Resolver, ctx *ResolverContext, edge *base
 
 func mustBuildResolutionReport(t *testing.T, g graph_store.Store) ResolutionReport {
 	t.Helper()
-	got, err := BuildResolutionReport(g)
+	got, err := BuildResolutionReport(context.Background(), g)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKin
 
 func TestResolveByName_SamePackage(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "pkg_a/handler.go", "pkg_a"),
 			makeNode("fn_a", basetypes.KindFunction, "Process", "pkg_a/process.go", "pkg_a"),
@@ -109,7 +109,7 @@ func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 		basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "GetUsers", IsResolved: false}.ToNodeID(),
 		basetypes.EdgeRouteDispatches,
 	)
-	store.AddBatch([]*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
+	store.AddBatchContext(context.Background(), []*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
 
 	count := mustResolveAll(t, New(store))
 
@@ -133,7 +133,7 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 		basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
 		basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 	}
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "pkg_a/handler.go", "pkg_a"),
 			makeNode("fn_target", basetypes.KindFunction, "Process", "pkg_a/process.go", "pkg_a"),
@@ -186,7 +186,7 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		},
 	}
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "main.go", "pkg"),
 			makeNode("fn_target", basetypes.KindFunction, "Run", "run.go", "pkg"),
@@ -206,7 +206,7 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 // TestResolveByName_AmbiguousFallbackRecordsCandidates verifies that ambiguous fallback records candidate metadata.
 func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "main.go", ""),
 			makeNode("fn_a", basetypes.KindFunction, "Run", "pkg_a/run.go", "pkg_a"),
@@ -243,7 +243,7 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 
 func TestResolveByName_ImportReachable(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "pkg_a/handler.go", "pkg_a"),
 			makeNode("fn_b", basetypes.KindFunction, "Helper", "pkg_b/helper.go", "pkg_b"),
@@ -271,7 +271,7 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 
 func TestResolveAll_BatchReindex(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Main", "main.go", "main"),
 			makeNode("fn_target", basetypes.KindFunction, "Run", "run.go", "main"),
@@ -296,7 +296,7 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 
 func TestResolveImport_DirectoryMatch(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
 			makeNode("file_target", basetypes.KindFile, "gin", "vendor/github.com/gin-gonic/gin/gin.go", "vendor"),
@@ -315,7 +315,7 @@ func TestResolveImport_DirectoryMatch(t *testing.T) {
 
 func TestLayeredConfidence(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "pkg/x.go", "pkg"),
 			makeNode("fn_same", basetypes.KindFunction, "Do", "pkg/do.go", "pkg"),
@@ -340,7 +340,7 @@ func TestLayeredConfidence(t *testing.T) {
 
 func TestResolveContext_IndexBuilt(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("n1", basetypes.KindFunction, "Alpha", "a.go", "repo"),
 			makeNode("n2", basetypes.KindFunction, "Alpha", "b.go", "repo"),
@@ -365,7 +365,7 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 
 func TestResolveByName_NoCandidate(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Main", "main.go", "main"),
 		},
@@ -383,7 +383,7 @@ func TestResolveByName_NoCandidate(t *testing.T) {
 
 func TestResolveAll_MultipleEdges(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_a", basetypes.KindFunction, "A", "a.go", "pkg"),
 			makeNode("fn_b", basetypes.KindFunction, "B", "a.go", "pkg"),
@@ -410,7 +410,7 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 
 func TestResolveByName_GlobalFallback(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "dir_a/orphan.go", ""),
 			makeNode("fn_target", basetypes.KindFunction, "DoThing", "dir_b/x.go", "other"),
@@ -434,7 +434,7 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 
 func TestResolveImport_CanonicalImportToNode(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
 			makeNode("file_target", basetypes.KindFile, "gin", "vendor/github.com/gin-gonic/gin/gin.go", "vendor"),
@@ -454,7 +454,7 @@ func TestResolveImport_CanonicalImportToNode(t *testing.T) {
 
 func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "svc/handler.go", "svc"),
 			makeNode("file_target", basetypes.KindFile, "user", "svc/user/user.go", "svc"),
@@ -481,7 +481,7 @@ func TestResolveImport_ResolvedCanonicalImportToNode(t *testing.T) {
 
 func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "svc/main.go", "svc"),
 			makeNode("method_run", basetypes.KindMethod, "Run", "svc/worker.go", "svc"),
@@ -507,7 +507,7 @@ func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 
 func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 	store := newTestStore()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "svc/main.go", "svc"),
 			makeNode("method_run", basetypes.KindMethod, "Run", "svc/user/user.go", "svc"),
@@ -550,7 +550,7 @@ func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 		IsResolved: true,
 	}
 	targetID := toNode.ToNodeID()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "main.go", "svc"),
 			makeNode("local_write", basetypes.KindMethod, "Write", "writer.go", "svc"),
@@ -582,7 +582,7 @@ func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 	store := newTestStore()
 	one := 1
 	two := 2
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			{ID: "fn_caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "pkg", Language: basetypes.LanguageGo},
 			{ID: "fn_a_one", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/one.go", PkgName: "pkg", Language: basetypes.LanguageGo, ArgCount: &one},
@@ -615,7 +615,7 @@ func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 	store := newTestStore()
 	zero := 0
 	one := 1
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			{ID: "fn_caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "pkg", Language: basetypes.LanguageGo},
 			{ID: "fn_a_one", Kind: basetypes.KindFunction, Name: "Open", FilePath: "pkg/one.go", PkgName: "pkg", Language: basetypes.LanguageGo, ArgCount: &one},
@@ -646,7 +646,7 @@ func TestResolveFrom_ValueFlowConstructorType(t *testing.T) {
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
 	}.ToNodeID()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("type_impl", basetypes.KindType, "InterfaceImpl", "cmd_exec/InterfaceImpl.java", "testdata.java.cmd_exec"),
 			makeNode("local_runner", basetypes.KindLocal, "runner", "cmd_exec/FuncCall.java", "testdata.java.cmd_exec"),
@@ -677,7 +677,7 @@ func TestResolveFrom_ReturnsToFollowsCallsite(t *testing.T) {
 		Language:   basetypes.LanguageGo,
 		IsResolved: false,
 	}.ToNodeID()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Run", "main.go", "pkg"),
 			makeNode("method_combined_output", basetypes.KindMethod, "CombinedOutput", "exec.go", "pkg"),
@@ -709,7 +709,7 @@ func TestResolveFrom_ArgOfFollowsCallsite(t *testing.T) {
 		Language:   basetypes.LanguageGo,
 		IsResolved: false,
 	}.ToNodeID()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindFunction, "Handler", "main.go", "pkg"),
 			makeNode("fn_run_by_interface", basetypes.KindFunction, "RunByInterface", "func_call.go", "pkg"),
@@ -741,7 +741,7 @@ func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
 		Language:   basetypes.LanguageCpp,
 		IsResolved: false,
 	}.ToNodeID()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("method_exec", basetypes.KindMethod, "exec", "common/VulnParent.cpp", "common"),
 			makeNode("param_cmd", basetypes.KindParam, "cmd", "common/VulnParent.cpp", "common"),

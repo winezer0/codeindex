@@ -8,11 +8,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
 
 var (
-	// ErrNilService 表示工具注册表缺少 MCP 查询服务。
+	// ErrNilService 表示工具注册表缺少查询服务。
 	ErrNilService = errors.New("nil mcp service")
 	// ErrUnknownTool 表示请求的工具名未注册。
 	ErrUnknownTool = errors.New("unknown tool")
@@ -47,22 +47,26 @@ type Registry struct {
 	environment toolscontract.QueryEnvironment
 }
 
-// NewRegistry 基于 MCP 查询服务创建默认工具注册表。
+// NewRegistry 基于查询服务创建默认工具注册表。
 //
 // 入参：
-//   - service：只读 MCP 查询服务。
+	//   - service：只读查询服务。
 //
 // 返回值：
 //   - *Registry：包含 P0 查询能力的工具注册表。
 //   - error：service 为空时返回 ErrNilService。
-func NewRegistry(service toolscontract.QueryService) (*Registry, error) {
+func NewRegistry(ctx context.Context, service toolscontract.QueryService) (*Registry, error) {
 	if service == nil {
 		return nil, ErrNilService
+	}
+	environment, err := service.Environment(ctx)
+	if err != nil {
+		return nil, err
 	}
 	reg := &Registry{
 		tools:       make(map[string]Tool),
 		metrics:     newPerformanceMetrics(),
-		environment: service.Environment(),
+		environment: environment,
 	}
 	reg.registerDefaults(service)
 	reg.registerPerformanceReport()
@@ -148,11 +152,11 @@ func (r *Registry) registerPerformanceReport() {
 
 func executionPath(toolName string, capabilities map[string]bool) string {
 	capabilityByTool := map[string]string{
-		"search_symbols":       "symbol_search",
-		"search_code":          "symbol_search",
-		"get_file_summary":     "file_subgraph",
-		"dead_code_candidates": "dead_code_candidates",
-		"risk_hotspots":        "node_fan_counts",
+		"search_symbols":       toolscontract.CapabilitySymbolSearch,
+		"search_code":          toolscontract.CapabilitySymbolSearch,
+		"get_file_summary":     toolscontract.CapabilityFileSubgraph,
+		"dead_code_candidates": toolscontract.CapabilityDeadCodeCandidates,
+		"risk_hotspots":        toolscontract.CapabilityNodeFanCounts,
 	}
 	capability := capabilityByTool[toolName]
 	if capability == "" {

@@ -11,8 +11,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/others/dataflow"
+	contract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/codeindex/tools/query"
-	contract "github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -65,14 +65,14 @@ func (s *sqliteCapabilitySpy) RepoStatsContext(ctx context.Context) (map[string]
 	return s.store.RepoStatsContext(ctx)
 }
 
-func (s *sqliteCapabilitySpy) GetFileSubGraph(path string) ([]*basetypes.Node, []*basetypes.Edge) {
+func (s *sqliteCapabilitySpy) GetFileSubGraphContext(ctx context.Context, path string) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	s.fileSubgraphs++
-	return s.store.GetFileSubGraph(path)
+	return s.store.GetFileSubGraphContext(ctx, path)
 }
 
-func (s *sqliteCapabilitySpy) NodeFanCounts(ids []string, inKinds, outKinds []basetypes.EdgeKind) []graph_store.NodeFanRow {
+func (s *sqliteCapabilitySpy) NodeFanCountsContext(ctx context.Context, ids []string, inKinds, outKinds []basetypes.EdgeKind) ([]graph_store.NodeFanRow, error) {
 	s.nodeFanQueries++
-	return s.store.NodeFanCounts(ids, inKinds, outKinds)
+	return s.store.NodeFanCountsContext(ctx, ids, inKinds, outKinds)
 }
 
 func TestSQLiteIndexToMCPQueryCapabilities(t *testing.T) {
@@ -160,14 +160,14 @@ func assertStrings(t *testing.T, got, want []string) {
 
 func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 	t.Helper()
-	mtimes, err := store.FileMtimes(repo)
+	mtimes, err := store.FileMtimesContext(context.Background(), repo)
 	if err != nil {
 		t.Fatalf("FileMtimes: %v", err)
 	}
 	if mtimes["main.go"] <= 0 {
 		t.Fatalf("main.go mtime = %d, want positive", mtimes["main.go"])
 	}
-	state, ok, err := store.GetRepoIndexState(repo)
+	state, ok, err := store.GetRepoIndexStateContext(context.Background(), repo)
 	if err != nil || !ok {
 		t.Fatalf("GetRepoIndexState = %+v, %v, %v; want persisted state", state, ok, err)
 	}

@@ -18,7 +18,7 @@ func (g *Graph) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	g.AddNode(n)
+	g.addNode(n)
 	return mutationContext(ctx)
 }
 
@@ -26,7 +26,7 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	g.AddBatch(nodes, edges)
+	g.addBatch(nodes, edges)
 	return mutationContext(ctx)
 }
 
@@ -34,7 +34,7 @@ func (g *Graph) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	g.AddEdge(e)
+	g.addEdge(e)
 	return mutationContext(ctx)
 }
 
@@ -42,7 +42,7 @@ func (g *Graph) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	if err := mutationContext(ctx); err != nil {
 		return false, err
 	}
-	changed := g.SetEdgeProvenance(e, origin)
+	changed := g.setEdgeProvenance(e, origin)
 	return changed, mutationContext(ctx)
 }
 
@@ -50,7 +50,7 @@ func (g *Graph) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	g.PersistEdgeAttributes(e)
+	g.persistEdgeAttributes(e)
 	return mutationContext(ctx)
 }
 
@@ -58,7 +58,7 @@ func (g *Graph) ReindexEdgeContext(ctx context.Context, e *basetypes.Edge, oldTo
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	g.ReindexEdge(e, oldTo)
+	g.reindexEdge(e, oldTo)
 	return mutationContext(ctx)
 }
 
@@ -66,7 +66,7 @@ func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	g.ReindexEdges(batch)
+	g.reindexEdges(batch)
 	return mutationContext(ctx)
 }
 
@@ -74,7 +74,7 @@ func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 	if err := mutationContext(ctx); err != nil {
 		return 0, err
 	}
-	changed := g.SetEdgeProvenanceBatch(batch)
+	changed := g.setEdgeProvenanceBatch(batch)
 	return changed, mutationContext(ctx)
 }
 
@@ -82,7 +82,7 @@ func (g *Graph) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 	if err := mutationContext(ctx); err != nil {
 		return false, err
 	}
-	removed := g.RemoveEdge(from, to, kind)
+	removed := g.removeEdge(from, to, kind)
 	return removed, mutationContext(ctx)
 }
 
@@ -90,7 +90,7 @@ func (g *Graph) EvictFileContext(ctx context.Context, filePath string) (int, int
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err
 	}
-	nodes, edges := g.EvictFile(filePath)
+	nodes, edges := g.evictFile(filePath)
 	return nodes, edges, mutationContext(ctx)
 }
 
@@ -98,6 +98,6 @@ func (g *Graph) EvictRepoContext(ctx context.Context, repoPrefix string) (int, i
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err
 	}
-	nodes, edges := g.EvictRepo(repoPrefix)
+	nodes, edges := g.evictRepo(repoPrefix)
 	return nodes, edges, mutationContext(ctx)
 }

@@ -1,6 +1,7 @@
 package dataflow
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,7 +73,7 @@ func TestEngineFindPathsPreservesDistinctEdgeEvidence(t *testing.T) {
 // TestEngineFindPathsPreservesViaEvidence 验证路径保留底层边的解析机制证据。
 func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 	graph := newGraphWithNodes("S", "T")
-	graph.AddEdge(&basetypes.Edge{
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "S", To: "T", Kind: basetypes.EdgeArgOf,
 		SourceFile: "test.go", Origin: basetypes.OriginASTResolved, Via: basetypes.ViaGRPCStub,
 	})

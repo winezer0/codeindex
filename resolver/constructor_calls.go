@@ -1,8 +1,6 @@
 package resolver
 
 import (
-	"context"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -64,7 +62,7 @@ func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetNam
 }
 
 func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	edges, err := graph_store.ReadOutEdgesStrict(context.Background(), r.graph, edge.From)
+	edges, err := graph_store.ReadOutEdgesStrict(ctx.runContext(), r.graph, edge.From)
 	if err != nil {
 		return false
 	}

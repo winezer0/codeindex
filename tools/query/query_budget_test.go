@@ -6,7 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
 
 type summaryReaderOnly struct {
@@ -54,7 +54,7 @@ func TestCallPathsReportScanBudget(t *testing.T) {
 
 func TestFileSummaryFastPathAndFallbackBudgetParity(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddBatch(testNodes(), testEdges())
+	graph.AddBatchContext(context.Background(), testNodes(), testEdges())
 	fastService, err := NewService(graph)
 	if err != nil {
 		t.Fatalf("NewService fast path: %v", err)

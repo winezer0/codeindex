@@ -12,7 +12,7 @@ import (
 
 func TestContextComponentsRejectNilReader(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
 	if _, err := NewContextChainQueryService(context.Background(), nil, nil); !errors.Is(err, graph_store.ErrContextReaderUnavailable) {
 		t.Fatalf("chain service error = %v, want ErrContextReaderUnavailable", err)
 	}
@@ -23,8 +23,8 @@ func TestContextComponentsRejectNilReader(t *testing.T) {
 
 func TestContextCallPathTracerHonorsCancellation(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
-	graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "target"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "target"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	_, err := NewCallPathTracer(NewContextGraphView(graph)).Trace(ctx, "source", "target", CallPathPolicy{})
@@ -35,7 +35,7 @@ func TestContextCallPathTracerHonorsCancellation(t *testing.T) {
 
 func TestContextQueryConstructionHonorsCancellation(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := NewContextQueryEngineWithContext(ctx, graph); !errors.Is(err, context.Canceled) {

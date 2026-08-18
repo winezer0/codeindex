@@ -33,7 +33,7 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 		BindingKind:      basetypes.ImportBindingKindGoDefault,
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}
-	require.NoError(t, shadow.ReplaceImportBindings("repo", "main.go", []graph_store.ImportBinding{binding}))
+	require.NoError(t, shadow.ReplaceImportBindingsContext(context.Background(), "repo", "main.go", []graph_store.ImportBinding{binding}))
 	shadow.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo",
 	})
@@ -45,7 +45,7 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 	result := shadowSwapResult{active: true, shadow: shadow, disk: disk, shadowLoader: disk}
 	require.NoError(t, idx.drainShadow(&result))
 
-	got, err := disk.ListImportBindings("repo", "project", "main.go")
+	got, err := disk.ListImportBindingsContext(context.Background(), "repo", "project", "main.go")
 	require.NoError(t, err)
 	require.Equal(t, []graph_store.ImportBinding{binding}, got)
 }

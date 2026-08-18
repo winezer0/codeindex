@@ -24,14 +24,16 @@ func ResolveContracts(input ContractInput) matching.MatchResult {
 	if input.Graph == nil {
 		return matching.MatchResult{}
 	}
-	mu := input.Graph.ResolveMutex()
-	mu.Lock()
-	defer mu.Unlock()
 	reader := sourceReader{rootPath: input.RootPath}
 	ctx := input.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	release, err := input.Graph.AcquireResolution(ctx)
+	if err != nil {
+		return matching.MatchResult{}
+	}
+	defer release()
 	return contracts.Resolve(input.Graph, contracts.Options{
 		Context:           ctx,
 		RepoPrefix:        input.RepoPrefix,

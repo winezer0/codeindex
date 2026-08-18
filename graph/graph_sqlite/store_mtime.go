@@ -1,6 +1,7 @@
 package graph_sqlite
 
 import (
+	"context"
 	"database/sql"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -10,7 +11,7 @@ import (
 // per-file mtime persistence capabilities. Lifting this state into the
 // same backend the graph lives in means warm restarts read it through
 // one persistence surface instead of a second gob snapshot.
-var _ graph_store.FileMtimeReplacer = (*Store)(nil)
+var _ graph_store.ContextFileMtimeReplacer = (*Store)(nil)
 
 // mtimeChunk bounds how many (repo_prefix, file_path, mtime_ns) tuples
 // ride in a single multi-row INSERT. SQLite's default compiled-in host
@@ -19,7 +20,10 @@ var _ graph_store.FileMtimeReplacer = (*Store)(nil)
 const mtimeChunk = 300
 
 // ReplaceFileMtimes 原子替换仓库的完整文件修改时间快照；空快照不修改已有数据。
-func (s *Store) ReplaceFileMtimes(repoPrefix string, mtimes map[string]int64) error {
+func (s *Store) ReplaceFileMtimesContext(ctx context.Context, repoPrefix string, mtimes map[string]int64) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
 	if len(mtimes) == 0 {
 		return nil
 	}
@@ -27,20 +31,23 @@ func (s *Store) ReplaceFileMtimes(repoPrefix string, mtimes map[string]int64) er
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
-	if _, err := tx.Exec(`DELETE FROM file_mtimes WHERE repo_prefix = ?`, repoPrefix); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM file_mtimes WHERE repo_prefix = ?`, repoPrefix); err != nil {
 		return err
 	}
 	if err := insertMtimesTx(tx, repoPrefix, mtimes); err != nil {
 		return err
 	}
 
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return contextErr(ctx)
 }
 
 // insertMtimesTx writes every (path -> ns) entry for repoPrefix into the
@@ -82,9 +89,12 @@ func insertMtimesTx(tx *sql.Tx, repoPrefix string, mtimes map[string]int64) erro
 	return nil
 }
 
-// FileMtimes 返回仓库已记录的文件修改时间，用于状态诊断与集成验证。
-func (s *Store) FileMtimes(repoPrefix string) (map[string]int64, error) {
-	rows, err := s.db.Query(
+// FileMtimesContext 返回仓库已记录的文件修改时间，用于状态诊断与集成验证。
+func (s *Store) FileMtimesContext(ctx context.Context, repoPrefix string) (map[string]int64, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx,
 		`SELECT file_path, mtime_ns FROM file_mtimes WHERE repo_prefix = ?`,
 		repoPrefix,
 	)
@@ -105,5 +115,5 @@ func (s *Store) FileMtimes(repoPrefix string) (map[string]int64, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return out, nil
+	return out, contextErr(ctx)
 }

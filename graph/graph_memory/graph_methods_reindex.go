@@ -9,13 +9,13 @@ import (
 // The in-memory store has no per-transaction overhead, so it loops and executes one by one.
 // This batch interface is primarily designed for disk-backed implementations, where multiple
 // transactions can be merged into a single commit to significantly reduce disk I/O.
-func (g *Graph) ReindexEdges(batch []graph_store.EdgeReindex) {
+func (g *Graph) reindexEdges(batch []graph_store.EdgeReindex) {
 	for _, r := range batch {
 		// Filter out nil edge objects to avoid nil pointer panics.
 		if r.Edge == nil {
 			continue
 		}
-		g.ReindexEdge(r.Edge, r.OldTo)
+		g.reindexEdge(r.Edge, r.OldTo)
 	}
 }
 
@@ -27,7 +27,7 @@ func (g *Graph) ReindexEdges(batch []graph_store.EdgeReindex) {
 // 1. The outgoing edge index of the source node (the edge key depends on the target node, so it must be updated).
 // 2. Remove the current edge record from the incoming edge index of the old target node.
 // 3. Add the current edge record to the incoming edge index of the new target node.
-func (g *Graph) ReindexEdge(e *basetypes.Edge, oldTo string) {
+func (g *Graph) reindexEdge(e *basetypes.Edge, oldTo string) {
 	if oldTo == e.To {
 		return
 	}

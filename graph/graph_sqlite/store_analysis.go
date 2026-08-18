@@ -1,11 +1,14 @@
 package graph_sqlite
 
 import (
+	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
-var _ graph_store.DeadCodeCandidator = (*Store)(nil)
+var _ graph_store.ContextDeadCodeCandidator = (*Store)(nil)
+var _ graph_store.ContextAnalysisReader = (*Store)(nil)
 
 func dedupeAnalysisEdgeKinds(in []basetypes.EdgeKind) []basetypes.EdgeKind {
 	seen := make(map[basetypes.EdgeKind]struct{}, len(in))
@@ -24,12 +27,16 @@ func dedupeAnalysisEdgeKinds(in []basetypes.EdgeKind) []basetypes.EdgeKind {
 }
 
 // DeadCodeCandidates 返回没有有效入边的结构化死代码候选节点。
-func (s *Store) DeadCodeCandidates(
+func (s *Store) DeadCodeCandidatesContext(
+	ctx context.Context,
 	allowedNodeKinds []basetypes.NodeKind,
 	allowedInEdgeKinds map[basetypes.NodeKind][]basetypes.EdgeKind,
-) []*basetypes.Node {
+) ([]*basetypes.Node, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
 	if len(allowedNodeKinds) == 0 {
-		return nil
+		return nil, nil
 	}
 	var out []*basetypes.Node
 	for _, nodeKind := range allowedNodeKinds {
@@ -48,11 +55,15 @@ ORDER BY n.id`
 				args = append(args, string(edgeKind))
 			}
 		}
-		for _, node := range s.queryNodesSQL(query, args...) {
+		nodes, err := queryNodesRowsContext(ctx, s.db, query, args...)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range nodes {
 			if node != nil {
 				out = append(out, node)
 			}
 		}
 	}
-	return out
+	return out, contextErr(ctx)
 }

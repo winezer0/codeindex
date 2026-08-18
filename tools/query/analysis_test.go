@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/entrypoints"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -225,7 +225,7 @@ func newAnalysisStore() *graph_memory.Graph {
 	unused := node("main.go::Unused", basetypes.KindFunction, "Unused", "main.go", 20)
 	testUnused := node("unused_test.go::TestUnused", basetypes.KindFunction, "TestUnused", "unused_test.go", 3)
 	runtime := node("runtime::http", basetypes.KindBuiltin, "http", "runtime.go", 1)
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{handle, mainFunc, live, unused, testUnused, runtime},
 		[]*basetypes.Edge{
 			frameworkEntry(runtime.ID, handle.ID),

@@ -68,12 +68,26 @@ func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractm
 	for _, e := range edges {
 		reverseEdges[e.To] = append(reverseEdges[e.To], e)
 	}
+	var callbackErr error
 	inlined := wrapper.InlineWrappers(
 		reg.All(),
 		func(id string) []*basetypes.Edge { return reverseEdges[id] },
-		func(id string) *basetypes.Node { node, _ := g.GetNodeContext(ctx, id); return node },
+		func(id string) *basetypes.Node {
+			if callbackErr != nil {
+				return nil
+			}
+			node, readErr := g.GetNodeContext(ctx, id)
+			if readErr != nil {
+				callbackErr = readErr
+				return nil
+			}
+			return node
+		},
 		opts.ReadSourceForNode,
 	)
+	if callbackErr != nil {
+		return
+	}
 	for _, c := range inlined {
 		reg.Add(c)
 	}

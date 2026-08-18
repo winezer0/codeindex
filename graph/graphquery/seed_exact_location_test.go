@@ -13,15 +13,15 @@ import (
 // TestSeedQueryBetweenSeedsUsesExactCallSites verifies precise source and sink lookup in one chain.
 func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
-	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "ReadParam", QualName: "app.ReadParam", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
-	graph.AddNode(&basetypes.Node{ID: "middle", Kind: basetypes.KindFunction, Name: "BuildQuery", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
-	graph.AddNode(&basetypes.Node{ID: "sink", Kind: basetypes.KindMethod, Name: "QueryContext", QualName: "database/sql.DB.QueryContext", TypeName: "DB", PkgName: "database/sql", Source: basetypes.SourceStd, ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: "source", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 12})
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls, SourceFile: "source.go", Line: 8})
-	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "query.go", Line: 18})
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "ReadParam", QualName: "app.ReadParam", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "middle", Kind: basetypes.KindFunction, Name: "BuildQuery", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindMethod, Name: "QueryContext", QualName: "database/sql.DB.QueryContext", TypeName: "DB", PkgName: "database/sql", Source: basetypes.SourceStd, ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "source", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 12})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls, SourceFile: "source.go", Line: 8})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "query.go", Line: 18})
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
@@ -44,7 +44,7 @@ func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 func TestSeedResolverExactCallSiteRequiresCaller(t *testing.T) {
 	graph := graph_memory.New()
 	method := &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "Exec", QualName: "app.Exec", FilePath: "exec.go", StartLine: 3, EndLine: 8, Language: basetypes.LanguageGo}
-	graph.AddNode(method)
+	graph.AddNodeContext(context.Background(), method)
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		NodeID: method.ID, ExactFilePath: "handler.go", ExactLine: 31,
@@ -57,8 +57,8 @@ func TestSeedResolverExactCallSiteRequiresCaller(t *testing.T) {
 // TestSeedResolverExactLocationRunsBeforeCandidateLimit verifies that filtering precedes MaxCandidates.
 func TestSeedResolverExactLocationRunsBeforeCandidateLimit(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "first", Kind: basetypes.KindFunction, Name: "Query", QualName: "pkg.First.Query", FilePath: "first.go", StartLine: 10, Language: basetypes.LanguageGo, Source: basetypes.SourceLocal})
-	graph.AddNode(&basetypes.Node{ID: "second", Kind: basetypes.KindFunction, Name: "Query", QualName: "pkg.Second.Query", FilePath: "second.go", StartLine: 20, Language: basetypes.LanguageGo, Source: basetypes.SourceLocal})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "first", Kind: basetypes.KindFunction, Name: "Query", QualName: "pkg.First.Query", FilePath: "first.go", StartLine: 10, Language: basetypes.LanguageGo, Source: basetypes.SourceLocal})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "second", Kind: basetypes.KindFunction, Name: "Query", QualName: "pkg.Second.Query", FilePath: "second.go", StartLine: 20, Language: basetypes.LanguageGo, Source: basetypes.SourceLocal})
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "Query", ExactFilePath: "second.go", ExactLine: 20, ExactSymbol: "pkg.Second.Query",
@@ -72,7 +72,7 @@ func TestSeedResolverExactLocationRunsBeforeCandidateLimit(t *testing.T) {
 // TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol verifies definition matching details.
 func TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "run", Kind: basetypes.KindFunction, Name: "Run", QualName: "app.Run", FilePath: "pkg/main.go", StartLine: 10, EndLine: 20, Language: basetypes.LanguageGo, Source: basetypes.SourceLocal})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "run", Kind: basetypes.KindFunction, Name: "Run", QualName: "app.Run", FilePath: "pkg/main.go", StartLine: 10, EndLine: 20, Language: basetypes.LanguageGo, Source: basetypes.SourceLocal})
 	resolver := NewSeedResolver(graph)
 
 	candidates, err := resolver.Resolve(context.Background(), SeedQuery{
@@ -92,10 +92,10 @@ func TestSeedResolverExactDefinitionNormalizesPathAndChecksSymbol(t *testing.T) 
 func TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(method)
+	graph.AddNodeContext(context.Background(), method)
 	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo}
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 

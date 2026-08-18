@@ -1,6 +1,8 @@
 package graph_sqlite
 
 import (
+	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
@@ -10,25 +12,28 @@ import (
 // so the resolver can dereference a const-identifier dispatch name across
 // files without an unindexable per-node blob decode.
 var (
-	_ graph_store.ConstantValueWriter = (*Store)(nil)
-	_ graph_store.ConstantValueReader = (*Store)(nil)
+	_ graph_store.ContextConstantValueWriter = (*Store)(nil)
+	_ graph_store.ContextConstantValueReader = (*Store)(nil)
 )
 
 // constValueChunk bounds rows per multi-row INSERT (4 params/row; 80 rows
 // = 320 host params, well under SQLite's 999 default).
 const constValueChunk = 80
 
-// BulkSetConstantValues persists constant values for one repo prefix in a
+// BulkSetConstantValuesContext persists constant values for one repo prefix in a
 // single transaction, chunked under the host-parameter limit. Idempotent
 // on the node_id primary key. Empty input is a no-op.
-func (s *Store) BulkSetConstantValues(repoPrefix string, rows []graph_store.ConstantValueRow) error {
+func (s *Store) BulkSetConstantValuesContext(ctx context.Context, repoPrefix string, rows []graph_store.ConstantValueRow) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
 	if len(rows) == 0 {
 		return nil
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -50,24 +55,27 @@ func (s *Store) BulkSetConstantValues(repoPrefix string, rows []graph_store.Cons
 			stmt = append(stmt, "(?, ?, ?, ?)"...)
 			args = append(args, r.NodeID, repoPrefix, r.FilePath, r.Value)
 		}
-		if _, err := tx.Exec(string(stmt), args...); err != nil {
+		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-// DeleteConstantValuesByFiles drops all constant values sourced in the
+// DeleteConstantValuesByFilesContext drops all constant values sourced in the
 // supplied files for one repo prefix, chunked into `file_path IN (…)`
 // DELETEs. Empty input is a no-op.
-func (s *Store) DeleteConstantValuesByFiles(repoPrefix string, files []string) error {
+func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, repoPrefix string, files []string) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
 	if len(files) == 0 {
 		return nil
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -91,16 +99,19 @@ func (s *Store) DeleteConstantValuesByFiles(repoPrefix string, files []string) e
 			args = append(args, f)
 		}
 		stmt = append(stmt, ')')
-		if _, err := tx.Exec(string(stmt), args...); err != nil {
+		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-// ConstantValuesByNodeIDs returns the persisted values for the supplied
+// ConstantValuesByNodeIDsContext returns the persisted values for the supplied
 // node ids (omitting ids with no recorded value). Always non-nil.
-func (s *Store) ConstantValuesByNodeIDs(nodeIDs []string) (map[string]string, error) {
+func (s *Store) ConstantValuesByNodeIDsContext(ctx context.Context, nodeIDs []string) (map[string]string, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
 	out := make(map[string]string, len(nodeIDs))
 	if len(nodeIDs) == 0 {
 		return out, nil
@@ -122,7 +133,7 @@ func (s *Store) ConstantValuesByNodeIDs(nodeIDs []string) (map[string]string, er
 			args = append(args, id)
 		}
 		stmt = append(stmt, ')')
-		rows, err := s.db.Query(string(stmt), args...)
+		rows, err := s.db.QueryContext(ctx, string(stmt), args...)
 		if err != nil {
 			return nil, err
 		}
@@ -140,5 +151,5 @@ func (s *Store) ConstantValuesByNodeIDs(nodeIDs []string) (map[string]string, er
 		}
 		_ = rows.Close()
 	}
-	return out, nil
+	return out, contextErr(ctx)
 }

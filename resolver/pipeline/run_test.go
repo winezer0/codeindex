@@ -30,9 +30,9 @@ func mustRunCrossRepoFinalize(t *testing.T, input Input) Result {
 
 func TestRunResolvesUnresolvedCall(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
-	g.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
-	g.AddEdge(&basetypes.Edge{From: "caller", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
 
 	result := mustRun(t, Input{Graph: g})
 	if result.Resolver == nil {
@@ -53,7 +53,7 @@ func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 	query := &basetypes.Node{Kind: basetypes.KindMethod, Name: "QueryContext", PkgName: "unsafe", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaSpeculative: true}}
 	query.ID = query.NodeID()
 	call := &basetypes.Edge{From: caller.ID, To: query.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 22, Origin: basetypes.OriginASTInferred}
-	g.AddBatch(
+	g.AddBatchContext(context.Background(),
 		[]*basetypes.Node{caller, db, open, query},
 		[]*basetypes.Edge{
 			{From: db.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "handler.go", Line: 12},
@@ -71,14 +71,14 @@ func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 
 func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repo_a/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", PkgName: "repo_a", WorkspaceID: "ws"})
-	g.AddNode(&basetypes.Node{ID: "repo_b/pkg.Caller", Kind: basetypes.KindFunction, Name: "Caller", PkgName: "repo_b", WorkspaceID: "ws"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo_a/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", PkgName: "repo_a", WorkspaceID: "ws"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo_b/pkg.Caller", Kind: basetypes.KindFunction, Name: "Caller", PkgName: "repo_b", WorkspaceID: "ws"})
 	edge := &basetypes.Edge{
 		From: "repo_b/pkg.Caller",
 		To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(),
 		Kind: basetypes.EdgeCalls,
 	}
-	g.AddEdge(edge)
+	g.AddEdgeContext(context.Background(), edge)
 
 	result := mustRunCrossRepoFinalize(t, Input{Graph: g})
 	if result.Resolver != nil {
@@ -94,8 +94,8 @@ func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 
 func TestRunCrossRepoFinalizeDoesNotRunLocalResolverPasses(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
-	g.AddEdge(&basetypes.Edge{From: "caller", To: "UNRS::Missing", Kind: basetypes.EdgeCalls})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "UNRS::Missing", Kind: basetypes.EdgeCalls})
 
 	result := mustRunCrossRepoFinalize(t, Input{Graph: g})
 	if result.Resolver != nil {

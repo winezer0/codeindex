@@ -172,14 +172,29 @@ func extractFirstCallArg(src []byte, line int, wrapperName string, lang string) 
 // InlineWrappersFromStore inlines wrapper contracts directly based on memstore.ContextStore.
 // Functionally equivalent to InlineWrappers, but accepts a memstore.ContextStore parameter directly
 // and implements callback logic internally.
-func InlineWrappersFromStore(contracts []contractmodel.Contract, store memstore.ContextStore) []contractmodel.Contract {
-	return InlineWrappers(contracts,
+func InlineWrappersFromStore(ctx context.Context, contracts []contractmodel.Contract, store memstore.ContextStore) ([]contractmodel.Contract, error) {
+	var callbackErr error
+	result := InlineWrappers(contracts,
 		func(nodeID string) []*basetypes.Edge {
-			edges, _ := store.GetInEdgesContext(context.Background(), nodeID)
+			if callbackErr != nil {
+				return nil
+			}
+			edges, err := store.GetInEdgesContext(ctx, nodeID)
+			if err != nil {
+				callbackErr = err
+				return nil
+			}
 			return edges
 		},
 		func(nodeID string) *basetypes.Node {
-			node, _ := store.GetNodeContext(context.Background(), nodeID)
+			if callbackErr != nil {
+				return nil
+			}
+			node, err := store.GetNodeContext(ctx, nodeID)
+			if err != nil {
+				callbackErr = err
+				return nil
+			}
 			return node
 		},
 		func(n *basetypes.Node) ([]byte, bool) {
@@ -193,6 +208,7 @@ func InlineWrappersFromStore(contracts []contractmodel.Contract, store memstore.
 			return data, true
 		},
 	)
+	return result, callbackErr
 }
 
 func isIdent(s string) bool {

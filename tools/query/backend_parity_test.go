@@ -8,7 +8,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -104,13 +104,13 @@ func newParityServices(t *testing.T) parityServices {
 	nodes := parityNodes()
 	edges := parityEdges()
 	memoryStore := graph_memory.New()
-	memoryStore.AddBatch(nodes, edges)
+	memoryStore.AddBatchContext(context.Background(), nodes, edges)
 	sqliteStore, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "parity.sqlite"))
 	if err != nil {
 		t.Fatalf("Open SQLite: %v", err)
 	}
 	t.Cleanup(func() { _ = sqliteStore.Close() })
-	sqliteStore.AddBatch(nodes, edges)
+	sqliteStore.AddBatchContext(context.Background(), nodes, edges)
 	memoryService, err := NewService(memoryStore)
 	if err != nil {
 		t.Fatalf("NewService memory: %v", err)

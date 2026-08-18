@@ -5,7 +5,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -109,8 +109,12 @@ func hotspotFans(ctx context.Context, store graph_store.ContextReader, nodes []*
 		ids = append(ids, node.ID)
 	}
 	out := make(map[string]graph_store.NodeFanRow, len(ids))
-	if agg, ok := store.(graph_store.NodeFanAggregator); ok {
-		for _, row := range agg.NodeFanCounts(ids, []basetypes.EdgeKind{basetypes.EdgeCalls}, []basetypes.EdgeKind{basetypes.EdgeCalls}) {
+	if agg, ok := store.(graph_store.ContextNodeFanAggregator); ok {
+		rows, err := agg.NodeFanCountsContext(ctx, ids, []basetypes.EdgeKind{basetypes.EdgeCalls}, []basetypes.EdgeKind{basetypes.EdgeCalls})
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
 			out[row.NodeID] = row
 		}
 		return out, nil

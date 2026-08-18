@@ -24,7 +24,7 @@ func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 		Language: basetypes.LanguageGo, Ecosys: "go", RepoPrefix: "repo", WorkspaceID: "workspace",
 		ProjectID: "project", ArgCount: &argCount,
 	}
-	store.AddNode(node)
+	store.AddNodeContext(context.Background(), node)
 
 	got := graph_testutil.Node(t, context.Background(), store, node.ID)
 	require.NotNil(t, got)
@@ -55,8 +55,8 @@ func TestScopedQualNameIndexMigration(t *testing.T) {
 	store, err := Open(path)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	store.AddNode(&basetypes.Node{ID: "a", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "a.go", Language: basetypes.LanguageGo, RepoPrefix: "a"})
-	store.AddNode(&basetypes.Node{ID: "b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, RepoPrefix: "b"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "a", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "a.go", Language: basetypes.LanguageGo, RepoPrefix: "a"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, RepoPrefix: "b"})
 	require.Equal(t, 2, graph_testutil.NodeCount(t, context.Background(), store))
 }
 
@@ -67,8 +67,8 @@ func TestScopedQualNameAllowsIndependentRepositories(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	first := &basetypes.Node{ID: "repo-a", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "a.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "a"}
 	second := &basetypes.Node{ID: "repo-b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "b"}
-	store.AddNode(first)
-	store.AddNode(second)
+	store.AddNodeContext(context.Background(), first)
+	store.AddNodeContext(context.Background(), second)
 	require.Equal(t, 2, graph_testutil.NodeCount(t, context.Background(), store))
 }
 
@@ -85,7 +85,7 @@ func TestScopedQualNameAllowsDuplicateSymbols(t *testing.T) {
 		ID: "local-b", Kind: basetypes.KindLocal, Name: "value", QualName: "pkg.value",
 		FilePath: "b.go", Language: basetypes.LanguageGo, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: "project",
 	}
-	store.AddBatch([]*basetypes.Node{first, second}, nil)
+	store.AddBatchContext(context.Background(), []*basetypes.Node{first, second}, nil)
 	require.Equal(t, 2, graph_testutil.NodeCount(t, context.Background(), store))
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), store, first.ID))
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), store, second.ID))

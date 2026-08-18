@@ -49,7 +49,7 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "index.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
-	require.NoError(t, store.SetRepoIndexState(graph_store.RepoIndexState{
+	require.NoError(t, store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 		RepoPrefix:        "repo",
 		ExtractorVersions: `{"__codeindex_context_contract":1}`,
 	}))
@@ -64,7 +64,7 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, result.ContextContractRebuilt)
 	require.Nil(t, graph_testutil.Node(t, context.Background(), store, "old"))
-	state, found, err := store.GetRepoIndexState("repo")
+	state, found, err := store.GetRepoIndexStateContext(context.Background(), "repo")
 	require.NoError(t, err)
 	require.True(t, found)
 	require.False(t, ContextContractStale(state.ExtractorVersions))

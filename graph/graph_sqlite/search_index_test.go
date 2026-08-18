@@ -1,6 +1,7 @@
 package graph_sqlite
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -13,11 +14,11 @@ func TestSearchSymbolsContextIndexesNodesAndAppliesFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "repo-a:auth", Kind: basetypes.KindFunction, Name: "Authenticate",
 		QualName: "auth.Authenticate", FilePath: "auth.go", Language: "go", RepoPrefix: "repo-a",
 	})
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "repo-b:auth", Kind: basetypes.KindFunction, Name: "Authenticate",
 		QualName: "other.Authenticate", FilePath: "auth.py", Language: "python", RepoPrefix: "repo-b",
 	})
@@ -39,13 +40,13 @@ func TestSearchSymbolsContextUpdatesAndDeletesDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	store.AddNode(&basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Before", FilePath: "main.go"})
-	store.AddNode(&basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "After", FilePath: "main.go"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Before", FilePath: "main.go"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "After", FilePath: "main.go"})
 	hits, err := store.SearchSymbolsContext(t.Context(), graph_store.SymbolQuery{Query: "after", Limit: 10})
 	if err != nil || len(hits) != 1 {
 		t.Fatalf("after hits = %+v, err=%v", hits, err)
 	}
-	store.EvictFile("main.go")
+	store.EvictFileContext(context.Background(), "main.go")
 	hits, err = store.SearchSymbolsContext(t.Context(), graph_store.SymbolQuery{Query: "after", Limit: 10})
 	if err != nil || len(hits) != 0 {
 		t.Fatalf("deleted hits = %+v, err=%v, want empty", hits, err)
@@ -58,13 +59,13 @@ func TestSearchIndexCapabilityReflectsDatabaseState(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	if !store.SearchIndexAvailable() {
+	if available, err := store.SearchIndexAvailableContext(context.Background()); err != nil || !available {
 		t.Fatal("search index should be available after store creation")
 	}
 	if _, err := store.db.Exec(`DROP TABLE node_search_fts`); err != nil {
 		t.Fatal(err)
 	}
-	if store.SearchIndexAvailable() {
+	if available, err := store.SearchIndexAvailableContext(context.Background()); err != nil || available {
 		t.Fatal("search index should be unavailable after the FTS table is removed")
 	}
 }

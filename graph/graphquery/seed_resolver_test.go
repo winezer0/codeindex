@@ -15,7 +15,7 @@ import (
 func TestSeedResolverResolvesExactQualifiedMethod(t *testing.T) {
 	graph := graph_memory.New()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(method)
+	graph.AddNodeContext(context.Background(), method)
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		QualName: "database/sql.DB.QueryContext",
@@ -30,8 +30,8 @@ func TestSeedResolverResolvesExactQualifiedMethod(t *testing.T) {
 func TestSeedResolverUsesImportAliasForCallExpression(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(method)
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddNodeContext(context.Background(), method)
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "sql",
 	}}))
 
@@ -50,12 +50,12 @@ func TestSeedResolverUsesTypedReceiverWithoutGlobalNameMatch(t *testing.T) {
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
 	typeNode := &basetypes.Node{ID: "sql-db-type", Kind: basetypes.KindType, Name: "DB", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
 	local := &basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, ProjectID: "app", Language: basetypes.LanguageGo}
-	graph.AddNode(method)
-	graph.AddNode(typeNode)
-	graph.AddNode(local)
-	graph.AddEdge(seedCallEdge("handler", method.ID, "handler.go", ""))
-	graph.AddEdge(&basetypes.Edge{From: local.ID, To: "handler", Kind: basetypes.EdgeMemberOf})
-	graph.AddEdge(&basetypes.Edge{From: local.ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs})
+	graph.AddNodeContext(context.Background(), method)
+	graph.AddNodeContext(context.Background(), typeNode)
+	graph.AddNodeContext(context.Background(), local)
+	graph.AddEdgeContext(context.Background(), seedCallEdge("handler", method.ID, "handler.go", ""))
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: "handler", Kind: basetypes.EdgeMemberOf})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: typeNode.ID, Kind: basetypes.EdgeTypedAs})
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 20,
@@ -71,9 +71,9 @@ func TestSeedResolverRejectsLocalNameAsSQLMethod(t *testing.T) {
 	graph := newSeedContextGraph()
 	stdlib := seedMethod("stdlib-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
 	localMethod := seedMethod("local-query", "app.DB.QueryContext", "app", "DB", basetypes.SourceLocal)
-	graph.AddNode(stdlib)
-	graph.AddNode(localMethod)
-	graph.AddEdge(seedCallEdge("handler", localMethod.ID, "handler.go", ""))
+	graph.AddNodeContext(context.Background(), stdlib)
+	graph.AddNodeContext(context.Background(), localMethod)
+	graph.AddEdgeContext(context.Background(), seedCallEdge("handler", localMethod.ID, "handler.go", ""))
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "local.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 20,
@@ -88,12 +88,12 @@ func TestSeedResolverRejectsLocalNameAsSQLMethod(t *testing.T) {
 func TestSeedResolverResolvesCanonicalUnresolvedCallWithCallerImport(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(method)
+	graph.AddNodeContext(context.Background(), method)
 	unresolved := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo,
 	}
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls})
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls})
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
@@ -109,11 +109,11 @@ func TestSeedResolverResolvesCanonicalUnresolvedCallWithCallerImport(t *testing.
 
 func TestSeedResolverHonorsScoreThresholdAndCandidateLimit(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(seedMethod("query-a", "app.QueryContextA", "app", "", basetypes.SourceLocal))
-	graph.AddNode(seedMethod("query-b", "app.QueryContextB", "app", "", basetypes.SourceLocal))
+	graph.AddNodeContext(context.Background(), seedMethod("query-a", "app.QueryContextA", "app", "", basetypes.SourceLocal))
+	graph.AddNodeContext(context.Background(), seedMethod("query-b", "app.QueryContextB", "app", "", basetypes.SourceLocal))
 	for _, node := range graph_testutil.AllNodes(t, context.Background(), graph) {
 		node.Name = "QueryContext"
-		graph.AddNode(node)
+		graph.AddNodeContext(context.Background(), node)
 	}
 
 	resolver := NewSeedResolver(graph)
@@ -136,12 +136,12 @@ func TestSeedResolverUsesFactoryReturnReceiver(t *testing.T) {
 	open := &basetypes.Node{ID: "sql-open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
 	local := &basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, ProjectID: "app", Language: basetypes.LanguageGo}
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(open)
-	graph.AddNode(local)
-	graph.AddNode(method)
-	graph.AddEdge(&basetypes.Edge{From: open.ID, To: local.ID, Kind: basetypes.EdgeReturnsTo})
-	graph.AddEdge(&basetypes.Edge{From: local.ID, To: "handler", Kind: basetypes.EdgeMemberOf})
-	graph.AddEdge(seedCallEdge("handler", method.ID, "handler.go", ""))
+	graph.AddNodeContext(context.Background(), open)
+	graph.AddNodeContext(context.Background(), local)
+	graph.AddNodeContext(context.Background(), method)
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: open.ID, To: local.ID, Kind: basetypes.EdgeReturnsTo})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: local.ID, To: "handler", Kind: basetypes.EdgeMemberOf})
+	graph.AddEdgeContext(context.Background(), seedCallEdge("handler", method.ID, "handler.go", ""))
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 20,
@@ -157,8 +157,8 @@ func TestSeedResolverUsesPackageNameImportFallback(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "sql", "DB", basetypes.SourceStd)
 	method.QualName = "sql.DB.QueryContext"
-	graph.AddNode(method)
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddNodeContext(context.Background(), method)
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "sql",
 	}}))
 
@@ -175,8 +175,8 @@ func TestSeedResolverUsesPackageNameImportFallback(t *testing.T) {
 func TestSeedResolverRecordsMultipleEvidenceReasons(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(method)
-	graph.AddEdge(seedCallEdge("handler", method.ID, "handler.go", basetypes.OriginASTResolved))
+	graph.AddNodeContext(context.Background(), method)
+	graph.AddEdgeContext(context.Background(), seedCallEdge("handler", method.ID, "handler.go", basetypes.OriginASTResolved))
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		NodeID: method.ID, Text: "database/sql.DB.QueryContext", ContextNodeID: "handler", FilePath: "handler.go",
@@ -190,10 +190,10 @@ func TestSeedResolverRecordsMultipleEvidenceReasons(t *testing.T) {
 func TestSeedResolverFiltersExactCallSiteAfterContextResolution(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(method)
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 44})
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddNodeContext(context.Background(), method)
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 44})
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
@@ -219,8 +219,8 @@ func TestSeedResolverFiltersExactDefinitionLocation(t *testing.T) {
 	graph := graph_memory.New()
 	first := &basetypes.Node{ID: "first", Kind: basetypes.KindFunction, Name: "Run", QualName: "app.Run", FilePath: "pkg/first.go", StartLine: 10, EndLine: 18, Language: basetypes.LanguageGo}
 	second := &basetypes.Node{ID: "second", Kind: basetypes.KindFunction, Name: "Run", QualName: "other.Run", FilePath: "pkg/second.go", StartLine: 10, EndLine: 18, Language: basetypes.LanguageGo}
-	graph.AddNode(first)
-	graph.AddNode(second)
+	graph.AddNodeContext(context.Background(), first)
+	graph.AddNodeContext(context.Background(), second)
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
 		Text: "Run", ExactFilePath: "pkg/first.go", ExactLine: 10, ExactEndLine: 18, ExactSymbol: "app.Run",
@@ -234,8 +234,8 @@ func TestSeedResolverFiltersExactDefinitionLocation(t *testing.T) {
 func TestSeedResolverKeepsContextFieldsIndependentFromExactLocation(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	graph.AddNode(method)
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddNodeContext(context.Background(), method)
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
@@ -266,7 +266,7 @@ func TestSeedResolverParsesLegacyAndCanonicalUnresolvedNames(t *testing.T) {
 
 func newSeedContextGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{
+	graph.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go",
 		ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo,
 	})

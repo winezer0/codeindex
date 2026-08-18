@@ -1,6 +1,7 @@
 package zeroedge
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,22 +22,22 @@ import (
 //     extractor never processed.
 func buildClassifyGraph() *graph_memory.Graph {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "svc.go", Kind: basetypes.KindFile, Name: "svc.go", FilePath: "svc.go"})
-	g.AddNode(&basetypes.Node{ID: "svc.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "svc.go"})
-	g.AddNode(&basetypes.Node{ID: "svc.go::Used", Kind: basetypes.KindFunction, Name: "Used", FilePath: "svc.go"})
-	g.AddNode(&basetypes.Node{ID: "svc.go::Unused", Kind: basetypes.KindFunction, Name: "Unused", FilePath: "svc.go"})
-	g.AddNode(&basetypes.Node{ID: "svc.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go", Kind: basetypes.KindFile, Name: "svc.go", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::Used", Kind: basetypes.KindFunction, Name: "Used", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::Unused", Kind: basetypes.KindFunction, Name: "Unused", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::Helper", Kind: basetypes.KindFunction, Name: "Helper", FilePath: "svc.go"})
 
 	// The file defines every function except the orphan.
-	g.AddEdge(&basetypes.Edge{From: "svc.go", To: "svc.go::Caller", Kind: basetypes.EdgeDefines})
-	g.AddEdge(&basetypes.Edge{From: "svc.go", To: "svc.go::Used", Kind: basetypes.EdgeDefines})
-	g.AddEdge(&basetypes.Edge{From: "svc.go", To: "svc.go::Unused", Kind: basetypes.EdgeDefines})
-	g.AddEdge(&basetypes.Edge{From: "svc.go", To: "svc.go::Helper", Kind: basetypes.EdgeDefines})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "svc.go", To: "svc.go::Caller", Kind: basetypes.EdgeDefines})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "svc.go", To: "svc.go::Used", Kind: basetypes.EdgeDefines})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "svc.go", To: "svc.go::Unused", Kind: basetypes.EdgeDefines})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "svc.go", To: "svc.go::Helper", Kind: basetypes.EdgeDefines})
 
 	// Used has an incoming call edge.
-	g.AddEdge(&basetypes.Edge{From: "svc.go::Caller", To: "svc.go::Used", Kind: basetypes.EdgeCalls})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "svc.go::Caller", To: "svc.go::Used", Kind: basetypes.EdgeCalls})
 	// Unused has only an outgoing call — no incoming usage edge.
-	g.AddEdge(&basetypes.Edge{From: "svc.go::Unused", To: "svc.go::Helper", Kind: basetypes.EdgeCalls})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "svc.go::Unused", To: "svc.go::Helper", Kind: basetypes.EdgeCalls})
 	return g
 }
 
@@ -62,11 +63,11 @@ func TestClassifyZeroEdge(t *testing.T) {
 	g := buildClassifyGraph()
 	// A method node with only its member_of structural edge — indexed,
 	// but nothing references it.
-	g.AddNode(&basetypes.Node{ID: "svc.go::T", Kind: basetypes.KindType, Name: "T", FilePath: "svc.go"})
-	g.AddNode(&basetypes.Node{ID: "svc.go::T.Method", Kind: basetypes.KindMethod, Name: "Method", FilePath: "svc.go"})
-	g.AddEdge(&basetypes.Edge{From: "svc.go::T.Method", To: "svc.go::T", Kind: basetypes.EdgeMemberOf})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::T", Kind: basetypes.KindType, Name: "T", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::T.Method", Kind: basetypes.KindMethod, Name: "Method", FilePath: "svc.go"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "svc.go::T.Method", To: "svc.go::T", Kind: basetypes.EdgeMemberOf})
 	// An orphan: in the graph, but carrying no edges of any kind.
-	g.AddNode(&basetypes.Node{ID: "svc.go::Orphan", Kind: basetypes.KindFunction, Name: "Orphan", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::Orphan", Kind: basetypes.KindFunction, Name: "Orphan", FilePath: "svc.go"})
 
 	tests := []struct {
 		name     string
@@ -118,7 +119,7 @@ func TestClassifyZeroEdge_NilGraph(t *testing.T) {
 
 func TestCaveatForZeroEdge(t *testing.T) {
 	g := buildClassifyGraph()
-	g.AddNode(&basetypes.Node{ID: "svc.go::Orphan", Kind: basetypes.KindFunction, Name: "Orphan", FilePath: "svc.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "svc.go::Orphan", Kind: basetypes.KindFunction, Name: "Orphan", FilePath: "svc.go"})
 
 	// A used symbol carries no caveat — nil is returned so callers can
 	// attach it unconditionally.

@@ -8,7 +8,7 @@
 - `codeindex/tools/grep_code`：原始文本正则搜索与文件安全限制。
 - `codeindex/tools/query`：查询服务编排、结果转换，以及调用图、数据流、文件和影响分析能力。
 - `codeindex/tools/contract`：直接调用和 MCP 共用的工具 DTO。
-- `codeindex/mcp/toolapi`：MCP 工具注册、Schema、JSON 解码和指标。
+- `codeindex/mcp/toolapi`：MCP 工具注册、Schema、JSON 解码和指标；不承载查询领域实现。
 - `mgsast/auditflow/tools`：Eino 工具适配、审计文件沙箱和工具装配。
 
 本方案的目标是：
@@ -204,7 +204,7 @@ MCP 和直接调用必须共享同一套核心结果，不允许 MCP 入口另�
 
 ## 6. 共享合同迁移结果
 
-查询请求、响应、文件和图查询 DTO 已迁移到 `tools/contract`；`mcp/contract` 不再作为生产包使用并已删除。
+查询请求、响应、文件和图查询 DTO 已统一位于 `tools/contract`；`mcp` 不再承载查询领域 contract。
 MCP 专有的 JSON-RPC envelope、错误映射和工具 Schema 分别由 `mcp/jsonrpc`、`mcp/httpapi` 和 `mcp/toolapi` 管理。
 
 ## 7. `mgsast` 接入策略
@@ -260,7 +260,7 @@ codeindex 不反向依赖 mgsast；mgsast 的 `CodeIndexPort` 适配器负责生
 
 - 修改 `mcp/toolapi`，直接依赖 `tools/query`。
 - 保留工具名称和 JSON Schema 兼容性。
-- 删除已迁移的 `mcp/query` 查询服务实现。
+- `mcp` 入口只负责协议适配，查询服务统一调用 `tools/query`。
 - 验证 HTTP、JSON-RPC 和 stdio 入口均调用同一个核心服务。
 
 ### 阶段四：接入 mgsast
@@ -284,5 +284,5 @@ codeindex 不反向依赖 mgsast；mgsast 的 `CodeIndexPort` 适配器负责生
 - `tools` 不依赖 MCP、mgsast、Eino 或 LLM SDK。
 - MCP 层没有重复的搜索或图遍历实现。
 - mgsast 通过进程内 Go 包实现接入 codeindex，MCP 保持独立外部入口。
-- `mcp/contract` 不再承载工具领域核心 DTO。
+- `tools/contract` 承载工具领域核心 DTO；MCP 层只做协议 DTO 映射。
 - 所有核心公开函数有单元测试，覆盖正常、边界、错误、取消和截断场景。

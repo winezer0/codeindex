@@ -241,14 +241,14 @@ entryFor(ownerID)
 
 ```
 MCP tool: flow_between(source_id, sink_id)
-    └── mcp.Service.FlowBetween()
+    └── tools/query.Service.FlowBetween()
         └── dataflow.Engine.FindPaths(Query{单源, 单汇})
             ├── DFS 遍历 EdgeValueFlow / EdgeArgOf / EdgeReturnsTo
             ├── Refiner.refinePaths()  (可选, CFG reaching defs)
             └── rankPaths()
 
 MCP tool: find_dataflow_paths(source_ids, target_ids)
-    └── mcp.Service.FindDataflowPaths()
+    └── tools/query.Service.FindDataflowPaths()
         └── dataflow.Engine.FindPaths(Query{多源, 多汇})
 
 Package batch query: TaintPaths(source_pattern, sink_pattern)

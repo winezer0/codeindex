@@ -11,8 +11,8 @@ import (
 
 // GuardCrossPackageCalls checks and rolls back weak-confidence cross-package
 // call edges that are not reachable via imports. Returns the number of rolled-back edges.
-func GuardCrossPackageCalls(g graph_store.Store) (int, error) {
-	closure, err := buildImportClosure(g)
+func GuardCrossPackageCalls(ctx context.Context, g graph_store.Store) (int, error) {
+	closure, err := buildImportClosure(ctx, g)
 	if err != nil {
 		return 0, err
 	}
@@ -20,7 +20,7 @@ func GuardCrossPackageCalls(g graph_store.Store) (int, error) {
 		return 0, nil
 	}
 	rolledBack := 0
-	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeCalls)
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
 	if err != nil {
 		return 0, err
 	}
@@ -31,11 +31,11 @@ func GuardCrossPackageCalls(g graph_store.Store) (int, error) {
 		if !isBareNameTarget(e.To) {
 			continue
 		}
-		callerFile, err := edgeCallerFile(g, e)
+		callerFile, err := edgeCallerFile(ctx, g, e)
 		if err != nil {
 			return rolledBack, err
 		}
-		target, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+		target, err := graph_store.ReadNodeStrict(ctx, g, e.To)
 		if err != nil {
 			return rolledBack, err
 		}
@@ -52,7 +52,7 @@ func GuardCrossPackageCalls(g graph_store.Store) (int, error) {
 	return rolledBack, nil
 }
 
-func buildImportClosure(g graph_store.Store) (map[string]map[string]struct{}, error) {
+func buildImportClosure(ctx context.Context, g graph_store.Store) (map[string]map[string]struct{}, error) {
 	closure := make(map[string]map[string]struct{})
 	add := func(file, dir string) {
 		if file == "" || dir == "" {
@@ -65,7 +65,7 @@ func buildImportClosure(g graph_store.Store) (map[string]map[string]struct{}, er
 		}
 		set[dir] = struct{}{}
 	}
-	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindFile)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func buildImportClosure(g graph_store.Store) (map[string]map[string]struct{}, er
 			add(n.FilePath, filepath.Dir(n.FilePath))
 		}
 	}
-	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeImports)
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeImports)
 	if err != nil {
 		return nil, err
 	}
@@ -83,14 +83,14 @@ func buildImportClosure(g graph_store.Store) (map[string]map[string]struct{}, er
 			continue
 		}
 		callerFile := e.SourceFile
-		n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
+		n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 		if err != nil {
 			return nil, err
 		}
 		if n != nil && n.FilePath != "" {
 			callerFile = n.FilePath
 		}
-		target, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+		target, err := graph_store.ReadNodeStrict(ctx, g, e.To)
 		if err != nil {
 			return nil, err
 		}
@@ -123,8 +123,8 @@ func isBareNameTarget(target string) bool {
 	return true
 }
 
-func edgeCallerFile(g graph_store.Store, e *basetypes.Edge) (string, error) {
-	n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
+func edgeCallerFile(ctx context.Context, g graph_store.Store, e *basetypes.Edge) (string, error) {
+	n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 	if err != nil {
 		return "", err
 	}

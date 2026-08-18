@@ -1,4 +1,4 @@
-package toolscontract
+package contract
 
 // QueryEnvironment describes the query backend and optional read capabilities.
 type QueryEnvironment struct {

@@ -11,9 +11,9 @@ import (
 
 func TestQueryContextPropagatesReaderCancellation(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction})
-	graph.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction})
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "target", Kind: basetypes.EdgeCalls})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "target", Kind: basetypes.EdgeCalls})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 

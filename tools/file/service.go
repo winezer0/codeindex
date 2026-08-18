@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	contract "github.com/winezer0/codeindex/tools/toolscontract"
+	contract "github.com/winezer0/codeindex/tools/contract"
 )
 
 const (

@@ -1,6 +1,7 @@
 package graph_memory
 
 import (
+	"context"
 	"iter"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -56,13 +57,17 @@ func (g *Graph) findNodesByNames(names []string) map[string][]*basetypes.Node {
 }
 
 // NodeFanCounts 批量计算指定节点的 fan-in 与 fan-out。
-func (g *Graph) NodeFanCounts(
+func (g *Graph) NodeFanCountsContext(
+	ctx context.Context,
 	ids []string,
 	fanInKinds []basetypes.EdgeKind,
 	fanOutKinds []basetypes.EdgeKind,
-) []graph_store.NodeFanRow {
+) ([]graph_store.NodeFanRow, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
 	if len(ids) == 0 {
-		return nil
+		return nil, nil
 	}
 	inSet := edgeKindSet(fanInKinds)
 	outSet := edgeKindSet(fanOutKinds)
@@ -81,7 +86,7 @@ func (g *Graph) NodeFanCounts(
 		row.FanOut = countFanEdges(g.getOutEdges(id), outSet)
 		out = append(out, row)
 	}
-	return out
+	return out, contextErr(ctx)
 }
 
 func edgeKindSet(kinds []basetypes.EdgeKind) map[basetypes.EdgeKind]struct{} {

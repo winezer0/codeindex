@@ -34,79 +34,11 @@ type ConformanceStore interface {
 
 var conformanceContext = context.Background()
 
-// conformanceStore keeps synchronous-looking test fixtures local to the
-// conformance suite while exercising only the context-aware production port.
 type conformanceStore struct{ ConformanceStore }
 
 func newConformanceStore(t *testing.T, factory Factory) conformanceStore {
 	t.Helper()
 	return conformanceStore{ConformanceStore: factory(t)}
-}
-
-func (s conformanceStore) AddNode(n *basetypes.Node) {
-	if err := s.AddNodeContext(conformanceContext, n); err != nil {
-		panic(err)
-	}
-}
-func (s conformanceStore) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
-	if err := s.AddBatchContext(conformanceContext, nodes, edges); err != nil {
-		panic(err)
-	}
-}
-func (s conformanceStore) AddEdge(e *basetypes.Edge) {
-	if err := s.AddEdgeContext(conformanceContext, e); err != nil {
-		panic(err)
-	}
-}
-func (s conformanceStore) SetEdgeProvenance(e *basetypes.Edge, origin string) bool {
-	changed, err := s.SetEdgeProvenanceContext(conformanceContext, e, origin)
-	if err != nil {
-		panic(err)
-	}
-	return changed
-}
-func (s conformanceStore) PersistEdgeAttributes(e *basetypes.Edge) {
-	if err := s.PersistEdgeAttributesContext(conformanceContext, e); err != nil {
-		panic(err)
-	}
-}
-func (s conformanceStore) ReindexEdge(e *basetypes.Edge, oldTo string) {
-	if err := s.ReindexEdgeContext(conformanceContext, e, oldTo); err != nil {
-		panic(err)
-	}
-}
-func (s conformanceStore) ReindexEdges(batch []graph_store.EdgeReindex) {
-	if err := s.ReindexEdgesContext(conformanceContext, batch); err != nil {
-		panic(err)
-	}
-}
-func (s conformanceStore) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate) int {
-	changed, err := s.SetEdgeProvenanceBatchContext(conformanceContext, batch)
-	if err != nil {
-		panic(err)
-	}
-	return changed
-}
-func (s conformanceStore) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
-	removed, err := s.RemoveEdgeContext(conformanceContext, from, to, kind)
-	if err != nil {
-		panic(err)
-	}
-	return removed
-}
-func (s conformanceStore) EvictFile(path string) (int, int) {
-	nodes, edges, err := s.EvictFileContext(conformanceContext, path)
-	if err != nil {
-		panic(err)
-	}
-	return nodes, edges
-}
-func (s conformanceStore) EvictRepo(repo string) (int, int) {
-	nodes, edges, err := s.EvictRepoContext(conformanceContext, repo)
-	if err != nil {
-		panic(err)
-	}
-	return nodes, edges
 }
 
 func readNode(s graph_store.ContextReader, id string) *basetypes.Node {
@@ -394,7 +326,7 @@ func testAddGetNode(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	n := mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction)
-	s.AddNode(n)
+	s.AddNodeContext(conformanceContext, n)
 	got := readNode(s, "a.go::Foo")
 	if got == nil {
 		t.Fatalf("GetNode returned nil for inserted node")
@@ -411,9 +343,9 @@ func testAddGetNode(t *testing.T, factory Factory) {
 func testAddGetEdge(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
-	s.AddEdge(mkEdge("a", "b", basetypes.EdgeCalls))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeCalls))
 
 	out := readOutEdges(s, "a")
 	if len(out) != 1 || out[0].To != "b" {
@@ -429,9 +361,9 @@ func testAddNodeIdempotent(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	n := mkNode("dup", "Dup", "x.go", basetypes.KindFunction)
-	s.AddNode(n)
-	s.AddNode(n)
-	s.AddNode(n)
+	s.AddNodeContext(conformanceContext, n)
+	s.AddNodeContext(conformanceContext, n)
+	s.AddNodeContext(conformanceContext, n)
 	if readNodeCount(s) != 1 {
 		t.Fatalf("NodeCount after 3x add = %d, want 1", readNodeCount(s))
 	}
@@ -440,12 +372,12 @@ func testAddNodeIdempotent(t *testing.T, factory Factory) {
 func testAddEdgeIdempotent(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
 	e := mkEdge("a", "b", basetypes.EdgeCalls)
-	s.AddEdge(e)
-	s.AddEdge(e)
-	s.AddEdge(e)
+	s.AddEdgeContext(conformanceContext, e)
+	s.AddEdgeContext(conformanceContext, e)
+	s.AddEdgeContext(conformanceContext, e)
 	if got := len(readOutEdges(s, "a")); got != 1 {
 		t.Fatalf("OutEdges after 3x add = %d, want 1", got)
 	}
@@ -454,14 +386,14 @@ func testAddEdgeIdempotent(t *testing.T, factory Factory) {
 func testAddEdgeLineDisambiguates(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
 	e1 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e1.Line = 1
 	e2 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e2.Line = 5
-	s.AddEdge(e1)
-	s.AddEdge(e2)
+	s.AddEdgeContext(conformanceContext, e1)
+	s.AddEdgeContext(conformanceContext, e2)
 	if got := len(readOutEdges(s, "a")); got != 2 {
 		t.Fatalf("OutEdges with different lines = %d, want 2", got)
 	}
@@ -479,7 +411,7 @@ func testAddBatch(t *testing.T, factory Factory) {
 		mkEdge("a", "b", basetypes.EdgeCalls),
 		mkEdge("b", "c", basetypes.EdgeReferences),
 	}
-	s.AddBatch(nodes, edges)
+	s.AddBatchContext(conformanceContext, nodes, edges)
 	if readNodeCount(s) != 3 {
 		t.Fatalf("NodeCount after AddBatch = %d, want 3", readNodeCount(s))
 	}
@@ -491,11 +423,12 @@ func testAddBatch(t *testing.T, factory Factory) {
 func testRemoveEdge(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
 	e := mkEdge("a", "b", basetypes.EdgeCalls)
-	s.AddEdge(e)
-	if !s.RemoveEdge("a", "b", basetypes.EdgeCalls) {
+	s.AddEdgeContext(conformanceContext, e)
+	removed, err := s.RemoveEdgeContext(conformanceContext, "a", "b", basetypes.EdgeCalls)
+	if err != nil || !removed {
 		t.Fatalf("RemoveEdge returned false for existing edge")
 	}
 	if len(readOutEdges(s, "a")) != 0 {
@@ -505,7 +438,8 @@ func testRemoveEdge(t *testing.T, factory Factory) {
 		t.Fatalf("InEdges after RemoveEdge = nonzero")
 	}
 	// Removing non-existent should report false but not panic.
-	if s.RemoveEdge("a", "b", basetypes.EdgeCalls) {
+	removed, err = s.RemoveEdgeContext(conformanceContext, "a", "b", basetypes.EdgeCalls)
+	if err != nil || removed {
 		t.Fatalf("RemoveEdge returned true for missing edge")
 	}
 }
@@ -513,13 +447,16 @@ func testRemoveEdge(t *testing.T, factory Factory) {
 func testEvictFile(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("a.go::Bar", "Bar", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b.go::Baz", "Baz", "b.go", basetypes.KindFunction))
-	s.AddEdge(mkEdge("a.go::Foo", "a.go::Bar", basetypes.EdgeCalls))
-	s.AddEdge(mkEdge("a.go::Bar", "b.go::Baz", basetypes.EdgeCalls))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Bar", "Bar", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b.go::Baz", "Baz", "b.go", basetypes.KindFunction))
+	s.AddEdgeContext(conformanceContext, mkEdge("a.go::Foo", "a.go::Bar", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("a.go::Bar", "b.go::Baz", basetypes.EdgeCalls))
 
-	nodesRemoved, edgesRemoved := s.EvictFile("a.go")
+	nodesRemoved, edgesRemoved, err := s.EvictFileContext(conformanceContext, "a.go")
+	if err != nil {
+		t.Fatalf("EvictFile: %v", err)
+	}
 	if nodesRemoved != 2 {
 		t.Fatalf("EvictFile nodesRemoved = %d, want 2", nodesRemoved)
 	}
@@ -537,7 +474,10 @@ func testEvictFile(t *testing.T, factory Factory) {
 func testEvictFileNoNodes(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	n, e := s.EvictFile("nonexistent.go")
+	n, e, err := s.EvictFileContext(conformanceContext, "nonexistent.go")
+	if err != nil {
+		t.Fatalf("EvictFile: %v", err)
+	}
 	if n != 0 || e != 0 {
 		t.Fatalf("EvictFile on empty file returned (%d, %d), want (0, 0)", n, e)
 	}
@@ -546,12 +486,15 @@ func testEvictFileNoNodes(t *testing.T, factory Factory) {
 func testEvictRepo(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r1/b.go::Bar", "Bar", "r1/b.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
-	s.AddEdge(mkEdge("r1/a.go::Foo", "r1/b.go::Bar", basetypes.EdgeCalls))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/b.go::Bar", "Bar", "r1/b.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
+	s.AddEdgeContext(conformanceContext, mkEdge("r1/a.go::Foo", "r1/b.go::Bar", basetypes.EdgeCalls))
 
-	nodesRemoved, edgesRemoved := s.EvictRepo("r1")
+	nodesRemoved, edgesRemoved, err := s.EvictRepoContext(conformanceContext, "r1")
+	if err != nil {
+		t.Fatalf("EvictRepo: %v", err)
+	}
 	if nodesRemoved != 2 {
 		t.Fatalf("EvictRepo nodesRemoved = %d, want 2", nodesRemoved)
 	}
@@ -569,7 +512,10 @@ func testEvictRepo(t *testing.T, factory Factory) {
 func testEvictRepoNoNodes(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	n, e := s.EvictRepo("nonexistent-repo")
+	n, e, err := s.EvictRepoContext(conformanceContext, "nonexistent-repo")
+	if err != nil {
+		t.Fatalf("EvictRepo: %v", err)
+	}
 	if n != 0 || e != 0 {
 		t.Fatalf("EvictRepo on missing repo returned (%d, %d), want (0, 0)", n, e)
 	}
@@ -581,9 +527,9 @@ func testNodeAndEdgeCount(t *testing.T, factory Factory) {
 	if readNodeCount(s) != 0 || readEdgeCount(s) != 0 {
 		t.Fatalf("empty store reports nonzero counts")
 	}
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
-	s.AddEdge(mkEdge("a", "b", basetypes.EdgeCalls))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeCalls))
 	if readNodeCount(s) != 2 {
 		t.Fatalf("NodeCount = %d, want 2", readNodeCount(s))
 	}
@@ -595,9 +541,9 @@ func testNodeAndEdgeCount(t *testing.T, factory Factory) {
 func testAllNodesAndEdges(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "y.go", basetypes.KindType))
-	s.AddEdge(mkEdge("a", "b", basetypes.EdgeReferences))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "y.go", basetypes.KindType))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeReferences))
 
 	gotN := sortNodeIDs(readAllNodes(s))
 	wantN := []string{"a", "b"}
@@ -613,9 +559,9 @@ func testAllNodesAndEdges(t *testing.T, factory Factory) {
 func testFindNodesByName(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b.go::Foo", "Foo", "b.go", basetypes.KindFunction))
-	s.AddNode(mkNode("c.go::Bar", "Bar", "c.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b.go::Foo", "Foo", "b.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c.go::Bar", "Bar", "c.go", basetypes.KindFunction))
 	got := sortNodeIDs(readFindNodesByName(s, "Foo"))
 	want := []string{"a.go::Foo", "b.go::Foo"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -629,8 +575,8 @@ func testFindNodesByName(t *testing.T, factory Factory) {
 func testFindNodesByNameInRepo(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/a.go::Foo", "Foo", "r2/a.go", "r2", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/a.go::Foo", "Foo", "r2/a.go", "r2", basetypes.KindFunction))
 	got := sortNodeIDs(readFindNodesByNameInRepo(s, "Foo", "r1"))
 	want := []string{"r1/a.go::Foo"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -642,10 +588,10 @@ func testFindNodesByNameContaining(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	// Three "log"-containing names + one unrelated.
-	s.AddNode(mkNode("a.go::Login", "Login", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b.go::LoginHandler", "LoginHandler", "b.go", basetypes.KindFunction))
-	s.AddNode(mkNode("c.go::Logout", "Logout", "c.go", basetypes.KindFunction))
-	s.AddNode(mkNode("d.go::Unrelated", "Unrelated", "d.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Login", "Login", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b.go::LoginHandler", "LoginHandler", "b.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c.go::Logout", "Logout", "c.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("d.go::Unrelated", "Unrelated", "d.go", basetypes.KindFunction))
 
 	// Case-insensitive substring match should return exactly the 3
 	// "log"-bearing nodes.
@@ -681,9 +627,9 @@ func testFindNodesByNameContaining(t *testing.T, factory Factory) {
 func testGetFileNodes(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("a.go::Bar", "Bar", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b.go::Baz", "Baz", "b.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Bar", "Bar", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b.go::Baz", "Baz", "b.go", basetypes.KindFunction))
 	got := sortNodeIDs(readFileNodes(s, "a.go"))
 	want := []string{"a.go::Bar", "a.go::Foo"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -694,9 +640,9 @@ func testGetFileNodes(t *testing.T, factory Factory) {
 func testGetRepoNodes(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r1/b.go::Bar", "Bar", "r1/b.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/b.go::Bar", "Bar", "r1/b.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
 	got := sortNodeIDs(readRepoNodes(s, "r1"))
 	want := []string{"r1/a.go::Foo", "r1/b.go::Bar"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -716,23 +662,23 @@ func testGetRepoEdges(t *testing.T, factory Factory) {
 	s := newConformanceStore(t, factory)
 	// r1 has two nodes that originate outgoing edges; r2 has a target
 	// node and one of its own source nodes.
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r1/b.go::Bar", "Bar", "r1/b.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/y.go::Qux", "Qux", "r2/y.go", "r2", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/b.go::Bar", "Bar", "r1/b.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/y.go::Qux", "Qux", "r2/y.go", "r2", basetypes.KindFunction))
 
 	// r1-intra (Foo �?Bar) �?same repo.
-	s.AddEdge(mkEdge("r1/a.go::Foo", "r1/b.go::Bar", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("r1/a.go::Foo", "r1/b.go::Bar", basetypes.EdgeCalls))
 	// r1 �?r2 cross-repo (Foo �?Baz).
-	s.AddEdge(mkEdge("r1/a.go::Foo", "r2/x.go::Baz", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("r1/a.go::Foo", "r2/x.go::Baz", basetypes.EdgeCalls))
 	// r1 �?unresolved (Bar �?UNRS::Missing) �?counts because
 	// source is in r1.
-	s.AddEdge(mkEdge("r1/b.go::Bar", "UNRS::Missing", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("r1/b.go::Bar", "UNRS::Missing", basetypes.EdgeCalls))
 	// r2-intra (Qux �?Baz) �?MUST NOT appear in r1's slice.
-	s.AddEdge(mkEdge("r2/y.go::Qux", "r2/x.go::Baz", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("r2/y.go::Qux", "r2/x.go::Baz", basetypes.EdgeCalls))
 	// r2 �?r1 cross-repo (Qux �?Foo) �?MUST NOT appear in r1's slice
 	// because the source is in r2.
-	s.AddEdge(mkEdge("r2/y.go::Qux", "r1/a.go::Foo", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("r2/y.go::Qux", "r1/a.go::Foo", basetypes.EdgeCalls))
 
 	gotR1 := sortEdgeKeys(readRepoEdges(s, "r1"))
 	wantR1 := sortEdgeKeys([]*basetypes.Edge{
@@ -770,7 +716,7 @@ func testGetNodeByQualName(t *testing.T, factory Factory) {
 	s := newConformanceStore(t, factory)
 	n := mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction)
 	n.QualName = "pkg.Foo"
-	s.AddNode(n)
+	s.AddNodeContext(conformanceContext, n)
 	got := readNodeByQualName(s, "pkg.Foo")
 	if got == nil || got.ID != "a.go::Foo" {
 		t.Fatalf("GetNodeByQualName(pkg.Foo) = %v, want a.go::Foo", got)
@@ -783,9 +729,9 @@ func testGetNodeByQualName(t *testing.T, factory Factory) {
 func testStats(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "y.go", basetypes.KindType))
-	s.AddEdge(mkEdge("a", "b", basetypes.EdgeReferences))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "y.go", basetypes.KindType))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeReferences))
 	st := readStats(s)
 	if st.TotalNodes != 2 || st.TotalEdges != 1 {
 		t.Fatalf("Stats = %+v, want TotalNodes=2, TotalEdges=1", st)
@@ -798,8 +744,8 @@ func testStats(t *testing.T, factory Factory) {
 func testRepoStats(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindType))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindType))
 	st := readRepoStats(s)
 	if len(st) != 2 {
 		t.Fatalf("RepoStats has %d entries, want 2", len(st))
@@ -812,8 +758,8 @@ func testRepoStats(t *testing.T, factory Factory) {
 func testRepoPrefixes(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindType))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindType))
 	got := readRepoPrefixes(s)
 	sort.Strings(got)
 	want := []string{"r1", "r2"}
@@ -825,13 +771,16 @@ func testRepoPrefixes(t *testing.T, factory Factory) {
 func testSetEdgeProvenance(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
 	e := mkEdge("a", "b", basetypes.EdgeCalls)
 	e.Origin = basetypes.OriginTextMatched
-	s.AddEdge(e)
+	s.AddEdgeContext(conformanceContext, e)
 
-	bumped := s.SetEdgeProvenance(e, basetypes.OriginLSPResolved)
+	bumped, err := s.SetEdgeProvenanceContext(conformanceContext, e, basetypes.OriginLSPResolved)
+	if err != nil {
+		t.Fatalf("SetEdgeProvenance: %v", err)
+	}
 	if !bumped {
 		t.Fatalf("SetEdgeProvenance returned false for real upgrade")
 	}
@@ -847,11 +796,11 @@ func testReindexEdges(t *testing.T, factory Factory) {
 	// Build a small graph with three out-edges from "a" pointing at
 	// three different targets, then re-bind all three to a fourth
 	// target in one batched call.
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("c", "C", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("d", "D", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("z", "Z", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c", "C", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("d", "D", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("z", "Z", "x.go", basetypes.KindFunction))
 
 	e1 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e1.Line = 1
@@ -859,19 +808,21 @@ func testReindexEdges(t *testing.T, factory Factory) {
 	e2.Line = 2
 	e3 := mkEdge("a", "d", basetypes.EdgeCalls)
 	e3.Line = 3
-	s.AddEdge(e1)
-	s.AddEdge(e2)
-	s.AddEdge(e3)
+	s.AddEdgeContext(conformanceContext, e1)
+	s.AddEdgeContext(conformanceContext, e2)
+	s.AddEdgeContext(conformanceContext, e3)
 
 	// Mutate each edge's To, then hand the batch over. After the
 	// call, all three edges must show as in-edges of z; none of the
 	// originals must remain.
 	e1.To, e2.To, e3.To = "z", "z", "z"
-	s.ReindexEdges([]graph_store.EdgeReindex{
+	if err := s.ReindexEdgesContext(conformanceContext, []graph_store.EdgeReindex{
 		{Edge: e1, OldTo: "b"},
 		{Edge: e2, OldTo: "c"},
 		{Edge: e3, OldTo: "d"},
-	})
+	}); err != nil {
+		t.Fatalf("ReindexEdges: %v", err)
+	}
 
 	for _, oldID := range []string{"b", "c", "d"} {
 		if got := len(readInEdges(s, oldID)); got != 0 {
@@ -886,15 +837,19 @@ func testReindexEdges(t *testing.T, factory Factory) {
 	}
 
 	// Empty batch is a no-op.
-	s.ReindexEdges(nil)
-	s.ReindexEdges([]graph_store.EdgeReindex{})
+	if err := s.ReindexEdgesContext(conformanceContext, nil); err != nil {
+		t.Fatalf("ReindexEdges(nil): %v", err)
+	}
+	if err := s.ReindexEdgesContext(conformanceContext, []graph_store.EdgeReindex{}); err != nil {
+		t.Fatalf("ReindexEdges(empty): %v", err)
+	}
 }
 
 func testSetEdgeProvenanceBatch(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
 
 	e1 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e1.Line = 1
@@ -905,15 +860,18 @@ func testSetEdgeProvenanceBatch(t *testing.T, factory Factory) {
 	e3 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e3.Line = 3
 	e3.Origin = basetypes.OriginLSPResolved // already at target tier �?should be no-op
-	s.AddEdge(e1)
-	s.AddEdge(e2)
-	s.AddEdge(e3)
+	s.AddEdgeContext(conformanceContext, e1)
+	s.AddEdgeContext(conformanceContext, e2)
+	s.AddEdgeContext(conformanceContext, e3)
 
-	changed := s.SetEdgeProvenanceBatch([]graph_store.EdgeProvenanceUpdate{
+	changed, err := s.SetEdgeProvenanceBatchContext(conformanceContext, []graph_store.EdgeProvenanceUpdate{
 		{Edge: e1, NewOrigin: basetypes.OriginLSPResolved},
 		{Edge: e2, NewOrigin: basetypes.OriginLSPResolved},
 		{Edge: e3, NewOrigin: basetypes.OriginLSPResolved},
 	})
+	if err != nil {
+		t.Fatalf("SetEdgeProvenanceBatch: %v", err)
+	}
 	if changed != 2 {
 		t.Fatalf("SetEdgeProvenanceBatch reported %d changed, want 2 (one was already at target tier)", changed)
 	}
@@ -929,10 +887,10 @@ func testSetEdgeProvenanceBatch(t *testing.T, factory Factory) {
 	}
 
 	// Empty batch is a no-op and returns 0.
-	if got := s.SetEdgeProvenanceBatch(nil); got != 0 {
+	if got, err := s.SetEdgeProvenanceBatchContext(conformanceContext, nil); err != nil || got != 0 {
 		t.Fatalf("empty batch returned %d, want 0", got)
 	}
-	if got := s.SetEdgeProvenanceBatch([]graph_store.EdgeProvenanceUpdate{}); got != 0 {
+	if got, err := s.SetEdgeProvenanceBatchContext(conformanceContext, []graph_store.EdgeProvenanceUpdate{}); err != nil || got != 0 {
 		t.Fatalf("empty batch returned %d, want 0", got)
 	}
 }
@@ -940,14 +898,14 @@ func testSetEdgeProvenanceBatch(t *testing.T, factory Factory) {
 func testReindexEdge(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("old", "Old", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("new", "New", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("old", "Old", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("new", "New", "x.go", basetypes.KindFunction))
 	e := mkEdge("a", "old", basetypes.EdgeCalls)
-	s.AddEdge(e)
+	s.AddEdgeContext(conformanceContext, e)
 
 	e.To = "new"
-	s.ReindexEdge(e, "old")
+	s.ReindexEdgeContext(conformanceContext, e, "old")
 
 	if got := len(readInEdges(s, "old")); got != 0 {
 		t.Fatalf("InEdges(old) after reindex = %d, want 0", got)
@@ -970,7 +928,7 @@ func testConcurrency(t *testing.T, factory Factory) {
 			defer wg.Done()
 			for i := range perWorker {
 				id := fmt.Sprintf("w%d/n%d", w, i)
-				s.AddNode(mkNode(id, fmt.Sprintf("N%d", i), fmt.Sprintf("f%d.go", w), basetypes.KindFunction))
+				s.AddNodeContext(conformanceContext, mkNode(id, fmt.Sprintf("N%d", i), fmt.Sprintf("f%d.go", w), basetypes.KindFunction))
 			}
 		}(w)
 	}
@@ -997,9 +955,9 @@ func testEdgeIdentityRevisions(t *testing.T, factory Factory) {
 func testVerifyEdgeIdentities(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
-	s.AddEdge(mkEdge("a", "b", basetypes.EdgeCalls))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeCalls))
 	if err := s.VerifyEdgeIdentitiesContext(conformanceContext); err != nil {
 		t.Fatalf("VerifyEdgeIdentities on consistent store: %v", err)
 	}
@@ -1008,7 +966,7 @@ func testVerifyEdgeIdentities(t *testing.T, factory Factory) {
 func testRepoMemoryEstimate(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
 	// Backends may return zero (disk/remote) or a real estimate
 	// (in-memory). The contract is that the call succeeds and
 	// NodeCount matches what we inserted.
@@ -1021,8 +979,8 @@ func testRepoMemoryEstimate(t *testing.T, factory Factory) {
 func testAllRepoMemoryEstimates(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
-	s.AddNode(mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
 	all := s.AllRepoMemoryEstimates()
 	if len(all) != 2 {
 		t.Fatalf("AllRepoMemoryEstimates len = %d, want 2", len(all))
@@ -1037,7 +995,7 @@ func testMetaPreserved(t *testing.T, factory Factory) {
 		basetypes.MetaSignature:  "func Foo(x int) error",
 		basetypes.MetaVisibility: basetypes.VisibilityPublic,
 	}
-	s.AddNode(n)
+	s.AddNodeContext(conformanceContext, n)
 	got := readNode(s, "a.go::Foo")
 	if got == nil {
 		t.Fatalf("GetNode returned nil")
@@ -1057,18 +1015,18 @@ func testMetaPreserved(t *testing.T, factory Factory) {
 func testEdgesByKind(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("c", "C", "y.go", basetypes.KindType))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c", "C", "y.go", basetypes.KindType))
 
 	e1 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e1.Line = 1
 	e2 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e2.Line = 2
 	e3 := mkEdge("a", "c", basetypes.EdgeReferences)
-	s.AddEdge(e1)
-	s.AddEdge(e2)
-	s.AddEdge(e3)
+	s.AddEdgeContext(conformanceContext, e1)
+	s.AddEdgeContext(conformanceContext, e2)
+	s.AddEdgeContext(conformanceContext, e3)
 
 	var calls []*basetypes.Edge
 	for _, e := range readEdgesByKind(s, basetypes.EdgeCalls) {
@@ -1116,9 +1074,9 @@ func testEdgesByKind(t *testing.T, factory Factory) {
 func testNodesByKind(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("c", "C", "y.go", basetypes.KindType))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c", "C", "y.go", basetypes.KindType))
 
 	var fns []*basetypes.Node
 	for _, n := range readNodesByKind(s, basetypes.KindFunction) {
@@ -1157,8 +1115,8 @@ func testNodesByKind(t *testing.T, factory Factory) {
 func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
 
 	e1 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e1.Line = 1
@@ -1177,11 +1135,11 @@ func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 	// the canonical matcher for both encodings.
 	e5 := mkEdge("a", "gortex::UNRS::Baz", basetypes.EdgeCalls)
 	e5.Line = 5
-	s.AddEdge(e1)
-	s.AddEdge(e2)
-	s.AddEdge(e3)
-	s.AddEdge(e4)
-	s.AddEdge(e5)
+	s.AddEdgeContext(conformanceContext, e1)
+	s.AddEdgeContext(conformanceContext, e2)
+	s.AddEdgeContext(conformanceContext, e3)
+	s.AddEdgeContext(conformanceContext, e4)
+	s.AddEdgeContext(conformanceContext, e5)
 
 	var unres []*basetypes.Edge
 	for _, e := range readUnresolvedEdges(s) {
@@ -1227,9 +1185,9 @@ func testEmptyStore(t *testing.T, factory Factory) {
 func testGetNodesByIDs(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("a.go::Bar", "Bar", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b.go::Baz", "Baz", "b.go", basetypes.KindType))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Bar", "Bar", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b.go::Baz", "Baz", "b.go", basetypes.KindType))
 
 	got := readNodesByIDs(s, []string{"a.go::Foo", "b.go::Baz", "missing", "a.go::Bar", "a.go::Foo"})
 	if len(got) != 3 {
@@ -1260,9 +1218,9 @@ func testGetNodesByIDs(t *testing.T, factory Factory) {
 func testFindNodesByNames(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	s.AddNode(mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b.go::Foo", "Foo", "b.go", basetypes.KindFunction))
-	s.AddNode(mkNode("c.go::Bar", "Bar", "c.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a.go::Foo", "Foo", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b.go::Foo", "Foo", "b.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c.go::Bar", "Bar", "c.go", basetypes.KindFunction))
 
 	got := readFindNodesByNames(s, []string{"Foo", "Missing", "Bar", "Foo"})
 	if len(got) != 2 {
@@ -1303,15 +1261,15 @@ func testGetEdgesByNodeIDs(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	// Nodes
-	s.AddNode(mkNode("a", "A", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("b", "B", "x.go", basetypes.KindFunction))
-	s.AddNode(mkNode("c", "C", "y.go", basetypes.KindFunction))
-	s.AddNode(mkNode("d", "D", "y.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("b", "B", "x.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("c", "C", "y.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("d", "D", "y.go", basetypes.KindFunction))
 	// Edges: a→b, a→c, b→c, d→c (so c has 3 in-edges, a has 2 out-edges).
-	s.AddEdge(mkEdge("a", "b", basetypes.EdgeCalls))
-	s.AddEdge(mkEdge("a", "c", basetypes.EdgeCalls))
-	s.AddEdge(mkEdge("b", "c", basetypes.EdgeCalls))
-	s.AddEdge(mkEdge("d", "c", basetypes.EdgeReferences))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("a", "c", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("b", "c", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("d", "c", basetypes.EdgeReferences))
 
 	// --- GetOutEdgesByNodeIDs ---
 	outMap := readOutEdgesByNodeIDs(s, []string{"a", "b", "d", "missing", "a"})
@@ -1376,7 +1334,7 @@ func testGetEdgesByNodeIDs(t *testing.T, factory Factory) {
 }
 
 // testSymbolBundleSearcher exercises the optional
-// graph_store.SymbolBundleSearcher capability. The interface is opt-in
+// graph_store.ContextSymbolBundleSearcher capability. The interface is opt-in
 // (today only the disk backend implements it; the in-memory
 // *Graph deliberately leaves it unimplemented so the engine's
 // fallback path stays exercised) �?backends without the capability
@@ -1434,7 +1392,7 @@ func edgeKeys(es []*basetypes.Edge) []string {
 }
 
 // testDeadCodeCandidator exercises the optional
-// graph_store.DeadCodeCandidator capability. Builds a small graph with
+// graph_store.ContextDeadCodeCandidator capability. Builds a small graph with
 // nodes that fall into each filter case the analyzer cares about:
 //
 //   - zero in-edges (dead).
@@ -1447,23 +1405,23 @@ func edgeKeys(es []*basetypes.Edge) []string {
 func testDeadCodeCandidator(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	dc, ok := s.ConformanceStore.(graph_store.DeadCodeCandidator)
+	dc, ok := s.ConformanceStore.(graph_store.ContextDeadCodeCandidator)
 	if !ok {
-		t.Skip("backend does not implement graph_store.DeadCodeCandidator")
+		t.Skip("backend does not implement graph_store.ContextDeadCodeCandidator")
 	}
 
 	// Functions: AliveFunc (called), DeadFunc (no in-edges),
 	// ReadOnlyFunc (only EdgeReads �?disallowed for KindFunction).
-	s.AddNode(mkNode("AliveFunc", "AliveFunc", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("DeadFunc", "DeadFunc", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("ReadOnlyFunc", "ReadOnlyFunc", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("Caller", "Caller", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("AliveFunc", "AliveFunc", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("DeadFunc", "DeadFunc", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("ReadOnlyFunc", "ReadOnlyFunc", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("Caller", "Caller", "a.go", basetypes.KindFunction))
 	// Types: AliveType (referenced), DeadType (no in-edges).
-	s.AddNode(mkNode("AliveType", "AliveType", "b.go", basetypes.KindType))
-	s.AddNode(mkNode("DeadType", "DeadType", "b.go", basetypes.KindType))
+	s.AddNodeContext(conformanceContext, mkNode("AliveType", "AliveType", "b.go", basetypes.KindType))
+	s.AddNodeContext(conformanceContext, mkNode("DeadType", "DeadType", "b.go", basetypes.KindType))
 	// Methods: AliveMethod (called), DeadMethod (no in-edges).
-	s.AddNode(mkNode("AliveMethod", "AliveMethod", "c.go", basetypes.KindMethod))
-	s.AddNode(mkNode("DeadMethod", "DeadMethod", "c.go", basetypes.KindMethod))
+	s.AddNodeContext(conformanceContext, mkNode("AliveMethod", "AliveMethod", "c.go", basetypes.KindMethod))
+	s.AddNodeContext(conformanceContext, mkNode("DeadMethod", "DeadMethod", "c.go", basetypes.KindMethod))
 
 	// Edges that exercise the per-kind allowlist.
 	e1 := mkEdge("Caller", "AliveFunc", basetypes.EdgeCalls)
@@ -1474,10 +1432,10 @@ func testDeadCodeCandidator(t *testing.T, factory Factory) {
 	e3.Line = 3
 	e4 := mkEdge("Caller", "AliveType", basetypes.EdgeReferences)
 	e4.Line = 4
-	s.AddEdge(e1)
-	s.AddEdge(e2)
-	s.AddEdge(e3)
-	s.AddEdge(e4)
+	s.AddEdgeContext(conformanceContext, e1)
+	s.AddEdgeContext(conformanceContext, e2)
+	s.AddEdgeContext(conformanceContext, e3)
+	s.AddEdgeContext(conformanceContext, e4)
 
 	// Per-kind allowlist mirrors other.incomingUsageKinds for the
 	// three kinds under test. Functions are alive on Calls/References;
@@ -1493,7 +1451,10 @@ func testDeadCodeCandidator(t *testing.T, factory Factory) {
 		basetypes.KindType:     {basetypes.EdgeReferences, basetypes.EdgeInstantiates},
 	}
 
-	got := dc.DeadCodeCandidates(allowedKinds, allowedInEdges)
+	got, err := dc.DeadCodeCandidatesContext(conformanceContext, allowedKinds, allowedInEdges)
+	if err != nil {
+		t.Fatalf("DeadCodeCandidates: %v", err)
+	}
 	gotIDs := sortNodeIDs(got)
 	// Caller has zero in-edges of any kind, so it surfaces too �?the
 	// analyzer's per-kind allowlist would also flag it as a candidate
@@ -1505,7 +1466,9 @@ func testDeadCodeCandidator(t *testing.T, factory Factory) {
 	}
 
 	// Empty kind list returns nothing �?never the whole graph_store.
-	if got := dc.DeadCodeCandidates(nil, allowedInEdges); len(got) != 0 {
+	if got, err := dc.DeadCodeCandidatesContext(conformanceContext, nil, allowedInEdges); err != nil {
+		t.Fatalf("DeadCodeCandidates(nil): %v", err)
+	} else if len(got) != 0 {
 		t.Fatalf("DeadCodeCandidates(nil) = %d, want 0", len(got))
 	}
 
@@ -1515,7 +1478,10 @@ func testDeadCodeCandidator(t *testing.T, factory Factory) {
 	anyKind := map[basetypes.NodeKind][]basetypes.EdgeKind{
 		basetypes.KindFunction: nil,
 	}
-	gotAny := dc.DeadCodeCandidates([]basetypes.NodeKind{basetypes.KindFunction}, anyKind)
+	gotAny, err := dc.DeadCodeCandidatesContext(conformanceContext, []basetypes.NodeKind{basetypes.KindFunction}, anyKind)
+	if err != nil {
+		t.Fatalf("DeadCodeCandidates(any-kind): %v", err)
+	}
 	gotAnyIDs := sortNodeIDs(gotAny)
 	wantAny := []string{"Caller", "DeadFunc"}
 	if fmt.Sprint(gotAnyIDs) != fmt.Sprint(wantAny) {
@@ -1542,7 +1508,7 @@ func testDeadCodeCandidator(t *testing.T, factory Factory) {
 //   - unknown id (must be elided).
 //
 // testNodeFanAggregator exercises the optional
-// basetypes.NodeFanAggregator capability. Builds a small graph that
+// graph_store.ContextNodeFanAggregator capability. Builds a small graph that
 // exercises the per-direction kind filter independently:
 //
 //   - Hub: high fan-in (Calls + References) AND high fan-out (Calls).
@@ -1554,19 +1520,19 @@ func testDeadCodeCandidator(t *testing.T, factory Factory) {
 func testNodeFanAggregator(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	fa, ok := s.ConformanceStore.(graph_store.NodeFanAggregator)
+	fa, ok := s.ConformanceStore.(graph_store.ContextNodeFanAggregator)
 	if !ok {
-		t.Skip("backend does not implement basetypes.NodeFanAggregator")
+		t.Skip("backend does not implement graph_store.ContextNodeFanAggregator")
 	}
 
-	s.AddNode(mkNode("Hub", "Hub", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("Leaf", "Leaf", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("ReadHeavy", "ReadHeavy", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("CallerOnly", "CallerOnly", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("Target1", "Target1", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("Target2", "Target2", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("Src1", "Src1", "a.go", basetypes.KindFunction))
-	s.AddNode(mkNode("Src2", "Src2", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("Hub", "Hub", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("Leaf", "Leaf", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("ReadHeavy", "ReadHeavy", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("CallerOnly", "CallerOnly", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("Target1", "Target1", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("Target2", "Target2", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("Src1", "Src1", "a.go", basetypes.KindFunction))
+	s.AddNodeContext(conformanceContext, mkNode("Src2", "Src2", "a.go", basetypes.KindFunction))
 
 	// Hub: 2 incoming Calls + 1 incoming Reference + 2 outgoing
 	// Calls + 1 outgoing Reference. With fan-in=Calls+Refs and
@@ -1574,7 +1540,7 @@ func testNodeFanAggregator(t *testing.T, factory Factory) {
 	add := func(from, to string, kind basetypes.EdgeKind, line int) {
 		e := mkEdge(from, to, kind)
 		e.Line = line
-		s.AddEdge(e)
+		s.AddEdgeContext(conformanceContext, e)
 	}
 	add("Src1", "Hub", basetypes.EdgeCalls, 1)
 	add("Src2", "Hub", basetypes.EdgeCalls, 2)
@@ -1591,10 +1557,13 @@ func testNodeFanAggregator(t *testing.T, factory Factory) {
 	add("CallerOnly", "Target1", basetypes.EdgeCalls, 9)
 
 	ids := []string{"Hub", "Leaf", "ReadHeavy", "CallerOnly", "unknown::id"}
-	rows := fa.NodeFanCounts(ids,
+	rows, err := fa.NodeFanCountsContext(conformanceContext, ids,
 		[]basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeReferences},
 		[]basetypes.EdgeKind{basetypes.EdgeCalls},
 	)
+	if err != nil {
+		t.Fatalf("NodeFanCounts: %v", err)
+	}
 
 	byID := make(map[string]graph_store.NodeFanRow, len(rows))
 	for _, r := range rows {
@@ -1624,12 +1593,17 @@ func testNodeFanAggregator(t *testing.T, factory Factory) {
 	}
 
 	// Empty ids returns nil.
-	if got := fa.NodeFanCounts(nil, []basetypes.EdgeKind{basetypes.EdgeCalls}, nil); len(got) != 0 {
+	if got, err := fa.NodeFanCountsContext(conformanceContext, nil, []basetypes.EdgeKind{basetypes.EdgeCalls}, nil); err != nil {
+		t.Fatalf("NodeFanCounts(nil): %v", err)
+	} else if len(got) != 0 {
 		t.Fatalf("NodeFanCounts(nil) = %d, want 0", len(got))
 	}
 
 	// Empty kind sets �?all-zero rows for known ids only.
-	zeros := fa.NodeFanCounts([]string{"Hub", "unknown::id"}, nil, nil)
+	zeros, err := fa.NodeFanCountsContext(conformanceContext, []string{"Hub", "unknown::id"}, nil, nil)
+	if err != nil {
+		t.Fatalf("NodeFanCounts(empty kinds): %v", err)
+	}
 	if len(zeros) != 1 {
 		t.Fatalf("NodeFanCounts(empty kinds) = %d rows, want 1 (Hub only)", len(zeros))
 	}
@@ -1991,17 +1965,17 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	s := newConformanceStore(t, factory)
 
 	const bridgeFile = "contracts://bridges"
-	s.AddNode(&basetypes.Node{
+	s.AddNodeContext(conformanceContext, &basetypes.Node{
 		ID: "http::GET::/v1/users", Kind: basetypes.KindContract,
 		Name: "http::GET::/v1/users", FilePath: "svc-a/routes.go",
 		Language: basetypes.LanguageContract, RepoPrefix: "svc-a",
 	})
-	s.AddNode(&basetypes.Node{
+	s.AddNodeContext(conformanceContext, &basetypes.Node{
 		ID: "grpc::Users::GetUser", Kind: basetypes.KindContract,
 		Name: "grpc::Users::GetUser", FilePath: "svc-b/client.go",
 		Language: basetypes.LanguageContract, RepoPrefix: "svc-b",
 	})
-	s.AddNode(&basetypes.Node{
+	s.AddNodeContext(conformanceContext, &basetypes.Node{
 		ID: "bridge::http::GET::/v1/users", Kind: basetypes.KindContractBridge,
 		Name: "GET /v1/users", FilePath: bridgeFile,
 		Language: basetypes.LanguageContract, RepoPrefix: "svc-a",
@@ -2014,12 +1988,12 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 			basetypes.MetaCrossRepo:     true,
 		},
 	})
-	s.AddEdge(&basetypes.Edge{
+	s.AddEdgeContext(conformanceContext, &basetypes.Edge{
 		From: "bridge::http::GET::/v1/users", To: "http::GET::/v1/users",
 		Kind: basetypes.EdgeBridges, SourceFile: bridgeFile,
 		Meta: map[string]any{basetypes.MetaSide: "both"},
 	})
-	s.AddEdge(&basetypes.Edge{
+	s.AddEdgeContext(conformanceContext, &basetypes.Edge{
 		From: "bridge::http::GET::/v1/users", To: "grpc::Users::GetUser",
 		Kind: basetypes.EdgeBridges, SourceFile: bridgeFile,
 		Meta: map[string]any{basetypes.MetaSide: "consumer"},
@@ -2084,7 +2058,10 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	// Evicting the synthetic bridge file must drop the bridge node and
 	// its edges while leaving the contract nodes untouched �?this is
 	// the idempotency mechanism the materialisation pass relies on.
-	nodesRemoved, edgesRemoved := s.EvictFile(bridgeFile)
+	nodesRemoved, edgesRemoved, err := s.EvictFileContext(conformanceContext, bridgeFile)
+	if err != nil {
+		t.Fatalf("EvictFile: %v", err)
+	}
 	if nodesRemoved != 1 {
 		t.Fatalf("EvictFile removed %d nodes, want 1", nodesRemoved)
 	}

@@ -13,7 +13,7 @@ func (g *Graph) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	result := g.QueryNodes(query)
+	result := g.queryNodes(query)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ func (g *Graph) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 // QueryNodes implements the optional structured node-query capability. The
 // memory backend keeps the reference semantics; SQLite pushes the same filters
 // into SQL to avoid materializing the full graph.
-func (g *Graph) QueryNodes(query graph_store.NodeQuery) []*basetypes.Node {
+func (g *Graph) queryNodes(query graph_store.NodeQuery) []*basetypes.Node {
 	matched := make([]*basetypes.Node, 0)
 	for _, node := range g.allNodes() {
 		if nodeMatchesQuery(node, query) {

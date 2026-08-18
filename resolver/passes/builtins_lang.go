@@ -22,7 +22,7 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.Store) (int, err
 		if e == nil {
 			continue
 		}
-		tn, ok, err := languageBuiltinTarget(g, e)
+		tn, ok, err := languageBuiltinTarget(ctx, g, e)
 		if err != nil {
 			return count, err
 		}
@@ -47,7 +47,7 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.Store) (int, err
 	return count, nil
 }
 
-func languageBuiltinTarget(g graph_store.Store, e *basetypes.Edge) (basetypes.ToNode, bool, error) {
+func languageBuiltinTarget(ctx context.Context, g graph_store.Store, e *basetypes.Edge) (basetypes.ToNode, bool, error) {
 	targetNode := basetypes.ParseUnifiedNodeID(e.To)
 	if targetNode.IsResolved {
 		return basetypes.ToNode{}, false, nil
@@ -55,7 +55,7 @@ func languageBuiltinTarget(g graph_store.Store, e *basetypes.Edge) (basetypes.To
 	lang := targetNode.Language
 	if lang == "" {
 		var err error
-		lang, err = callerLanguage(g, e.From)
+		lang, err = callerLanguage(ctx, g, e.From)
 		if err != nil {
 			return basetypes.ToNode{}, false, err
 		}
@@ -135,8 +135,8 @@ func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.Store, tn base
 	})
 }
 
-func callerLanguage(g graph_store.Store, nodeID string) (string, error) {
-	n, err := graph_store.ReadNodeStrict(context.Background(), g, nodeID)
+func callerLanguage(ctx context.Context, g graph_store.Store, nodeID string) (string, error) {
+	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
 		return "", err
 	}

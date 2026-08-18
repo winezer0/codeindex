@@ -1,6 +1,7 @@
 package dataflow
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -34,12 +35,12 @@ const refineOwner = "main.go::F"
 func refineGraph(t *testing.T) *graph_memory.Graph {
 	t.Helper()
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{
+	g.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: refineOwner, Kind: basetypes.KindFunction, Name: "F",
 		FilePath: "main.go", Language: "go", StartLine: 1, EndLine: 7,
 	})
 	add := func(id string, kind basetypes.NodeKind, name string, line int) {
-		g.AddNode(&basetypes.Node{
+		g.AddNodeContext(context.Background(), &basetypes.Node{
 			ID: id, Kind: kind, Name: name,
 			FilePath: "main.go", Language: "go", StartLine: line, EndLine: line,
 		})
@@ -50,7 +51,7 @@ func refineGraph(t *testing.T) *graph_memory.Graph {
 	add(refineOwner+"#local:d@+5", basetypes.KindLocal, "d", 5)
 
 	flow := func(from, to string, line int) {
-		g.AddEdge(&basetypes.Edge{
+		g.AddEdgeContext(context.Background(), &basetypes.Edge{
 			From: from, To: to, Kind: basetypes.EdgeValueFlow,
 			SourceFile: "main.go", Line: line, Origin: basetypes.OriginASTResolved,
 		})
@@ -129,12 +130,12 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 	// refinement the pruned path's confidence drops, so the confirmed
 	// route must rank first.
 	g := refineGraph(t)
-	g.AddNode(&basetypes.Node{
+	g.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "main.go::Sink", Kind: basetypes.KindFunction, Name: "Sink",
 		FilePath: "main.go", Language: "go", StartLine: 20, EndLine: 22,
 	})
 	for _, from := range []string{refineOwner + "#local:c@+3", refineOwner + "#local:d@+5"} {
-		g.AddEdge(&basetypes.Edge{
+		g.AddEdgeContext(context.Background(), &basetypes.Edge{
 			From: from, To: "main.go::Sink", Kind: basetypes.EdgeValueFlow,
 			SourceFile: "main.go", Origin: basetypes.OriginASTResolved,
 		})
@@ -162,16 +163,16 @@ func TestRefinerRanksConfirmedAbovePruned(t *testing.T) {
 func TestRefinerConfirmsPositionalParamFlow(t *testing.T) {
 	g := graph_memory.New()
 	owner := "shape.go::F"
-	g.AddNode(&basetypes.Node{
+	g.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: owner, Kind: basetypes.KindFunction, Name: "F",
 		FilePath: "shape.go", Language: "go", StartLine: 1, EndLine: 4,
 	})
 	// Param ID with a positional disambiguator, as Python/TS/etc emit.
 	paramID := owner + "#param:a@0"
 	localID := owner + "#local:b@+2"
-	g.AddNode(&basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "a", FilePath: "shape.go", Language: "go", StartLine: 1, EndLine: 1})
-	g.AddNode(&basetypes.Node{ID: localID, Kind: basetypes.KindLocal, Name: "b", FilePath: "shape.go", Language: "go", StartLine: 2, EndLine: 2})
-	g.AddEdge(&basetypes.Edge{From: paramID, To: localID, Kind: basetypes.EdgeValueFlow, SourceFile: "shape.go", Line: 2, Origin: basetypes.OriginASTResolved})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: paramID, Kind: basetypes.KindParam, Name: "a", FilePath: "shape.go", Language: "go", StartLine: 1, EndLine: 1})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: localID, Kind: basetypes.KindLocal, Name: "b", FilePath: "shape.go", Language: "go", StartLine: 2, EndLine: 2})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: paramID, To: localID, Kind: basetypes.EdgeValueFlow, SourceFile: "shape.go", Line: 2, Origin: basetypes.OriginASTResolved})
 
 	resolve := func(fn *basetypes.Node) (FuncSource, error) {
 		return FuncSource{Src: []byte("func F(a int) int {\n\tb := a\n\treturn b\n}"), StartLine: 1}, nil
@@ -193,19 +194,19 @@ func TestRefinerSinksPrunedBelowLongerConfirmed(t *testing.T) {
 	// build a longer confirmed route a → b → c → sink (3 hops) to the
 	// same sink, so the pruned path is strictly shorter.
 	g := refineGraph(t)
-	g.AddNode(&basetypes.Node{
+	g.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "main.go::Sink", Kind: basetypes.KindFunction, Name: "Sink",
 		FilePath: "main.go", Language: "go", StartLine: 20, EndLine: 22,
 	})
 	// Shorter pruned route: b@+2 → d@+5 → Sink (2 hops, first hop pruned).
-	g.AddEdge(&basetypes.Edge{From: refineOwner + "#local:d@+5", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineOwner + "#local:d@+5", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
 	// Longer confirmed route: b@+2 → c@+3 → Sink (2 hops) — but make it
 	// genuinely longer by routing through an extra confirmed local.
 	// c@+3 is live, so b→c is confirmed; c→Sink is out of scope
 	// (unmarked, not pruned). Add an intermediate to force length 3.
-	g.AddNode(&basetypes.Node{ID: "main.go::Mid", Kind: basetypes.KindFunction, Name: "Mid", FilePath: "main.go", Language: "go", StartLine: 15, EndLine: 16})
-	g.AddEdge(&basetypes.Edge{From: refineOwner + "#local:c@+3", To: "main.go::Mid", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
-	g.AddEdge(&basetypes.Edge{From: "main.go::Mid", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go::Mid", Kind: basetypes.KindFunction, Name: "Mid", FilePath: "main.go", Language: "go", StartLine: 15, EndLine: 16})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: refineOwner + "#local:c@+3", To: "main.go::Mid", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "main.go::Mid", To: "main.go::Sink", Kind: basetypes.EdgeValueFlow, SourceFile: "main.go", Origin: basetypes.OriginASTResolved})
 
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, nil), 0))
 	paths := e.FlowBetween(refineOwner+"#local:b@+2", "main.go::Sink", 0, 0)
@@ -256,9 +257,9 @@ func TestRefinerLeavesOutOfScopeHopsUnmarked(t *testing.T) {
 	// of refinement scope and stay unmarked.
 	g := graph_memory.New()
 	for _, id := range []string{"A", "B"} {
-		g.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id, FilePath: "x.go", Language: "go", StartLine: 1, EndLine: 2})
+		g.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id, FilePath: "x.go", Language: "go", StartLine: 1, EndLine: 2})
 	}
-	g.AddEdge(&basetypes.Edge{From: "A", To: "B", Kind: basetypes.EdgeValueFlow, SourceFile: "x.go", Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "A", To: "B", Kind: basetypes.EdgeValueFlow, SourceFile: "x.go", Origin: basetypes.OriginASTResolved})
 
 	resolverCalls := 0
 	e := New(g).WithRefiner(NewRefiner(g, fixtureResolver(t, &resolverCalls), 0))

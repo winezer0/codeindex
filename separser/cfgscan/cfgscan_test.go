@@ -1,6 +1,7 @@
 package cfgscan
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -10,7 +11,7 @@ import (
 )
 
 type testExtractor interface {
-	Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract
+	Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract
 	SupportedLanguages() []string
 }
 
@@ -104,7 +105,7 @@ paths:
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tt.extractor.Extract(tt.filePath, []byte(tt.source), memstore.New())
+			got := tt.extractor.Extract(context.Background(), tt.filePath, []byte(tt.source), memstore.New())
 
 			require.NotEmpty(t, got)
 			require.Equal(t, tt.wantID, got[0].ID)
@@ -136,7 +137,7 @@ func TestCfgScanExtractors_NoMatch(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := tt.extractor.Extract(tt.filePath, []byte(tt.source), memstore.New())
+			got := tt.extractor.Extract(context.Background(), tt.filePath, []byte(tt.source), memstore.New())
 
 			require.Empty(t, got)
 		})

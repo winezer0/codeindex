@@ -1,7 +1,6 @@
 package resolver
 
 import (
-	"context"
 	"path"
 	"sort"
 
@@ -10,7 +9,7 @@ import (
 )
 
 func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) error {
-	edges, err := graph_store.ReadAllEdgesStrict(context.Background(), g)
+	edges, err := graph_store.ReadAllEdgesStrict(ctx.runContext(), g)
 	if err != nil {
 		return err
 	}

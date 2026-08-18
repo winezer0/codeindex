@@ -29,7 +29,7 @@ func (h *HTTPExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans HTTP route patterns in source code and returns contracts.
-func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang := detectLanguage(filePath)
 	if markers, ok := prefilterMarkers[lang]; ok && !hasAny(src, markers) {
 		if !mentionsAnyAlias(src, h.ClientAliases) {
@@ -40,11 +40,17 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Cont
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
-	fileNodes, _ := store.GetFileNodesContext(context.Background(), filePath)
+	fileNodes, err := store.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil
+	}
 	if len(fileNodes) == 0 {
 		normalizedPath := filepath.ToSlash(filePath)
 		if normalizedPath != filePath {
-			fileNodes, _ = store.GetFileNodesContext(context.Background(), normalizedPath)
+			fileNodes, err = store.GetFileNodesContext(ctx, normalizedPath)
+			if err != nil {
+				return nil
+			}
 		}
 	}
 	sort.Slice(fileNodes, func(i, j int) bool {

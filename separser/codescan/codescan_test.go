@@ -1,6 +1,7 @@
 package codescan
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/separser/contractmodel"
@@ -17,10 +18,10 @@ func main() {
 	http.Handle("POST /api/posts", postHandler)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: basetypes.LanguageGo})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
-	contracts := h.Extract("main.go", []byte(src), store)
+	contracts := h.Extract(context.Background(), "main.go", []byte(src), store)
 
 	if len(contracts) != 2 {
 		t.Fatalf("expected 2 HTTP contracts, got %d", len(contracts))
@@ -43,10 +44,10 @@ func setup(r *gin.Engine) {
 	r.DELETE("/users/:id", deleteUser)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: basetypes.LanguageGo})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
-	contracts := h.Extract("routes.go", []byte(src), store)
+	contracts := h.Extract(context.Background(), "routes.go", []byte(src), store)
 
 	if len(contracts) < 3 {
 		t.Fatalf("expected at least 3 gin routes, got %d", len(contracts))
@@ -59,9 +60,9 @@ func setup(r *gin.Engine) {
 	r.GET("/users", external.GetUsers)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "setup", Kind: basetypes.KindFunction, Name: "setup", FilePath: "routes.go", StartLine: 1, EndLine: 4})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "setup", Kind: basetypes.KindFunction, Name: "setup", FilePath: "routes.go", StartLine: 1, EndLine: 4})
 
-	contracts := (&HTTPExtractor{}).Extract("routes.go", []byte(src), store)
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
 	if len(contracts) == 0 {
 		t.Fatal("expected HTTP contract")
 	}
@@ -79,10 +80,10 @@ func TestHTTPExtractor_NoMatch(t *testing.T) {
 	src := `package main
 func hello() string { return "world" }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: basetypes.LanguageGo})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
-	contracts := h.Extract("main.go", []byte(src), store)
+	contracts := h.Extract(context.Background(), "main.go", []byte(src), store)
 
 	if len(contracts) != 0 {
 		t.Fatalf("expected 0 contracts for non-HTTP code, got %d", len(contracts))
@@ -98,10 +99,10 @@ func call() {
 	http.Post("https://api.example.com/users", "application/json", nil)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, Name: "client.go", FilePath: "client.go", Language: basetypes.LanguageGo})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, Name: "client.go", FilePath: "client.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{ClientAliases: []string{"http"}}
-	contracts := h.Extract("client.go", []byte(src), store)
+	contracts := h.Extract(context.Background(), "client.go", []byte(src), store)
 
 	if len(contracts) == 0 {
 		t.Fatal("expected consumer contracts from client aliases")
@@ -111,12 +112,12 @@ func call() {
 // TestHTTPExtractor_ConsumerBindsToSlashPathSymbol verifies Windows path normalization.
 func TestHTTPExtractor_ConsumerBindsToSlashPathSymbol(t *testing.T) {
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "client", Kind: basetypes.KindFunction, Name: "FetchUsers",
 		QualName: "client.FetchUsers", FilePath: "client/api.go", StartLine: 1, EndLine: 5,
 	})
 
-	contracts := (&HTTPExtractor{}).Extract("client\\api.go", []byte(`package client
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "client\\api.go", []byte(`package client
 import "net/http"
 func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 `), store)
@@ -132,10 +133,10 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
 	src := `r.GET("/users/:id", getUser)`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: basetypes.LanguageGo})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: basetypes.LanguageGo})
 
 	h := &HTTPExtractor{}
-	contracts := h.Extract("routes.go", []byte(src), store)
+	contracts := h.Extract(context.Background(), "routes.go", []byte(src), store)
 
 	found := false
 	for _, c := range contracts {
@@ -163,7 +164,7 @@ service UserService {
 	store := memstore.New()
 
 	g := &GRPCExtractor{}
-	contracts := g.Extract("user.proto", []byte(src), store)
+	contracts := g.Extract(context.Background(), "user.proto", []byte(src), store)
 
 	if len(contracts) != 2 {
 		t.Fatalf("expected 2 gRPC contracts, got %d", len(contracts))
@@ -180,7 +181,7 @@ func hello() {}`
 	store := memstore.New()
 
 	g := &GRPCExtractor{}
-	contracts := g.Extract("main.go", []byte(src), store)
+	contracts := g.Extract(context.Background(), "main.go", []byte(src), store)
 
 	if len(contracts) != 0 {
 		t.Fatalf("expected 0 gRPC contracts, got %d", len(contracts))
@@ -194,9 +195,9 @@ func call(ctx context.Context, conn *grpc.ClientConn) {
 	userClient.GetUser(ctx, req)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
 
-	contracts := (&GRPCExtractor{}).Extract("client.go", []byte(src), store)
+	contracts := (&GRPCExtractor{}).Extract(context.Background(), "client.go", []byte(src), store)
 	got := findTestContract(contracts, contractmodel.ContractGRPC, contractmodel.RoleConsumer)
 
 	if got == nil {
@@ -222,7 +223,7 @@ type Mutation {
 	store := memstore.New()
 
 	g := &GraphQLExtractor{}
-	contracts := g.Extract("schema.graphql", []byte(src), store)
+	contracts := g.Extract(context.Background(), "schema.graphql", []byte(src), store)
 
 	if len(contracts) < 3 {
 		t.Fatalf("expected at least 3 GraphQL contracts, got %d", len(contracts))
@@ -240,10 +241,10 @@ const query = ` + "`" + `
 func fetchUser() {}
 `
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "resolver.go", Kind: basetypes.KindFunction, Name: "fetchUser", FilePath: "resolver.go", Language: basetypes.LanguageGo, StartLine: 5})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "resolver.go", Kind: basetypes.KindFunction, Name: "fetchUser", FilePath: "resolver.go", Language: basetypes.LanguageGo, StartLine: 5})
 
 	g := &GraphQLExtractor{}
-	contracts := g.Extract("resolver.go", []byte(src), store)
+	contracts := g.Extract(context.Background(), "resolver.go", []byte(src), store)
 
 	found := false
 	for _, c := range contracts {
@@ -263,7 +264,7 @@ func hello() {}`
 	store := memstore.New()
 
 	g := &GraphQLExtractor{}
-	contracts := g.Extract("main.go", []byte(src), store)
+	contracts := g.Extract(context.Background(), "main.go", []byte(src), store)
 
 	if len(contracts) != 0 {
 		t.Fatalf("expected 0 GraphQL contracts, got %d", len(contracts))
@@ -277,9 +278,9 @@ func call(ctx context.Context) {
 	client.GetUser(ctx, req)
 }`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "call", Kind: basetypes.KindFunction, Name: "call", FilePath: "client.go", StartLine: 2})
 
-	contracts := (&ThriftExtractor{}).Extract("client.go", []byte(src), store)
+	contracts := (&ThriftExtractor{}).Extract(context.Background(), "client.go", []byte(src), store)
 	got := findTestContract(contracts, contractmodel.ContractThrift, contractmodel.RoleConsumer)
 
 	if got == nil {
@@ -300,7 +301,7 @@ func call(conn Conn) {
     userClient := pb.NewUserServiceClient(conn)
     userClient.GetUser(ctx, req)
 }`
-	contracts := (&ThriftExtractor{}).Extract("client.go", []byte(src), memstore.New())
+	contracts := (&ThriftExtractor{}).Extract(context.Background(), "client.go", []byte(src), memstore.New())
 
 	if got := findTestContract(contracts, contractmodel.ContractThrift, contractmodel.RoleConsumer); got != nil {
 		t.Fatalf("unexpected Thrift consumer: %+v", got)
@@ -312,12 +313,12 @@ func TestHandlerBindExtractor_BindsControllerActionSymbol(t *testing.T) {
   get '/users/:id', to: 'users#show'
 end`
 	store := memstore.New()
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "UsersController.show", Kind: basetypes.KindMethod, Name: "show",
 		QualName: "UsersController.show", FilePath: "app/controllers/users_controller.rb",
 	})
 
-	contracts := (&HandlerBindExtractor{}).Extract("config/routes.rb", []byte(src), store)
+	contracts := (&HandlerBindExtractor{}).Extract(context.Background(), "config/routes.rb", []byte(src), store)
 	got := findTestContract(contracts, contractmodel.ContractHTTP, contractmodel.RoleProvider)
 
 	if got == nil {

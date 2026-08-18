@@ -1,6 +1,7 @@
 package boundary
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -28,14 +29,14 @@ func mustCallerBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, dep
 func boundaryGraph() *graph_memory.Graph {
 	g := graph_memory.New()
 	for _, id := range []string{"A", "B", "C"} {
-		g.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindMethod, Name: id})
+		g.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindMethod, Name: id})
 	}
 	// A implements an interface method → caller-side dispatch boundary.
-	g.AddEdge(&basetypes.Edge{From: "A", To: "iface::I.M", Kind: basetypes.EdgeImplements, Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "A", To: "iface::I.M", Kind: basetypes.EdgeImplements, Origin: basetypes.OriginASTResolved})
 	// B calls an unresolved (dynamic-dispatch) target → callee-side floor.
-	g.AddEdge(&basetypes.Edge{From: "B", To: "UNRS::handler", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "B", To: "UNRS::handler", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
 	// C calls a stdlib stub → listed but not floor-making.
-	g.AddEdge(&basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Origin: basetypes.OriginASTResolved})
 	return g
 }
 

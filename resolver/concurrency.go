@@ -68,22 +68,32 @@ func (c ConcurrencyAnnotation) Any() bool {
 //     TS, Python, Rust, Kotlin, C# support identified async launch scenarios.
 //
 // Rule: when a node does not exist or cannot be found, returns a zero-value annotation directly.
-func ClassifyConcurrency(r graph_store.ContextReader, nodeID string) ConcurrencyAnnotation {
+func ClassifyConcurrency(ctx context.Context, r graph_store.ContextReader, nodeID string) (ConcurrencyAnnotation, error) {
 	var ann ConcurrencyAnnotation
-	node, _ := r.GetNodeContext(context.Background(), nodeID)
-	if r == nil || node == nil {
-		return ann
+	if err := ctx.Err(); err != nil {
+		return ann, err
 	}
-	if why := spawnedAsConcurrent(r, nodeID); why != "" {
+	node, err := r.GetNodeContext(ctx, nodeID)
+	if err != nil {
+		return ann, err
+	}
+	if r == nil || node == nil {
+		return ann, nil
+	}
+	if why, err := spawnedAsConcurrent(ctx, r, nodeID); err != nil {
+		return ann, err
+	} else if why != "" {
 		ann.CrossConcurrent = true
 		ann.CrossConcurrentWhy = why
 	}
-	if field, typeName := receiverLockField(r, node); field != "" {
+	if field, typeName, err := receiverLockField(ctx, r, node); err != nil {
+		return ann, err
+	} else if field != "" {
 		ann.SyncGuarded = true
 		ann.SyncGuardedWhy = "receiver type " + typeName +
 			" holds a lock (" + field + "); calls from here are presumptively lock-protected"
 	}
-	return ann
+	return ann, nil
 }
 
 // spawnedAsConcurrent checks whether the current node is launched asynchronously.
@@ -91,8 +101,11 @@ func ClassifyConcurrency(r graph_store.ContextReader, nodeID string) Concurrency
 // otherwise returns an empty string.
 // Prioritizes extracting the launch type (goroutine/async task/Promise/worker pool) from
 // relationship edge metadata and generates the corresponding description.
-func spawnedAsConcurrent(r graph_store.ContextReader, nodeID string) string {
-	edges, _ := r.GetInEdgesContext(context.Background(), nodeID)
+func spawnedAsConcurrent(ctx context.Context, r graph_store.ContextReader, nodeID string) (string, error) {
+	edges, err := r.GetInEdgesContext(ctx, nodeID)
+	if err != nil {
+		return "", err
+	}
 	for _, e := range edges {
 		if e.Kind != basetypes.EdgeSpawns {
 			continue
@@ -100,52 +113,61 @@ func spawnedAsConcurrent(r graph_store.ContextReader, nodeID string) string {
 		mode, _ := e.Meta[basetypes.MetaMode].(string)
 		switch mode {
 		case "goroutine":
-			return "launched as a goroutine — runs on a different goroutine than its caller"
+			return "launched as a goroutine — runs on a different goroutine than its caller", nil
 		case "async":
-			return "launched as an async task — runs off the caller's synchronous path"
+			return "launched as an async task — runs off the caller's synchronous path", nil
 		case "promise":
-			return "launched inside a promise — runs off the caller's synchronous path"
+			return "launched inside a promise — runs off the caller's synchronous path", nil
 		case "worker_pool":
-			return "dispatched to a worker pool — runs on a pool thread, not the caller's"
+			return "dispatched to a worker pool — runs on a pool thread, not the caller's", nil
 		default:
-			return "launched across a concurrency boundary (spawned), not called synchronously"
+			return "launched across a concurrency boundary (spawned), not called synchronously", nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 // receiverLockField finds the receiver/parent type that a method/closure belongs to,
 // and returns the first lock-type field name and type name under that type.
 // If the current node is not a method, the receiver type cannot be resolved,
 // or the type has no lock fields, uniformly returns ("", "").
-func receiverLockField(r graph_store.ContextReader, n *basetypes.Node) (field, typeName string) {
+func receiverLockField(ctx context.Context, r graph_store.ContextReader, n *basetypes.Node) (field, typeName string, err error) {
 	if n == nil || (n.Kind != basetypes.KindMethod && n.Kind != basetypes.KindClosure) {
-		return "", ""
+		return "", "", nil
 	}
 	// Find the owning subject via EdgeMemberOf ownership relationship.
 	// A closure's direct ownership is typically the enclosing function; this method performs
 	// an extra hop to ensure closures defined inside a method can still resolve to that
 	// method's receiver type.
-	typeNode := receiverTypeOf(r, n)
+	typeNode, err := receiverTypeOf(ctx, r, n)
+	if err != nil {
+		return "", "", err
+	}
 	if typeNode == nil {
-		return "", ""
+		return "", "", nil
 	}
 	// Iterate over all inbound ownership edges of the target type, filtering its subordinate fields.
-	edges, _ := r.GetInEdgesContext(context.Background(), typeNode.ID)
+	edges, err := r.GetInEdgesContext(ctx, typeNode.ID)
+	if err != nil {
+		return "", "", err
+	}
 	for _, e := range edges {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		fn, _ := r.GetNodeContext(context.Background(), e.From)
+		fn, err := r.GetNodeContext(ctx, e.From)
+		if err != nil {
+			return "", "", err
+		}
 		if fn == nil || fn.Kind != basetypes.KindField {
 			continue
 		}
 		ft, _ := fn.Meta[basetypes.MetaFieldType].(string)
 		if isLockTypeName(ft) {
-			return fn.Name, typeNode.Name
+			return fn.Name, typeNode.Name, nil
 		}
 	}
-	return "", ""
+	return "", "", nil
 }
 
 // receiverTypeOf resolves the type/interface node that a method or closure belongs to.
@@ -154,34 +176,46 @@ func receiverLockField(r graph_store.ContextReader, n *basetypes.Node) (field, t
 // jumps up one more level of ownership to ensure closures defined inside a method can also
 // trace back to that method's receiver type.
 // Performs at most two hops of lookup; returns nil if no type/interface node is found.
-func receiverTypeOf(r graph_store.ContextReader, n *basetypes.Node) *basetypes.Node {
-	edges, _ := r.GetOutEdgesContext(context.Background(), n.ID)
+func receiverTypeOf(ctx context.Context, r graph_store.ContextReader, n *basetypes.Node) (*basetypes.Node, error) {
+	edges, err := r.GetOutEdgesContext(ctx, n.ID)
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range edges {
 		if e.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
-		owner, _ := r.GetNodeContext(context.Background(), e.To)
+		owner, err := r.GetNodeContext(ctx, e.To)
+		if err != nil {
+			return nil, err
+		}
 		if owner == nil {
 			continue
 		}
 		if owner.Kind == basetypes.KindType || owner.Kind == basetypes.KindInterface {
-			return owner
+			return owner, nil
 		}
 		// Closure → enclosing method → receiver type (second hop).
 		if n.Kind == basetypes.KindClosure && owner.Kind == basetypes.KindMethod {
-			edges2, _ := r.GetOutEdgesContext(context.Background(), owner.ID)
+			edges2, err := r.GetOutEdgesContext(ctx, owner.ID)
+			if err != nil {
+				return nil, err
+			}
 			for _, e2 := range edges2 {
 				if e2.Kind != basetypes.EdgeMemberOf {
 					continue
 				}
-				t, _ := r.GetNodeContext(context.Background(), e2.To)
+				t, err := r.GetNodeContext(ctx, e2.To)
+				if err != nil {
+					return nil, err
+				}
 				if t != nil && (t.Kind == basetypes.KindType || t.Kind == basetypes.KindInterface) {
-					return t
+					return t, nil
 				}
 			}
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // isLockTypeName checks whether a field type string is a mutex-style synchronization primitive.

@@ -16,7 +16,7 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error)
 		return 0, nil
 	}
 	var edges []*basetypes.Edge
-	allEdges, err := graph_store.ReadAllEdgesStrict(context.Background(), r.graph)
+	allEdges, err := graph_store.ReadAllEdgesStrict(ctx.runContext(), r.graph)
 	if err != nil {
 		return 0, err
 	}
@@ -53,14 +53,18 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 		return r.resolveFromByCallsite(ctx, e, name)
 	case basetypes.EdgeReturnsTo:
 		resolved, err := r.resolveFromByCallsite(ctx, e, name)
-		if err != nil { return false, err }
+		if err != nil {
+			return false, err
+		}
 		if resolved {
 			return true, nil
 		}
 		return r.resolveValueFlowFromType(ctx, e, name), nil
 	case basetypes.EdgeValueFlow:
 		resolved, err := r.resolveFromByCallsite(ctx, e, name)
-		if err != nil { return false, err }
+		if err != nil {
+			return false, err
+		}
 		if resolved {
 			return true, nil
 		}
@@ -86,7 +90,7 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
 func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) (bool, error) {
 	for _, call := range ctx.callsiteCalls(e) {
-		matches, err := r.resolvedCallTargetNameMatches(call, targetName)
+		matches, err := r.resolvedCallTargetNameMatches(ctx, call, targetName)
 		if err != nil {
 			return false, err
 		}
@@ -110,11 +114,11 @@ func (r *Resolver) promoteReturnsToByCallsite(ctx *ResolverContext, e *basetypes
 }
 
 // resolvedCallTargetNameMatches checks whether the resolved call target matches the given name.
-func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetName string) (bool, error) {
+func (r *Resolver) resolvedCallTargetNameMatches(ctx *ResolverContext, call *basetypes.Edge, targetName string) (bool, error) {
 	if resolvedCallTargetMatches(call, targetName) {
 		return true, nil
 	}
-	node, err := graph_store.ReadNodeStrict(context.Background(), r.graph, call.To)
+	node, err := graph_store.ReadNodeStrict(ctx.runContext(), r.graph, call.To)
 	if err != nil {
 		return false, err
 	}

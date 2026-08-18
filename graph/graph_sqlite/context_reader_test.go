@@ -25,11 +25,11 @@ func TestContextReaderMatchesMemoryProvider(t *testing.T) {
 		{ID: "to", Kind: basetypes.KindFunction, Name: "To", FilePath: "b.go", Language: basetypes.LanguageGo},
 	}
 	edges := []*basetypes.Edge{{From: "from", To: "to", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, Via: "test"}}
-	memoryStore.AddBatch(nodes, edges)
+	memoryStore.AddBatchContext(context.Background(), nodes, edges)
 	for _, node := range nodes {
-		sqliteStore.AddNode(node)
+		sqliteStore.AddNodeContext(context.Background(), node)
 	}
-	sqliteStore.AddEdge(edges[0])
+	sqliteStore.AddEdgeContext(context.Background(), edges[0])
 
 	ctx := context.Background()
 	memoryNode, memoryErr := memoryStore.GetNodeContext(ctx, "from")

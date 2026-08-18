@@ -30,9 +30,13 @@ func NewCrossRepoResolverWithContext(ctx context.Context, g graph_store.Store) (
 		ctx = context.Background()
 	}
 	dirIdx, err := buildDirIndex(ctx, g)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	depIdx, err := buildDepModuleIndex(ctx, g)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	return &CrossRepoResolver{
 		g:      g,
 		ctx:    ctx,
@@ -49,9 +53,13 @@ func (cr *CrossRepoResolver) SetContext(ctx context.Context) error {
 	}
 	cr.ctx = ctx
 	dirIdx, err := buildDirIndex(ctx, cr.g)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	depIdx, err := buildDepModuleIndex(ctx, cr.g)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	cr.dirIdx = dirIdx
 	cr.depIdx = depIdx
 	return nil
@@ -64,7 +72,9 @@ func (cr *CrossRepoResolver) SetWorkspaceMembership(fn func(repoPrefix string) s
 func (cr *CrossRepoResolver) ResolveAll() (int, error) {
 	count := 0
 	edges, err := graph_store.ReadAllEdgesStrict(cr.ctx, cr.g)
-	if err != nil { return 0, err }
+	if err != nil {
+		return 0, err
+	}
 	for _, e := range edges {
 		if err := cr.ctx.Err(); err != nil {
 			return count, cr.ctx.Err()
@@ -75,13 +85,17 @@ func (cr *CrossRepoResolver) ResolveAll() (int, error) {
 		switch {
 		case e.Kind == basetypes.EdgeImports:
 			resolved, err := cr.resolveImport(e)
-			if err != nil { return count, err }
+			if err != nil {
+				return count, err
+			}
 			if resolved {
 				count++
 			}
 		case e.Kind == basetypes.EdgeCalls:
 			resolved, err := cr.resolveCall(e)
-			if err != nil { return count, err }
+			if err != nil {
+				return count, err
+			}
 			if resolved {
 				count++
 			}
@@ -100,7 +114,9 @@ func (cr *CrossRepoResolver) resolveImport(e *basetypes.Edge) (bool, error) {
 		return true, nil
 	}
 	callerRepo, err := callerPkgName(cr.ctx, cr.g, e.From)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	if mod := cr.depIdx.Lookup(callerRepo, importPath); mod != nil {
 		cr.rewriteEdge(e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved)
 		return true, nil
@@ -117,14 +133,20 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) (bool, error) {
 		return false, nil
 	}
 	wsID, err := callerWorkspace(cr.ctx, cr.g, e.From, cr.workspaceFn)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	cands, err := cr.cache.Candidates(cr.ctx, wsID, target)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	if len(cands) == 0 {
 		return false, nil
 	}
 	callerRepo, err := callerPkgName(cr.ctx, cr.g, e.From)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
 			cr.rewriteEdge(e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched)
@@ -135,7 +157,9 @@ func (cr *CrossRepoResolver) resolveCall(e *basetypes.Edge) (bool, error) {
 	if wsID != "" {
 		for _, c := range cands {
 			same, err := sameWorkspace(cr.ctx, cr.g, c.ID, wsID)
-			if err != nil { return false, err }
+			if err != nil {
+				return false, err
+			}
 			if same {
 				cr.rewriteEdge(e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
 				e.CrossRepo = true
@@ -173,7 +197,9 @@ func isResolved(to string) bool {
 
 func callerPkgName(ctx context.Context, g graph_store.Store, nodeID string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	if n == nil {
 		return "", nil
 	}
@@ -199,7 +225,9 @@ func extractCrossRepoName(nodeID string) string {
 
 func callerWorkspace(ctx context.Context, g graph_store.Store, nodeID string, wsFn func(string) string) (string, error) {
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	if n == nil {
 		return "", nil
 	}
@@ -217,7 +245,9 @@ func sameWorkspace(ctx context.Context, g graph_store.Store, nodeID, wsID string
 		return true, nil
 	}
 	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
-	if err != nil { return false, err }
+	if err != nil {
+		return false, err
+	}
 	if n == nil {
 		return false, nil
 	}

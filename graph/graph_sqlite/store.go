@@ -54,12 +54,6 @@ type Store struct {
 	shadowInsertNode *sql.Stmt
 	shadowInsertEdge *sql.Stmt
 
-	// resolveMu is the graph-parse coordination lock, held by cross-repo / temporal / external
-	// resolution flows to prevent interleaved edge-modification logic from producing corruption.
-	// Separated from writeMu: a resolution flow can hold it across multiple writes without blocking
-	// steady-state writes unrelated to the resolution.
-	resolveMu sync.Mutex
-
 	edgeIdentityRevs atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
 
 	// WAL prewrite-log background loop lifecycle control.
@@ -115,11 +109,8 @@ type Store struct {
 // Compile-time static assertion: *Store fully implements graph_store.Store.
 var _ graph_store.Store = (*Store)(nil)
 
-// ResolveMutex returns the graph-parse coordination mutex, used to serialize
-// edge-modification operations across cross-repo / temporal / external resolution flows.
-// Separated from writeMu: a resolution flow can hold it across multiple writes without
-// blocking steady-state writes unrelated to the resolution.
-func (s *Store) ResolveMutex() *sync.Mutex { return &s.resolveMu }
+// BackendName identifies the SQLite graph backend.
+func (s *Store) BackendName() string { return "sqlite" }
 
 // Open creates/opens the SQLite database at the given path, runs schema migrations,
 // and precompiles all hot-path prepared statements.
@@ -133,7 +124,7 @@ func Open(path string) (*Store, error) {
 
 // OpenReadOnly opens an existing codeindex database without running migrations
 // or creating a second database/sql connection in the caller. The immutable
-// SQLite URI prevents accidental writes while keeping the same Reader methods.
+// SQLite URI prevents accidental writes while keeping the same ContextReader methods.
 func OpenReadOnly(path string) (*Store, error) {
 	return open(path, true)
 }
@@ -511,31 +502,31 @@ func scanEdge(scanner interface {
 // AddNode inserts or overwrites a single node, idempotent on ID — re-adding the same ID
 // overwrites, matching the in-memory store's behaviour. Cross-service proxy nodes represent
 // transient remote state and are skipped; the insert runs under the global write lock.
-func (s *Store) AddNode(n *basetypes.Node) {
+func (s *Store) addNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if n == nil || n.ID == "" {
-		return
+		return contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if err := s.insertNodeLocked(s.stmtInsertNode, n); err != nil {
-		// graph.Store.AddNode has no error channel; the in-memory
-		// store can't fail either. We swallow the error here for API
-		// parity; surface as a panic only on a clearly catastrophic
-		// failure (closed DB), not on a transient busy.
-		panicOnFatal(err)
+	if err := s.insertNodeLocked(ctx, s.stmtInsertNode, n); err != nil {
+		return err
 	}
+	return contextErr(ctx)
 }
 
 // insertNodeLocked is the low-level node-insert logic: encodes meta, extracts promoted
 // columns, and executes INSERT OR REPLACE. Must hold the write lock.
-func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
+func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetypes.Node) error {
 	basetypes.NormalizeNodeLocation(n)
 	sig, vis, doc, blobMeta := extractPromotedMeta(n.Meta)
 	metaBlob, err := encodeMeta(blobMeta)
 	if err != nil {
 		return err
 	}
-	_, err = stmt.Exec(
+	_, err = stmt.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language, n.Source,
 		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.TypeName, n.Ecosys, n.ArgCount,
@@ -547,22 +538,26 @@ func (s *Store) insertNodeLocked(stmt *sql.Stmt, n *basetypes.Node) error {
 // AddEdge inserts a single edge, idempotent on the logical key (from,to,kind,file_path,line) —
 // repeated calls do not create duplicate rows. Transient edges to proxy nodes are skipped;
 // the insert runs under the write lock via INSERT OR IGNORE.
-func (s *Store) AddEdge(e *basetypes.Edge) {
+func (s *Store) addEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if e == nil {
-		return
+		return contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
 	}
 	e.NormalizeEdge()
 	basetypes.NormalizeEdgeLocation(e)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if err := s.insertEdgeLocked(s.stmtInsertEdge, e); err != nil {
-		panicOnFatal(err)
+	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, e); err != nil {
+		return err
 	}
+	return contextErr(ctx)
 }
 
 // insertEdgeLocked is the low-level edge-insert logic: serializes edge meta, converts the
 // cross-repo bool flag to an integer, and executes the insert. Must hold the write lock.
-func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
+func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, e *basetypes.Edge) error {
 	e.NormalizeEdge()
 	basetypes.NormalizeEdgeLocation(e)
 	metaBlob, err := encodeMeta(e.Meta)
@@ -573,7 +568,7 @@ func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 	if e.CrossRepo {
 		crossRepo = 1
 	}
-	_, err = stmt.Exec(
+	_, err = stmt.ExecContext(ctx,
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
 		e.Confidence, e.ConfidenceLabel, e.Origin,
 		crossRepo, e.Via, metaBlob,
@@ -584,17 +579,19 @@ func (s *Store) insertEdgeLocked(stmt *sql.Stmt, e *basetypes.Edge) error {
 // AddBatch transactionally inserts nodes and edges in bulk, yielding 10–100× index-write
 // performance over per-row commits. A single transaction batches all inserts, filters out
 // proxy nodes / transient proxy edges, and commits once at the end.
-func (s *Store) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
+func (s *Store) addBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
 	if len(nodes) == 0 && len(edges) == 0 {
-		return
+		return contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		panicOnFatal(err)
-		return
+		return err
 	}
 	commit := false
 	defer func() {
@@ -612,35 +609,36 @@ func (s *Store) AddBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
 		if n == nil || n.ID == "" {
 			continue
 		}
-		if err := s.insertNodeLocked(insertNode, n); err != nil {
-			panicOnFatal(err)
-			return
+		if err := s.insertNodeLocked(ctx, insertNode, n); err != nil {
+			return err
 		}
 	}
 	for _, e := range edges {
 		if e == nil {
 			continue
 		}
-		if err := s.insertEdgeLocked(insertEdge, e); err != nil {
-			panicOnFatal(err)
-			return
+		if err := s.insertEdgeLocked(ctx, insertEdge, e); err != nil {
+			return err
 		}
 	}
 
 	if err := tx.Commit(); err != nil {
-		panicOnFatal(err)
-		return
+		return err
 	}
 	commit = true
+	return contextErr(ctx)
 }
 
 // SetEdgeProvenance updates the edge's provenance origin field and increments the change
 // counter when the origin actually changes. Looks up the stored origin first to avoid a
 // mistaken update based on an in-memory copy; runs the UPDATE under the write lock and
 // returns whether a change was made.
-func (s *Store) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
+func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge, newOrigin string) (bool, error) {
 	if e == nil {
-		return false
+		return false, contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return false, err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -649,68 +647,71 @@ func (s *Store) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	// detached copy whose Origin already matches newOrigin even though
 	// the row still has the old value.
 	var storedOrigin string
-	row := s.stmtSelectEdgeOrigin.QueryRow(e.From, e.To, string(e.Kind), e.SourceFile, e.Line)
+	row := s.stmtSelectEdgeOrigin.QueryRowContext(ctx, e.From, e.To, string(e.Kind), e.SourceFile, e.Line)
 	if err := row.Scan(&storedOrigin); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return false
+			return false, nil
 		}
-		panicOnFatal(err)
-		return false
+		return false, err
 	}
 	if storedOrigin == newOrigin {
-		return false
+		return false, nil
 	}
-	if _, err := s.stmtUpdateEdgeOrigin.Exec(newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line); err != nil {
-		panicOnFatal(err)
-		return false
+	if _, err := s.stmtUpdateEdgeOrigin.ExecContext(ctx, newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line); err != nil {
+		return false, err
 	}
 	// Reflect the change on the caller's struct, mirroring the
 	// in-memory store which mutates the in-graph *Edge in place.
 	e.Origin = newOrigin
 	s.edgeIdentityRevs.Add(1)
-	return true
+	return true, contextErr(ctx)
 }
 
 // PersistEdgeAttributes persists all mutable edge attributes: confidence, label, provenance,
 // via, and meta. Updates the full row matched by the edge's complete logical key; silently
 // ignores when no matching row exists. Used to land complete provenance information durably.
-func (s *Store) PersistEdgeAttributes(e *basetypes.Edge) {
+func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
 	if e == nil {
-		return
+		return contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
 	}
 	metaBlob, err := encodeMeta(e.Meta)
 	if err != nil {
-		panicOnFatal(err)
-		return
+		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if _, err := s.stmtUpdateEdgeAttrs.Exec(
+	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
 		e.Confidence, e.ConfidenceLabel, e.Origin, e.Via, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
 	); err != nil {
-		panicOnFatal(err)
+		return err
 	}
+	return contextErr(ctx)
 }
 
 // ReindexEdge rebuilds a single edge after its target node ID changes: deletes the old
 // primary-key row and inserts the new-key edge, keeping unique-constraint semantics fully
 // aligned with the in-memory store.
-func (s *Store) ReindexEdge(e *basetypes.Edge, oldTo string) {
+func (s *Store) reindexEdgeContext(ctx context.Context, e *basetypes.Edge, oldTo string) error {
 	if e == nil || oldTo == e.To {
-		return
+		return contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	if _, err := s.stmtDeleteEdgeByKey.Exec(e.From, oldTo, string(e.Kind), e.SourceFile, e.Line); err != nil {
-		panicOnFatal(err)
-		return
+	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, e.From, oldTo, string(e.Kind), e.SourceFile, e.Line); err != nil {
+		return err
 	}
-	if err := s.insertEdgeLocked(s.stmtInsertEdge, e); err != nil {
-		panicOnFatal(err)
-		return
+	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, e); err != nil {
+		return err
 	}
+	return contextErr(ctx)
 }
 
 // reindexChunkSize bounds the number of edge re-binds per BEGIN/COMMIT.
@@ -722,19 +723,21 @@ const reindexChunkSize = 5000
 
 // ReindexEdges rebuilds multiple edges in bulk, executing in chunked transactions of
 // reindexChunkSize to substantially reduce the transaction overhead of large edge mutations.
-func (s *Store) ReindexEdges(batch []graph_store.EdgeReindex) {
+func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if len(batch) == 0 {
-		return
+		return contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	for i := 0; i < len(batch); i += reindexChunkSize {
 		end := minInt(i+reindexChunkSize, len(batch))
 		chunk := batch[i:end]
-		tx, err := s.db.Begin()
+		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
-			panicOnFatal(err)
-			return
+			return err
 		}
 		delStmt := tx.Stmt(s.stmtDeleteEdgeByKey)
 		insStmt := tx.Stmt(s.stmtInsertEdge)
@@ -742,30 +745,31 @@ func (s *Store) ReindexEdges(batch []graph_store.EdgeReindex) {
 			if r.Edge == nil || r.OldTo == r.Edge.To {
 				continue
 			}
-			if _, err := delStmt.Exec(r.Edge.From, r.OldTo, string(r.Edge.Kind), r.Edge.SourceFile, r.Edge.Line); err != nil {
+			if _, err := delStmt.ExecContext(ctx, r.Edge.From, r.OldTo, string(r.Edge.Kind), r.Edge.SourceFile, r.Edge.Line); err != nil {
 				_ = tx.Rollback()
-				panicOnFatal(err)
-				return
+				return err
 			}
-			if err := s.insertEdgeLocked(insStmt, r.Edge); err != nil {
+			if err := s.insertEdgeLocked(ctx, insStmt, r.Edge); err != nil {
 				_ = tx.Rollback()
-				panicOnFatal(err)
-				return
+				return err
 			}
 		}
 		if err := tx.Commit(); err != nil {
-			panicOnFatal(err)
-			return
+			return err
 		}
 	}
+	return contextErr(ctx)
 }
 
 // SetEdgeProvenanceBatch updates provenance for multiple edges in bulk, executing in chunked
 // transactions, counting the total number of edges that actually changed and incrementing the
 // global change counter.
-func (s *Store) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate) int {
+func (s *Store) setEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {
 	if len(batch) == 0 {
-		return 0
+		return 0, contextErr(ctx)
+	}
+	if err := contextErr(ctx); err != nil {
+		return 0, err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -773,10 +777,9 @@ func (s *Store) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 	for i := 0; i < len(batch); i += reindexChunkSize {
 		end := minInt(i+reindexChunkSize, len(batch))
 		chunk := batch[i:end]
-		tx, err := s.db.Begin()
+		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
-			panicOnFatal(err)
-			return totalChanged
+			return totalChanged, err
 		}
 		selStmt := tx.Stmt(s.stmtSelectEdgeOrigin)
 		updStmt := tx.Stmt(s.stmtUpdateEdgeOrigin)
@@ -786,36 +789,33 @@ func (s *Store) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 				continue
 			}
 			var storedOrigin string
-			row := selStmt.QueryRow(u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line)
+			row := selStmt.QueryRowContext(ctx, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line)
 			if err := row.Scan(&storedOrigin); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					continue
 				}
 				_ = tx.Rollback()
-				panicOnFatal(err)
-				return totalChanged
+				return totalChanged, err
 			}
 			if storedOrigin == u.NewOrigin {
 				continue
 			}
-			if _, err := updStmt.Exec(u.NewOrigin, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line); err != nil {
+			if _, err := updStmt.ExecContext(ctx, u.NewOrigin, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line); err != nil {
 				_ = tx.Rollback()
-				panicOnFatal(err)
-				return totalChanged
+				return totalChanged, err
 			}
 			u.Edge.Origin = u.NewOrigin
 			chunkChanged++
 		}
 		if err := tx.Commit(); err != nil {
-			panicOnFatal(err)
-			return totalChanged
+			return totalChanged, err
 		}
 		if chunkChanged > 0 {
 			s.edgeIdentityRevs.Add(int64(chunkChanged))
 		}
 		totalChanged += chunkChanged
 	}
-	return totalChanged
+	return totalChanged, contextErr(ctx)
 }
 
 func minInt(a, b int) int {
@@ -827,61 +827,65 @@ func minInt(a, b int) int {
 
 // RemoveEdge deletes all edges matching the given from, to, and kind; returns whether any
 // rows were deleted.
-func (s *Store) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
+func (s *Store) removeEdgeContext(ctx context.Context, from, to string, kind basetypes.EdgeKind) (bool, error) {
+	if err := contextErr(ctx); err != nil {
+		return false, err
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	res, err := s.stmtRemoveEdge.Exec(from, to, string(kind))
+	res, err := s.stmtRemoveEdge.ExecContext(ctx, from, to, string(kind))
 	if err != nil {
-		panicOnFatal(err)
-		return false
+		return false, err
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		panicOnFatal(err)
-		return false
+		return false, err
 	}
-	return n > 0
+	return n > 0, contextErr(ctx)
 }
 
 // EvictFile evicts all data for a single file: deletes every node in the file and every edge
 // touching one of those nodes; returns the counts of removed nodes and edges.
-func (s *Store) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
+func (s *Store) evictFileContext(ctx context.Context, filePath string) (nodesRemoved, edgesRemoved int, err error) {
+	if err := contextErr(ctx); err != nil {
+		return 0, 0, err
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return s.evictByScopeLocked(s.stmtSelectFileNodeIDs, s.stmtDeleteNodeByFile, filePath)
+	return s.evictByScopeLocked(ctx, s.stmtSelectFileNodeIDs, s.stmtDeleteNodeByFile, filePath)
 }
 
 // EvictRepo evicts all data for a given repository: deletes every node and its edges under
 // the repo prefix; returns the removal counts.
-func (s *Store) EvictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
+func (s *Store) evictRepoContext(ctx context.Context, repoPrefix string) (nodesRemoved, edgesRemoved int, err error) {
+	if err := contextErr(ctx); err != nil {
+		return 0, 0, err
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		panicOnFatal(err)
-		return 0, 0
+		return 0, 0, err
 	}
-	nodesRemoved, edgesRemoved, err = clearRepoDataTx(tx, repoPrefix)
+	nodesRemoved, edgesRemoved, err = clearRepoDataTxContext(ctx, tx, repoPrefix)
 	if err != nil {
 		_ = tx.Rollback()
-		panicOnFatal(err)
-		return 0, 0
+		return 0, 0, err
 	}
 	if err := tx.Commit(); err != nil {
-		panicOnFatal(err)
-		return 0, 0
+		return 0, 0, err
 	}
-	return nodesRemoved, edgesRemoved
+	return nodesRemoved, edgesRemoved, contextErr(ctx)
 }
 
 // clearRepoDataTx removes all generated repository data while retaining
 // user-configured import bindings. It must run inside the caller's
 // transaction so graph replacement is all-or-nothing.
-func clearRepoDataTx(tx *sql.Tx, repoPrefix string) (nodesRemoved, edgesRemoved int, err error) {
-	if err = tx.QueryRow(`SELECT COUNT(*) FROM nodes WHERE repo_prefix = ?`, repoPrefix).Scan(&nodesRemoved); err != nil {
+func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repoPrefix string) (nodesRemoved, edgesRemoved int, err error) {
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE repo_prefix = ?`, repoPrefix).Scan(&nodesRemoved); err != nil {
 		return 0, 0, err
 	}
-	if err = tx.QueryRow(`SELECT COUNT(*) FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`, repoPrefix, repoPrefix).Scan(&edgesRemoved); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`, repoPrefix, repoPrefix).Scan(&edgesRemoved); err != nil {
 		return 0, 0, err
 	}
 	deletes := []struct {
@@ -901,7 +905,7 @@ func clearRepoDataTx(tx *sql.Tx, repoPrefix string) (nodesRemoved, edgesRemoved 
 		{`DELETE FROM nodes WHERE repo_prefix = ?`, []any{repoPrefix}},
 	}
 	for _, item := range deletes {
-		if _, err = tx.Exec(item.query, item.args...); err != nil {
+		if _, err = tx.ExecContext(ctx, item.query, item.args...); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -910,30 +914,27 @@ func clearRepoDataTx(tx *sql.Tx, repoPrefix string) (nodesRemoved, edgesRemoved 
 
 // evictByScopeLocked is the shared file/repo eviction logic: queries all node IDs in scope,
 // batch-deletes touching edges, then deletes the nodes. Must hold the write lock.
-func (s *Store) evictByScopeLocked(selectIDs, deleteNodes *sql.Stmt, scope string) (int, int) {
-	rows, err := selectIDs.Query(scope)
+func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *sql.Stmt, scope string) (int, int, error) {
+	rows, err := selectIDs.QueryContext(ctx, scope)
 	if err != nil {
-		panicOnFatal(err)
-		return 0, 0
+		return 0, 0, err
 	}
 	var ids []string
 	for rows.Next() {
 		var id string
 		if err := rows.Scan(&id); err != nil {
 			_ = rows.Close()
-			panicOnFatal(err)
-			return 0, 0
+			return 0, 0, err
 		}
 		ids = append(ids, id)
 	}
 	if err := rows.Err(); err != nil {
 		_ = rows.Close()
-		panicOnFatal(err)
-		return 0, 0
+		return 0, 0, err
 	}
 	_ = rows.Close()
 	if len(ids) == 0 {
-		return 0, 0
+		return 0, 0, nil
 	}
 
 	// Delete every edge touching one of these nodes. We run a single
@@ -942,27 +943,26 @@ func (s *Store) evictByScopeLocked(selectIDs, deleteNodes *sql.Stmt, scope strin
 	// straight-line walk.
 	var edgesRemoved int
 	for _, id := range ids {
-		res, err := s.db.Exec(`DELETE FROM edges WHERE from_id = ? OR to_id = ?`, id, id)
+		res, err := s.db.ExecContext(ctx, `DELETE FROM edges WHERE from_id = ? OR to_id = ?`, id, id)
 		if err != nil {
-			panicOnFatal(err)
-			return 0, edgesRemoved
+			return 0, edgesRemoved, err
 		}
 		if n, err := res.RowsAffected(); err == nil {
 			edgesRemoved += int(n)
+		} else {
+			return 0, edgesRemoved, err
 		}
 	}
 
-	res, err := deleteNodes.Exec(scope)
+	res, err := deleteNodes.ExecContext(ctx, scope)
 	if err != nil {
-		panicOnFatal(err)
-		return 0, edgesRemoved
+		return 0, edgesRemoved, err
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
-		panicOnFatal(err)
-		return 0, edgesRemoved
+		return 0, edgesRemoved, err
 	}
-	return int(n), edgesRemoved
+	return int(n), edgesRemoved, contextErr(ctx)
 }
 
 // -- reads ---------------------------------------------------------------
@@ -1000,32 +1000,32 @@ func (s *Store) getNodeByQualName(qualName string) *basetypes.Node {
 
 // FindNodesByName queries all nodes matching the given name.
 func (s *Store) findNodesByName(name string) []*basetypes.Node {
-	return s.queryNodes(s.stmtFindByName, name)
+	return s.queryNodesStmt(s.stmtFindByName, name)
 }
 
 // FindNodesByNameInRepo queries nodes matching the name within a given repository.
 func (s *Store) findNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
-	return s.queryNodes(s.stmtFindByNameInRepo, name, repoPrefix)
+	return s.queryNodesStmt(s.stmtFindByNameInRepo, name, repoPrefix)
 }
 
 // GetFileNodes queries all nodes within a single file.
 func (s *Store) getFileNodes(filePath string) []*basetypes.Node {
-	return s.queryNodes(s.stmtFileNodes, filePath)
+	return s.queryNodesStmt(s.stmtFileNodes, filePath)
 }
 
 // GetRepoNodes queries all nodes under a given repository prefix.
 func (s *Store) getRepoNodes(repoPrefix string) []*basetypes.Node {
-	return s.queryNodes(s.stmtRepoNodes, repoPrefix)
+	return s.queryNodesStmt(s.stmtRepoNodes, repoPrefix)
 }
 
 // AllNodes queries every node in the store (full table scan).
 func (s *Store) allNodes() []*basetypes.Node {
-	return s.queryNodes(s.stmtAllNodes)
+	return s.queryNodesStmt(s.stmtAllNodes)
 }
 
 // queryNodes is the generic node-query wrapper: takes a prepared statement and args,
 // scans all rows, and assembles them into a node slice.
-func (s *Store) queryNodes(stmt *sql.Stmt, args ...any) []*basetypes.Node {
+func (s *Store) queryNodesStmt(stmt *sql.Stmt, args ...any) []*basetypes.Node {
 	rows, err := stmt.Query(args...)
 	if err != nil {
 		panicOnFatal(err)
@@ -1543,7 +1543,7 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 		return nil
 	}
 	s.shadowErr = nil
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		s.shadowErr = err
 		return err
@@ -1567,7 +1567,7 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix st
 		return nil
 	}
 	s.shadowErr = nil
-	tx, err := s.db.Begin()
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		s.shadowErr = err
 		return err
@@ -1575,7 +1575,7 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix st
 	s.shadowTx = tx
 	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
 	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
-	if _, _, err := clearRepoDataTx(tx, repoPrefix); err != nil {
+	if _, _, err := clearRepoDataTxContext(ctx, tx, repoPrefix); err != nil {
 		s.shadowErr = err
 		return err
 	}
@@ -1604,7 +1604,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 		if node == nil || node.ID == "" {
 			continue
 		}
-		if err := s.insertNodeLocked(insertNode, node); err != nil {
+		if err := s.insertNodeLocked(ctx, insertNode, node); err != nil {
 			s.shadowErr = err
 			return err
 		}
@@ -1613,7 +1613,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 		if edge == nil {
 			continue
 		}
-		if err := s.insertEdgeLocked(insertEdge, edge); err != nil {
+		if err := s.insertEdgeLocked(ctx, insertEdge, edge); err != nil {
 			s.shadowErr = err
 			return err
 		}

@@ -10,8 +10,11 @@ import (
 
 var _ graph_store.ImportBindingCleaner = (*Graph)(nil)
 
-// ReplaceImportBindings replaces all bindings produced by one source file.
-func (g *Graph) ReplaceImportBindings(repoPrefix, filePath string, bindings []graph_store.ImportBinding) error {
+// ReplaceImportBindingsContext replaces all bindings produced by one source file.
+func (g *Graph) ReplaceImportBindingsContext(ctx context.Context, repoPrefix, filePath string, bindings []graph_store.ImportBinding) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
 	key := importBindingFileKey(repoPrefix, filePath)
@@ -22,7 +25,7 @@ func (g *Graph) ReplaceImportBindings(repoPrefix, filePath string, bindings []gr
 	stored := make([]graph_store.ImportBinding, len(bindings))
 	copy(stored, bindings)
 	g.importBindings[key] = stored
-	return nil
+	return ctx.Err()
 }
 
 // DrainImportBindings returns all import bindings and releases their in-memory storage.
@@ -57,16 +60,22 @@ func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
 	return bindings
 }
 
-// DeleteImportBindings removes bindings for one repository file.
-func (g *Graph) DeleteImportBindings(repoPrefix, filePath string) error {
+// DeleteImportBindingsContext removes bindings for one repository file.
+func (g *Graph) DeleteImportBindingsContext(ctx context.Context, repoPrefix, filePath string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
 	delete(g.importBindings, importBindingFileKey(repoPrefix, filePath))
-	return nil
+	return ctx.Err()
 }
 
-// UpsertImportBindings replaces bindings with the same source location.
-func (g *Graph) UpsertImportBindings(bindings []graph_store.ImportBinding) error {
+// UpsertImportBindingsContext replaces bindings with the same source location.
+func (g *Graph) UpsertImportBindingsContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
 	for _, binding := range bindings {
@@ -86,12 +95,12 @@ func (g *Graph) UpsertImportBindings(bindings []graph_store.ImportBinding) error
 			g.importBindings[key] = append(current, binding)
 		}
 	}
-	return nil
+	return ctx.Err()
 }
 
-// FindImportBinding finds a local import name in one source file.
-func (g *Graph) FindImportBinding(repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
-	bindings, err := g.ListImportBindings(repoPrefix, projectID, filePath)
+// FindImportBindingContext finds a local import name in one source file.
+func (g *Graph) FindImportBindingContext(ctx context.Context, repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+	bindings, err := g.ListImportBindingsContext(ctx, repoPrefix, projectID, filePath)
 	if err != nil {
 		return graph_store.ImportBinding{}, false, err
 	}
@@ -103,8 +112,11 @@ func (g *Graph) FindImportBinding(repoPrefix, projectID, filePath, localName str
 	return graph_store.ImportBinding{}, false, nil
 }
 
-// ListImportBindings returns file bindings in deterministic resolution order.
-func (g *Graph) ListImportBindings(repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
+// ListImportBindingsContext returns file bindings in deterministic resolution order.
+func (g *Graph) ListImportBindingsContext(ctx context.Context, repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	g.importBindingsMu.RLock()
 	defer g.importBindingsMu.RUnlock()
 	bindings := make([]graph_store.ImportBinding, 0)
@@ -114,30 +126,6 @@ func (g *Graph) ListImportBindings(repoPrefix, projectID, filePath string) ([]gr
 		}
 	}
 	sort.Slice(bindings, func(i, j int) bool { return importBindingLess(bindings[i], bindings[j]) })
-	return bindings, nil
-}
-
-// FindImportBindingContext is the context-aware binding lookup.
-func (g *Graph) FindImportBindingContext(ctx context.Context, repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
-	if err := ctx.Err(); err != nil {
-		return graph_store.ImportBinding{}, false, err
-	}
-	binding, found, err := g.FindImportBinding(repoPrefix, projectID, filePath, localName)
-	if err != nil {
-		return graph_store.ImportBinding{}, false, err
-	}
-	return binding, found, ctx.Err()
-}
-
-// ListImportBindingsContext is the context-aware binding list lookup.
-func (g *Graph) ListImportBindingsContext(ctx context.Context, repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	bindings, err := g.ListImportBindings(repoPrefix, projectID, filePath)
-	if err != nil {
-		return nil, err
-	}
 	return bindings, ctx.Err()
 }
 

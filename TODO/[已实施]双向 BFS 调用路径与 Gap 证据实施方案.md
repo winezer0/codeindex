@@ -6,7 +6,7 @@
 
 该任务同时解决查询性能和证据语义两个问题，不能只把单向 BFS 改成双向 BFS：
 
-1. 当前 `mcp/query/calls.go` 的 `TraceCallPath` 从源节点单向展开，在高扇出或目标较远时会扫描大量与目标无关的子图；双向 BFS 可以把搜索限制在源、目标两侧的共同区域，并稳定返回最短路径。
+1. 当前 `tools/query/calls.go` 的 `TraceCallPath` 从源节点单向展开，在高扇出或目标较远时会扫描大量与目标无关的子图；双向 BFS 可以把搜索限制在源、目标两侧的共同区域，并稳定返回最短路径。
 2. 当前源节点或目标节点解析失败会直接返回 `ErrNodeNotFound`，无法告诉调用方是节点不存在、没有相关边、边被可信度过滤，还是目标位于外部边界。
 3. 当前路径结果只有聚合级 `truncated`，没有断点节点、边的 `Origin`/`Tier`、动态分发原因和候选目标，审计工具无法继续追查断链原因。
 4. 当前实现只接受 `EdgeCalls`，而已有 `graph/graphquery` 已经具备路由投影、接口/实现分发和双向查询基础；若 MCP 层另写一套规则，memory 与 SQLite 以及不同查询入口容易产生语义漂移。
@@ -19,12 +19,12 @@
 
 - `graph/graph_store.ContextQueryReader` 同时提供 `GetInEdgesContext`、`GetOutEdgesContext`，memory 和 SQLite 都实现了同一只读接口。
 - `graph/graphquery` 已存在 `QueryBetween` 和双向搜索雏形，也有 `RouteProjector`、`DispatchProjector`。
-- `mcp/contract.EdgeInfo` 已返回 `kind`、`origin`、`tier`、`via`，可以复用为 Gap 的边证据载体。
+- `tools/contract.EdgeInfo` 已返回 `kind`、`origin`、`tier`、`via`，可以复用为 Gap 的边证据载体。
 - `TraceCallPath` 已统计 `scanned_nodes`、`scanned_edges`，并支持 `limit`、`max_depth`、`scan_budget`。
 
 ### 2.2 现有缺口
 
-- `TraceCallPath` 位于 `mcp/query/calls.go:170`，使用 `findPaths` 从源节点单向枚举完整路径。
+- `TraceCallPath` 位于 `tools/query/calls.go:170`，使用 `findPaths` 从源节点单向枚举完整路径。
 - `nextCallNode` 只接受 `basetypes.EdgeCalls`，不会纳入查询时生成的动态分发边，也不会保留被过滤的边作为证据。
 - 到达 `max_depth` 时只设置 `truncated=max_depth`；没有说明具体哪个节点、哪条边仍可继续。
 - `limit` 或 `scan_budget` 触发后只有总状态，没有指出最后扫描到的边和未扫描的方向。
@@ -66,7 +66,7 @@
 
 ### 4.2 `Gap` 建议结构
 
-建议在 `mcp/contract` 定义统一结构，并由 `mcp/query` 只负责组装：
+建议在 `tools/contract` 定义统一结构，并由 `tools/query` 只负责组装：
 
 ```text
 Gap {
@@ -120,7 +120,7 @@ Gap {
 
 ### 5.1 统一查询视图
 
-在 `graph/graphquery` 增加可复用的调用路径追踪器，MCP 只做请求/结果适配，不在 `mcp/query` 重写 BFS。追踪器依赖 `graph_store.ContextQueryReader` 和一个可配置的查询视图：
+在 `graph/graphquery` 增加可复用的调用路径追踪器，MCP 只做请求/结果适配，不在 `tools/query` 重写 BFS。追踪器依赖 `graph_store.ContextQueryReader` 和一个可配置的查询视图：
 
 1. 原始边由 `GetOutEdges`/`GetInEdges` 提供。
 2. 调用路径默认允许 `EdgeCalls`。
@@ -179,7 +179,7 @@ Gap {
 
 ### 阶段 A：先固定合同和测试夹具
 
-- 在 `mcp/contract` 增加 Gap 类型常量、`Gap` 结构及路径/结果的新字段。
+- 在 `tools/contract` 增加 Gap 类型常量、`Gap` 结构及路径/结果的新字段。
 - 更新 `docs/MCP_QUERY_CONTRACT.md`，明确 v2 的节点缺失、Gap、截断和下界语义。
 - 建立硬编码的小图夹具，覆盖分叉、汇合、接口、外部目标、过滤边和缺失节点。
 - 为 JSON 编解码、字段省略、Gap 顺序和版本值补充表驱动测试。
@@ -193,7 +193,7 @@ Gap {
 
 ### 阶段 C：接入 MCP `TraceCallPath`
 
-- 将 `mcp/query/calls.go` 中的单向 `findPaths` 替换为追踪器适配器；必要时将调用路径逻辑拆到独立文件，避免文件超过 400 行。
+- 将 `tools/query/calls.go` 中的单向 `findPaths` 替换为追踪器适配器；必要时将调用路径逻辑拆到独立文件，避免文件超过 400 行。
 - 保留现有 `FindCallers`/`FindCallees` 行为，除非测试证明它们应共享同一查询视图；本任务首先保证 `TraceCallPath` 的合同稳定。
 - 更新 `audit_context` 对 Gap 和 `truncated` 的传播逻辑：不得因 `len(Paths)==0` 把结果当作安全或确认不可达。
 - 更新工具 schema、注册测试、HTTP/JSON-RPC 序列化测试和指标统计。

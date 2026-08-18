@@ -1,11 +1,13 @@
 package graph_sqlite
 
 import (
+	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
-var _ graph_store.NodeFanAggregator = (*Store)(nil)
+var _ graph_store.ContextNodeFanAggregator = (*Store)(nil)
 
 func fanEdgeKindArgs(kinds []basetypes.EdgeKind) []any {
 	seen := make(map[basetypes.EdgeKind]struct{}, len(kinds))
@@ -24,14 +26,18 @@ func fanEdgeKindArgs(kinds []basetypes.EdgeKind) []any {
 }
 
 // NodeFanCounts 批量返回指定节点在目标边集合中的 fan-in 与 fan-out。
-func (s *Store) NodeFanCounts(
+func (s *Store) NodeFanCountsContext(
+	ctx context.Context,
 	ids []string,
 	fanInKinds []basetypes.EdgeKind,
 	fanOutKinds []basetypes.EdgeKind,
-) []graph_store.NodeFanRow {
+) ([]graph_store.NodeFanRow, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
 	uniq := dedupeNonEmpty(ids)
 	if len(uniq) == 0 {
-		return nil
+		return nil, nil
 	}
 	inArgs := fanEdgeKindArgs(fanInKinds)
 	outArgs := fanEdgeKindArgs(fanOutKinds)
@@ -53,15 +59,23 @@ FROM nodes n WHERE n.id IN (` + inPlaceholders(len(chunk)) + `)`
 		args := append([]any(nil), inArgs...)
 		args = append(args, outArgs...)
 		args = append(args, toAnyArgs(chunk)...)
-		rows, err := s.db.Query(query, args...)
-		panicOnFatal(err)
+		rows, err := s.db.QueryContext(ctx, query, args...)
+		if err != nil {
+			return nil, err
+		}
 		for rows.Next() {
 			var row graph_store.NodeFanRow
-			panicOnFatal(rows.Scan(&row.NodeID, &row.FanIn, &row.FanOut))
+			if err := rows.Scan(&row.NodeID, &row.FanIn, &row.FanOut); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
 			out = append(out, row)
 		}
-		panicOnFatal(rows.Err())
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
 		_ = rows.Close()
 	}
-	return out
+	return out, contextErr(ctx)
 }

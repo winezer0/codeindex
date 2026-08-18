@@ -167,7 +167,7 @@ if !s.dispatchReady || s.dispatchRevision != snapshot.Revision {
 | Memory backend | revision、写入口 bump、快照读取 | 100–180 行 |
 | SQLite backend | revision、事务内快照读取 | 120–220 行 |
 | `graphquery` | snapshot projector 构造路径 | 40–80 行 |
-| `mcp/query` | projector 缓存改造 | 30–60 行 |
+| `tools/query` | projector 缓存改造 | 30–60 行 |
 | 现有测试和 mock | 接口适配、构造路径调整 | 80–150 行 |
 | 新增测试 | 并发、失效、parity、批量写 | 150–250 行 |
 | 文档 | 契约和实现说明 | 30–60 行 |

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -17,7 +17,7 @@ import (
 //
 // 返回值：
 //   - toolscontract.StatusResult：节点、边、文件、语言、仓库和可选能力统计。
-//   - error：当前实现不产生运行时错误，保留返回值便于 MCP handler 统一处理。
+//   - error：当前实现不产生运行时错误，保留返回值便于入口适配层统一处理。
 func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResult, error) {
 	stats, err := readStats(ctx, s.store)
 	if err != nil {
@@ -45,9 +45,13 @@ func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResu
 		RepoPrefixes:         repos,
 		ByKind:               stats.ByKind,
 		ByLanguage:           stats.ByLanguage,
-		Capabilities:         capabilities(s.store),
+		Capabilities:         nil,
 		GeneratedAt:          time.Now().UTC(),
 		RepoStats:            make(map[string]toolscontract.GraphSummary, len(repoStats)),
+	}
+	result.Capabilities, err = capabilities(ctx, s.store)
+	if err != nil {
+		return toolscontract.StatusResult{}, err
 	}
 	for repo, stat := range repoStats {
 		result.RepoStats[repo] = toolscontract.GraphSummary{
@@ -60,7 +64,7 @@ func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResu
 	if len(result.RepoStats) == 0 {
 		result.RepoStats = nil
 	}
-	if err := enrichStatusMetadata(s.store, &result); err != nil {
+	if err := enrichStatusMetadata(ctx, s.store, &result); err != nil {
 		result.State = "error"
 		result.Ready = false
 		return result, err
@@ -115,7 +119,7 @@ func statusState(stats graph_store.GraphStats) string {
 	return "ready"
 }
 
-func enrichStatusMetadata(store graph_store.ContextReader, result *toolscontract.StatusResult) error {
+func enrichStatusMetadata(ctx context.Context, store graph_store.ContextReader, result *toolscontract.StatusResult) error {
 	if reporter, ok := store.(graph_store.DBStatReporter); ok {
 		dbBytes, walBytes := reporter.DBStats()
 		result.DBBytes = dbBytes
@@ -125,7 +129,7 @@ func enrichStatusMetadata(store graph_store.ContextReader, result *toolscontract
 	if !ok {
 		return nil
 	}
-	indexes, err := repoIndexes(reader, result.RepoPrefixes)
+	indexes, err := repoIndexes(ctx, reader, result.RepoPrefixes)
 	if err != nil {
 		return err
 	}
@@ -134,6 +138,7 @@ func enrichStatusMetadata(store graph_store.ContextReader, result *toolscontract
 }
 
 func repoIndexes(
+	ctx context.Context,
 	reader graph_store.RepoIndexStateReader,
 	repos []string,
 ) (map[string]toolscontract.RepoIndex, error) {
@@ -142,7 +147,7 @@ func repoIndexes(
 	}
 	out := make(map[string]toolscontract.RepoIndex, len(repos))
 	for _, repo := range repos {
-		state, ok, err := reader.GetRepoIndexState(repo)
+		state, ok, err := reader.GetRepoIndexStateContext(ctx, repo)
 		if err != nil {
 			return nil, fmt.Errorf("read repo index state %q: %w", repo, err)
 		}
@@ -168,19 +173,25 @@ func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
 	}
 }
 
-func capabilities(store graph_store.ContextReader) map[string]bool {
-	capability, hasSearchIndex := store.(graph_store.SearchIndexCapability)
-	symbolSearcher := hasSearchIndex && capability.SearchIndexAvailable()
-	_, bundleSearcher := store.(graph_store.SymbolBundleSearcher)
-	_, deadCode := store.(graph_store.DeadCodeCandidator)
-	_, fileSubgraph := store.(graph_store.FileSubGraphReader)
-	_, nodeFan := store.(graph_store.NodeFanAggregator)
-	return map[string]bool{
-		"symbol_search":         symbolSearcher,
-		"symbol_bundle_search":  bundleSearcher,
-		"dead_code_candidates":  deadCode,
-		"file_subgraph":         fileSubgraph,
-		"node_fan_counts":       nodeFan,
-		"dataflow_query_engine": true,
+func capabilities(ctx context.Context, store graph_store.ContextReader) (map[string]bool, error) {
+	symbolSearcher := false
+	if capability, ok := store.(graph_store.ContextSearchIndexCapability); ok {
+		var err error
+		symbolSearcher, err = capability.SearchIndexAvailableContext(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
+	_, bundleSearcher := store.(graph_store.ContextSymbolBundleSearcher)
+	_, hasDeadCode := store.(graph_store.ContextDeadCodeCandidator)
+	_, hasFileSubgraph := store.(graph_store.ContextFileSubGraphReader)
+	_, hasNodeFan := store.(graph_store.ContextNodeFanAggregator)
+	return map[string]bool{
+		toolscontract.CapabilitySymbolSearch:       symbolSearcher,
+		toolscontract.CapabilitySymbolBundleSearch: bundleSearcher,
+		toolscontract.CapabilityDeadCodeCandidates: hasDeadCode,
+		toolscontract.CapabilityFileSubgraph:       hasFileSubgraph,
+		toolscontract.CapabilityNodeFanCounts:      hasNodeFan,
+		toolscontract.CapabilityDataflowEngine:     true,
+	}, nil
 }

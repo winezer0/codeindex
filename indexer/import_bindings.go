@@ -17,7 +17,7 @@ func (idx *Indexer) persistParserImportBindings(relPath, lang string, pc *basety
 		return nil
 	}
 	bindings := parserImportBindings(relPath, lang, pc, result.Edges)
-	return writer.ReplaceImportBindings(pc.Workspace.RepoPrefix, relPath, bindings)
+	return writer.ReplaceImportBindingsContext(idx.runContext(), pc.Workspace.RepoPrefix, relPath, bindings)
 }
 
 func parserImportBindings(relPath, lang string, pc *basetypes.ParserContext, edges []*basetypes.Edge) []graph_store.ImportBinding {

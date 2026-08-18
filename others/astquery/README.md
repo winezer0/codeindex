@@ -35,12 +35,12 @@ mgsast audit service  ------>  rule semantics / vulnerability / finding / SARIF
 
 | 场景 | 推荐使用位置 | 说明 |
 | --- | --- | --- |
-| `search_ast`、按语法结构查找源码 | `codeindex/mcp/query` 的 AST 查询适配层 | 将请求转换为 `query.Run` 或 `query.RunOnSource`，返回结构匹配证据；不负责漏洞定性 |
+| `search_ast`、按语法结构查找源码 | `codeindex/tools/query` 的 AST 查询适配层 | 将请求转换为 `query.Run` 或 `query.RunOnSource`，返回结构匹配证据；不负责漏洞定性 |
 | `analyze sast`、代码审查和安全审计 | `mgsast` 审计服务 | 使用 `astquery` 产生候选匹配，再结合图查询、source/sink/sanitizer、规则语义生成 finding 和 SARIF |
 
 `codeindex` 的公共查询服务应保持 rule-neutral：它可以提供 AST 匹配、节点、边和数据流路径等证据，但不应在服务层决定漏洞类别、严重度或最终审计结论。当前仓库的 `rules/sast`、`rules/hygiene` 和 `rules/review` 更适合作为可注入的规则包，由上层审计服务显式选择和注册。
 
-因此，若只需要结构化源码查询，可以在 `codeindex/mcp/query` 增加薄适配层；若需要完整漏洞扫描，应由 `mgsast` 的审计编排服务调用 `astquery`，而不是把漏洞结论塞进 `codeindex` 的图查询服务。
+因此，若只需要结构化源码查询，可以在 `codeindex/tools/query` 增加薄适配层；若需要完整漏洞扫描，应由 `mgsast` 的审计编排服务调用 `astquery`，而不是把漏洞结论塞进 `codeindex` 的图查询服务。
 
 ## 工作原理
 

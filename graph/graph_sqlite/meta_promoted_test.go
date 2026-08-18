@@ -22,7 +22,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 
-	s.AddNode(&basetypes.Node{
+	s.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "f.go::F", Kind: basetypes.KindFunction, Name: "F", FilePath: "f.go",
 		Meta: map[string]any{
 			basetypes.MetaSignature:  "func F()",
@@ -73,9 +73,9 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 
-	s.AddNode(&basetypes.Node{ID: "a.go::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a.go"})
-	s.AddNode(&basetypes.Node{ID: "a.go::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a.go"})
-	s.AddEdge(&basetypes.Edge{
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "a.go::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a.go"})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "a.go::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a.go"})
+	s.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From:       "a.go::A",
 		To:         "a.go::B",
 		Kind:       basetypes.EdgeCalls,
@@ -132,7 +132,7 @@ func TestPromotedColumns_Migration(t *testing.T) {
 		t.Fatalf("Open old-schema db: %v", err)
 	}
 	defer func() { _ = s.Close() }()
-	s.AddNode(&basetypes.Node{
+	s.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "m", Kind: basetypes.KindFunction, Name: "m", FilePath: "m.go",
 		Meta: map[string]any{basetypes.MetaSignature: "sig"},
 	})

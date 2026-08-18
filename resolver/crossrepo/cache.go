@@ -33,7 +33,9 @@ func (c *scopeCache) CachedGetNodeByQualName(ctx context.Context, qualName strin
 		return nil, nil
 	}
 	n, err := graph_store.ReadNodeByQualNameStrict(ctx, c.store, qualName)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	c.nodeByQualName[qualName] = n
 	return n, nil
 }
@@ -47,7 +49,9 @@ func (c *scopeCache) Candidates(ctx context.Context, wsID, name string) ([]*base
 	}
 	var result []*basetypes.Node
 	nodes, err := graph_store.ReadNodesByNameStrict(ctx, c.store, name)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	for _, n := range nodes {
 		if n == nil {
 			continue
@@ -60,8 +64,12 @@ func (c *scopeCache) Candidates(ctx context.Context, wsID, name string) ([]*base
 		}
 		if wsID != "" {
 			same, err := sameWorkspace(ctx, c.store, n.ID, wsID)
-			if err != nil { return nil, err }
-			if !same { continue }
+			if err != nil {
+				return nil, err
+			}
+			if !same {
+				continue
+			}
 		}
 		result = append(result, n)
 	}

@@ -6,7 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -162,9 +162,8 @@ func (c *summaryCollector) finish() {
 }
 
 func fileSummaryGraph(ctx context.Context, store graph_store.ContextReader, filePath string) ([]*basetypes.Node, []*basetypes.Edge, error) {
-	if reader, ok := store.(graph_store.FileSubGraphReader); ok {
-		nodes, edges := reader.GetFileSubGraph(filePath)
-		return nodes, edges, nil
+	if reader, ok := store.(graph_store.ContextFileSubGraphReader); ok {
+		return reader.GetFileSubGraphContext(ctx, filePath)
 	}
 	nodes, err := readFileNodes(ctx, store, filePath)
 	return nodes, nil, err

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/mcp/toolapi"
-	contract "github.com/winezer0/codeindex/tools/toolscontract"
+	contract "github.com/winezer0/codeindex/tools/contract"
 )
 
 const defaultMaxBodyBytes int64 = 1 << 20
@@ -222,10 +222,6 @@ func statusForError(err error) int {
 
 func codeForError(err error) string {
 	switch {
-	case errors.Is(err, contract.ErrEmptyQuery):
-		return "empty_query"
-	case errors.Is(err, contract.ErrNodeNotFound):
-		return "node_not_found"
 	case errors.Is(err, toolapi.ErrInvalidRequest):
 		return "bad_request"
 	case errors.Is(err, toolapi.ErrUnknownTool):
@@ -233,7 +229,7 @@ func codeForError(err error) string {
 	case isMaxBytesError(err):
 		return "request_too_large"
 	default:
-		return "internal_error"
+		return contract.ErrorCode(err)
 	}
 }
 

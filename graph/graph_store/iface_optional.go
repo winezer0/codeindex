@@ -48,11 +48,6 @@ type SymbolHit struct {
 	Score  float64
 }
 
-// SymbolSearcher 提供后端原生符号搜索能力。
-type SymbolSearcher interface {
-	SearchSymbols(query string, limit int) ([]SymbolHit, error)
-}
-
 // SymbolBundle 聚合符号搜索节点及其邻接边。
 type SymbolBundle struct {
 	Node     *basetypes.Node
@@ -62,16 +57,17 @@ type SymbolBundle struct {
 }
 
 // SymbolBundleSearcher 提供单次往返的符号聚合搜索能力。
-type SymbolBundleSearcher interface {
-	SearchSymbolBundles(query string, limit int) ([]SymbolBundle, error)
+type ContextSymbolBundleSearcher interface {
+	SearchSymbolBundlesContext(context.Context, string, int) ([]SymbolBundle, error)
 }
 
-// DeadCodeCandidator 在存储侧筛选无有效入边的候选符号。
-type DeadCodeCandidator interface {
-	DeadCodeCandidates(
+// ContextDeadCodeCandidator 在存储侧筛选无有效入边的候选符号。
+type ContextDeadCodeCandidator interface {
+	DeadCodeCandidatesContext(
+		ctx context.Context,
 		allowedNodeKinds []basetypes.NodeKind,
 		allowedInEdgeKinds map[basetypes.NodeKind][]basetypes.EdgeKind,
-	) []*basetypes.Node
+	) ([]*basetypes.Node, error)
 }
 
 // NodeFanRow 表示节点在指定边集合中的 fan-in 与 fan-out。
@@ -81,21 +77,31 @@ type NodeFanRow struct {
 	FanOut int
 }
 
-// NodeFanAggregator 批量计算节点 fan-in 与 fan-out。
-type NodeFanAggregator interface {
-	NodeFanCounts(
+// ContextNodeFanAggregator 批量计算节点 fan-in 与 fan-out。
+type ContextNodeFanAggregator interface {
+	NodeFanCountsContext(
+		ctx context.Context,
 		ids []string,
 		fanInKinds []basetypes.EdgeKind,
 		fanOutKinds []basetypes.EdgeKind,
-	) []NodeFanRow
+	) ([]NodeFanRow, error)
 }
 
-// FileMtimeReplacer 原子替换仓库的文件修改时间快照。
-type FileMtimeReplacer interface {
-	ReplaceFileMtimes(repoPrefix string, mtimes map[string]int64) error
+// ContextFileMtimeReplacer 原子替换仓库的文件修改时间快照。
+type ContextFileMtimeReplacer interface {
+	ReplaceFileMtimesContext(context.Context, string, map[string]int64) error
 }
 
-// FileSubGraphReader 一次读取文件节点、文件内符号及相关边。
-type FileSubGraphReader interface {
-	GetFileSubGraph(filePath string) (nodes []*basetypes.Node, edges []*basetypes.Edge)
+// ContextFileSubGraphReader 一次读取文件节点、文件内符号及相关边。
+type ContextFileSubGraphReader interface {
+	GetFileSubGraphContext(context.Context, string) (nodes []*basetypes.Node, edges []*basetypes.Edge, err error)
+}
+
+// ContextAnalysisReader groups the storage-side analysis projections used by
+// the query service. Keeping this as one medium-sized capability avoids a
+// growing set of independent type assertions for the same backend feature set.
+type ContextAnalysisReader interface {
+	ContextDeadCodeCandidator
+	ContextNodeFanAggregator
+	ContextFileSubGraphReader
 }

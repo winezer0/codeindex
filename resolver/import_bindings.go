@@ -1,7 +1,6 @@
 package resolver
 
 import (
-	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -17,14 +16,15 @@ func (r *Resolver) applyImportBinding(edge *basetypes.Edge, target *basetypes.To
 	if !ok {
 		return nil
 	}
-	caller, err := graph_store.ReadNodeStrict(context.Background(), r.graph, edge.From)
+	ctx := r.runContext()
+	caller, err := graph_store.ReadNodeStrict(ctx, r.graph, edge.From)
 	if err != nil {
 		return err
 	}
 	if caller == nil || caller.FilePath == "" {
 		return nil
 	}
-	bindings, err := reader.ListImportBindings(caller.RepoPrefix, caller.ProjectID, caller.FilePath)
+	bindings, err := reader.ListImportBindingsContext(ctx, caller.RepoPrefix, caller.ProjectID, caller.FilePath)
 	if err != nil {
 		return err
 	}

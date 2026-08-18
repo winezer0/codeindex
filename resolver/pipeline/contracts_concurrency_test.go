@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"context"
 	"sync"
 	"testing"
 
@@ -37,7 +38,7 @@ func TestResolveContractsSerializesNestedMetadataMutation(t *testing.T) {
 			basetypes.MetaHelper:           "UserResponse",
 		},
 	}
-	g.AddBatch([]*basetypes.Node{contract, handler}, []*basetypes.Edge{arg})
+	g.AddBatchContext(context.Background(), []*basetypes.Node{contract, handler}, []*basetypes.Edge{arg})
 
 	const workers = 8
 	var wg sync.WaitGroup

@@ -26,7 +26,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			store := graph_memory.New()
-			store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: "go"})
+			store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Language: "go"})
 			edge := &basetypes.Edge{From: "caller", Kind: test.edgeKind}
 			resolver := New(store)
 
@@ -49,7 +49,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 // TestResolveSyntheticUnresolvedInheritsCallerPkgName verifies synthetic placeholders inherit caller package context.
 func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
 		FilePath: "pkg/caller.go", PkgName: "example/pkg", Language: basetypes.LanguageGo,
 	})
@@ -58,7 +58,7 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
 		Kind: basetypes.EdgeReads,
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	count := mustResolveAll(t, New(store))
 
@@ -74,7 +74,7 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 // TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing verifies repo prefix fallback for hollow callers.
 func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
 		FilePath: "repo/caller.go", RepoPrefix: "repo-a", Language: basetypes.LanguageGo,
 	})
@@ -83,7 +83,7 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
 		Kind: basetypes.EdgeReads,
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	count := mustResolveAll(t, New(store))
 
@@ -96,7 +96,7 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 // TestResolveSyntheticUnresolvedInheritsSourceFilePkgName verifies file context is used when caller node is absent.
 func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "file", Kind: basetypes.KindFile, Name: "caller.go",
 		FilePath: "pkg/caller.go", PkgName: "file/pkg", Language: basetypes.LanguageGo,
 	})
@@ -105,7 +105,7 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
 		Kind: basetypes.EdgeReads,
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	count := mustResolveAll(t, New(store))
 
@@ -117,7 +117,7 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 // TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode verifies synthetic fallback does not bind arbitrary same-name nodes.
 func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 	store := graph_memory.New()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			{ID: "caller", Kind: basetypes.KindFunction, Name: "caller", FilePath: "cmd/caller.go", PkgName: "cmd"},
 			{ID: "field_a", Kind: basetypes.KindField, Name: "shared", FilePath: "pkg/a.go", PkgName: "pkg/a"},
@@ -155,11 +155,11 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			store := graph_memory.New()
-			store.AddNode(&basetypes.Node{
+			store.AddNodeContext(context.Background(), &basetypes.Node{
 				ID: "child", Kind: basetypes.KindType, Name: "Child",
 				FilePath: "pkg/child.go", PkgName: "pkg",
 			})
-			store.AddEdge(&basetypes.Edge{
+			store.AddEdgeContext(context.Background(), &basetypes.Edge{
 				From: "child",
 				To:   basetypes.ToNode{Name: "Parent", IsResolved: false}.ToNodeID(),
 				Kind: test.edgeKind,

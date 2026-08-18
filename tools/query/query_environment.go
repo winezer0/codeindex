@@ -1,38 +1,32 @@
 package query
 
 import (
-	"reflect"
-	"strings"
+	"context"
 
-	"github.com/winezer0/codeindex/tools/toolscontract"
-	contract "github.com/winezer0/codeindex/tools/toolscontract"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
 
 // Environment 返回不包含仓库数据的查询执行环境快照。
 //
 // 返回值：
 //   - toolscontract.QueryEnvironment：稳定后端类别和可选能力集合。
-func (s *Service) Environment() toolscontract.QueryEnvironment {
+func (s *Service) Environment(ctx context.Context) (toolscontract.QueryEnvironment, error) {
 	if s == nil || s.store == nil {
-		return contract.QueryEnvironment{Backend: "unknown"}
+		return toolscontract.QueryEnvironment{Backend: "unknown"}, nil
 	}
-	return contract.QueryEnvironment{
-		Backend:      backendName(reflect.TypeOf(s.store)),
-		Capabilities: capabilities(s.store),
+	caps, err := capabilities(ctx, s.store)
+	if err != nil {
+		return toolscontract.QueryEnvironment{}, err
 	}
+	return toolscontract.QueryEnvironment{Backend: backendName(s.store), Capabilities: caps}, nil
 }
 
-func backendName(storeType reflect.Type) string {
-	for storeType.Kind() == reflect.Pointer {
-		storeType = storeType.Elem()
+func backendName(store graph_store.ContextReader) string {
+	if identity, ok := store.(graph_store.BackendIdentity); ok {
+		if name := identity.BackendName(); name != "" {
+			return name
+		}
 	}
-	packagePath := storeType.PkgPath()
-	switch {
-	case strings.HasSuffix(packagePath, "/graph_sqlite"):
-		return "sqlite"
-	case strings.HasSuffix(packagePath, "/graph_memory"):
-		return "memory"
-	default:
-		return "generic"
-	}
+	return "generic"
 }

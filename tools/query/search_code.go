@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	grepcode "github.com/winezer0/codeindex/tools/grep_code"
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
-	"github.com/winezer0/codeindex/tools/toolscontract"
 )
 
 // SearchCode performs graph-aware hybrid code search.

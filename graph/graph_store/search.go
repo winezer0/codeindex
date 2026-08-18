@@ -20,7 +20,7 @@ type ContextSymbolSearcher interface {
 	SearchSymbolsContext(context.Context, SymbolQuery) ([]SymbolHit, error)
 }
 
-// SearchIndexCapability reports whether the backing store has a usable text index.
-type SearchIndexCapability interface {
-	SearchIndexAvailable() bool
+// ContextSearchIndexCapability reports whether the backing store has a usable text index.
+type ContextSearchIndexCapability interface {
+	SearchIndexAvailableContext(context.Context) (bool, error)
 }

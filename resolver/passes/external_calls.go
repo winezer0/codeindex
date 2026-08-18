@@ -36,7 +36,7 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) (int, err
 			e.Source = source
 			continue
 		}
-		canonical, err := isCanonicalExternalCallTarget(e.To, g)
+		canonical, err := isCanonicalExternalCallTarget(ctx, e.To, g)
 		if err != nil {
 			return synthesized, err
 		}
@@ -239,7 +239,7 @@ func syntheticExternalCallMeta(source string, extra map[string]any) map[string]a
 	return meta
 }
 
-func isCanonicalExternalCallTarget(target string, g graph_store.Store) (bool, error) {
+func isCanonicalExternalCallTarget(ctx context.Context, target string, g graph_store.Store) (bool, error) {
 	tn := basetypes.ParseToNode(target)
 	if !tn.IsResolved || tn.PkgName == "" {
 		return false, nil
@@ -247,7 +247,7 @@ func isCanonicalExternalCallTarget(target string, g graph_store.Store) (bool, er
 	if tn.NodeKind != basetypes.KindModule && tn.NodeKind != basetypes.KindFunction && tn.NodeKind != basetypes.KindMethod {
 		return false, nil
 	}
-	node, err := graph_store.ReadNodeStrict(context.Background(), g, target)
+	node, err := graph_store.ReadNodeStrict(ctx, g, target)
 	if err != nil {
 		return false, err
 	}

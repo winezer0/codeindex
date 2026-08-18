@@ -1,6 +1,7 @@
 package synthesis
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -24,7 +25,7 @@ func TestExtractFile_FromParserRouteEvent(t *testing.T) {
 	}
 	edge := &basetypes.Edge{From: "handler", To: "event-route", Kind: basetypes.EdgeEmits}
 
-	got := ExtractFile(Input{
+	got := ExtractFile(context.Background(), Input{
 		FilePath: "app.go",
 		Source: []byte(`
 package main`),
@@ -54,7 +55,7 @@ func TestExtractFile_RouteEventUsesHandlerMetadata(t *testing.T) {
 		},
 	}
 
-	got := ExtractFile(Input{
+	got := ExtractFile(context.Background(), Input{
 		FilePath: "app.go",
 		Source:   []byte("package main"),
 		Language: basetypes.LanguageGo,
@@ -79,7 +80,7 @@ func TestExtractFile_RouteEventDoesNotFallbackToRegistration(t *testing.T) {
 		},
 	}
 
-	got := ExtractFile(Input{
+	got := ExtractFile(context.Background(), Input{
 		FilePath: "app.go",
 		Source:   []byte("package main"),
 		Language: basetypes.LanguageGo,
@@ -222,7 +223,7 @@ func getUsers(c *gin.Context) {}
 		{ID: "getUsers", Kind: basetypes.KindFunction, Name: "getUsers", FilePath: "app.go", StartLine: 7, EndLine: 7},
 	}
 
-	got := ExtractFile(Input{
+	got := ExtractFile(context.Background(), Input{
 		FilePath: "app.go",
 		Source:   src,
 		Language: basetypes.LanguageGo,
@@ -248,7 +249,7 @@ func getUsers(c *gin.Context) {}
 		{ID: "register", Kind: basetypes.KindFunction, Name: "Register", FilePath: "app.go", StartLine: 3, EndLine: 5},
 		{ID: "getUsers", Kind: basetypes.KindFunction, Name: "getUsers", FilePath: "app.go", StartLine: 7, EndLine: 7},
 	}
-	context := &basetypes.ParserContext{
+	parserContext := &basetypes.ParserContext{
 		Workspace: &basetypes.WorkspaceContext{
 			Root:        "/workspace",
 			RepoPrefix:  "repo-a",
@@ -262,12 +263,12 @@ func getUsers(c *gin.Context) {}
 		},
 	}
 
-	got := ExtractFile(Input{
+	got := ExtractFile(context.Background(), Input{
 		FilePath: "app.go",
 		Source:   src,
 		Language: basetypes.LanguageGo,
 		Nodes:    nodes,
-		Context:  context,
+		Context:  parserContext,
 	}, nil)
 
 	require.NotEmpty(t, got)
@@ -288,7 +289,7 @@ func TestExtractFile_ResolvesHTTPPathConstantBeforeFiltering(t *testing.T) {
 		FilePath: "app.go", Meta: map[string]any{basetypes.MetaPath: "routePath", basetypes.MetaMethod: "GET"},
 	}}}
 
-	got := ExtractFile(Input{
+	got := ExtractFile(context.Background(), Input{
 		FilePath: "app.go",
 		Source:   []byte("const routePath = \"/api/users/{id}\""),
 		Language: basetypes.LanguageGo,
@@ -307,7 +308,7 @@ func TestExtractFile_FiltersNonHTTPProviderPath(t *testing.T) {
 		FilePath: "app.go", Meta: map[string]any{basetypes.MetaPath: "/static/app.js", basetypes.MetaMethod: "GET"},
 	}}}
 
-	got := ExtractFile(Input{FilePath: "app.go", Language: basetypes.LanguageGo}, []Extractor{extractor})
+	got := ExtractFile(context.Background(), Input{FilePath: "app.go", Language: basetypes.LanguageGo}, []Extractor{extractor})
 
 	require.Empty(t, got)
 }
@@ -318,7 +319,7 @@ func TestExtractFile_KeepsHTTPConsumerURL(t *testing.T) {
 		FilePath: "client.go", Meta: map[string]any{basetypes.MetaPath: "https://api.example.com/users", basetypes.MetaMethod: "GET"},
 	}}}
 
-	got := ExtractFile(Input{FilePath: "client.go", Language: basetypes.LanguageGo}, []Extractor{extractor})
+	got := ExtractFile(context.Background(), Input{FilePath: "client.go", Language: basetypes.LanguageGo}, []Extractor{extractor})
 
 	require.Len(t, got, 1)
 	require.Equal(t, contractmodel.RoleConsumer, got[0].Role)
@@ -334,7 +335,7 @@ func TestExtractFile_ResolvesHTTPConsumerURLConstant(t *testing.T) {
 		FilePath: "client.go", Meta: map[string]any{basetypes.MetaPath: "apiURL", basetypes.MetaMethod: "GET"},
 	}}}
 
-	got := ExtractFile(Input{FilePath: "client.go", Language: basetypes.LanguageGo, Nodes: nodes}, []Extractor{extractor})
+	got := ExtractFile(context.Background(), Input{FilePath: "client.go", Language: basetypes.LanguageGo, Nodes: nodes}, []Extractor{extractor})
 
 	require.Len(t, got, 1)
 	require.Equal(t, "/users", got[0].Meta[basetypes.MetaPath])
@@ -344,7 +345,7 @@ type staticExtractor struct {
 	contracts []contractmodel.Contract
 }
 
-func (e staticExtractor) Extract(_ string, _ []byte, _ memstore.ContextStore) []contractmodel.Contract {
+func (e staticExtractor) Extract(_ context.Context, _ string, _ []byte, _ memstore.ContextStore) []contractmodel.Contract {
 	return e.contracts
 }
 

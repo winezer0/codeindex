@@ -16,7 +16,7 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writer.AddNode(&basetypes.Node{ID: "n1", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go"})
+	writer.AddNodeContext(context.Background(), &basetypes.Node{ID: "n1", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go"})
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}

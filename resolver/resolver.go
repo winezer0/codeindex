@@ -4,7 +4,6 @@ package resolver
 
 import (
 	"context"
-	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/passes"
@@ -16,13 +15,12 @@ type WorkspaceMembership func(repoPrefix string) string
 
 type Resolver struct {
 	graph               graph_store.Store
-	mu                  *sync.Mutex
 	workspaceMembership WorkspaceMembership
 	context             context.Context
 }
 
 func New(g graph_store.Store) *Resolver {
-	return &Resolver{graph: g, mu: g.ResolveMutex(), context: context.Background()}
+	return &Resolver{graph: g, context: context.Background()}
 }
 
 // SetContext installs the cancellation context for the current resolver run.
@@ -43,10 +41,6 @@ func (r *Resolver) runContext() context.Context {
 func (r *Resolver) SetGraph(g graph_store.Store) {
 	if g == nil {
 		return
-	}
-	if r.mu != nil {
-		r.mu.Lock()
-		defer r.mu.Unlock()
 	}
 	r.graph = g
 }

@@ -13,7 +13,7 @@
 | Store boundary | `GraphMutationPort` / `ContextReadPort` / `graph_store.Store` | pure mutation helpers use `GraphMutationPort`; coordinated parser/indexer/resolver flows may use `Store`; GraphQuery/MCP/application may not add sync reads | 第一阶段完成 |
 | Production composition | `codeindexquery.NewGraphQuery` | production has one graph assembly root; direct `ComposeGraphQuery` is test/adapter-only | 已完成 |
 | 兼容同步入口 | 旧 Reader、旧 session 和别名构造器 | 已删除；GraphQuery 只保留正式 context-aware 构造器 | 已完成 |
-| MCP 旧 API | `mcp/query` 的无 context 方法 | 维持 API 兼容；迁移到 v2 前不得宣称完整取消/错误传播 | 明确范围 |
+| 工具查询服务 | `tools/query` 的 Context 方法 | 查询入口统一支持取消与错误传播 | 已完成 |
 
 ## Reader 隔离边界
 

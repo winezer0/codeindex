@@ -35,7 +35,7 @@ func (s *Searcher) Search(ctx context.Context, req Request) ([]Hit, error) {
 			return nil, err
 		}
 		s.collectStructured(ctx, candidates, req, kinds, term, limit)
-		s.collectBundles(candidates, req, kinds, term, limit)
+		s.collectBundles(ctx, candidates, req, kinds, term, limit)
 		if !req.DisableTextSearch {
 			s.collectFTS(ctx, candidates, req, kinds, term, limit)
 		}
@@ -96,12 +96,12 @@ func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]
 	}
 }
 
-func (s *Searcher) collectBundles(candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) {
-	searcher, ok := s.store.(graph_store.SymbolBundleSearcher)
+func (s *Searcher) collectBundles(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) {
+	searcher, ok := s.store.(graph_store.ContextSymbolBundleSearcher)
 	if !ok {
 		return
 	}
-	bundles, err := searcher.SearchSymbolBundles(term, limit*4)
+	bundles, err := searcher.SearchSymbolBundlesContext(ctx, term, limit*4)
 	if err != nil {
 		return
 	}

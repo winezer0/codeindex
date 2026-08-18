@@ -1,7 +1,6 @@
 package indexer
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -59,11 +58,11 @@ func (idx *Indexer) prepareContextContract() (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	state, found, err := reader.GetRepoIndexState(idx.repoPrefix)
+	state, found, err := reader.GetRepoIndexStateContext(idx.runContext(), idx.repoPrefix)
 	if err != nil {
 		return false, fmt.Errorf("read repo index state: %w", err)
 	}
-	nodeCount, err := graph_store.ReadNodeCountStrict(context.Background(), idx.graph)
+	nodeCount, err := graph_store.ReadNodeCountStrict(idx.runContext(), idx.graph)
 	if err != nil {
 		return false, fmt.Errorf("read graph node count: %w", err)
 	}

@@ -1,6 +1,6 @@
 package query
 
-import "github.com/winezer0/codeindex/tools/toolscontract"
+import toolscontract "github.com/winezer0/codeindex/tools/contract"
 
 const (
 	defaultScanBudget = 5000

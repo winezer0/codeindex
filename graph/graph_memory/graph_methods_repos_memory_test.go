@@ -26,9 +26,9 @@ func TestRepoMemoryEstimate_NodesAndEdges(t *testing.T) {
 	n2 := &basetypes.Node{ID: "r/pkg/a.go::Bar", Kind: basetypes.KindFunction, Name: "Bar",
 		QualName: "pkg.Bar", FilePath: "pkg/a.go", Language: "go",
 		RepoPrefix: "r"}
-	g.AddNode(n1)
-	g.AddNode(n2)
-	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "pkg/a.go"})
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "pkg/a.go"})
 
 	est := g.RepoMemoryEstimate("r")
 	if est.NodeCount != 2 {
@@ -54,8 +54,8 @@ func TestRepoMemoryEstimate_MetaContributes(t *testing.T) {
 			basetypes.MetaTags:      []string{"public", "deprecated", "hot-path"},
 		}}
 
-	g.AddNode(short)
-	g.AddNode(long)
+	g.AddNodeContext(context.Background(), short)
+	g.AddNodeContext(context.Background(), long)
 
 	shortEst := g.RepoMemoryEstimate("r").NodeBytes / 2 // rough avg — need per-node
 	_ = shortEst
@@ -71,15 +71,15 @@ func TestRepoMemoryEstimate_RemoveEdgeDecrements(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}
 	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", RepoPrefix: "r"}
-	g.AddNode(n1)
-	g.AddNode(n2)
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
 	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a"}
-	g.AddEdge(e)
+	g.AddEdgeContext(context.Background(), e)
 	before := g.RepoMemoryEstimate("r")
 	if before.EdgeCount != 1 {
 		t.Fatalf("expected 1 edge before remove, got %d", before.EdgeCount)
 	}
-	g.RemoveEdge(n1.ID, n2.ID, "CALLS")
+	g.RemoveEdgeContext(context.Background(), n1.ID, n2.ID, "CALLS")
 	after := g.RepoMemoryEstimate("r")
 	if after.EdgeCount != 0 {
 		t.Errorf("expected 0 edges after RemoveEdge, got %d", after.EdgeCount)
@@ -93,12 +93,12 @@ func TestRepoMemoryEstimate_IdempotentAddDoesNotDoubleCount(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}
 	n2 := &basetypes.Node{ID: "r/a::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "a", RepoPrefix: "r"}
-	g.AddNode(n1)
-	g.AddNode(n2)
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
 	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a", Line: 10}
-	g.AddEdge(e)
-	g.AddEdge(e)  // same identity — must not double-count
-	g.AddNode(n1) // same identity — must not double-count nodes
+	g.AddEdgeContext(context.Background(), e)
+	g.AddEdgeContext(context.Background(), e)  // same identity — must not double-count
+	g.AddNodeContext(context.Background(), n1) // same identity — must not double-count nodes
 
 	est := g.RepoMemoryEstimate("r")
 	if est.NodeCount != 2 {
@@ -113,11 +113,11 @@ func TestRepoMemoryEstimate_EvictFileDecrements(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "r/a::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a", RepoPrefix: "r"}
 	n2 := &basetypes.Node{ID: "r/b::Bar", Kind: basetypes.KindFunction, Name: "Bar", FilePath: "b", RepoPrefix: "r"}
-	g.AddNode(n1)
-	g.AddNode(n2)
-	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a"})
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: "CALLS", SourceFile: "a"})
 
-	g.EvictFile("a")
+	g.EvictFileContext(context.Background(), "a")
 	est := g.RepoMemoryEstimate("r")
 	if est.NodeCount != 1 {
 		t.Errorf("expected 1 node after evicting file 'a', got %d", est.NodeCount)
@@ -130,13 +130,13 @@ func TestRepoMemoryEstimate_EvictFileDecrements(t *testing.T) {
 
 func TestRepoMemoryEstimate_EvictRepoZeroesCounter(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNode(&basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNode(&basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", RepoPrefix: "r2"})
-	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", SourceFile: "a"})
-	g.AddEdge(&basetypes.Edge{From: "r1/a::A", To: "r2/x::X", Kind: "CALLS", SourceFile: "a"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", RepoPrefix: "r1"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", RepoPrefix: "r2"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", SourceFile: "a"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/a::A", To: "r2/x::X", Kind: "CALLS", SourceFile: "a"})
 
-	g.EvictRepo("r1")
+	g.EvictRepoContext(context.Background(), "r1")
 
 	r1 := g.RepoMemoryEstimate("r1")
 	if r1.NodeCount != 0 || r1.EdgeCount != 0 || r1.Total() != 0 {
@@ -155,10 +155,10 @@ func TestRepoMemoryEstimate_EvictRepoZeroesCounter(t *testing.T) {
 
 func TestAllRepoMemoryEstimates_AggregatesAcrossRepos(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNode(&basetypes.Node{ID: "r2/b::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "b", RepoPrefix: "r2"})
-	g.AddNode(&basetypes.Node{ID: "r2/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r2"})
-	g.AddEdge(&basetypes.Edge{From: "r2/b::B", To: "r2/b::C", Kind: "CALLS", SourceFile: "b"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r2/b::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "b", RepoPrefix: "r2"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r2/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r2"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r2/b::B", To: "r2/b::C", Kind: "CALLS", SourceFile: "b"})
 
 	all := g.AllRepoMemoryEstimates()
 	if got := all["r1"].NodeCount; got != 1 {
@@ -243,7 +243,7 @@ func TestRepoMemoryCounters_StayInSyncUnderMixedMutations(t *testing.T) {
 		{ID: "r2/x::Y", Kind: basetypes.KindFunction, Name: "Y", FilePath: "x", RepoPrefix: "r2"},
 	}
 	for _, n := range append(append([]*basetypes.Node{}, r1Nodes...), r2Nodes...) {
-		g.AddNode(n)
+		g.AddNodeContext(context.Background(), n)
 	}
 	assertCountersMatchWalk(t, g, "after AddNode")
 
@@ -255,31 +255,31 @@ func TestRepoMemoryCounters_StayInSyncUnderMixedMutations(t *testing.T) {
 		{From: "r2/x::Y", To: "r1/a::A", Kind: "CALLS", SourceFile: "x"}, // cross-repo back
 	}
 	for _, e := range edges {
-		g.AddEdge(e)
+		g.AddEdgeContext(context.Background(), e)
 	}
 	assertCountersMatchWalk(t, g, "after AddEdge")
 
 	// Idempotent re-adds must not double-count.
-	g.AddNode(r1Nodes[0])
-	g.AddEdge(edges[0])
+	g.AddNodeContext(context.Background(), r1Nodes[0])
+	g.AddEdgeContext(context.Background(), edges[0])
 	assertCountersMatchWalk(t, g, "after idempotent re-adds")
 
 	// RemoveEdge.
-	g.RemoveEdge("r1/a::A", "r1/a::B", "CALLS")
+	g.RemoveEdgeContext(context.Background(), "r1/a::A", "r1/a::B", "CALLS")
 	assertCountersMatchWalk(t, g, "after RemoveEdge")
 
 	// EvictFile — drops both r1/a::A and r1/a::B's host file, including
 	// the cross-repo edge r1/b::C → r2/x::X is left alone.
-	g.EvictFile("a")
+	g.EvictFileContext(context.Background(), "a")
 	assertCountersMatchWalk(t, g, "after EvictFile(a)")
 
 	// AddNode an updated version of an existing node (PkgName change).
-	g.AddNode(&basetypes.Node{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r1"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r1"})
 	assertCountersMatchWalk(t, g, "after node update (same prefix)")
 
 	// EvictRepo r2 — must zero its counters and decrement r1's edge
 	// counter for the r1/b::C → r2/x::X edge (source is r1, target was r2).
-	g.EvictRepo("r2")
+	g.EvictRepoContext(context.Background(), "r2")
 	assertCountersMatchWalk(t, g, "after EvictRepo(r2)")
 }
 

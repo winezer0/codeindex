@@ -34,13 +34,13 @@ func (g *Graph) edgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
 // backend merges them into a single transaction for efficiency.
 // Returns the total number of edges whose provenance actually changed, consistent with
 // the sum of calling the single-edge interface repeatedly.
-func (g *Graph) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate) int {
+func (g *Graph) setEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate) int {
 	changed := 0
 	for _, u := range batch {
 		if u.Edge == nil {
 			continue
 		}
-		if g.SetEdgeProvenance(u.Edge, u.NewOrigin) {
+		if g.setEdgeProvenance(u.Edge, u.NewOrigin) {
 			changed++
 		}
 	}
@@ -73,7 +73,7 @@ func (g *Graph) SetEdgeProvenanceBatch(batch []graph_store.EdgeProvenanceUpdate)
 // Directly mutating an in-graph edge's Origin field is forbidden: that bypasses the
 // revision counter and corrupts provenance data. All Origin changes must go through this
 // method so that mutations are uniformly observable via EdgeIdentityRevisions.
-func (g *Graph) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
+func (g *Graph) setEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	if e == nil {
 		return false
 	}
@@ -95,13 +95,13 @@ func (g *Graph) SetEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 
 // PersistEdgeAttributes 持久化既有关联边的可变属性。
 // Graph 直接保存边指针，调用方对边属性的修改已实时可见。
-func (g *Graph) PersistEdgeAttributes(e *basetypes.Edge) {
+func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {
 }
 
 // RemoveEdge deletes the specified edge by source, target, and kind.
 // Returns true if the edge was found and removed. When multiple edges share the same
 // (from, to, kind) but differ in file/line, only the first one encountered is removed.
-func (g *Graph) RemoveEdge(from, to string, kind basetypes.EdgeKind) bool {
+func (g *Graph) removeEdge(from, to string, kind basetypes.EdgeKind) bool {
 	unlock := g.lockTwoWrite(from, to)
 	defer unlock()
 

@@ -54,7 +54,7 @@ func benchmarkQueryGraph() *graph_memory.Graph {
 			if layer == 0 && branch == 0 {
 				id = "node-0"
 			}
-			graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+			graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
 		}
 	}
 	for layer := 0; layer < 9; layer++ {
@@ -65,7 +65,7 @@ func benchmarkQueryGraph() *graph_memory.Graph {
 			}
 			for next := 0; next < 4; next++ {
 				to := fmt.Sprintf("node-%d-%d", layer+1, next)
-				graph.AddEdge(&basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
+				graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 			}
 		}
 	}

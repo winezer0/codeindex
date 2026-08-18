@@ -15,7 +15,7 @@ func BenchmarkContextQueryReaderAllNodes(b *testing.B) {
 	}
 	defer store.Close()
 	for i := 0; i < 128; i++ {
-		store.AddNode(&basetypes.Node{ID: fmt.Sprintf("node-%d", i), Kind: basetypes.KindFunction, Name: "run"})
+		store.AddNodeContext(context.Background(), &basetypes.Node{ID: fmt.Sprintf("node-%d", i), Kind: basetypes.KindFunction, Name: "run"})
 	}
 	ctx := context.Background()
 	b.ResetTimer()

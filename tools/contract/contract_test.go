@@ -1,7 +1,9 @@
-package toolscontract
+package contract
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -25,6 +27,30 @@ func TestQueryContractStableValues(t *testing.T) {
 				t.Fatalf("value = %q, want %q", test.got, test.want)
 			}
 		})
+	}
+}
+
+func TestErrorCodeStableTransportValues(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "cancelled", err: context.Canceled, want: "cancelled"},
+		{name: "deadline", err: context.DeadlineExceeded, want: "deadline_exceeded"},
+		{name: "capability", err: ErrCapabilityUnavailable, want: "capability_unavailable"},
+		{name: "backend", err: WrapBackendError("query", errors.New("closed")), want: "backend_unavailable"},
+		{name: "internal", err: errors.New("unexpected"), want: "internal_error"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := ErrorCode(test.err); got != test.want {
+				t.Fatalf("ErrorCode(%v) = %q, want %q", test.err, got, test.want)
+			}
+		})
+	}
+	if got := ErrorCode(nil); got != "" {
+		t.Fatalf("ErrorCode(nil) = %q, want empty", got)
 	}
 }
 

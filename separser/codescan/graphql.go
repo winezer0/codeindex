@@ -22,7 +22,7 @@ func (e *GraphQLExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans GraphQL patterns in source code and returns contracts.
-func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *GraphQLExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".graphql") || strings.HasSuffix(filePath, ".gql") {
 		lang = "graphql"
@@ -33,7 +33,10 @@ func (e *GraphQLExtractor) Extract(filePath string, src []byte, store memstore.C
 
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes, _ := store.GetFileNodesContext(context.Background(), filePath)
+	fileNodes, err := store.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil
+	}
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 
 	out := extractGraphQLProviders(filePath, text)

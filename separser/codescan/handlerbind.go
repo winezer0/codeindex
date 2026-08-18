@@ -37,13 +37,17 @@ func (e *HandlerBindExtractor) SupportedLanguages() []string {
 	return []string{basetypes.LanguageRuby}
 }
 
-func (e *HandlerBindExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *HandlerBindExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, ".rb") {
 		return nil
 	}
 	var nodes []*basetypes.Node
 	if store != nil {
-		nodes, _ = store.AllNodesContext(context.Background())
+		var err error
+		nodes, err = store.AllNodesContext(ctx)
+		if err != nil {
+			return nil
+		}
 	}
 	return e.extractRails(filePath, src, nodes)
 }

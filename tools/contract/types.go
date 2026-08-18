@@ -1,4 +1,4 @@
-package toolscontract
+package contract
 
 import (
 	"time"
@@ -7,7 +7,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// NodeInfo is the compact node shape returned by MCP query tools.
+// NodeInfo is the compact node shape returned by query tools.
 type NodeInfo struct {
 	ID          string             `json:"id"`
 	Kind        basetypes.NodeKind `json:"kind"`
@@ -22,7 +22,7 @@ type NodeInfo struct {
 	ProjectID   string             `json:"project_id,omitempty"`
 }
 
-// EdgeInfo is the compact edge shape returned by MCP query tools.
+// EdgeInfo is the compact edge shape returned by query tools.
 type EdgeInfo struct {
 	From       string             `json:"from"`
 	To         string             `json:"to"`

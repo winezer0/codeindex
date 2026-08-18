@@ -41,7 +41,7 @@ func TestSeedQueryEntryPointsReturnPathsForAllDirections(t *testing.T) {
 func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "short", "longA", "longB", "sink"} {
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
 	}
 	addSeedPathEdge(graph, "source", "short")
 	addSeedPathEdge(graph, "short", "sink")
@@ -76,7 +76,7 @@ func TestSeedQueryReturnModesControlSamePairPaths(t *testing.T) {
 func TestSeedQueryKeepsSharedEndpointPerSourceAndSink(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"sourceA", "sourceB", "shared", "sink"} {
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
 	}
 	addSeedPathEdge(graph, "sourceA", "shared")
 	addSeedPathEdge(graph, "sourceB", "shared")
@@ -127,11 +127,11 @@ func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
 	sink := &basetypes.Node{ID: "sql-sink", Kind: basetypes.KindFunction, Name: "Exec", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo}
-	graph.AddNode(method)
-	graph.AddNode(sink)
-	graph.AddEdge(seedCallEdge("handler", method.ID, "handler.go", ""))
-	graph.AddEdge(seedCallEdge(method.ID, sink.ID, "db.go", basetypes.OriginASTResolved))
-	require.NoError(t, graph.ReplaceImportBindings("repo", "handler.go", []graph_store.ImportBinding{{
+	graph.AddNodeContext(context.Background(), method)
+	graph.AddNodeContext(context.Background(), sink)
+	graph.AddEdgeContext(context.Background(), seedCallEdge("handler", method.ID, "handler.go", ""))
+	graph.AddEdgeContext(context.Background(), seedCallEdge(method.ID, sink.ID, "db.go", basetypes.OriginASTResolved))
+	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
@@ -151,7 +151,7 @@ func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 func newSeedPathGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	for _, id := range []string{"sourceA", "sourceB", "middleA", "middleB", "sinkA", "sinkB"} {
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
 	}
 	addSeedPathEdge(graph, "sourceA", "middleA")
 	addSeedPathEdge(graph, "middleA", "sinkA")
@@ -161,5 +161,5 @@ func newSeedPathGraph() *graph_memory.Graph {
 }
 
 func addSeedPathEdge(graph *graph_memory.Graph, from, to string) {
-	graph.AddEdge(&basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: from, To: to, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 }

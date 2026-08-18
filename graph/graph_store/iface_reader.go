@@ -48,7 +48,7 @@ type ContextQueryReader interface {
 }
 
 // ContextReader is the complete cancellation-aware read surface used by
-// query, MCP, resolver, and other application modules. Every graph read goes
+// query, resolver, and other application modules. Every graph read goes
 // through this contract; composition roots provide the initial context.
 type ContextReader interface {
 	ContextGraphReader

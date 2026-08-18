@@ -16,7 +16,7 @@ func TestContextEdgeBatchUsesOneLogicalResultPerNode(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "batch.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{{ID: "a"}, {ID: "b"}, {ID: "c"}},
 		[]*basetypes.Edge{{From: "a", To: "b"}, {From: "a", To: "c"}, {From: "c", To: "a"}},
 	)
@@ -38,7 +38,7 @@ func TestProjectionInputsContextReadsOneSQLiteSnapshot(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{{ID: "a"}, {ID: "b"}},
 		[]*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}},
 	)
@@ -55,7 +55,7 @@ func TestProjectionInputsContextConcurrentBatchWritesRemainConsistent(t *testing
 	store, err := Open(filepath.Join(t.TempDir(), "projection-concurrent.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	store.AddNode(&basetypes.Node{ID: "root", Kind: basetypes.KindFunction})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "root", Kind: basetypes.KindFunction})
 
 	const rounds = 100
 	start := make(chan struct{})
@@ -66,7 +66,7 @@ func TestProjectionInputsContextConcurrentBatchWritesRemainConsistent(t *testing
 		<-start
 		for i := 0; i < rounds; i++ {
 			nodeID := fmt.Sprintf("node-%03d", i)
-			store.AddBatch(
+			store.AddBatchContext(context.Background(),
 				[]*basetypes.Node{{ID: nodeID, Kind: basetypes.KindFunction}},
 				[]*basetypes.Edge{{From: "root", To: nodeID, Kind: basetypes.EdgeCalls}},
 			)

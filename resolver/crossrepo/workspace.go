@@ -11,14 +11,16 @@ type workspaceIndex struct {
 	members map[string]map[string]struct{}
 }
 
-func buildWorkspaceIndex(g graph_store.Store, wsFn func(repoPrefix string) string) (*workspaceIndex, error) {
+func buildWorkspaceIndex(ctx context.Context, g graph_store.Store, wsFn func(repoPrefix string) string) (*workspaceIndex, error) {
 	idx := &workspaceIndex{members: make(map[string]map[string]struct{})}
 	if wsFn == nil {
 		return idx, nil
 	}
 	seen := make(map[string]bool)
-	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
-	if err != nil { return nil, err }
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindFile)
+	if err != nil {
+		return nil, err
+	}
 	for n := range nodes {
 		if n == nil || n.RepoPrefix == "" || seen[n.RepoPrefix] {
 			continue
@@ -54,7 +56,7 @@ type reachabilityChecker struct {
 	reachable map[string]map[string]struct{}
 }
 
-func buildReachabilityIndex(g graph_store.Store) (*reachabilityChecker, error) {
+func buildReachabilityIndex(ctx context.Context, g graph_store.Store) (*reachabilityChecker, error) {
 	rc := &reachabilityChecker{reachable: make(map[string]map[string]struct{})}
 	add := func(callerFile, dir string) {
 		if callerFile == "" || dir == "" {
@@ -70,28 +72,36 @@ func buildReachabilityIndex(g graph_store.Store) (*reachabilityChecker, error) {
 		set[dir] = struct{}{}
 	}
 
-	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
-	if err != nil { return nil, err }
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindFile)
+	if err != nil {
+		return nil, err
+	}
 	for n := range nodes {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
 
-	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeImports)
-	if err != nil { return nil, err }
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeImports)
+	if err != nil {
+		return nil, err
+	}
 	for e := range edges {
 		if e.To == "" || isUnresolvedImport(e.To) {
 			continue
 		}
 		callerFile := e.SourceFile
-		n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
-		if err != nil { return nil, err }
+		n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
+		if err != nil {
+			return nil, err
+		}
 		if n != nil && n.FilePath != "" {
 			callerFile = n.FilePath
 		}
-		target, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
-		if err != nil { return nil, err }
+		target, err := graph_store.ReadNodeStrict(ctx, g, e.To)
+		if err != nil {
+			return nil, err
+		}
 		if target != nil && target.FilePath != "" {
 			add(callerFile, canonicalGraphDir(target.FilePath))
 		}

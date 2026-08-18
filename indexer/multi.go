@@ -191,7 +191,10 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		res.ContractMatchCount += repo.result.ContractMatchCount
 		res.ContractCrossRepoMatchCount += repo.result.ContractCrossRepoMatchCount
 	}
-	res.CrossRepoContracts = mi.resolveGlobalContracts()
+	res.CrossRepoContracts, err = mi.resolveGlobalContracts(ctx)
+	if err != nil {
+		return res, err
+	}
 	for _, repo := range indexed {
 		_ = repo.indexer.Close()
 	}
@@ -200,10 +203,12 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 }
 
 // resolveGlobalContracts matches cross-repo contracts within the same workspace on the shared graph.
-func (mi *MultiIndexer) resolveGlobalContracts() int {
-	mu := mi.graph.ResolveMutex()
-	mu.Lock()
-	defer mu.Unlock()
+func (mi *MultiIndexer) resolveGlobalContracts(ctx context.Context) (int, error) {
+	release, err := mi.graph.AcquireResolution(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
 	result := contracts.Resolve(mi.graph, contracts.Options{})
 	count := 0
 	for _, link := range result.Matched {
@@ -211,7 +216,7 @@ func (mi *MultiIndexer) resolveGlobalContracts() int {
 			count++
 		}
 	}
-	return count
+	return count, nil
 }
 
 // IndexSingle indexes a single repository.

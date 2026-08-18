@@ -1,21 +1,29 @@
 package graph_sqlite
 
 import (
+	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // SQLite Store 实现文件子图读取能力。
-var _ graph_store.FileSubGraphReader = (*Store)(nil)
+var _ graph_store.ContextFileSubGraphReader = (*Store)(nil)
 
 // GetFileSubGraph 返回文件中的全部节点及其去重后的相邻边；文件不存在时返回空结果。
-func (s *Store) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetypes.Edge) {
-	if filePath == "" {
-		return nil, nil
+func (s *Store) GetFileSubGraphContext(ctx context.Context, filePath string) ([]*basetypes.Node, []*basetypes.Edge, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, nil, err
 	}
-	nodes := s.getFileNodes(filePath)
+	if filePath == "" {
+		return nil, nil, nil
+	}
+	nodes, err := s.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil, nil, err
+	}
 	if len(nodes) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	ids := make([]string, 0, len(nodes))
 	for _, n := range nodes {
@@ -23,8 +31,14 @@ func (s *Store) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 			ids = append(ids, n.ID)
 		}
 	}
-	outByID := s.getOutEdgesByNodeIDs(ids)
-	inByID := s.getInEdgesByNodeIDs(ids)
+	outByID, err := s.GetOutEdgesByNodeIDsContext(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	inByID, err := s.GetInEdgesByNodeIDsContext(ctx, ids)
+	if err != nil {
+		return nil, nil, err
+	}
 	type travEdgeKey struct {
 		from string
 		to   string
@@ -51,5 +65,5 @@ func (s *Store) GetFileSubGraph(filePath string) ([]*basetypes.Node, []*basetype
 			add(e)
 		}
 	}
-	return nodes, edges
+	return nodes, edges, contextErr(ctx)
 }

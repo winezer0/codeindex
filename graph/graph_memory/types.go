@@ -13,17 +13,9 @@ import (
 // Internally shards data by node ID hash; write operations targeting different
 // nodes can execute concurrently, improving throughput.
 //
-// resolveMu: global mutex dedicated to graph resolution, shared by all resolvers.
-// The shard lock only protects routine reads/writes of nodes and edges within a
-// single shard; however, full / per-file resolution operations traverse all shards
-// and mutate edge targets in place. Concurrent resolution of the same edge by
-// multiple resolvers would cause data races, so this global mutex serializes the
-// resolution pipeline without affecting ordinary shard reads/writes.
 type Graph struct {
 	// Data shard array; the number of shards is controlled by numShards.
 	shards [numShards]*shard
-	// Global mutex for resolution, used to avoid data races from concurrent resolvers.
-	resolveMu      sync.Mutex
 	resolutionGate chan struct{}
 
 	// edgeIdentityRevisions: edge identity revision counter.
@@ -94,16 +86,17 @@ var _ graph_store.Store = (*Graph)(nil)
 // functional consistency so the test suite can reuse the same code logic for
 // both memory and on-disk storage backends.
 var (
-	_ graphsidecar.ChurnWriter        = (*Graph)(nil)
-	_ graphsidecar.ChurnReader        = (*Graph)(nil)
-	_ graphsidecar.CoverageWriter     = (*Graph)(nil)
-	_ graphsidecar.CoverageReader     = (*Graph)(nil)
-	_ graphsidecar.ReleaseWriter      = (*Graph)(nil)
-	_ graphsidecar.ReleaseReader      = (*Graph)(nil)
-	_ graphsidecar.BlameWriter        = (*Graph)(nil)
-	_ graphsidecar.BlameReader        = (*Graph)(nil)
-	_ graph_store.ConstantValueWriter = (*Graph)(nil)
-	_ graph_store.ConstantValueReader = (*Graph)(nil)
-	_ graph_store.ImportBindingWriter = (*Graph)(nil)
-	_ graph_store.ImportBindingReader = (*Graph)(nil)
+	_ graphsidecar.ChurnWriter               = (*Graph)(nil)
+	_ graphsidecar.ChurnReader               = (*Graph)(nil)
+	_ graphsidecar.CoverageWriter            = (*Graph)(nil)
+	_ graphsidecar.CoverageReader            = (*Graph)(nil)
+	_ graphsidecar.ReleaseWriter             = (*Graph)(nil)
+	_ graphsidecar.ReleaseReader             = (*Graph)(nil)
+	_ graphsidecar.BlameWriter               = (*Graph)(nil)
+	_ graphsidecar.BlameReader               = (*Graph)(nil)
+	_ graph_store.ContextConstantValueWriter = (*Graph)(nil)
+	_ graph_store.ContextConstantValueReader = (*Graph)(nil)
+	_ graph_store.ContextAnalysisReader      = (*Graph)(nil)
+	_ graph_store.ImportBindingWriter        = (*Graph)(nil)
+	_ graph_store.ImportBindingReader        = (*Graph)(nil)
 )

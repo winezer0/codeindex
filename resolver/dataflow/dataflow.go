@@ -84,7 +84,7 @@ func rewriteArgOf(ctx context.Context, g graph_store.Store, e *basetypes.Edge) e
 		return nil
 	}
 	calleeID := to
-	paramID, err := paramNodeAtPosition(g, calleeID, pos)
+	paramID, err := paramNodeAtPosition(ctx, g, calleeID, pos)
 	if err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edg
 		callLine = e.Line
 	}
 	callerID := e.From
-	resolvedCallee, err := findCallTarget(g, callerID, callLine, calleeText)
+	resolvedCallee, err := findCallTarget(ctx, g, callerID, callLine, calleeText)
 	if err != nil {
 		return err
 	}
@@ -131,8 +131,8 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edg
 // When `calleeText` is non-empty, it is used as a tiebreaker against the original unresolved target
 // string used at extraction time, so that when two calls are on the same line, the wrong call is not
 // promoted. Otherwise falls back to the first match.
-func findCallTarget(g graph_store.Store, callerID string, line int, calleeText string) (string, error) {
-	out, err := graph_store.ReadOutEdgesStrict(context.Background(), g, callerID)
+func findCallTarget(ctx context.Context, g graph_store.Store, callerID string, line int, calleeText string) (string, error) {
+	out, err := graph_store.ReadOutEdgesStrict(ctx, g, callerID)
 	if err != nil {
 		return "", err
 	}
@@ -192,12 +192,12 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
-func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) (string, error) {
-	in, err := graph_store.ReadInEdgesStrict(context.Background(), g, ownerID)
+func paramNodeAtPosition(ctx context.Context, g graph_store.Store, ownerID string, pos int) (string, error) {
+	in, err := graph_store.ReadInEdgesStrict(ctx, g, ownerID)
 	if err != nil {
 		return "", err
 	}
-	owner, err := graph_store.ReadNodeStrict(context.Background(), g, ownerID)
+	owner, err := graph_store.ReadNodeStrict(ctx, g, ownerID)
 	if err != nil {
 		return "", err
 	}
@@ -206,7 +206,7 @@ func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) (string, 
 		if e.Kind != basetypes.EdgeParamOf {
 			continue
 		}
-		n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
+		n, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 		if err != nil {
 			return "", err
 		}

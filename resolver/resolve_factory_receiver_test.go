@@ -42,7 +42,7 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	returnsTo.SourceFile = "pkg/handler.go"
 	returnsTo.Line = 12
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{caller, db, open},
 		[]*basetypes.Edge{
 			{From: db.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "pkg/handler.go", Line: 12},

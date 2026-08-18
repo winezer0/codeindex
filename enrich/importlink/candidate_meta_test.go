@@ -14,15 +14,15 @@ import (
 // TestResolveFileImportsKeepsMultiFileNamespaceAsModule verifies that multi-file namespaces do not arbitrarily link a single file.
 func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{ID: "pkg_a/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_a/common/file.go"})
-	store.AddNode(&basetypes.Node{ID: "pkg_b/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_b/common/file.go"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "pkg_a/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_a/common/file.go"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "pkg_b/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_b/common/file.go"})
 	edge := &basetypes.Edge{
 		From:   "caller.go",
 		To:     basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "common", IsResolved: false}.ToNodeID(),
 		Kind:   basetypes.EdgeImports,
 		Source: basetypes.SourceLocal,
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	fileResolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
@@ -53,9 +53,9 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			store := graph_memory.New()
-			store.AddNode(&basetypes.Node{ID: test.filePath, Kind: basetypes.KindFile, FilePath: test.filePath})
+			store.AddNodeContext(context.Background(), &basetypes.Node{ID: test.filePath, Kind: basetypes.KindFile, FilePath: test.filePath})
 			edge := importEdge(test.sourceFile, test.importPath, basetypes.SourceLocal)
-			store.AddEdge(edge)
+			store.AddEdgeContext(context.Background(), edge)
 
 			resolved, err := ResolveFileImports(context.Background(), store)
 			assert.NoError(t, err)
@@ -69,13 +69,13 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 // TestResolveFileImportsUsesStructuredImportPath 验证包符号导入优先使用结构化包路径，入参为测试上下文，返回值为空。
 func TestResolveFileImportsUsesStructuredImportPath(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{ID: "alpha/Service.kt", Kind: basetypes.KindFile, FilePath: "alpha/Service.kt"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "alpha/Service.kt", Kind: basetypes.KindFile, FilePath: "alpha/Service.kt"})
 	edge := importEdge("app/Main.kt", "alpha.execute", basetypes.SourceLocal)
 	edge.Meta = map[string]any{
 		basetypes.MetaImportPath:   "alpha",
 		basetypes.MetaImportedName: "execute",
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	resolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
@@ -101,7 +101,7 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			store := graph_memory.New()
 			edge := importEdge("src/main.ts", test.importPath, test.source)
-			store.AddEdge(edge)
+			store.AddEdgeContext(context.Background(), edge)
 
 			resolved, err := ResolveExternalImports(context.Background(), store)
 			assert.NoError(t, err)
@@ -130,7 +130,7 @@ func importEdge(sourceFile, importPath, source string) *basetypes.Edge {
 // TestResolveFileImportsPrefersLocalHeaderBeforeExternal verifies that local headers take precedence over external materialization.
 func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{
+	store.AddNodeContext(context.Background(), &basetypes.Node{
 		ID:       "include/foo.h",
 		Kind:     basetypes.KindFile,
 		FilePath: "include/foo.h",
@@ -143,7 +143,7 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 		Source:     basetypes.SourceImport,
 		SourceFile: "src/main.c",
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	fileResolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
@@ -160,8 +160,8 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 // TestResolveFileImportsResolvesBareHeaderRelativeToSource verifies that local headers without directory prefix are resolved relative to the source file directory.
 func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{ID: "src/handler.h", Kind: basetypes.KindFile, FilePath: "src/handler.h"})
-	store.AddNode(&basetypes.Node{ID: "other/handler.h", Kind: basetypes.KindFile, FilePath: "other/handler.h"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/handler.h", Kind: basetypes.KindFile, FilePath: "src/handler.h"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "other/handler.h", Kind: basetypes.KindFile, FilePath: "other/handler.h"})
 	edge := &basetypes.Edge{
 		From:       "src/handler.cpp",
 		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "handler.h", Name: "handler.h", IsResolved: false}.ToNodeID(),
@@ -169,7 +169,7 @@ func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 		Source:     basetypes.SourceLocal,
 		SourceFile: "src/handler.cpp",
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	resolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)
@@ -182,7 +182,7 @@ func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 // TestResolveFileImportsResolvesRootRelativeModule verifies that dot-relative imports from root directory files can link to target files.
 func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNode(&basetypes.Node{ID: "service.ts", Kind: basetypes.KindFile, FilePath: "service.ts"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service.ts", Kind: basetypes.KindFile, FilePath: "service.ts"})
 	edge := &basetypes.Edge{
 		From:       "main.ts",
 		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "execute", IsResolved: false}.ToNodeID(),
@@ -190,7 +190,7 @@ func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
 		Source:     basetypes.SourceLocal,
 		SourceFile: "main.ts",
 	}
-	store.AddEdge(edge)
+	store.AddEdgeContext(context.Background(), edge)
 
 	resolved, err := ResolveFileImports(context.Background(), store)
 	assert.NoError(t, err)

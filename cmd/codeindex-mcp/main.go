@@ -93,7 +93,7 @@ func run(parent context.Context, args cliArgs) (err error) {
 	if err != nil {
 		return fmt.Errorf("create mcp service: %w", err)
 	}
-	registry, err := toolapi.NewRegistry(service)
+	registry, err := toolapi.NewRegistry(parent, service)
 	if err != nil {
 		return fmt.Errorf("create tool registry: %w", err)
 	}

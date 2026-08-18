@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
 
 func TestQueryContractStableValues(t *testing.T) {

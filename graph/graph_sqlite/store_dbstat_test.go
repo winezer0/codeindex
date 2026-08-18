@@ -1,6 +1,7 @@
 package graph_sqlite_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 
@@ -16,7 +17,7 @@ func TestDBStats(t *testing.T) {
 	t.Cleanup(func() { _ = s.Close() })
 
 	// Force a write so the DB (and WAL, in WAL mode) carry real bytes.
-	s.AddBatch([]*basetypes.Node{
+	s.AddBatchContext(context.Background(), []*basetypes.Node{
 		{ID: "a.go::Foo", Kind: basetypes.KindFunction, Name: "Foo", FilePath: "a.go"},
 	}, nil)
 

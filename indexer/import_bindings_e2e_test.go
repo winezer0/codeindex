@@ -42,7 +42,7 @@ func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T
 			require.NotEmpty(t, fileNodes)
 			scope := fileNodes[0]
 			reader := any(graph).(graph_store.ImportBindingReader)
-			binding, found, err := reader.FindImportBinding(scope.RepoPrefix, scope.ProjectID, tt.file, tt.local)
+			binding, found, err := reader.FindImportBindingContext(context.Background(), scope.RepoPrefix, scope.ProjectID, tt.file, tt.local)
 			require.NoError(t, err)
 			require.True(t, found)
 			require.Equal(t, tt.path, binding.ImportPath)

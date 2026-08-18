@@ -34,7 +34,7 @@ var graphSizes = []struct {
 func buildScaledGraph(nodes, edges int) *Graph {
 	g := New()
 	for i := range nodes {
-		g.AddNode(&basetypes.Node{
+		g.AddNodeContext(context.Background(), &basetypes.Node{
 			ID:       fmt.Sprintf("pkg%d/file%d.go::sym%d", i/100, i/10, i),
 			Kind:     basetypes.KindFunction,
 			Name:     fmt.Sprintf("sym%d", i),
@@ -43,7 +43,7 @@ func buildScaledGraph(nodes, edges int) *Graph {
 		})
 	}
 	for i := range edges {
-		g.AddEdge(&basetypes.Edge{
+		g.AddEdgeContext(context.Background(), &basetypes.Edge{
 			From: fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%nodes)/100, (i%nodes)/10, i%nodes),
 			To:   fmt.Sprintf("pkg%d/file%d.go::sym%d", ((i+1)%nodes)/100, ((i+1)%nodes)/10, (i+1)%nodes),
 			Kind: basetypes.EdgeCalls,
@@ -59,7 +59,7 @@ func BenchmarkGraph_AddNode_Scaled(b *testing.B) {
 			g := New()
 			b.ResetTimer()
 			for i := range b.N {
-				g.AddNode(&basetypes.Node{
+				g.AddNodeContext(context.Background(), &basetypes.Node{
 					ID:   fmt.Sprintf("file%d.go::func%d", i/10, i),
 					Kind: basetypes.KindFunction,
 					Name: fmt.Sprintf("func%d", i),
@@ -122,7 +122,7 @@ func BenchmarkGraph_EvictFile(b *testing.B) {
 				b.StartTimer()
 				// Evict ~10% of files
 				for i := range sz.nodes / 10 {
-					g.EvictFile(fmt.Sprintf("pkg%d/file%d.go", i/100, i/10))
+					g.EvictFileContext(context.Background(), fmt.Sprintf("pkg%d/file%d.go", i/100, i/10))
 				}
 			}
 		})
@@ -161,7 +161,7 @@ func BenchmarkGraph_ConcurrentReadWrite(b *testing.B) {
 				for pb.Next() {
 					if i%10 == 0 {
 						// 10% writes
-						g.AddNode(&basetypes.Node{
+						g.AddNodeContext(context.Background(), &basetypes.Node{
 							ID:   fmt.Sprintf("new%d", i+sz.nodes),
 							Kind: basetypes.KindFunction,
 							Name: fmt.Sprintf("newFunc%d", i),
@@ -218,9 +218,9 @@ func BenchmarkGraph_GCPressure(b *testing.B) {
 	b.ResetTimer()
 	for i := range b.N {
 		filePath := fmt.Sprintf("churn/file%d.go", i%100)
-		g.EvictFile(filePath)
+		g.EvictFileContext(context.Background(), filePath)
 		for j := range 10 {
-			g.AddNode(&basetypes.Node{
+			g.AddNodeContext(context.Background(), &basetypes.Node{
 				ID:       fmt.Sprintf("%s::func%d", filePath, j),
 				Kind:     basetypes.KindFunction,
 				Name:     fmt.Sprintf("func%d", j),
@@ -260,7 +260,7 @@ func BenchmarkGraph_LockContention(b *testing.B) {
 						case 2:
 							graph_testutil.OutEdges(b, context.Background(), g, fmt.Sprintf("pkg%d/file%d.go::sym%d", (i%1000)/100, (i%1000)/10, i%1000))
 						case 3:
-							g.AddNode(&basetypes.Node{
+							g.AddNodeContext(context.Background(), &basetypes.Node{
 								ID:   fmt.Sprintf("g%d_n%d", id, i),
 								Kind: basetypes.KindVariable,
 								Name: fmt.Sprintf("v%d", i),

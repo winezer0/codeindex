@@ -14,7 +14,7 @@ func (g *Graph) getFileNodes(filePath string) []*basetypes.Node {
 }
 
 // EvictFile 删除指定文件的节点及相关边。
-func (g *Graph) EvictFile(filePath string) (nodesRemoved, edgesRemoved int) {
+func (g *Graph) evictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 	g.lockAllWrite()
 	defer g.unlockAllWrite()
 	var nodes []*basetypes.Node

@@ -15,7 +15,7 @@ func TestContextReaderReadsNodesAndEdges(t *testing.T) {
 	g := New()
 	from := &basetypes.Node{ID: "from", Kind: basetypes.KindFunction, Name: "From", FilePath: "a.go"}
 	to := &basetypes.Node{ID: "to", Kind: basetypes.KindFunction, Name: "To", FilePath: "b.go"}
-	g.AddBatch([]*basetypes.Node{from, to}, []*basetypes.Edge{{From: "from", To: "to", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7}})
+	g.AddBatchContext(context.Background(), []*basetypes.Node{from, to}, []*basetypes.Edge{{From: "from", To: "to", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7}})
 
 	ctx := context.Background()
 	node, err := g.GetNodeContext(ctx, "from")

@@ -28,7 +28,7 @@ func makeNode(id, name string, kind basetypes.NodeKind, file, lang string) *base
 func TestAddAndGetNode(t *testing.T) {
 	g := New()
 	n := makeNode("a.go::Foo", "Foo", basetypes.KindFunction, "a.go", "go")
-	g.AddNode(n)
+	g.AddNodeContext(context.Background(), n)
 
 	assert.Equal(t, n, graph_testutil.Node(t, context.Background(), g, "a.go::Foo"))
 	assert.Equal(t, n, graph_testutil.NodeByQualName(t, context.Background(), g, "pkg.Foo"))
@@ -41,11 +41,11 @@ func TestAddAndGetEdge(t *testing.T) {
 	g := New()
 	n1 := makeNode("a.go::Foo", "Foo", basetypes.KindFunction, "a.go", "go")
 	n2 := makeNode("b.go::Bar", "Bar", basetypes.KindFunction, "b.go", "go")
-	g.AddNode(n1)
-	g.AddNode(n2)
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
 
 	e := &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 5}
-	g.AddEdge(e)
+	g.AddEdgeContext(context.Background(), e)
 
 	out := graph_testutil.OutEdges(t, context.Background(), g, n1.ID)
 	require.Len(t, out, 1)
@@ -61,14 +61,14 @@ func TestEvictFile(t *testing.T) {
 	n1 := makeNode("a.go::Foo", "Foo", basetypes.KindFunction, "a.go", "go")
 	n2 := makeNode("a.go::Bar", "Bar", basetypes.KindFunction, "a.go", "go")
 	n3 := makeNode("b.go::Baz", "Baz", basetypes.KindFunction, "b.go", "go")
-	g.AddNode(n1)
-	g.AddNode(n2)
-	g.AddNode(n3)
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
+	g.AddNodeContext(context.Background(), n3)
 
-	g.AddEdge(&basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
-	g.AddEdge(&basetypes.Edge{From: n3.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "b.go", Line: 2})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n3.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "b.go", Line: 2})
 
-	nodesRm, edgesRm := g.EvictFile("a.go")
+	nodesRm, edgesRm, _ := g.EvictFileContext(context.Background(), "a.go")
 	assert.Equal(t, 2, nodesRm)
 	assert.Equal(t, 2, edgesRm) // both edges reference evicted node IDs
 
@@ -82,16 +82,16 @@ func TestEvictFile(t *testing.T) {
 
 func TestEvictFile_NoNodes(t *testing.T) {
 	g := New()
-	n, e := g.EvictFile("nonexistent.go")
+	n, e, _ := g.EvictFileContext(context.Background(), "nonexistent.go")
 	assert.Equal(t, 0, n)
 	assert.Equal(t, 0, e)
 }
 
 func TestNodeAndEdgeCount(t *testing.T) {
 	g := New()
-	g.AddNode(makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
-	g.AddNode(makeNode("b.go::B", "B", basetypes.KindType, "b.go", "go"))
-	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
+	g.AddNodeContext(context.Background(), makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
+	g.AddNodeContext(context.Background(), makeNode("b.go::B", "B", basetypes.KindType, "b.go", "go"))
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
 
 	assert.Equal(t, 2, graph_testutil.NodeCount(t, context.Background(), g))
 	assert.Equal(t, 1, graph_testutil.EdgeCount(t, context.Background(), g))
@@ -99,10 +99,10 @@ func TestNodeAndEdgeCount(t *testing.T) {
 
 func TestStats(t *testing.T) {
 	g := New()
-	g.AddNode(makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
-	g.AddNode(makeNode("b.go::B", "B", basetypes.KindType, "b.go", "go"))
-	g.AddNode(makeNode("c.ts::C", "C", basetypes.KindFunction, "c.ts", "typescript"))
-	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
+	g.AddNodeContext(context.Background(), makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
+	g.AddNodeContext(context.Background(), makeNode("b.go::B", "B", basetypes.KindType, "b.go", "go"))
+	g.AddNodeContext(context.Background(), makeNode("c.ts::C", "C", basetypes.KindFunction, "c.ts", "typescript"))
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeReferences, SourceFile: "a.go", Line: 1})
 
 	s := graph_testutil.Stats(t, context.Background(), g)
 	assert.Equal(t, 3, s.TotalNodes)
@@ -115,9 +115,9 @@ func TestStats(t *testing.T) {
 
 func TestAllNodesAndEdges(t *testing.T) {
 	g := New()
-	g.AddNode(makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
-	g.AddNode(makeNode("b.go::B", "B", basetypes.KindFunction, "b.go", "go"))
-	g.AddEdge(&basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
+	g.AddNodeContext(context.Background(), makeNode("a.go::A", "A", basetypes.KindFunction, "a.go", "go"))
+	g.AddNodeContext(context.Background(), makeNode("b.go::B", "B", basetypes.KindFunction, "b.go", "go"))
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a.go::A", To: "b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 1})
 
 	assert.Len(t, graph_testutil.AllNodes(t, context.Background(), g), 2)
 	assert.Len(t, graph_testutil.AllEdges(t, context.Background(), g), 1)
@@ -135,7 +135,7 @@ func TestConcurrency(t *testing.T) {
 			id := "file.go::" + string(rune('A'+i))
 			n := makeNode(id, string(rune('A'+i)), basetypes.KindFunction, "file.go", "go")
 			n.QualName = "" // avoid collision
-			g.AddNode(n)
+			g.AddNodeContext(context.Background(), n)
 		}(i)
 	}
 
@@ -178,9 +178,9 @@ func TestAddNode_ByRepoIndex(t *testing.T) {
 	n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 	n2 := makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB")
 	n3 := makeRepoNode("repoA/c.go::Baz", "Baz", basetypes.KindType, "repoA/c.go", "go", "repoA")
-	g.AddNode(n1)
-	g.AddNode(n2)
-	g.AddNode(n3)
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
+	g.AddNodeContext(context.Background(), n3)
 
 	repoANodes := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
 	assert.Len(t, repoANodes, 2)
@@ -192,7 +192,7 @@ func TestAddNode_ByRepoIndex(t *testing.T) {
 func TestAddNode_EmptyPkgName(t *testing.T) {
 	g := New()
 	n := makeNode("a.go::Foo", "Foo", basetypes.KindFunction, "a.go", "go")
-	g.AddNode(n)
+	g.AddNodeContext(context.Background(), n)
 
 	// Nodes without PkgName should not appear in byRepo.
 	assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, ""))
@@ -202,7 +202,7 @@ func TestAddNode_EmptyPkgName(t *testing.T) {
 func TestGetRepoNodes_ReturnsCopy(t *testing.T) {
 	g := New()
 	n := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
-	g.AddNode(n)
+	g.AddNodeContext(context.Background(), n)
 
 	nodes := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
 	nodes[0] = nil // mutate the returned slice
@@ -219,16 +219,16 @@ func TestEvictRepo(t *testing.T) {
 	nA1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 	nA2 := makeRepoNode("repoA/a.go::Bar", "Bar", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 	nB1 := makeRepoNode("repoB/b.go::Baz", "Baz", basetypes.KindFunction, "repoB/b.go", "go", "repoB")
-	g.AddNode(nA1)
-	g.AddNode(nA2)
-	g.AddNode(nB1)
+	g.AddNodeContext(context.Background(), nA1)
+	g.AddNodeContext(context.Background(), nA2)
+	g.AddNodeContext(context.Background(), nB1)
 
 	// Edges: intra-repoA, cross-repo A→B, intra-repoB self-ref
-	g.AddEdge(&basetypes.Edge{From: nA1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
-	g.AddEdge(&basetypes.Edge{From: nA1.ID, To: nB1.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
-	g.AddEdge(&basetypes.Edge{From: nB1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoB/b.go", Line: 3, CrossRepo: true})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: nA1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: nA1.ID, To: nB1.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: nB1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoB/b.go", Line: 3, CrossRepo: true})
 
-	nodesRm, edgesRm := g.EvictRepo("repoA")
+	nodesRm, edgesRm, _ := g.EvictRepoContext(context.Background(), "repoA")
 	assert.Equal(t, 2, nodesRm)
 	assert.Equal(t, 3, edgesRm) // all 3 edges reference repoA nodes
 
@@ -253,7 +253,7 @@ func TestEvictRepo(t *testing.T) {
 
 func TestEvictRepo_NoNodes(t *testing.T) {
 	g := New()
-	n, e := g.EvictRepo("nonexistent")
+	n, e, _ := g.EvictRepoContext(context.Background(), "nonexistent")
 	assert.Equal(t, 0, n)
 	assert.Equal(t, 0, e)
 }
@@ -261,23 +261,23 @@ func TestEvictRepo_NoNodes(t *testing.T) {
 func TestEvictRepo_QualNameCleaned(t *testing.T) {
 	g := New()
 	n := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
-	g.AddNode(n)
+	g.AddNodeContext(context.Background(), n)
 
 	assert.NotNil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "repoA.Foo"))
-	g.EvictRepo("repoA")
+	g.EvictRepoContext(context.Background(), "repoA")
 	assert.Nil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "repoA.Foo"))
 }
 
 func TestRepoStats(t *testing.T) {
 	g := New()
-	g.AddNode(makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA"))
-	g.AddNode(makeRepoNode("repoA/b.go::Bar", "Bar", basetypes.KindType, "repoA/b.go", "go", "repoA"))
-	g.AddNode(makeRepoNode("repoB/c.ts::Baz", "Baz", basetypes.KindFunction, "repoB/c.ts", "typescript", "repoB"))
+	g.AddNodeContext(context.Background(), makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA"))
+	g.AddNodeContext(context.Background(), makeRepoNode("repoA/b.go::Bar", "Bar", basetypes.KindType, "repoA/b.go", "go", "repoA"))
+	g.AddNodeContext(context.Background(), makeRepoNode("repoB/c.ts::Baz", "Baz", basetypes.KindFunction, "repoB/c.ts", "typescript", "repoB"))
 
 	// Edge from repoA node.
-	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Foo", To: "repoA/b.go::Bar", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "repoA/a.go::Foo", To: "repoA/b.go::Bar", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 1})
 	// Cross-repo edge from repoA to repoB.
-	g.AddEdge(&basetypes.Edge{From: "repoA/a.go::Foo", To: "repoB/c.ts::Baz", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "repoA/a.go::Foo", To: "repoB/c.ts::Baz", Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
 
 	stats := graph_testutil.RepoStats(t, context.Background(), g)
 	require.Len(t, stats, 2)
@@ -304,9 +304,9 @@ func TestRepoStats_Empty(t *testing.T) {
 
 func TestRepoPrefixes(t *testing.T) {
 	g := New()
-	g.AddNode(makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA"))
-	g.AddNode(makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB"))
-	g.AddNode(makeRepoNode("repoA/c.go::Baz", "Baz", basetypes.KindFunction, "repoA/c.go", "go", "repoA"))
+	g.AddNodeContext(context.Background(), makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA"))
+	g.AddNodeContext(context.Background(), makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB"))
+	g.AddNodeContext(context.Background(), makeRepoNode("repoA/c.go::Baz", "Baz", basetypes.KindFunction, "repoA/c.go", "go", "repoA"))
 
 	prefixes := graph_testutil.RepoPrefixes(t, context.Background(), g)
 	assert.Len(t, prefixes, 2)
@@ -322,12 +322,12 @@ func TestEvictFile_CleansByRepoIndex(t *testing.T) {
 	g := New()
 	n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 	n2 := makeRepoNode("repoA/b.go::Bar", "Bar", basetypes.KindFunction, "repoA/b.go", "go", "repoA")
-	g.AddNode(n1)
-	g.AddNode(n2)
+	g.AddNodeContext(context.Background(), n1)
+	g.AddNodeContext(context.Background(), n2)
 
 	assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"), 2)
 
-	g.EvictFile("repoA/a.go")
+	g.EvictFileContext(context.Background(), "repoA/a.go")
 
 	// Only n2 should remain in byRepo.
 	repoNodes := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
@@ -338,9 +338,9 @@ func TestEvictFile_CleansByRepoIndex(t *testing.T) {
 func TestEvictFile_CleansByRepoIndex_LastNode(t *testing.T) {
 	g := New()
 	n := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
-	g.AddNode(n)
+	g.AddNodeContext(context.Background(), n)
 
-	g.EvictFile("repoA/a.go")
+	g.EvictFileContext(context.Background(), "repoA/a.go")
 
 	assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"))
 	assert.Empty(t, graph_testutil.RepoPrefixes(t, context.Background(), g))
@@ -357,9 +357,9 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 		n2 := makeRepoNode("repoA/b.go::Bar", "Bar", basetypes.KindType, "repoA/b.go", "go", "repoA")
 		n3 := makeRepoNode("repoB/c.go::Baz", "Baz", basetypes.KindMethod, "repoB/c.go", "go", "repoB")
-		g.AddNode(n1)
-		g.AddNode(n2)
-		g.AddNode(n3)
+		g.AddNodeContext(context.Background(), n1)
+		g.AddNodeContext(context.Background(), n2)
+		g.AddNodeContext(context.Background(), n3)
 
 		// GetRepoNodes returns exactly matching nodes
 		repoA := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
@@ -399,7 +399,7 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 			for j := 0; j < 3; j++ {
 				id := prefix + "/" + string(rune('a'+j)) + ".go::Node" + string(rune('0'+j))
 				n := makeRepoNode(id, "Node"+string(rune('0'+j)), kinds[(i+j)%len(kinds)], prefix+"/"+string(rune('a'+j))+".go", "go", prefix)
-				g.AddNode(n)
+				g.AddNodeContext(context.Background(), n)
 				expected[prefix] = append(expected[prefix], id)
 			}
 		}
@@ -419,9 +419,9 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		g := New()
 		n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 		n2 := makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB")
-		g.AddNode(n1)
-		g.AddNode(n2)
-		g.AddEdge(&basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
+		g.AddNodeContext(context.Background(), n1)
+		g.AddNodeContext(context.Background(), n2)
+		g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
 
 		// Edices don't affect GetRepoNodes correctness
 		assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"), 1)
@@ -439,12 +439,12 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 		n1 := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 		n2 := makeRepoNode("repoA/b.go::Bar", "Bar", basetypes.KindType, "repoA/b.go", "go", "repoA")
 		n3 := makeRepoNode("repoB/c.go::Baz", "Baz", basetypes.KindMethod, "repoB/c.go", "go", "repoB")
-		g.AddNode(n1)
-		g.AddNode(n2)
-		g.AddNode(n3)
-		g.AddEdge(&basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
+		g.AddNodeContext(context.Background(), n1)
+		g.AddNodeContext(context.Background(), n2)
+		g.AddNodeContext(context.Background(), n3)
+		g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
 
-		nodesRm, _ := g.EvictRepo("repoA")
+		nodesRm, _, _ := g.EvictRepoContext(context.Background(), "repoA")
 		assert.Equal(t, 2, nodesRm)
 		assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"))
 		assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoB"), 1)
@@ -470,7 +470,7 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 			for i := 0; i < 3; i++ {
 				id := prefix + "/f" + string(rune('0'+i)) + ".go::N"
 				n := makeRepoNode(id, "N", basetypes.KindFunction, prefix+"/f"+string(rune('0'+i))+".go", "go", prefix)
-				g.AddNode(n)
+				g.AddNodeContext(context.Background(), n)
 				nodes[prefix+string(rune('0'+i))] = n
 			}
 		}
@@ -480,7 +480,7 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 			"gamma": len(graph_testutil.RepoNodes(t, context.Background(), g, "gamma")),
 		}
 
-		nodesRm, _ := g.EvictRepo("beta")
+		nodesRm, _, _ := g.EvictRepoContext(context.Background(), "beta")
 		assert.Equal(t, 3, nodesRm)
 		assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "beta"))
 		assert.Equal(t, otherCounts["alpha"], len(graph_testutil.RepoNodes(t, context.Background(), g, "alpha")))

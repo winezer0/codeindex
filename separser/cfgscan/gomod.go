@@ -2,6 +2,7 @@
 package cfgscan
 
 import (
+	"context"
 	"strings"
 
 	"github.com/winezer0/codeindex/separser/contractmodel"
@@ -17,7 +18,7 @@ type GoModExtractor struct {
 
 func (e *GoModExtractor) SupportedLanguages() []string { return []string{"go"} }
 
-func (e *GoModExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *GoModExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.HasSuffix(filePath, "go.mod") {
 		return nil
 	}

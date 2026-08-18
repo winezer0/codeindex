@@ -1,4 +1,4 @@
-package toolscontract
+package contract
 
 import "context"
 
@@ -6,7 +6,7 @@ import "context"
 // independent of MCP so the same implementation can be called directly or
 // wrapped by an MCP/HTTP adapter.
 type QueryService interface {
-	Environment() QueryEnvironment
+	Environment(context.Context) (QueryEnvironment, error)
 	CodeindexStatus(context.Context) (StatusResult, error)
 	SearchSymbols(context.Context, SearchSymbolsRequest) ([]SymbolSearchHit, error)
 	SearchCode(context.Context, SearchCodeRequest) ([]CodeSearchHit, error)

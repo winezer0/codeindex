@@ -8,7 +8,7 @@ they depend on the host and SQLite setup.
 Run a repeatable sample from the `codeindex` module:
 
 ```powershell
-rtk go test ./graph/graphquery ./mcp/query -run '^$' -bench 'CallPath' -benchmem -count=10 > call-path.current.txt
+rtk go test ./graph/graphquery ./tools/query -run '^$' -bench 'CallPath' -benchmem -count=10 > call-path.current.txt
 benchstat call-path.baseline.txt call-path.current.txt
 ```
 

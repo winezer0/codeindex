@@ -13,9 +13,9 @@ func TestCallPathTracerLongOneSidedSearch(t *testing.T) {
 	graph := graph_memory.New()
 	for i := 0; i < 256; i++ {
 		id := "node-" + strconv.Itoa(i)
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction})
 		if i > 0 {
-			graph.AddEdge(&basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
+			graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
 		}
 	}
 	result, err := NewCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "node-0", "node-255", CallPathPolicy{MaxDepth: 256, MaxPaths: 1, ScanBudget: 1000})

@@ -1,13 +1,18 @@
 package graph_memory
 
 import (
+	"context"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-// BulkSetConstantValues is the in-memory implementation of the constant-data batch-write
+// BulkSetConstantValuesContext is the in-memory implementation of the cancellation-aware constant-data batch-write
 // interface. Bulk-stores constant data (node ID -> literal value) for the specified repo;
 // duplicate nodes overwrite existing data in place. An empty input performs no operation.
-func (g *Graph) BulkSetConstantValues(repoPrefix string, rows []graph_store.ConstantValueRow) error {
+func (g *Graph) BulkSetConstantValuesContext(ctx context.Context, repoPrefix string, rows []graph_store.ConstantValueRow) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
 	if len(rows) == 0 {
 		return nil
 	}
@@ -25,11 +30,14 @@ func (g *Graph) BulkSetConstantValues(repoPrefix string, rows []graph_store.Cons
 	return nil
 }
 
-// DeleteConstantValuesByFiles is the in-memory implementation of the constant-data
+// DeleteConstantValuesByFilesContext is the in-memory implementation of the cancellation-aware constant-data
 // file-scoped delete interface. Batch-deletes all constant data for the specified files
 // under the given repo prefix. Used during file reindexing to ensure old constant data is
 // fully cleaned up.
-func (g *Graph) DeleteConstantValuesByFiles(repoPrefix string, files []string) error {
+func (g *Graph) DeleteConstantValuesByFilesContext(ctx context.Context, repoPrefix string, files []string) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
 	// Empty file list; return immediately without performing any operation
 	if len(files) == 0 {
 		return nil
@@ -59,10 +67,13 @@ func (g *Graph) DeleteConstantValuesByFiles(repoPrefix string, files []string) e
 	return nil
 }
 
-// ConstantValuesByNodeIDs is the in-memory implementation of the constant-data query
+// ConstantValuesByNodeIDsContext is the in-memory implementation of the cancellation-aware constant-data query
 // interface. Batch-queries constant values by node ID list; node IDs with no matching
 // data are silently skipped. Always returns a non-nil map and never returns an error.
-func (g *Graph) ConstantValuesByNodeIDs(nodeIDs []string) (map[string]string, error) {
+func (g *Graph) ConstantValuesByNodeIDsContext(ctx context.Context, nodeIDs []string) (map[string]string, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
 	// Pre-allocate result capacity based on the number of input IDs for memory efficiency
 	out := make(map[string]string, len(nodeIDs))
 	// Empty ID list; return the empty map immediately

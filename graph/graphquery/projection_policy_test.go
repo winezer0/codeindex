@@ -14,10 +14,10 @@ func TestQueryPolicyProjectsRouteOnlyWhenEnabled(t *testing.T) {
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction}
 	sink := &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction}
 	for _, node := range []*basetypes.Node{route, handler, sink} {
-		graph.AddNode(node)
+		graph.AddNodeContext(context.Background(), node)
 	}
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: "route", Kind: basetypes.EdgeProvides})
-	graph.AddEdge(&basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "route", Kind: basetypes.EdgeProvides})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls})
 
 	without := mustQueryEngine(t, graph)
 	result, err := without.QueryContext(context.Background(), QueryRequest{
@@ -43,11 +43,11 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	ifaceMethod := &basetypes.Node{ID: "iface-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Iface"}
 	implMethod := &basetypes.Node{ID: "impl-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Impl"}
 	for _, node := range []*basetypes.Node{ifaceType, implType, ifaceMethod, implMethod} {
-		graph.AddNode(node)
+		graph.AddNodeContext(context.Background(), node)
 	}
-	graph.AddEdge(&basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
-	graph.AddEdge(&basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
-	graph.AddEdge(&basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
 
 	engine := mustQueryEngine(t, graph)
 	result, err := engine.QueryContext(context.Background(), QueryRequest{
@@ -58,7 +58,7 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 		t.Fatalf("dispatch result = %+v, error = %v", result, err)
 	}
 
-	graph.AddEdge(&basetypes.Edge{From: "impl-method", To: "iface-method", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "iface-method", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
 	result, err = engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: DirectionBidirectional,
 		Policy: Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},

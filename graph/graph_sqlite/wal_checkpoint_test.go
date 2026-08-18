@@ -40,7 +40,7 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 			Language: "go",
 		})
 	}
-	s.AddBatch(nodes, nil)
+	s.AddBatchContext(context.Background(), nodes, nil)
 
 	if err := s.CheckpointWAL(); err != nil {
 		t.Fatalf("checkpoint: %v", err)

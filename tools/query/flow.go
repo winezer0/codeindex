@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/others/dataflow"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
 
 // FlowBetween 查询两个节点之间的数据流路径。

@@ -68,14 +68,23 @@ func rebuildSearchIndex(db *sql.DB) error {
 	return nil
 }
 
-// SearchIndexAvailable reports whether the current database contains the FTS index.
-func (s *Store) SearchIndexAvailable() bool {
+// SearchIndexAvailableContext reports whether the current database contains the FTS index.
+func (s *Store) SearchIndexAvailableContext(ctx context.Context) (bool, error) {
 	if s == nil || s.db == nil {
-		return false
+		return false, nil
+	}
+	if err := contextErr(ctx); err != nil {
+		return false, err
 	}
 	var name string
-	err := s.db.QueryRow(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'node_search_fts'`).Scan(&name)
-	return err == nil && name == "node_search_fts"
+	err := s.db.QueryRowContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'node_search_fts'`).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return name == "node_search_fts", contextErr(ctx)
 }
 
 // SearchSymbolsContext searches the SQLite FTS5 index and applies repository,
@@ -142,11 +151,6 @@ func (s *Store) SearchSymbolsContext(ctx context.Context, query graph_store.Symb
 	return result, nil
 }
 
-// SearchSymbols preserves the legacy optional symbol-search capability.
-func (s *Store) SearchSymbols(query string, limit int) ([]graph_store.SymbolHit, error) {
-	return s.SearchSymbolsContext(context.Background(), graph_store.SymbolQuery{Query: query, Limit: limit})
-}
-
 func ftsTerms(query string) string {
 	parts := strings.Fields(strings.TrimSpace(query))
 	quoted := make([]string, 0, len(parts))
@@ -170,5 +174,4 @@ func bm25Score(rank float64) float64 {
 }
 
 var _ graph_store.ContextSymbolSearcher = (*Store)(nil)
-var _ graph_store.SearchIndexCapability = (*Store)(nil)
-var _ graph_store.SymbolSearcher = (*Store)(nil)
+var _ graph_store.ContextSearchIndexCapability = (*Store)(nil)

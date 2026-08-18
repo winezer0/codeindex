@@ -275,18 +275,18 @@ func findMethodOwner(n *basetypes.Node, all []*basetypes.Node) string {
 	return ""
 }
 
-func extractMethodSetWithInheritance(n *basetypes.Node, all []*basetypes.Node, g graph_store.Store) (map[string]bool, error) {
+func extractMethodSetWithInheritance(ctx context.Context, n *basetypes.Node, all []*basetypes.Node, g graph_store.Store) (map[string]bool, error) {
 	methods := extractMethodSet(n, all)
 	// Traverse EdgeExtends to collect inherited methods from parent types.
-	if err := collectInheritedMethods(n, all, g, methods); err != nil {
+	if err := collectInheritedMethods(ctx, n, all, g, methods); err != nil {
 		return nil, err
 	}
 	return methods, nil
 }
 
 // collectInheritedMethods recursively collects methods from parent types via EdgeExtends.
-func collectInheritedMethods(n *basetypes.Node, all []*basetypes.Node, g graph_store.Store, methods map[string]bool) error {
-	edges, err := graph_store.ReadAllEdgesStrict(context.Background(), g)
+func collectInheritedMethods(ctx context.Context, n *basetypes.Node, all []*basetypes.Node, g graph_store.Store, methods map[string]bool) error {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
 		return err
 	}
@@ -294,7 +294,7 @@ func collectInheritedMethods(n *basetypes.Node, all []*basetypes.Node, g graph_s
 		if e.Kind != basetypes.EdgeExtends || e.From != n.ID {
 			continue
 		}
-		parent, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+		parent, err := graph_store.ReadNodeStrict(ctx, g, e.To)
 		if err != nil {
 			return err
 		}
@@ -305,7 +305,7 @@ func collectInheritedMethods(n *basetypes.Node, all []*basetypes.Node, g graph_s
 			methods[m] = true
 		}
 		// Recurse into grandparent types.
-		if err := collectInheritedMethods(parent, all, g, methods); err != nil {
+		if err := collectInheritedMethods(ctx, parent, all, g, methods); err != nil {
 			return err
 		}
 	}
@@ -369,9 +369,9 @@ func implementsAll(impl, iface map[string]bool) bool {
 // findNodeID searches for a type node by name, preferring nodes in the same
 // package path (matching by ID suffix or FilePath).
 
-func findNodeID(g graph_store.Store, name string) (string, error) {
+func findNodeID(ctx context.Context, g graph_store.Store, name string) (string, error) {
 	var fallback *basetypes.Node
-	nodes, err := graph_store.ReadAllNodesStrict(context.Background(), g)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, g)
 	if err != nil {
 		return "", err
 	}
@@ -396,9 +396,9 @@ func findNodeID(g graph_store.Store, name string) (string, error) {
 	return "", nil
 }
 
-func childrenOf(g graph_store.Store, parent *basetypes.Node) ([]*basetypes.Node, error) {
+func childrenOf(ctx context.Context, g graph_store.Store, parent *basetypes.Node) ([]*basetypes.Node, error) {
 	var children []*basetypes.Node
-	nodes, err := graph_store.ReadAllNodesStrict(context.Background(), g)
+	nodes, err := graph_store.ReadAllNodesStrict(ctx, g)
 	if err != nil {
 		return nil, err
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/mcp/toolapi"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
 
 var (
@@ -274,7 +275,9 @@ func toolSuccessResult(result any) toolCallResult {
 }
 
 func toolErrorResult(err error) toolCallResult {
-	return toolTextResult(err.Error(), true)
+	result := toolTextResult(err.Error(), true)
+	result.StructuredContent = map[string]string{"code": toolscontract.ErrorCode(err), "message": err.Error()}
+	return result
 }
 
 func toolTextResult(text string, isError bool) toolCallResult {

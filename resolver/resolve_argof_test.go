@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/parser/basetypes"
@@ -24,7 +25,7 @@ func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 		Language:   basetypes.LanguageJava,
 		IsResolved: false,
 	}.ToNodeID()
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_main", basetypes.KindMethod, "main", "Application.java", "testdata.java"),
 			makeNode("param_args", basetypes.KindParam, "args", "Application.java", "testdata.java"),
@@ -66,7 +67,7 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	argEdge.Origin = basetypes.OriginTextMatched
 	argEdge.Confidence = 0.5
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("method_run", basetypes.KindMethod, "run", "cmd_exec/InterfaceImpl.cpp", "cmd_exec"),
 			{ID: target, Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.cpp", PkgName: "common", TypeName: "VulnParent", Language: basetypes.LanguageCpp},
@@ -100,7 +101,7 @@ func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 	returnsEdge.Origin = basetypes.OriginTextMatched
 	returnsEdge.Confidence = 0.5
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("method_run", basetypes.KindMethod, "run", "cmd_exec/InterfaceImpl.java", "cmd_exec"),
 			makeNode("method_parent_exec", basetypes.KindMethod, "exec", "common/VulnParent.java", "common"),

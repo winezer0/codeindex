@@ -2,6 +2,7 @@
 package cfgscan
 
 import (
+	"context"
 	"regexp"
 	"strings"
 
@@ -22,7 +23,7 @@ func (e *PlayExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans route definitions in Play routes files and returns contracts.
-func (e *PlayExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *PlayExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if !strings.Contains(filePath, "routes") {
 		return nil
 	}

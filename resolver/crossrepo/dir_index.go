@@ -22,7 +22,9 @@ func buildDirIndex(ctx context.Context, g graph_store.Store) (*dirIndex, error) 
 		lastComp: make(map[string][]*basetypes.Node),
 	}
 	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindFile)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	for n := range nodes {
 		if n == nil || n.FilePath == "" {
 			continue

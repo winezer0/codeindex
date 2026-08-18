@@ -1,5 +1,5 @@
 package query
 
-import "github.com/winezer0/codeindex/tools/toolscontract"
+import toolscontract "github.com/winezer0/codeindex/tools/contract"
 
 var _ toolscontract.QueryService = (*Service)(nil)

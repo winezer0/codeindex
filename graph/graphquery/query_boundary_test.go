@@ -11,7 +11,7 @@ import (
 
 func TestQueryRejectsEmptyRelationFamilyWithoutBroadening(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls})
 
 	result := NewContextQueryEngine(graph).QueryForward(context.Background(), []string{"source"}, Policy{
 		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationFamily("unknown")},
@@ -33,7 +33,7 @@ func TestQueryPreservesUnresolvedEdgeAndReportsIt(t *testing.T) {
 		From: "source", To: basetypes.UnresolvedNodePrefix + "external", Kind: basetypes.EdgeCalls,
 		Origin: basetypes.OriginASTInferred, SourceFile: "main.go", Line: 12,
 	}
-	graph.AddEdge(edge)
+	graph.AddEdgeContext(context.Background(), edge)
 
 	result := NewContextQueryEngine(graph).QueryForward(context.Background(), []string{"source"}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxDepth: 2,
@@ -48,10 +48,10 @@ func TestQueryPreservesUnresolvedEdgeAndReportsIt(t *testing.T) {
 func TestQueryReportsStateBudgetTruncation(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "middle", "sink"} {
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
 	}
-	graph.AddEdge(&basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
-	graph.AddEdge(&basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls})
 
 	result := NewContextQueryEngine(graph).QueryForward(context.Background(), []string{"source"}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, MaxStates: 1,

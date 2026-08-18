@@ -50,7 +50,7 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 }
 
 // QueryNodes pushes structured node filtering and pagination into SQLite.
-func (s *Store) QueryNodes(query graph_store.NodeQuery) []*basetypes.Node {
+func (s *Store) queryNodes(query graph_store.NodeQuery) []*basetypes.Node {
 	parts := []string{"1=1"}
 	args := make([]any, 0)
 	if query.Text != "" {

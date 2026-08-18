@@ -6,7 +6,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 

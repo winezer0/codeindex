@@ -62,10 +62,12 @@ func Run(input Input) (Result, error) {
 	}
 	// Resolver passes mutate shared edge targets and nested node metadata. A
 	// MultiIndexer may build several repository Indexers over one graph, so the
-	// complete resolution round must be serialized by the backend-owned lock.
-	mu := input.Graph.ResolveMutex()
-	mu.Lock()
-	defer mu.Unlock()
+	// complete resolution round must be serialized by the backend-owned gate.
+	release, err := input.Graph.AcquireResolution(ctx)
+	if err != nil {
+		return Result{Resolver: r}, err
+	}
+	defer release()
 
 	result := Result{Resolver: r}
 	runPass := func(name string, pass func() (int, error)) error {
@@ -118,7 +120,7 @@ func Run(input Input) (Result, error) {
 	if err := runPass("resolve_speculative_dispatch", r.ResolveSpeculativeDispatch); err != nil {
 		return result, err
 	}
-	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(r.Graph()) }); err != nil {
+	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(ctx, r.Graph()) }); err != nil {
 		return result, err
 	}
 	return result, nil
@@ -136,9 +138,11 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{Resolver: input.Resolver}, err
 	}
-	mu := input.Graph.ResolveMutex()
-	mu.Lock()
-	defer mu.Unlock()
+	release, err := input.Graph.AcquireResolution(ctx)
+	if err != nil {
+		return Result{Resolver: input.Resolver}, err
+	}
+	defer release()
 	cr, err := crossrepo.NewCrossRepoResolverWithContext(ctx, input.Graph)
 	if err != nil {
 		return Result{Resolver: input.Resolver}, err
@@ -155,7 +159,7 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 	if err != nil {
 		return Result{Resolver: input.Resolver, Resolved: total}, err
 	}
-	guarded, err := passes.GuardCrossPackageCalls(input.Graph)
+	guarded, err := passes.GuardCrossPackageCalls(ctx, input.Graph)
 	if err != nil {
 		return Result{Resolver: input.Resolver, Resolved: total}, err
 	}

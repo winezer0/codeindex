@@ -1,6 +1,7 @@
 package dataflow
 
 import (
+	"context"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -10,7 +11,7 @@ import (
 func newGraphWithNodes(ids ...string) *graph_memory.Graph {
 	g := graph_memory.New()
 	for _, id := range ids {
-		g.AddNode(&basetypes.Node{
+		g.AddNodeContext(context.Background(), &basetypes.Node{
 			ID:       id,
 			Kind:     basetypes.KindFunction,
 			Name:     id,
@@ -21,7 +22,7 @@ func newGraphWithNodes(ids ...string) *graph_memory.Graph {
 }
 
 func addEdge(g *graph_memory.Graph, kind basetypes.EdgeKind, from, to string) {
-	g.AddEdge(&basetypes.Edge{
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From:       from,
 		To:         to,
 		Kind:       kind,
@@ -127,7 +128,7 @@ func TestEngine_FlowBetween_SelfPath(t *testing.T) {
 func TestEngine_TaintPaths_PatternMatch(t *testing.T) {
 	g := graph_memory.New()
 	addNamedFunc := func(id, name string) {
-		g.AddNode(&basetypes.Node{
+		g.AddNodeContext(context.Background(), &basetypes.Node{
 			ID:       id,
 			Kind:     basetypes.KindFunction,
 			Name:     name,
@@ -159,7 +160,7 @@ func TestEngine_TaintPaths_PatternMatch(t *testing.T) {
 func TestEngine_TaintPaths_RanksByLength(t *testing.T) {
 	g := graph_memory.New()
 	for _, name := range []string{"src1", "src2", "mid", "sink"} {
-		g.AddNode(&basetypes.Node{
+		g.AddNodeContext(context.Background(), &basetypes.Node{
 			ID: name, Kind: basetypes.KindFunction, Name: name, FilePath: "t.go",
 		})
 	}

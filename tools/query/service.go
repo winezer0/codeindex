@@ -8,10 +8,10 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/others/dataflow"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	fileops "github.com/winezer0/codeindex/tools/file"
 	grepcode "github.com/winezer0/codeindex/tools/grep_code"
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
-	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,7 +23,7 @@ const (
 	defaultMaxDepth = 6
 )
 
-// Service 提供基于数据库图产物的 MCP 技能核心实现。
+// Service 提供基于数据库图产物的查询核心实现。
 type Service struct {
 	store             graph_store.ContextReader
 	flow              *dataflow.Engine
@@ -36,13 +36,13 @@ type Service struct {
 	dispatchReady     bool
 }
 
-// NewService 创建 MCP 查询服务。
+// NewService creates the protocol-neutral query service.
 //
 // 入参：
 //   - store：已完成索引后的图数据库或内存图产物。
 //
 // 返回值：
-//   - *Service：可用于执行 P0 MCP 查询技能的服务对象。
+//   - *Service：可用于执行查询技能的服务对象。
 //   - error：store 为空时返回错误。
 func NewService(store graph_store.ContextReader) (*Service, error) {
 	return NewServiceWithRoot(store, "")

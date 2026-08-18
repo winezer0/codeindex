@@ -310,13 +310,13 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	idx.logPhase("index.total", start)
 
-	res.Resolution, err = resolver.BuildResolutionReport(idx.graph)
+	res.Resolution, err = resolver.BuildResolutionReport(idx.runContext(), idx.graph)
 	if err != nil {
 		return nil, fmt.Errorf("build resolution report: %w", err)
 	}
 	res.DurationMs = time.Since(start).Milliseconds()
 	if !swapRes.metadataCommitted {
-		if err := idx.persistIndexMetadata(files); err != nil {
+		if err := idx.persistIndexMetadata(ctx, files); err != nil {
 			return nil, err
 		}
 	}

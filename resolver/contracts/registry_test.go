@@ -61,7 +61,7 @@ func TestBuildRegistryUsesBatchIncomingEdgesWhenAvailable(t *testing.T) {
 	provider := contractNode("provider-contract", "http::GET::/users", contractmodel.RoleProvider)
 	consumer := contractNode("consumer-contract", "http::GET::/users", contractmodel.RoleConsumer)
 	base := graph_memory.New()
-	base.AddBatch([]*basetypes.Node{provider, consumer}, []*basetypes.Edge{
+	base.AddBatchContext(context.Background(), []*basetypes.Node{provider, consumer}, []*basetypes.Edge{
 		{From: "provider-handler", To: provider.ID, Kind: basetypes.EdgeProvides},
 		{From: "consumer-handler", To: consumer.ID, Kind: basetypes.EdgeConsumes},
 	})

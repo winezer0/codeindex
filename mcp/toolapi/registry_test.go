@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
-	"github.com/winezer0/codeindex/tools/toolscontract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -204,7 +204,7 @@ func TestRegistryCallDispatchesSearchCode(t *testing.T) {
 
 func TestRegistrySearchCodeMatchesDirectPackageCall(t *testing.T) {
 	g := graph_memory.New()
-	g.AddBatch(
+	g.AddBatchContext(context.Background(),
 		[]*basetypes.Node{testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3)},
 		nil,
 	)
@@ -212,7 +212,7 @@ func TestRegistrySearchCodeMatchesDirectPackageCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry, err := NewRegistry(service)
+	registry, err := NewRegistry(context.Background(), service)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestRegistryCallReturnsStableErrors(t *testing.T) {
 }
 
 func TestNewRegistryRejectsNilService(t *testing.T) {
-	_, err := NewRegistry(nil)
+	_, err := NewRegistry(context.Background(), nil)
 	if !errors.Is(err, ErrNilService) {
 		t.Fatalf("NewRegistry(nil) err = %v, want ErrNilService", err)
 	}
@@ -312,7 +312,7 @@ func TestNewRegistryRejectsNilService(t *testing.T) {
 func newTestRegistry(t *testing.T) *Registry {
 	t.Helper()
 	g := graph_memory.New()
-	g.AddBatch(
+	g.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			testNode("main.go", basetypes.KindFile, "main.go", "main.go", 1),
 			testNode("main.go::Handle", basetypes.KindFunction, "Handle", "main.go", 3),
@@ -325,7 +325,7 @@ func newTestRegistry(t *testing.T) *Registry {
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}
-	reg, err := NewRegistry(service)
+	reg, err := NewRegistry(context.Background(), service)
 	if err != nil {
 		t.Fatalf("NewRegistry: %v", err)
 	}

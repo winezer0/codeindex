@@ -12,7 +12,7 @@ import (
 func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 	graph := graph_memory.New()
 	for _, id := range []string{"source", "implementation", "handler", "value", "sink"} {
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id})
 	}
 	edges := []*basetypes.Edge{
 		mixedEdge("source", "implementation", basetypes.EdgeImplements, "types.go", 10),
@@ -21,7 +21,7 @@ func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 		mixedEdge("value", "sink", basetypes.EdgeValueFlow, "handler.go", 22),
 	}
 	for _, edge := range edges {
-		graph.AddEdge(edge)
+		graph.AddEdgeContext(context.Background(), edge)
 	}
 	policy := Policy{
 		AllowedFamilies: []basetypes.RelationFamily{
@@ -63,15 +63,15 @@ func TestMixedRelationFamiliesPreservePathAcrossDirections(t *testing.T) {
 
 func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNode(&basetypes.Node{ID: "route", Kind: basetypes.KindContract, Name: "GET /unsafe", Meta: map[string]any{
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Name: "GET /unsafe", Meta: map[string]any{
 		basetypes.MetaContractType: basetypes.ContractHTTP,
 	}})
-	graph.AddNode(&basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler"})
-	graph.AddNode(&basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler"})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "Sink"})
 	provides := mixedEdge("handler", "route", basetypes.EdgeProvides, "routes.go", 8)
 	calls := mixedEdge("handler", "sink", basetypes.EdgeCalls, "handler.go", 18)
-	graph.AddEdge(provides)
-	graph.AddEdge(calls)
+	graph.AddEdgeContext(context.Background(), provides)
+	graph.AddEdgeContext(context.Background(), calls)
 
 	result := mustQueryEngine(t, graph).QueryForward(context.Background(), []string{"route"}, Policy{
 		AllowedFamilies: []basetypes.RelationFamily{basetypes.RelationContract, basetypes.RelationExecution},

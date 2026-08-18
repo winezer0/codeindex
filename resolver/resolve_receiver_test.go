@@ -29,7 +29,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime"}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
 			localExec,
@@ -69,7 +69,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime"}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
 			localExec,
@@ -108,7 +108,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "VulnParent"}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnParent.java", "common"),
 			target,
@@ -150,7 +150,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "VulnChild"}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), parent, child, method},
 		[]*basetypes.Edge{{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends}, callEdge},
 	)
@@ -175,7 +175,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 	callEdge := makeEdge(caller.ID, callTarget, basetypes.EdgeCalls)
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, child, caller, target},
 		[]*basetypes.Edge{
 			{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
@@ -207,7 +207,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing
 	parentImport := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "testdata.java.common.VulnParent", IsResolved: true}.ToNodeID()
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{child, mid, caller, target},
 		[]*basetypes.Edge{
 			{From: child.ID, To: midImport, Kind: basetypes.EdgeExtends},
@@ -233,7 +233,7 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 	caller := &basetypes.Node{ID: "method_run", Kind: basetypes.KindMethod, Name: "run", FilePath: "cmd_exec/InterfaceImpl.cpp", PkgName: "cmd_exec"}
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageCpp, IsResolved: false}.ToNodeID()
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{owner, target, caller},
 		[]*basetypes.Edge{
 			{From: caller.ID, To: owner.ID, Kind: basetypes.EdgeMemberOf},
@@ -261,7 +261,7 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 	callEdge.Origin = basetypes.OriginTextMatched
 	callEdge.Confidence = 0.5
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, child, caller, target},
 		[]*basetypes.Edge{
 			{From: child.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
@@ -303,7 +303,7 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 	ctorEdge.Line = 6
 	ctorEdge.Meta = map[string]any{basetypes.MetaIsConstructor: true}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, childType, caller, local, target},
 		[]*basetypes.Edge{
 			{From: childType.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
@@ -336,7 +336,7 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 	callEdge.Line = 8
 	callEdge.Meta = map[string]any{basetypes.MetaReceiver: "child"}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, childType, caller, local, target},
 		[]*basetypes.Edge{
 			{From: childType.ID, To: parent.ID, Kind: basetypes.EdgeExtends},
@@ -373,7 +373,7 @@ func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T)
 	ctorEdge.Line = 11
 	ctorEdge.Meta = map[string]any{basetypes.MetaIsConstructor: true}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{caller, local, implType, target},
 		[]*basetypes.Edge{
 			{From: local.ID, To: caller.ID, Kind: basetypes.EdgeMemberOf, SourceFile: "FuncCall.js", Line: 11},
@@ -403,7 +403,7 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "Runtime"}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), method},
 		[]*basetypes.Edge{callEdge},
 	)
@@ -441,7 +441,7 @@ func TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch
 	callEdge := makeEdge("fn_main", callTarget, basetypes.EdgeCalls)
 	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "SpringApplication"}
 
-	store.AddBatch(
+	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			makeNode("fn_main", basetypes.KindMethod, "main", "Application.java", "testdata.java"),
 			localRun,

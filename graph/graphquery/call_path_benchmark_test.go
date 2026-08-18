@@ -114,32 +114,32 @@ func TestCallPathScanBaselines(t *testing.T) {
 
 func benchmarkHighFanoutGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
-	graph.AddBatch([]*basetypes.Node{{ID: "source"}, {ID: "target"}}, nil)
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{{ID: "source"}, {ID: "target"}}, nil)
 	for i := 0; i < 256; i++ {
 		branch := "branch-" + strconv.Itoa(i)
-		graph.AddNode(&basetypes.Node{ID: branch, Kind: basetypes.KindFunction})
-		graph.AddEdge(&basetypes.Edge{From: "source", To: branch, Kind: basetypes.EdgeCalls})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: branch, Kind: basetypes.KindFunction})
+		graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: branch, Kind: basetypes.EdgeCalls})
 	}
-	graph.AddEdge(&basetypes.Edge{From: "branch-0", To: "target", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "branch-0", To: "target", Kind: basetypes.EdgeCalls})
 	return graph
 }
 
 func benchmarkHighFanoutUnreachableGraph() *graph_memory.Graph {
 	graph := benchmarkHighFanoutGraph()
-	graph.RemoveEdge("branch-0", "target", basetypes.EdgeCalls)
+	graph.RemoveEdgeContext(context.Background(), "branch-0", "target", basetypes.EdgeCalls)
 	return graph
 }
 
 func benchmarkUnbalancedGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
-	graph.AddBatch([]*basetypes.Node{{ID: "source"}, {ID: "middle"}, {ID: "target"}}, []*basetypes.Edge{
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{{ID: "source"}, {ID: "middle"}, {ID: "target"}}, []*basetypes.Edge{
 		{From: "source", To: "middle", Kind: basetypes.EdgeCalls},
 		{From: "middle", To: "target", Kind: basetypes.EdgeCalls},
 	})
 	for i := 0; i < 256; i++ {
 		id := "noise-" + strconv.Itoa(i)
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction})
-		graph.AddEdge(&basetypes.Edge{From: id, To: "target", Kind: basetypes.EdgeCalls})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+		graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: id, To: "target", Kind: basetypes.EdgeCalls})
 	}
 	return graph
 }
@@ -148,9 +148,9 @@ func benchmarkCallPathGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	for i := 0; i < 256; i++ {
 		id := "node-" + strconv.Itoa(i)
-		graph.AddNode(&basetypes.Node{ID: id, Kind: basetypes.KindFunction})
+		graph.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Kind: basetypes.KindFunction})
 		if i > 0 {
-			graph.AddEdge(&basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
+			graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
 		}
 	}
 	return graph

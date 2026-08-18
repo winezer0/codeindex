@@ -22,7 +22,9 @@ type depModuleEntry struct {
 func buildDepModuleIndex(ctx context.Context, g graph_store.Store) (*depModuleIndex, error) {
 	idx := &depModuleIndex{byRepo: make(map[string][]depModuleEntry)}
 	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindContract)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	for n := range nodes {
 		if n == nil {
 			continue

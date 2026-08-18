@@ -1,9 +1,9 @@
 package resolver
 
 import (
-	"strings"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
+	"strings"
 )
 
 type builtinMethodSpec struct {

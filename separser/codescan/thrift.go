@@ -20,13 +20,13 @@ func (e *ThriftExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans Thrift patterns in source code and returns contracts.
-func (e *ThriftExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *ThriftExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	var out []contractmodel.Contract
 	text := string(src)
 	if strings.HasSuffix(filePath, ".thrift") {
 		out = append(out, extractThriftProviders(filePath, text)...)
 	}
-	out = append(out, e.extractConsumers(filePath, text, store)...)
+	out = append(out, e.extractConsumers(ctx, filePath, text, store)...)
 	return out
 }
 
@@ -93,13 +93,16 @@ func findClosingBrace(text string, openOffset int) int {
 	return -1
 }
 
-func (e *ThriftExtractor) extractConsumers(filePath, text string, store memstore.ContextStore) []contractmodel.Contract {
+func (e *ThriftExtractor) extractConsumers(ctx context.Context, filePath, text string, store memstore.ContextStore) []contractmodel.Contract {
 	if !isThriftConsumerFile(filePath) || !hasThriftConsumerEvidence(text) {
 		return nil
 	}
 
 	lines := strings.Split(text, "\n")
-	fileNodes, _ := store.GetFileNodesContext(context.Background(), filePath)
+	fileNodes, err := store.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil
+	}
 	clientServices := thriftClientServices(text)
 	return thriftMethodConsumers(filePath, text, lines, fileNodes, clientServices)
 }

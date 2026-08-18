@@ -2,6 +2,21 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-18 Store and tool boundary cleanup
+
+- Removed `Store.ResolveMutex`; resolver and indexer phases now acquire the
+  backend-owned resolution gate with the caller context.
+- Converted repository metadata, import-binding, and reference-fact contracts
+  to Context-aware methods. SQLite uses context-capable SQL operations on the
+  new repository metadata and import-binding paths.
+- `QueryService.Environment` and MCP registry construction now receive a
+  context and return capability-discovery errors instead of hiding them behind
+  `context.Background()`.
+- Backend identity and query capability names are explicit contracts rather
+  than concrete package reflection or repeated string maps.
+- Contract errors expose stable codes; HTTP and MCP adapters preserve those
+  codes while direct callers continue to receive the original errors.
+
 ## 2026-08-17 Graph read interface cleanup
 
 - Removed the unused `ContextNodeQueryReader` composition interface. Consumers
@@ -248,7 +263,7 @@
 
 ## 2026-07-26 MCP P0 read-only query skills
 
-- Added the first read-only MCP P0 service surface under `codeindex/mcp`: `codeindex_status`, `search_symbols`, `get_symbol_context`, `get_file_summary`, `find_callers`, `find_callees`, `trace_call_path`, `flow_between`, `taint_paths`, and `audit_sensitive_api`.
+- Added the first read-only MCP P0 service surface through `codeindex/tools/query`, with MCP protocol adapters under `codeindex/mcp`: `codeindex_status`, `search_symbols`, `get_symbol_context`, `get_file_summary`, `find_callers`, `find_callees`, `trace_call_path`, `flow_between`, `taint_paths`, and `audit_sensitive_api`.
 - `codeindex_status` reports a concrete state (`missing` or `ready`) from graph counts and enriches output with optional repository index metadata and SQLite database/WAL byte counts when the backend exposes those interfaces. Runtime stale comparison against the live workspace is intentionally not performed here because the MCP query layer currently receives only a graph store, not a workspace path policy.
 - `search_symbols` prefers backend symbol bundles, falls back to FTS, then name scans. The fallback path keeps repository and kind filters in the service layer so memory and SQLite stores share the same public behavior.
 - File summaries now use the actual file node ID for import edges when available rather than assuming file path equals node ID. This keeps scoped/canonical file IDs working while preserving the old path fallback.
@@ -298,8 +313,8 @@
 
 ## 2026-07-26 MCP HTTP API transport
 
-- Added `mcp/toolapi` as a transport-neutral tool registry. It maps stable tool names to the existing read-only `mcp.Service` methods, so HTTP and future MCP stdio/jsonrpc adapters can share the same tool definitions and JSON request decoding.
-- Added `mcp/httpapi` as a thin HTTP transport. It owns routing, response envelopes, body limits, and stable error-code mapping, while keeping graph query logic in `mcp.Service`.
+- Added `mcp/toolapi` as a transport-neutral tool registry. It maps stable tool names to the existing read-only `tools/query.Service` methods, so HTTP and future MCP stdio/jsonrpc adapters can share the same tool definitions and JSON request decoding.
+- Added `mcp/httpapi` as a thin HTTP transport. It owns routing, response envelopes, body limits, and stable error-code mapping, while keeping graph query logic in `tools/query.Service`.
 - The HTTP transport exposes both generic tool calls (`POST /v1/tools/{tool_name}`) and convenience routes (`POST /v1/search_symbols`, `GET /v1/status`). The generic form is the canonical shape for future MCP protocol reuse.
 - Added `cmd/codeindex-mcp` as a standalone server entrypoint. It opens an existing SQLite graph database, builds the MCP service and tool registry, and serves the HTTP API without taking ownership of indexing or refresh lifecycle.
 - Index refresh, workspace path policy, authentication, authorization, and standard MCP stdio/jsonrpc handshake are intentionally left outside this batch; they should layer on top of `toolapi.Registry` instead of duplicating per-tool dispatch.
@@ -314,7 +329,7 @@
 
 ## 2026-07-26 MCP query capability split
 
-- `graph_store.ContextReadPort` now includes repository-prefix and node-kind reads required by query consumers. `mcp.Service` and `others/dataflow.Engine` accept this read-only contract instead of the mutating `graph_store.Store`; indexing and resolver code continue to use `Store`.
+- `graph_store.ContextReadPort` now includes repository-prefix and node-kind reads required by query consumers. `tools/query.Service` and `others/dataflow.Engine` accept this read-only contract instead of the mutating `graph_store.Store`; indexing and resolver code continue to use `Store`.
 - `SymbolSearcher` and `VectorSearcher` now contain query operations only. Their mutation/build operations moved to `SymbolIndexWriter` and `VectorIndexWriter`, so future MCP query tools cannot acquire index-write authority merely by supporting search.
 - Added `find_entrypoints`: it reads existing `framework_entry` graph evidence and entry-point metadata, with a constrained Go `main` fallback. It does not rescan source files, preserving the database graph as the MCP query source of truth.
 - Added `dead_code_candidates`: it prefers `DeadCodeCandidator` for backend-side structural filtering and falls back to scanning function/method call in-edges. Framework/main entry points and test code are excluded by default; findings are structural candidates, not deletion recommendations.
@@ -556,8 +571,8 @@
 
 ## 2026-07-29 MCP package boundary refactor
 
-- Moved stable MCP request/result DTOs, sentinel errors, query contract version, and query environment metadata to `mcp/contract`; this is the transport-independent public contract.
-- Moved graph-store-backed use cases to `mcp/query`. The old root `mcp` Go package was deliberately removed, so callers must import `mcp/query` for services and `mcp/contract` for DTOs.
+- Moved stable request/result DTOs, sentinel errors, query contract version, and query environment metadata to `tools/contract`; this is the transport-independent public contract.
+- Moved graph-store-backed use cases to `tools/query`. MCP adapters now call the transport-independent tools service directly; callers import `tools/query` for services and `tools/contract` for DTOs.
 - Kept query-local aliases for contract DTOs to avoid duplicating conversion logic while allowing existing query method signatures to remain stable under their new import path.
 - Split tool schema construction and JSON decoding from the registry. Tool names, JSON schemas, HTTP routes, JSON-RPC behavior, and bounded-query semantics remain unchanged.
 
@@ -937,7 +952,7 @@
 - Ruby `Gemfile` and Elixir `mix.exs` are now scanned for module names and dependency specs. Unsupported backends must implement the scoped shadow contracts before they can replace a persisted repository safely.
 ## 2026-08-17 call-path evidence tracer
 
-`mcp/query.TraceCallPath` now delegates traversal to the backend-neutral
+`tools/query.TraceCallPath` now delegates traversal to the backend-neutral
 `graph/graphquery.CallPathTracer`. The tracer performs bounded bidirectional
 call traversal, preserves deterministic shortest paths, and reports filtered,
 external, missing-node, depth, budget, and path-limit gaps. A gap is
@@ -1002,12 +1017,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
   and rebuild it only after graph identity changes.
 - Scan-count baselines are executable tests for chain, high-fanout,
   unreachable, and unbalanced-frontier shapes. Repeated timing comparisons can
-  be generated with `go test ./graph/graphquery ./mcp/query -run '^$' -bench 'CallPath' -benchmem -count=10` and compared with `benchstat`.
+  be generated with `go test ./graph/graphquery ./tools/query -run '^$' -bench 'CallPath' -benchmem -count=10` and compared with `benchstat`.
 
 ## 2026-08-17 unified tools service entrypoints
 
 - Moved the transport-independent query contracts and query service from
-  `mcp/contract` and `mcp/query` to `tools/contract` and `tools/query`.
+  The query implementation now lives under `tools/contract` and `tools/query`; `mcp` only contains transport adapters.
 - Added the bounded `tools/file` service and structured file/graph contracts;
   MCP registration now calls the same query service as direct Go callers.
 - `mgsast` now uses an in-process `CodeIndexPort` adapter and no longer embeds

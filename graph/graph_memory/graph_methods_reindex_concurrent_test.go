@@ -1,6 +1,7 @@
 package graph_memory
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"testing"
@@ -19,9 +20,9 @@ func TestReindexEdge_ConcurrentAddEdge(t *testing.T) {
 
 	const n = 200
 	for i := range n {
-		g.AddNode(&basetypes.Node{ID: fmt.Sprintf("from%d::F", i), Name: "F", Kind: basetypes.KindFunction, FilePath: "f"})
-		g.AddNode(&basetypes.Node{ID: fmt.Sprintf("to%d::T", i), Name: "T", Kind: basetypes.KindFunction, FilePath: "t"})
-		g.AddNode(&basetypes.Node{ID: fmt.Sprintf("alt%d::A", i), Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
+		g.AddNodeContext(context.Background(), &basetypes.Node{ID: fmt.Sprintf("from%d::F", i), Name: "F", Kind: basetypes.KindFunction, FilePath: "f"})
+		g.AddNodeContext(context.Background(), &basetypes.Node{ID: fmt.Sprintf("to%d::T", i), Name: "T", Kind: basetypes.KindFunction, FilePath: "t"})
+		g.AddNodeContext(context.Background(), &basetypes.Node{ID: fmt.Sprintf("alt%d::A", i), Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
 	}
 
 	var wg sync.WaitGroup
@@ -32,7 +33,7 @@ func TestReindexEdge_ConcurrentAddEdge(t *testing.T) {
 		defer wg.Done()
 		for round := range 50 {
 			for i := range n {
-				g.AddEdge(&basetypes.Edge{
+				g.AddEdgeContext(context.Background(), &basetypes.Edge{
 					From:       fmt.Sprintf("from%d::F", i),
 					To:         fmt.Sprintf("to%d::T", i),
 					Kind:       basetypes.EdgeCalls,
@@ -56,10 +57,10 @@ func TestReindexEdge_ConcurrentAddEdge(t *testing.T) {
 					SourceFile: "f",
 					Line:       round + 1000,
 				}
-				g.AddEdge(e)
+				g.AddEdgeContext(context.Background(), e)
 				oldTo := e.To
 				e.To = fmt.Sprintf("alt%d::A", i)
-				g.ReindexEdge(e, oldTo)
+				g.ReindexEdgeContext(context.Background(), e, oldTo)
 			}
 		}
 	}()

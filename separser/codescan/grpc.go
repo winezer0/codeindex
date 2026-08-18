@@ -22,7 +22,7 @@ func (e *GRPCExtractor) SupportedLanguages() []string {
 }
 
 // Extract scans gRPC patterns in source code and returns contracts.
-func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *GRPCExtractor) Extract(ctx context.Context, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	lang, _ := detect.DetectFile(filePath, src)
 	if strings.HasSuffix(filePath, ".proto") {
 		lang = "protobuf"
@@ -32,8 +32,8 @@ func (e *GRPCExtractor) Extract(filePath string, src []byte, store memstore.Cont
 	if lang == "protobuf" {
 		out = append(out, extractProtoProviders(filePath, string(src))...)
 	}
-	out = append(out, e.extractServerRegistrations(lang, filePath, src, store)...)
-	out = append(out, e.extractConsumers(lang, filePath, src, store)...)
+	out = append(out, e.extractServerRegistrations(ctx, lang, filePath, src, store)...)
+	out = append(out, e.extractConsumers(ctx, lang, filePath, src, store)...)
 	return out
 }
 
@@ -84,14 +84,17 @@ func parseProtoMethods(body string) []string {
 	return methods
 }
 
-func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *GRPCExtractor) extractServerRegistrations(ctx context.Context, lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	if lang != "go" {
 		return nil
 	}
 
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := sortedFileNodes(store, filePath)
+	fileNodes, err := sortedFileNodes(ctx, store, filePath)
+	if err != nil {
+		return nil
+	}
 	regRe := regexp.MustCompile(`Register(\w+)Server\s*\(`)
 
 	var out []contractmodel.Contract
@@ -114,10 +117,13 @@ func (e *GRPCExtractor) extractServerRegistrations(lang, filePath string, src []
 	return out
 }
 
-func (e *GRPCExtractor) extractConsumers(lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
+func (e *GRPCExtractor) extractConsumers(ctx context.Context, lang, filePath string, src []byte, store memstore.ContextStore) []contractmodel.Contract {
 	text := string(src)
 	lines := strings.Split(text, "\n")
-	fileNodes := sortedFileNodes(store, filePath)
+	fileNodes, err := sortedFileNodes(ctx, store, filePath)
+	if err != nil {
+		return nil
+	}
 
 	switch lang {
 	case "go":
@@ -228,10 +234,13 @@ func isGrpcClientCall(serviceName string, text string, offset int) bool {
 		strings.Contains(prefix, "proto")
 }
 
-func sortedFileNodes(store memstore.ContextStore, filePath string) []*basetypes.Node {
-	fileNodes, _ := store.GetFileNodesContext(context.Background(), filePath)
+func sortedFileNodes(ctx context.Context, store memstore.ContextStore, filePath string) ([]*basetypes.Node, error) {
+	fileNodes, err := store.GetFileNodesContext(ctx, filePath)
+	if err != nil {
+		return nil, err
+	}
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
-	return fileNodes
+	return fileNodes, nil
 }
 
 func max(a, b int) int {

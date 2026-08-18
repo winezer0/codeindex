@@ -38,7 +38,7 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 
 func argumentMaterializeGraph(argMeta, paramMeta, ownerMeta map[string]any) *graph_memory.Graph {
 	graph := graph_memory.New()
-	graph.AddBatch(
+	graph.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			{ID: "caller", Kind: basetypes.KindFunction, Name: "caller"},
 			{ID: "callee", Kind: basetypes.KindFunction, Name: "callee", Meta: ownerMeta},
@@ -82,7 +82,7 @@ func TestMaterializeParamsRewritesReturnSource(t *testing.T) {
 
 func returnMaterializeGraph(meta map[string]any) *graph_memory.Graph {
 	graph := graph_memory.New()
-	graph.AddBatch(
+	graph.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			{ID: "caller", Kind: basetypes.KindFunction, Name: "caller"},
 			{ID: "callee", Kind: basetypes.KindFunction, Name: "callee"},

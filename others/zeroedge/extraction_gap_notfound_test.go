@@ -1,6 +1,7 @@
 package zeroedge
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 // 时获得指向 id 的警告——同时仍然携带不可信类以便触发安全门——并且现有的零边符号保留 extraction-gap 消息。
 func TestCaveatForZeroEdge_NotFoundMessage(t *testing.T) {
 	g := graph_memory.New()
-	g.AddNode(&basetypes.Node{ID: "repo/a.go::Lonely", Kind: basetypes.KindFunction, Name: "Lonely"}) // exists, no edges
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo/a.go::Lonely", Kind: basetypes.KindFunction, Name: "Lonely"}) // exists, no edges
 
 	notFound := mustCaveatForZeroEdge(t, g, "a.go::Missing")
 	if notFound == nil || notFound.Class != ZeroEdgePossibleExtractionGap {

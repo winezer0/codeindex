@@ -28,12 +28,12 @@ func TestAddNode_Idempotent(t *testing.T) {
 		RepoPrefix: "repo",
 	}
 
-	g.AddNode(n)
+	g.AddNodeContext(context.Background(), n)
 	base := graph_testutil.Stats(t, context.Background(), g)
 	require.Equal(t, 1, base.TotalNodes)
 
 	for i := 0; i < 10; i++ {
-		g.AddNode(n)
+		g.AddNodeContext(context.Background(), n)
 	}
 
 	got := graph_testutil.Stats(t, context.Background(), g)
@@ -55,12 +55,12 @@ func TestAddNode_Idempotent(t *testing.T) {
 // restart" symptom go away.
 func TestAddEdge_Idempotent(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
-	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
 
 	e := &basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 7}
 	for i := 0; i < 10; i++ {
-		g.AddEdge(e)
+		g.AddEdgeContext(context.Background(), e)
 	}
 
 	assert.Equal(t, 1, graph_testutil.EdgeCount(t, context.Background(), g), "duplicate AddEdge must not grow edge count")
@@ -76,15 +76,15 @@ func TestAddEdge_Idempotent(t *testing.T) {
 // caller. Cross-repo impact was only restored once From was added to the key.
 func TestAddEdge_DifferentFromSameTo(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "target::T", Name: "T", Kind: basetypes.KindFunction, FilePath: "t"})
-	g.AddNode(&basetypes.Node{ID: "caller1::C1", Name: "C1", Kind: basetypes.KindFunction, FilePath: "c1"})
-	g.AddNode(&basetypes.Node{ID: "caller2::C2", Name: "C2", Kind: basetypes.KindFunction, FilePath: "c2"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "target::T", Name: "T", Kind: basetypes.KindFunction, FilePath: "t"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller1::C1", Name: "C1", Kind: basetypes.KindFunction, FilePath: "c1"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller2::C2", Name: "C2", Kind: basetypes.KindFunction, FilePath: "c2"})
 
 	// Both edges lack FilePath/Line — a common shape in tests that
 	// construct synthetic graphs. Without From in the key they would
 	// dedup to one inEdges entry.
-	g.AddEdge(&basetypes.Edge{From: "caller1::C1", To: "target::T", Kind: basetypes.EdgeCalls})
-	g.AddEdge(&basetypes.Edge{From: "caller2::C2", To: "target::T", Kind: basetypes.EdgeCalls})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller1::C1", To: "target::T", Kind: basetypes.EdgeCalls})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller2::C2", To: "target::T", Kind: basetypes.EdgeCalls})
 
 	in := graph_testutil.InEdges(t, context.Background(), g, "target::T")
 	assert.Len(t, in, 2, "two distinct callers must both appear in inEdges")
@@ -95,11 +95,11 @@ func TestAddEdge_DifferentFromSameTo(t *testing.T) {
 // not duplicates. `foo(); foo();` inside one function must survive dedup.
 func TestAddEdge_LineDisambiguates(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
-	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
 
-	g.AddEdge(&basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 7})
-	g.AddEdge(&basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 11})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 7})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "b::B", To: "a::A", Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 11})
 
 	assert.Equal(t, 2, graph_testutil.EdgeCount(t, context.Background(), g), "different lines must produce distinct edges")
 }
@@ -112,11 +112,11 @@ func TestAddNode_Replace(t *testing.T) {
 	g := New()
 	n1 := &basetypes.Node{ID: "a::X", Name: "X", Kind: basetypes.KindFunction, FilePath: "a",
 		Meta: map[string]any{basetypes.MetaSignature: "X()"}}
-	g.AddNode(n1)
+	g.AddNodeContext(context.Background(), n1)
 
 	n2 := &basetypes.Node{ID: "a::X", Name: "X", Kind: basetypes.KindFunction, FilePath: "a",
 		Meta: map[string]any{basetypes.MetaSignature: "X(arg int)"}}
-	g.AddNode(n2)
+	g.AddNodeContext(context.Background(), n2)
 
 	got := graph_testutil.Node(t, context.Background(), g, "a::X")
 	require.NotNil(t, got)
@@ -135,9 +135,9 @@ func TestAddNode_Replace(t *testing.T) {
 // leave ghost entries in both buckets.
 func TestAddNode_MigrateBuckets(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "x::X", Name: "OldName", Kind: basetypes.KindFunction,
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "x::X", Name: "OldName", Kind: basetypes.KindFunction,
 		FilePath: "old.go", RepoPrefix: "oldrepo", QualName: "pkg.Old"})
-	g.AddNode(&basetypes.Node{ID: "x::X", Name: "NewName", Kind: basetypes.KindFunction,
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "x::X", Name: "NewName", Kind: basetypes.KindFunction,
 		FilePath: "new.go", RepoPrefix: "newrepo", QualName: "pkg.New"})
 
 	assert.Empty(t, graph_testutil.FileNodes(t, context.Background(), g, "old.go"), "old bucket must be emptied")
@@ -163,11 +163,11 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 		ID: "myrepo/file.go::Foo", Name: "Foo", Kind: basetypes.KindFunction,
 		FilePath: "myrepo/file.go", RepoPrefix: "myrepo",
 	}
-	g.AddNode(original)
+	g.AddNodeContext(context.Background(), original)
 	require.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "myrepo"), 1, "node must land in byRepo at first add")
 
 	// Re-add with empty PkgName (the buggy caller).
-	g.AddNode(&basetypes.Node{
+	g.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "myrepo/file.go::Foo", Name: "Foo", Kind: basetypes.KindFunction,
 		FilePath: "myrepo/file.go",
 		// PkgName intentionally empty.
@@ -188,7 +188,7 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 func TestEvictFile_SwapWithLast(t *testing.T) {
 	g := New()
 	for i := 0; i < 100; i++ {
-		g.AddNode(&basetypes.Node{
+		g.AddNodeContext(context.Background(), &basetypes.Node{
 			ID:       fmt.Sprintf("f.go::Sym%d", i),
 			Name:     fmt.Sprintf("Sym%d", i),
 			Kind:     basetypes.KindFunction,
@@ -197,7 +197,7 @@ func TestEvictFile_SwapWithLast(t *testing.T) {
 	}
 	assert.Len(t, graph_testutil.FileNodes(t, context.Background(), g, "f.go"), 100)
 
-	n, _ := g.EvictFile("f.go")
+	n, _, _ := g.EvictFileContext(context.Background(), "f.go")
 	assert.Equal(t, 100, n)
 	assert.Empty(t, graph_testutil.FileNodes(t, context.Background(), g, "f.go"))
 	assert.Equal(t, 0, graph_testutil.NodeCount(t, context.Background(), g))
@@ -217,20 +217,20 @@ func TestRestartStability(t *testing.T) {
 	for cycle := 0; cycle < 5; cycle++ {
 		replay := New()
 		for _, n := range graph_testutil.AllNodes(t, context.Background(), orig) {
-			replay.AddNode(n)
+			replay.AddNodeContext(context.Background(), n)
 		}
 		for _, e := range graph_testutil.AllEdges(t, context.Background(), orig) {
-			replay.AddEdge(e)
+			replay.AddEdgeContext(context.Background(), e)
 		}
 
 		// Simulate a second "IndexCtx on top" pass — this is what
 		// the old warmup did after loadSnapshot. Without idempotent
 		// writes, this pass doubles every edge.
 		for _, n := range graph_testutil.AllNodes(t, context.Background(), orig) {
-			replay.AddNode(n)
+			replay.AddNodeContext(context.Background(), n)
 		}
 		for _, e := range graph_testutil.AllEdges(t, context.Background(), orig) {
-			replay.AddEdge(e)
+			replay.AddEdgeContext(context.Background(), e)
 		}
 
 		got := graph_testutil.Stats(t, context.Background(), replay)
@@ -254,7 +254,7 @@ func buildRepresentativeGraph() *Graph {
 	}
 	for _, f := range files {
 		for i := 0; i < 5; i++ {
-			g.AddNode(&basetypes.Node{
+			g.AddNodeContext(context.Background(), &basetypes.Node{
 				ID:         fmt.Sprintf("%s::Fn%d", f.path, i),
 				Name:       fmt.Sprintf("Fn%d", i),
 				Kind:       basetypes.KindFunction,
@@ -264,9 +264,9 @@ func buildRepresentativeGraph() *Graph {
 		}
 	}
 	// Add a few call edges between files.
-	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Fn0", To: "r1/b.go::Fn1", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 10})
-	g.AddEdge(&basetypes.Edge{From: "r1/a.go::Fn0", To: "r2/c.go::Fn2", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 12})
-	g.AddEdge(&basetypes.Edge{From: "r1/b.go::Fn3", To: "r2/c.go::Fn4", Kind: basetypes.EdgeCalls, SourceFile: "r1/b.go", Line: 5})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/a.go::Fn0", To: "r1/b.go::Fn1", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 10})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/a.go::Fn0", To: "r2/c.go::Fn2", Kind: basetypes.EdgeCalls, SourceFile: "r1/a.go", Line: 12})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/b.go::Fn3", To: "r2/c.go::Fn4", Kind: basetypes.EdgeCalls, SourceFile: "r1/b.go", Line: 5})
 	return g
 }
 
@@ -277,12 +277,12 @@ func buildRepresentativeGraph() *Graph {
 // already changed.
 func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
-	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
-	g.AddNode(&basetypes.Node{ID: "UNRS::real", Name: "real", Kind: basetypes.KindFunction, FilePath: "u"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "UNRS::real", Name: "real", Kind: basetypes.KindFunction, FilePath: "u"})
 
 	e := &basetypes.Edge{From: "a::A", To: "UNRS::real", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 3}
-	g.AddEdge(e)
+	g.AddEdgeContext(context.Background(), e)
 
 	require.Len(t, graph_testutil.InEdges(t, context.Background(), g, "UNRS::real"), 1)
 	require.Len(t, graph_testutil.InEdges(t, context.Background(), g, "b::B"), 0)
@@ -290,7 +290,7 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	// Resolver-style mutation.
 	oldTo := e.To
 	e.To = "b::B"
-	g.ReindexEdge(e, oldTo)
+	g.ReindexEdgeContext(context.Background(), e, oldTo)
 
 	assert.Len(t, graph_testutil.InEdges(t, context.Background(), g, "UNRS::real"), 0,
 		"old target bucket must be emptied")
@@ -300,7 +300,7 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	// Adding the same edge with its NEW identity must dedup via the
 	// updated sidecar — if ReindexEdge forgot to rewrite the
 	// outEdgeIdx key, this would append a duplicate.
-	g.AddEdge(e)
+	g.AddEdgeContext(context.Background(), e)
 	assert.Equal(t, 1, graph_testutil.EdgeCount(t, context.Background(), g), "AddEdge after ReindexEdge must still dedup")
 }
 
@@ -322,10 +322,10 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 // (outEdgeKeys / inEdgeKeys) so sidecar updates are independent of the live Edge struct.
 func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
-	g.AddNode(&basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
-	g.AddNode(&basetypes.Node{ID: "x::X", Name: "X", Kind: basetypes.KindFunction, FilePath: "x"})
-	g.AddNode(&basetypes.Node{ID: "y::Y", Name: "Y", Kind: basetypes.KindFunction, FilePath: "y"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "x::X", Name: "X", Kind: basetypes.KindFunction, FilePath: "x"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "y::Y", Name: "Y", Kind: basetypes.KindFunction, FilePath: "y"})
 
 	// Two edges share an unresolved bucket. We'll mutate eSwapped's To
 	// out-of-band (mimicking the resolver's pre-lock mutation) before
@@ -336,8 +336,8 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	const target = "UNRS::shared"
 	eHead := &basetypes.Edge{From: "a::A", To: target, Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 1}
 	eSwapped := &basetypes.Edge{From: "b::B", To: target, Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 2}
-	g.AddEdge(eHead)
-	g.AddEdge(eSwapped)
+	g.AddEdgeContext(context.Background(), eHead)
+	g.AddEdgeContext(context.Background(), eSwapped)
 	require.Len(t, graph_testutil.InEdges(t, context.Background(), g, target), 2)
 
 	// Out-of-band mutation: eSwapped.To changes BUT we don't yet
@@ -349,7 +349,7 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	// previously corrupted the sidecar.
 	oldHead := target
 	eHead.To = "y::Y"
-	g.ReindexEdge(eHead, oldHead)
+	g.ReindexEdgeContext(context.Background(), eHead, oldHead)
 
 	// With the bug, inEdgeIdx[target] still held an orphan entry under
 	// eSwapped's ORIGINAL key (To=target) at position 1 — past the
@@ -364,7 +364,7 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 	// pending edge from another file at the same line.
 	collision := &basetypes.Edge{From: "b::B", To: target, Kind: basetypes.EdgeCalls, SourceFile: "b", Line: 2}
 	require.NotPanics(t, func() {
-		g.AddEdge(collision)
+		g.AddEdgeContext(context.Background(), collision)
 	}, "addEdgeToBucket must not panic on a stale sidecar position")
 
 	// eHead has been migrated to its new target.
@@ -392,45 +392,47 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 // so the parallel slice never holds a stale key.
 func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
-	g.AddNode(&basetypes.Node{ID: "t1", Name: "t1", Kind: basetypes.KindFunction, FilePath: "t1"})
-	g.AddNode(&basetypes.Node{ID: "t2", Name: "t2", Kind: basetypes.KindFunction, FilePath: "t2"})
-	g.AddNode(&basetypes.Node{ID: "t3", Name: "t3", Kind: basetypes.KindFunction, FilePath: "t3"})
-	g.AddNode(&basetypes.Node{ID: "t2-prime", Name: "t2'", Kind: basetypes.KindFunction, FilePath: "t2p"})
-	g.AddNode(&basetypes.Node{ID: "t2-prime-prime", Name: "t2''", Kind: basetypes.KindFunction, FilePath: "t2pp"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t1", Name: "t1", Kind: basetypes.KindFunction, FilePath: "t1"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t2", Name: "t2", Kind: basetypes.KindFunction, FilePath: "t2"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t3", Name: "t3", Kind: basetypes.KindFunction, FilePath: "t3"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t2-prime", Name: "t2'", Kind: basetypes.KindFunction, FilePath: "t2p"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t2-prime-prime", Name: "t2''", Kind: basetypes.KindFunction, FilePath: "t2pp"})
 
 	// Three edges share the same From, populating one outEdges bucket
 	// with three slots. Distinct lines so the keys differ.
 	e1 := &basetypes.Edge{From: "a::A", To: "t1", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 1}
 	e2 := &basetypes.Edge{From: "a::A", To: "t2", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 2}
 	e3 := &basetypes.Edge{From: "a::A", To: "t3", Kind: basetypes.EdgeCalls, SourceFile: "a", Line: 3}
-	g.AddEdge(e1)
-	g.AddEdge(e2)
-	g.AddEdge(e3)
+	g.AddEdgeContext(context.Background(), e1)
+	g.AddEdgeContext(context.Background(), e2)
+	g.AddEdgeContext(context.Background(), e3)
 	require.Len(t, graph_testutil.OutEdges(t, context.Background(), g, "a::A"), 3)
 
 	// ReindexEdge e2 — outEdgeKeys[1] would stay stale before the fix.
 	oldTo := e2.To
 	e2.To = "t2-prime"
-	g.ReindexEdge(e2, oldTo)
+	g.ReindexEdgeContext(context.Background(), e2, oldTo)
 
 	// Force a swap-with-last in the outEdges["a::A"] bucket by
 	// removing e1. With the bug, this propagates the stale key for
 	// slot 1 (e2's original key) into outEdgeIdx.
-	require.True(t, g.RemoveEdge(e1.From, e1.To, e1.Kind))
+	removed, err := g.RemoveEdgeContext(context.Background(), e1.From, e1.To, e1.Kind)
+	require.NoError(t, err)
+	require.True(t, removed)
 
 	// ReindexEdge e2 a second time — drives outEdgeIdx into the
 	// inconsistent state where it holds both the new key and the
 	// stale key from the previous swap.
 	oldTo = e2.To
 	e2.To = "t2-prime-prime"
-	g.ReindexEdge(e2, oldTo)
+	g.ReindexEdgeContext(context.Background(), e2, oldTo)
 
 	// Removal that touches the bucket must NOT panic. With the bug,
 	// removing e3 via its resolved key triggered
 	// `slice[pos] = slice[last]` with pos past the shrunk slice.
 	require.NotPanics(t, func() {
-		g.RemoveEdge(e3.From, e3.To, e3.Kind)
+		g.RemoveEdgeContext(context.Background(), e3.From, e3.To, e3.Kind)
 	}, "swap-with-last after repeated ReindexEdge must not panic")
 
 	// e2 still queryable at its final target — sanity check that the
@@ -456,25 +458,25 @@ func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 //     still holds a live key pointing past the shrunk slice → panic.
 func TestEvictFile_AfterReindex(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "src/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "src/a.go"})
-	g.AddNode(&basetypes.Node{ID: "t1.go::T1", Name: "T1", Kind: basetypes.KindFunction, FilePath: "t1.go"})
-	g.AddNode(&basetypes.Node{ID: "t2.go::T2", Name: "T2", Kind: basetypes.KindFunction, FilePath: "t2.go"})
-	g.AddNode(&basetypes.Node{ID: "t3.go::T3", Name: "T3", Kind: basetypes.KindFunction, FilePath: "t3.go"})
-	g.AddNode(&basetypes.Node{ID: "t2p.go::T2P", Name: "T2P", Kind: basetypes.KindFunction, FilePath: "t2p.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "src/a.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t1.go::T1", Name: "T1", Kind: basetypes.KindFunction, FilePath: "t1.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t2.go::T2", Name: "T2", Kind: basetypes.KindFunction, FilePath: "t2.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t3.go::T3", Name: "T3", Kind: basetypes.KindFunction, FilePath: "t3.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "t2p.go::T2P", Name: "T2P", Kind: basetypes.KindFunction, FilePath: "t2p.go"})
 
 	// Three outgoing edges from A — slot 1 is the one we'll reindex.
 	e1 := &basetypes.Edge{From: "src/a.go::A", To: "t1.go::T1", Kind: basetypes.EdgeCalls, SourceFile: "src/a.go", Line: 1}
 	e2 := &basetypes.Edge{From: "src/a.go::A", To: "t2.go::T2", Kind: basetypes.EdgeCalls, SourceFile: "src/a.go", Line: 2}
 	e3 := &basetypes.Edge{From: "src/a.go::A", To: "t3.go::T3", Kind: basetypes.EdgeCalls, SourceFile: "src/a.go", Line: 3}
-	g.AddEdge(e1)
-	g.AddEdge(e2)
-	g.AddEdge(e3)
+	g.AddEdgeContext(context.Background(), e1)
+	g.AddEdgeContext(context.Background(), e2)
+	g.AddEdgeContext(context.Background(), e3)
 
 	// Step 1: reindex e2's To. Without the fix, outEdgeKeys[1] keeps
 	// the pre-mutation key while outEdgeIdx swaps to the new key.
 	old := e2.To
 	e2.To = "t2p.go::T2P"
-	g.ReindexEdge(e2, old)
+	g.ReindexEdgeContext(context.Background(), e2, old)
 
 	// Step 2: evict T1 — its inEdges bucket holds e1; Phase 2 of
 	// evictEdgesLocked calls removeEdgeFromBucket(outEdges["src/a.go::A"], k_for_e1).
@@ -482,7 +484,7 @@ func TestEvictFile_AfterReindex(t *testing.T) {
 	// because slot 2 is what the swap consumes. So no panic yet, but
 	// after the swap the bucket is shape [e3, e2] with outEdgeKeys
 	// = [k_for_e3, STALE_pre-reindex_e2_key].
-	require.NotPanics(t, func() { g.EvictFile("t1.go") })
+	require.NotPanics(t, func() { g.EvictFileContext(context.Background(), "t1.go") })
 
 	// Step 3: evict T3 — its inEdges bucket now points at the
 	// swapped slot 0 (e3). removeEdgeFromBucket(outEdges, k_for_e3)
@@ -491,7 +493,7 @@ func TestEvictFile_AfterReindex(t *testing.T) {
 	// outEdgeIdx at position 0 alongside the still-live e2 key
 	// (which now points at position 1, but the slice has shrunk to
 	// length 1).
-	require.NotPanics(t, func() { g.EvictFile("t3.go") })
+	require.NotPanics(t, func() { g.EvictFileContext(context.Background(), "t3.go") })
 
 	// Step 4: evict T2P. inEdges[T2P] holds e2 with inEdgeKeys
 	// carrying the LIVE key (insertion via addEdgeToBucket during
@@ -500,7 +502,7 @@ func TestEvictFile_AfterReindex(t *testing.T) {
 	// then tries slice[1] in a slice of length 1 → panic with the
 	// bug, clean removal with the fix.
 	require.NotPanics(t, func() {
-		g.EvictFile("t2p.go")
+		g.EvictFileContext(context.Background(), "t2p.go")
 	}, "EvictFile on the reindexed edge's new target must not panic on stale outEdgeIdx")
 
 	// All edges removed — bucket should be empty.
@@ -512,9 +514,9 @@ func TestEvictFile_AfterReindex(t *testing.T) {
 func edgeIdentityGraph(t *testing.T, origin string) (*Graph, *basetypes.Edge) {
 	t.Helper()
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "p/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "p/a.go"})
-	g.AddNode(&basetypes.Node{ID: "p/b.go::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "p/b.go"})
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: origin})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "p/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "p/a.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "p/b.go::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "p/b.go"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: origin})
 	out := graph_testutil.OutEdges(t, context.Background(), g, "p/a.go::A")
 	require.Len(t, out, 1)
 	return g, out[0]
@@ -529,7 +531,7 @@ func TestSetEdgeProvenance_ChangesIdentityAndCounts(t *testing.T) {
 	require.Equal(t, 0, g.EdgeIdentityRevisions(), "fresh graph has no provenance churn")
 
 	before := e.IdentityHash()
-	changed := g.SetEdgeProvenance(e, basetypes.OriginLSPResolved)
+	changed, _ := g.SetEdgeProvenanceContext(context.Background(), e, basetypes.OriginLSPResolved)
 
 	assert.True(t, changed, "upgrading Origin must report an identity change")
 	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin, "Origin must be applied")
@@ -548,7 +550,7 @@ func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 	g, e := edgeIdentityGraph(t, basetypes.OriginASTResolved)
 	before := e.IdentityHash()
 
-	changed := g.SetEdgeProvenance(e, basetypes.OriginASTResolved)
+	changed, _ := g.SetEdgeProvenanceContext(context.Background(), e, basetypes.OriginASTResolved)
 
 	assert.False(t, changed, "setting Origin to its current value is a no-op")
 	assert.Equal(t, before, e.IdentityHash(), "identity hash must be stable on a no-op")
@@ -560,7 +562,7 @@ func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 // default) when not set.
 func TestSetEdgeProvenance_RederivesTierWhenSet(t *testing.T) {
 	g, e := edgeIdentityGraph(t, basetypes.OriginTextMatched)
-	g.SetEdgeProvenance(e, basetypes.OriginLSPResolved)
+	g.SetEdgeProvenanceContext(context.Background(), e, basetypes.OriginLSPResolved)
 	assert.Equal(t, basetypes.TierLSP, e.ResolutionTier())
 }
 
@@ -573,7 +575,7 @@ func TestAddEdge_ReaddWithUpgradedOriginCounts(t *testing.T) {
 	require.Equal(t, 0, g.EdgeIdentityRevisions())
 
 	// Re-add the same logical edge with a stronger Origin.
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginLSPResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginLSPResolved})
 
 	assert.Equal(t, 1, graph_testutil.EdgeCount(t, context.Background(), g), "re-add must not create a parallel edge")
 	assert.Len(t, graph_testutil.OutEdges(t, context.Background(), g, "p/a.go::A"), 1, "still one outEdge")
@@ -587,7 +589,7 @@ func TestAddEdge_ReaddWithUpgradedOriginCounts(t *testing.T) {
 func TestAddEdge_ReaddWithSameOriginDoesNotCount(t *testing.T) {
 	g, _ := edgeIdentityGraph(t, basetypes.OriginASTResolved)
 	for i := 0; i < 5; i++ {
-		g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginASTResolved})
+		g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginASTResolved})
 	}
 	assert.Equal(t, 1, graph_testutil.EdgeCount(t, context.Background(), g), "idempotent re-add must not grow the edge count")
 	assert.Equal(t, 0, g.EdgeIdentityRevisions(), "re-add with an unchanged Origin is not a revision")
@@ -599,18 +601,18 @@ func TestAddEdge_ReaddWithSameOriginDoesNotCount(t *testing.T) {
 func TestVerifyEdgeIdentities_PassesOnNormalGraph(t *testing.T) {
 	g := New()
 	for _, id := range []string{"p/a.go::A", "p/b.go::B", "p/c.go::C"} {
-		g.AddNode(&basetypes.Node{ID: id, Name: id, Kind: basetypes.KindFunction, FilePath: id})
+		g.AddNodeContext(context.Background(), &basetypes.Node{ID: id, Name: id, Kind: basetypes.KindFunction, FilePath: id})
 	}
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 3, Origin: basetypes.OriginTextMatched})
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/c.go::C", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 4, Origin: basetypes.OriginASTResolved})
-	g.AddEdge(&basetypes.Edge{From: "p/b.go::B", To: "p/c.go::C", Kind: basetypes.EdgeReferences, SourceFile: "p/b.go", Line: 9})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 3, Origin: basetypes.OriginTextMatched})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "p/a.go::A", To: "p/c.go::C", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 4, Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "p/b.go::B", To: "p/c.go::C", Kind: basetypes.EdgeReferences, SourceFile: "p/b.go", Line: 9})
 
 	require.NoError(t, g.VerifyEdgeIdentities(), "freshly built graph must be identity-consistent")
 
 	// A sanctioned provenance change keeps the graph consistent.
 	out := graph_testutil.OutEdges(t, context.Background(), g, "p/a.go::A")
 	require.NotEmpty(t, out)
-	g.SetEdgeProvenance(out[0], basetypes.OriginLSPResolved)
+	g.SetEdgeProvenanceContext(context.Background(), out[0], basetypes.OriginLSPResolved)
 	require.NoError(t, g.VerifyEdgeIdentities(), "SetEdgeProvenance must preserve identity consistency")
 }
 
@@ -620,9 +622,9 @@ func TestVerifyEdgeIdentities_PassesOnNormalGraph(t *testing.T) {
 // VerifyEdgeIdentities reports the inconsistency.
 func TestVerifyEdgeIdentities_CatchesDivergentOrigin(t *testing.T) {
 	g := New()
-	g.AddNode(&basetypes.Node{ID: "p/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "p/a.go"})
-	g.AddNode(&basetypes.Node{ID: "p/b.go::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "p/b.go"})
-	g.AddEdge(&basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginTextMatched})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "p/a.go::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "p/a.go"})
+	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "p/b.go::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "p/b.go"})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "p/a.go::A", To: "p/b.go::B", Kind: basetypes.EdgeCalls, SourceFile: "p/a.go", Line: 7, Origin: basetypes.OriginTextMatched})
 	require.NoError(t, g.VerifyEdgeIdentities())
 
 	// Simulate the bug: the in-edge bucket gets a *different* edge

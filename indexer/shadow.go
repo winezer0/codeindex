@@ -88,7 +88,7 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) (shadowSwapResult, error) {
 	if idx.contextContractRebuild && metadataWriter == nil {
 		return shadowSwapResult{}, fmt.Errorf("indexer: stale context contract requires atomic shadow metadata support")
 	}
-	nodeCount, err := graph_store.ReadNodeCountStrict(context.Background(), idx.graph)
+	nodeCount, err := graph_store.ReadNodeCountStrict(idx.runContext(), idx.graph)
 	if err != nil {
 		return shadowSwapResult{}, fmt.Errorf("read graph node count: %w", err)
 	}
@@ -146,11 +146,11 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 
 	chunkSize := shadowDrainChunkSize()
 
-	shadowNodes, err := graph_store.ReadNodeCountStrict(context.Background(), res.shadow)
+	shadowNodes, err := graph_store.ReadNodeCountStrict(idx.runContext(), res.shadow)
 	if err != nil {
 		return fmt.Errorf("read shadow node count: %w", err)
 	}
-	shadowEdges, err := graph_store.ReadEdgeCountStrict(context.Background(), res.shadow)
+	shadowEdges, err := graph_store.ReadEdgeCountStrict(idx.runContext(), res.shadow)
 	if err != nil {
 		return fmt.Errorf("read shadow edge count: %w", err)
 	}
@@ -163,7 +163,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 	var shadowState graph_store.RepoIndexState
 	if res.metadataWriter != nil && len(metadataFiles) > 0 {
 		var err error
-		shadowMtimes, shadowState, err = idx.buildIndexMetadata(metadataFiles[0], res.shadow)
+		shadowMtimes, shadowState, err = idx.buildIndexMetadata(idx.runContext(), metadataFiles[0], res.shadow)
 		if err != nil {
 			return fmt.Errorf("indexer: build shadow metadata: %w", err)
 		}
@@ -274,7 +274,7 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 		if !ok {
 			return fmt.Errorf("indexer: drain import bindings: disk store does not support import bindings")
 		}
-		if err := writer.UpsertImportBindings(bindings); err != nil {
+		if err := writer.UpsertImportBindingsContext(idx.runContext(), bindings); err != nil {
 			return fmt.Errorf("indexer: drain import bindings: %w", err)
 		}
 	}

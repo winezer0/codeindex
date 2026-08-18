@@ -11,7 +11,7 @@ import (
 
 // buildIndexMetadata prepares the complete file-time ledger and repository
 // freshness state for a graph snapshot.
-func (idx *Indexer) buildIndexMetadata(files []walkedFile, graph graph_store.Store) (map[string]int64, graph_store.RepoIndexState, error) {
+func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, graph graph_store.Store) (map[string]int64, graph_store.RepoIndexState, error) {
 	mtimes := make(map[string]int64, len(files))
 	for _, file := range files {
 		rel, err := filepath.Rel(idx.rootPath, file.path)
@@ -20,7 +20,7 @@ func (idx *Indexer) buildIndexMetadata(files []walkedFile, graph graph_store.Sto
 		}
 		mtimes[filepath.ToSlash(rel)] = file.mtimeNano
 	}
-	stats, err := graph_store.ReadStatsStrict(context.Background(), graph)
+	stats, err := graph_store.ReadStatsStrict(ctx, graph)
 	if err != nil {
 		return nil, graph_store.RepoIndexState{}, fmt.Errorf("read graph stats: %w", err)
 	}
@@ -34,13 +34,13 @@ func (idx *Indexer) buildIndexMetadata(files []walkedFile, graph graph_store.Sto
 }
 
 // persistIndexMetadata stores the completed index's stable graph counts and file-time ledger.
-func (idx *Indexer) persistIndexMetadata(files []walkedFile) error {
-	mtimes, state, err := idx.buildIndexMetadata(files, idx.graph)
+func (idx *Indexer) persistIndexMetadata(ctx context.Context, files []walkedFile) error {
+	mtimes, state, err := idx.buildIndexMetadata(ctx, files, idx.graph)
 	if err != nil {
 		return err
 	}
-	if writer, ok := idx.graph.(graph_store.FileMtimeReplacer); ok {
-		if err := writer.ReplaceFileMtimes(idx.repoPrefix, mtimes); err != nil {
+	if writer, ok := idx.graph.(graph_store.ContextFileMtimeReplacer); ok {
+		if err := writer.ReplaceFileMtimesContext(ctx, idx.repoPrefix, mtimes); err != nil {
 			return fmt.Errorf("replace file mtimes: %w", err)
 		}
 	}
@@ -48,7 +48,7 @@ func (idx *Indexer) persistIndexMetadata(files []walkedFile) error {
 	if !ok {
 		return nil
 	}
-	if err := writer.SetRepoIndexState(state); err != nil {
+	if err := writer.SetRepoIndexStateContext(ctx, state); err != nil {
 		return fmt.Errorf("set repo index state: %w", err)
 	}
 	return nil

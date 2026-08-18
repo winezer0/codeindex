@@ -11,7 +11,7 @@ import (
 
 func TestContextQueryEngineCanBeSharedConcurrently(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddBatch(
+	graph.AddBatchContext(context.Background(),
 		[]*basetypes.Node{{ID: "source", Kind: basetypes.KindFunction}, {ID: "sink", Kind: basetypes.KindFunction}},
 		[]*basetypes.Edge{{From: "source", To: "sink", Kind: basetypes.EdgeCalls}},
 	)

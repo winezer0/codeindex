@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/others/dataflow"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 

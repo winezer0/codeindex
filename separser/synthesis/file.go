@@ -1,13 +1,17 @@
 package synthesis
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"context"
+
+	"github.com/winezer0/parser/basetypes"
+)
 
 // AppendFile extracts single-file contracts and appends them to the parsing result.
-func AppendFile(filePath, lang string, src []byte, result *basetypes.ExtractionResult, pc *basetypes.ParserContext) {
+func AppendFile(ctx context.Context, filePath, lang string, src []byte, result *basetypes.ExtractionResult, pc *basetypes.ParserContext) {
 	if result == nil {
 		return
 	}
-	contracts := ExtractFile(Input{
+	contracts := ExtractFile(ctx, Input{
 		FilePath: filePath,
 		Source:   src,
 		Language: lang,

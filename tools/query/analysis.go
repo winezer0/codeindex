@@ -8,7 +8,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/separser/entrypoints"
-	"github.com/winezer0/codeindex/tools/toolscontract"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -29,7 +29,7 @@ var deadCodeIncomingKinds = map[basetypes.NodeKind][]basetypes.EdgeKind{
 //
 // 返回值：
 //   - toolscontract.FindEntrypointsResult：按节点 ID 稳定排序的入口点和图证据。
-//   - error：当前实现不产生运行时错误，保留以统一 MCP 调用约定。
+//   - error：当前实现不产生运行时错误，保留以统一调用约定。
 func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEntrypointsRequest) (toolscontract.FindEntrypointsResult, error) {
 	limit := clampLimit(req.Limit)
 	budget := positiveOrDefault(req.ScanBudget, defaultScanBudget)
@@ -83,7 +83,7 @@ func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEnt
 //
 // 返回值：
 //   - toolscontract.DeadCodeCandidatesResult：已排除入口点后的结构性死代码候选。
-//   - error：当前实现不产生运行时错误，保留以统一 MCP 调用约定。
+//   - error：当前实现不产生运行时错误，保留以统一调用约定。
 func (s *Service) DeadCodeCandidates(ctx context.Context, req toolscontract.DeadCodeCandidatesRequest) (toolscontract.DeadCodeCandidatesResult, error) {
 	limit := clampLimit(req.Limit)
 	candidates := make([]toolscontract.DeadCodeCandidate, 0, limit)
@@ -120,8 +120,8 @@ func (s *Service) DeadCodeCandidates(ctx context.Context, req toolscontract.Dead
 }
 
 func deadCodeCandidates(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Node, error) {
-	if optimized, ok := store.(graph_store.DeadCodeCandidator); ok {
-		return optimized.DeadCodeCandidates(deadCodeNodeKinds, deadCodeIncomingKinds), nil
+	if optimized, ok := store.(graph_store.ContextDeadCodeCandidator); ok {
+		return optimized.DeadCodeCandidatesContext(ctx, deadCodeNodeKinds, deadCodeIncomingKinds)
 	}
 	return deadCodeFallback(ctx, store)
 }

@@ -1,10 +1,10 @@
 // Package graph_store 定义代码图的产品级存储契约。
 //
 // 接口按消费者分为四组：
-//   - 核心存储与读取：Store、Reader。
-//   - 索引写入：ConstantValueWriter、RefFactsWriter、RepoIndexStateWriter、FileMtimeReplacer。
-//   - 查询聚合：SymbolSearcher、SymbolBundleSearcher、DeadCodeCandidator、NodeFanAggregator、FileSubGraphReader。
-//   - 状态读取：ConstantValueReader、RefFactsReader、RepoIndexStateReader、DBStatReporter、ShadowLoadCapable；
+//   - 核心存储与读取：Store、ContextReader。
+//   - 索引写入：ContextConstantValueWriter、RefFactsWriter、RepoIndexStateWriter、ContextFileMtimeReplacer。
+//   - 查询聚合：ContextSymbolSearcher、ContextSymbolBundleSearcher、ContextDeadCodeCandidator、ContextNodeFanAggregator、ContextFileSubGraphReader。
+//   - 状态读取：ContextConstantValueReader、RefFactsReader、RepoIndexStateReader、DBStatReporter、ShadowLoadCapable；
 //     持久化重建使用 ScopedShadowLoadCapable、ScopedShadowMetadataWriter。
 //
 // churn、coverage、release 和 blame 使用独立 enrichment sidecar 契约，不属于核心图存储。

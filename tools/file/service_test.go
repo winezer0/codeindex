@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	contract "github.com/winezer0/codeindex/tools/toolscontract"
+	contract "github.com/winezer0/codeindex/tools/contract"
 )
 
 func TestServiceReadAndSnippet(t *testing.T) {
