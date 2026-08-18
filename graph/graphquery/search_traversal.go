@@ -13,6 +13,13 @@ type traversalState struct {
 }
 
 func normalizePolicy(policy Policy) Policy {
+	if len(policy.AllowedKinds) == 0 && len(policy.AllowedFamilies) == 0 && policy.Profile != "" {
+		policy.AllowedKinds = basetypes.FlowKinds(policy.Profile)
+	}
+	if policy.Profile == basetypes.FlowCall {
+		policy.IncludeRoutes = true
+		policy.IncludeDispatch = true
+	}
 	if policy.MaxDepth <= 0 {
 		policy.MaxDepth = 32
 	}

@@ -120,7 +120,7 @@ func TestMixedRelationFamiliesKeepDispatchProjection(t *testing.T) {
 	require.Len(t, result.Paths, 1)
 	path := result.Paths[0]
 	require.Equal(t, []string{"source", "ifaceRun", "implRun", "sink"}, path.Nodes)
-	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides, basetypes.EdgeCalls}, edgeKinds(path))
+	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo, basetypes.EdgeCalls}, edgeKinds(path))
 	require.Equal(t, basetypes.EdgeImplements, path.RelationContexts[1].ProjectionSource)
 }
 

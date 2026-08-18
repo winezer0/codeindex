@@ -107,7 +107,7 @@ func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[stri
 }
 
 func (t *CallPathTracer) edgesBatch(ctx context.Context, ids []string, reverse bool, policy CallPathPolicy) (map[string][]*basetypes.Edge, error) {
-	viewPolicy := Policy{IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch}
+	viewPolicy := Policy{Profile: policy.Profile, IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch}
 	if reverse {
 		return t.view.IncomingEvidenceContextBatch(ctx, ids, viewPolicy)
 	}

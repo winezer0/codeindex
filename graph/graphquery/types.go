@@ -33,6 +33,7 @@ const (
 
 // Policy controls edge filtering, projections, and traversal budgets.
 type Policy struct {
+	Profile            basetypes.FlowProfile
 	AllowedKinds       []basetypes.EdgeKind
 	AllowedFamilies    []basetypes.RelationFamily
 	IncludeRoutes      bool

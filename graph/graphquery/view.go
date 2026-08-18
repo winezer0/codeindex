@@ -29,7 +29,7 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 	if v == nil || v.contextReader == nil {
 		return nil, nil
 	}
-	edges, err := v.outgoingContext(ctx, nodeID)
+	edges, err := v.flowEdgesContext(ctx, nodeID, policy, false)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 	if v == nil || v.contextReader == nil {
 		return nil, nil
 	}
-	edges, err := v.incomingContext(ctx, nodeID)
+	edges, err := v.flowEdgesContext(ctx, nodeID, policy, true)
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +117,20 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 	if err != nil {
 		return nil, err
 	}
+	if policy.Profile != "" {
+		var opposite map[string][]*basetypes.Edge
+		if reverse {
+			opposite, err = v.contextReader.GetOutEdgesByNodeIDsContext(ctx, nodeIDs)
+		} else {
+			opposite, err = v.contextReader.GetInEdgesByNodeIDsContext(ctx, nodeIDs)
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, nodeID := range nodeIDs {
+			edges[nodeID] = normalizedProfileEdges(policy.Profile, edges[nodeID], opposite[nodeID])
+		}
+	}
 	for _, nodeID := range nodeIDs {
 		result[nodeID] = append(result[nodeID], edges[nodeID]...)
 		if !policy.IncludeRoutes && !policy.IncludeDispatch {
@@ -136,6 +150,47 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 		}
 	}
 	return result, nil
+}
+
+func (v *GraphView) flowEdgesContext(ctx context.Context, nodeID string, policy Policy, incoming bool) ([]*basetypes.Edge, error) {
+	var primary []*basetypes.Edge
+	var err error
+	if incoming {
+		primary, err = v.incomingContext(ctx, nodeID)
+	} else {
+		primary, err = v.outgoingContext(ctx, nodeID)
+	}
+	if err != nil || policy.Profile == "" {
+		return primary, err
+	}
+	var opposite []*basetypes.Edge
+	if incoming {
+		opposite, err = v.outgoingContext(ctx, nodeID)
+	} else {
+		opposite, err = v.incomingContext(ctx, nodeID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return normalizedProfileEdges(policy.Profile, primary, opposite), nil
+}
+
+func normalizedProfileEdges(profile basetypes.FlowProfile, primary, opposite []*basetypes.Edge) []*basetypes.Edge {
+	out := make([]*basetypes.Edge, 0, len(primary)+len(opposite))
+	for _, edge := range primary {
+		if edge != nil && basetypes.FlowDirOf(profile, edge.Kind) == basetypes.FlowForward {
+			out = append(out, edge)
+		}
+	}
+	for _, edge := range opposite {
+		if edge == nil || basetypes.FlowDirOf(profile, edge.Kind) != basetypes.FlowReverse {
+			continue
+		}
+		clone := *edge
+		clone.From, clone.To = edge.To, edge.From
+		out = append(out, &clone)
+	}
+	return out
 }
 
 func projectorOutgoing(ctx context.Context, projector ContextProjector, nodeID string, policy Policy) ([]*basetypes.Edge, error) {

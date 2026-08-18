@@ -97,7 +97,7 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	result := mustQueryContext(t, mustQueryEngine(t, store), context.Background(), QueryRequest{
 		Starts: []string{"dispatch-handler"}, Targets: []string{"command"}, Direction: DirectionBidirectional,
 		Policy: Policy{
-			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides},
+			AllowedKinds:    []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo},
 			IncludeDispatch: true,
 			MaxDepth:        5,
 		},
@@ -105,7 +105,7 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{"dispatch-handler", "runner-run", "shell-run", "command"}, result.Paths[0].Nodes)
-	require.Equal(t, basetypes.EdgeOverrides, result.Paths[0].Edges[1].Kind)
+	require.Equal(t, basetypes.EdgeDispatchesTo, result.Paths[0].Edges[1].Kind)
 	require.Equal(t, "query-dispatch", result.Paths[0].Edges[1].Via)
 	require.Equal(t, "internal/handlers/handler.go", result.Paths[0].Edges[0].SourceFile)
 	require.Equal(t, "internal/services/shell_runner.go", result.Paths[0].Edges[2].SourceFile)

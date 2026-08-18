@@ -12,6 +12,7 @@ import (
 // CallPathPolicy defines traversal edges, projection flags, evidence policy,
 // and the shared bounds for one call-path query.
 type CallPathPolicy struct {
+	Profile              basetypes.FlowProfile
 	AllowedKinds         []basetypes.EdgeKind
 	IncludeRoutes        bool
 	IncludeDispatch      bool
@@ -179,6 +180,13 @@ func distinctVisitedStates(forward, reverse map[string]int) int {
 }
 
 func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
+	if len(policy.AllowedKinds) == 0 && policy.Profile != "" {
+		policy.AllowedKinds = basetypes.FlowKinds(policy.Profile)
+	}
+	if policy.Profile == basetypes.FlowCall {
+		policy.IncludeRoutes = true
+		policy.IncludeDispatch = true
+	}
 	if policy.MaxDepth <= 0 {
 		policy.MaxDepth = 8
 	}
@@ -282,7 +290,7 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 		return true
 	}
 	return (policy.IncludeRoutes && edge.Kind == basetypes.EdgeRouteDispatches) ||
-		(policy.IncludeDispatch && edge.Kind == basetypes.EdgeOverrides)
+		(policy.IncludeDispatch && edge.Kind == basetypes.EdgeDispatchesTo)
 }
 
 func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, policy CallPathPolicy) CallPathGap {
@@ -301,12 +309,12 @@ func dynamicGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, r
 }
 
 func isDispatchEvidence(kind basetypes.EdgeKind) bool {
-	return kind == basetypes.EdgeReferences || kind == basetypes.EdgeMatches || kind == basetypes.EdgeOverrides || kind == basetypes.EdgeImplements
+	return kind == basetypes.EdgeReferences || kind == basetypes.EdgeMatches || kind == basetypes.EdgeDispatchesTo || kind == basetypes.EdgeImplements
 }
 
 func dispatchReason(kind basetypes.EdgeKind) string {
 	switch kind {
-	case basetypes.EdgeOverrides, basetypes.EdgeImplements:
+	case basetypes.EdgeDispatchesTo, basetypes.EdgeOverrides, basetypes.EdgeImplements:
 		return "filtered_dispatch_edge"
 	case basetypes.EdgeMatches:
 		return "contract_candidate"

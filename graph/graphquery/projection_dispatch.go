@@ -64,8 +64,8 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) [
 	out := make([]*basetypes.Edge, 0, len(index[nodeID]))
 	for _, to := range index[nodeID] {
 		out = append(out, &basetypes.Edge{
-			From: from, To: to, Kind: basetypes.EdgeOverrides,
-			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeOverrides, 0.75),
+			From: from, To: to, Kind: basetypes.EdgeDispatchesTo,
+			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeDispatchesTo, 0.75),
 			Origin: basetypes.OriginASTInferred, Via: "query-dispatch",
 			Meta: map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
 		})
@@ -77,8 +77,8 @@ func (p *DispatchProjector) reverseEdgesFor(nodeID string) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(p.backward[nodeID]))
 	for _, parent := range p.backward[nodeID] {
 		out = append(out, &basetypes.Edge{
-			From: parent, To: nodeID, Kind: basetypes.EdgeOverrides,
-			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeOverrides, 0.75),
+			From: parent, To: nodeID, Kind: basetypes.EdgeDispatchesTo,
+			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeDispatchesTo, 0.75),
 			Origin: basetypes.OriginASTInferred, Via: "query-dispatch",
 			Meta: map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
 		})

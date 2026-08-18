@@ -202,12 +202,12 @@ func TestQueryForwardProjectsInterfaceDispatch(t *testing.T) {
 	engine := NewContextQueryEngine(graph, mustDispatchProjector(t, graph))
 	result := mustQueryContext(t, engine, context.Background(), QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
-		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides}, IncludeDispatch: true},
+		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo}, IncludeDispatch: true},
 	})
 
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{"source", "ifaceRun", "implRun", "sink"}, result.Paths[0].Nodes)
-	require.Equal(t, basetypes.EdgeOverrides, result.Paths[0].Edges[1].Kind)
+	require.Equal(t, basetypes.EdgeDispatchesTo, result.Paths[0].Edges[1].Kind)
 }
 
 func TestQueryForwardProjectsInterfaceDispatchWithUnownedInterfaceMethod(t *testing.T) {

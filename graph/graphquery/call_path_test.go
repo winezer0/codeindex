@@ -68,12 +68,12 @@ func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
 		t.Fatalf("NewContextDispatchProjector: %v", err)
 	}
 	result, err := newCallPathTracer(NewContextGraphView(graph, dispatch)).Trace(context.Background(), "caller", "impl-method", CallPathPolicy{
-		IncludeDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeOverrides}, MaxDepth: 3, MaxPaths: 4, ScanBudget: 20,
+		IncludeDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo}, MaxDepth: 3, MaxPaths: 4, ScanBudget: 20,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
-	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[1].Kind != basetypes.EdgeOverrides {
+	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[1].Kind != basetypes.EdgeDispatchesTo {
 		t.Fatalf("result = %+v, want call plus projected dispatch path", result)
 	}
 }
