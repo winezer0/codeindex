@@ -1,100 +1,12 @@
 package graph_sqlite
 
-import (
-	"strings"
-
-	"github.com/winezer0/parser/basetypes"
-)
-
-// These methods were added to graph_store.Store after the sqlite backend was
-// first removed; they are restored here so *Store satisfies the current
-// interface. All reuse the chunked IN-list / raw-SQL helpers in store.go
-// (queryNodesSQL / queryEdgesSQL / lookupChunkSize / minInt). SQLite's
-// planner drives every one through the existing secondary indexes.
+import "strings"
 
 // lookupNodeCols is the canonical node column list (and scan order) for
 // every node-shaped SELECT in the package. It must stay in sync with
 // scanNode. The promoted columns (signature/visibility/doc) precede meta.
 const lookupNodeCols = `id, kind, name, qual_name, file_path, start_line, start_col, end_line, end_col, language, source, repo_prefix, pkg_name, workspace_id, project_id, type_name, ecosys, arg_count, signature, visibility, doc, meta`
 const lookupEdgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, via, meta`
-
-// FindNodesByNameContaining returns nodes whose Name contains substr,
-// case-insensitively (SQLite's LIKE is ASCII case-insensitive). An empty
-// substring matches nothing (parity with the in-memory store); a limit > 0
-// caps the result set. The leading-wildcard LIKE is a deliberate full scan —
-// no index accelerates an unanchored substring — matching the in-memory
-// strings.Contains fallback. % and _ in substr are escaped so they match
-// literally.
-func (s *Store) findNodesByNameContaining(substr string, limit int) []*basetypes.Node {
-	if substr == "" {
-		return nil
-	}
-	pattern := "%" + escapeLikePattern(substr) + "%"
-	q := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE name LIKE ? ESCAPE '\' ORDER BY id`
-	if limit > 0 {
-		return s.queryNodesSQL(q+` LIMIT ?`, pattern, limit)
-	}
-	return s.queryNodesSQL(q, pattern)
-}
-
-// GetNodesByQualNames returns a map qualName→*Node (first match per
-// qual_name) for the batch — the qual-name twin of FindNodesByNames, used to
-// pre-warm import resolution. Driven by the scoped QualName index.
-func (s *Store) getNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
-	uniq := dedupeNonEmpty(qualNames)
-	if len(uniq) == 0 {
-		return nil
-	}
-	out := make(map[string]*basetypes.Node, len(uniq))
-	for i := 0; i < len(uniq); i += lookupChunkSize {
-		end := minInt(i+lookupChunkSize, len(uniq))
-		chunk := uniq[i:end]
-		q := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE qual_name IN (` + inPlaceholders(len(chunk)) + `)`
-		for _, n := range s.queryNodesSQL(q, toAnyArgs(chunk)...) {
-			if n == nil {
-				continue
-			}
-			if _, ok := out[n.QualName]; !ok {
-				out[n.QualName] = n
-			}
-		}
-	}
-	return out
-}
-
-// GetOutEdgesByNodeIDs batches per-node out-edge fan-out into one query per
-// chunk. Missing IDs are simply absent from the returned map.
-func (s *Store) getOutEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
-	return s.edgesByNodeIDs(ids, "from_id", func(e *basetypes.Edge) string { return e.From })
-}
-
-// GetInEdgesByNodeIDs is the incoming-edge twin of GetOutEdgesByNodeIDs.
-func (s *Store) getInEdgesByNodeIDs(ids []string) map[string][]*basetypes.Edge {
-	return s.edgesByNodeIDs(ids, "to_id", func(e *basetypes.Edge) string { return e.To })
-}
-
-// edgesByNodeIDs runs the chunked IN-list edge fetch keyed on the given
-// column (from_id or to_id), grouping results by the supplied key extractor.
-func (s *Store) edgesByNodeIDs(ids []string, col string, key func(*basetypes.Edge) string) map[string][]*basetypes.Edge {
-	uniq := dedupeNonEmpty(ids)
-	if len(uniq) == 0 {
-		return nil
-	}
-	out := make(map[string][]*basetypes.Edge, len(uniq))
-	for i := 0; i < len(uniq); i += lookupChunkSize {
-		end := minInt(i+lookupChunkSize, len(uniq))
-		chunk := uniq[i:end]
-		q := `SELECT ` + lookupEdgeCols + ` FROM edges WHERE ` + col + ` IN (` + inPlaceholders(len(chunk)) + `)`
-		for _, e := range s.queryEdgesSQL(q, toAnyArgs(chunk)...) {
-			if e == nil {
-				continue
-			}
-			k := key(e)
-			out[k] = append(out[k], e)
-		}
-	}
-	return out
-}
 
 // dedupeNonEmpty drops empties and duplicates, preserving first-seen order.
 func dedupeNonEmpty(in []string) []string {
@@ -131,7 +43,7 @@ func toAnyArgs(ss []string) []any {
 }
 
 // escapeLikePattern escapes the LIKE metacharacters so the substring matches
-// literally under `... LIKE ? ESCAPE '\'`.
+// literally under `... LIKE ? ESCAPE '\\'`.
 func escapeLikePattern(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }

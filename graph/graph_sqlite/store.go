@@ -21,7 +21,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"iter"
 	"runtime"
 	"strings"
 	"sync"
@@ -965,270 +964,6 @@ func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *
 	return int(n), edgesRemoved, contextErr(ctx)
 }
 
-// -- reads ---------------------------------------------------------------
-
-// GetNode looks up a single node by its unique ID; returns nil if not found.
-func (s *Store) getNode(id string) *basetypes.Node {
-	row := s.stmtGetNode.QueryRow(id)
-	n, err := scanNode(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
-		panicOnFatal(err)
-		return nil
-	}
-	return n
-}
-
-// GetNodeByQualName looks up the unique node by its fully-qualified name; returns nil if none.
-func (s *Store) getNodeByQualName(qualName string) *basetypes.Node {
-	if qualName == "" {
-		return nil
-	}
-	row := s.stmtGetNodeByQual.QueryRow(qualName)
-	n, err := scanNode(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
-		panicOnFatal(err)
-		return nil
-	}
-	return n
-}
-
-// FindNodesByName queries all nodes matching the given name.
-func (s *Store) findNodesByName(name string) []*basetypes.Node {
-	return s.queryNodesStmt(s.stmtFindByName, name)
-}
-
-// FindNodesByNameInRepo queries nodes matching the name within a given repository.
-func (s *Store) findNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
-	return s.queryNodesStmt(s.stmtFindByNameInRepo, name, repoPrefix)
-}
-
-// GetFileNodes queries all nodes within a single file.
-func (s *Store) getFileNodes(filePath string) []*basetypes.Node {
-	return s.queryNodesStmt(s.stmtFileNodes, filePath)
-}
-
-// GetRepoNodes queries all nodes under a given repository prefix.
-func (s *Store) getRepoNodes(repoPrefix string) []*basetypes.Node {
-	return s.queryNodesStmt(s.stmtRepoNodes, repoPrefix)
-}
-
-// AllNodes queries every node in the store (full table scan).
-func (s *Store) allNodes() []*basetypes.Node {
-	return s.queryNodesStmt(s.stmtAllNodes)
-}
-
-// queryNodes is the generic node-query wrapper: takes a prepared statement and args,
-// scans all rows, and assembles them into a node slice.
-func (s *Store) queryNodesStmt(stmt *sql.Stmt, args ...any) []*basetypes.Node {
-	rows, err := stmt.Query(args...)
-	if err != nil {
-		panicOnFatal(err)
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*basetypes.Node
-	for rows.Next() {
-		n, err := scanNode(rows)
-		if err != nil {
-			panicOnFatal(err)
-			return out
-		}
-		out = append(out, n)
-	}
-	return out
-}
-
-// GetOutEdges queries all outgoing edges of a node.
-func (s *Store) getOutEdges(nodeID string) []*basetypes.Edge {
-	return s.queryEdges(s.stmtOutEdges, nodeID)
-}
-
-// GetInEdges queries all incoming edges of a node.
-func (s *Store) getInEdges(nodeID string) []*basetypes.Edge {
-	return s.queryEdges(s.stmtInEdges, nodeID)
-}
-
-// AllEdges queries every edge in the store (full table scan).
-func (s *Store) allEdges() []*basetypes.Edge {
-	return s.queryEdges(s.stmtAllEdges)
-}
-
-// GetRepoEdges queries all edges for a given repository in one JOIN by node repo prefix,
-// replacing the per-node loop and substantially speeding up repo statistics.
-func (s *Store) getRepoEdges(repoPrefix string) []*basetypes.Edge {
-	if repoPrefix == "" {
-		return nil
-	}
-	return s.queryEdges(s.stmtRepoEdges, repoPrefix)
-}
-
-// queryEdges is the generic edge-query wrapper: takes a prepared statement and args,
-// scans rows, and assembles them into an edge slice.
-func (s *Store) queryEdges(stmt *sql.Stmt, args ...any) []*basetypes.Edge {
-	rows, err := stmt.Query(args...)
-	if err != nil {
-		panicOnFatal(err)
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*basetypes.Edge
-	for rows.Next() {
-		e, err := scanEdge(rows)
-		if err != nil {
-			panicOnFatal(err)
-			return out
-		}
-		out = append(out, e)
-	}
-	return out
-}
-
-// -- counts and stats -----------------------------------------------------
-
-// NodeCount returns the total number of nodes in the store.
-func (s *Store) nodeCount() int {
-	var n int
-	if err := s.stmtNodeCount.QueryRow().Scan(&n); err != nil {
-		panicOnFatal(err)
-		return 0
-	}
-	return n
-}
-
-// EdgeCount returns the total number of edges in the store.
-func (s *Store) edgeCount() int {
-	var n int
-	if err := s.stmtEdgeCount.QueryRow().Scan(&n); err != nil {
-		panicOnFatal(err)
-		return 0
-	}
-	return n
-}
-
-// Stats returns whole-store aggregate statistics: total nodes, total edges, distribution by kind,
-// and distribution by language.
-func (s *Store) stats() graph_store.GraphStats {
-	st := graph_store.GraphStats{
-		ByKind:     map[string]int{},
-		ByLanguage: map[string]int{},
-	}
-	st.TotalNodes = s.nodeCount()
-	st.TotalEdges = s.edgeCount()
-
-	rows, err := s.stmtStatsByKind.Query()
-	if err != nil {
-		panicOnFatal(err)
-		return st
-	}
-	for rows.Next() {
-		var kind string
-		var n int
-		if err := rows.Scan(&kind, &n); err != nil {
-			_ = rows.Close()
-			panicOnFatal(err)
-			return st
-		}
-		st.ByKind[kind] = n
-	}
-	_ = rows.Close()
-
-	rows, err = s.stmtStatsByLanguage.Query()
-	if err != nil {
-		panicOnFatal(err)
-		return st
-	}
-	for rows.Next() {
-		var lang string
-		var n int
-		if err := rows.Scan(&lang, &n); err != nil {
-			_ = rows.Close()
-			panicOnFatal(err)
-			return st
-		}
-		st.ByLanguage[lang] = n
-	}
-	_ = rows.Close()
-	return st
-}
-
-// RepoStats returns per-repository breakdown statistics: total nodes, total edges, kind
-// distribution, and language distribution for each repository.
-func (s *Store) repoStats() map[string]graph_store.GraphStats {
-	out := map[string]graph_store.GraphStats{}
-	rows, err := s.stmtRepoStatsNodes.Query()
-	if err != nil {
-		panicOnFatal(err)
-		return out
-	}
-	for rows.Next() {
-		var repo, kind, lang string
-		var n int
-		if err := rows.Scan(&repo, &kind, &lang, &n); err != nil {
-			_ = rows.Close()
-			panicOnFatal(err)
-			return out
-		}
-		st, ok := out[repo]
-		if !ok {
-			st = graph_store.GraphStats{ByKind: map[string]int{}, ByLanguage: map[string]int{}}
-		}
-		st.TotalNodes += n
-		st.ByKind[kind] += n
-		st.ByLanguage[lang] += n
-		out[repo] = st
-	}
-	_ = rows.Close()
-
-	rows, err = s.stmtRepoStatsEdges.Query()
-	if err != nil {
-		panicOnFatal(err)
-		return out
-	}
-	for rows.Next() {
-		var repo string
-		var n int
-		if err := rows.Scan(&repo, &n); err != nil {
-			_ = rows.Close()
-			panicOnFatal(err)
-			return out
-		}
-		st, ok := out[repo]
-		if !ok {
-			st = graph_store.GraphStats{ByKind: map[string]int{}, ByLanguage: map[string]int{}}
-		}
-		st.TotalEdges = n
-		out[repo] = st
-	}
-	_ = rows.Close()
-	return out
-}
-
-// RepoPrefixes queries the list of all existing repository prefixes, filtering out empty ones.
-func (s *Store) repoPrefixes() []string {
-	rows, err := s.stmtRepoPrefixes.Query()
-	if err != nil {
-		panicOnFatal(err)
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			panicOnFatal(err)
-			return out
-		}
-		out = append(out, p)
-	}
-	return out
-}
-
 // -- provenance verification ---------------------------------------------
 
 // EdgeIdentityRevisions returns the in-memory edge provenance change counter value.
@@ -1259,11 +994,9 @@ func (s *Store) RepoMemoryEstimate(repoPrefix string) estimate.RepoMemoryEstimat
 	var est estimate.RepoMemoryEstimate
 	var n, e int
 	if err := s.stmtRepoNodeCount.QueryRow(repoPrefix).Scan(&n); err != nil {
-		panicOnFatal(err)
 		return est
 	}
 	if err := s.stmtRepoEdgeCount.QueryRow(repoPrefix).Scan(&e); err != nil {
-		panicOnFatal(err)
 		return est
 	}
 	est.NodeCount = n
@@ -1278,7 +1011,6 @@ func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 	out := map[string]estimate.RepoMemoryEstimate{}
 	rows, err := s.stmtAllRepoCountsNodes.Query()
 	if err != nil {
-		panicOnFatal(err)
 		return out
 	}
 	for rows.Next() {
@@ -1286,7 +1018,6 @@ func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 		var n int
 		if err := rows.Scan(&repo, &n); err != nil {
 			_ = rows.Close()
-			panicOnFatal(err)
 			return out
 		}
 		est := out[repo]
@@ -1298,7 +1029,6 @@ func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 
 	rows, err = s.stmtAllRepoCountsEdges.Query()
 	if err != nil {
-		panicOnFatal(err)
 		return out
 	}
 	for rows.Next() {
@@ -1306,7 +1036,6 @@ func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 		var n int
 		if err := rows.Scan(&repo, &n); err != nil {
 			_ = rows.Close()
-			panicOnFatal(err)
 			return out
 		}
 		est := out[repo]
@@ -1318,219 +1047,11 @@ func (s *Store) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 	return out
 }
 
-// -- helpers --------------------------------------------------------------
-
-// panicOnFatal handles fatal storage errors uniformly: sql.ErrNoRows is ignored,
-// all other unrecoverable database errors panic. The Store interface has no error
-// return channel, so severe failures must not be silently swallowed.
-func panicOnFatal(err error) {
-	if err == nil {
-		return
-	}
-	if errors.Is(err, sql.ErrNoRows) {
-		return
-	}
-	panic(fmt.Errorf("graph_sqlite: %w", err))
-}
-
-// -- predicate-shaped reads ---------------------------------------------
-//
-// Each method runs one indexed SELECT and streams rows back via the
-// iter.Seq[T] yield callback. Stops cleanly when yield returns false.
-// Heavier than the equivalent bolt path (sql parsing + driver row
-// materialisation) but cuts the resolver's wasted full-table scans
-// down to "match-only" cardinality, which is the whole point.
-
-// All three predicate iterators here MATERIALISE the query result
-// into a slice before yielding, then iterate the slice. This avoids
-// a deadlock peculiar to the SQLite backend's single-connection
-// pool: a streaming rows-cursor holds THE connection, and any
-// callback in the yield body that re-enters the store (e.g. GetNode
-// to resolve an edge's caller) blocks forever waiting on the same
-// connection. Materialise-then-yield releases the connection before
-// the body runs, so re-entrant store calls work.
-//
-// The "predicate-shaped" win still holds: the indexed SELECT only
-// fetches matching rows, not the whole table. We give up streaming
-// memory savings (we still build a Go slice of *Edge / *Node) but
-// keep the structural advantage that the row count flowing through
-// scanEdge is proportional to the result, not the table.
-
-// EdgesByKind iterates all edges of a given kind. It materialises the result slice
-// before iterating so the database connection is released, preventing deadlocks from
-// re-entrant queries inside the callback.
-func (s *Store) edgesByKind(kind basetypes.EdgeKind) iter.Seq[*basetypes.Edge] {
-	return func(yield func(*basetypes.Edge) bool) {
-		out := s.queryEdgesSQL(`SELECT `+lookupEdgeCols+` FROM edges WHERE kind = ?`, string(kind))
-		for _, e := range out {
-			if !yield(e) {
-				return
-			}
-		}
-	}
-}
-
-// NodesByKind iterates nodes of a given kind, pre-loading the result slice to avoid
-// connection deadlocks.
-func (s *Store) nodesByKind(kind basetypes.NodeKind) iter.Seq[*basetypes.Node] {
-	return func(yield func(*basetypes.Node) bool) {
-		out := s.queryNodesSQL(`SELECT `+lookupNodeCols+` FROM nodes WHERE kind = ?`, string(kind))
-		for _, n := range out {
-			if !yield(n) {
-				return
-			}
-		}
-	}
-}
-
-// EdgesWithUnresolvedTarget yields all edges whose target is an unresolved placeholder,
-// supporting both unresolved-ID formats:
-//  1. Pure placeholder `UNRS::X`: uses a half-open range scan on the to_id B-tree index to
-//     directly locate the contiguous placeholder edge slice — very efficient.
-//  2. Multi-repo composite `<repo>::UNRS::X`: uses LIKE matching; since the total count of
-//     unresolved edges is small, the scan overhead is negligible.
-//
-// The query logic aligns exactly with the two formats recognised by graph.IsUnresolvedTarget.
-func (s *Store) edgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {
-	return func(yield func(*basetypes.Edge) bool) {
-		out := s.queryEdgesSQL(`SELECT ` + lookupEdgeCols + `
-		FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
-		for _, e := range out {
-			if !yield(e) {
-				return
-			}
-		}
-	}
-}
-
-// queryEdgesSQL executes a SQL query for edges, materialises the full result into a slice,
-// closes the cursor, and returns — releasing the underlying database connection early so that
-// nested store calls inside iteration callbacks cannot deadlock on a single connection.
-// Complements the existing queryEdges helper (which takes a prepared statement); this method
-// takes a raw SQL string, used by the various predicate iterators that pass inline queries.
-func (s *Store) queryEdgesSQL(q string, args ...any) []*basetypes.Edge {
-	rows, err := s.db.Query(q, args...)
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*basetypes.Edge
-	for rows.Next() {
-		e, err := scanEdge(rows)
-		if err != nil || e == nil {
-			continue
-		}
-		out = append(out, e)
-	}
-	return out
-}
-
-// queryNodesSQL is the queryEdgesSQL companion, specialised for raw SQL queries over nodes.
-func (s *Store) queryNodesSQL(q string, args ...any) []*basetypes.Node {
-	rows, err := s.db.Query(q, args...)
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*basetypes.Node
-	for rows.Next() {
-		n, err := scanNode(rows)
-		if err != nil || n == nil {
-			continue
-		}
-		out = append(out, n)
-	}
-	return out
-}
-
 // lookupChunkSize bounds the number of parameters per SQL IN query.
 // Modern SQLite defaults SQLITE_MAX_VARIABLE_NUMBER to 32766; this constant is set well
 // below that threshold to keep execution plans stable and avoid parse anomalies from very
 // long parameter lists.
 const lookupChunkSize = 5000
-
-// GetNodesByIDs merges N single-ID point queries into ceil(N/lookupChunkSize) batched IN
-// queries of the form `SELECT … FROM nodes WHERE id IN (?, ?, …)`. Large-scale resolution
-// invokes this interface hundreds of thousands of times; chunked batch queries compress what
-// would take hundreds of seconds down to single-digit seconds. Internally it dedupes the
-// input IDs, filters out empty ones, executes chunked IN queries, and returns an ID→node map.
-func (s *Store) getNodesByIDs(ids []string) map[string]*basetypes.Node {
-	if len(ids) == 0 {
-		return nil
-	}
-	// Dedupe + skip empty up front to keep the chunk loop honest.
-	seen := make(map[string]struct{}, len(ids))
-	uniq := make([]string, 0, len(ids))
-	for _, id := range ids {
-		if id == "" {
-			continue
-		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		uniq = append(uniq, id)
-	}
-	out := make(map[string]*basetypes.Node, len(uniq))
-	const nodeCols = lookupNodeCols
-	for i := 0; i < len(uniq); i += lookupChunkSize {
-		end := minInt(i+lookupChunkSize, len(uniq))
-		chunk := uniq[i:end]
-		placeholders := strings.Repeat(",?", len(chunk))[1:]
-		q := `SELECT ` + nodeCols + ` FROM nodes WHERE id IN (` + placeholders + `)`
-		args := make([]any, len(chunk))
-		for j, id := range chunk {
-			args[j] = id
-		}
-		for _, n := range s.queryNodesSQL(q, args...) {
-			if n != nil {
-				out[n.ID] = n
-			}
-		}
-	}
-	return out
-}
-
-// FindNodesByNames merges N single-name FindNodesByName calls into batched IN queries,
-// grouping results by name in Go memory. The name column is indexed, so each query is an
-// index seek; the returned map is structurally identical to assembling results by looping
-// FindNodesByName manually.
-func (s *Store) findNodesByNames(names []string) map[string][]*basetypes.Node {
-	if len(names) == 0 {
-		return nil
-	}
-	seen := make(map[string]struct{}, len(names))
-	uniq := make([]string, 0, len(names))
-	for _, name := range names {
-		if name == "" {
-			continue
-		}
-		if _, ok := seen[name]; ok {
-			continue
-		}
-		seen[name] = struct{}{}
-		uniq = append(uniq, name)
-	}
-	out := make(map[string][]*basetypes.Node, len(uniq))
-	const nodeCols = lookupNodeCols
-	for i := 0; i < len(uniq); i += lookupChunkSize {
-		end := minInt(i+lookupChunkSize, len(uniq))
-		chunk := uniq[i:end]
-		placeholders := strings.Repeat(",?", len(chunk))[1:]
-		q := `SELECT ` + nodeCols + ` FROM nodes WHERE name IN (` + placeholders + `)`
-		args := make([]any, len(chunk))
-		for j, name := range chunk {
-			args[j] = name
-		}
-		for _, n := range s.queryNodesSQL(q, args...) {
-			if n == nil {
-				continue
-			}
-			out[n.Name] = append(out[n.Name], n)
-		}
-	}
-	return out
-}
 
 // BeginShadowLoad 准备 SQLite 接收 shadow graph；SQLite 无需额外预处理。
 func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
