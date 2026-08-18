@@ -15,6 +15,10 @@ func (g *Graph) reindexEdges(batch []graph_store.EdgeReindex) {
 		if r.Edge == nil {
 			continue
 		}
+		if r.OldKey != nil {
+			g.reindexEdgeByKey(r.Edge, *r.OldKey)
+			continue
+		}
 		g.reindexEdge(r.Edge, r.OldTo)
 	}
 }
@@ -28,21 +32,33 @@ func (g *Graph) reindexEdges(batch []graph_store.EdgeReindex) {
 // 2. Remove the current edge record from the incoming edge index of the old target node.
 // 3. Add the current edge record to the incoming edge index of the new target node.
 func (g *Graph) reindexEdge(e *basetypes.Edge, oldTo string) {
-	if oldTo == e.To {
+	if e == nil || oldTo == e.To {
+		return
+	}
+	oldKey := basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
+	g.reindexEdgeByKey(e, oldKey)
+}
+
+// reindexEdgeByKey moves an edge whose full identity was captured before the
+// caller changed it. Unlike reindexEdge, this remains correct when SourceFile
+// or Line changed together with To.
+func (g *Graph) reindexEdgeByKey(e *basetypes.Edge, oldKey basetypes.EdgeKey) {
+	if e == nil {
+		return
+	}
+	newKey := basetypes.EdgeKeyOf(e)
+	if oldKey == newKey {
 		return
 	}
 	// Must lock the From shard too — we mutate sFrom.outEdgeIdx below,
 	// and without its lock a concurrent AddEdge on From panics the
 	// runtime with "concurrent map read and map write".
-	unlock := g.lockThreeWrite(e.From, oldTo, e.To)
+	unlock := g.lockThreeWrite(oldKey.From, oldKey.To, e.To)
 	defer unlock()
+	oldHash := basetypes.HashEdgeKey(oldKey)
+	newHash := basetypes.HashEdgeKey(newKey)
 
-	// Old identity uses oldTo; the current edge struct already has the
-	// new To set, so we reconstruct the key before mutation.
-	oldKey := basetypes.HashEdgeKey(basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line})
-	newKey := basetypes.HashEdgeKey(basetypes.EdgeKeyOf(e))
-
-	sFrom := g.shardFor(e.From)
+	sFrom := g.shardFor(oldKey.From)
 	// outEdges slot position doesn't move — only the key under which
 	// the sidecar records it changes. Avoid a churn of slice growth by
 	// swapping the sidecar entry in place.
@@ -56,19 +72,19 @@ func (g *Graph) reindexEdge(e *basetypes.Edge, oldTo string) {
 	// shorter) slice — the exact index-out-of-range panic that
 	// surfaces during evictEdgesLocked when warmup retargets a lot
 	// of edges via ReindexEdge.
-	if fromIdx, ok := sFrom.outEdgeIdx[e.From]; ok {
-		if pos, exists := fromIdx[oldKey]; exists {
-			delete(fromIdx, oldKey)
-			fromIdx[newKey] = pos
-			if keys, ok := sFrom.outEdgeKeys[e.From]; ok && pos < len(keys) {
-				keys[pos] = newKey
+	if fromIdx, ok := sFrom.outEdgeIdx[oldKey.From]; ok {
+		if pos, exists := fromIdx[oldHash]; exists {
+			delete(fromIdx, oldHash)
+			fromIdx[newHash] = pos
+			if keys, ok := sFrom.outEdgeKeys[oldKey.From]; ok && pos < len(keys) {
+				keys[pos] = newHash
 			}
 		}
 	}
 
 	// Move from the old target's inEdges bucket to the new one.
-	sOld := g.shardFor(oldTo)
-	removeEdgeFromBucket(sOld.inEdges, sOld.inEdgeKeys, sOld.inEdgeIdx, oldTo, oldKey)
+	sOld := g.shardFor(oldKey.To)
+	removeEdgeFromBucket(sOld.inEdges, sOld.inEdgeKeys, sOld.inEdgeIdx, oldKey.To, oldHash)
 	sNew := g.shardFor(e.To)
 	addEdgeToBucket(sNew.inEdges, sNew.inEdgeKeys, sNew.inEdgeIdx, e.To, e)
 	// No edgeMutGen bump here: outEdges retains the same *Edge slot,

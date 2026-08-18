@@ -815,9 +815,11 @@ func testReindexEdges(t *testing.T, factory Factory) {
 	// Mutate each edge's To, then hand the batch over. After the
 	// call, all three edges must show as in-edges of z; none of the
 	// originals must remain.
+	oldKey1 := basetypes.EdgeKeyOf(e1)
 	e1.To, e2.To, e3.To = "z", "z", "z"
+	e1.SourceFile, e1.Line = "y.go", 11
 	if err := s.ReindexEdgesContext(conformanceContext, []graph_store.EdgeReindex{
-		{Edge: e1, OldTo: "b"},
+		{Edge: e1, OldTo: "b", OldKey: &oldKey1},
 		{Edge: e2, OldTo: "c"},
 		{Edge: e3, OldTo: "d"},
 	}); err != nil {
@@ -904,14 +906,18 @@ func testReindexEdge(t *testing.T, factory Factory) {
 	e := mkEdge("a", "old", basetypes.EdgeCalls)
 	s.AddEdgeContext(conformanceContext, e)
 
+	oldKey := basetypes.EdgeKeyOf(e)
 	e.To = "new"
-	s.ReindexEdgeContext(conformanceContext, e, "old")
+	e.SourceFile, e.Line = "y.go", 42
+	if err := s.ReindexEdgeByKeyContext(conformanceContext, oldKey, e); err != nil {
+		t.Fatalf("ReindexEdgeByKey: %v", err)
+	}
 
 	if got := len(readInEdges(s, "old")); got != 0 {
 		t.Fatalf("InEdges(old) after reindex = %d, want 0", got)
 	}
 	in := readInEdges(s, "new")
-	if len(in) != 1 || in[0].From != "a" {
+	if len(in) != 1 || in[0].From != "a" || in[0].SourceFile != "y.go" || in[0].Line != 42 {
 		t.Fatalf("InEdges(new) = %+v, want one edge from a", in)
 	}
 }

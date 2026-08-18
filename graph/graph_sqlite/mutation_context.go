@@ -57,6 +57,13 @@ func (s *Store) ReindexEdgeContext(ctx context.Context, e *basetypes.Edge, oldTo
 	return backendErr("reindex_edge", s.reindexEdgeContext(ctx, e, oldTo))
 }
 
+func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
+	if err := mutationContext(ctx); err != nil {
+		return err
+	}
+	return backendErr("reindex_edge_by_key", s.reindexEdgeByKeyContext(ctx, oldKey, e))
+}
+
 func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if err := mutationContext(ctx); err != nil {
 		return err

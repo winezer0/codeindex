@@ -47,8 +47,9 @@ type RefFact struct {
 // Edge: points to the modified graph edge instance whose index must be rebound by the storage layer.
 // OldTo: the original target node ID before the edge was modified; the storage layer uses this to clean up the old index and write the new one.
 type EdgeReindex struct {
-	Edge  *basetypes.Edge // The changed graph edge object
-	OldTo string          // The original target node ID before the edge was modified
+	Edge   *basetypes.Edge    // The changed graph edge object
+	OldTo  string             // Legacy target-only key component
+	OldKey *basetypes.EdgeKey // Exact original identity, required when location fields changed
 }
 
 // EdgeProvenanceUpdate is the edge-origin-tier update data carrier, used for batch-updating edge provenance information.

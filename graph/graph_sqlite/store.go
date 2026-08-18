@@ -698,13 +698,21 @@ func (s *Store) reindexEdgeContext(ctx context.Context, e *basetypes.Edge, oldTo
 	if e == nil || oldTo == e.To {
 		return contextErr(ctx)
 	}
+	oldKey := basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
+	return s.reindexEdgeByKeyContext(ctx, oldKey, e)
+}
+
+func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
+	if e == nil || oldKey == basetypes.EdgeKeyOf(e) {
+		return contextErr(ctx)
+	}
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, e.From, oldTo, string(e.Kind), e.SourceFile, e.Line); err != nil {
+	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line); err != nil {
 		return err
 	}
 	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, e); err != nil {
@@ -741,10 +749,17 @@ func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 		delStmt := tx.Stmt(s.stmtDeleteEdgeByKey)
 		insStmt := tx.Stmt(s.stmtInsertEdge)
 		for _, r := range chunk {
-			if r.Edge == nil || r.OldTo == r.Edge.To {
+			if r.Edge == nil {
 				continue
 			}
-			if _, err := delStmt.ExecContext(ctx, r.Edge.From, r.OldTo, string(r.Edge.Kind), r.Edge.SourceFile, r.Edge.Line); err != nil {
+			oldKey := basetypes.EdgeKey{From: r.Edge.From, To: r.OldTo, Kind: r.Edge.Kind, FilePath: r.Edge.SourceFile, Line: r.Edge.Line}
+			if r.OldKey != nil {
+				oldKey = *r.OldKey
+			}
+			if oldKey == basetypes.EdgeKeyOf(r.Edge) {
+				continue
+			}
+			if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line); err != nil {
 				_ = tx.Rollback()
 				return err
 			}

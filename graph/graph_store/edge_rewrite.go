@@ -12,8 +12,9 @@ func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 		return EdgeReindex{}, false
 	}
 	oldTo := edge.To
+	oldKey := basetypes.EdgeKeyOf(edge)
 	edge.To = newTo
-	return EdgeReindex{Edge: edge, OldTo: oldTo}, true
+	return EdgeReindex{Edge: edge, OldTo: oldTo, OldKey: &oldKey}, true
 }
 
 // RewriteEdgeTarget atomically expresses single-edge target modification and storage reindexing.
@@ -21,6 +22,12 @@ func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetype
 	reindex, changed := RetargetEdge(edge, newTo)
 	if !changed || store == nil {
 		return false, nil
+	}
+	if reindex.OldKey != nil {
+		if err := store.ReindexEdgeByKeyContext(ctx, *reindex.OldKey, reindex.Edge); err != nil {
+			return false, err
+		}
+		return true, nil
 	}
 	if err := store.ReindexEdgeContext(ctx, reindex.Edge, reindex.OldTo); err != nil {
 		return false, err
