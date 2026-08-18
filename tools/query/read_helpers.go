@@ -4,53 +4,70 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func readNode(ctx context.Context, store graph_store.ContextReader, id string) (*basetypes.Node, error) {
-	return store.GetNodeContext(ctx, id)
+	node, err := store.GetNodeContext(ctx, id)
+	return node, wrapBackendError("get_node", err)
 }
 
 func readNodeByQualName(ctx context.Context, store graph_store.ContextReader, name string) (*basetypes.Node, error) {
-	return store.GetNodeByQualNameContext(ctx, name)
+	node, err := store.GetNodeByQualNameContext(ctx, name)
+	return node, wrapBackendError("get_node_by_qualname", err)
 }
 
 func readNodesByName(ctx context.Context, store graph_store.ContextReader, name string) ([]*basetypes.Node, error) {
-	return store.FindNodesByNameContext(ctx, name)
+	nodes, err := store.FindNodesByNameContext(ctx, name)
+	return nodes, wrapBackendError("find_nodes_by_name", err)
 }
 
 func readNodesContaining(ctx context.Context, store graph_store.ContextReader, name string, limit int) ([]*basetypes.Node, error) {
-	return store.FindNodesByNameContainingContext(ctx, name, limit)
+	nodes, err := store.FindNodesByNameContainingContext(ctx, name, limit)
+	return nodes, wrapBackendError("find_nodes_containing", err)
 }
 
 func readInEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
-	return store.GetInEdgesContext(ctx, id)
+	edges, err := store.GetInEdgesContext(ctx, id)
+	return edges, wrapBackendError("get_in_edges", err)
 }
 
 func readOutEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
-	return store.GetOutEdgesContext(ctx, id)
+	edges, err := store.GetOutEdgesContext(ctx, id)
+	return edges, wrapBackendError("get_out_edges", err)
 }
 
 func readAllNodes(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Node, error) {
-	return store.AllNodesContext(ctx)
+	nodes, err := store.AllNodesContext(ctx)
+	return nodes, wrapBackendError("all_nodes", err)
 }
 
 func readFileNodes(ctx context.Context, store graph_store.ContextReader, path string) ([]*basetypes.Node, error) {
-	return store.GetFileNodesContext(ctx, path)
+	nodes, err := store.GetFileNodesContext(ctx, path)
+	return nodes, wrapBackendError("get_file_nodes", err)
 }
 
 func readNodesByKind(ctx context.Context, store graph_store.ContextReader, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
-	return store.NodesByKindContext(ctx, kind)
+	nodes, err := store.NodesByKindContext(ctx, kind)
+	return nodes, wrapBackendError("nodes_by_kind", err)
 }
 
 func readRepoPrefixes(ctx context.Context, store graph_store.ContextReader) ([]string, error) {
-	return store.RepoPrefixesContext(ctx)
+	repos, err := store.RepoPrefixesContext(ctx)
+	return repos, wrapBackendError("repo_prefixes", err)
 }
 
 func readStats(ctx context.Context, store graph_store.ContextReader) (graph_store.GraphStats, error) {
-	return store.StatsContext(ctx)
+	stats, err := store.StatsContext(ctx)
+	return stats, wrapBackendError("stats", err)
 }
 
 func readRepoStats(ctx context.Context, store graph_store.ContextReader) (map[string]graph_store.GraphStats, error) {
-	return store.RepoStatsContext(ctx)
+	stats, err := store.RepoStatsContext(ctx)
+	return stats, wrapBackendError("repo_stats", err)
+}
+
+func wrapBackendError(op string, err error) error {
+	return toolscontract.WrapBackendError(op, err)
 }

@@ -6,10 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
@@ -121,6 +124,88 @@ func TestHandleToolsCallReturnsToolErrorResult(t *testing.T) {
 	if !result.IsError || result.Content[0].Text != "empty query" {
 		t.Fatalf("tool result = %+v, want empty query tool error", result)
 	}
+}
+
+func TestHandleContextPropagatesCancellationTimeoutAndBackendErrors(t *testing.T) {
+	tests := []struct {
+		name     string
+		ctx      context.Context
+		server   *Server
+		wantCode string
+	}{
+		{name: "cancelled", ctx: canceledContext(), server: newTestServer(t), wantCode: "cancelled"},
+		{name: "deadline", ctx: expiredContext(), server: newTestServer(t), wantCode: "deadline_exceeded"},
+		{name: "backend", ctx: context.Background(), server: newClosedSQLiteServer(t), wantCode: "backend_unavailable"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			toolName := statusToolName(tc.name)
+			arguments := `{"query":"Handle"}`
+			if toolName == "codeindex_status" {
+				arguments = `{}`
+			}
+			raw := []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + toolName + `","arguments":` + arguments + `}}`)
+			responseBytes, ok := tc.server.HandleContext(tc.ctx, raw)
+			if !ok {
+				t.Fatal("HandleContext returned no response")
+			}
+			resp := decodeResponse(t, responseBytes)
+			if resp.Error != nil {
+				t.Fatalf("protocol error = %+v", resp.Error)
+			}
+			var result toolCallResult
+			if err := json.Unmarshal(resp.Result, &result); err != nil {
+				t.Fatal(err)
+			}
+			var structured map[string]string
+			data, err := json.Marshal(result.StructuredContent)
+			if err != nil || json.Unmarshal(data, &structured) != nil || structured["code"] != tc.wantCode {
+				t.Fatalf("structured error = %s, want code %q", data, tc.wantCode)
+			}
+		})
+	}
+}
+
+func statusToolName(name string) string {
+	if name == "backend" {
+		return "codeindex_status"
+	}
+	return "search_symbols"
+}
+
+func canceledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}
+
+func expiredContext() context.Context {
+	ctx, _ := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	return ctx
+}
+
+func newClosedSQLiteServer(t *testing.T) *Server {
+	t.Helper()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "closed.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := mcp.NewService(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := toolapi.NewRegistry(context.Background(), service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	server, err := NewServer(registry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return server
 }
 
 func TestHandleProtocolErrorsAndNotifications(t *testing.T) {

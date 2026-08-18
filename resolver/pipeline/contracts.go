@@ -20,9 +20,9 @@ type ContractInput struct {
 }
 
 // ResolveContracts executes contract matching, wrapper inlining, and route prefix joining during the resolver phase.
-func ResolveContracts(input ContractInput) matching.MatchResult {
+func ResolveContracts(input ContractInput) (matching.MatchResult, error) {
 	if input.Graph == nil {
-		return matching.MatchResult{}
+		return matching.MatchResult{}, nil
 	}
 	reader := sourceReader{rootPath: input.RootPath}
 	ctx := input.Context
@@ -31,7 +31,7 @@ func ResolveContracts(input ContractInput) matching.MatchResult {
 	}
 	release, err := input.Graph.AcquireResolution(ctx)
 	if err != nil {
-		return matching.MatchResult{}
+		return matching.MatchResult{}, err
 	}
 	defer release()
 	return contracts.Resolve(input.Graph, contracts.Options{

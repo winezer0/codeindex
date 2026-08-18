@@ -131,7 +131,7 @@ func enrichStatusMetadata(ctx context.Context, store graph_store.ContextReader, 
 	}
 	indexes, err := repoIndexes(ctx, reader, result.RepoPrefixes)
 	if err != nil {
-		return err
+		return wrapBackendError("status_metadata", err)
 	}
 	result.RepoIndexes = indexes
 	return nil
@@ -149,7 +149,7 @@ func repoIndexes(
 	for _, repo := range repos {
 		state, ok, err := reader.GetRepoIndexStateContext(ctx, repo)
 		if err != nil {
-			return nil, fmt.Errorf("read repo index state %q: %w", repo, err)
+			return nil, wrapBackendError("read repo index state", fmt.Errorf("read repo index state %q: %w", repo, err))
 		}
 		if ok {
 			out[repo] = repoIndex(state)
@@ -179,7 +179,7 @@ func capabilities(ctx context.Context, store graph_store.ContextReader) (map[str
 		var err error
 		symbolSearcher, err = capability.SearchIndexAvailableContext(ctx)
 		if err != nil {
-			return nil, err
+			return nil, wrapBackendError("search_index_available", err)
 		}
 	}
 	_, bundleSearcher := store.(graph_store.ContextSymbolBundleSearcher)

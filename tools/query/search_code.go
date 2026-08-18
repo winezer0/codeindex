@@ -24,7 +24,7 @@ func (s *Service) searchCode(ctx context.Context, req toolscontract.SearchCodeRe
 		if err == searchcode.ErrEmptyQuery {
 			return nil, toolscontract.ErrEmptyQuery
 		}
-		return nil, err
+		return nil, wrapBackendError("search_code", err)
 	}
 	result := make([]toolscontract.CodeSearchHit, 0, len(hits))
 	for _, hit := range hits {

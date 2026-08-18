@@ -3,6 +3,7 @@ package tsaliaslink
 
 import (
 	"context"
+	"errors"
 	"path"
 	"strings"
 
@@ -30,7 +31,7 @@ func Resolve(input Input) (int, error) {
 	}
 	ctx := input.Context
 	if ctx == nil {
-		ctx = context.Background()
+		return 0, errors.New("tsaliaslink: nil context")
 	}
 	logger := input.Logger
 	if logger == nil {

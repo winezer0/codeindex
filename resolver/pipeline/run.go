@@ -102,7 +102,7 @@ func Run(input Input) (Result, error) {
 		}
 	}
 
-	cr, err := crossrepo.NewCrossRepoResolverWithContext(ctx, r.Graph())
+	cr, err := crossrepo.NewCrossRepoResolver(ctx, r.Graph())
 	if err != nil {
 		return result, err
 	}
@@ -143,7 +143,7 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 		return Result{Resolver: input.Resolver}, err
 	}
 	defer release()
-	cr, err := crossrepo.NewCrossRepoResolverWithContext(ctx, input.Graph)
+	cr, err := crossrepo.NewCrossRepoResolver(ctx, input.Graph)
 	if err != nil {
 		return Result{Resolver: input.Resolver}, err
 	}

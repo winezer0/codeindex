@@ -2,6 +2,7 @@ package modulelink
 
 import (
 	"context"
+	"errors"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
@@ -27,7 +28,7 @@ func Materialize(input MaterializeInput) error {
 	}
 	ctx := input.Context
 	if ctx == nil {
-		ctx = context.Background()
+		return errors.New("modulelink: nil context")
 	}
 	if err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSource, input.Specs); err != nil {
 		return err

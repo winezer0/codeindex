@@ -86,7 +86,7 @@ func (s *Service) newCallPathTracer(ctx context.Context, policy graphquery.CallP
 	if policy.IncludeDispatch {
 		revision, err := s.store.EdgeIdentityRevisionsContext(ctx)
 		if err != nil {
-			return nil, err
+			return nil, wrapBackendError("edge_identity_revisions", err)
 		}
 		s.callPathMu.Lock()
 		defer s.callPathMu.Unlock()

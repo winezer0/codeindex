@@ -3,6 +3,7 @@ package enrich
 
 import (
 	"context"
+	"errors"
 	"github.com/winezer0/codeindex/enrich/importlink"
 	moduleenrich "github.com/winezer0/codeindex/enrich/modulelink"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
@@ -35,7 +36,7 @@ func Run(input Input) (int, error) {
 	}
 	ctx := input.Context
 	if ctx == nil {
-		ctx = context.Background()
+		return 0, errors.New("enrich: nil context")
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, err

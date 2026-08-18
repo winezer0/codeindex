@@ -34,10 +34,16 @@ func (s *Searcher) Search(ctx context.Context, req Request) ([]Hit, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		s.collectStructured(ctx, candidates, req, kinds, term, limit)
-		s.collectBundles(ctx, candidates, req, kinds, term, limit)
+		if err := s.collectStructured(ctx, candidates, req, kinds, term, limit); err != nil {
+			return nil, err
+		}
+		if err := s.collectBundles(ctx, candidates, req, kinds, term, limit); err != nil {
+			return nil, err
+		}
 		if !req.DisableTextSearch {
-			s.collectFTS(ctx, candidates, req, kinds, term, limit)
+			if err := s.collectFTS(ctx, candidates, req, kinds, term, limit); err != nil {
+				return nil, err
+			}
 		}
 	}
 	ordered := sortedCandidates(candidates)
@@ -47,8 +53,15 @@ func (s *Searcher) Search(ctx context.Context, req Request) ([]Hit, error) {
 	result := make([]Hit, 0, len(ordered))
 	for _, item := range ordered {
 		if !item.contextLoaded {
-			item.inEdges = readInEdges(ctx, s.store, item.node.ID)
-			item.outEdges = readOutEdges(ctx, s.store, item.node.ID)
+			var err error
+			item.inEdges, err = readInEdges(ctx, s.store, item.node.ID)
+			if err != nil {
+				return nil, err
+			}
+			item.outEdges, err = readOutEdges(ctx, s.store, item.node.ID)
+			if err != nil {
+				return nil, err
+			}
 		}
 		result = append(result, Hit{
 			Node: item.node, Score: item.score, MatchStages: stageList(item.stages),
@@ -60,13 +73,19 @@ func (s *Searcher) Search(ctx context.Context, req Request) ([]Hit, error) {
 
 func (s *Searcher) collectExact(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool) error {
 	nodes := make([]*basetypes.Node, 0, 4)
-	if node, err := s.store.GetNodeContext(ctx, req.Query); err == nil && node != nil {
+	if node, err := s.store.GetNodeContext(ctx, req.Query); err != nil {
+		return err
+	} else if node != nil {
 		nodes = append(nodes, node)
 	}
-	if node, err := s.store.GetNodeByQualNameContext(ctx, req.Query); err == nil && node != nil {
+	if node, err := s.store.GetNodeByQualNameContext(ctx, req.Query); err != nil {
+		return err
+	} else if node != nil {
 		nodes = append(nodes, node)
 	}
-	if found, err := s.store.FindNodesByNameContext(ctx, req.Query); err == nil {
+	if found, err := s.store.FindNodesByNameContext(ctx, req.Query); err != nil {
+		return err
+	} else {
 		nodes = append(nodes, found...)
 	}
 	for index, node := range nodes {
@@ -75,7 +94,7 @@ func (s *Searcher) collectExact(ctx context.Context, candidates map[string]*cand
 	return ctx.Err()
 }
 
-func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) {
+func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) error {
 	query := graph_store.NodeQuery{
 		Text: term, Kinds: kindStrings(req.Kinds), Languages: languageFilter(req.Language),
 		RepoPrefixes: stringFilter(req.RepoPrefix), Limit: limit * 4,
@@ -83,27 +102,31 @@ func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]
 	if reader, ok := s.store.(graph_store.ContextNodeQueryReader); ok {
 		nodes, err := reader.QueryNodesContext(ctx, query)
 		if err != nil {
-			return
+			return err
 		}
 		for index, node := range nodes {
 			s.addNodeRank(candidates, node, req, kinds, "keyword", term, lexicalScore(node, req.Query, term), index+1)
 		}
-		return
+		return nil
 	}
-	nodes := readNames(ctx, s.store, term, limit)
+	nodes, err := readNames(ctx, s.store, term, limit)
+	if err != nil {
+		return err
+	}
 	for index, node := range nodes {
 		s.addNodeRank(candidates, node, req, kinds, "fallback", term, lexicalScore(node, req.Query, term), index+1)
 	}
+	return nil
 }
 
-func (s *Searcher) collectBundles(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) {
+func (s *Searcher) collectBundles(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) error {
 	searcher, ok := s.store.(graph_store.ContextSymbolBundleSearcher)
 	if !ok {
-		return
+		return nil
 	}
 	bundles, err := searcher.SearchSymbolBundlesContext(ctx, term, limit*4)
 	if err != nil {
-		return
+		return err
 	}
 	for index, bundle := range bundles {
 		if !s.addNodeRank(candidates, bundle.Node, req, kinds, "graph", term, lexicalScore(bundle.Node, req.Query, term), index+1) {
@@ -112,31 +135,32 @@ func (s *Searcher) collectBundles(ctx context.Context, candidates map[string]*ca
 		item := candidates[bundle.Node.ID]
 		item.inEdges, item.outEdges, item.contextLoaded = bundle.InEdges, bundle.OutEdges, true
 	}
+	return nil
 }
 
-func (s *Searcher) collectFTS(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) {
+func (s *Searcher) collectFTS(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) error {
 	searcher, ok := s.store.(graph_store.ContextSymbolSearcher)
 	if !ok {
-		return
+		return nil
 	}
 	hits, err := searcher.SearchSymbolsContext(ctx, graph_store.SymbolQuery{
 		Query: term, Limit: limit * 4, RepoPrefix: req.RepoPrefix,
 		Language: req.Language, Kinds: req.Kinds,
 	})
 	if err != nil {
-		return
+		return err
 	}
-	s.addFTSHits(ctx, candidates, req, kinds, term, hits)
+	return s.addFTSHits(ctx, candidates, req, kinds, term, hits)
 }
 
-func (s *Searcher) addFTSHits(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, hits []graph_store.SymbolHit) {
+func (s *Searcher) addFTSHits(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, hits []graph_store.SymbolHit) error {
 	for index, hit := range hits {
 		if err := ctx.Err(); err != nil {
-			return
+			return err
 		}
 		node, err := s.store.GetNodeContext(ctx, hit.NodeID)
 		if err != nil {
-			continue
+			return err
 		}
 		score := lexicalScore(node, req.Query, term)
 		if hit.Score > 0 && hit.Score <= 1 && hit.Score > score {
@@ -144,6 +168,7 @@ func (s *Searcher) addFTSHits(ctx context.Context, candidates map[string]*candid
 		}
 		s.addNodeRank(candidates, node, req, kinds, "fts", term, score, index+1)
 	}
+	return nil
 }
 
 func (s *Searcher) addNode(candidates map[string]*candidate, node *basetypes.Node, req Request, kinds map[basetypes.NodeKind]bool, stage, term string, score float64) bool {
@@ -170,23 +195,27 @@ func nodeAllowed(node *basetypes.Node, req Request, kinds map[basetypes.NodeKind
 	return len(kinds) == 0 || kinds[node.Kind]
 }
 
-func readNames(ctx context.Context, store graph_store.ContextReader, term string, limit int) []*basetypes.Node {
-	nodes, _ := store.FindNodesByNameContext(ctx, term)
-	if len(nodes) >= limit {
-		return nodes
+func readNames(ctx context.Context, store graph_store.ContextReader, term string, limit int) ([]*basetypes.Node, error) {
+	nodes, err := store.FindNodesByNameContext(ctx, term)
+	if err != nil {
+		return nil, err
 	}
-	more, _ := store.FindNodesByNameContainingContext(ctx, term, limit*4)
-	return append(nodes, more...)
+	if len(nodes) >= limit {
+		return nodes, nil
+	}
+	more, err := store.FindNodesByNameContainingContext(ctx, term, limit*4)
+	if err != nil {
+		return nil, err
+	}
+	return append(nodes, more...), nil
 }
 
-func readInEdges(ctx context.Context, store graph_store.ContextReader, id string) []*basetypes.Edge {
-	edges, _ := store.GetInEdgesContext(ctx, id)
-	return edges
+func readInEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
+	return store.GetInEdgesContext(ctx, id)
 }
 
-func readOutEdges(ctx context.Context, store graph_store.ContextReader, id string) []*basetypes.Edge {
-	edges, _ := store.GetOutEdgesContext(ctx, id)
-	return edges
+func readOutEdges(ctx context.Context, store graph_store.ContextReader, id string) ([]*basetypes.Edge, error) {
+	return store.GetOutEdgesContext(ctx, id)
 }
 
 func kindStrings(kinds []basetypes.NodeKind) []string {

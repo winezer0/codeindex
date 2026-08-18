@@ -13,14 +13,18 @@ import (
 
 func TestRunMaterializesModuleSpec(t *testing.T) {
 	g := graph_memory.New()
-	Run(Input{
-		Graph: g,
+	_, err := Run(Input{
+		Context: context.Background(),
+		Graph:   g,
 		Specs: []manifest.Spec{{
 			Ecosystem: "go",
 			Path:      "github.com/acme/lib",
 			Version:   "v1.2.3",
 		}},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	found := false
 	for _, node := range graph_testutil.AllNodes(t, context.Background(), g) {

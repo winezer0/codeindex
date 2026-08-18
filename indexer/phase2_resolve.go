@@ -94,12 +94,15 @@ func (idx *Indexer) Phase3ResolveGraphReport() (Phase3Report, error) {
 	idx.runSemanticEnrichment(repo)
 
 	contractsStarted := time.Now()
-	contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
+	contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Context:    runCtx,
 		Graph:      idx.graph,
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,
 	})
+	if err != nil {
+		return Phase3Report{}, err
+	}
 	idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "resolve_contracts"), zap.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
 	return Phase3Report{
 		ResolverPassCount:        len(res.Passes),

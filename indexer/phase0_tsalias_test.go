@@ -93,13 +93,15 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 	g.AddEdgeContext(context.Background(), edge2)
 
 	// Phase 2: TS alias resolution
-	tsaliaslink.Resolve(tsaliaslink.Input{
+	_, err = tsaliaslink.Resolve(tsaliaslink.Input{
+		Context:    context.Background(),
 		Graph:      idx.graph,
 		Cache:      idx.prectx.TSAliasCache,
 		RepoPrefix: idx.prectx.Repo.RepoPrefix,
 		RootPath:   idx.prectx.Repo.RootPath,
 		Logger:     idx.logger,
 	})
+	require.NoError(t, err)
 
 	// Verify edge1 (@/lib/helper) is resolved to the src/lib/helper.ts file node
 	resolved := false

@@ -33,7 +33,7 @@ func TestResolveRewritesAliasImportEdge(t *testing.T) {
 		SourceFile: "src/main.ts",
 	})
 
-	count, err := Resolve(Input{Graph: g, Cache: tsalias.New(), RootPath: root})
+	count, err := Resolve(Input{Context: context.Background(), Graph: g, Cache: tsalias.New(), RootPath: root})
 	if err != nil {
 		t.Fatalf("resolve alias imports: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestResolveRewritesCanonicalAliasImportEdges(t *testing.T) {
 				SourceFile: "src/main.ts",
 			})
 
-			count, err := Resolve(Input{Graph: g, Cache: tsalias.New(), RootPath: root})
+			count, err := Resolve(Input{Context: context.Background(), Graph: g, Cache: tsalias.New(), RootPath: root})
 			if err != nil {
 				t.Fatalf("resolve alias imports: %v", err)
 			}

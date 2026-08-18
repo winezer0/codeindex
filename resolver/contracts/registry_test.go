@@ -24,7 +24,8 @@ func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result.Edges[0].To = "scoped-contract-node"
 	store := memstore.NewMemoryStore(result.Nodes, result.Edges)
 
-	reg := BuildRegistry(context.Background(), store, "")
+	reg, err := BuildRegistry(context.Background(), store, "")
+	require.NoError(t, err)
 	all := reg.All()
 
 	require.Len(t, all, 1)
@@ -45,7 +46,8 @@ func TestBuildRegistryPreservesScopeAndContextMeta(t *testing.T) {
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 	})
 
-	reg := BuildRegistry(context.Background(), store, "repo-a")
+	reg, err := BuildRegistry(context.Background(), store, "repo-a")
+	require.NoError(t, err)
 	got, ok := contractByID(reg.All(), "http::GET::/users")
 
 	require.True(t, ok)
@@ -67,7 +69,8 @@ func TestBuildRegistryUsesBatchIncomingEdgesWhenAvailable(t *testing.T) {
 	})
 	store := &batchTrackingStore{ContextStore: base, Store: base}
 
-	reg := BuildRegistry(context.Background(), store, "")
+	reg, err := BuildRegistry(context.Background(), store, "")
+	require.NoError(t, err)
 	contracts := reg.All()
 
 	require.Equal(t, 1, store.batchCalls)

@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -209,6 +210,12 @@ func writeJSON(w http.ResponseWriter, status int, resp Response) {
 
 func statusForError(err error) int {
 	switch {
+	case errors.Is(err, context.Canceled):
+		return 499
+	case errors.Is(err, context.DeadlineExceeded):
+		return http.StatusRequestTimeout
+	case errors.Is(err, contract.ErrBackendUnavailable):
+		return http.StatusServiceUnavailable
 	case errors.Is(err, contract.ErrEmptyQuery), errors.Is(err, toolapi.ErrInvalidRequest):
 		return http.StatusBadRequest
 	case errors.Is(err, contract.ErrNodeNotFound), errors.Is(err, toolapi.ErrUnknownTool):

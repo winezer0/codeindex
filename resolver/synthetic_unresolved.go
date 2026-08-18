@@ -1,8 +1,6 @@
 package resolver
 
 import (
-	"context"
-
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -11,10 +9,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		return false
 	}
 	if ctx == nil {
-		ctx = &ResolverContext{
-			context:  context.Background(),
-			nodeByID: make(map[string]*basetypes.Node),
-		}
+		return false
 	}
 	language := tn.Language
 	if language == "" {

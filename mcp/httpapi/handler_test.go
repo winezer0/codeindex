@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/mcp/toolapi"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	mcp "github.com/winezer0/codeindex/tools/query"
@@ -134,6 +137,69 @@ func TestHandlerReturnsStableErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHandlerPropagatesCancellationTimeoutAndBackendErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		ctx        context.Context
+		handler    http.Handler
+		path       string
+		wantStatus int
+		wantCode   string
+	}{
+		{name: "cancelled", ctx: canceledContext(), handler: newTestHandler(t), path: "/v1/search_symbols", wantStatus: 499, wantCode: "cancelled"},
+		{name: "deadline", ctx: expiredContext(), handler: newTestHandler(t), path: "/v1/search_symbols", wantStatus: http.StatusRequestTimeout, wantCode: "deadline_exceeded"},
+		{name: "backend", ctx: context.Background(), handler: newClosedSQLiteHandler(t), path: "/v1/status", wantStatus: http.StatusServiceUnavailable, wantCode: "backend_unavailable"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, tc.path, bytes.NewReader([]byte(`{"query":"Handle"}`))).WithContext(tc.ctx)
+			if tc.path == "/v1/status" {
+				req = httptest.NewRequest(http.MethodGet, tc.path, nil).WithContext(tc.ctx)
+			}
+			rec := httptest.NewRecorder()
+			tc.handler.ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+			env := decodeEnvelope(t, rec)
+			if env.Error == nil || env.Error.Code != tc.wantCode {
+				t.Fatalf("error = %+v, want code %q", env.Error, tc.wantCode)
+			}
+		})
+	}
+}
+
+func canceledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return ctx
+}
+
+func expiredContext() context.Context {
+	ctx, _ := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	return ctx
+}
+
+func newClosedSQLiteHandler(t *testing.T) http.Handler {
+	t.Helper()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "closed.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := mcp.NewService(store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry, err := toolapi.NewRegistry(context.Background(), service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return NewHandler(registry)
 }
 
 func assertSearchHit(t *testing.T, env testEnvelope) {

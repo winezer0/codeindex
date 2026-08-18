@@ -181,10 +181,13 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	res.CrossRepoResolved = afterCrossRepo - beforeCrossRepo
 	for _, repo := range indexed {
 		repo.indexer.runSemanticEnrichment(repo.indexer.prectx.Repo)
-		contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
+		contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 			Context: ctx,
 			Graph:   mi.graph, RepoPrefix: repo.indexer.repoPrefix, RootPath: repo.indexer.rootPath,
 		})
+		if err != nil {
+			return res, err
+		}
 		repo.result.ResolverPassCount = 0
 		repo.result.ContractMatchCount = len(contractResult.Matched)
 		repo.result.ContractCrossRepoMatchCount = countCrossRepoContracts(contractResult)
@@ -209,7 +212,10 @@ func (mi *MultiIndexer) resolveGlobalContracts(ctx context.Context) (int, error)
 		return 0, err
 	}
 	defer release()
-	result := contracts.Resolve(mi.graph, contracts.Options{})
+	result, err := contracts.Resolve(mi.graph, contracts.Options{Context: ctx})
+	if err != nil {
+		return 0, err
+	}
 	count := 0
 	for _, link := range result.Matched {
 		if link.CrossRepo {

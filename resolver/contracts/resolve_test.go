@@ -36,7 +36,8 @@ func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) 
 	result.Edges[0].To = "scoped-contract-node"
 	store := memstore.NewMemoryStore(result.Nodes, result.Edges)
 
-	reg := BuildRegistry(context.Background(), store, "")
+	reg, err := BuildRegistry(context.Background(), store, "")
+	require.NoError(t, err)
 	all := reg.All()
 
 	require.Len(t, all, 1)
@@ -56,7 +57,8 @@ func TestResolve_WritesContractMatchEdge(t *testing.T) {
 	}
 	store := memstore.NewMemoryStore(nodes, edges)
 
-	result := Resolve(store, Options{})
+	result, err := Resolve(store, Options{Context: context.Background()})
+	require.NoError(t, err)
 
 	require.Len(t, result.Matched, 1)
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "consumer-contract", "provider-contract", basetypes.EdgeMatches))
@@ -75,7 +77,8 @@ func TestBuildRegistry_PreservesScopeAndContextMeta(t *testing.T) {
 		{From: "provider-symbol", To: "provider-contract", Kind: basetypes.EdgeProvides},
 	})
 
-	reg := BuildRegistry(context.Background(), store, "repo-a")
+	reg, err := BuildRegistry(context.Background(), store, "repo-a")
+	require.NoError(t, err)
 	got, ok := contractByID(reg.All(), "http::GET::/users")
 
 	require.True(t, ok)
@@ -99,7 +102,8 @@ func TestResolve_DoesNotMatchDifferentProjects(t *testing.T) {
 		{From: "consumer-symbol", To: "consumer-contract", Kind: basetypes.EdgeConsumes},
 	})
 
-	result := Resolve(store, Options{})
+	result, err := Resolve(store, Options{Context: context.Background()})
+	require.NoError(t, err)
 
 	require.Empty(t, result.Matched)
 	require.Nil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "consumer-contract", "provider-contract", basetypes.EdgeMatches))
@@ -120,7 +124,8 @@ func TestResolve_BindsRailsHandlerSymbol(t *testing.T) {
 	}
 	store := memstore.NewMemoryStore([]*basetypes.Node{route, action}, nil)
 
-	Resolve(store, Options{})
+	_, err := Resolve(store, Options{Context: context.Background()})
+	require.NoError(t, err)
 
 	require.Equal(t, "UsersController.show", route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), "UsersController.show", "route-contract", basetypes.EdgeProvides))
@@ -134,7 +139,8 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 		{From: route.ID, To: handler.ID, Kind: basetypes.EdgeRouteDispatches, Confidence: 0.75},
 	})
 
-	Resolve(store, Options{})
+	_, err := Resolve(store, Options{Context: context.Background()})
+	require.NoError(t, err)
 
 	require.Equal(t, handler.ID, route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
@@ -160,7 +166,8 @@ func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) 
 	require.Equal(t, 1, resolved)
 	require.Equal(t, handler.ID, graph_testutil.AllEdges(t, context.Background(), store)[0].To)
 
-	Resolve(store, Options{})
+	_, err := Resolve(store, Options{Context: context.Background()})
+	require.NoError(t, err)
 	require.Equal(t, handler.ID, graph_testutil.Node(t, context.Background(), store, route.ID).Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }

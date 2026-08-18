@@ -3,6 +3,7 @@ package contracts
 
 import (
 	"context"
+	"errors"
 
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	"github.com/winezer0/codeindex/resolver/contracts/matching/prefix"
@@ -22,48 +23,62 @@ type Options struct {
 
 // Resolve performs full-graph contract resolution and writes derived edges into the graph.
 // Returns the match result for testing and caller observation.
-func Resolve(g memstore.ContextStore, opts Options) matching.MatchResult {
+func Resolve(g memstore.ContextStore, opts Options) (matching.MatchResult, error) {
 	if g == nil {
-		return matching.MatchResult{}
+		return matching.MatchResult{}, nil
 	}
 	ctx := opts.Context
 	if ctx == nil {
-		ctx = context.Background()
+		return matching.MatchResult{}, errors.New("contracts: nil context")
 	}
 	if err := ctx.Err(); err != nil {
-		return matching.MatchResult{}
+		return matching.MatchResult{}, err
 	}
 	EnrichFromDataflow(ctx, g)
-	bindHandlerSymbols(ctx, g, opts.RepoPrefix)
-	bindResolvedRouteSymbols(ctx, g, opts.RepoPrefix)
-	reg := BuildRegistry(ctx, g, opts.RepoPrefix)
-	inlineWrappers(ctx, g, reg, opts)
-	joinPrefixes(ctx, g, reg, opts)
+	if err := bindHandlerSymbols(ctx, g, opts.RepoPrefix); err != nil {
+		return matching.MatchResult{}, err
+	}
+	if err := bindResolvedRouteSymbols(ctx, g, opts.RepoPrefix); err != nil {
+		return matching.MatchResult{}, err
+	}
+	reg, err := BuildRegistry(ctx, g, opts.RepoPrefix)
+	if err != nil {
+		return matching.MatchResult{}, err
+	}
+	if err := inlineWrappers(ctx, g, reg, opts); err != nil {
+		return matching.MatchResult{}, err
+	}
+	if err := joinPrefixes(ctx, g, reg, opts); err != nil {
+		return matching.MatchResult{}, err
+	}
 	result := matching.Match(reg)
-	commitMatchedEdges(ctx, g, result)
-	return result
+	if err := commitMatchedEdges(ctx, g, result); err != nil {
+		return result, err
+	}
+	return result, nil
 }
 
-func commitMatchedEdges(ctx context.Context, g memstore.ContextStore, result matching.MatchResult) {
+func commitMatchedEdges(ctx context.Context, g memstore.ContextStore, result matching.MatchResult) error {
 	for _, link := range result.Matched {
 		edge := matchEdge(link.Provider, link.Consumer, link.CrossRepo)
 		if edge == nil {
 			continue
 		}
 		if err := g.AddEdgeContext(ctx, edge); err != nil {
-			return
+			return err
 		}
 	}
+	return nil
 }
 
-func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
+func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForNode == nil {
-		return
+		return nil
 	}
 	reverseEdges := make(map[string][]*basetypes.Edge)
 	edges, err := memstore.ReadAllEdgesStrict(ctx, g)
 	if err != nil {
-		return
+		return err
 	}
 	for _, e := range edges {
 		reverseEdges[e.To] = append(reverseEdges[e.To], e)
@@ -86,25 +101,35 @@ func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractm
 		opts.ReadSourceForNode,
 	)
 	if callbackErr != nil {
-		return
+		return callbackErr
 	}
 	for _, c := range inlined {
 		reg.Add(c)
 	}
+	return nil
 }
 
-func joinPrefixes(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) {
+func joinPrefixes(ctx context.Context, g memstore.ContextStore, reg *contractmodel.Registry, opts Options) error {
 	if opts.ReadSourceForPath == nil {
-		return
+		return nil
 	}
-	prefix.JoinRouterPrefixes(reg, scanFilePaths(ctx, g, opts.RepoPrefix), opts.ReadSourceForPath)
+	paths, err := scanFilePaths(ctx, g, opts.RepoPrefix)
+	if err != nil {
+		return err
+	}
+	prefix.JoinRouterPrefixes(reg, paths, opts.ReadSourceForPath)
+	return nil
 }
 
-func scanFilePaths(ctx context.Context, g memstore.ContextStore, repoPrefix string) []string {
+func scanFilePaths(ctx context.Context, g memstore.ContextStore, repoPrefix string) ([]string, error) {
 	seen := make(map[string]struct{})
 
 	var paths []string
-	for _, n := range ContractNodes(ctx, g, repoPrefix) {
+	nodes, err := ContractNodes(ctx, g, repoPrefix)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range nodes {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
@@ -114,5 +139,5 @@ func scanFilePaths(ctx context.Context, g memstore.ContextStore, repoPrefix stri
 		seen[n.FilePath] = struct{}{}
 		paths = append(paths, n.FilePath)
 	}
-	return paths
+	return paths, nil
 }

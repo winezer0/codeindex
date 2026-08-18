@@ -9,15 +9,21 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
-func bindHandlerSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix string) {
+func bindHandlerSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix string) error {
 	if g == nil {
-		return
+		return nil
 	}
-	candidates := contractNodesMissingSymbol(ctx, g, repoPrefix)
+	candidates, err := contractNodesMissingSymbol(ctx, g, repoPrefix)
+	if err != nil {
+		return err
+	}
 	if len(candidates) == 0 {
-		return
+		return nil
 	}
-	nodes := graphNodesInScope(ctx, g, repoPrefix)
+	nodes, err := graphNodesInScope(ctx, g, repoPrefix)
+	if err != nil {
+		return err
+	}
 	for _, contractNode := range candidates {
 		controller, action := railsRouteTarget(contractNode)
 		actionNode := findRailsActionNode(nodes, controller, action)
@@ -25,13 +31,20 @@ func bindHandlerSymbols(ctx context.Context, g memstore.ContextStore, repoPrefix
 			continue
 		}
 		setContractSymbol(contractNode, actionNode.ID)
-		addHandlerProvideEdge(ctx, g, actionNode, contractNode)
+		if err := addHandlerProvideEdge(ctx, g, actionNode, contractNode); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
-func contractNodesMissingSymbol(ctx context.Context, g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
+func contractNodesMissingSymbol(ctx context.Context, g memstore.ContextStore, repoPrefix string) ([]*basetypes.Node, error) {
 	var out []*basetypes.Node
-	for _, n := range ContractNodes(ctx, g, repoPrefix) {
+	nodes, err := ContractNodes(ctx, g, repoPrefix)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range nodes {
 		if n == nil || n.Kind != basetypes.KindContract || n.Meta == nil {
 			continue
 		}
@@ -50,7 +63,7 @@ func contractNodesMissingSymbol(ctx context.Context, g memstore.ContextStore, re
 		}
 		out = append(out, n)
 	}
-	return out
+	return out, nil
 }
 
 func railsRouteTarget(n *basetypes.Node) (string, string) {
@@ -63,13 +76,11 @@ func railsRouteTarget(n *basetypes.Node) (string, string) {
 	return controller, action
 }
 
-func graphNodesInScope(ctx context.Context, g memstore.ContextStore, repoPrefix string) []*basetypes.Node {
+func graphNodesInScope(ctx context.Context, g memstore.ContextStore, repoPrefix string) ([]*basetypes.Node, error) {
 	if repoPrefix == "" {
-		nodes, _ := g.AllNodesContext(ctx)
-		return nodes
+		return g.AllNodesContext(ctx)
 	}
-	nodes, _ := g.GetRepoNodesContext(ctx, repoPrefix)
-	return nodes
+	return g.GetRepoNodesContext(ctx, repoPrefix)
 }
 
 func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *basetypes.Node {
@@ -99,9 +110,13 @@ func setContractSymbol(contractNode *basetypes.Node, symbolID string) {
 	contractNode.Meta[basetypes.MetaSymbolID] = symbolID
 }
 
-func addHandlerProvideEdge(ctx context.Context, g memstore.ContextStore, actionNode, contractNode *basetypes.Node) {
-	if hasContractProvideEdge(ctx, g, actionNode.ID, contractNode.ID) {
-		return
+func addHandlerProvideEdge(ctx context.Context, g memstore.ContextStore, actionNode, contractNode *basetypes.Node) error {
+	hasEdge, err := hasContractProvideEdge(ctx, g, actionNode.ID, contractNode.ID)
+	if err != nil {
+		return err
+	}
+	if hasEdge {
+		return nil
 	}
 	confidence := contractConfidence(contractNode)
 	edge := &basetypes.Edge{
@@ -121,17 +136,20 @@ func addHandlerProvideEdge(ctx context.Context, g memstore.ContextStore, actionN
 		},
 	}
 	edge.NormalizeEdge()
-	_ = g.AddEdgeContext(ctx, edge)
+	return g.AddEdgeContext(ctx, edge)
 }
 
-func hasContractProvideEdge(ctx context.Context, g memstore.ContextStore, from, to string) bool {
-	edges, _ := g.GetInEdgesContext(ctx, to)
+func hasContractProvideEdge(ctx context.Context, g memstore.ContextStore, from, to string) (bool, error) {
+	edges, err := g.GetInEdgesContext(ctx, to)
+	if err != nil {
+		return false, err
+	}
 	for _, e := range edges {
 		if e != nil && e.From == from && e.Kind == basetypes.EdgeProvides {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 func contractConfidence(n *basetypes.Node) float64 {

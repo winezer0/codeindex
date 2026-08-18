@@ -13,7 +13,7 @@ import (
 
 func mustNewCrossRepoResolver(t *testing.T, g graph_store.Store) *CrossRepoResolver {
 	t.Helper()
-	cr, err := NewCrossRepoResolver(g)
+	cr, err := NewCrossRepoResolver(context.Background(), g)
 	if err != nil {
 		t.Fatal(err)
 	}

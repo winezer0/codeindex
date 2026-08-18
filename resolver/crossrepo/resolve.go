@@ -2,6 +2,7 @@ package crossrepo
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -18,16 +19,11 @@ type CrossRepoResolver struct {
 	ctx         context.Context
 }
 
-func NewCrossRepoResolver(g graph_store.Store) (*CrossRepoResolver, error) {
-	ctx := context.Background()
-	return NewCrossRepoResolverWithContext(ctx, g)
-}
-
-// NewCrossRepoResolverWithContext creates a resolver whose index construction
-// observes the caller's cancellation context.
-func NewCrossRepoResolverWithContext(ctx context.Context, g graph_store.Store) (*CrossRepoResolver, error) {
+// NewCrossRepoResolver creates a resolver whose index construction observes
+// the caller's cancellation context.
+func NewCrossRepoResolver(ctx context.Context, g graph_store.Store) (*CrossRepoResolver, error) {
 	if ctx == nil {
-		ctx = context.Background()
+		return nil, errors.New("crossrepo: nil context")
 	}
 	dirIdx, err := buildDirIndex(ctx, g)
 	if err != nil {
@@ -49,7 +45,7 @@ func NewCrossRepoResolverWithContext(ctx context.Context, g graph_store.Store) (
 // SetContext installs the cancellation context for this resolution pass.
 func (cr *CrossRepoResolver) SetContext(ctx context.Context) error {
 	if ctx == nil {
-		ctx = context.Background()
+		return errors.New("crossrepo: nil context")
 	}
 	cr.ctx = ctx
 	dirIdx, err := buildDirIndex(ctx, cr.g)
