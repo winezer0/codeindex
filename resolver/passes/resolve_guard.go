@@ -47,6 +47,9 @@ func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWrite
 		}
 		e.Confidence = 0
 		e.Origin = ""
+		if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
+			return rolledBack, err
+		}
 		rolledBack++
 	}
 	return rolledBack, nil

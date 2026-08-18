@@ -125,13 +125,16 @@ func Resolve(input Input) (int, error) {
 
 	var resolvedCount int
 	for _, item := range rewrites {
+		if item.edge.To == item.target {
+			continue
+		}
+		item.edge.Confidence = 0.9
+		item.edge.Origin = basetypes.OriginASTResolved
 		changed, err := graph_store.RewriteEdgeTarget(ctx, input.Graph, item.edge, item.target)
 		if err != nil {
 			return resolvedCount, err
 		}
 		if changed {
-			item.edge.Confidence = 0.9
-			item.edge.Origin = basetypes.OriginASTResolved
 			resolvedCount++
 		}
 	}

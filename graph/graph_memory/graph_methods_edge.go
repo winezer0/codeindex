@@ -93,8 +93,7 @@ func (g *Graph) setEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	return true
 }
 
-// PersistEdgeAttributes 持久化既有关联边的可变属性。
-// Graph 直接保存边指针，调用方对边属性的修改已实时可见。
+// persistEdgeAttributes is a no-op because Graph stores live edge pointers.
 func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {
 }
 

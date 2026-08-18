@@ -110,7 +110,9 @@ func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (b
 		return false, nil
 	}
 	if files := cr.dirIdx.matchByDir(importPath); len(files) > 0 {
-		cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.ReceiverType, basetypes.OriginASTResolved)
+		if err := cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.ReceiverType, basetypes.OriginASTResolved); err != nil {
+			return false, err
+		}
 		return true, nil
 	}
 	callerRepo, err := callerPkgName(ctx, cr.g, e.From)
@@ -118,11 +120,15 @@ func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (b
 		return false, err
 	}
 	if mod := cr.depIdx.Lookup(callerRepo, importPath); mod != nil {
-		cr.rewriteEdge(ctx, e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved)
+		if err := cr.rewriteEdge(ctx, e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved); err != nil {
+			return false, err
+		}
 		return true, nil
 	}
 	if files := cr.dirIdx.matchByFilePrefix(importPath); len(files) > 0 {
-		cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.RepositoryFallback, basetypes.OriginASTResolved)
+		if err := cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.RepositoryFallback, basetypes.OriginASTResolved); err != nil {
+			return false, err
+		}
 		return true, nil
 	}
 	return false, nil
@@ -149,8 +155,13 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	}
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
-			cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched)
+			if err := cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched); err != nil {
+				return false, err
+			}
 			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback")
+			if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
+				return false, err
+			}
 			return true, nil
 		}
 	}
@@ -161,30 +172,44 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 				return false, err
 			}
 			if same {
-				cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
+				if err := cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched); err != nil {
+					return false, err
+				}
 				e.CrossRepo = true
 				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
+				if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
+					return false, err
+				}
 				return true, nil
 			}
 		}
 		return false, nil
 	}
 	if crs := cands[0]; crs != nil {
-		cr.rewriteEdge(ctx, e, crs.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched)
+		if err := cr.rewriteEdge(ctx, e, crs.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched); err != nil {
+			return false, err
+		}
 		e.CrossRepo = true
 		annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
+		if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
+			return false, err
+		}
 		return true, nil
 	}
 	return false, nil
 }
 
-func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newTo string, conf float64, origin string) {
-	changed, err := graph_store.RewriteEdgeTarget(ctx, cr.g, e, newTo)
-	if err != nil || !changed {
-		return
-	}
+func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newTo string, conf float64, origin string) error {
 	e.Confidence = conf
 	e.Origin = origin
+	changed, err := graph_store.RewriteEdgeTarget(ctx, cr.g, e, newTo)
+	if err != nil {
+		return err
+	}
+	if !changed {
+		return cr.g.PersistEdgeAttributesContext(ctx, e)
+	}
+	return nil
 }
 
 func isResolved(to string) bool {

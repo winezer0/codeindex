@@ -25,24 +25,29 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 }
 
 // clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
-func clearResolvedParserMeta(e *basetypes.Edge) {
+func clearResolvedParserMeta(e *basetypes.Edge) bool {
 	if e == nil || e.Origin != basetypes.OriginASTResolved || e.Meta == nil {
-		return
+		return false
 	}
 	if e.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCrossFileOrDynamic {
-		return
+		return false
 	}
 	delete(e.Meta, basetypes.MetaResolverReason)
 	if e.Meta[basetypes.MetaResolverScope] == basetypes.ResolverScopeCodeIndex {
 		delete(e.Meta, basetypes.MetaResolverScope)
 	}
+	return true
 }
 
-// clearResolvedParserMetaAll uniformly clears stale parser resolver markers based on final resolution state.
-func clearResolvedParserMetaAll(edges []*basetypes.Edge) {
+// clearResolvedParserMetaAll clears stale parser markers and returns the changed edges.
+func clearResolvedParserMetaAll(edges []*basetypes.Edge) []*basetypes.Edge {
+	changed := make([]*basetypes.Edge, 0)
 	for _, edge := range edges {
-		clearResolvedParserMeta(edge)
+		if clearResolvedParserMeta(edge) {
+			changed = append(changed, edge)
+		}
 	}
+	return changed
 }
 
 // candidateIDs extracts deduplicated and sorted candidate node IDs.

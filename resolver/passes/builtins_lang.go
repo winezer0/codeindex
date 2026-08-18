@@ -33,6 +33,11 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWrit
 		if err := ensureLanguageBuiltinNode(ctx, g, tn, canonID); err != nil {
 			return count, err
 		}
+		if e.To == canonID {
+			continue
+		}
+		e.Confidence = resolverconfidence.ExactTarget
+		e.Origin = basetypes.OriginASTResolved
 		changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
 		if err != nil {
 			return count, err
@@ -40,8 +45,6 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWrit
 		if !changed {
 			continue
 		}
-		e.Confidence = resolverconfidence.ExactTarget
-		e.Origin = basetypes.OriginASTResolved
 		count++
 	}
 	return count, nil

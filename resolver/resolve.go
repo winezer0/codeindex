@@ -342,6 +342,14 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	edges := ctx.edges
 	count := 0
 	var batch []graph_store.EdgeReindex
+	attributeChanges := make(map[*basetypes.Edge]struct{})
+	recordMutation := func(edge *basetypes.Edge, oldKey basetypes.EdgeKey) {
+		if oldKey == basetypes.EdgeKeyOf(edge) {
+			attributeChanges[edge] = struct{}{}
+			return
+		}
+		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
+	}
 	for _, e := range edges {
 		if err := runCtx.Err(); err != nil {
 			return count, err
@@ -366,7 +374,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			return count, err
 		}
 		if resolved {
-			batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
+			recordMutation(e, oldKey)
 			count++
 		}
 	}
@@ -384,7 +392,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if imported, ok := ctx.importedSymbol(e.SourceFile, toNodeSymbolName(tn)); ok {
 			oldKey := basetypes.EdgeKeyOf(e)
 			if r.resolveImportedSymbol(ctx, e, imported) || r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported) {
-				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
+				recordMutation(e, oldKey)
 				count++
 				continue
 			}
@@ -401,7 +409,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			return count, err
 		}
 		if resolved {
-			batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
+			recordMutation(e, oldKey)
 			count++
 		}
 	}
@@ -411,15 +419,12 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
 		oldKey := basetypes.EdgeKeyOf(e)
-		oldTo := e.To
 		resolved, err := r.resolveReceiverCall(ctx, e, targetName)
 		if err != nil {
 			return count, err
 		}
 		if resolved || r.resolveImplicitReceiverCall(ctx, e, targetName) {
-			if e.To != oldTo {
-				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
-			}
+			recordMutation(e, oldKey)
 			count++
 		}
 	}
@@ -433,11 +438,8 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			targetName = toNodeSymbolName(tn)
 		}
 		oldKey := basetypes.EdgeKeyOf(e)
-		oldTo := e.To
 		if r.resolveArgOfByCallsite(ctx, e, targetName) {
-			if e.To != oldTo {
-				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
-			}
+			recordMutation(e, oldKey)
 			count++
 		}
 	}
@@ -446,6 +448,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		if r.promoteReturnsToByCallsite(ctx, e) {
+			attributeChanges[e] = struct{}{}
 			count++
 		}
 	}
@@ -459,7 +462,16 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			return count, err
 		}
 	}
-	clearResolvedParserMetaAll(edges)
+	for edge := range attributeChanges {
+		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
+			return count, err
+		}
+	}
+	for _, edge := range clearResolvedParserMetaAll(edges) {
+		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
+			return count, err
+		}
+	}
 	if _, err := passes.NormalizeExternalCallProvenance(runCtx, r.graph); err != nil {
 		return count, err
 	}

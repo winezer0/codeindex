@@ -408,7 +408,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtUpdateEdgeOrigin,
 		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET confidence = ?, confidence_label = ?, origin = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`UPDATE edges SET source = ?, confidence = ?, confidence_label = ?, origin = ?, cross_repo = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
 
@@ -666,9 +666,8 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	return true, contextErr(ctx)
 }
 
-// PersistEdgeAttributes persists all mutable edge attributes: confidence, label, provenance,
-// via, and meta. Updates the full row matched by the edge's complete logical key; silently
-// ignores when no matching row exists. Used to land complete provenance information durably.
+// PersistEdgeAttributes persists all stored non-key edge attributes. It updates the full row
+// matched by the edge's complete logical key and ignores missing rows.
 func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
 	if e == nil {
 		return contextErr(ctx)
@@ -682,8 +681,12 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	var crossRepo int64
+	if e.CrossRepo {
+		crossRepo = 1
+	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.Confidence, e.ConfidenceLabel, e.Origin, e.Via, metaBlob,
+		e.Source, e.Confidence, e.ConfidenceLabel, e.Origin, crossRepo, e.Via, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
 	); err != nil {
 		return err

@@ -32,8 +32,16 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 			if err := ensureExternalCallNode(ctx, g, e, source); err != nil {
 				return synthesized, err
 			}
-			normalizeExternalEdgeProvenance(e)
-			e.Source = source
+			changed := normalizeExternalEdgeProvenance(e)
+			if e.Source != source {
+				e.Source = source
+				changed = true
+			}
+			if changed {
+				if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
+					return synthesized, err
+				}
+			}
 			continue
 		}
 		canonical, err := isCanonicalExternalCallTarget(ctx, e.To, g)
@@ -41,9 +49,15 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 			return synthesized, err
 		}
 		if canonical {
-			normalizeExternalEdgeProvenance(e)
+			changed := normalizeExternalEdgeProvenance(e)
 			if e.Source == "" || basetypes.IsTransientSource(e.Source) {
 				e.Source = source
+				changed = true
+			}
+			if changed {
+				if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
+					return synthesized, err
+				}
 			}
 			continue
 		}
@@ -92,6 +106,7 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 		if edge == nil {
 			continue
 		}
+		changed := false
 		if edge.Kind == basetypes.EdgeReturnsTo && edge.Origin == basetypes.OriginTextMatched {
 			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
 			for _, call := range calls[key] {
@@ -99,18 +114,23 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 					edge.Source = call.Source
 					edge.Origin = call.Origin
 					edge.Confidence = call.Confidence
-					updated++
+					changed = true
 					break
 				}
 			}
 		}
-		if !isStructuredStandardLibraryCall(edge) || edge.Origin != basetypes.OriginTextMatched {
-			continue
+		if isStructuredStandardLibraryCall(edge) && edge.Origin == basetypes.OriginTextMatched {
+			edge.Source = basetypes.SourceStd
+			edge.Origin = basetypes.OriginASTInferred
+			edge.Confidence = resolverconfidence.RepositoryFallback
+			changed = true
 		}
-		edge.Source = basetypes.SourceStd
-		edge.Origin = basetypes.OriginASTInferred
-		edge.Confidence = resolverconfidence.RepositoryFallback
-		updated++
+		if changed {
+			if err := g.PersistEdgeAttributesContext(ctx, edge); err != nil {
+				return updated, err
+			}
+			updated++
+		}
 	}
 	return updated, nil
 }
@@ -216,7 +236,9 @@ func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, 
 }
 
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
-func normalizeExternalEdgeProvenance(e *basetypes.Edge) {
+func normalizeExternalEdgeProvenance(e *basetypes.Edge) bool {
+	oldOrigin := e.Origin
+	oldConfidence := e.Confidence
 	if e.Origin == "" || e.Origin == basetypes.OriginTextMatched {
 		// The parser supplied a structured external import target; this is weaker
 		// than a local symbol match but is not name-only text matching.
@@ -225,6 +247,7 @@ func normalizeExternalEdgeProvenance(e *basetypes.Edge) {
 	if e.Confidence == 0 || e.Confidence <= resolverconfidence.GlobalFallback {
 		e.Confidence = resolverconfidence.RepositoryFallback
 	}
+	return e.Origin != oldOrigin || e.Confidence != oldConfidence
 }
 
 func syntheticExternalCallMeta(source string, extra map[string]any) map[string]any {

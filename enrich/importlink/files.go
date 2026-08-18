@@ -35,6 +35,12 @@ func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (
 			e.Confidence = 0.92
 			e.Origin = basetypes.OriginASTResolved
 			resolved++
+			continue
+		}
+		if e.Meta != nil && e.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonAmbiguousFallback {
+			if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
+				return resolved, err
+			}
 		}
 	}
 	if len(batch) > 0 {

@@ -39,7 +39,13 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 		if err != nil {
 			return count, err
 		}
-		if !resolved || edge.To == oldTo {
+		if !resolved {
+			continue
+		}
+		if edge.To == oldTo {
+			if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
+				return count, err
+			}
 			continue
 		}
 		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
