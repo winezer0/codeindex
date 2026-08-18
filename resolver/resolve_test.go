@@ -8,8 +8,45 @@ import (
 
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
+func mustResolveAll(t *testing.T, r *Resolver) int {
+	t.Helper()
+	count, err := r.ResolveAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustBuildResolverContext(t *testing.T, ctx context.Context, g graph_store.Store) *ResolverContext {
+	t.Helper()
+	got, err := buildResolverContext(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func mustResolveEdge(t *testing.T, r *Resolver, ctx *ResolverContext, edge *basetypes.Edge) bool {
+	t.Helper()
+	got, err := r.resolveEdge(ctx, edge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func mustBuildResolutionReport(t *testing.T, g graph_store.Store) ResolutionReport {
+	t.Helper()
+	got, err := BuildResolutionReport(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
 
 func makeNode(id string, kind basetypes.NodeKind, name, filePath, pkg string) *basetypes.Node {
 	return &basetypes.Node{
@@ -48,7 +85,7 @@ func TestResolveByName_SamePackage(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
@@ -74,7 +111,7 @@ func TestResolveRouteDispatchUnresolvedTarget(t *testing.T) {
 	)
 	store.AddBatch([]*basetypes.Node{route, handler}, []*basetypes.Edge{edge})
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 
 	if count != 1 {
 		t.Fatalf("expected 1 route resolution, got %d", count)
@@ -104,7 +141,7 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 		[]*basetypes.Edge{edge},
 	)
 
-	if count := New(store).ResolveAll(); count != 1 {
+	if count := mustResolveAll(t, New(store)); count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
 	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
@@ -157,7 +194,7 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 		[]*basetypes.Edge{edge},
 	)
 
-	if count := New(store).ResolveAll(); count != 0 {
+	if count := mustResolveAll(t, New(store)); count != 0 {
 		t.Fatalf("expected no rewrites, got %d", count)
 	}
 	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
@@ -180,7 +217,7 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
@@ -221,7 +258,7 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 
 	importlink.ResolveFileImports(context.Background(), store)
 	r := New(store)
-	r.ResolveAll()
+	mustResolveAll(t, r)
 
 	resolved := findEdge(store, "fn_caller", "fn_b", basetypes.EdgeCalls)
 	if resolved == nil {
@@ -245,7 +282,7 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
@@ -290,7 +327,7 @@ func TestLayeredConfidence(t *testing.T) {
 	)
 
 	r := New(store)
-	r.ResolveAll()
+	mustResolveAll(t, r)
 
 	resolved := findEdge(store, "fn_caller", "fn_same", basetypes.EdgeCalls)
 	if resolved == nil {
@@ -314,7 +351,7 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 		},
 	)
 
-	ctx := buildResolverContext(context.Background(), store)
+	ctx := mustBuildResolverContext(t, context.Background(), store)
 	if len(ctx.nodesByName["Alpha"]) != 2 {
 		t.Errorf("expected 2 Alpha nodes, got %d", len(ctx.nodesByName["Alpha"]))
 	}
@@ -338,7 +375,7 @@ func TestResolveByName_NoCandidate(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 0 {
 		t.Fatalf("expected 0 resolutions for non-existent target, got %d", count)
 	}
@@ -359,7 +396,7 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 2 {
 		t.Fatalf("expected 2 resolutions, got %d", count)
 	}
@@ -384,7 +421,7 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 	)
 
 	r := New(store)
-	r.ResolveAll()
+	mustResolveAll(t, r)
 
 	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
 	if resolved == nil {
@@ -459,7 +496,7 @@ func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected 1 method-only resolution, got %d", count)
 	}
@@ -492,7 +529,7 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected 1 SourceImport rewrite, got %d", count)
 	}
@@ -529,7 +566,7 @@ func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 0 {
 		t.Fatalf("expected 0 rewrites, got %d", count)
 	}
@@ -562,7 +599,7 @@ func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
@@ -595,7 +632,7 @@ func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 	)
 
 	r := New(store)
-	r.ResolveAll()
+	mustResolveAll(t, r)
 	if findEdge(store, "fn_caller", "fn_b_zero", basetypes.EdgeCalls) == nil {
 		t.Fatal("zero-arg call should resolve to zero-parameter candidate")
 	}
@@ -619,7 +656,7 @@ func TestResolveFrom_ValueFlowConstructorType(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 from-side resolution, got %d", count)
 	}
@@ -652,7 +689,7 @@ func TestResolveFrom_ReturnsToFollowsCallsite(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 returns_to source resolution, got %d", count)
 	}
@@ -684,7 +721,7 @@ func TestResolveFrom_ArgOfFollowsCallsite(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 arg_of source resolution, got %d", count)
 	}
@@ -716,7 +753,7 @@ func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected 1 member expression source resolution, got %d", count)
 	}

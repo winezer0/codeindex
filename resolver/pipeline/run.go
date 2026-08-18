@@ -39,9 +39,9 @@ type PassTiming struct {
 }
 
 // Run executes cross-file graph-level resolution for this repository, excluding external semantic enhancement.
-func Run(input Input) Result {
+func Run(input Input) (Result, error) {
 	if input.Graph == nil {
-		return Result{}
+		return Result{}, nil
 	}
 	ctx := input.Context
 	if ctx == nil {
@@ -68,68 +68,97 @@ func Run(input Input) Result {
 	defer mu.Unlock()
 
 	result := Result{Resolver: r}
-	runPass := func(name string, pass func() int) {
+	runPass := func(name string, pass func() (int, error)) error {
 		if ctx.Err() != nil {
-			return
+			return ctx.Err()
 		}
 		started := time.Now()
-		resolved := pass()
+		resolved, err := pass()
+		if err != nil {
+			return err
+		}
 		result.Resolved += resolved
 		result.Passes = append(result.Passes, PassTiming{Name: name, Elapsed: time.Since(started), Resolved: resolved})
+		return nil
 	}
-	runPass("resolve_unresolved", r.ResolveAll)
-	runPass("materialize_params", func() int { dataflow.MaterializeParams(ctx, input.Graph); return 0 })
-	runPass("infer_implements", r.InferImplements)
-	runPass("infer_overrides", r.InferOverrides)
-	runPass("bind_bare_names", r.BindBareNames)
-	runPass("rebind_receivers", r.RebindReceivers)
-	runPass("synthesize_external_calls", r.SynthesizeExternalCalls)
-	runPass("resolve_post_external_calls", r.ResolveAll)
-	runPass("rebind_receiver_calls", r.RebindReceiverCalls)
-	runPass("normalize_external_call_provenance", r.NormalizeExternalCallProvenance)
-	runPass("resolve_post_rebind", r.ResolveAll)
-	runPass("resolve_language_builtins", func() int { return passes.ResolveLanguageBuiltins(ctx, r.Graph()) })
+	passesToRun := []struct {
+		name string
+		pass func() (int, error)
+	}{
+		{"resolve_unresolved", r.ResolveAll},
+		{"materialize_params", func() (int, error) { return 0, dataflow.MaterializeParams(ctx, input.Graph) }},
+		{"infer_implements", r.InferImplements}, {"infer_overrides", r.InferOverrides},
+		{"bind_bare_names", r.BindBareNames}, {"rebind_receivers", r.RebindReceivers},
+		{"synthesize_external_calls", r.SynthesizeExternalCalls}, {"resolve_post_external_calls", r.ResolveAll},
+		{"rebind_receiver_calls", r.RebindReceiverCalls}, {"normalize_external_call_provenance", r.NormalizeExternalCallProvenance},
+		{"resolve_post_rebind", r.ResolveAll},
+		{"resolve_language_builtins", func() (int, error) { return passes.ResolveLanguageBuiltins(ctx, r.Graph()) }},
+	}
+	for _, pass := range passesToRun {
+		if err := runPass(pass.name, pass.pass); err != nil {
+			return result, err
+		}
+	}
 
-	cr := crossrepo.NewCrossRepoResolverWithContext(ctx, r.Graph())
+	cr, err := crossrepo.NewCrossRepoResolverWithContext(ctx, r.Graph())
+	if err != nil {
+		return result, err
+	}
 	if ctx.Err() != nil {
-		return result
+		return result, ctx.Err()
 	}
 	if input.WorkspaceMembership != nil {
 		cr.SetWorkspaceMembership(func(repoPrefix string) string {
 			return input.WorkspaceMembership(repoPrefix)
 		})
 	}
-	runPass("resolve_cross_repo", cr.ResolveAll)
-	runPass("resolve_speculative_dispatch", r.ResolveSpeculativeDispatch)
-	runPass("guard_cross_package_calls", func() int { return passes.GuardCrossPackageCalls(r.Graph()) })
-	return result
+	if err := runPass("resolve_cross_repo", cr.ResolveAll); err != nil {
+		return result, err
+	}
+	if err := runPass("resolve_speculative_dispatch", r.ResolveSpeculativeDispatch); err != nil {
+		return result, err
+	}
+	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(r.Graph()) }); err != nil {
+		return result, err
+	}
+	return result, nil
 }
 
 // RunCrossRepoFinalize performs multi-repository global resolution finalization, handling only cross-repo binding and global guards.
-func RunCrossRepoFinalize(input Input) Result {
+func RunCrossRepoFinalize(input Input) (Result, error) {
 	if input.Graph == nil {
-		return Result{}
+		return Result{}, nil
 	}
 	ctx := input.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if err := ctx.Err(); err != nil {
-		return Result{Resolver: input.Resolver}
+		return Result{Resolver: input.Resolver}, err
 	}
 	mu := input.Graph.ResolveMutex()
 	mu.Lock()
 	defer mu.Unlock()
-	cr := crossrepo.NewCrossRepoResolverWithContext(ctx, input.Graph)
+	cr, err := crossrepo.NewCrossRepoResolverWithContext(ctx, input.Graph)
+	if err != nil {
+		return Result{Resolver: input.Resolver}, err
+	}
 	if input.WorkspaceMembership != nil {
 		cr.SetWorkspaceMembership(func(repoPrefix string) string {
 			return input.WorkspaceMembership(repoPrefix)
 		})
 	}
 	if err := ctx.Err(); err != nil {
-		return Result{Resolver: input.Resolver}
+		return Result{Resolver: input.Resolver}, err
 	}
-	total := cr.ResolveAll()
-	total += passes.GuardCrossPackageCalls(input.Graph)
-	return Result{Resolver: input.Resolver, Resolved: total}
+	total, err := cr.ResolveAll()
+	if err != nil {
+		return Result{Resolver: input.Resolver, Resolved: total}, err
+	}
+	guarded, err := passes.GuardCrossPackageCalls(input.Graph)
+	if err != nil {
+		return Result{Resolver: input.Resolver, Resolved: total}, err
+	}
+	total += guarded
+	return Result{Resolver: input.Resolver, Resolved: total}, nil
 }

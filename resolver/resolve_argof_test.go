@@ -36,7 +36,7 @@ func TestResolveArgOfByCallsiteFollowsResolvedCall(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count == 0 {
 		t.Fatal("expected arg_of callsite alignment")
 	}
@@ -78,7 +78,7 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected arg_of promotion, got %d", count)
 	}
@@ -112,7 +112,7 @@ func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected returns_to promotion, got %d", count)
 	}

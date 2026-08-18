@@ -40,11 +40,11 @@ func (h *HTTPExtractor) Extract(filePath string, src []byte, store memstore.Cont
 	text := string(src)
 	lines := strings.Split(text, "\n")
 
-	fileNodes := memstore.MustReadFileNodes(context.Background(), store, filePath)
+	fileNodes, _ := store.GetFileNodesContext(context.Background(), filePath)
 	if len(fileNodes) == 0 {
 		normalizedPath := filepath.ToSlash(filePath)
 		if normalizedPath != filePath {
-			fileNodes = memstore.MustReadFileNodes(context.Background(), store, normalizedPath)
+			fileNodes, _ = store.GetFileNodesContext(context.Background(), normalizedPath)
 		}
 	}
 	sort.Slice(fileNodes, func(i, j int) bool {

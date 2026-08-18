@@ -7,6 +7,24 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func mustCalleeBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, depth int) []EpistemicBoundary {
+	t.Helper()
+	got, err := CalleeBoundaries(g, ids, depth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func mustCallerBoundaries(t *testing.T, g *graph_memory.Graph, ids []string, depth int) []EpistemicBoundary {
+	t.Helper()
+	got, err := CallerBoundaries(g, ids, depth)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
 func boundaryGraph() *graph_memory.Graph {
 	g := graph_memory.New()
 	for _, id := range []string{"A", "B", "C"} {
@@ -23,7 +41,7 @@ func boundaryGraph() *graph_memory.Graph {
 
 func TestCalleeBoundaries(t *testing.T) {
 	g := boundaryGraph()
-	bs := CalleeBoundaries(g, []string{"B", "C"}, 0)
+	bs := mustCalleeBoundaries(t, g, []string{"B", "C"}, 0)
 	if len(bs) != 2 {
 		t.Fatalf("expected 2 callee boundaries, got %d: %+v", len(bs), bs)
 	}
@@ -44,7 +62,7 @@ func TestCalleeBoundaries(t *testing.T) {
 
 func TestCallerBoundaries(t *testing.T) {
 	g := boundaryGraph()
-	bs := CallerBoundaries(g, []string{"A"}, 0)
+	bs := mustCallerBoundaries(t, g, []string{"A"}, 0)
 	if len(bs) != 1 {
 		t.Fatalf("expected 1 caller boundary, got %d: %+v", len(bs), bs)
 	}
@@ -53,7 +71,7 @@ func TestCallerBoundaries(t *testing.T) {
 		t.Errorf("unexpected boundary: %+v", b)
 	}
 	// A method that implements nothing has no caller boundary.
-	if got := CallerBoundaries(g, []string{"B"}, 0); len(got) != 0 {
+	if got := mustCallerBoundaries(t, g, []string{"B"}, 0); len(got) != 0 {
 		t.Errorf("expected no boundary for non-implementing node, got %+v", got)
 	}
 }

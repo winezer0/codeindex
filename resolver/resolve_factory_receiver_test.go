@@ -51,7 +51,7 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 		},
 	)
 
-	if count := New(store).ResolveAll(); count == 0 {
+	if count := mustResolveAll(t, New(store)); count == 0 {
 		t.Fatal("expected factory receiver resolution")
 	}
 	resolved := graph_testutil.OutEdges(t, context.Background(), store, caller.ID)

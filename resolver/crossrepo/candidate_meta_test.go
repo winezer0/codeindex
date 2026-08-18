@@ -17,9 +17,9 @@ func TestCrossRepoCallAmbiguousFallbackRecordsCandidates(t *testing.T) {
 	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls}
 	g.AddEdge(edge)
 
-	cr := NewCrossRepoResolver(g)
+	cr := mustNewCrossRepoResolver(t, g)
 	cr.SetWorkspaceMembership(func(repoPrefix string) string { return "myapp" })
-	cr.ResolveAll()
+	mustResolveAll(t, cr)
 
 	assert.Contains(t, []string{"repo_a/pkg.Process", "repo_c/pkg.Process"}, edge.To)
 	assert.Equal(t, 2, edge.Meta[basetypes.MetaCandidateCount])

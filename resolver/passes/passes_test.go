@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 
 	"github.com/winezer0/codeindex/enrich/importlink"
@@ -24,6 +25,78 @@ func makeTestEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 
 func newPassStore() *graph_memory.Graph {
 	return graph_memory.New()
+}
+
+func mustBindBareNameScopeRefs(t *testing.T, ctx context.Context, g graph_store.Store) int {
+	t.Helper()
+	count, err := BindBareNameScopeRefs(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustSynthesizeExternalCalls(t *testing.T, ctx context.Context, g graph_store.Store) int {
+	t.Helper()
+	count, err := SynthesizeExternalCalls(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustResolveBuiltins(t *testing.T, ctx context.Context, g graph_store.Store) int {
+	t.Helper()
+	count, err := ResolveBuiltins(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustNormalizeExternalCallProvenance(t *testing.T, ctx context.Context, g graph_store.Store) int {
+	t.Helper()
+	count, err := NormalizeExternalCallProvenance(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustInferImplements(t *testing.T, ctx context.Context, g graph_store.Store) int {
+	t.Helper()
+	count, err := InferImplements(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustInferOverrides(t *testing.T, ctx context.Context, g graph_store.Store) int {
+	t.Helper()
+	count, err := InferOverrides(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustResolveSpeculativeDispatch(t *testing.T, ctx context.Context, g graph_store.Store) int {
+	t.Helper()
+	count, err := ResolveSpeculativeDispatch(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func mustBuildImportClosure(t *testing.T, g graph_store.Store) map[string]map[string]struct{} {
+	t.Helper()
+	got, err := buildImportClosure(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
 func makeUnresolvedBareName(name string) string {
@@ -49,7 +122,7 @@ func TestBindBareName_Basic(t *testing.T) {
 	edge := &basetypes.Edge{From: callerID, To: makeUnresolvedBareName("req"), Kind: basetypes.EdgeReads}
 	g.AddEdge(edge)
 
-	count := BindBareNameScopeRefs(context.Background(), g)
+	count := mustBindBareNameScopeRefs(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 rewrite, got %d", count)
 	}
@@ -73,7 +146,7 @@ func TestBindBareName_ParamFallback(t *testing.T) {
 	edge := &basetypes.Edge{From: localID, To: makeUnresolvedBareName("req"), Kind: basetypes.EdgeReads}
 	g.AddEdge(edge)
 
-	count := BindBareNameScopeRefs(context.Background(), g)
+	count := mustBindBareNameScopeRefs(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 rewrite, got %d", count)
 	}
@@ -91,7 +164,7 @@ func TestBindBareName_NoMatch(t *testing.T) {
 	edge := &basetypes.Edge{From: owner, To: unresolved, Kind: basetypes.EdgeReads}
 	g.AddEdge(edge)
 
-	count := BindBareNameScopeRefs(context.Background(), g)
+	count := mustBindBareNameScopeRefs(t, context.Background(), g)
 	if count != 0 {
 		t.Fatalf("expected 0 rewrites, got %d", count)
 	}
@@ -102,7 +175,7 @@ func TestBindBareName_NoMatch(t *testing.T) {
 
 func TestBindBareName_EmptyGraph(t *testing.T) {
 	g := newPassStore()
-	count := BindBareNameScopeRefs(context.Background(), g)
+	count := mustBindBareNameScopeRefs(t, context.Background(), g)
 	if count != 0 {
 		t.Fatalf("expected 0 for empty graph, got %d", count)
 	}
@@ -117,7 +190,7 @@ func TestSynthesizeExternalCalls_SkipNonExternal(t *testing.T) {
 	}
 	g.AddEdge(edge)
 
-	count := SynthesizeExternalCalls(context.Background(), g)
+	count := mustSynthesizeExternalCalls(t, context.Background(), g)
 	if count != 0 {
 		t.Fatalf("expected 0 synthesized, got %d", count)
 	}
@@ -129,7 +202,7 @@ func TestResolveBuiltins_RewritesCanonicalUnresolvedBareName(t *testing.T) {
 	edge := &basetypes.Edge{From: "fn", To: makeUnresolvedBareName("make"), Kind: basetypes.EdgeCalls}
 	g.AddEdge(edge)
 
-	count := ResolveBuiltins(context.Background(), g)
+	count := mustResolveBuiltins(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 builtin rewrite, got %d", count)
 	}
@@ -151,7 +224,7 @@ func TestResolveBuiltins_RewritesTypedFunctionTarget(t *testing.T) {
 	edge := &basetypes.Edge{From: "fn", To: makeUnresolvedNamed(basetypes.KindFunction, "make"), Kind: basetypes.EdgeCalls}
 	g.AddEdge(edge)
 
-	count := ResolveBuiltins(context.Background(), g)
+	count := mustResolveBuiltins(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 builtin rewrite, got %d", count)
 	}
@@ -213,7 +286,7 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 	}
 	g.AddEdge(edge)
 
-	count := SynthesizeExternalCalls(context.Background(), g)
+	count := mustSynthesizeExternalCalls(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 synthesized edge, got %d", count)
 	}
@@ -261,7 +334,7 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 	}
 	g.AddEdge(edge)
 
-	count := SynthesizeExternalCalls(context.Background(), g)
+	count := mustSynthesizeExternalCalls(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 synthesized edge, got %d", count)
 	}
@@ -305,7 +378,7 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 	}
 	g.AddEdge(edge)
 
-	if got := SynthesizeExternalCalls(context.Background(), g); got != 1 {
+	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one synthesized edge, got %d", got)
 	}
 	if edge.Origin != basetypes.OriginASTInferred {
@@ -326,7 +399,7 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 		Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched, Confidence: resolverconfidence.GlobalFallback,
 	}
 	g.AddEdge(edge)
-	if got := NormalizeExternalCallProvenance(context.Background(), g); got != 1 {
+	if got := mustNormalizeExternalCallProvenance(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one upgrade, got %d", got)
 	}
 	if edge.Origin != basetypes.OriginASTInferred || edge.Source != basetypes.SourceStd {
@@ -359,7 +432,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	}
 	g.AddEdge(edge)
 
-	count := SynthesizeExternalCalls(context.Background(), g)
+	count := mustSynthesizeExternalCalls(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 synthesized edge, got %d", count)
 	}
@@ -432,7 +505,7 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	}
 	g.AddEdge(edge)
 
-	count := SynthesizeExternalCalls(context.Background(), g)
+	count := mustSynthesizeExternalCalls(t, context.Background(), g)
 	if count != 0 {
 		t.Fatalf("expected 0 synthesized edges, got %d", count)
 	}
@@ -461,7 +534,7 @@ func TestInferImplements_Basic(t *testing.T) {
 	g.AddNode(makeTestNode("MyType.Method1", basetypes.KindMethod, "Method1", "types.go"))
 	g.AddNode(makeTestNode("MyIface.Method1", basetypes.KindMethod, "Method1", "types.go"))
 
-	count := InferImplements(context.Background(), g)
+	count := mustInferImplements(t, context.Background(), g)
 	if count < 0 {
 		t.Fatalf("InferImplements should not return negative, got %d", count)
 	}
@@ -469,7 +542,7 @@ func TestInferImplements_Basic(t *testing.T) {
 
 func TestInferImplements_EmptyGraph(t *testing.T) {
 	g := newPassStore()
-	count := InferImplements(context.Background(), g)
+	count := mustInferImplements(t, context.Background(), g)
 	if count != 0 {
 		t.Fatalf("expected 0 for empty graph, got %d", count)
 	}
@@ -501,7 +574,7 @@ func TestInferImplements_DuplicateInterfaceNames(t *testing.T) {
 
 	stores := []*graph_memory.Graph{build(false), build(true)}
 	for _, store := range stores {
-		if got := InferImplements(context.Background(), store); got != 1 {
+		if got := mustInferImplements(t, context.Background(), store); got != 1 {
 			t.Fatalf("InferImplements count = %d, want 1", got)
 		}
 	}
@@ -521,7 +594,7 @@ func TestInferOverrides_Basic(t *testing.T) {
 	g.AddNode(makeTestNode("Child.DoStuff", basetypes.KindMethod, "DoStuff", "types.go"))
 	g.AddNode(makeTestNode("Parent.DoStuff", basetypes.KindMethod, "DoStuff", "types.go"))
 
-	count := InferOverrides(context.Background(), g)
+	count := mustInferOverrides(t, context.Background(), g)
 	if count < 0 {
 		t.Fatalf("InferOverrides should not return negative, got %d", count)
 	}
@@ -529,7 +602,7 @@ func TestInferOverrides_Basic(t *testing.T) {
 
 func TestInferOverrides_EmptyGraph(t *testing.T) {
 	g := newPassStore()
-	count := InferOverrides(context.Background(), g)
+	count := mustInferOverrides(t, context.Background(), g)
 	if count != 0 {
 		t.Fatalf("expected 0 for empty graph, got %d", count)
 	}
@@ -537,14 +610,14 @@ func TestInferOverrides_EmptyGraph(t *testing.T) {
 
 func TestResolveSpeculativeDispatch_EmptyGraph(t *testing.T) {
 	g := newPassStore()
-	count := ResolveSpeculativeDispatch(context.Background(), g)
+	count := mustResolveSpeculativeDispatch(t, context.Background(), g)
 	if count != 0 {
 		t.Fatalf("expected 0 for empty graph, got %d", count)
 	}
 }
 
 func TestResolveSpeculativeDispatch_NilStore(t *testing.T) {
-	count := ResolveSpeculativeDispatch(context.Background(), nil)
+	count := mustResolveSpeculativeDispatch(t, context.Background(), nil)
 	if count != 0 {
 		t.Fatalf("expected 0 for nil store, got %d", count)
 	}
@@ -562,7 +635,7 @@ func TestResolveSpeculativeDispatch_WithSpeculativeShape(t *testing.T) {
 	}
 	g.AddEdge(edge)
 
-	count := ResolveSpeculativeDispatch(context.Background(), g)
+	count := mustResolveSpeculativeDispatch(t, context.Background(), g)
 	if count < 0 {
 		t.Fatalf("expected non-negative count, got %d", count)
 	}
@@ -624,7 +697,7 @@ func TestBindBareName_RewritesTypedUnresolvedTarget(t *testing.T) {
 	edge := &basetypes.Edge{From: owner, To: makeUnresolvedNamed(basetypes.KindLocal, "req"), Kind: basetypes.EdgeReads}
 	g.AddEdge(edge)
 
-	count := BindBareNameScopeRefs(context.Background(), g)
+	count := mustBindBareNameScopeRefs(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 rewrite, got %d", count)
 	}
@@ -649,7 +722,7 @@ func TestResolveSpeculativeDispatch_TreatsCanonicalUnresolvedAsUnresolved(t *tes
 	}
 	g.AddEdge(edge)
 
-	count := ResolveSpeculativeDispatch(context.Background(), g)
+	count := mustResolveSpeculativeDispatch(t, context.Background(), g)
 	if count != 1 {
 		t.Fatalf("expected 1 speculative edge, got %d", count)
 	}
@@ -669,7 +742,7 @@ func TestGuardCrossPackageCalls_IgnoresCanonicalExternalImportTargets(t *testing
 	}.ToNodeID()
 	g.AddEdge(&basetypes.Edge{From: "imp", To: externalImportTo, Kind: basetypes.EdgeImports, SourceFile: "main.go"})
 
-	closure := buildImportClosure(g)
+	closure := mustBuildImportClosure(t, g)
 	if dirs, ok := closure["main.go"]; ok && len(dirs) > 1 {
 		t.Fatalf("expected no external import directory expansion, got %d dirs", len(dirs))
 	}

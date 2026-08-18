@@ -1,9 +1,6 @@
 package resolver
 
 import (
-	"context"
-
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -48,7 +45,7 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 		return ""
 	}
 	types := make(map[string]struct{})
-	for _, ownerEdge := range graph_store.ReadInEdgesOrZero(context.Background(), r.graph, caller.ID) {
+	for _, ownerEdge := range ctx.inEdgesByNode[caller.ID] {
 		if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
@@ -56,7 +53,7 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 		if !receiverLocalInCall(local, call) {
 			continue
 		}
-		for _, binding := range graph_store.ReadInEdgesOrZero(context.Background(), r.graph, local.ID) {
+		for _, binding := range ctx.inEdgesByNode[local.ID] {
 			if !isPriorReturnsTo(binding, call) {
 				continue
 			}
@@ -144,9 +141,9 @@ func externalMethod(receiverType, methodName string, edge *basetypes.Edge) (exte
 }
 
 // resolveExternalMethod creates a canonical external method node for a typed receiver.
-func (r *Resolver) resolveExternalMethod(edge *basetypes.Edge, spec externalMethodSpec) bool {
+func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.Edge, spec externalMethodSpec) (bool, error) {
 	if r == nil || r.graph == nil || edge == nil || spec.pkgName == "" || spec.methodName == "" {
-		return false
+		return false, nil
 	}
 	qualName := spec.pkgName + "." + spec.receiverType + "." + spec.methodName
 	node := &basetypes.Node{
@@ -160,14 +157,15 @@ func (r *Resolver) resolveExternalMethod(edge *basetypes.Edge, spec externalMeth
 		Meta:     syntheticNodeMeta(basetypes.SourceStd, map[string]any{"external_call": true}),
 	}
 	node.ID = node.NodeID()
-	if graph_store.ReadNodeOrZero(r.runContext(), r.graph, node.ID) == nil {
+	if ctx.nodeByID[node.ID] == nil {
 		if err := r.graph.AddNodeContext(r.runContext(), node); err != nil {
-			return false
+			return false, err
 		}
+		ctx.nodeByID[node.ID] = node
 	}
 	edge.To = node.ID
 	edge.Source = basetypes.SourceStd
 	edge.Confidence = ConfidenceReceiverType
 	edge.Origin = basetypes.OriginASTResolved
-	return true
+	return true, nil
 }

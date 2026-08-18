@@ -38,24 +38,30 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 }
 
 // resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
-func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) bool {
-	r.applyImportBinding(edge, &target)
+func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) (bool, error) {
+	if err := r.applyImportBinding(edge, &target); err != nil {
+		return false, err
+	}
 	methodName := target.Method
 	if methodName == "" {
 		methodName = target.Name
 	}
 	if methodName == "" {
-		return false
+		return false, nil
 	}
 	if stdlib.IsStdLib(target.Language, target.PkgName) ||
 		(target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName)) {
-		return resolveStructuredExternalCall(edge, target)
+		return resolveStructuredExternalCall(edge, target), nil
 	}
 	if edge.Kind == basetypes.EdgeCalls && edgeReceiverType(edge) != "" {
-		if r.resolveReceiverCall(ctx, edge, methodName) {
-			return true
+		resolved, err := r.resolveReceiverCall(ctx, edge, methodName)
+		if err != nil {
+			return false, err
 		}
-		return r.resolveUnmatchedReceiverCall(edge, target, methodName)
+		if resolved {
+			return true, nil
+		}
+		return r.resolveUnmatchedReceiverCall(ctx, edge, target, methodName)
 	}
 	caller := r.callerNode(ctx, edge)
 	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[methodName], languageHint(edge, caller))
@@ -64,27 +70,27 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	}
 	if len(candidates) == 0 {
 		if resolveStructuredExternalCall(edge, target) {
-			return true
+			return true, nil
 		}
-		return false
+		return false, nil
 	}
 	callerRepo := callerPkgName(caller)
 	if candidate := importedPathCandidate(candidates, callerRepo, target.PkgName); candidate != nil {
-		return rewriteResolvedTarget(edge, candidate, ConfidenceImportPath)
+		return rewriteResolvedTarget(edge, candidate, ConfidenceImportPath), nil
 	}
 	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[canonicalGraphPath(callerFilePath(caller, edge))]); candidate != nil {
-		return rewriteResolvedTarget(edge, candidate, ConfidenceReachableImport)
+		return rewriteResolvedTarget(edge, candidate, ConfidenceReachableImport), nil
 	}
 	if candidate := repositoryCandidate(candidates, callerRepo); candidate != nil {
-		return rewriteTextTarget(edge, candidate, candidates, ConfidenceRepositoryFallback, "resolve_imported_call_repo_fallback")
+		return rewriteTextTarget(edge, candidate, candidates, ConfidenceRepositoryFallback, "resolve_imported_call_repo_fallback"), nil
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, true); scoped && candidate != nil {
-		return rewriteTextTarget(edge, candidate, candidates, ConfidenceWorkspaceMatch, "resolve_imported_call_workspace")
+		return rewriteTextTarget(edge, candidate, candidates, ConfidenceWorkspaceMatch, "resolve_imported_call_workspace"), nil
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, false); scoped {
-		return rewriteTextTarget(edge, candidate, candidates, ConfidenceGlobalFallback, "resolve_imported_call_workspace_fallback")
+		return rewriteTextTarget(edge, candidate, candidates, ConfidenceGlobalFallback, "resolve_imported_call_workspace_fallback"), nil
 	}
-	return rewriteTextTarget(edge, candidates[0], candidates, ConfidenceGlobalFallback, "resolve_imported_call_fallback")
+	return rewriteTextTarget(edge, candidates[0], candidates, ConfidenceGlobalFallback, "resolve_imported_call_fallback"), nil
 }
 
 // resolveStructuredExternalCall materializes an imported external call when no

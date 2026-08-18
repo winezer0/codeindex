@@ -14,7 +14,7 @@ $forbidden = @(
     "\bEdgeQueryReader\b",
     "tools/contract",
     "\bGraphMutationPort\b",
-    "(?:graph_store|memstore)\.Read(?![A-Za-z0-9_]*(?:Strict|OrZero)\b)",
+    "(?:graph_store|memstore)\.Read(?![A-Za-z0-9_]*Strict\b)",
     "contract_aliases\.go"
 )
 

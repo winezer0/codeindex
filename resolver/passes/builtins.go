@@ -9,9 +9,13 @@ import (
 )
 
 // ResolveBuiltins resolves Go builtin identifiers (make, new, panic, etc.) to canonical nodes.
-func ResolveBuiltins(ctx context.Context, g graph_store.Store) int {
+func ResolveBuiltins(ctx context.Context, g graph_store.Store) (int, error) {
 	count := 0
-	for _, e := range graph_store.ReadAllEdgesOrZero(ctx, g) {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range edges {
 		if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
 			continue
 		}
@@ -23,10 +27,17 @@ func ResolveBuiltins(ctx context.Context, g graph_store.Store) int {
 			tn := builtin.MakeToNode(basetypes.LanguageGo, target)
 			canonID := tn.ToNodeID()
 			changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
-			if err != nil || !changed {
+			if err != nil {
+				return count, err
+			}
+			if !changed {
 				continue
 			}
-			if graph_store.ReadNodeOrZero(ctx, g, canonID) == nil {
+			node, err := graph_store.ReadNodeStrict(ctx, g, canonID)
+			if err != nil {
+				return count, err
+			}
+			if node == nil {
 				if err := g.AddNodeContext(ctx, &basetypes.Node{
 					ID:       canonID,
 					Kind:     tn.NodeKind,
@@ -36,13 +47,13 @@ func ResolveBuiltins(ctx context.Context, g graph_store.Store) int {
 						basetypes.MetaBuiltin: true,
 					},
 				}); err != nil {
-					return count
+					return count, err
 				}
 			}
 			count++
 		}
 	}
-	return count
+	return count, nil
 }
 
 func builtinTarget(nodeID string) string {

@@ -63,7 +63,11 @@ func (idx *Indexer) prepareContextContract() (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("read repo index state: %w", err)
 	}
-	stale := !found && graph_store.ReadNodeCountOrZero(context.Background(), idx.graph) > 0
+	nodeCount, err := graph_store.ReadNodeCountStrict(context.Background(), idx.graph)
+	if err != nil {
+		return false, fmt.Errorf("read graph node count: %w", err)
+	}
+	stale := !found && nodeCount > 0
 	if found {
 		stale = ContextContractStale(state.ExtractorVersions)
 	}

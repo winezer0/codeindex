@@ -23,29 +23,32 @@ func newScopeCache(g graph_store.Store) *scopeCache {
 	}
 }
 
-func (c *scopeCache) CachedGetNodeByQualName(ctx context.Context, qualName string) *basetypes.Node {
+func (c *scopeCache) CachedGetNodeByQualName(ctx context.Context, qualName string) (*basetypes.Node, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if n, ok := c.nodeByQualName[qualName]; ok {
 		if n != nil {
-			return n
+			return n, nil
 		}
-		return nil
+		return nil, nil
 	}
-	n := graph_store.ReadNodeByQualNameOrZero(ctx, c.store, qualName)
+	n, err := graph_store.ReadNodeByQualNameStrict(ctx, c.store, qualName)
+	if err != nil { return nil, err }
 	c.nodeByQualName[qualName] = n
-	return n
+	return n, nil
 }
 
-func (c *scopeCache) Candidates(ctx context.Context, wsID, name string) []*basetypes.Node {
+func (c *scopeCache) Candidates(ctx context.Context, wsID, name string) ([]*basetypes.Node, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	cacheKey := wsID + "\x00" + name
 	if cached, ok := c.candidatesBySymbol[cacheKey]; ok {
-		return cached
+		return cached, nil
 	}
 	var result []*basetypes.Node
-	for _, n := range graph_store.ReadNodesByNameOrZero(ctx, c.store, name) {
+	nodes, err := graph_store.ReadNodesByNameStrict(ctx, c.store, name)
+	if err != nil { return nil, err }
+	for _, n := range nodes {
 		if n == nil {
 			continue
 		}
@@ -55,13 +58,15 @@ func (c *scopeCache) Candidates(ctx context.Context, wsID, name string) []*baset
 		if isCanonicalUnresolvedTarget(n.ID) || isCanonicalExternalTarget(n.ID) {
 			continue
 		}
-		if wsID != "" && !sameWorkspace(ctx, c.store, n.ID, wsID) {
-			continue
+		if wsID != "" {
+			same, err := sameWorkspace(ctx, c.store, n.ID, wsID)
+			if err != nil { return nil, err }
+			if !same { continue }
 		}
 		result = append(result, n)
 	}
 	c.candidatesBySymbol[cacheKey] = result
-	return result
+	return result, nil
 }
 
 func From(g graph_store.Store) *scopeCache {

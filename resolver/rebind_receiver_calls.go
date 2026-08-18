@@ -6,17 +6,24 @@ import (
 )
 
 // RebindReceiverCalls reruns receiver-based call binding after graph enrichment passes complete.
-func (r *Resolver) RebindReceiverCalls() int {
+func (r *Resolver) RebindReceiverCalls() (int, error) {
 	if r == nil || r.graph == nil {
-		return 0
+		return 0, nil
 	}
 	runCtx := r.runContext()
-	ctx := buildResolverContext(runCtx, r.graph)
+	ctx, err := buildResolverContext(runCtx, r.graph)
+	if err != nil {
+		return 0, err
+	}
 	count := 0
 	var batch []graph_store.EdgeReindex
-	for _, edge := range graph_store.ReadAllEdgesOrZero(runCtx, r.graph) {
+	edges, err := graph_store.ReadAllEdgesStrict(runCtx, r.graph)
+	if err != nil {
+		return 0, err
+	}
+	for _, edge := range edges {
 		if err := runCtx.Err(); err != nil {
-			return count
+			return count, err
 		}
 		if edge.Kind != basetypes.EdgeCalls || !shouldResolveReceiverCall(ctx, edge) {
 			continue
@@ -26,7 +33,11 @@ func (r *Resolver) RebindReceiverCalls() int {
 			continue
 		}
 		oldTo := edge.To
-		if !r.resolveReceiverCall(ctx, edge, targetName) || edge.To == oldTo {
+		resolved, err := r.resolveReceiverCall(ctx, edge, targetName)
+		if err != nil {
+			return count, err
+		}
+		if !resolved || edge.To == oldTo {
 			continue
 		}
 		batch = append(batch, graph_store.EdgeReindex{Edge: edge, OldTo: oldTo})
@@ -34,8 +45,8 @@ func (r *Resolver) RebindReceiverCalls() int {
 	}
 	if len(batch) > 0 {
 		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
-			return count
+			return count, err
 		}
 	}
-	return count
+	return count, nil
 }

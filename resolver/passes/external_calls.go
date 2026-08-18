@@ -13,24 +13,34 @@ import (
 
 // SynthesizeExternalCalls creates placeholder nodes for calls to unindexed external packages.
 // Returns the number of edges redirected to synthesized nodes.
-func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) int {
+func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) (int, error) {
 	if g == nil {
-		return 0
+		return 0, nil
 	}
 	synthesized := 0
 	var reindexBatch []graph_store.EdgeReindex
-	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeCalls) {
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
+	if err != nil {
+		return 0, err
+	}
+	for e := range edges {
 		source, ok := externalTargetSource(e)
 		if !ok {
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
-			ensureExternalCallNode(ctx, g, e, source)
+			if err := ensureExternalCallNode(ctx, g, e, source); err != nil {
+				return synthesized, err
+			}
 			normalizeExternalEdgeProvenance(e)
 			e.Source = source
 			continue
 		}
-		if isCanonicalExternalCallTarget(e.To, g) {
+		canonical, err := isCanonicalExternalCallTarget(e.To, g)
+		if err != nil {
+			return synthesized, err
+		}
+		if canonical {
 			normalizeExternalEdgeProvenance(e)
 			if e.Source == "" || basetypes.IsTransientSource(e.Source) {
 				e.Source = source
@@ -42,7 +52,9 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) int {
 			continue
 		}
 		nodeID := toNode.ToNodeID()
-		addExternalCallNode(ctx, g, toNode, source)
+		if err := addExternalCallNode(ctx, g, toNode, source); err != nil {
+			return synthesized, err
+		}
 		oldTo := e.To
 		e.To = nodeID
 		e.Source = source
@@ -52,27 +64,31 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.Store) int {
 	}
 	if len(reindexBatch) > 0 {
 		if err := g.ReindexEdgesContext(ctx, reindexBatch); err != nil {
-			return 0
+			return 0, err
 		}
 	}
-	return synthesized
+	return synthesized, nil
 }
 
 // NormalizeExternalCallProvenance upgrades structured standard-library calls
 // that were already materialized by another resolver pass.
-func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.Store) int {
+func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.Store) (int, error) {
 	if g == nil {
-		return 0
+		return 0, nil
 	}
 	updated := 0
 	calls := make(map[string][]*basetypes.Edge)
-	for _, edge := range graph_store.ReadAllEdgesOrZero(ctx, g) {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
+	if err != nil {
+		return 0, err
+	}
+	for _, edge := range edges {
 		if edge != nil && edge.Kind == basetypes.EdgeCalls {
 			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
 			calls[key] = append(calls[key], edge)
 		}
 	}
-	for _, edge := range graph_store.ReadAllEdgesOrZero(ctx, g) {
+	for _, edge := range edges {
 		if edge == nil {
 			continue
 		}
@@ -96,7 +112,7 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.Store) i
 		edge.Confidence = resolverconfidence.RepositoryFallback
 		updated++
 	}
-	return updated
+	return updated, nil
 }
 
 // isStructuredStandardLibraryCall identifies resolved external call targets
@@ -153,22 +169,29 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 }
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
-func ensureExternalCallNode(ctx context.Context, g graph_store.Store, e *basetypes.Edge, source string) {
+func ensureExternalCallNode(ctx context.Context, g graph_store.Store, e *basetypes.Edge, source string) error {
 	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
-		return
+		return nil
 	}
-	addExternalCallNode(ctx, g, toNode, source)
+	if err := addExternalCallNode(ctx, g, toNode, source); err != nil {
+		return err
+	}
 	e.Source = source
+	return nil
 }
 
 // addExternalCallNode writes the external-call placeholder node.
-func addExternalCallNode(ctx context.Context, g graph_store.Store, toNode basetypes.ToNode, source string) {
+func addExternalCallNode(ctx context.Context, g graph_store.Store, toNode basetypes.ToNode, source string) error {
 	nodeID := toNode.ToNodeID()
-	if graph_store.ReadNodeOrZero(ctx, g, nodeID) != nil {
-		return
+	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
+	if err != nil {
+		return err
 	}
-	node := &basetypes.Node{
+	if node != nil {
+		return nil
+	}
+	node = &basetypes.Node{
 		ID:          nodeID,
 		Kind:        toNode.NodeKind,
 		Name:        toNode.Name,
@@ -189,7 +212,7 @@ func addExternalCallNode(ctx context.Context, g graph_store.Store, toNode basety
 	// This mirrors the parser-side NodeEmitter behaviour which calls UpdateQualName
 	// for every emitted node.
 	node.UpdateQualName(node.Name, node.Kind)
-	_ = g.AddNodeContext(ctx, node)
+	return g.AddNodeContext(ctx, node)
 }
 
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
@@ -216,24 +239,27 @@ func syntheticExternalCallMeta(source string, extra map[string]any) map[string]a
 	return meta
 }
 
-func isCanonicalExternalCallTarget(target string, g graph_store.Store) bool {
+func isCanonicalExternalCallTarget(target string, g graph_store.Store) (bool, error) {
 	tn := basetypes.ParseToNode(target)
 	if !tn.IsResolved || tn.PkgName == "" {
-		return false
+		return false, nil
 	}
 	if tn.NodeKind != basetypes.KindModule && tn.NodeKind != basetypes.KindFunction && tn.NodeKind != basetypes.KindMethod {
-		return false
+		return false, nil
 	}
-	node := graph_store.ReadNodeOrZero(context.Background(), g, target)
+	node, err := graph_store.ReadNodeStrict(context.Background(), g, target)
+	if err != nil {
+		return false, err
+	}
 	if node == nil || node.Meta == nil {
-		return false
+		return false, nil
 	}
 	synthetic, ok := node.Meta[basetypes.MetaSynthetic].(bool)
 	if !ok || !synthetic {
-		return false
+		return false, nil
 	}
 	externalCall, ok := node.Meta[basetypes.MetaExternalCall].(bool)
-	return ok && externalCall
+	return ok && externalCall, nil
 }
 
 func chooseExternalCallKind(oldTo basetypes.ToNode) basetypes.NodeKind {

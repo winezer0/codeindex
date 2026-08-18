@@ -59,21 +59,25 @@ func mergeCounts(target, source map[string]int) {
 }
 
 // BuildResolutionReport aggregates resolution status and confidence distribution based on structured edge fields.
-func BuildResolutionReport(graph graph_store.Store) ResolutionReport {
+func BuildResolutionReport(graph graph_store.Store) (ResolutionReport, error) {
 	report := ResolutionReport{
 		ByOrigin:         make(map[string]int),
 		ByConfidenceBand: make(map[string]int),
 	}
 	if graph == nil {
-		return report
+		return report, nil
 	}
-	for _, edge := range graph_store.ReadAllEdgesOrZero(context.Background(), graph) {
+	edges, err := graph_store.ReadAllEdgesStrict(context.Background(), graph)
+	if err != nil {
+		return report, err
+	}
+	for _, edge := range edges {
 		if edge == nil || edge.Kind == basetypes.EdgeImports {
 			continue
 		}
 		report.addEdge(edge)
 	}
-	return report
+	return report, nil
 }
 
 // addEdge counts a single non-import relation into the report.

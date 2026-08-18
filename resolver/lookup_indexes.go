@@ -17,7 +17,7 @@ type importedSymbol struct {
 	targetFileID string
 }
 
-func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
+func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) error {
 	add := func(callerFile, dir string) {
 		callerFile = canonicalGraphPath(callerFile)
 		dir = canonicalGraphPath(dir)
@@ -33,13 +33,21 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 		set[dir] = struct{}{}
 	}
 
-	for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, basetypes.KindFile) {
+	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
+	if err != nil {
+		return err
+	}
+	for n := range nodes {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
 
-	for e := range graph_store.ReadEdgesByKindOrZero(context.Background(), g, basetypes.EdgeImports) {
+	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeImports)
+	if err != nil {
+		return err
+	}
+	for e := range edges {
 		ctx.addImportAlias(e)
 		if e.To == "" {
 			continue
@@ -50,7 +58,11 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 			}
 			continue
 		}
-		if modulePath := localImportModulePath(g, e); modulePath != "" {
+		modulePath, err := localImportModulePath(g, e)
+		if err != nil {
+			return err
+		}
+		if modulePath != "" {
 			if files := ctx.dirIndex[modulePath]; len(files) > 0 {
 				add(e.SourceFile, canonicalGraphDir(files[0].FilePath))
 			}
@@ -61,7 +73,11 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 			if basetypes.IsExternalSource(e.Source) {
 				continue
 			}
-			if n := graph_store.ReadNodeOrZero(context.Background(), g, e.To); n != nil && n.Kind == basetypes.KindFile {
+			n, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+			if err != nil {
+				return err
+			}
+			if n != nil && n.Kind == basetypes.KindFile {
 				add(e.SourceFile, canonicalGraphDir(n.FilePath))
 			}
 			continue
@@ -78,6 +94,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.Store) {
 			add(e.SourceFile, importedDir)
 		}
 	}
+	return nil
 }
 
 func (ctx *ResolverContext) addReachableImportDir(sourceFile, importPath string, add func(string, string)) {
@@ -171,15 +188,18 @@ func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbo
 }
 
 // localImportModulePath returns the package path of a local import module.
-func localImportModulePath(g graph_store.Store, edge *basetypes.Edge) string {
+func localImportModulePath(g graph_store.Store, edge *basetypes.Edge) (string, error) {
 	if edge == nil || basetypes.IsExternalSource(edge.Source) {
-		return ""
+		return "", nil
 	}
-	target := graph_store.ReadNodeOrZero(context.Background(), g, edge.To)
+	target, err := graph_store.ReadNodeStrict(context.Background(), g, edge.To)
+	if err != nil {
+		return "", err
+	}
 	if target == nil || target.Kind != basetypes.KindModule {
-		return ""
+		return "", nil
 	}
-	return canonicalGraphPath(target.PkgName)
+	return canonicalGraphPath(target.PkgName), nil
 }
 
 func (ctx *ResolverContext) findFilesByLastDirComp(last string) []*basetypes.Node {

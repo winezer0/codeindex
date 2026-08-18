@@ -9,8 +9,12 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) {
-	for _, edge := range graph_store.ReadAllEdgesOrZero(context.Background(), g) {
+func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) error {
+	edges, err := graph_store.ReadAllEdgesStrict(context.Background(), g)
+	if err != nil {
+		return err
+	}
+	for _, edge := range edges {
 		if edge == nil || !isTypeRelationEdge(edge.Kind) {
 			continue
 		}
@@ -21,6 +25,7 @@ func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) {
 		}
 		ctx.addTypeParent(child, parent)
 	}
+	return nil
 }
 
 func (ctx *ResolverContext) addTypeParent(child, parent string) {
@@ -139,7 +144,11 @@ func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *base
 }
 
 func (r *Resolver) hasResolvedRelationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	for _, other := range graph_store.ReadOutEdgesOrZero(ctx.runContext(), r.graph, edge.From) {
+	edges, err := graph_store.ReadOutEdgesStrict(ctx.runContext(), r.graph, edge.From)
+	if err != nil {
+		return false
+	}
+	for _, other := range edges {
 		if other == nil || other == edge || other.Kind != edge.Kind || basetypes.IsUnresolvedTarget(other.To) {
 			continue
 		}

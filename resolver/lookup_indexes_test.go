@@ -20,13 +20,13 @@ func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 		Source: basetypes.SourceLocal, SourceFile: "src/main.cs",
 	})
 
-	ctx := buildResolverContext(context.Background(), store)
+	ctx := mustBuildResolverContext(t, context.Background(), store)
 
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
 }
 
-// TestBuildReachabilityIndexExpandsLocalMissModule 验证本地未命中模块仍提供目录可达性，入参为测试上下文，返回值为空。
+// TestBuildReachabilityIndexExpandsLocalMissModule 验证本地未命中模块仍提供目录可达性，入参为测试上下文，返回值为空�?
 func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
@@ -40,7 +40,7 @@ func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 		Source: basetypes.SourceMiss, SourceFile: "src/main.cs",
 	})
 
-	ctx := buildResolverContext(context.Background(), store)
+	ctx := mustBuildResolverContext(t, context.Background(), store)
 
 	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
 	assert.True(t, reachable)
@@ -56,7 +56,7 @@ func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 		Source: basetypes.SourceImport, SourceFile: "cmd/main.go",
 	})
 
-	ctx := buildResolverContext(context.Background(), store)
+	ctx := mustBuildResolverContext(t, context.Background(), store)
 
 	_, reachable := ctx.reachableDirsByFile["cmd/main.go"]["internal/service"]
 	assert.True(t, reachable)
@@ -76,7 +76,7 @@ func TestBuildResolverContextOrdersCandidates(t *testing.T) {
 		nil,
 	)
 
-	ctx := buildResolverContext(context.Background(), store)
+	ctx := mustBuildResolverContext(t, context.Background(), store)
 	got := make([]string, 0, len(ctx.nodesByName["Run"]))
 	for _, node := range ctx.nodesByName["Run"] {
 		got = append(got, node.ID)
@@ -114,7 +114,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 		},
 	})
 
-	ctx := buildResolverContext(context.Background(), store)
+	ctx := mustBuildResolverContext(t, context.Background(), store)
 
 	got, ok := ctx.importedSymbol("main.ts", "runService")
 	assert.True(t, ok)
@@ -144,8 +144,8 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 	}, basetypes.EdgeInstantiates, `src\main.ts`, 3)
 	store.AddEdge(call)
 
-	ctx := buildResolverContext(context.Background(), store)
-	if !New(store).resolveEdge(ctx, call) {
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+	if !mustResolveEdge(t, New(store), ctx, call) {
 		t.Fatal("expected mixed-separator constructor import to resolve")
 	}
 	if call.To != "widget" {

@@ -9,33 +9,41 @@ import (
 )
 
 // HasLanguage reports whether the graph store contains nodes of the specified language.
-func HasLanguage(g graph_store.Store, lang string) bool {
+func HasLanguage(g graph_store.Store, lang string) (bool, error) {
 	if hl, ok := g.(interface{ HasLanguage(string) bool }); ok {
-		return hl.HasLanguage(lang)
+		return hl.HasLanguage(lang), nil
 	}
 	// Conservative default: check by scanning nodes.
-	for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, basetypes.KindFile) {
+	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
+	if err != nil {
+		return false, err
+	}
+	for n := range nodes {
 		if n != nil && n.Language == lang {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // NodesByKindLang yields nodes of the given kind AND language.
-func NodesByKindLang(g graph_store.Store, kind basetypes.NodeKind, lang string) iter.Seq[*basetypes.Node] {
+func NodesByKindLang(g graph_store.Store, kind basetypes.NodeKind, lang string) (iter.Seq[*basetypes.Node], error) {
 	if nl, ok := g.(interface {
 		NodesByKindLang(basetypes.NodeKind, string) iter.Seq[*basetypes.Node]
 	}); ok {
-		return nl.NodesByKindLang(kind, lang)
+		return nl.NodesByKindLang(kind, lang), nil
+	}
+	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, kind)
+	if err != nil {
+		return nil, err
 	}
 	return func(yield func(*basetypes.Node) bool) {
-		for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, kind) {
+		for n := range nodes {
 			if n != nil && n.Language == lang {
 				if !yield(n) {
 					return
 				}
 			}
 		}
-	}
+	}, nil
 }

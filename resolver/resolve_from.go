@@ -11,12 +11,16 @@ import (
 )
 
 // resolveUnresolvedFromEdges resolves the From endpoint in dataflow edges that is still a placeholder.
-func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) int {
+func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) (int, error) {
 	if r == nil || r.graph == nil || ctx == nil {
-		return 0
+		return 0, nil
 	}
 	var edges []*basetypes.Edge
-	for _, e := range graph_store.ReadAllEdgesOrZero(context.Background(), r.graph) {
+	allEdges, err := graph_store.ReadAllEdgesStrict(context.Background(), r.graph)
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range allEdges {
 		if !needsFromResolution(e) {
 			continue
 		}
@@ -24,37 +28,45 @@ func (r *Resolver) resolveUnresolvedFromEdges(ctx *ResolverContext) int {
 	}
 	count := 0
 	for _, e := range edges {
-		if r.resolveUnresolvedFromEdge(ctx, e) {
+		resolved, err := r.resolveUnresolvedFromEdge(ctx, e)
+		if err != nil {
+			return count, err
+		}
+		if resolved {
 			count++
 		}
 	}
-	return count
+	return count, nil
 }
 
 // resolveUnresolvedFromEdge selects the From endpoint resolution strategy by edge type.
-func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
+func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
 	name := unresolvedFromName(e.From)
 	if name == "" {
-		return false
+		return false, nil
 	}
 	switch e.Kind {
 	case basetypes.EdgeArgOf:
 		if r.resolveArgOfFromMemberBase(ctx, e, name) {
-			return true
+			return true, nil
 		}
 		return r.resolveFromByCallsite(ctx, e, name)
 	case basetypes.EdgeReturnsTo:
-		if r.resolveFromByCallsite(ctx, e, name) {
-			return true
+		resolved, err := r.resolveFromByCallsite(ctx, e, name)
+		if err != nil { return false, err }
+		if resolved {
+			return true, nil
 		}
-		return r.resolveValueFlowFromType(ctx, e, name)
+		return r.resolveValueFlowFromType(ctx, e, name), nil
 	case basetypes.EdgeValueFlow:
-		if r.resolveFromByCallsite(ctx, e, name) {
-			return true
+		resolved, err := r.resolveFromByCallsite(ctx, e, name)
+		if err != nil { return false, err }
+		if resolved {
+			return true, nil
 		}
-		return r.resolveValueFlowFromType(ctx, e, name)
+		return r.resolveValueFlowFromType(ctx, e, name), nil
 	default:
-		return false
+		return false, nil
 	}
 }
 
@@ -72,14 +84,18 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 }
 
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
-func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
+func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) (bool, error) {
 	for _, call := range ctx.callsiteCalls(e) {
-		if !r.resolvedCallTargetNameMatches(call, targetName) {
+		matches, err := r.resolvedCallTargetNameMatches(call, targetName)
+		if err != nil {
+			return false, err
+		}
+		if !matches {
 			continue
 		}
-		return rewriteEdgeFrom(ctx.runContext(), r.graph, e, call.To, 0.9, call.Origin)
+		return rewriteEdgeFrom(ctx.runContext(), r.graph, e, call.To, 0.9, call.Origin), nil
 	}
-	return false
+	return false, nil
 }
 
 // promoteReturnsToByCallsite promotes the returns-to edge source to the resolved call edge at the same callsite.
@@ -94,15 +110,18 @@ func (r *Resolver) promoteReturnsToByCallsite(ctx *ResolverContext, e *basetypes
 }
 
 // resolvedCallTargetNameMatches checks whether the resolved call target matches the given name.
-func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetName string) bool {
+func (r *Resolver) resolvedCallTargetNameMatches(call *basetypes.Edge, targetName string) (bool, error) {
 	if resolvedCallTargetMatches(call, targetName) {
-		return true
+		return true, nil
 	}
-	node := graph_store.ReadNodeOrZero(context.Background(), r.graph, call.To)
+	node, err := graph_store.ReadNodeStrict(context.Background(), r.graph, call.To)
+	if err != nil {
+		return false, err
+	}
 	if node == nil {
-		return false
+		return false, nil
 	}
-	return node.Name == targetName || simpleTypeName(node.TypeName) == targetName
+	return node.Name == targetName || simpleTypeName(node.TypeName) == targetName, nil
 }
 
 // resolveValueFlowFromType resolves constructor-style dataflow sources to concrete type nodes.

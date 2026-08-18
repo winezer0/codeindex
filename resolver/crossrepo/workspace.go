@@ -11,13 +11,15 @@ type workspaceIndex struct {
 	members map[string]map[string]struct{}
 }
 
-func buildWorkspaceIndex(g graph_store.Store, wsFn func(repoPrefix string) string) *workspaceIndex {
+func buildWorkspaceIndex(g graph_store.Store, wsFn func(repoPrefix string) string) (*workspaceIndex, error) {
 	idx := &workspaceIndex{members: make(map[string]map[string]struct{})}
 	if wsFn == nil {
-		return idx
+		return idx, nil
 	}
 	seen := make(map[string]bool)
-	for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, basetypes.KindFile) {
+	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
+	if err != nil { return nil, err }
+	for n := range nodes {
 		if n == nil || n.RepoPrefix == "" || seen[n.RepoPrefix] {
 			continue
 		}
@@ -31,7 +33,7 @@ func buildWorkspaceIndex(g graph_store.Store, wsFn func(repoPrefix string) strin
 		}
 		idx.members[wsID][n.RepoPrefix] = struct{}{}
 	}
-	return idx
+	return idx, nil
 }
 
 func (wi *workspaceIndex) SameWorkspace(repoA, repoB string) bool {
@@ -52,7 +54,7 @@ type reachabilityChecker struct {
 	reachable map[string]map[string]struct{}
 }
 
-func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
+func buildReachabilityIndex(g graph_store.Store) (*reachabilityChecker, error) {
 	rc := &reachabilityChecker{reachable: make(map[string]map[string]struct{})}
 	add := func(callerFile, dir string) {
 		if callerFile == "" || dir == "" {
@@ -68,25 +70,33 @@ func buildReachabilityIndex(g graph_store.Store) *reachabilityChecker {
 		set[dir] = struct{}{}
 	}
 
-	for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, basetypes.KindFile) {
+	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
+	if err != nil { return nil, err }
+	for n := range nodes {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
 		}
 	}
 
-	for e := range graph_store.ReadEdgesByKindOrZero(context.Background(), g, basetypes.EdgeImports) {
+	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeImports)
+	if err != nil { return nil, err }
+	for e := range edges {
 		if e.To == "" || isUnresolvedImport(e.To) {
 			continue
 		}
 		callerFile := e.SourceFile
-		if n := graph_store.ReadNodeOrZero(context.Background(), g, e.From); n != nil && n.FilePath != "" {
+		n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
+		if err != nil { return nil, err }
+		if n != nil && n.FilePath != "" {
 			callerFile = n.FilePath
 		}
-		if target := graph_store.ReadNodeOrZero(context.Background(), g, e.To); target != nil && target.FilePath != "" {
+		target, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+		if err != nil { return nil, err }
+		if target != nil && target.FilePath != "" {
 			add(callerFile, canonicalGraphDir(target.FilePath))
 		}
 	}
-	return rc
+	return rc, nil
 }
 
 func (rc *reachabilityChecker) CanReach(callerFile, targetDir string) bool {

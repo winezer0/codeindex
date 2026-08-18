@@ -31,88 +31,111 @@ import (
 // Both rewrite paths use graph.RemoveEdge + graph.AddEdge to keep shard buckets / inverted indexes
 // consistent with the new (From, To, Kind, Line) tuple. Edges whose metadata no longer matches their
 // state are stripped of dataflow markers, making re-running this pass a no-op.
-func MaterializeParams(ctx context.Context, g graph_store.Store) {
+func MaterializeParams(ctx context.Context, g graph_store.Store) error {
 	if g == nil {
-		return
+		return nil
 	}
 	// Collect rewrites first to avoid modifying the graph during EdgesByKind iteration.
 	var argEdges, retEdges []*basetypes.Edge
-	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeArgOf) {
+	argSeq, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeArgOf)
+	if err != nil {
+		return err
+	}
+	for e := range argSeq {
 		argEdges = append(argEdges, e)
 	}
-	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeReturnsTo) {
+	retSeq, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeReturnsTo)
+	if err != nil {
+		return err
+	}
+	for e := range retSeq {
 		retEdges = append(retEdges, e)
 	}
 	// Apply rewrites after iteration completes.
 	for _, e := range argEdges {
-		rewriteArgOf(ctx, g, e)
+		if err := rewriteArgOf(ctx, g, e); err != nil {
+			return err
+		}
 	}
 	for _, e := range retEdges {
-		rewriteReturnsTo(ctx, g, e)
+		if err := rewriteReturnsTo(ctx, g, e); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // rewriteArgOf iterates over the incoming param_of edges of the resolved callee,
 // and promotes the edge target from the function node to the parameter node at the recorded position.
 // Edges already pointing to a parameter node remain unchanged.
-func rewriteArgOf(ctx context.Context, g graph_store.Store, e *basetypes.Edge) {
+func rewriteArgOf(ctx context.Context, g graph_store.Store, e *basetypes.Edge) error {
 	if e == nil || e.Meta == nil {
-		return
+		return nil
 	}
 	pos, ok := argPositionFromMeta(e.Meta)
 	if !ok {
-		return
+		return nil
 	}
 	to := e.To
 	if strings.Contains(to, "#param:") {
-		return
+		return nil
 	}
 	if basetypes.IsUnresolvedTarget(to) || basetypes.IsExternalSource(e.Source) {
-		return
+		return nil
 	}
 	calleeID := to
-	paramID := paramNodeAtPosition(g, calleeID, pos)
-	if paramID == "" {
-		return
+	paramID, err := paramNodeAtPosition(g, calleeID, pos)
+	if err != nil {
+		return err
 	}
-	_, _ = graph_store.RewriteEdgeTarget(ctx, g, e, paramID)
+	if paramID == "" {
+		return nil
+	}
+	_, err = graph_store.RewriteEdgeTarget(ctx, g, e, paramID)
+	return err
 }
 
 // rewriteReturnsTo promotes the placeholder From by connecting the resolved EdgeCalls edge
 // from the same caller and line.
-func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edge) {
+func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edge) error {
 	if e == nil || e.Meta == nil {
-		return
+		return nil
 	}
 	_, markedCallResult := e.Meta[basetypes.MetaReturnsToCall]
 	calleeText, _ := e.Meta[basetypes.MetaCalleeTarget].(string)
 	if !markedCallResult && strings.TrimSpace(calleeText) == "" {
-		return
+		return nil
 	}
 	callLine, _ := intFromMeta(e.Meta, basetypes.MetaCallLine)
 	if callLine == 0 {
 		callLine = e.Line
 	}
 	callerID := e.From
-	resolvedCallee := findCallTarget(g, callerID, callLine, calleeText)
+	resolvedCallee, err := findCallTarget(g, callerID, callLine, calleeText)
+	if err != nil {
+		return err
+	}
 	if resolvedCallee == "" {
-		return
+		return nil
 	}
 	oldFrom := e.From
 	removed, err := g.RemoveEdgeContext(ctx, oldFrom, e.To, e.Kind)
 	if err != nil || !removed {
-		return
+		return err
 	}
 	e.From = resolvedCallee
-	_ = g.AddEdgeContext(ctx, e)
+	return g.AddEdgeContext(ctx, e)
 }
 
 // findCallTarget returns the resolved To of the EdgeCalls edge emitted from callerID at the given line.
 // When `calleeText` is non-empty, it is used as a tiebreaker against the original unresolved target
 // string used at extraction time, so that when two calls are on the same line, the wrong call is not
 // promoted. Otherwise falls back to the first match.
-func findCallTarget(g graph_store.Store, callerID string, line int, calleeText string) string {
-	out := graph_store.ReadOutEdgesOrZero(context.Background(), g, callerID)
+func findCallTarget(g graph_store.Store, callerID string, line int, calleeText string) (string, error) {
+	out, err := graph_store.ReadOutEdgesStrict(context.Background(), g, callerID)
+	if err != nil {
+		return "", err
+	}
 	var fallback string
 	for _, e := range out {
 		if e.Kind != basetypes.EdgeCalls {
@@ -125,13 +148,13 @@ func findCallTarget(g graph_store.Store, callerID string, line int, calleeText s
 			continue
 		}
 		if calleeText != "" && callTargetMatches(e, calleeText) {
-			return e.To
+			return e.To, nil
 		}
 		if fallback == "" {
 			fallback = e.To
 		}
 	}
-	return fallback
+	return fallback, nil
 }
 
 // callTargetMatches reports whether the text shape of a resolved call edge matches the callee_target
@@ -169,23 +192,33 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
-func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
-	in := graph_store.ReadInEdgesOrZero(context.Background(), g, ownerID)
-	wantName := paramNameAtPosition(graph_store.ReadNodeOrZero(context.Background(), g, ownerID), pos)
+func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) (string, error) {
+	in, err := graph_store.ReadInEdgesStrict(context.Background(), g, ownerID)
+	if err != nil {
+		return "", err
+	}
+	owner, err := graph_store.ReadNodeStrict(context.Background(), g, ownerID)
+	if err != nil {
+		return "", err
+	}
+	wantName := paramNameAtPosition(owner, pos)
 	for _, e := range in {
 		if e.Kind != basetypes.EdgeParamOf {
 			continue
 		}
-		n := graph_store.ReadNodeOrZero(context.Background(), g, e.From)
+		n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
+		if err != nil {
+			return "", err
+		}
 		if n == nil || n.Kind != basetypes.KindParam {
 			continue
 		}
 		p, ok := intFromMeta(n.Meta, basetypes.MetaPosition)
 		if (ok && p == pos) || (!ok && wantName != "" && n.Name == wantName) {
-			return n.ID
+			return n.ID, nil
 		}
 	}
-	return ""
+	return "", nil
 }
 
 func paramNameAtPosition(owner *basetypes.Node, pos int) string {

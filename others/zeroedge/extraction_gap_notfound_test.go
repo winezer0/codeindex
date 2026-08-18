@@ -14,7 +14,7 @@ func TestCaveatForZeroEdge_NotFoundMessage(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "repo/a.go::Lonely", Kind: basetypes.KindFunction, Name: "Lonely"}) // exists, no edges
 
-	notFound := CaveatForZeroEdge(g, "a.go::Missing")
+	notFound := mustCaveatForZeroEdge(t, g, "a.go::Missing")
 	if notFound == nil || notFound.Class != ZeroEdgePossibleExtractionGap {
 		t.Fatalf("a not-found id must still carry the untrustworthy class; got %+v", notFound)
 	}
@@ -22,7 +22,7 @@ func TestCaveatForZeroEdge_NotFoundMessage(t *testing.T) {
 		t.Errorf("not-found message should point at the id/prefix; got %q", notFound.Message)
 	}
 
-	existing := CaveatForZeroEdge(g, "repo/a.go::Lonely")
+	existing := mustCaveatForZeroEdge(t, g, "repo/a.go::Lonely")
 	if existing == nil {
 		t.Fatal("an existing zero-edge symbol should still carry a caveat")
 	}

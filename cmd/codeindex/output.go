@@ -84,7 +84,10 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 		},
 	}
 
-	nodes := graph_store.ReadAllNodesOrZero(context.Background(), store)
+	nodes, err := graph_store.ReadAllNodesStrict(context.Background(), store)
+	if err != nil {
+		return fmt.Errorf("read graph nodes: %w", err)
+	}
 	out.Nodes = make([]nodeOutput, 0, len(nodes))
 	for _, n := range nodes {
 		if n == nil {
@@ -165,9 +168,16 @@ func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error 
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}
+	nodeCount, err := graph_store.ReadNodeCountStrict(context.Background(), store)
+	if err != nil {
+		return fmt.Errorf("read sqlite node count: %w", err)
+	}
+	edgeCount, err := graph_store.ReadEdgeCountStrict(context.Background(), store)
+	if err != nil {
+		return fmt.Errorf("read sqlite edge count: %w", err)
+	}
 	zaplogs.Infof("sqlite database written generated_nodes=%d generated_edges=%d stored_nodes=%d stored_edges=%d files=%d",
 		result.NodeCount, result.EdgeCount,
-		graph_store.ReadNodeCountOrZero(context.Background(), store),
-		graph_store.ReadEdgeCountOrZero(context.Background(), store), result.FileCount)
+		nodeCount, edgeCount, result.FileCount)
 	return nil
 }

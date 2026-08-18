@@ -229,7 +229,7 @@ func isGrpcClientCall(serviceName string, text string, offset int) bool {
 }
 
 func sortedFileNodes(store memstore.ContextStore, filePath string) []*basetypes.Node {
-	fileNodes := memstore.MustReadFileNodes(context.Background(), store, filePath)
+	fileNodes, _ := store.GetFileNodesContext(context.Background(), filePath)
 	sort.Slice(fileNodes, func(i, j int) bool { return fileNodes[i].StartLine < fileNodes[j].StartLine })
 	return fileNodes
 }

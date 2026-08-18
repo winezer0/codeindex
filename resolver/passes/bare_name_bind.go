@@ -17,10 +17,17 @@ type scopeNode struct {
 
 // BindBareNameScopeRefs rebinds UNRS::<bareName> edges to matching
 // KindLocal/KindParam nodes within the enclosing function scope.
-func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) int {
+func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) (int, error) {
 	owned := map[string][]scopeNode{}
-	for n := range graph_store.ReadNodesByKindOrZero(ctx, g, basetypes.KindLocal) {
-		owner := enclosingFunction(ctx, n.ID, g)
+	locals, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindLocal)
+	if err != nil {
+		return 0, err
+	}
+	for n := range locals {
+		owner, err := enclosingFunction(ctx, n.ID, g)
+		if err != nil {
+			return 0, err
+		}
 		if owner == "" {
 			continue
 		}
@@ -28,8 +35,15 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) int {
 			id: n.ID, name: n.Name, startLine: n.StartLine, kind: basetypes.KindLocal,
 		})
 	}
-	for n := range graph_store.ReadNodesByKindOrZero(ctx, g, basetypes.KindParam) {
-		owner := enclosingFunction(ctx, n.ID, g)
+	params, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindParam)
+	if err != nil {
+		return 0, err
+	}
+	for n := range params {
+		owner, err := enclosingFunction(ctx, n.ID, g)
+		if err != nil {
+			return 0, err
+		}
 		if owner == "" {
 			continue
 		}
@@ -38,54 +52,63 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) int {
 		})
 	}
 	if len(owned) == 0 {
-		return 0
+		return 0, nil
 	}
 
 	var batch []graph_store.EdgeReindex
 	for _, kind := range []basetypes.EdgeKind{
 		basetypes.EdgeReads, basetypes.EdgeReferences, basetypes.EdgeArgOf, basetypes.EdgeValueFlow,
 	} {
-		for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, kind) {
-			if oldTo := tryBindBareName(ctx, e, owned, g); oldTo != "" {
+		edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, kind)
+		if err != nil {
+			return 0, err
+		}
+		for e := range edges {
+			if oldTo, err := tryBindBareName(ctx, e, owned, g); err != nil {
+				return 0, err
+			} else if oldTo != "" {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 			}
 		}
 	}
 	if len(batch) > 0 {
 		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
-			return 0
+			return 0, err
 		}
 	}
-	return len(batch)
+	return len(batch), nil
 }
 
-func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.Store) string {
+func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.Store) (string, error) {
 	if e == nil {
-		return ""
+		return "", nil
 	}
 	targetNode := basetypes.ParseUnifiedNodeID(e.To)
 	if targetNode.IsResolved || targetNode.Name == "" {
-		return ""
+		return "", nil
 	}
 	if !isScopeReferenceTargetKind(targetNode.NodeKind) {
-		return ""
+		return "", nil
 	}
 	name := targetNode.Name
-	ownerID := enclosingFunction(ctx, e.From, g)
+	ownerID, err := enclosingFunction(ctx, e.From, g)
+	if err != nil {
+		return "", err
+	}
 	if ownerID == "" {
-		return ""
+		return "", nil
 	}
 	candidates := owned[ownerID]
 	if len(candidates) == 0 {
-		return ""
+		return "", nil
 	}
 	chosen := pickInScopeBinding(candidates, name, e.Line)
 	if chosen == "" || chosen == e.To {
-		return ""
+		return "", nil
 	}
 	oldTo := e.To
 	e.To = chosen
-	return oldTo
+	return oldTo, nil
 }
 
 func isScopeReferenceTargetKind(kind basetypes.NodeKind) bool {
@@ -129,11 +152,15 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 	return paramID
 }
 
-func enclosingFunction(ctx context.Context, id string, g graph_store.Store) string {
-	for _, e := range graph_store.ReadOutEdgesOrZero(ctx, g, id) {
+func enclosingFunction(ctx context.Context, id string, g graph_store.Store) (string, error) {
+	edges, err := graph_store.ReadOutEdgesStrict(ctx, g, id)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range edges {
 		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
-			return e.To
+			return e.To, nil
 		}
 	}
-	return id
+	return id, nil
 }

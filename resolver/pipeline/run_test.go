@@ -10,13 +10,31 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func mustRun(t *testing.T, input Input) Result {
+	t.Helper()
+	got, err := Run(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func mustRunCrossRepoFinalize(t *testing.T, input Input) Result {
+	t.Helper()
+	got, err := RunCrossRepoFinalize(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
 func TestRunResolvesUnresolvedCall(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
 	g.AddNode(&basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
 	g.AddEdge(&basetypes.Edge{From: "caller", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
 
-	result := Run(Input{Graph: g})
+	result := mustRun(t, Input{Graph: g})
 	if result.Resolver == nil {
 		t.Fatal("resolver was not returned")
 	}
@@ -44,7 +62,7 @@ func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 		},
 	)
 
-	Run(Input{Graph: g})
+	mustRun(t, Input{Graph: g})
 	resolved := graph_testutil.Node(t, context.Background(), g, graph_testutil.OutEdges(t, context.Background(), g, caller.ID)[0].To)
 	if resolved == nil || resolved.QualName != "database/sql.DB.QueryContext" {
 		t.Fatalf("receiver target = %#v, want database/sql.DB.QueryContext", resolved)
@@ -62,7 +80,7 @@ func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 	}
 	g.AddEdge(edge)
 
-	result := RunCrossRepoFinalize(Input{Graph: g})
+	result := mustRunCrossRepoFinalize(t, Input{Graph: g})
 	if result.Resolver != nil {
 		t.Fatal("global finalize must not create local resolver")
 	}
@@ -79,7 +97,7 @@ func TestRunCrossRepoFinalizeDoesNotRunLocalResolverPasses(t *testing.T) {
 	g.AddNode(&basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
 	g.AddEdge(&basetypes.Edge{From: "caller", To: "UNRS::Missing", Kind: basetypes.EdgeCalls})
 
-	result := RunCrossRepoFinalize(Input{Graph: g})
+	result := mustRunCrossRepoFinalize(t, Input{Graph: g})
 	if result.Resolver != nil {
 		t.Fatal("global finalize must not create local resolver")
 	}

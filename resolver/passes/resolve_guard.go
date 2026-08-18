@@ -11,21 +11,34 @@ import (
 
 // GuardCrossPackageCalls checks and rolls back weak-confidence cross-package
 // call edges that are not reachable via imports. Returns the number of rolled-back edges.
-func GuardCrossPackageCalls(g graph_store.Store) int {
-	closure := buildImportClosure(g)
+func GuardCrossPackageCalls(g graph_store.Store) (int, error) {
+	closure, err := buildImportClosure(g)
+	if err != nil {
+		return 0, err
+	}
 	if len(closure) == 0 {
-		return 0
+		return 0, nil
 	}
 	rolledBack := 0
-	for e := range graph_store.ReadEdgesByKindOrZero(context.Background(), g, basetypes.EdgeCalls) {
+	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeCalls)
+	if err != nil {
+		return 0, err
+	}
+	for e := range edges {
 		if e == nil || e.Confidence >= resolverconfidence.StrongEvidence || e.Confidence == 0 {
 			continue
 		}
 		if !isBareNameTarget(e.To) {
 			continue
 		}
-		callerFile := edgeCallerFile(g, e)
-		target := graph_store.ReadNodeOrZero(context.Background(), g, e.To)
+		callerFile, err := edgeCallerFile(g, e)
+		if err != nil {
+			return rolledBack, err
+		}
+		target, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+		if err != nil {
+			return rolledBack, err
+		}
 		if callerFile == "" || target == nil || target.FilePath == "" {
 			continue
 		}
@@ -36,10 +49,10 @@ func GuardCrossPackageCalls(g graph_store.Store) int {
 		e.Origin = ""
 		rolledBack++
 	}
-	return rolledBack
+	return rolledBack, nil
 }
 
-func buildImportClosure(g graph_store.Store) map[string]map[string]struct{} {
+func buildImportClosure(g graph_store.Store) (map[string]map[string]struct{}, error) {
 	closure := make(map[string]map[string]struct{})
 	add := func(file, dir string) {
 		if file == "" || dir == "" {
@@ -52,24 +65,40 @@ func buildImportClosure(g graph_store.Store) map[string]map[string]struct{} {
 		}
 		set[dir] = struct{}{}
 	}
-	for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, basetypes.KindFile) {
+	nodes, err := graph_store.ReadNodesByKindStrict(context.Background(), g, basetypes.KindFile)
+	if err != nil {
+		return nil, err
+	}
+	for n := range nodes {
 		if n.FilePath != "" {
 			add(n.FilePath, filepath.Dir(n.FilePath))
 		}
 	}
-	for e := range graph_store.ReadEdgesByKindOrZero(context.Background(), g, basetypes.EdgeImports) {
+	edges, err := graph_store.ReadEdgesByKindStrict(context.Background(), g, basetypes.EdgeImports)
+	if err != nil {
+		return nil, err
+	}
+	for e := range edges {
 		if e.To == "" || isImportClosureExternalTarget(e.To) || isUnresolvedTarget(e.To) {
 			continue
 		}
 		callerFile := e.SourceFile
-		if n := graph_store.ReadNodeOrZero(context.Background(), g, e.From); n != nil && n.FilePath != "" {
+		n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
+		if err != nil {
+			return nil, err
+		}
+		if n != nil && n.FilePath != "" {
 			callerFile = n.FilePath
 		}
-		if target := graph_store.ReadNodeOrZero(context.Background(), g, e.To); target != nil && target.FilePath != "" {
+		target, err := graph_store.ReadNodeStrict(context.Background(), g, e.To)
+		if err != nil {
+			return nil, err
+		}
+		if target != nil && target.FilePath != "" {
 			add(callerFile, filepath.Dir(target.FilePath))
 		}
 	}
-	return closure
+	return closure, nil
 }
 
 func isImportClosureExternalTarget(target string) bool {
@@ -94,11 +123,15 @@ func isBareNameTarget(target string) bool {
 	return true
 }
 
-func edgeCallerFile(g graph_store.Store, e *basetypes.Edge) string {
-	if n := graph_store.ReadNodeOrZero(context.Background(), g, e.From); n != nil && n.FilePath != "" {
-		return n.FilePath
+func edgeCallerFile(g graph_store.Store, e *basetypes.Edge) (string, error) {
+	n, err := graph_store.ReadNodeStrict(context.Background(), g, e.From)
+	if err != nil {
+		return "", err
 	}
-	return e.SourceFile
+	if n != nil && n.FilePath != "" {
+		return n.FilePath, nil
+	}
+	return e.SourceFile, nil
 }
 
 func targetImportReachable(callerFile string, target *basetypes.Node, closure map[string]map[string]struct{}) bool {

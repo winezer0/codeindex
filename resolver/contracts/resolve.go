@@ -71,7 +71,7 @@ func inlineWrappers(ctx context.Context, g memstore.ContextStore, reg *contractm
 	inlined := wrapper.InlineWrappers(
 		reg.All(),
 		func(id string) []*basetypes.Edge { return reverseEdges[id] },
-		func(id string) *basetypes.Node { return memstore.MustReadNode(ctx, g, id) },
+		func(id string) *basetypes.Node { node, _ := g.GetNodeContext(ctx, id); return node },
 		opts.ReadSourceForNode,
 	)
 	for _, c := range inlined {

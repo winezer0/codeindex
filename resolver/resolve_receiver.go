@@ -1,10 +1,7 @@
 package resolver
 
 import (
-	"context"
 	"strings"
-
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 )
@@ -14,28 +11,28 @@ type builtinMethodSpec struct {
 	name    string
 }
 
-func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) bool {
+func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) (bool, error) {
 	receiverType := edgeReceiverType(e)
 	if receiverType == "" {
 		receiverType = r.inferReceiverVariableType(ctx, e, methodName)
 	}
 	if receiverType == "" || methodName == "" {
-		return false
+		return false, nil
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType); candidate != nil {
 		e.To = candidate.ID
 		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
-		return true
+		return true, nil
 	}
 	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
-		return r.resolveBuiltinMethod(e, receiverType, methodName, spec)
+		return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
 	}
 	if spec, ok := externalMethod(receiverType, methodName, e); ok {
-		return r.resolveExternalMethod(e, spec)
+		return r.resolveExternalMethod(ctx, e, spec)
 	}
-	return false
+	return false, nil
 }
 
 // hasReceiverHint checks whether the call edge carries explicit receiver information.
@@ -82,7 +79,7 @@ func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, re
 	}
 	var best *basetypes.Node
 	bestLine := -1
-	for _, edge := range graph_store.ReadInEdgesOrZero(context.Background(), r.graph, e.From) {
+	for _, edge := range ctx.inEdgesByNode[e.From] {
 		node := receiverMemberLocal(ctx, edge, receiver, e)
 		if node == nil {
 			continue
@@ -116,7 +113,7 @@ func receiverMemberLocal(ctx *ResolverContext, edge *basetypes.Edge, receiver st
 
 // localTypedAsType reads the type name from the local variable's typed_as edge.
 func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string {
-	for _, edge := range graph_store.ReadOutEdgesOrZero(context.Background(), r.graph, localID) {
+	for _, edge := range ctx.outEdgesByNode[localID] {
 		if edge == nil || edge.Kind != basetypes.EdgeTypedAs {
 			continue
 		}
@@ -132,7 +129,7 @@ func (r *Resolver) localConstructorType(ctx *ResolverContext, call *basetypes.Ed
 	if local == nil || call == nil {
 		return ""
 	}
-	for _, edge := range graph_store.ReadOutEdgesOrZero(context.Background(), r.graph, call.From) {
+	for _, edge := range ctx.outEdgesByNode[call.From] {
 		if edge == nil || edge.Line != local.StartLine {
 			continue
 		}
@@ -203,7 +200,7 @@ func (r *Resolver) memberOwnerType(ctx *ResolverContext, methodID string) string
 	if r == nil || r.graph == nil || ctx == nil || methodID == "" {
 		return ""
 	}
-	for _, edge := range graph_store.ReadOutEdgesOrZero(context.Background(), r.graph, methodID) {
+	for _, edge := range ctx.outEdgesByNode[methodID] {
 		if edge == nil || edge.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
@@ -278,7 +275,7 @@ func builtinReceiverPkgName(receiverType string, language string) string {
 	return ""
 }
 
-func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) bool {
+func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
 	language := edgeLanguage(e)
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindBuiltin,
@@ -290,7 +287,7 @@ func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, 
 		IsResolved: true,
 	}
 	nodeID := toNode.ToNodeID()
-	if graph_store.ReadNodeOrZero(r.runContext(), r.graph, nodeID) == nil {
+	if ctx.nodeByID[nodeID] == nil {
 		if err := r.graph.AddNodeContext(r.runContext(), &basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindBuiltin,
@@ -302,20 +299,21 @@ func (r *Resolver) resolveBuiltinMethod(e *basetypes.Edge, receiverType string, 
 				basetypes.MetaBuiltin: true,
 			}),
 		}); err != nil {
-			return false
+			return false, err
 		}
 	}
 	e.To = nodeID
 	e.Confidence = ConfidenceReceiverType
 	e.Origin = basetypes.OriginASTResolved
-	return true
+	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindBuiltin, Name: spec.name, PkgName: spec.pkgName, TypeName: receiverType, Language: language}
+	return true, nil
 }
 
 // resolveUnmatchedReceiverCall generates a weak synthetic target for receiver calls that cannot be bound to a local type or builtin.
-func (r *Resolver) resolveUnmatchedReceiverCall(e *basetypes.Edge, tn basetypes.ToNode, methodName string) bool {
+func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, methodName string) (bool, error) {
 	receiverType := edgeReceiverType(e)
 	if receiverType == "" || methodName == "" {
-		return false
+		return false, nil
 	}
 	pkgName := tn.PkgName
 	if pkgName == "" || pkgName == "*" {
@@ -323,7 +321,9 @@ func (r *Resolver) resolveUnmatchedReceiverCall(e *basetypes.Edge, tn basetypes.
 	}
 	language := tn.Language
 	if language == "" {
-		language = resolverCallerLanguage(r.graph, e.From)
+		if caller := ctx.nodeByID[e.From]; caller != nil {
+			language = caller.Language
+		}
 	}
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
@@ -336,7 +336,7 @@ func (r *Resolver) resolveUnmatchedReceiverCall(e *basetypes.Edge, tn basetypes.
 		IsResolved: true,
 	}
 	nodeID := toNode.ToNodeID()
-	if graph_store.ReadNodeOrZero(r.runContext(), r.graph, nodeID) == nil {
+	if ctx.nodeByID[nodeID] == nil {
 		if err := r.graph.AddNodeContext(r.runContext(), &basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindMethod,
@@ -348,14 +348,15 @@ func (r *Resolver) resolveUnmatchedReceiverCall(e *basetypes.Edge, tn basetypes.
 				basetypes.MetaSynthetic: true,
 			}),
 		}); err != nil {
-			return false
+			return false, err
 		}
 	}
 	e.To = nodeID
 	e.Source = basetypes.SourceUnknown
 	e.Confidence = ConfidenceSpeculative
 	e.Origin = basetypes.OriginASTInferred
-	return true
+	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: methodName, TypeName: receiverType, PkgName: pkgName, Language: language}
+	return true, nil
 }
 
 func edgeLanguage(e *basetypes.Edge) string {

@@ -447,7 +447,8 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 		}
 	}
 	r := resolver.New(resolverGraph)
-	resolverStats := r.ResolveAll()
+	resolverStats, err := r.ResolveAll()
+	require.NoError(t, err)
 	require.NotNil(t, resolverStats)
 	finalEdges := indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), resolverGraph))
 

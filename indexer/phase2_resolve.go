@@ -54,18 +54,19 @@ func (idx *Indexer) Phase2EnrichGraph() {
 }
 
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
-func (idx *Indexer) Phase3ResolveGraph() {
-	idx.Phase3ResolveGraphReport()
+func (idx *Indexer) Phase3ResolveGraph() error {
+	_, err := idx.Phase3ResolveGraphReport()
+	return err
 }
 
 // Phase3ResolveGraphReport performs resolver and contract passes and returns their summary.
-func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
+func (idx *Indexer) Phase3ResolveGraphReport() (Phase3Report, error) {
 	if idx == nil || idx.graph == nil {
-		return Phase3Report{}
+		return Phase3Report{}, nil
 	}
 	runCtx := idx.runContext()
 	if err := runCtx.Err(); err != nil {
-		return Phase3Report{}
+		return Phase3Report{}, err
 	}
 	var lspHelper any
 	repo := idx.prectx.Repo
@@ -73,13 +74,16 @@ func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 		lspHelper = idx.semanticMgr.BuildLSPHelper(repo.RootPath, repo.RepoPrefix)
 	}
 
-	res := resolverpipeline.Run(resolverpipeline.Input{
+	res, err := resolverpipeline.Run(resolverpipeline.Input{
 		Context:             runCtx,
 		Graph:               idx.graph,
 		Resolver:            idx.resolver,
 		WorkspaceMembership: idx.workspaceFn,
 		LSPHelper:           lspHelper,
 	})
+	if err != nil {
+		return Phase3Report{}, err
+	}
 	idx.resolver = res.Resolver
 	for _, pass := range res.Passes {
 		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", pass.Name), zap.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), zap.Int("resolved", pass.Resolved))
@@ -99,7 +103,7 @@ func (idx *Indexer) Phase3ResolveGraphReport() Phase3Report {
 		ResolverPassCount:        len(res.Passes),
 		ContractMatchCount:       len(contractResult.Matched),
 		ContractCrossRepoMatches: countCrossRepoContracts(contractResult),
-	}
+	}, nil
 }
 
 // runSemanticEnrichment applies optional compiler-grade enrichment for one repository.

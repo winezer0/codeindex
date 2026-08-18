@@ -19,9 +19,11 @@ type depModuleEntry struct {
 }
 
 // buildDepModuleIndex collects dep:: contract nodes per repo.
-func buildDepModuleIndex(ctx context.Context, g graph_store.Store) *depModuleIndex {
+func buildDepModuleIndex(ctx context.Context, g graph_store.Store) (*depModuleIndex, error) {
 	idx := &depModuleIndex{byRepo: make(map[string][]depModuleEntry)}
-	for n := range graph_store.ReadNodesByKindOrZero(ctx, g, basetypes.KindContract) {
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindContract)
+	if err != nil { return nil, err }
+	for n := range nodes {
 		if n == nil {
 			continue
 		}
@@ -38,7 +40,7 @@ func buildDepModuleIndex(ctx context.Context, g graph_store.Store) *depModuleInd
 			node:       n,
 		})
 	}
-	return idx
+	return idx, nil
 }
 
 // Lookup finds a module node by repo and import path.

@@ -79,9 +79,9 @@ func ClassifyDroppedTarget(targetID, source string, kind basetypes.EdgeKind) (Bo
 
 // CalleeBoundaries 扫描指定节点的所有出边，识别正向（被调用方方向）遍历无法继续追踪的调用/引用目标
 // 每一处此类边界，都说明实际可到达的被调用方集合，可能大于当前统计结果
-func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) []EpistemicBoundary {
+func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]EpistemicBoundary, error) {
 	if g == nil {
-		return nil
+		return nil, nil
 	}
 	if limit <= 0 {
 		limit = maxBoundaries
@@ -89,7 +89,11 @@ func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) []Episte
 	seen := map[string]bool{}
 	var out []EpistemicBoundary
 	for _, id := range nodeIDs {
-		for _, e := range graph_store.ReadOutEdgesOrZero(context.Background(), g, id) {
+		edges, err := graph_store.ReadOutEdgesStrict(context.Background(), g, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range edges {
 			if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
 				continue
 			}
@@ -102,29 +106,33 @@ func CalleeBoundaries(g graph_store.Store, nodeIDs []string, limit int) []Episte
 				continue
 			}
 			seen[key] = true
+			seedName, err := nameForID(g, id)
+			if err != nil {
+				return nil, err
+			}
 			out = append(out, EpistemicBoundary{
 				SeedID:    id,
-				SeedName:  nameForID(g, id),
+				SeedName:  seedName,
 				Target:    boundaryTargetName(e.To),
 				EdgeKind:  string(e.Kind),
 				Reason:    reason,
 				Direction: "callees",
 			})
 			if len(out) >= limit {
-				return sortBoundaries(out)
+				return sortBoundaries(out), nil
 			}
 		}
 	}
-	return sortBoundaries(out)
+	return sortBoundaries(out), nil
 }
 
 // CallerBoundaries 标记调用方统计结果仅为下限值的节点
 // 原理：若节点实现或重写了接口方法，从结构上就存在接口动态派发调用的可能；
 // 外部调用方可通过接口间接访问该节点，这部分调用不会直接归属到当前节点，导致统计不全。
 // 函数会记录对应的接口信息，方便后续进一步查询接口实现、接口调用方，补全完整调用链路
-func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) []EpistemicBoundary {
+func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) ([]EpistemicBoundary, error) {
 	if g == nil {
-		return nil
+		return nil, nil
 	}
 	if limit <= 0 {
 		limit = maxBoundaries
@@ -132,7 +140,11 @@ func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) []Episte
 	seen := map[string]bool{}
 	var out []EpistemicBoundary
 	for _, id := range nodeIDs {
-		for _, e := range graph_store.ReadOutEdgesOrZero(context.Background(), g, id) {
+		edges, err := graph_store.ReadOutEdgesStrict(context.Background(), g, id)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range edges {
 			if e.Kind != basetypes.EdgeImplements && e.Kind != basetypes.EdgeOverrides {
 				continue
 			}
@@ -141,20 +153,24 @@ func CallerBoundaries(g graph_store.Store, nodeIDs []string, limit int) []Episte
 				continue
 			}
 			seen[key] = true
+			seedName, err := nameForID(g, id)
+			if err != nil {
+				return nil, err
+			}
 			out = append(out, EpistemicBoundary{
 				SeedID:    id,
-				SeedName:  nameForID(g, id),
+				SeedName:  seedName,
 				Target:    boundaryTargetName(e.To),
 				EdgeKind:  string(e.Kind),
 				Reason:    BoundaryInterfaceDispatch,
 				Direction: "callers",
 			})
 			if len(out) >= limit {
-				return sortBoundaries(out)
+				return sortBoundaries(out), nil
 			}
 		}
 	}
-	return sortBoundaries(out)
+	return sortBoundaries(out), nil
 }
 
 // LowerBoundCaveat 判断当前边界集合是否导致统计结果仅为真实数量的下限
@@ -181,11 +197,15 @@ func boundaryTargetName(id string) string {
 
 // nameForID 根据节点ID获取节点名称
 // 节点不存在则返回空字符串
-func nameForID(g graph_store.Store, id string) string {
-	if n := graph_store.ReadNodeOrZero(context.Background(), g, id); n != nil {
-		return n.Name
+func nameForID(g graph_store.Store, id string) (string, error) {
+	n, err := graph_store.ReadNodeStrict(context.Background(), g, id)
+	if err != nil {
+		return "", err
 	}
-	return ""
+	if n != nil {
+		return n.Name, nil
+	}
+	return "", nil
 }
 
 // sortBoundaries 对边界列表进行稳定排序

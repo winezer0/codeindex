@@ -10,12 +10,16 @@ import (
 // ResolveSpeculativeDispatch creates speculative dispatch edges for
 // tagged blind-spot call shapes (computed member calls, getattr-style dispatch).
 // Returns the number of speculative edges created.
-func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
+func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) (int, error) {
 	if g == nil {
-		return 0
+		return 0, nil
 	}
 	existing := map[string]bool{}
-	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeCalls) {
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
+	if err != nil {
+		return 0, err
+	}
+	for e := range edges {
 		if e == nil {
 			continue
 		}
@@ -35,7 +39,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
 	}
 	var specs []specEdge
 	seen := map[string]bool{}
-	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeCalls) {
+	for e := range edges {
 		if e == nil || e.Meta == nil {
 			continue
 		}
@@ -47,7 +51,10 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
 		if key == "" {
 			continue
 		}
-		cands := findByName(ctx, g, key)
+		cands, err := findByName(ctx, g, key)
+		if err != nil {
+			return 0, err
+		}
 		if len(cands) == 0 || len(cands) > 40 {
 			continue
 		}
@@ -98,21 +105,25 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
 				basetypes.MetaDynKey:         s.key,
 			},
 		}); err != nil {
-			return created
+			return created, err
 		}
 		created++
 	}
-	return created
+	return created, nil
 }
 
-func findByName(ctx context.Context, g graph_store.Store, name string) []*basetypes.Node {
+func findByName(ctx context.Context, g graph_store.Store, name string) ([]*basetypes.Node, error) {
 	var out []*basetypes.Node
-	for _, n := range graph_store.ReadNodesByNameOrZero(ctx, g, name) {
+	nodes, err := graph_store.ReadNodesByNameStrict(ctx, g, name)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range nodes {
 		if n != nil && n.Name == name {
 			out = append(out, n)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func isSpeculativeUnresolvedTarget(to string) bool {

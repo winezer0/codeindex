@@ -16,12 +16,14 @@ type dirIndex struct {
 }
 
 // buildDirIndex constructs the directory index from file nodes in the graph.
-func buildDirIndex(ctx context.Context, g graph_store.Store) *dirIndex {
+func buildDirIndex(ctx context.Context, g graph_store.Store) (*dirIndex, error) {
 	idx := &dirIndex{
 		byDir:    make(map[string][]*basetypes.Node),
 		lastComp: make(map[string][]*basetypes.Node),
 	}
-	for n := range graph_store.ReadNodesByKindOrZero(ctx, g, basetypes.KindFile) {
+	nodes, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindFile)
+	if err != nil { return nil, err }
+	for n := range nodes {
 		if n == nil || n.FilePath == "" {
 			continue
 		}
@@ -32,7 +34,7 @@ func buildDirIndex(ctx context.Context, g graph_store.Store) *dirIndex {
 			idx.lastComp[comp] = append(idx.lastComp[comp], n)
 		}
 	}
-	return idx
+	return idx, nil
 }
 
 // matchByDir finds file nodes whose directory matches the import path.

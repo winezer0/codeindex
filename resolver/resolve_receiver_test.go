@@ -38,7 +38,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsSameRepoNameCollision(t *testi
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected builtin Runtime.exec resolution, got %d", count)
 	}
@@ -78,7 +78,7 @@ func TestResolveMethodCall_WithReceiverTypeRejectsImportedWildcardFallback(t *te
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected builtin Runtime.exec resolution, got %d", count)
 	}
@@ -117,7 +117,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected receiver owner resolution, got %d", count)
 	}
@@ -156,7 +156,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected parent method resolution, got %d", count)
 	}
@@ -183,7 +183,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesInheritedParentMethod(t *testi
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected implicit receiver resolution, got %d", count)
 	}
@@ -216,7 +216,7 @@ func TestResolveMethodCall_ImplicitReceiverMatchesImportExtendsTarget(t *testing
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected import extends implicit receiver resolution, got %d", count)
 	}
@@ -241,7 +241,7 @@ func TestResolveMethodCall_ImplicitReceiverUsesMemberOfOwner(t *testing.T) {
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected member_of implicit receiver resolution, got %d", count)
 	}
@@ -269,7 +269,7 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected text matched call promotion, got %d", count)
 	}
@@ -313,7 +313,7 @@ func TestResolveMethodCall_ReceiverVariableConstructorMatchesInheritedMethod(t *
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected receiver variable constructor resolution, got %d", count)
 	}
@@ -346,7 +346,7 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected receiver variable instantiation resolution, got %d", count)
 	}
@@ -382,7 +382,7 @@ func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T)
 		},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 	if count != 1 {
 		t.Fatalf("expected receiver variable promotion, got %d", count)
 	}
@@ -409,7 +409,7 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count != 1 {
 		t.Fatalf("expected Runtime builtin resolution, got %d", count)
 	}
@@ -450,7 +450,7 @@ func TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch
 	)
 
 	r := New(store)
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count == 0 {
 		t.Fatal("expected synthetic receiver resolution")
 	}

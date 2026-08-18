@@ -17,7 +17,7 @@ func TestBuildResolutionReport(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Confidence: ConfidenceRepositoryFallback})
 	graph.AddEdge(&basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, Source: basetypes.SourceDep})
 
-	report := BuildResolutionReport(graph)
+	report := mustBuildResolutionReport(t, graph)
 	require.Equal(t, 4, report.TotalRelations)
 	require.Equal(t, 3, report.ResolvedRelations)
 	require.Equal(t, 1, report.UnresolvedRelations)
@@ -33,7 +33,7 @@ func TestBuildResolutionReport(t *testing.T) {
 
 // TestResolutionReportEmpty verifies that an empty graph report has stable zero values and resolution rate.
 func TestResolutionReportEmpty(t *testing.T) {
-	report := BuildResolutionReport(graph_memory.New())
+	report := mustBuildResolutionReport(t, graph_memory.New())
 	require.Zero(t, report.TotalRelations)
 	require.Equal(t, 1.0, report.ResolutionRate())
 	require.Empty(t, report.ByOrigin)

@@ -91,3 +91,23 @@ func ReadRepoPrefixesStrict(ctx context.Context, r ContextReader) ([]string, err
 func ReadEdgeIdentityRevisionsStrict(ctx context.Context, r ContextReader) (int, error) {
 	return r.EdgeIdentityRevisionsContext(ctx)
 }
+
+func sliceNodes(values []*basetypes.Node) iter.Seq[*basetypes.Node] {
+	return func(yield func(*basetypes.Node) bool) {
+		for _, value := range values {
+			if !yield(value) {
+				return
+			}
+		}
+	}
+}
+
+func sliceEdges(values []*basetypes.Edge) iter.Seq[*basetypes.Edge] {
+	return func(yield func(*basetypes.Edge) bool) {
+		for _, value := range values {
+			if !yield(value) {
+				return
+			}
+		}
+	}
+}

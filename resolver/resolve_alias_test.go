@@ -32,7 +32,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	}
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "main.ts", 2)
 	store.AddEdge(call)
-	ctx := buildResolverContext(context.Background(), store)
+	ctx := mustBuildResolverContext(t, context.Background(), store)
 	imported, ok := ctx.importedSymbol("main.ts", "runService")
 	require.True(t, ok)
 	require.Equal(t, "external-sdk", imported.importPath)
@@ -45,7 +45,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 		}
 	}
 	require.NotNil(t, resolvedCall)
-	require.True(t, New(store).resolveEdge(ctx, resolvedCall))
+	require.True(t, mustResolveEdge(t, New(store), ctx, resolvedCall))
 	require.NotEqual(t, local.ID, resolvedCall.To)
 	require.Equal(t, basetypes.SourceDep, resolvedCall.Source)
 	target := basetypes.ParseUnifiedNodeID(resolvedCall.To)
@@ -78,8 +78,8 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	call := basetypes.MakeEdge(caller.ID, callTarget, basetypes.EdgeCalls, "app/Main.kt", 2)
 	store.AddEdge(call)
 
-	ctx := buildResolverContext(context.Background(), store)
-	require.True(t, New(store).resolveEdge(ctx, call))
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+	require.True(t, mustResolveEdge(t, New(store), ctx, call))
 	require.Equal(t, wanted.ID, call.To)
 	require.NotEqual(t, decoy.ID, call.To)
 	require.False(t, basetypes.IsExternalSource(call.Source))

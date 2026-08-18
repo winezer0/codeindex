@@ -47,7 +47,7 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 		return "myapp"
 	})
 
-	count := r.ResolveAll()
+	count := mustResolveAll(t, r)
 	if count < 1 {
 		t.Fatalf("expected at least 1 resolution, got %d", count)
 	}
@@ -99,7 +99,7 @@ func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 		return "ws-b"
 	})
 
-	r.ResolveAll()
+	mustResolveAll(t, r)
 
 	resolved := findEdgeInGraph(g, "repo_b/pkg.Caller", "repo_a/pkg.Process", basetypes.EdgeCalls)
 	if resolved != nil {
@@ -150,7 +150,7 @@ func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 		return "myapp"
 	})
 
-	r.ResolveAll()
+	mustResolveAll(t, r)
 
 	resolved := findEdgeInGraph(g, "repo_b/pkg/Caller", "repo_b/pkg.Helper", basetypes.EdgeCalls)
 	if resolved == nil {
@@ -193,14 +193,14 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 
 	r := New(g)
 	// Do not set workspace membership
-	r.ResolveAll()
+	mustResolveAll(t, r)
 
 	resolved := findEdgeInGraph(g, "repo_b/pkg.Caller", "repo_a/pkg.Process", basetypes.EdgeCalls)
 	if resolved == nil {
 		t.Fatal("without workspace callback, should fall back to global match")
 	}
 	if resolved.Confidence > 0.6 {
-		t.Errorf("global fallback confidence should be ≤0.5, got %v", resolved.Confidence)
+		t.Errorf("global fallback confidence should be �?.5, got %v", resolved.Confidence)
 	}
 }
 

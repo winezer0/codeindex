@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestResolveSyntheticUnresolvedMarksLowConfidence 验证动态兜底边及节点的低可信元数据，入参为测试上下文，返回值为空。
+// TestResolveSyntheticUnresolvedMarksLowConfidence verifies dynamic fallback metadata.
 func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -60,7 +60,7 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	}
 	store.AddEdge(edge)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 
 	require.Equal(t, 1, count)
 	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
@@ -85,7 +85,7 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 	}
 	store.AddEdge(edge)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 
 	require.Equal(t, 1, count)
 	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads).To)
@@ -107,7 +107,7 @@ func TestResolveSyntheticUnresolvedInheritsSourceFilePkgName(t *testing.T) {
 	}
 	store.AddEdge(edge)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 
 	require.Equal(t, 1, count)
 	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "missing_caller", basetypes.EdgeReads).To)
@@ -130,7 +130,7 @@ func TestResolveSyntheticUnresolvedDoesNotReuseAmbiguousRealNode(t *testing.T) {
 		}},
 	)
 
-	count := New(store).ResolveAll()
+	count := mustResolveAll(t, New(store))
 
 	require.Equal(t, 1, count)
 	resolved := requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads)
@@ -165,7 +165,7 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 				Kind: test.edgeKind,
 			})
 
-			count := New(store).ResolveAll()
+			count := mustResolveAll(t, New(store))
 
 			require.Equal(t, 1, count)
 			resolved := requireSingleOutEdge(t, store, "child", test.edgeKind)

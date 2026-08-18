@@ -290,7 +290,10 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		phaseStart = time.Now()
 		// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
 		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
-		phase3Report := idx.Phase3ResolveGraphReport()
+		phase3Report, err := idx.Phase3ResolveGraphReport()
+		if err != nil {
+			return nil, fmt.Errorf("phase3 resolve: %w", err)
+		}
 		res.ResolverPassCount = phase3Report.ResolverPassCount
 		res.ContractMatchCount = phase3Report.ContractMatchCount
 		res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
@@ -307,7 +310,10 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	idx.logPhase("index.total", start)
 
-	res.Resolution = resolver.BuildResolutionReport(idx.graph)
+	res.Resolution, err = resolver.BuildResolutionReport(idx.graph)
+	if err != nil {
+		return nil, fmt.Errorf("build resolution report: %w", err)
+	}
 	res.DurationMs = time.Since(start).Milliseconds()
 	if !swapRes.metadataCommitted {
 		if err := idx.persistIndexMetadata(files); err != nil {

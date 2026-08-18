@@ -1,7 +1,8 @@
 package resolver
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
+	"context"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -9,9 +10,17 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	if !syntheticEligibleEdge(e.Kind) || targetName == "" {
 		return false
 	}
+	if ctx == nil {
+		ctx = &ResolverContext{
+			context:  context.Background(),
+			nodeByID: make(map[string]*basetypes.Node),
+		}
+	}
 	language := tn.Language
 	if language == "" {
-		language = resolverCallerLanguage(r.graph, e.From)
+		if caller := ctx.nodeByID[e.From]; caller != nil {
+			language = caller.Language
+		}
 	}
 	inheritSyntheticContext(ctx, e, &tn, &language)
 	nodeKind := syntheticNodeKind(e.Kind, tn.NodeKind)
@@ -30,7 +39,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	}
 	source := basetypes.SourceUnknown
 	nodeID := toNode.ToNodeID()
-	if graph_store.ReadNodeOrZero(ctx.runContext(), r.graph, nodeID) == nil {
+	if ctx.nodeByID[nodeID] == nil {
 		meta := syntheticNodeMeta(source, map[string]any{
 			basetypes.MetaSpeculative:    true,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
@@ -49,6 +58,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		}); err != nil {
 			return false
 		}
+		ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: nodeKind, Name: targetName, TypeName: tn.TypeName, PkgName: tn.PkgName, Language: language}
 	}
 	e.To = nodeID
 	e.Source = source

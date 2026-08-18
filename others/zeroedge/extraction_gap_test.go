@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -37,6 +38,24 @@ func buildClassifyGraph() *graph_memory.Graph {
 	// Unused has only an outgoing call — no incoming usage edge.
 	g.AddEdge(&basetypes.Edge{From: "svc.go::Unused", To: "svc.go::Helper", Kind: basetypes.EdgeCalls})
 	return g
+}
+
+func mustClassifyZeroEdge(t *testing.T, g graph_store.Store, symbolID string) ZeroEdgeClass {
+	t.Helper()
+	got, err := ClassifyZeroEdge(g, symbolID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func mustCaveatForZeroEdge(t *testing.T, g graph_store.Store, symbolID string) *ZeroEdgeCaveat {
+	t.Helper()
+	got, err := CaveatForZeroEdge(g, symbolID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
 func TestClassifyZeroEdge(t *testing.T) {
@@ -87,14 +106,14 @@ func TestClassifyZeroEdge(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := ClassifyZeroEdge(g, tt.symbolID)
+			got := mustClassifyZeroEdge(t, g, tt.symbolID)
 			assert.Equal(t, tt.want, got)
 		})
 	}
 }
 
 func TestClassifyZeroEdge_NilGraph(t *testing.T) {
-	assert.Equal(t, ZeroEdgePossibleExtractionGap, ClassifyZeroEdge(nil, "svc.go::Used"))
+	assert.Equal(t, ZeroEdgePossibleExtractionGap, mustClassifyZeroEdge(t, graph_store.Store(nil), "svc.go::Used"))
 }
 
 func TestCaveatForZeroEdge(t *testing.T) {
@@ -103,16 +122,16 @@ func TestCaveatForZeroEdge(t *testing.T) {
 
 	// A used symbol carries no caveat — nil is returned so callers can
 	// attach it unconditionally.
-	assert.Nil(t, CaveatForZeroEdge(g, "svc.go::Used"))
+	assert.Nil(t, mustCaveatForZeroEdge(t, g, "svc.go::Used"))
 
 	// Likely-unused: classification plus a non-empty message.
-	unused := CaveatForZeroEdge(g, "svc.go::Unused")
+	unused := mustCaveatForZeroEdge(t, g, "svc.go::Unused")
 	require.NotNil(t, unused)
 	assert.Equal(t, ZeroEdgeLikelyUnused, unused.Class)
 	assert.NotEmpty(t, unused.Message)
 
 	// Extraction gap: classification plus a non-empty message.
-	gap := CaveatForZeroEdge(g, "svc.go::Orphan")
+	gap := mustCaveatForZeroEdge(t, g, "svc.go::Orphan")
 	require.NotNil(t, gap)
 	assert.Equal(t, ZeroEdgePossibleExtractionGap, gap.Class)
 	assert.NotEmpty(t, gap.Message)

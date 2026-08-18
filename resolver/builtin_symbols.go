@@ -8,19 +8,23 @@ import (
 	"github.com/winezer0/parser/langmeta/builtin"
 )
 
-func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
+func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
 	if !builtinEligibleEdge(e.Kind) || targetName == "" {
-		return false
+		return false, nil
 	}
 	language := tn.Language
 	if language == "" {
 		language = edgeLanguage(e)
 	}
 	if language == "" {
-		language = resolverCallerLanguage(r.graph, e.From)
+		var err error
+		language, err = resolverCallerLanguage(r.graph, e.From)
+		if err != nil {
+			return false, err
+		}
 	}
 	if language == "" || !builtin.IsBuiltin(language, targetName) {
-		return false
+		return false, nil
 	}
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindBuiltin,
@@ -30,11 +34,13 @@ func (r *Resolver) resolveBuiltinSymbol(e *basetypes.Edge, tn basetypes.ToNode, 
 		IsResolved: true,
 	}
 	nodeID := toNode.ToNodeID()
-	ensureBuiltinSymbolNode(r.runContext(), r.graph, toNode, nodeID)
+	if err := ensureBuiltinSymbolNode(r.runContext(), r.graph, toNode, nodeID); err != nil {
+		return false, err
+	}
 	e.To = nodeID
 	e.Confidence = ConfidenceExactTarget
 	e.Origin = basetypes.OriginASTResolved
-	return true
+	return true, nil
 }
 
 func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
@@ -47,11 +53,15 @@ func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 	}
 }
 
-func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.Store, tn basetypes.ToNode, nodeID string) {
-	if graph_store.ReadNodeOrZero(ctx, g, nodeID) != nil {
-		return
+func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.Store, tn basetypes.ToNode, nodeID string) error {
+	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
+	if err != nil {
+		return err
 	}
-	_ = g.AddNodeContext(ctx, &basetypes.Node{
+	if node != nil {
+		return nil
+	}
+	return g.AddNodeContext(ctx, &basetypes.Node{
 		ID:       nodeID,
 		Kind:     tn.NodeKind,
 		Name:     tn.Name,
@@ -62,10 +72,13 @@ func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.Store, tn basety
 	})
 }
 
-func resolverCallerLanguage(g graph_store.Store, nodeID string) string {
-	node := graph_store.ReadNodeOrZero(context.Background(), g, nodeID)
-	if node == nil {
-		return ""
+func resolverCallerLanguage(g graph_store.Store, nodeID string) (string, error) {
+	node, err := graph_store.ReadNodeStrict(context.Background(), g, nodeID)
+	if err != nil {
+		return "", err
 	}
-	return node.Language
+	if node == nil {
+		return "", nil
+	}
+	return node.Language, nil
 }

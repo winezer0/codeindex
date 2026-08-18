@@ -9,19 +9,43 @@ import (
 
 // RunFileAttributionPasses orchestrates post-resolution file attribution passes.
 // Returns the total number of edges rewritten.
-func RunFileAttributionPasses(ctx context.Context, g graph_store.Store) int {
+func RunFileAttributionPasses(ctx context.Context, g graph_store.Store) (int, error) {
 	total := 0
-	total += ResolveMethodCallRebind(ctx, g)
-	total += BindBareNameScopeRefs(ctx, g)
-	total += ResolveBuiltins(ctx, g)
-	total += SynthesizeExternalCalls(ctx, g)
-	return total
+	count, err := ResolveMethodCallRebind(ctx, g)
+	if err != nil {
+		return total, err
+	}
+	total += count
+	count, err = BindBareNameScopeRefs(ctx, g)
+	if err != nil {
+		return total, err
+	}
+	total += count
+	count, err = ResolveBuiltins(ctx, g)
+	if err != nil {
+		return total, err
+	}
+	total += count
+	count, err = SynthesizeExternalCalls(ctx, g)
+	if err != nil {
+		return total, err
+	}
+	total += count
+	return total, nil
 }
 
 // WalkFileUnresolvedEdges iterates each unresolved outgoing edge in a file.
-func WalkFileUnresolvedEdges(ctx context.Context, g graph_store.Store, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) {
-	for _, n := range graph_store.ReadFileNodesOrZero(ctx, g, filePath) {
-		for _, e := range graph_store.ReadOutEdgesOrZero(ctx, g, n.ID) {
+func WalkFileUnresolvedEdges(ctx context.Context, g graph_store.Store, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) error {
+	nodes, err := graph_store.ReadFileNodesStrict(ctx, g, filePath)
+	if err != nil {
+		return err
+	}
+	for _, n := range nodes {
+		edges, err := graph_store.ReadOutEdgesStrict(ctx, g, n.ID)
+		if err != nil {
+			return err
+		}
+		for _, e := range edges {
 			if e == nil || !isUnresolvedTarget(e.To) {
 				continue
 			}
@@ -29,6 +53,7 @@ func WalkFileUnresolvedEdges(ctx context.Context, g graph_store.Store, filePath 
 			fn(e, oldTo)
 		}
 	}
+	return nil
 }
 
 func isUnresolvedTarget(to string) bool {

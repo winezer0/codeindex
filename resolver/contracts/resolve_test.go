@@ -15,6 +15,15 @@ import (
 	"github.com/winezer0/parser/memstore"
 )
 
+func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
+	t.Helper()
+	got, err := r.ResolveAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
 func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
 	synthesis.Append(result, []contractmodel.Contract{{
@@ -147,7 +156,7 @@ func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) 
 		{From: route.ID, To: target, Kind: basetypes.EdgeRouteDispatches, SourceFile: "routes.go"},
 	})
 
-	resolved := resolver.New(store).ResolveAll()
+	resolved := mustResolveAll(t, resolver.New(store))
 	require.Equal(t, 1, resolved)
 	require.Equal(t, handler.ID, graph_testutil.AllEdges(t, context.Background(), store)[0].To)
 

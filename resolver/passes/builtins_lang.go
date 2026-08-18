@@ -12,44 +12,59 @@ import (
 
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.
 // Returns the number of edges resolved.
-func ResolveLanguageBuiltins(ctx context.Context, g graph_store.Store) int {
+func ResolveLanguageBuiltins(ctx context.Context, g graph_store.Store) (int, error) {
 	count := 0
-	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeCalls) {
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
+	if err != nil {
+		return 0, err
+	}
+	for e := range edges {
 		if e == nil {
 			continue
 		}
-		tn, ok := languageBuiltinTarget(g, e)
+		tn, ok, err := languageBuiltinTarget(g, e)
+		if err != nil {
+			return count, err
+		}
 		if !ok {
 			continue
 		}
 		canonID := tn.ToNodeID()
 		if err := ensureLanguageBuiltinNode(ctx, g, tn, canonID); err != nil {
-			return count
+			return count, err
 		}
 		changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
-		if err != nil || !changed {
+		if err != nil {
+			return count, err
+		}
+		if !changed {
 			continue
 		}
 		e.Confidence = resolverconfidence.ExactTarget
 		e.Origin = basetypes.OriginASTResolved
 		count++
 	}
-	return count
+	return count, nil
 }
 
-func languageBuiltinTarget(g graph_store.Store, e *basetypes.Edge) (basetypes.ToNode, bool) {
+func languageBuiltinTarget(g graph_store.Store, e *basetypes.Edge) (basetypes.ToNode, bool, error) {
 	targetNode := basetypes.ParseUnifiedNodeID(e.To)
 	if targetNode.IsResolved {
-		return basetypes.ToNode{}, false
+		return basetypes.ToNode{}, false, nil
 	}
 	lang := targetNode.Language
 	if lang == "" {
-		lang = callerLanguage(g, e.From)
+		var err error
+		lang, err = callerLanguage(g, e.From)
+		if err != nil {
+			return basetypes.ToNode{}, false, err
+		}
 	}
 	if lang == "" {
-		return basetypes.ToNode{}, false
+		return basetypes.ToNode{}, false, nil
 	}
-	return lookupLanguageBuiltinToNode(lang, targetNode)
+	tn, ok := lookupLanguageBuiltinToNode(lang, targetNode)
+	return tn, ok, nil
 }
 
 func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetypes.ToNode, bool) {
@@ -100,7 +115,11 @@ func simpleBuiltinType(name string) string {
 }
 
 func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.Store, tn basetypes.ToNode, canonID string) error {
-	if graph_store.ReadNodeOrZero(ctx, g, canonID) != nil {
+	node, err := graph_store.ReadNodeStrict(ctx, g, canonID)
+	if err != nil {
+		return err
+	}
+	if node != nil {
 		return nil
 	}
 	return g.AddNodeContext(ctx, &basetypes.Node{
@@ -116,19 +135,22 @@ func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.Store, tn base
 	})
 }
 
-func callerLanguage(g graph_store.Store, nodeID string) string {
-	n := graph_store.ReadNodeOrZero(context.Background(), g, nodeID)
+func callerLanguage(g graph_store.Store, nodeID string) (string, error) {
+	n, err := graph_store.ReadNodeStrict(context.Background(), g, nodeID)
+	if err != nil {
+		return "", err
+	}
 	if n == nil {
-		return ""
+		return "", nil
 	}
 	if n.Language != "" {
-		return n.Language
+		return n.Language, nil
 	}
 	// Fallback: try meta.
 	if n.Meta != nil {
 		if lang, ok := n.Meta[basetypes.MetaLanguage].(string); ok {
-			return lang
+			return lang, nil
 		}
 	}
-	return ""
+	return "", nil
 }

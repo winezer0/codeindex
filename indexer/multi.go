@@ -165,10 +165,20 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		}
 		repo.indexer.Phase2EnrichGraph()
 	}
-	beforeCrossRepo := mi.countCrossRepoEdges(ctx)
-	global := mi.runGlobalResolve(ctx)
+	beforeCrossRepo, err := mi.countCrossRepoEdges(ctx)
+	if err != nil {
+		return res, err
+	}
+	global, err := mi.runGlobalResolve(ctx)
+	if err != nil {
+		return res, err
+	}
 	res.ResolverPassCount = len(global.Passes)
-	res.CrossRepoResolved = mi.countCrossRepoEdges(ctx) - beforeCrossRepo
+	afterCrossRepo, err := mi.countCrossRepoEdges(ctx)
+	if err != nil {
+		return res, err
+	}
+	res.CrossRepoResolved = afterCrossRepo - beforeCrossRepo
 	for _, repo := range indexed {
 		repo.indexer.runSemanticEnrichment(repo.indexer.prectx.Repo)
 		contractResult := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
@@ -317,7 +327,7 @@ func repoPrefixOf(repo RepoConfig) string {
 	return repo.Precontext.Repo.RepoPrefix
 }
 
-func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) resolverpipeline.Result {
+func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) (resolverpipeline.Result, error) {
 	return resolverpipeline.Run(resolverpipeline.Input{
 		Context: ctx,
 		Graph:   mi.graph,
@@ -328,18 +338,29 @@ func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) resolverpipeline.R
 }
 
 // countCrossRepoEdges counts concrete edges whose endpoints belong to different repositories.
-func (mi *MultiIndexer) countCrossRepoEdges(ctx context.Context) int {
+func (mi *MultiIndexer) countCrossRepoEdges(ctx context.Context) (int, error) {
 	count := 0
-	for _, edge := range graph_store.ReadAllEdgesOrZero(ctx, mi.graph) {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, mi.graph)
+	if err != nil {
+		return 0, err
+	}
+	for _, edge := range edges {
 		if edge == nil || edge.To == "" || basetypes.IsUnresolvedTarget(edge.To) {
 			continue
 		}
-		from, target := graph_store.ReadNodeOrZero(ctx, mi.graph, edge.From), graph_store.ReadNodeOrZero(ctx, mi.graph, edge.To)
+		from, err := graph_store.ReadNodeStrict(ctx, mi.graph, edge.From)
+		if err != nil {
+			return 0, err
+		}
+		target, err := graph_store.ReadNodeStrict(ctx, mi.graph, edge.To)
+		if err != nil {
+			return 0, err
+		}
 		if from != nil && target != nil && from.RepoPrefix != "" && target.RepoPrefix != "" && from.RepoPrefix != target.RepoPrefix {
 			count++
 		}
 	}
-	return count
+	return count, nil
 }
 
 func (mi *MultiIndexer) workspaceForRepo(repoPrefix string) string {

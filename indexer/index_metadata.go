@@ -20,7 +20,10 @@ func (idx *Indexer) buildIndexMetadata(files []walkedFile, graph graph_store.Sto
 		}
 		mtimes[filepath.ToSlash(rel)] = file.mtimeNano
 	}
-	stats := graph_store.ReadStatsOrZero(context.Background(), graph)
+	stats, err := graph_store.ReadStatsStrict(context.Background(), graph)
+	if err != nil {
+		return nil, graph_store.RepoIndexState{}, fmt.Errorf("read graph stats: %w", err)
+	}
 	return mtimes, graph_store.RepoIndexState{
 		RepoPrefix:        idx.repoPrefix,
 		IndexedAt:         time.Now().UTC().Unix(),
