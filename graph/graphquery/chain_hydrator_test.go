@@ -6,9 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -36,7 +37,7 @@ func TestPathHydratorReturnsFunctionMetadataAndSourceSpans(t *testing.T) {
 	require.NoError(t, err)
 
 	chain, err := NewPathHydrator(graph, provider).HydratePath(context.Background(), Path{
-		Nodes: []string{source.ID, sink.ID}, Edges: graph_store.MustReadOutEdges(context.Background(), graph, source.ID),
+		Nodes: []string{source.ID, sink.ID}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID),
 	})
 
 	require.NoError(t, err)
@@ -73,7 +74,7 @@ func TestRawResultCarriesNodesForReaderIndependentHydration(t *testing.T) {
 	graph.AddNode(source)
 	graph.AddNode(sink)
 	graph.AddEdge(&basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
-	query := QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph_store.MustReadOutEdges(context.Background(), graph, source.ID)}}}
+	query := QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID)}}}
 
 	raw, err := query.RawContext(context.Background(), graph)
 	require.NoError(t, err)
@@ -94,7 +95,7 @@ func TestPathHydratorRetainsSeedCandidateEvidence(t *testing.T) {
 	graph.AddNode(sink)
 	graph.AddEdge(&basetypes.Edge{From: source.ID, To: sink.ID, Kind: basetypes.EdgeCalls})
 	result := SeedQueryResult{
-		QueryResult: QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph_store.MustReadOutEdges(context.Background(), graph, source.ID), Confidence: 0.95}}},
+		QueryResult: QueryResult{Paths: []Path{{Nodes: []string{source.ID, sink.ID}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID), Confidence: 0.95}}},
 		Sources:     []SeedCandidate{{Node: source, Score: 0.95, Reason: "typed receiver match", Evidence: []string{"import"}}},
 		Targets:     []SeedCandidate{{Node: sink, Score: 1, Reason: "exact node id"}},
 	}
@@ -121,7 +122,7 @@ func TestPathHydratorPreservesCanonicalUnresolvedNode(t *testing.T) {
 	graph.AddEdge(&basetypes.Edge{From: source.ID, To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls})
 
 	chain, err := NewPathHydrator(graph, nil).HydratePath(context.Background(), Path{
-		Nodes: []string{source.ID, unresolved.ToNodeID()}, Edges: graph_store.MustReadOutEdges(context.Background(), graph, source.ID),
+		Nodes: []string{source.ID, unresolved.ToNodeID()}, Edges: graph_testutil.OutEdges(t, context.Background(), graph, source.ID),
 	})
 
 	require.NoError(t, err)

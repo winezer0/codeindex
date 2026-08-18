@@ -8,6 +8,8 @@ import (
 	"sort"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -45,7 +47,7 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			parserGraph := graph_memory.New()
 			parseTestdataLanguage(t, parserGraph, filepath.Join(repoRoot, "testdata", tc.dir), tc.language)
-			parserEdges := indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), parserGraph))
+			parserEdges := indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), parserGraph))
 
 			resolvedEdges := indexLanguageWithResolver(t, filepath.Join(repoRoot, "testdata", tc.dir))
 			diff := indexerGoDiffEdges(parserEdges, resolvedEdges)
@@ -120,7 +122,7 @@ func indexLanguageWithResolver(t *testing.T, root string) []*basetypes.Edge {
 	res, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.NotNil(t, res)
-	return indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), idx.Graph()))
+	return indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), idx.Graph()))
 }
 
 func writeLanguageDiffArtifacts(

@@ -4,7 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -53,12 +54,12 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	if count := New(store).ResolveAll(); count == 0 {
 		t.Fatal("expected factory receiver resolution")
 	}
-	resolved := graph_store.MustReadOutEdges(context.Background(), store, caller.ID)
+	resolved := graph_testutil.OutEdges(t, context.Background(), store, caller.ID)
 	for _, edge := range resolved {
 		if edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		node := graph_store.MustReadNode(context.Background(), store, edge.To)
+		node := graph_testutil.Node(t, context.Background(), store, edge.To)
 		if node != nil && node.QualName == "database/sql.DB.QueryContext" {
 			return
 		}

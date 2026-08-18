@@ -6,11 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/enrich/tsaliaslink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -102,8 +103,8 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 
 	// Verify edge1 (@/lib/helper) is resolved to the src/lib/helper.ts file node
 	resolved := false
-	for _, e := range graph_store.MustReadOutEdges(context.Background(), g, prefix+"/src/main.ts::main") {
-		target := graph_store.MustReadNode(context.Background(), g, e.To)
+	for _, e := range graph_testutil.OutEdges(t, context.Background(), g, prefix+"/src/main.ts::main") {
+		target := graph_testutil.Node(t, context.Background(), g, e.To)
 		if target != nil && target.FilePath == prefix+"/src/lib/helper.ts" {
 			resolved = true
 			assert.Equal(t, 0.9, e.Confidence, "alias resolution confidence should be 0.9")

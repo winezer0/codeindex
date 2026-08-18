@@ -13,14 +13,21 @@ import (
 var importProbeExts = []string{"", ".go", ".ts", ".tsx", ".js", ".jsx", ".py", ".php", ".kt", ".java", ".cs", ".c", ".h", ".cpp", ".hpp", ".rs"}
 
 // ResolveFileImports deterministically links import paths to existing file nodes.
-func ResolveFileImports(ctx context.Context, g graph_store.Store) int {
+func ResolveFileImports(ctx context.Context, g graph_store.Store) (int, error) {
 	if g == nil {
-		return 0
+		return 0, nil
 	}
 	resolved := 0
-	files := buildFileIndex(ctx, g)
+	files, err := buildFileIndex(ctx, g)
+	if err != nil {
+		return 0, err
+	}
 	var batch []graph_store.EdgeReindex
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
+	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImports)
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range edges {
 		importPath, ok := parseImportTarget(edgeTarget(e))
 		if !ok {
 			continue
@@ -35,20 +42,24 @@ func ResolveFileImports(ctx context.Context, g graph_store.Store) int {
 	}
 	if len(batch) > 0 {
 		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
-			return resolved
+			return resolved, err
 		}
 	}
-	return resolved
+	return resolved, nil
 }
 
 // ResolveExternalImports deterministically materializes still-unlinked external imports as module nodes.
-func ResolveExternalImports(ctx context.Context, g graph_store.Store) int {
+func ResolveExternalImports(ctx context.Context, g graph_store.Store) (int, error) {
 	if g == nil {
-		return 0
+		return 0, nil
 	}
 	resolved := 0
 	var batch []graph_store.EdgeReindex
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeImports) {
+	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeImports)
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range edges {
 		importPath, ok := parseImportTarget(edgeTarget(e))
 		if !ok {
 			continue
@@ -60,7 +71,10 @@ func ResolveExternalImports(ctx context.Context, g graph_store.Store) int {
 			e.Source = externalImportSource(e, importPath)
 			e.Confidence = 0.7
 		}
-		nodeID := ensureExternalModule(ctx, g, e, importPath)
+		nodeID, err := ensureExternalModule(ctx, g, e, importPath)
+		if err != nil {
+			return resolved, err
+		}
 		e.To = nodeID
 		e.Origin = basetypes.OriginASTInferred
 		batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
@@ -68,10 +82,10 @@ func ResolveExternalImports(ctx context.Context, g graph_store.Store) int {
 	}
 	if len(batch) > 0 {
 		if err := g.ReindexEdgesContext(ctx, batch); err != nil {
-			return resolved
+			return resolved, err
 		}
 	}
-	return resolved
+	return resolved, nil
 }
 
 func edgeTarget(e *basetypes.Edge) string {
@@ -229,7 +243,7 @@ func markLocalMiss(e *basetypes.Edge) {
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonLocalMiss
 }
 
-func ensureExternalModule(ctx context.Context, g graph_store.Store, e *basetypes.Edge, importPath string) string {
+func ensureExternalModule(ctx context.Context, g graph_store.Store, e *basetypes.Edge, importPath string) (string, error) {
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindModule,
 		Name:       basetypes.ShortModuleName(importPath),
@@ -242,9 +256,13 @@ func ensureExternalModule(ctx context.Context, g graph_store.Store, e *basetypes
 		toNode.Name = importPath
 	}
 	nodeID := toNode.ToNodeID()
-	if graph_store.MustReadNode(ctx, g, nodeID) == nil {
+	node, err := g.GetNodeContext(ctx, nodeID)
+	if err != nil {
+		return "", err
+	}
+	if node == nil {
 		source := externalImportSource(e, importPath)
-		_ = g.AddNodeContext(ctx, &basetypes.Node{
+		if err := g.AddNodeContext(ctx, &basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindModule,
 			Name:     toNode.Name,
@@ -252,9 +270,11 @@ func ensureExternalModule(ctx context.Context, g graph_store.Store, e *basetypes
 			Language: toNode.Language,
 			Source:   source,
 			Meta:     externalModuleMeta(source),
-		})
+		}); err != nil {
+			return "", err
+		}
 	}
-	return nodeID
+	return nodeID, nil
 }
 
 func externalModuleMeta(source string) map[string]any {

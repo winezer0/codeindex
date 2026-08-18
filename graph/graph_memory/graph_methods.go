@@ -1,6 +1,7 @@
 package graph_memory
 
 import (
+	"context"
 	"sync"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -9,12 +10,25 @@ import (
 
 // New creates a brand-new empty in-memory graph instance.
 func New() *Graph {
-	g := &Graph{importBindings: make(map[string][]graph_store.ImportBinding)}
+	g := &Graph{importBindings: make(map[string][]graph_store.ImportBinding), resolutionGate: make(chan struct{}, 1)}
+	g.resolutionGate <- struct{}{}
 	// Initialize all data shards
 	for i := range g.shards {
 		g.shards[i] = newShard()
 	}
 	return g
+}
+
+func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-g.resolutionGate:
+		return func() { g.resolutionGate <- struct{}{} }, nil
+	}
 }
 
 // ResolveMutex returns the graph-level global resolution mutex.

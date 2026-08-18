@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -31,7 +32,7 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 		},
 	})
 
-	n := graph_store.MustReadNode(context.Background(), s, "f.go::F")
+	n := graph_testutil.Node(t, context.Background(), s, "f.go::F")
 	if n == nil {
 		t.Fatal("GetNode returned nil")
 	}
@@ -84,7 +85,7 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 		Meta:       map[string]any{"candidate_count": 1},
 	})
 
-	edges := graph_store.MustReadOutEdges(context.Background(), s, "a.go::A")
+	edges := graph_testutil.OutEdges(t, context.Background(), s, "a.go::A")
 	if len(edges) != 1 {
 		t.Fatalf("GetOutEdges count = %d", len(edges))
 	}
@@ -135,7 +136,7 @@ func TestPromotedColumns_Migration(t *testing.T) {
 		ID: "m", Kind: basetypes.KindFunction, Name: "m", FilePath: "m.go",
 		Meta: map[string]any{basetypes.MetaSignature: "sig"},
 	})
-	n := graph_store.MustReadNode(context.Background(), s, "m")
+	n := graph_testutil.Node(t, context.Background(), s, "m")
 	if n == nil {
 		t.Fatal("nil after migration")
 	}

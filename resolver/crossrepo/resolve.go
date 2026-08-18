@@ -54,7 +54,7 @@ func (cr *CrossRepoResolver) SetWorkspaceMembership(fn func(repoPrefix string) s
 
 func (cr *CrossRepoResolver) ResolveAll() int {
 	count := 0
-	for _, e := range graph_store.MustReadAllEdges(cr.ctx, cr.g) {
+	for _, e := range graph_store.ReadAllEdgesOrZero(cr.ctx, cr.g) {
 		if err := cr.ctx.Err(); err != nil {
 			return count
 		}
@@ -151,7 +151,7 @@ func isResolved(to string) bool {
 }
 
 func callerPkgName(ctx context.Context, g graph_store.Store, nodeID string) string {
-	n := graph_store.MustReadNode(ctx, g, nodeID)
+	n := graph_store.ReadNodeOrZero(ctx, g, nodeID)
 	if n == nil {
 		return ""
 	}
@@ -176,7 +176,7 @@ func extractCrossRepoName(nodeID string) string {
 }
 
 func callerWorkspace(ctx context.Context, g graph_store.Store, nodeID string, wsFn func(string) string) string {
-	n := graph_store.MustReadNode(ctx, g, nodeID)
+	n := graph_store.ReadNodeOrZero(ctx, g, nodeID)
 	if n == nil {
 		return ""
 	}
@@ -193,7 +193,7 @@ func sameWorkspace(ctx context.Context, g graph_store.Store, nodeID, wsID string
 	if wsID == "" {
 		return true
 	}
-	n := graph_store.MustReadNode(ctx, g, nodeID)
+	n := graph_store.ReadNodeOrZero(ctx, g, nodeID)
 	if n == nil {
 		return false
 	}

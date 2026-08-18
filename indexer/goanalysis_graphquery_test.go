@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
@@ -27,10 +29,10 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, result)
 
-	runner := graph_store.MustReadNodeByQualName(context.Background(), graph, "services.Runner")
-	shellRunner := graph_store.MustReadNodeByQualName(context.Background(), graph, "services.ShellRunner")
-	runWithInterface := graph_store.MustReadNodeByQualName(context.Background(), graph, "services.RunWithInterface")
-	shellRun := graph_store.MustReadNodeByQualName(context.Background(), graph, "services.ShellRunner.Run")
+	runner := graph_testutil.NodeByQualName(t, context.Background(), graph, "services.Runner")
+	shellRunner := graph_testutil.NodeByQualName(t, context.Background(), graph, "services.ShellRunner")
+	runWithInterface := graph_testutil.NodeByQualName(t, context.Background(), graph, "services.RunWithInterface")
+	shellRun := graph_testutil.NodeByQualName(t, context.Background(), graph, "services.ShellRunner.Run")
 	require.NotNil(t, runner)
 	require.NotNil(t, shellRunner)
 	require.NotNil(t, runWithInterface)
@@ -61,7 +63,7 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 }
 
 func findInterfaceMethod(graph graph_store.ContextReader) string {
-	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_testutil.AllNodesNoT(context.Background(), graph) {
 		if node != nil && node.Kind == basetypes.KindMethod && node.Name == "Run" && node.TypeName == "Runner" {
 			return node.ID
 		}
@@ -70,7 +72,7 @@ func findInterfaceMethod(graph graph_store.ContextReader) string {
 }
 
 func hasExactEdge(graph graph_store.ContextReader, from, to string, kind basetypes.EdgeKind) bool {
-	for _, edge := range graph_store.MustReadOutEdges(context.Background(), graph, from) {
+	for _, edge := range graph_testutil.OutEdgesNoT(context.Background(), graph, from) {
 		if edge != nil && edge.To == to && edge.Kind == kind {
 			return true
 		}
@@ -79,7 +81,7 @@ func hasExactEdge(graph graph_store.ContextReader, from, to string, kind basetyp
 }
 
 func findNode(graph graph_store.ContextReader, kind basetypes.NodeKind, name, pkgName string) *basetypes.Node {
-	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_testutil.AllNodesNoT(context.Background(), graph) {
 		if node != nil && node.Kind == kind && node.Name == name && node.PkgName == pkgName {
 			return node
 		}

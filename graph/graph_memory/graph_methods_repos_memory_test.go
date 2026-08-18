@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/graph/estimate"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -181,16 +182,16 @@ func TestAllRepoMemoryEstimates_AggregatesAcrossRepos(t *testing.T) {
 // walkRepoCounts is a reference implementation: walks every node and
 // every edge once to bucket counts by repo. Used to verify the running
 // counters stay in sync across a mix of mutations.
-func walkRepoCounts(g *Graph) (nodes, edges map[string]int) {
+func walkRepoCounts(t *testing.T, g *Graph) (nodes, edges map[string]int) {
 	nodes = make(map[string]int)
 	edges = make(map[string]int)
-	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
+	for _, n := range graph_testutil.AllNodes(t, context.Background(), g) {
 		if n.RepoPrefix != "" {
 			nodes[n.RepoPrefix]++
 		}
 	}
-	for _, e := range graph_store.MustReadAllEdges(context.Background(), g) {
-		src := graph_store.MustReadNode(context.Background(), g, e.From)
+	for _, e := range graph_testutil.AllEdges(t, context.Background(), g) {
+		src := graph_testutil.Node(t, context.Background(), g, e.From)
 		if src != nil && src.RepoPrefix != "" {
 			edges[src.RepoPrefix]++
 		}
@@ -200,7 +201,7 @@ func walkRepoCounts(g *Graph) (nodes, edges map[string]int) {
 
 func assertCountersMatchWalk(t *testing.T, g *Graph, where string) {
 	t.Helper()
-	walkN, walkE := walkRepoCounts(g)
+	walkN, walkE := walkRepoCounts(t, g)
 	got := g.AllRepoMemoryEstimates()
 	for prefix, want := range walkN {
 		if got[prefix].NodeCount != want {

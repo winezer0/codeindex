@@ -4,10 +4,11 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -180,7 +181,7 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 
 func requireSyntheticNode(t *testing.T, store *graph_memory.Graph, id string) *basetypes.Node {
 	t.Helper()
-	node := graph_store.MustReadNode(context.Background(), store, id)
+	node := graph_testutil.Node(t, context.Background(), store, id)
 	require.NotNil(t, node)
 	return node
 }
@@ -188,7 +189,7 @@ func requireSyntheticNode(t *testing.T, store *graph_memory.Graph, id string) *b
 func requireSingleOutEdge(t *testing.T, store *graph_memory.Graph, from string, kind basetypes.EdgeKind) *basetypes.Edge {
 	t.Helper()
 	var matched *basetypes.Edge
-	for _, edge := range graph_store.MustReadOutEdges(context.Background(), store, from) {
+	for _, edge := range graph_testutil.OutEdges(t, context.Background(), store, from) {
 		if edge == nil || edge.Kind != kind {
 			continue
 		}

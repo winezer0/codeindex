@@ -88,7 +88,7 @@ func (idx *Indexer) maybeShadowSwap(fileCount int) (shadowSwapResult, error) {
 	if idx.contextContractRebuild && metadataWriter == nil {
 		return shadowSwapResult{}, fmt.Errorf("indexer: stale context contract requires atomic shadow metadata support")
 	}
-	if graph_store.MustReadNodeCount(context.Background(), idx.graph) > 0 && !scopedOK {
+	if graph_store.ReadNodeCountOrZero(context.Background(), idx.graph) > 0 && !scopedOK {
 		return shadowSwapResult{}, fmt.Errorf("indexer: existing repository requires scoped shadow loading")
 	}
 
@@ -144,8 +144,8 @@ func (idx *Indexer) drainShadow(res *shadowSwapResult, metadataFiles ...[]walked
 
 	idx.logger.Info("indexer: drain start (shadow → disk)",
 		zap.String("repo", repoPrefix),
-		zap.Int("shadow_nodes", graph_store.MustReadNodeCount(context.Background(), res.shadow)),
-		zap.Int("shadow_edges", graph_store.MustReadEdgeCount(context.Background(), res.shadow)),
+		zap.Int("shadow_nodes", graph_store.ReadNodeCountOrZero(context.Background(), res.shadow)),
+		zap.Int("shadow_edges", graph_store.ReadEdgeCountOrZero(context.Background(), res.shadow)),
 	)
 	var shadowMtimes map[string]int64
 	var shadowState graph_store.RepoIndexState

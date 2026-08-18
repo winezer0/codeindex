@@ -6,9 +6,10 @@ import (
 	"runtime"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -52,12 +53,12 @@ func (EnglishGreeter) Greet() string {
 	_, err = idx.IndexCtx(t.Context(), dir)
 	require.NoError(t, err)
 
-	greeter := findGoNode(graph_store.MustReadAllNodes(context.Background(), graph), basetypes.KindInterface, "Greeter")
-	implementation := findGoNode(graph_store.MustReadAllNodes(context.Background(), graph), basetypes.KindType, "EnglishGreeter")
+	greeter := findGoNode(graph_testutil.AllNodes(t, context.Background(), graph), basetypes.KindInterface, "Greeter")
+	implementation := findGoNode(graph_testutil.AllNodes(t, context.Background(), graph), basetypes.KindType, "EnglishGreeter")
 	require.NotNil(t, greeter)
 	require.NotNil(t, implementation)
 
-	edge := findGoEdge(graph_store.MustReadOutEdges(context.Background(), graph, implementation.ID), greeter.ID, basetypes.EdgeImplements)
+	edge := findGoEdge(graph_testutil.OutEdges(t, context.Background(), graph, implementation.ID), greeter.ID, basetypes.EdgeImplements)
 	require.NotNil(t, edge, "default goanalysis should add the implicit implementation edge")
 	require.Equal(t, "go-typecheck", edge.Meta[basetypes.MetaSemanticSource])
 
@@ -89,12 +90,12 @@ func TestDefaultGoAnalysisResolvesTestdataGoInterface(t *testing.T) {
 	_, err = idx.IndexCtx(t.Context(), fixture)
 	require.NoError(t, err)
 
-	runner := findGoNode(graph_store.MustReadAllNodes(context.Background(), graph), basetypes.KindInterface, "VulnRunner")
-	implementation := findGoNode(graph_store.MustReadAllNodes(context.Background(), graph), basetypes.KindType, "InterfaceImpl")
+	runner := findGoNode(graph_testutil.AllNodes(t, context.Background(), graph), basetypes.KindInterface, "VulnRunner")
+	implementation := findGoNode(graph_testutil.AllNodes(t, context.Background(), graph), basetypes.KindType, "InterfaceImpl")
 	require.NotNil(t, runner)
 	require.NotNil(t, implementation)
 
-	edge := findGoEdge(graph_store.MustReadOutEdges(context.Background(), graph, implementation.ID), runner.ID, basetypes.EdgeImplements)
+	edge := findGoEdge(graph_testutil.OutEdges(t, context.Background(), graph, implementation.ID), runner.ID, basetypes.EdgeImplements)
 	require.NotNil(t, edge, "default goanalysis should resolve InterfaceImpl -> VulnRunner from testdata/go")
 	require.Equal(t, basetypes.RelationSubtypeInferredMethodSet, edge.Meta[basetypes.MetaRelationSubtype])
 

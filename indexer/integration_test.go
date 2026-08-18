@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -67,7 +69,7 @@ func helper() {}
 	require.Len(t, helperNodes, 1)
 
 	var resolvedCall *basetypes.Edge
-	for _, e := range graph_store.MustReadOutEdges(context.Background(), g, mainNodes[0].ID) {
+	for _, e := range graph_testutil.OutEdges(t, context.Background(), g, mainNodes[0].ID) {
 		if e.Kind == basetypes.EdgeCalls && e.To == helperNodes[0].ID {
 			resolvedCall = e
 			break
@@ -154,7 +156,7 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 
 // FindContractEdge finds a local provide or consume edge pointing to the specified contract.
 func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID string) *basetypes.Edge {
-	for _, edge := range graph_store.MustReadAllEdges(context.Background(), g) {
+	for _, edge := range graph_testutil.AllEdgesNoT(context.Background(), g) {
 		if edge != nil && edge.Kind == kind && edge.To == contractID {
 			return edge
 		}
@@ -164,7 +166,7 @@ func FindContractEdge(g graph_store.Store, kind basetypes.EdgeKind, contractID s
 
 // FindExactEdge finds an edge with exact match on both endpoints and kind.
 func FindExactEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	for _, edge := range graph_store.MustReadOutEdges(context.Background(), g, from) {
+	for _, edge := range graph_testutil.OutEdgesNoT(context.Background(), g, from) {
 		if edge != nil && edge.To == to && edge.Kind == kind {
 			return edge
 		}
@@ -181,7 +183,7 @@ func TestIndexCtx_EmptyRepo(t *testing.T) {
 	assert.Equal(t, 0, res.FileCount)
 	assert.Equal(t, 0, res.NodeCount)
 	assert.Equal(t, 0, res.EdgeCount)
-	assert.Equal(t, 0, len(graph_store.MustReadAllNodes(context.Background(), g)))
+	assert.Equal(t, 0, len(graph_testutil.AllNodes(t, context.Background(), g)))
 }
 
 // TestIndexCtx_SingleFile verifies indexing of a single-file project.

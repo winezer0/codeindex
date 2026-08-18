@@ -1,6 +1,9 @@
 package graph_store
 
-import "sync"
+import (
+	"context"
+	"sync"
+)
 
 // Store is the unified persistence interface.
 //
@@ -9,5 +12,6 @@ import "sync"
 type Store interface {
 	ContextReader
 	MutationWriter
+	AcquireResolution(context.Context) (release func(), err error)
 	ResolveMutex() *sync.Mutex
 }

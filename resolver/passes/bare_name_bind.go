@@ -19,7 +19,7 @@ type scopeNode struct {
 // KindLocal/KindParam nodes within the enclosing function scope.
 func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) int {
 	owned := map[string][]scopeNode{}
-	for n := range graph_store.MustReadNodesByKind(ctx, g, basetypes.KindLocal) {
+	for n := range graph_store.ReadNodesByKindOrZero(ctx, g, basetypes.KindLocal) {
 		owner := enclosingFunction(ctx, n.ID, g)
 		if owner == "" {
 			continue
@@ -28,7 +28,7 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) int {
 			id: n.ID, name: n.Name, startLine: n.StartLine, kind: basetypes.KindLocal,
 		})
 	}
-	for n := range graph_store.MustReadNodesByKind(ctx, g, basetypes.KindParam) {
+	for n := range graph_store.ReadNodesByKindOrZero(ctx, g, basetypes.KindParam) {
 		owner := enclosingFunction(ctx, n.ID, g)
 		if owner == "" {
 			continue
@@ -45,7 +45,7 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.Store) int {
 	for _, kind := range []basetypes.EdgeKind{
 		basetypes.EdgeReads, basetypes.EdgeReferences, basetypes.EdgeArgOf, basetypes.EdgeValueFlow,
 	} {
-		for e := range graph_store.MustReadEdgesByKind(ctx, g, kind) {
+		for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, kind) {
 			if oldTo := tryBindBareName(ctx, e, owned, g); oldTo != "" {
 				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
 			}
@@ -130,7 +130,7 @@ func pickInScopeBinding(owned []scopeNode, name string, refLine int) string {
 }
 
 func enclosingFunction(ctx context.Context, id string, g graph_store.Store) string {
-	for _, e := range graph_store.MustReadOutEdges(ctx, g, id) {
+	for _, e := range graph_store.ReadOutEdgesOrZero(ctx, g, id) {
 		if e.Kind == basetypes.EdgeMemberOf || e.Kind == basetypes.EdgeParamOf {
 			return e.To
 		}

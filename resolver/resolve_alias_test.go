@@ -4,9 +4,10 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -37,7 +38,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.Equal(t, "external-sdk", imported.importPath)
 	require.Equal(t, basetypes.SourceDep, imported.source)
 	var resolvedCall *basetypes.Edge
-	for _, edge := range graph_store.MustReadOutEdges(context.Background(), store, caller.ID) {
+	for _, edge := range graph_testutil.OutEdges(t, context.Background(), store, caller.ID) {
 		if edge.Kind == basetypes.EdgeCalls {
 			resolvedCall = edge
 			break

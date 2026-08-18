@@ -5,8 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/storetest"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -33,7 +34,7 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 	defer s.Close()
 
 	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}})
-	got := graph_store.MustReadNode(context.Background(), s, "external")
+	got := graph_testutil.Node(t, context.Background(), s, "external")
 	if got == nil || got.Source != basetypes.SourceDep {
 		t.Fatalf("Node.Source = %v, want %q", got, basetypes.SourceDep)
 	}
@@ -57,11 +58,11 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	s.AddNode(&basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", Source: basetypes.SourceStd, FilePath: "."})
 	s.AddEdge(&basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
 
-	node := graph_store.MustReadNode(context.Background(), s, "external")
+	node := graph_testutil.Node(t, context.Background(), s, "external")
 	if node == nil || node.FilePath != "" || node.StartLine != 0 {
 		t.Fatalf("normalized external node = %#v", node)
 	}
-	edges := graph_store.MustReadOutEdges(context.Background(), s, "caller")
+	edges := graph_testutil.OutEdges(t, context.Background(), s, "caller")
 	if len(edges) != 1 || edges[0].SourceFile != "" || edges[0].Line != 0 {
 		t.Fatalf("normalized edge = %#v", edges)
 	}
@@ -91,10 +92,10 @@ func TestShadowBatchWriterCommitsMultipleBatchesTogether(t *testing.T) {
 	if err := s.FinishShadowLoadContext(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if got := graph_store.MustReadNodeCount(context.Background(), s); got != 2 {
+	if got := graph_testutil.NodeCount(t, context.Background(), s); got != 2 {
 		t.Fatalf("node count = %d, want 2", got)
 	}
-	if got := graph_store.MustReadEdgeCount(context.Background(), s); got != 1 {
+	if got := graph_testutil.EdgeCount(t, context.Background(), s); got != 1 {
 		t.Fatalf("edge count = %d, want 1", got)
 	}
 }

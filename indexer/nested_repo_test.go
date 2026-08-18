@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
@@ -41,7 +42,7 @@ func TestIndexCtxIndexesNestedReposWithoutParentDuplication(t *testing.T) {
 	require.GreaterOrEqual(t, result.FileCount, 2)
 
 	repoFiles := map[string][]string{}
-	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_testutil.AllNodes(t, context.Background(), graph) {
 		if node == nil || node.Kind != "file" {
 			continue
 		}
@@ -83,7 +84,7 @@ replace example.com/lib => ./third_party/lib
 	require.NoError(t, err)
 
 	var localFile *basetypes.Node
-	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_testutil.AllNodes(t, context.Background(), graph) {
 		if node != nil && node.Kind == basetypes.KindFile && filepath.ToSlash(node.FilePath) == "third_party/lib/lib.go" {
 			localFile = node
 			break
@@ -92,7 +93,7 @@ replace example.com/lib => ./third_party/lib
 	require.NotNil(t, localFile)
 	require.Equal(t, "example.com/parent", localFile.RepoPrefix)
 	require.Equal(t, "third_party/lib", localFile.ProjectID)
-	require.Empty(t, graph_store.MustReadRepoNodes(context.Background(), graph, "example.com/lib"))
+	require.Empty(t, graph_testutil.RepoNodes(t, context.Background(), graph, "example.com/lib"))
 }
 
 func writeNestedRepoFile(t *testing.T, root, relPath, content string) {

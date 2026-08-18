@@ -4,9 +4,10 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -23,7 +24,7 @@ func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	idx.Phase3ResolveGraph()
 
 	// Verify edge is resolved
-	allEdges := graph_store.MustReadAllEdges(context.Background(), idx.graph)
+	allEdges := graph_testutil.AllEdges(t, context.Background(), idx.graph)
 	for _, e := range allEdges {
 		if e.From == "fn1" {
 			assert.NotEqual(t, "UNRS::doStuff", e.To, "UNRS edge should be resolved")
@@ -45,7 +46,7 @@ func TestPhase3ResolveGraph_InferImplements(t *testing.T) {
 	idx.Phase3ResolveGraph()
 
 	// Verify inferred edge is created
-	edges := graph_store.MustReadAllEdges(context.Background(), idx.graph)
+	edges := graph_testutil.AllEdges(t, context.Background(), idx.graph)
 	found := false
 	for _, e := range edges {
 		if e.To == "iface" && e.Kind == basetypes.EdgeImplements {
@@ -84,7 +85,7 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	idx.Phase3ResolveGraph()
 
 	// Verify speculative or resolved edge is created
-	edges := graph_store.MustReadOutEdges(context.Background(), idx.graph, "caller")
+	edges := graph_testutil.OutEdges(t, context.Background(), idx.graph, "caller")
 	assert.GreaterOrEqual(t, len(edges), 1, "should have resolved or speculative edge")
 }
 
@@ -104,7 +105,7 @@ func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	idx.Phase3ResolveGraph()
 
 	// Unreachable edges should be rolled back (confidence set to 0)
-	edges := graph_store.MustReadOutEdges(context.Background(), idx.graph, "fn1")
+	edges := graph_testutil.OutEdges(t, context.Background(), idx.graph, "fn1")
 	for _, e := range edges {
 		if e.To == "fn2" {
 			// May be rolled back or retained, depending on import reachability

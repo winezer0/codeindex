@@ -15,7 +15,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
 		return 0
 	}
 	existing := map[string]bool{}
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeCalls) {
 		if e == nil {
 			continue
 		}
@@ -35,7 +35,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
 	}
 	var specs []specEdge
 	seen := map[string]bool{}
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeCalls) {
 		if e == nil || e.Meta == nil {
 			continue
 		}
@@ -107,7 +107,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.Store) int {
 
 func findByName(ctx context.Context, g graph_store.Store, name string) []*basetypes.Node {
 	var out []*basetypes.Node
-	for _, n := range graph_store.MustReadNodesByName(ctx, g, name) {
+	for _, n := range graph_store.ReadNodesByNameOrZero(ctx, g, name) {
 		if n != nil && n.Name == name {
 			out = append(out, n)
 		}

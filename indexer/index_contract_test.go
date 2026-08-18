@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -61,7 +63,7 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	result, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.True(t, result.ContextContractRebuilt)
-	require.Nil(t, graph_store.MustReadNode(context.Background(), store, "old"))
+	require.Nil(t, graph_testutil.Node(t, context.Background(), store, "old"))
 	state, found, err := store.GetRepoIndexState("repo")
 	require.NoError(t, err)
 	require.True(t, found)

@@ -4,9 +4,10 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
@@ -21,7 +22,7 @@ func TestResolveContracts_BasicMatching(t *testing.T) {
 	resolveTestContracts(idx)
 
 	found := false
-	for _, e := range graph_store.MustReadAllEdges(context.Background(), idx.graph) {
+	for _, e := range graph_testutil.AllEdges(t, context.Background(), idx.graph) {
 		if e.Kind == basetypes.EdgeMatches && e.From == "consumer-contract" && e.To == "provider-contract" {
 			found = true
 			break
@@ -59,7 +60,7 @@ func TestResolveContracts_SelfPairing(t *testing.T) {
 
 	resolveTestContracts(idx)
 
-	for _, e := range graph_store.MustReadAllEdges(context.Background(), idx.graph) {
+	for _, e := range graph_testutil.AllEdges(t, context.Background(), idx.graph) {
 		if e.Kind == basetypes.EdgeMatches {
 			assert.NotEqual(t, e.From, e.To, "should not create self-pairing edge")
 		}

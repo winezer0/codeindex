@@ -20,8 +20,8 @@ func RunFileAttributionPasses(ctx context.Context, g graph_store.Store) int {
 
 // WalkFileUnresolvedEdges iterates each unresolved outgoing edge in a file.
 func WalkFileUnresolvedEdges(ctx context.Context, g graph_store.Store, filePath string, fn func(e *basetypes.Edge, oldTo string) bool) {
-	for _, n := range graph_store.MustReadFileNodes(ctx, g, filePath) {
-		for _, e := range graph_store.MustReadOutEdges(ctx, g, n.ID) {
+	for _, n := range graph_store.ReadFileNodesOrZero(ctx, g, filePath) {
+		for _, e := range graph_store.ReadOutEdgesOrZero(ctx, g, n.ID) {
 			if e == nil || !isUnresolvedTarget(e.To) {
 				continue
 			}

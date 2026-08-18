@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -430,11 +432,11 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	require.NotNil(t, res)
 
 	// Save edges after IndexCtx (including Resolver results)
-	resolvedEdges := indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), idx.Graph()))
+	resolvedEdges := indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), idx.Graph()))
 
 	// Create an independent resolver from the parsed graph, run ResolveAll to get resolved edges
 	resolverGraph := graph_memory.New()
-	for _, n := range graph_store.MustReadAllNodes(context.Background(), g) {
+	for _, n := range graph_testutil.AllNodes(t, context.Background(), g) {
 		if n != nil {
 			resolverGraph.AddNodeContext(context.Background(), n)
 		}
@@ -447,7 +449,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	r := resolver.New(resolverGraph)
 	resolverStats := r.ResolveAll()
 	require.NotNil(t, resolverStats)
-	finalEdges := indexerGoCloneEdges(graph_store.MustReadAllEdges(context.Background(), resolverGraph))
+	finalEdges := indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), resolverGraph))
 
 	diff := indexerGoDiffEdges(resolvedEdges, finalEdges)
 	summary := indexerGoSummarizeEdges(diff)

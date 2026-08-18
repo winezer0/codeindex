@@ -14,7 +14,7 @@ import (
 // Returns the number of edges resolved.
 func ResolveLanguageBuiltins(ctx context.Context, g graph_store.Store) int {
 	count := 0
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeCalls) {
+	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeCalls) {
 		if e == nil {
 			continue
 		}
@@ -100,7 +100,7 @@ func simpleBuiltinType(name string) string {
 }
 
 func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.Store, tn basetypes.ToNode, canonID string) error {
-	if graph_store.MustReadNode(ctx, g, canonID) != nil {
+	if graph_store.ReadNodeOrZero(ctx, g, canonID) != nil {
 		return nil
 	}
 	return g.AddNodeContext(ctx, &basetypes.Node{
@@ -117,7 +117,7 @@ func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.Store, tn base
 }
 
 func callerLanguage(g graph_store.Store, nodeID string) string {
-	n := graph_store.MustReadNode(context.Background(), g, nodeID)
+	n := graph_store.ReadNodeOrZero(context.Background(), g, nodeID)
 	if n == nil {
 		return ""
 	}

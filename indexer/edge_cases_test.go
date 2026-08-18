@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -123,7 +124,7 @@ func TestEdgeCases_LargeFileCount(t *testing.T) {
 	g, _, res := IndexFixture(t, fixture, cfg)
 
 	assert.Equal(t, 10, res.FileCount, "should index all 10 files")
-	assert.GreaterOrEqual(t, len(graph_store.MustReadAllNodes(context.Background(), g)), 20, "should have file + function nodes")
+	assert.GreaterOrEqual(t, len(graph_testutil.AllNodes(t, context.Background(), g)), 20, "should have file + function nodes")
 
 	// All edges should be resolved
 	AssertAllEdgesResolved(t, g)

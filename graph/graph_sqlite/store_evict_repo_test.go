@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -42,7 +44,7 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	nodes, edges := s.EvictRepo("repo")
 	require.Equal(t, 2, nodes)
 	require.Equal(t, 1, edges)
-	require.Equal(t, 0, len(graph_store.MustReadRepoNodes(context.Background(), s, "repo")))
+	require.Equal(t, 0, len(graph_testutil.RepoNodes(t, context.Background(), s, "repo")))
 
 	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment", "repo_index_state"} {
 		var count int
@@ -66,9 +68,9 @@ func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo"}}, nil))
 	s.AbortShadowLoadContext(context.Background())
 
-	require.NotNil(t, graph_store.MustReadNode(context.Background(), s, "old"))
-	require.Nil(t, graph_store.MustReadNode(context.Background(), s, "new"))
-	require.NotNil(t, graph_store.MustReadNode(context.Background(), s, "other"))
+	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, "old"))
+	require.Nil(t, graph_testutil.Node(t, context.Background(), s, "new"))
+	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, "other"))
 }
 
 func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
@@ -88,8 +90,8 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	}))
 	require.NoError(t, s.FinishShadowLoadContext(context.Background()))
 
-	require.Nil(t, graph_store.MustReadNode(context.Background(), s, "old"))
-	require.NotNil(t, graph_store.MustReadNode(context.Background(), s, "new"))
+	require.Nil(t, graph_testutil.Node(t, context.Background(), s, "old"))
+	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, "new"))
 	bindings, err := s.ListImportBindings("repo", "", "new.go")
 	require.NoError(t, err)
 	require.Len(t, bindings, 1)

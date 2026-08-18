@@ -10,7 +10,7 @@ import (
 )
 
 func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.Store) {
-	for _, edge := range graph_store.MustReadAllEdges(context.Background(), g) {
+	for _, edge := range graph_store.ReadAllEdgesOrZero(context.Background(), g) {
 		if edge == nil || !isTypeRelationEdge(edge.Kind) {
 			continue
 		}
@@ -139,7 +139,7 @@ func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *base
 }
 
 func (r *Resolver) hasResolvedRelationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	for _, other := range graph_store.MustReadOutEdges(ctx.runContext(), r.graph, edge.From) {
+	for _, other := range graph_store.ReadOutEdgesOrZero(ctx.runContext(), r.graph, edge.From) {
 		if other == nil || other == edge || other.Kind != edge.Kind || basetypes.IsUnresolvedTarget(other.To) {
 			continue
 		}

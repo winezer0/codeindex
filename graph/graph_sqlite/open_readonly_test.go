@@ -5,7 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -25,7 +26,7 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if node := graph_store.MustReadNode(context.Background(), reader, "n1"); node == nil || node.Name != "Handler" {
+	if node := graph_testutil.Node(t, context.Background(), reader, "n1"); node == nil || node.Name != "Handler" {
 		t.Fatalf("read-only node = %#v", node)
 	}
 }

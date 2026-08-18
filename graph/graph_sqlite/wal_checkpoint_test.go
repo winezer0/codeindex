@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/winezer0/codeindex/graph/graph_store"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -51,7 +52,7 @@ func TestCheckpointWALBoundsFileAndPreservesData(t *testing.T) {
 		t.Fatalf("wal not bounded after checkpoint: %d bytes", fi.Size())
 	}
 
-	if got := graph_store.MustReadNodeCount(context.Background(), s); got != n {
+	if got := graph_testutil.NodeCount(t, context.Background(), s); got != n {
 		t.Fatalf("checkpoint lost data: NodeCount = %d, want %d", got, n)
 	}
 }

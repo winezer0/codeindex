@@ -11,9 +11,10 @@ import (
 	"testing"
 	"time"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -123,7 +124,7 @@ func indexerRun(t *testing.T, absRoot string) (
 	t.Logf("phase=finalize elapsed=%s", timings.Finalize)
 	t.Logf("phase=total elapsed=%s", timings.Total)
 
-	return graph_store.MustReadAllEdges(context.Background(), idx.Graph()), graph_store.MustReadAllNodes(context.Background(), idx.Graph()), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles, timings
+	return graph_testutil.AllEdges(t, context.Background(), idx.Graph()), graph_testutil.AllNodes(t, context.Background(), idx.Graph()), res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles, timings
 }
 
 func scanVisibleFiles(absRoot string) ([]string, error) {

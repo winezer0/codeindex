@@ -30,7 +30,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	}
 	source := basetypes.SourceUnknown
 	nodeID := toNode.ToNodeID()
-	if graph_store.MustReadNode(ctx.runContext(), r.graph, nodeID) == nil {
+	if graph_store.ReadNodeOrZero(ctx.runContext(), r.graph, nodeID) == nil {
 		meta := syntheticNodeMeta(source, map[string]any{
 			basetypes.MetaSpeculative:    true,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,

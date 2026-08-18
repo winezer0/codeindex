@@ -4,9 +4,10 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -25,7 +26,7 @@ func newTestStore() *graph_memory.Graph {
 }
 
 func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
-	for _, e := range graph_store.MustReadOutEdges(context.Background(), store, from) {
+	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), store, from) {
 		if e != nil && e.To == to && e.Kind == kind {
 			return e
 		}

@@ -16,7 +16,7 @@ func ResolveMethodCallRebind(ctx context.Context, g graph_store.Store) int {
 	type pkgKey struct{ pkg, name string }
 	typesIdx := make(map[pkgKey]string)
 	for _, kind := range []basetypes.NodeKind{basetypes.KindType, basetypes.KindInterface} {
-		for n := range graph_store.MustReadNodesByKind(ctx, g, kind) {
+		for n := range graph_store.ReadNodesByKindOrZero(ctx, g, kind) {
 			if n.Name == "" || n.FilePath == "" {
 				continue
 			}
@@ -37,7 +37,7 @@ func ResolveMethodCallRebind(ctx context.Context, g graph_store.Store) int {
 
 	var memberOf []*basetypes.Edge
 	ids := make(map[string]struct{})
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeMemberOf) {
+	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeMemberOf) {
 		memberOf = append(memberOf, e)
 		if e.From != "" {
 			ids[e.From] = struct{}{}
@@ -53,7 +53,7 @@ func ResolveMethodCallRebind(ctx context.Context, g graph_store.Store) int {
 	for id := range ids {
 		idList = append(idList, id)
 	}
-	nodes := graph_store.MustReadNodesByIDs(ctx, g, idList)
+	nodes := graph_store.ReadNodesByIDsOrZero(ctx, g, idList)
 
 	var batch []graph_store.EdgeReindex
 	for _, e := range memberOf {

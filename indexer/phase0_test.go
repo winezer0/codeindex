@@ -6,10 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/parser/tsmgr"
@@ -39,8 +40,8 @@ func TestPhase0PreScan_GoMod(t *testing.T) {
 	require.NotNil(t, idx.prectx)
 	require.Len(t, idx.prectx.Manifests, 1)
 	assert.Equal(t, "github.com/gin-gonic/gin", idx.prectx.Manifests[0].Path)
-	assert.Empty(t, graph_store.MustReadAllNodes(context.Background(), idx.graph), "phase0 should not write graph nodes")
-	assert.Empty(t, graph_store.MustReadAllEdges(context.Background(), idx.graph), "phase0 should not write graph edges")
+	assert.Empty(t, graph_testutil.AllNodes(t, context.Background(), idx.graph), "phase0 should not write graph nodes")
+	assert.Empty(t, graph_testutil.AllEdges(t, context.Background(), idx.graph), "phase0 should not write graph edges")
 }
 
 // TestPhase0PreScan_NoManifests verifies no panic when there are no manifest files.

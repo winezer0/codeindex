@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	"github.com/winezer0/parser/basetypes"
@@ -93,7 +94,7 @@ func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes
 	result, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.Empty(t, result.FailedFiles)
-	return graph_store.MustReadAllNodes(context.Background(), graph), graph_store.MustReadAllEdges(context.Background(), graph)
+	return graph_testutil.AllNodes(t, context.Background(), graph), graph_testutil.AllEdges(t, context.Background(), graph)
 }
 
 func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) auditEvidence {

@@ -97,12 +97,12 @@ func ClassifyZeroEdge(g graph_store.Store, symbolID string) ZeroEdgeClass {
 	if g == nil || symbolID == "" {
 		return ZeroEdgePossibleExtractionGap
 	}
-	if graph_store.MustReadNode(context.Background(), g, symbolID) == nil {
+	if graph_store.ReadNodeOrZero(context.Background(), g, symbolID) == nil {
 		return ZeroEdgePossibleExtractionGap
 	}
 
-	in := graph_store.MustReadInEdges(context.Background(), g, symbolID)
-	out := graph_store.MustReadOutEdges(context.Background(), g, symbolID)
+	in := graph_store.ReadInEdgesOrZero(context.Background(), g, symbolID)
+	out := graph_store.ReadOutEdgesOrZero(context.Background(), g, symbolID)
 
 	if len(in) == 0 && len(out) == 0 {
 		return ZeroEdgePossibleExtractionGap
@@ -141,7 +141,7 @@ func CaveatForZeroEdge(g graph_store.Store, symbolID string) *ZeroEdgeCaveat {
 	// 一般由节点ID书写错误、或是缺失仓库前缀导致。
 	// 此处仍归类为索引数据缺失（extraction-gap），保证安全校验机制正常触发；
 	// 但提示文案将问题指向**节点ID本身**，而非索引提取器。
-	if g != nil && symbolID != "" && graph_store.MustReadNode(context.Background(), g, symbolID) == nil {
+	if g != nil && symbolID != "" && graph_store.ReadNodeOrZero(context.Background(), g, symbolID) == nil {
 		return &ZeroEdgeCaveat{Class: ZeroEdgePossibleExtractionGap, Message: zeroEdgeNotFoundMessage}
 	}
 	class := ClassifyZeroEdge(g, symbolID)

@@ -110,7 +110,7 @@ func (s *batchTrackingStore) GetInEdgesByNodeIDsContext(ctx context.Context, ids
 	s.batchIDs = append([]string(nil), ids...)
 	out := make(map[string][]*basetypes.Edge, len(ids))
 	for _, id := range ids {
-		out[id] = memstore.MustReadInEdges(ctx, s.Store, id)
+		out[id], _ = s.Store.GetInEdgesContext(ctx, id)
 	}
 	return out, nil
 }

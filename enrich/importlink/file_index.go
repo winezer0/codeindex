@@ -16,14 +16,18 @@ type fileIndex struct {
 	filesByDir  map[string][]*basetypes.Node
 }
 
-func buildFileIndex(ctx context.Context, g graph_store.Store) *fileIndex {
+func buildFileIndex(ctx context.Context, g graph_store.Store) (*fileIndex, error) {
 	idx := &fileIndex{
 		fileByPath:  make(map[string]*basetypes.Node),
 		filesByBase: make(map[string][]*basetypes.Node),
 		filesByStem: make(map[string][]*basetypes.Node),
 		filesByDir:  make(map[string][]*basetypes.Node),
 	}
-	for node := range graph_store.MustReadNodesByKind(ctx, g, basetypes.KindFile) {
+	nodes, err := g.NodesByKindContext(ctx, basetypes.KindFile)
+	if err != nil {
+		return nil, err
+	}
+	for _, node := range nodes {
 		if node == nil || node.FilePath == "" {
 			continue
 		}
@@ -36,7 +40,7 @@ func buildFileIndex(ctx context.Context, g graph_store.Store) *fileIndex {
 		dir := canonicalFilePath(filepath.Dir(path))
 		idx.filesByDir[dir] = append(idx.filesByDir[dir], node)
 	}
-	return idx
+	return idx, nil
 }
 
 func (idx *fileIndex) inDir(path string) []*basetypes.Node {

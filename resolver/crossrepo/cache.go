@@ -32,7 +32,7 @@ func (c *scopeCache) CachedGetNodeByQualName(ctx context.Context, qualName strin
 		}
 		return nil
 	}
-	n := graph_store.MustReadNodeByQualName(ctx, c.store, qualName)
+	n := graph_store.ReadNodeByQualNameOrZero(ctx, c.store, qualName)
 	c.nodeByQualName[qualName] = n
 	return n
 }
@@ -45,7 +45,7 @@ func (c *scopeCache) Candidates(ctx context.Context, wsID, name string) []*baset
 		return cached
 	}
 	var result []*basetypes.Node
-	for _, n := range graph_store.MustReadNodesByName(ctx, c.store, name) {
+	for _, n := range graph_store.ReadNodesByNameOrZero(ctx, c.store, name) {
 		if n == nil {
 			continue
 		}

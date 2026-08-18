@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -19,12 +21,12 @@ func TestIndexCrossFileJavaCommandFixture(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, result.FileCount, 10)
 
-	controller := graph_store.MustReadNodeByQualName(context.Background(), graph, "example.crossfile.controller.CommandController.handle")
-	runtimeMethod := graph_store.MustReadNodeByQualName(context.Background(), graph, "example.crossfile.service.CommandService.executeRuntime")
-	runtimeLocalMethod := graph_store.MustReadNodeByQualName(context.Background(), graph, "example.crossfile.service.CommandService.executeRuntimeThroughLocal")
-	processMethod := graph_store.MustReadNodeByQualName(context.Background(), graph, "example.crossfile.service.CommandService.executeProcessBuilder")
-	interfaceMethod := graph_store.MustReadNodeByQualName(context.Background(), graph, "example.crossfile.service.CommandExecutor.execute")
-	implementation := graph_store.MustReadNodeByQualName(context.Background(), graph, "example.crossfile.service.ProcessCommandExecutor.execute")
+	controller := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.controller.CommandController.handle")
+	runtimeMethod := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.service.CommandService.executeRuntime")
+	runtimeLocalMethod := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.service.CommandService.executeRuntimeThroughLocal")
+	processMethod := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.service.CommandService.executeProcessBuilder")
+	interfaceMethod := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.service.CommandExecutor.execute")
+	implementation := graph_testutil.NodeByQualName(t, context.Background(), graph, "example.crossfile.service.ProcessCommandExecutor.execute")
 	require.NotNil(t, controller)
 	require.NotNil(t, runtimeMethod)
 	require.NotNil(t, runtimeLocalMethod)
@@ -50,7 +52,7 @@ func TestIndexCrossFileJavaCommandFixture(t *testing.T) {
 }
 
 func findBuiltin(graph graph_store.Store, packageName, name string) *basetypes.Node {
-	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_testutil.AllNodesNoT(context.Background(), graph) {
 		if node != nil && node.Kind == basetypes.KindBuiltin && node.PkgName == packageName && node.Name == name {
 			return node
 		}
@@ -64,7 +66,7 @@ func hasCallPathToNode(graph graph_store.Store, fromID, toID string) bool {
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
-		for _, edge := range graph_store.MustReadOutEdges(context.Background(), graph, current) {
+		for _, edge := range graph_testutil.OutEdgesNoT(context.Background(), graph, current) {
 			if edge == nil || edge.Kind != basetypes.EdgeCalls || visited[edge.To] {
 				continue
 			}

@@ -24,9 +24,9 @@ type Input struct {
 }
 
 // Resolve rewrites import edges using TypeScript path alias context.
-func Resolve(input Input) int {
+func Resolve(input Input) (int, error) {
 	if input.Graph == nil || input.Cache == nil {
-		return 0
+		return 0, nil
 	}
 	ctx := input.Context
 	if ctx == nil {
@@ -41,7 +41,7 @@ func Resolve(input Input) int {
 	coll := input.Cache.LoadCollection(input.RepoPrefix, input.RootPath)
 	if coll == nil {
 		logger.Debug("no tsconfig.json or jsconfig.json found, skipping TypeScript alias resolution")
-		return 0
+		return 0, nil
 	}
 
 	logger.Info("resolving TypeScript path aliases",
@@ -58,7 +58,11 @@ func Resolve(input Input) int {
 	}
 
 	var files []string
-	for _, node := range graph_store.MustReadAllNodes(ctx, input.Graph) {
+	allNodes, err := input.Graph.AllNodesContext(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, node := range allNodes {
 		if node.Kind == basetypes.KindFile {
 			ext := path.Ext(node.FilePath)
 			if tsExtensions[ext] {
@@ -69,7 +73,7 @@ func Resolve(input Input) int {
 
 	if len(files) == 0 {
 		logger.Debug("no TypeScript/JavaScript files found")
-		return 0
+		return 0, nil
 	}
 
 	var resolvedCount int
@@ -80,7 +84,11 @@ func Resolve(input Input) int {
 		}
 		// Resolve all unresolved import edges for this file.
 		srcDir := path.Dir(filePath)
-		for _, e := range graph_store.MustReadAllEdges(ctx, input.Graph) {
+		allEdges, err := input.Graph.AllEdgesContext(ctx)
+		if err != nil {
+			return resolvedCount, err
+		}
+		for _, e := range allEdges {
 			if e.Kind != basetypes.EdgeImports || e.SourceFile != filePath {
 				continue
 			}
@@ -97,13 +105,19 @@ func Resolve(input Input) int {
 				continue
 			}
 			// Find the target file node.
-			targetNode := findFileNode(ctx, input.Graph, resolved)
+			targetNode, err := findFileNode(ctx, input.Graph, resolved)
+			if err != nil {
+				return resolvedCount, err
+			}
 			if targetNode == nil {
 				continue
 			}
 			// Use ReindexEdge to properly update the edge target in graph_memory.
 			changed, err := graph_store.RewriteEdgeTarget(ctx, input.Graph, e, targetNode.ID)
-			if err != nil || !changed {
+			if err != nil {
+				return resolvedCount, err
+			}
+			if !changed {
 				continue
 			}
 			e.Confidence = 0.9
@@ -114,28 +128,33 @@ func Resolve(input Input) int {
 
 	logger.Info("TypeScript alias resolution completed",
 		zap.Int("files", len(files)), zap.Int("resolved", resolvedCount))
-	return resolvedCount
+	return resolvedCount, nil
 }
 
 // findFileNode finds a file node by its repo-relative path.
 // Probes common source file extensions for extensionless alias targets.
-func findFileNode(ctx context.Context, g graph_store.Store, filePath string) *basetypes.Node {
+
+func findFileNode(ctx context.Context, g graph_store.Store, filePath string) (*basetypes.Node, error) {
+	allNodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	// Direct match first.
-	for _, n := range graph_store.MustReadAllNodes(ctx, g) {
+	for _, n := range allNodes {
 		if n.Kind == basetypes.KindFile && n.FilePath == filePath {
-			return n
+			return n, nil
 		}
 	}
 	// Extension probe for alias targets (TypeScript allows omitting extensions).
 	exts := []string{".ts", ".tsx", ".js", ".jsx", ".mts", ".cts"}
 	for _, ext := range exts {
-		for _, n := range graph_store.MustReadAllNodes(ctx, g) {
+		for _, n := range allNodes {
 			if n.Kind == basetypes.KindFile && n.FilePath == filePath+ext {
-				return n
+				return n, nil
 			}
 		}
 	}
-	return nil
+	return nil, nil
 }
 
 // resolveTSModulePath resolves a TypeScript module path using tsalias.

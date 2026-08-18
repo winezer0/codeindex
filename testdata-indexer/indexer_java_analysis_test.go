@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
@@ -44,7 +45,7 @@ func indexerJavaAnalyze(t *testing.T, absRoot string) (allEdges []*basetypes.Edg
 	t.Logf("IndexCtx result: files=%d nodes=%d edges=%d failed=%d skipped=%d",
 		res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles)
 
-	return graph_store.MustReadAllEdges(context.Background(), idx.Graph()), graph_store.MustReadAllNodes(context.Background(), idx.Graph())
+	return graph_testutil.AllEdges(t, context.Background(), idx.Graph()), graph_testutil.AllNodes(t, context.Background(), idx.Graph())
 }
 
 func indexerClassifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {

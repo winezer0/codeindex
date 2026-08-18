@@ -67,7 +67,7 @@ func BuildResolutionReport(graph graph_store.Store) ResolutionReport {
 	if graph == nil {
 		return report
 	}
-	for _, edge := range graph_store.MustReadAllEdges(context.Background(), graph) {
+	for _, edge := range graph_store.ReadAllEdgesOrZero(context.Background(), graph) {
 		if edge == nil || edge.Kind == basetypes.EdgeImports {
 			continue
 		}

@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -27,7 +28,7 @@ func TestMaterializeParamsRewritesArgEdgeToParam(t *testing.T) {
 
 			MaterializeParams(context.Background(), graph)
 
-			edges := graph_store.MustReadOutEdges(context.Background(), graph, "caller")
+			edges := graph_testutil.OutEdges(t, context.Background(), graph, "caller")
 			if len(edges) != 1 || edges[0].To != "callee#param:x" {
 				t.Fatalf("arg edge = %+v, want target callee#param:x", edges)
 			}
@@ -71,7 +72,7 @@ func TestMaterializeParamsRewritesReturnSource(t *testing.T) {
 
 			MaterializeParams(context.Background(), graph)
 
-			edges := graph_store.MustReadInEdges(context.Background(), graph, "result")
+			edges := graph_testutil.InEdges(t, context.Background(), graph, "result")
 			if len(edges) != 1 || edges[0].From != test.want || edges[0].Kind != basetypes.EdgeReturnsTo {
 				t.Fatalf("return edges = %+v, want %s --returns_to--> result", edges, test.want)
 			}

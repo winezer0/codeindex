@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -109,7 +111,7 @@ func TestSeedResolverHonorsScoreThresholdAndCandidateLimit(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNode(seedMethod("query-a", "app.QueryContextA", "app", "", basetypes.SourceLocal))
 	graph.AddNode(seedMethod("query-b", "app.QueryContextB", "app", "", basetypes.SourceLocal))
-	for _, node := range graph_store.MustReadAllNodes(context.Background(), graph) {
+	for _, node := range graph_testutil.AllNodes(t, context.Background(), graph) {
 		node.Name = "QueryContext"
 		graph.AddNode(node)
 	}

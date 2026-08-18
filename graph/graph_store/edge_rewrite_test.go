@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -18,9 +20,9 @@ func TestRewriteEdgeTargetUpdatesIndexes(t *testing.T) {
 	changed, err := graph_store.RewriteEdgeTarget(context.Background(), graph, edge, "new")
 	require.NoError(t, err)
 	require.True(t, changed)
-	require.Empty(t, graph_store.MustReadInEdges(context.Background(), graph, "old"))
-	require.Len(t, graph_store.MustReadInEdges(context.Background(), graph, "new"), 1)
-	require.Equal(t, "new", graph_store.MustReadOutEdges(context.Background(), graph, "caller")[0].To)
+	require.Empty(t, graph_testutil.InEdges(t, context.Background(), graph, "old"))
+	require.Len(t, graph_testutil.InEdges(t, context.Background(), graph, "new"), 1)
+	require.Equal(t, "new", graph_testutil.OutEdges(t, context.Background(), graph, "caller")[0].To)
 	require.NoError(t, graph.VerifyEdgeIdentities())
 }
 

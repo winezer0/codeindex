@@ -23,7 +23,8 @@ type Graph struct {
 	// Data shard array; the number of shards is controlled by numShards.
 	shards [numShards]*shard
 	// Global mutex for resolution, used to avoid data races from concurrent resolvers.
-	resolveMu sync.Mutex
+	resolveMu      sync.Mutex
+	resolutionGate chan struct{}
 
 	// edgeIdentityRevisions: edge identity revision counter.
 	// Counts how many times the provenance identity (Origin) was upgraded or downgraded

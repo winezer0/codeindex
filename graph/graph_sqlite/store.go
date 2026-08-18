@@ -48,6 +48,7 @@ type Store struct {
 	// SQLite internally serializes writes; the extra Go-level lock converts a flood of
 	// SQLITE_BUSY waits into a single mutex wait, keeping concurrent consistency-test results stable and predictable.
 	writeMu          sync.Mutex
+	resolutionGate   chan struct{}
 	shadowTx         *sql.Tx
 	shadowErr        error
 	shadowInsertNode *sql.Stmt
@@ -208,7 +209,8 @@ func open(path string, readOnly bool) (*Store, error) {
 		return nil, err
 	}
 
-	s := &Store{db: db, dbPath: path}
+	s := &Store{db: db, dbPath: path, resolutionGate: make(chan struct{}, 1)}
+	s.resolutionGate <- struct{}{}
 	if err := s.prepare(); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite prepare: %w", err)

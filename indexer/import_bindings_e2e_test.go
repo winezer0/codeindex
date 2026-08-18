@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
@@ -36,7 +38,7 @@ func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T
 				fixture.AddFile(".codeindex.imports.yaml", tt.config)
 			}
 			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
-			fileNodes := graph_store.MustReadFileNodes(context.Background(), graph, tt.file)
+			fileNodes := graph_testutil.FileNodes(t, context.Background(), graph, tt.file)
 			require.NotEmpty(t, fileNodes)
 			scope := fileNodes[0]
 			reader := any(graph).(graph_store.ImportBindingReader)

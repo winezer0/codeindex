@@ -11,7 +11,7 @@ import (
 // ResolveBuiltins resolves Go builtin identifiers (make, new, panic, etc.) to canonical nodes.
 func ResolveBuiltins(ctx context.Context, g graph_store.Store) int {
 	count := 0
-	for _, e := range graph_store.MustReadAllEdges(ctx, g) {
+	for _, e := range graph_store.ReadAllEdgesOrZero(ctx, g) {
 		if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
 			continue
 		}
@@ -26,7 +26,7 @@ func ResolveBuiltins(ctx context.Context, g graph_store.Store) int {
 			if err != nil || !changed {
 				continue
 			}
-			if graph_store.MustReadNode(ctx, g, canonID) == nil {
+			if graph_store.ReadNodeOrZero(ctx, g, canonID) == nil {
 				if err := g.AddNodeContext(ctx, &basetypes.Node{
 					ID:       canonID,
 					Kind:     tn.NodeKind,

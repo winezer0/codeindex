@@ -5,8 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
 	"github.com/stretchr/testify/require"
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -52,5 +53,5 @@ func TestContextReaderEmptyBatchMatchesLegacyReader(t *testing.T) {
 	got, err := g.GetNodesByIDsContext(context.Background(), nil)
 	require.NoError(t, err)
 	require.Nil(t, got)
-	require.Equal(t, graph_store.MustReadNodesByIDs(context.Background(), g, nil), got)
+	require.Equal(t, graph_testutil.NodesByIDs(t, context.Background(), g, nil), got)
 }

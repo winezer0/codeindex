@@ -37,10 +37,10 @@ func MaterializeParams(ctx context.Context, g graph_store.Store) {
 	}
 	// Collect rewrites first to avoid modifying the graph during EdgesByKind iteration.
 	var argEdges, retEdges []*basetypes.Edge
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeArgOf) {
+	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeArgOf) {
 		argEdges = append(argEdges, e)
 	}
-	for e := range graph_store.MustReadEdgesByKind(ctx, g, basetypes.EdgeReturnsTo) {
+	for e := range graph_store.ReadEdgesByKindOrZero(ctx, g, basetypes.EdgeReturnsTo) {
 		retEdges = append(retEdges, e)
 	}
 	// Apply rewrites after iteration completes.
@@ -112,7 +112,7 @@ func rewriteReturnsTo(ctx context.Context, g graph_store.Store, e *basetypes.Edg
 // string used at extraction time, so that when two calls are on the same line, the wrong call is not
 // promoted. Otherwise falls back to the first match.
 func findCallTarget(g graph_store.Store, callerID string, line int, calleeText string) string {
-	out := graph_store.MustReadOutEdges(context.Background(), g, callerID)
+	out := graph_store.ReadOutEdgesOrZero(context.Background(), g, callerID)
 	var fallback string
 	for _, e := range out {
 		if e.Kind != basetypes.EdgeCalls {
@@ -170,13 +170,13 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 // paramNodeAtPosition returns the ID of the parameter node attached to ownerID via EdgeParamOf
 // with the recorded position.
 func paramNodeAtPosition(g graph_store.Store, ownerID string, pos int) string {
-	in := graph_store.MustReadInEdges(context.Background(), g, ownerID)
-	wantName := paramNameAtPosition(graph_store.MustReadNode(context.Background(), g, ownerID), pos)
+	in := graph_store.ReadInEdgesOrZero(context.Background(), g, ownerID)
+	wantName := paramNameAtPosition(graph_store.ReadNodeOrZero(context.Background(), g, ownerID), pos)
 	for _, e := range in {
 		if e.Kind != basetypes.EdgeParamOf {
 			continue
 		}
-		n := graph_store.MustReadNode(context.Background(), g, e.From)
+		n := graph_store.ReadNodeOrZero(context.Background(), g, e.From)
 		if n == nil || n.Kind != basetypes.KindParam {
 			continue
 		}

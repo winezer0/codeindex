@@ -64,7 +64,7 @@ func constructorTypeCandidate(ctx *ResolverContext, e *basetypes.Edge, targetNam
 }
 
 func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *basetypes.Edge, targetName string) bool {
-	for _, other := range graph_store.MustReadOutEdges(context.Background(), r.graph, edge.From) {
+	for _, other := range graph_store.ReadOutEdgesOrZero(context.Background(), r.graph, edge.From) {
 		if other == nil || other.Kind != basetypes.EdgeInstantiates || other.Line != edge.Line {
 			continue
 		}

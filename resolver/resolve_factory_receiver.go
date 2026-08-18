@@ -48,7 +48,7 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 		return ""
 	}
 	types := make(map[string]struct{})
-	for _, ownerEdge := range graph_store.MustReadInEdges(context.Background(), r.graph, caller.ID) {
+	for _, ownerEdge := range graph_store.ReadInEdgesOrZero(context.Background(), r.graph, caller.ID) {
 		if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
 			continue
 		}
@@ -56,7 +56,7 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 		if !receiverLocalInCall(local, call) {
 			continue
 		}
-		for _, binding := range graph_store.MustReadInEdges(context.Background(), r.graph, local.ID) {
+		for _, binding := range graph_store.ReadInEdgesOrZero(context.Background(), r.graph, local.ID) {
 			if !isPriorReturnsTo(binding, call) {
 				continue
 			}
@@ -160,7 +160,7 @@ func (r *Resolver) resolveExternalMethod(edge *basetypes.Edge, spec externalMeth
 		Meta:     syntheticNodeMeta(basetypes.SourceStd, map[string]any{"external_call": true}),
 	}
 	node.ID = node.NodeID()
-	if graph_store.MustReadNode(r.runContext(), r.graph, node.ID) == nil {
+	if graph_store.ReadNodeOrZero(r.runContext(), r.graph, node.ID) == nil {
 		if err := r.graph.AddNodeContext(r.runContext(), node); err != nil {
 			return false
 		}

@@ -14,7 +14,7 @@ func HasLanguage(g graph_store.Store, lang string) bool {
 		return hl.HasLanguage(lang)
 	}
 	// Conservative default: check by scanning nodes.
-	for n := range graph_store.MustReadNodesByKind(context.Background(), g, basetypes.KindFile) {
+	for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, basetypes.KindFile) {
 		if n != nil && n.Language == lang {
 			return true
 		}
@@ -30,7 +30,7 @@ func NodesByKindLang(g graph_store.Store, kind basetypes.NodeKind, lang string) 
 		return nl.NodesByKindLang(kind, lang)
 	}
 	return func(yield func(*basetypes.Node) bool) {
-		for n := range graph_store.MustReadNodesByKind(context.Background(), g, kind) {
+		for n := range graph_store.ReadNodesByKindOrZero(context.Background(), g, kind) {
 			if n != nil && n.Language == lang {
 				if !yield(n) {
 					return

@@ -10,17 +10,21 @@ import (
 )
 
 // LinkModuleImports iterates over all import nodes in the graph and generates external module dependency edges.
-func LinkModuleImports(ctx context.Context, g graph_store.Store, specs []manifest.Spec, ownModulePath string) int {
+func LinkModuleImports(ctx context.Context, g graph_store.Store, specs []manifest.Spec, ownModulePath string) (int, error) {
 	if g == nil {
-		return 0
+		return 0, nil
 	}
-	return LinkModuleImportsIn(ctx, g, graph_store.MustReadAllNodes(ctx, g), specs, ownModulePath)
+	importNodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return LinkModuleImportsIn(ctx, g, importNodes, specs, ownModulePath)
 }
 
 // LinkModuleImportsIn generates external module dependency edges for the specified set of import nodes.
-func LinkModuleImportsIn(ctx context.Context, g graph_store.Store, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) int {
+func LinkModuleImportsIn(ctx context.Context, g graph_store.Store, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) (int, error) {
 	if g == nil || len(specs) == 0 || len(importNodes) == 0 {
-		return 0
+		return 0, nil
 	}
 	specByPath, matcher := moduleSpecIndex(specs)
 	emitted := 0
@@ -45,11 +49,11 @@ func LinkModuleImportsIn(ctx context.Context, g graph_store.Store, importNodes [
 			Line:       node.StartLine,
 			Origin:     basetypes.OriginASTResolved,
 		}); err != nil {
-			return emitted
+			return emitted, err
 		}
 		emitted++
 	}
-	return emitted
+	return emitted, nil
 }
 
 func moduleSpecIndex(specs []manifest.Spec) (map[string]manifest.Spec, modulePathMatcher) {

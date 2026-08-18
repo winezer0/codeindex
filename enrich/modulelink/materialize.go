@@ -21,40 +21,52 @@ type MaterializeInput struct {
 }
 
 // Materialize writes the Phase0 pre-module context into the graph.
-func Materialize(input MaterializeInput) {
+func Materialize(input MaterializeInput) error {
 	if input.Graph == nil {
-		return
+		return nil
 	}
 	ctx := input.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	materializeDependencySpecs(ctx, input.Graph, input.ManifestSource, input.Specs)
-	materializeWorkspaceContext(ctx, input.Graph, input.Workspace, input.Members)
-	LinkModuleImportsIn(ctx, input.Graph, collectImportNodes(ctx, input.Graph), input.Specs, input.OwnModulePath)
+	if err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSource, input.Specs); err != nil {
+		return err
+	}
+	if err := materializeWorkspaceContext(ctx, input.Graph, input.Workspace, input.Members); err != nil {
+		return err
+	}
+	importNodes, err := collectImportNodes(ctx, input.Graph)
+	if err != nil {
+		return err
+	}
+	_, err = LinkModuleImportsIn(ctx, input.Graph, importNodes, input.Specs, input.OwnModulePath)
+	return err
 }
 
-func materializeDependencySpecs(ctx context.Context, g graph_store.Store, filePath string, specs []manifest.Spec) {
+func materializeDependencySpecs(ctx context.Context, g graph_store.Store, filePath string, specs []manifest.Spec) error {
 	nodes, edges := BuildGraphArtifacts(filePath, specs)
-	_ = g.AddBatchContext(ctx, nodes, edges)
+	return g.AddBatchContext(ctx, nodes, edges)
 }
 
-func materializeWorkspaceContext(ctx context.Context, g graph_store.Store, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) {
+func materializeWorkspaceContext(ctx context.Context, g graph_store.Store, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) error {
 	node, edges := BuildWorkspaceArtifacts(ws, members)
 	if node != nil {
-		_ = g.AddBatchContext(ctx, []*basetypes.Node{node}, edges)
-		return
+		return g.AddBatchContext(ctx, []*basetypes.Node{node}, edges)
 	}
-	_ = g.AddBatchContext(ctx, nil, edges)
+	return g.AddBatchContext(ctx, nil, edges)
 }
 
 // collectImportNodes returns all import nodes in the graph.
-func collectImportNodes(ctx context.Context, g graph_store.Store) []*basetypes.Node {
+func collectImportNodes(ctx context.Context, g graph_store.Store) ([]*basetypes.Node, error) {
 	var nodes []*basetypes.Node
-	for _, node := range graph_store.MustReadAllNodes(ctx, g) {
+	allNodes, err := g.AllNodesContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, node := range allNodes {
 		if node != nil && node.Kind == basetypes.KindImport {
 			nodes = append(nodes, node)
 		}
 	}
-	return nodes
+	return nodes, nil
 }

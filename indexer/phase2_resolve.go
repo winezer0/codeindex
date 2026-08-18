@@ -37,7 +37,7 @@ func (idx *Indexer) Phase2EnrichGraph() {
 	if err := runCtx.Err(); err != nil {
 		return
 	}
-	enrich.Run(enrich.Input{
+	if _, err := enrich.Run(enrich.Input{
 		Context:      runCtx,
 		Graph:        idx.graph,
 		Specs:        ctx.Manifests,
@@ -48,7 +48,9 @@ func (idx *Indexer) Phase2EnrichGraph() {
 		RepoPrefix:   ctx.Repo.RepoPrefix,
 		RootPath:     ctx.Repo.RootPath,
 		Logger:       idx.logger,
-	})
+	}); err != nil {
+		idx.logger.Warn("graph enrichment failed", zap.Error(err))
+	}
 }
 
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
