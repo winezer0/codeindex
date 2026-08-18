@@ -2,7 +2,6 @@ package graphquery
 
 import (
 	"context"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -173,10 +172,6 @@ func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*bas
 			if p.isFieldTarget(ctx, edge.To) {
 				result = append(result, derivedFactEdge(edge, edge.From, edge.To, basetypes.EdgeAccessesField, "query-access"))
 			}
-		case basetypes.EdgeCalls:
-			if p.isProcessTarget(ctx, edge.To) {
-				result = append(result, derivedFactEdge(edge, edge.From, edge.To, basetypes.EdgeExecutesProcess, "query-capability"))
-			}
 		case basetypes.EdgeImplements, basetypes.EdgeExtends:
 			if edge.CrossRepo {
 				kind := basetypes.EdgeCrossRepoImplements
@@ -203,51 +198,9 @@ func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*bas
 	return result
 }
 
-func (p *DerivedProjector) isProcessTarget(ctx context.Context, nodeID string) bool {
-	node, err := p.reader.GetNodeContext(ctx, nodeID)
-	if err != nil || node == nil {
-		return false
-	}
-	return isProcessCapabilityNode(node)
-}
-
 func (p *DerivedProjector) isFieldTarget(ctx context.Context, nodeID string) bool {
 	node, err := p.reader.GetNodeContext(ctx, nodeID)
 	return err == nil && node != nil && node.Kind == basetypes.KindField
-}
-
-func isProcessCapabilityNode(node *basetypes.Node) bool {
-	if node == nil {
-		return false
-	}
-	qualified := strings.ToLower(strings.TrimSpace(node.QualName))
-	pkg := strings.ToLower(strings.TrimSpace(node.PkgName))
-	name := strings.ToLower(strings.TrimSpace(node.Name))
-	if _, ok := processCapabilityQualNames[qualified]; ok {
-		return true
-	}
-	if _, ok := processCapabilityPackages[pkg]; ok {
-		_, ok = processCapabilityNames[name]
-		return ok
-	}
-	return false
-}
-
-var processCapabilityQualNames = map[string]struct{}{
-	"os/exec.command": {}, "os/exec.commandcontext": {},
-	"runtime.exec": {}, "java.lang.runtime.exec": {},
-	"subprocess.run": {}, "subprocess.call": {}, "subprocess.popen": {},
-	"os.system": {}, "os.popen": {}, "child_process.exec": {},
-	"child_process.execfile": {}, "child_process.spawn": {},
-}
-
-var processCapabilityPackages = map[string]struct{}{
-	"os/exec": {}, "subprocess": {}, "child_process": {}, "java.lang": {},
-}
-
-var processCapabilityNames = map[string]struct{}{
-	"command": {}, "commandcontext": {}, "exec": {}, "execfile": {},
-	"spawn": {}, "run": {}, "call": {}, "popen": {}, "system": {},
 }
 
 func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.EdgeKind, via string) *basetypes.Edge {

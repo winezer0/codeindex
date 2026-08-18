@@ -142,14 +142,12 @@ func TestDerivedRelationProjector(t *testing.T) {
 	for _, node := range []*basetypes.Node{
 		{ID: "fn", Kind: basetypes.KindFunction},
 		{ID: "field", Kind: basetypes.KindField},
-		{ID: "exec", Kind: basetypes.KindFunction, QualName: "os/exec.Command"},
 		{ID: "test", Kind: basetypes.KindFunction},
 	} {
 		graph.AddNodeContext(context.Background(), node)
 	}
 	for _, edge := range []*basetypes.Edge{
 		{From: "fn", To: "field", Kind: basetypes.EdgeReads},
-		{From: "fn", To: "exec", Kind: basetypes.EdgeCalls},
 		{From: "test", To: "fn", Kind: basetypes.EdgeTests},
 	} {
 		graph.AddEdgeContext(context.Background(), edge)
@@ -161,7 +159,6 @@ func TestDerivedRelationProjector(t *testing.T) {
 		kind basetypes.EdgeKind
 	}{
 		{"fn", "field", basetypes.EdgeAccessesField},
-		{"fn", "exec", basetypes.EdgeExecutesProcess},
 		{"fn", "test", basetypes.EdgeCoveredBy},
 	} {
 		result, err := engine.QueryContext(context.Background(), QueryRequest{
@@ -179,19 +176,16 @@ func TestDerivedRelationProjectionRequiresPreciseTargets(t *testing.T) {
 	for _, node := range []*basetypes.Node{
 		{ID: "fn", Kind: basetypes.KindFunction},
 		{ID: "value", Kind: basetypes.KindVariable},
-		{ID: "similar-exec", Kind: basetypes.KindFunction, QualName: "example.execCommand"},
 	} {
 		graph.AddNodeContext(context.Background(), node)
 	}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn", To: "value", Kind: basetypes.EdgeReads})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn", To: "similar-exec", Kind: basetypes.EdgeCalls})
 	engine := mustQueryEngine(t, graph)
 	for _, test := range []struct {
 		to   string
 		kind basetypes.EdgeKind
 	}{
 		{"value", basetypes.EdgeAccessesField},
-		{"similar-exec", basetypes.EdgeExecutesProcess},
 	} {
 		result, err := engine.QueryContext(context.Background(), QueryRequest{
 			Starts: []string{"fn"}, Targets: []string{test.to},
@@ -200,6 +194,20 @@ func TestDerivedRelationProjectionRequiresPreciseTargets(t *testing.T) {
 		if err != nil || len(result.Paths) != 0 {
 			t.Fatalf("unexpected %s projection = %+v, error = %v", test.kind, result, err)
 		}
+	}
+}
+
+func TestCallsDoNotProjectProcessCapability(t *testing.T) {
+	graph := graph_memory.New()
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn", Kind: basetypes.KindFunction})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "exec", Kind: basetypes.KindFunction, QualName: "os/exec.Command"})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn", To: "exec", Kind: basetypes.EdgeCalls})
+	result, err := mustQueryEngine(t, graph).QueryContext(context.Background(), QueryRequest{
+		Starts: []string{"fn"}, Targets: []string{"exec"},
+		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeExecutesProcess}, MaxDepth: 1},
+	})
+	if err != nil || len(result.Paths) != 0 {
+		t.Fatalf("unexpected process capability projection = %+v, error = %v", result, err)
 	}
 }
 
@@ -243,28 +251,6 @@ func TestDispatchIndexBindsProjectionRevision(t *testing.T) {
 	}
 	if projector.Revision() != want {
 		t.Fatalf("revision = %d, want %d", projector.Revision(), want)
-	}
-}
-
-func TestProjectionShadowComparisonReportsLegacyDifference(t *testing.T) {
-	graph := graph_memory.New()
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "route", Kind: basetypes.EdgeProvides})
-	engine := mustQueryEngine(t, graph)
-	result, err := engine.QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"route"}, Targets: []string{"handler"},
-		Policy: Policy{Profile: basetypes.FlowCall, ShadowCompare: true, MaxDepth: 1},
-	})
-	if err != nil || len(result.Paths) != 1 {
-		t.Fatalf("result = %+v, error = %v", result, err)
-	}
-	found := false
-	for _, diagnostic := range result.Diagnostics {
-		found = found || diagnostic.Code == "projection_shadow_mismatch"
-	}
-	if !found {
-		t.Fatal("missing projection shadow mismatch diagnostic")
 	}
 }
 

@@ -137,7 +137,7 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 
 `ContextQueryReader` 由节点、邻接和全图快照端口组成，是 graphquery 的唯一查询读边界。graphquery 的不同组件只依赖所需的窄接口：遍历使用邻接端口，SeedResolver 使用图快照端口，DispatchProjector 使用节点与快照端口。
 
-调用方不能省略标准投影器或注入自定义投影器。包内测试需要隔离投影行为时使用私有构造器；兼容入口 `NewContextQueryEngineWithContext` 仅转发到标准构造器。
+调用方不能省略标准投影器或注入自定义投影器。包内测试需要隔离投影行为时使用私有构造器。
 
 ### 3. Public API boundary
 
@@ -146,7 +146,6 @@ func query(reader graph_store.ContextQueryReader, sourceID, sinkID string) graph
 | 用途 | 构造器 |
 | --- | --- |
 | 默认 context-aware 查询 | `NewContextQueryEngine` |
-| 旧名称兼容入口 | `NewContextQueryEngineWithContext`（Deprecated） |
 | 图视图 | `NewContextGraphView` |
 | 路由投影 | `NewContextRouteProjector` |
 | 调用路径 | `NewCallPathTracer(NewContextGraphView(...))` |

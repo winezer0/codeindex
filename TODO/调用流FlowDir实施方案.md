@@ -358,7 +358,6 @@ Data Flow 通过独立选项查询。
 - DispatchIndex 绑定 projection revision，会话内只构建一次，并记录构建输入数量；
 - CallFlow、DataFlow、EventFlow、ContractFlow 已实现方向归一化；
 - Chain、Neighborhood、Relation 和 WebUI 调用流统一使用 Profile，调用流页面不再静默降级；
-- 可通过 `ShadowCompare` 对比旧持久化边与新查询投影并输出差异诊断；
 - 规则扫描、入口点解析和候选发现已迁移到权威边或标准查询接口。
 
 旧派生边常量暂时保留，仅用于旧 SQLite 读取、JSON 兼容和显式关系展示，不允许新写入。
