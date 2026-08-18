@@ -30,7 +30,7 @@ func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (
 			continue
 		}
 		if file := findImportFile(files, e, importPath); file != nil {
-			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: e.To})
+			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 			e.To = file.ID
 			e.Confidence = 0.92
 			e.Origin = basetypes.OriginASTResolved
@@ -52,7 +52,7 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 	}
 	var snapshot importReadSnapshot
 	var pendingNodes map[string]*basetypes.Node
-	oldTargets := make(map[*basetypes.Edge]string)
+	oldKeys := make(map[*basetypes.Edge]basetypes.EdgeKey)
 	err := withImportReadSession(ctx, g, func(reader graph_store.ContextReader) error {
 		var err error
 		snapshot.edges, err = reader.EdgesByKindContext(ctx, basetypes.EdgeImports)
@@ -66,7 +66,7 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 			if !ok {
 				continue
 			}
-			oldTargets[edge] = edge.To
+			oldKeys[edge] = basetypes.EdgeKeyOf(edge)
 			id := externalModuleID(edge, importPath)
 			if _, ok := seen[id]; !ok {
 				seen[id] = struct{}{}
@@ -116,7 +116,8 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 		if edge == nil || edge.Origin != basetypes.OriginASTInferred {
 			continue
 		}
-		batch = append(batch, graph_store.EdgeReindex{Edge: edge, OldTo: oldTargets[edge]})
+		oldKey := oldKeys[edge]
+		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
 		resolved++
 	}
 	if len(batch) > 0 {

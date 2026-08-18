@@ -15,7 +15,6 @@ type MutationWriter interface {
 	AddEdgeContext(context.Context, *basetypes.Edge) error
 	SetEdgeProvenanceContext(context.Context, *basetypes.Edge, string) (bool, error)
 	PersistEdgeAttributesContext(context.Context, *basetypes.Edge) error
-	ReindexEdgeContext(context.Context, *basetypes.Edge, string) error
 	ReindexEdgeByKeyContext(context.Context, basetypes.EdgeKey, *basetypes.Edge) error
 	ReindexEdgesContext(context.Context, []EdgeReindex) error
 	SetEdgeProvenanceBatchContext(context.Context, []EdgeProvenanceUpdate) (int, error)

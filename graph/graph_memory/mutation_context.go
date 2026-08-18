@@ -54,14 +54,6 @@ func (g *Graph) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	return mutationContext(ctx)
 }
 
-func (g *Graph) ReindexEdgeContext(ctx context.Context, e *basetypes.Edge, oldTo string) error {
-	if err := mutationContext(ctx); err != nil {
-		return err
-	}
-	g.reindexEdge(e, oldTo)
-	return mutationContext(ctx)
-}
-
 func (g *Graph) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
@@ -74,7 +66,9 @@ func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	g.reindexEdges(batch)
+	if err := g.reindexEdges(batch); err != nil {
+		return err
+	}
 	return mutationContext(ctx)
 }
 

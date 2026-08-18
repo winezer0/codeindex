@@ -816,12 +816,14 @@ func testReindexEdges(t *testing.T, factory Factory) {
 	// call, all three edges must show as in-edges of z; none of the
 	// originals must remain.
 	oldKey1 := basetypes.EdgeKeyOf(e1)
+	oldKey2 := basetypes.EdgeKeyOf(e2)
+	oldKey3 := basetypes.EdgeKeyOf(e3)
 	e1.To, e2.To, e3.To = "z", "z", "z"
 	e1.SourceFile, e1.Line = "y.go", 11
 	if err := s.ReindexEdgesContext(conformanceContext, []graph_store.EdgeReindex{
-		{Edge: e1, OldTo: "b", OldKey: &oldKey1},
-		{Edge: e2, OldTo: "c"},
-		{Edge: e3, OldTo: "d"},
+		{Edge: e1, OldKey: &oldKey1},
+		{Edge: e2, OldKey: &oldKey2},
+		{Edge: e3, OldKey: &oldKey3},
 	}); err != nil {
 		t.Fatalf("ReindexEdges: %v", err)
 	}
@@ -844,6 +846,9 @@ func testReindexEdges(t *testing.T, factory Factory) {
 	}
 	if err := s.ReindexEdgesContext(conformanceContext, []graph_store.EdgeReindex{}); err != nil {
 		t.Fatalf("ReindexEdges(empty): %v", err)
+	}
+	if err := s.ReindexEdgesContext(conformanceContext, []graph_store.EdgeReindex{{Edge: e1}}); err == nil {
+		t.Fatal("ReindexEdges must reject an entry without OldKey")
 	}
 }
 

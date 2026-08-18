@@ -55,11 +55,11 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 		if err := addExternalCallNode(ctx, g, toNode, source); err != nil {
 			return synthesized, err
 		}
-		oldTo := e.To
+		oldKey := basetypes.EdgeKeyOf(e)
 		e.To = nodeID
 		e.Source = source
 		normalizeExternalEdgeProvenance(e)
-		reindexBatch = append(reindexBatch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+		reindexBatch = append(reindexBatch, graph_store.NewEdgeReindex(e, oldKey))
 		synthesized++
 	}
 	if len(reindexBatch) > 0 {

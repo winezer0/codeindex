@@ -1,6 +1,8 @@
 package graph_memory
 
 import (
+	"fmt"
+
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -9,34 +11,20 @@ import (
 // The in-memory store has no per-transaction overhead, so it loops and executes one by one.
 // This batch interface is primarily designed for disk-backed implementations, where multiple
 // transactions can be merged into a single commit to significantly reduce disk I/O.
-func (g *Graph) reindexEdges(batch []graph_store.EdgeReindex) {
+func (g *Graph) reindexEdges(batch []graph_store.EdgeReindex) error {
+	for _, r := range batch {
+		if r.Edge != nil && r.OldKey == nil {
+			return fmt.Errorf("edge reindex for %q is missing old key", r.Edge.From)
+		}
+	}
 	for _, r := range batch {
 		// Filter out nil edge objects to avoid nil pointer panics.
-		if r.Edge == nil {
+		if r.Edge == nil || r.OldKey == nil {
 			continue
 		}
-		if r.OldKey != nil {
-			g.reindexEdgeByKey(r.Edge, *r.OldKey)
-			continue
-		}
-		g.reindexEdge(r.Edge, r.OldTo)
+		g.reindexEdgeByKey(r.Edge, *r.OldKey)
 	}
-}
-
-// ReindexEdge edge reindexing: updates the incoming edge index when the edge's target node To is modified.
-// Typical scenario: the resolver corrects an unresolved identifier UNRS::X to the real target node.
-// oldTo is the original target node ID before the edge was modified.
-//
-// This operation synchronously updates three auxiliary indexes:
-// 1. The outgoing edge index of the source node (the edge key depends on the target node, so it must be updated).
-// 2. Remove the current edge record from the incoming edge index of the old target node.
-// 3. Add the current edge record to the incoming edge index of the new target node.
-func (g *Graph) reindexEdge(e *basetypes.Edge, oldTo string) {
-	if e == nil || oldTo == e.To {
-		return
-	}
-	oldKey := basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
-	g.reindexEdgeByKey(e, oldKey)
+	return nil
 }
 
 // reindexEdgeByKey moves an edge whose full identity was captured before the

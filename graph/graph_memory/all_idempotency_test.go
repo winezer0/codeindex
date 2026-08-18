@@ -288,9 +288,9 @@ func TestReindexEdge_UpdatesSidecar(t *testing.T) {
 	require.Len(t, graph_testutil.InEdges(t, context.Background(), g, "b::B"), 0)
 
 	// Resolver-style mutation.
-	oldTo := e.To
+	oldKey := basetypes.EdgeKeyOf(e)
 	e.To = "b::B"
-	g.ReindexEdgeContext(context.Background(), e, oldTo)
+	require.NoError(t, g.ReindexEdgeByKeyContext(context.Background(), oldKey, e))
 
 	assert.Len(t, graph_testutil.InEdges(t, context.Background(), g, "UNRS::real"), 0,
 		"old target bucket must be emptied")
@@ -347,9 +347,9 @@ func TestRemoveEdgeFromBucket_SwappedEdgeWithMutatedTo(t *testing.T) {
 
 	// Now remove eHead via ReindexEdge — this triggers the swap that
 	// previously corrupted the sidecar.
-	oldHead := target
+	oldHead := basetypes.EdgeKeyOf(eHead)
 	eHead.To = "y::Y"
-	g.ReindexEdgeContext(context.Background(), eHead, oldHead)
+	require.NoError(t, g.ReindexEdgeByKeyContext(context.Background(), oldHead, eHead))
 
 	// With the bug, inEdgeIdx[target] still held an orphan entry under
 	// eSwapped's ORIGINAL key (To=target) at position 1 — past the
@@ -410,9 +410,9 @@ func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 	require.Len(t, graph_testutil.OutEdges(t, context.Background(), g, "a::A"), 3)
 
 	// ReindexEdge e2 — outEdgeKeys[1] would stay stale before the fix.
-	oldTo := e2.To
+	oldKey := basetypes.EdgeKeyOf(e2)
 	e2.To = "t2-prime"
-	g.ReindexEdgeContext(context.Background(), e2, oldTo)
+	require.NoError(t, g.ReindexEdgeByKeyContext(context.Background(), oldKey, e2))
 
 	// Force a swap-with-last in the outEdges["a::A"] bucket by
 	// removing e1. With the bug, this propagates the stale key for
@@ -424,9 +424,9 @@ func TestReindexEdge_OutEdgeKeysStayConsistent(t *testing.T) {
 	// ReindexEdge e2 a second time — drives outEdgeIdx into the
 	// inconsistent state where it holds both the new key and the
 	// stale key from the previous swap.
-	oldTo = e2.To
+	oldKey = basetypes.EdgeKeyOf(e2)
 	e2.To = "t2-prime-prime"
-	g.ReindexEdgeContext(context.Background(), e2, oldTo)
+	require.NoError(t, g.ReindexEdgeByKeyContext(context.Background(), oldKey, e2))
 
 	// Removal that touches the bucket must NOT panic. With the bug,
 	// removing e3 via its resolved key triggered
@@ -474,9 +474,9 @@ func TestEvictFile_AfterReindex(t *testing.T) {
 
 	// Step 1: reindex e2's To. Without the fix, outEdgeKeys[1] keeps
 	// the pre-mutation key while outEdgeIdx swaps to the new key.
-	old := e2.To
+	oldKey := basetypes.EdgeKeyOf(e2)
 	e2.To = "t2p.go::T2P"
-	g.ReindexEdgeContext(context.Background(), e2, old)
+	require.NoError(t, g.ReindexEdgeByKeyContext(context.Background(), oldKey, e2))
 
 	// Step 2: evict T1 — its inEdges bucket holds e1; Phase 2 of
 	// evictEdgesLocked calls removeEdgeFromBucket(outEdges["src/a.go::A"], k_for_e1).

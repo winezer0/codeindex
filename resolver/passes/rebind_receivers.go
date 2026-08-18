@@ -89,9 +89,9 @@ func ResolveMethodCallRebind(ctx context.Context, g graph_store.ContextGraphWrit
 		if !ok || canonicalID == "" || canonicalID == toStr {
 			continue
 		}
-		oldTo := toStr
+		oldKey := basetypes.EdgeKeyOf(e)
 		e.To = canonicalID
-		batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+		batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
 	}
 	if len(batch) > 0 {
 		if err := g.ReindexEdgesContext(ctx, batch); err != nil {

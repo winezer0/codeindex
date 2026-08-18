@@ -64,10 +64,10 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter
 			return 0, err
 		}
 		for e := range edges {
-			if oldTo, err := tryBindBareName(ctx, e, owned, g); err != nil {
+			if oldKey, changed, err := tryBindBareName(ctx, e, owned, g); err != nil {
 				return 0, err
-			} else if oldTo != "" {
-				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			} else if changed {
+				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
 			}
 		}
 	}
@@ -79,36 +79,36 @@ func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter
 	return len(batch), nil
 }
 
-func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.ContextGraphWriter) (string, error) {
+func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]scopeNode, g graph_store.ContextGraphWriter) (basetypes.EdgeKey, bool, error) {
 	if e == nil {
-		return "", nil
+		return basetypes.EdgeKey{}, false, nil
 	}
 	targetNode := basetypes.ParseUnifiedNodeID(e.To)
 	if targetNode.IsResolved || targetNode.Name == "" {
-		return "", nil
+		return basetypes.EdgeKey{}, false, nil
 	}
 	if !isScopeReferenceTargetKind(targetNode.NodeKind) {
-		return "", nil
+		return basetypes.EdgeKey{}, false, nil
 	}
 	name := targetNode.Name
 	ownerID, err := enclosingFunction(ctx, e.From, g)
 	if err != nil {
-		return "", err
+		return basetypes.EdgeKey{}, false, err
 	}
 	if ownerID == "" {
-		return "", nil
+		return basetypes.EdgeKey{}, false, nil
 	}
 	candidates := owned[ownerID]
 	if len(candidates) == 0 {
-		return "", nil
+		return basetypes.EdgeKey{}, false, nil
 	}
 	chosen := pickInScopeBinding(candidates, name, e.Line)
 	if chosen == "" || chosen == e.To {
-		return "", nil
+		return basetypes.EdgeKey{}, false, nil
 	}
-	oldTo := e.To
+	oldKey := basetypes.EdgeKeyOf(e)
 	e.To = chosen
-	return oldTo, nil
+	return oldKey, true, nil
 }
 
 func isScopeReferenceTargetKind(kind basetypes.NodeKind) bool {

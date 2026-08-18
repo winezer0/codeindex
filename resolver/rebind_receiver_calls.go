@@ -33,6 +33,7 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 		if targetName == "" {
 			continue
 		}
+		oldKey := basetypes.EdgeKeyOf(edge)
 		oldTo := edge.To
 		resolved, err := r.resolveReceiverCall(ctx, edge, targetName)
 		if err != nil {
@@ -41,7 +42,7 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 		if !resolved || edge.To == oldTo {
 			continue
 		}
-		batch = append(batch, graph_store.EdgeReindex{Edge: edge, OldTo: oldTo})
+		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
 		count++
 	}
 	if len(batch) > 0 {

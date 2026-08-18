@@ -360,13 +360,13 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			count++
 			continue
 		}
-		oldTo := e.To
+		oldKey := basetypes.EdgeKeyOf(e)
 		resolved, err := r.resolveEdge(ctx, e)
 		if err != nil {
 			return count, err
 		}
 		if resolved {
-			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
 			count++
 		}
 	}
@@ -382,9 +382,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		if imported, ok := ctx.importedSymbol(e.SourceFile, toNodeSymbolName(tn)); ok {
-			oldTo := e.To
+			oldKey := basetypes.EdgeKeyOf(e)
 			if r.resolveImportedSymbol(ctx, e, imported) || r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported) {
-				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
 				count++
 				continue
 			}
@@ -395,13 +395,13 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if !tn.IsResolved {
 			continue
 		}
-		oldTo := e.To
+		oldKey := basetypes.EdgeKeyOf(e)
 		resolved, err := r.resolveImportedCall(ctx, e, tn)
 		if err != nil {
 			return count, err
 		}
 		if resolved {
-			batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+			batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
 			count++
 		}
 	}
@@ -410,6 +410,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
+		oldKey := basetypes.EdgeKeyOf(e)
 		oldTo := e.To
 		resolved, err := r.resolveReceiverCall(ctx, e, targetName)
 		if err != nil {
@@ -417,7 +418,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 		if resolved || r.resolveImplicitReceiverCall(ctx, e, targetName) {
 			if e.To != oldTo {
-				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
 			}
 			count++
 		}
@@ -431,10 +432,11 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if targetName == "" {
 			targetName = toNodeSymbolName(tn)
 		}
+		oldKey := basetypes.EdgeKeyOf(e)
 		oldTo := e.To
 		if r.resolveArgOfByCallsite(ctx, e, targetName) {
 			if e.To != oldTo {
-				batch = append(batch, graph_store.EdgeReindex{Edge: e, OldTo: oldTo})
+				batch = append(batch, graph_store.NewEdgeReindex(e, oldKey))
 			}
 			count++
 		}

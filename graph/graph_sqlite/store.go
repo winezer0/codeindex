@@ -691,17 +691,6 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	return contextErr(ctx)
 }
 
-// ReindexEdge rebuilds a single edge after its target node ID changes: deletes the old
-// primary-key row and inserts the new-key edge, keeping unique-constraint semantics fully
-// aligned with the in-memory store.
-func (s *Store) reindexEdgeContext(ctx context.Context, e *basetypes.Edge, oldTo string) error {
-	if e == nil || oldTo == e.To {
-		return contextErr(ctx)
-	}
-	oldKey := basetypes.EdgeKey{From: e.From, To: oldTo, Kind: e.Kind, FilePath: e.SourceFile, Line: e.Line}
-	return s.reindexEdgeByKeyContext(ctx, oldKey, e)
-}
-
 func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
 	if e == nil || oldKey == basetypes.EdgeKeyOf(e) {
 		return contextErr(ctx)
@@ -737,6 +726,11 @@ func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
+	for _, r := range batch {
+		if r.Edge != nil && r.OldKey == nil {
+			return fmt.Errorf("edge reindex for %q is missing old key", r.Edge.From)
+		}
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	for i := 0; i < len(batch); i += reindexChunkSize {
@@ -749,13 +743,10 @@ func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 		delStmt := tx.Stmt(s.stmtDeleteEdgeByKey)
 		insStmt := tx.Stmt(s.stmtInsertEdge)
 		for _, r := range chunk {
-			if r.Edge == nil {
+			if r.Edge == nil || r.OldKey == nil {
 				continue
 			}
-			oldKey := basetypes.EdgeKey{From: r.Edge.From, To: r.OldTo, Kind: r.Edge.Kind, FilePath: r.Edge.SourceFile, Line: r.Edge.Line}
-			if r.OldKey != nil {
-				oldKey = *r.OldKey
-			}
+			oldKey := *r.OldKey
 			if oldKey == basetypes.EdgeKeyOf(r.Edge) {
 				continue
 			}

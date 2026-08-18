@@ -43,11 +43,11 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWri
 		contractNode := nodes[edge.From]
 		target := metadataRouteHandlerFromNodes(nodes, contractNode, repoPrefix)
 		if target != nil && target.ID != edge.To {
-			oldTo := edge.To
+			oldKey := basetypes.EdgeKeyOf(edge)
 			edge.To = target.ID
 			edge.Confidence = contractConfidence(contractNode)
 			edge.Origin = basetypes.OriginASTResolved
-			if err := g.ReindexEdgeContext(ctx, edge, oldTo); err != nil {
+			if err := g.ReindexEdgeByKeyContext(ctx, oldKey, edge); err != nil {
 				return err
 			}
 		}

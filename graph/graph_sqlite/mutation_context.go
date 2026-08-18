@@ -50,13 +50,6 @@ func (s *Store) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	return backendErr("persist_edge_attributes", s.persistEdgeAttributesContext(ctx, e))
 }
 
-func (s *Store) ReindexEdgeContext(ctx context.Context, e *basetypes.Edge, oldTo string) error {
-	if err := mutationContext(ctx); err != nil {
-		return err
-	}
-	return backendErr("reindex_edge", s.reindexEdgeContext(ctx, e, oldTo))
-}
-
 func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.EdgeKey, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err

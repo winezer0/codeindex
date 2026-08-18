@@ -58,9 +58,11 @@ func TestReindexEdge_ConcurrentAddEdge(t *testing.T) {
 					Line:       round + 1000,
 				}
 				g.AddEdgeContext(context.Background(), e)
-				oldTo := e.To
+				oldKey := basetypes.EdgeKeyOf(e)
 				e.To = fmt.Sprintf("alt%d::A", i)
-				g.ReindexEdgeContext(context.Background(), e, oldTo)
+				if err := g.ReindexEdgeByKeyContext(context.Background(), oldKey, e); err != nil {
+					t.Errorf("ReindexEdgeByKey: %v", err)
+				}
 			}
 		}
 	}()
