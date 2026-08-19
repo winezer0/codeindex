@@ -50,8 +50,10 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 	if dst == nil {
 		return
 	}
-	conflictingRouteSymbols := dst.SymbolID != "" && src.SymbolID != "" && dst.SymbolID != src.SymbolID && isDispatchableRouteType(dst.Type) && dst.Role == contractmodel.RoleProvider
-	if dst.SymbolID == "" && src.SymbolID != "" {
+	isRouteProvider := isDispatchableRouteType(dst.Type) && dst.Role == contractmodel.RoleProvider
+	dstRank, srcRank := routeResolutionRank(*dst), routeResolutionRank(src)
+	conflictingRouteSymbols := dst.SymbolID != "" && src.SymbolID != "" && dst.SymbolID != src.SymbolID && isRouteProvider
+	if dst.SymbolID == "" && src.SymbolID != "" && (!isRouteProvider || srcRank >= dstRank) {
 		dst.SymbolID = src.SymbolID
 		dst.Confidence = src.Confidence
 	}
@@ -67,11 +69,41 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 			dst.Meta[key] = value
 		}
 	}
-	if conflictingRouteSymbols && hasRouteHandlers(dst.Meta) {
-		dst.SymbolID = ""
+	if conflictingRouteSymbols {
+		switch {
+		case srcRank > dstRank:
+			dst.SymbolID = src.SymbolID
+		case srcRank == dstRank:
+			dst.SymbolID = ""
+		}
+	}
+	if isRouteProvider && srcRank > dstRank {
+		for _, key := range []string{basetypes.MetaRouterResolutionState, basetypes.MetaRouterFrameworkProof, basetypes.MetaFramework} {
+			if value, ok := src.Meta[key]; ok {
+				dst.Meta[key] = value
+			}
+		}
 	}
 	if dst.Confidence == 0 || src.Confidence > dst.Confidence {
 		dst.Confidence = src.Confidence
+	}
+}
+
+// routeResolutionRank orders parser-confirmed facts above unclassified fallback facts.
+func routeResolutionRank(contract contractmodel.Contract) int {
+	if contract.Meta == nil {
+		return 1
+	}
+	state, _ := contract.Meta[basetypes.MetaRouterResolutionState].(string)
+	switch state {
+	case basetypes.RouterResolutionDynamic:
+		return 0
+	case basetypes.RouterResolutionCandidate:
+		return 1
+	case basetypes.RouterResolutionResolved:
+		return 2
+	default:
+		return 1
 	}
 }
 

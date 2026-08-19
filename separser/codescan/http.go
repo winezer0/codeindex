@@ -65,8 +65,11 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 		}
 		for _, m := range pat.re.FindAllStringSubmatchIndex(text, -1) {
 			framework := pat.framework
+			lineNum := contractmodel.LineAtOffset(lines, m[0])
 			if pat.frameworkFor != nil {
-				framework = pat.frameworkFor(text)
+				receiver := matchGroupText(text, m, pat.receiverGrp)
+				scope := goScopeForLine(text, fileNodes, lineNum)
+				framework = pat.frameworkFor(text, receiver, scope)
 				if framework == "" {
 					continue
 				}
@@ -77,9 +80,9 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 			}
 			path := text[m[pat.pathGrp*2]:m[pat.pathGrp*2+1]]
 			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
-			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, contractmodel.LineAtOffset(lines, m[0]))
+			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 			hasHandler := pat.handlerGrp > 0 && m[pat.handlerGrp*2] >= 0
-			if hasHandler {
+			if hasHandler || pat.frameworkFor != nil {
 				symbolID = ""
 			}
 
@@ -88,6 +91,10 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				basetypes.MetaPath:      canonicalPath,
 				basetypes.MetaFramework: framework,
 				basetypes.MetaLanguage:  lang,
+			}
+			if pat.candidate {
+				meta[basetypes.MetaRouterResolutionState] = basetypes.RouterResolutionCandidate
+				meta[basetypes.MetaRouterFrameworkProof] = "import_receiver_scope"
 			}
 			if len(paramNames) > 0 {
 				meta[basetypes.MetaPathParams] = paramNames
@@ -98,7 +105,7 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				Role:       pat.role,
 				SymbolID:   symbolID,
 				FilePath:   filePath,
-				Line:       contractmodel.LineAtOffset(lines, m[0]),
+				Line:       lineNum,
 				Meta:       meta,
 				Confidence: pat.confidence,
 			})
@@ -129,8 +136,10 @@ type httpPattern struct {
 	methodGrp    int
 	pathGrp      int
 	handlerGrp   int
+	receiverGrp  int
 	framework    string
-	frameworkFor func(string) string
+	frameworkFor func(string, string, string) string
+	candidate    bool
 	confidence   float64
 	languages    []string
 }
@@ -150,34 +159,39 @@ func patternMatchesLang(pat httpPattern, lang string) bool {
 var httpPatterns = []httpPattern{
 	// Go 1.22+ stdlib mux
 	{
-		re:         regexp.MustCompile(`(?:Handle|HandleFunc)\s*\(\s*"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"\s*(?:,\s*([\w.]+))?`),
+		re:         regexp.MustCompile(`([A-Za-z_]\w*)\.(?:Handle|HandleFunc)\s*\(\s*"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"\s*(?:,\s*([\w.]+))?`),
 		role:       contractmodel.RoleProvider,
-		methodGrp:  1,
-		pathGrp:    2,
-		handlerGrp: 3,
-		framework:  basetypes.FrameworkNetHTTP,
-		confidence: 0.95,
-		languages:  []string{basetypes.LanguageGo},
+		receiverGrp:  1,
+		methodGrp:    2,
+		pathGrp:      3,
+		handlerGrp:   4,
+		frameworkFor: resolveGoStdlibRouterFramework,
+		confidence:   0.95,
+		languages:    []string{basetypes.LanguageGo},
 	},
-	// Go router method calls (gin/echo/chi)
+	// Go router method calls remain low-confidence candidates and require local receiver proof.
 	{
-		re:           regexp.MustCompile(`(?:r|g|e|router|group|api|v1|mux|app)\.(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*"([^"]+)"\s*(?:,\s*([\w.]+))?`),
+		re:           regexp.MustCompile(`([A-Za-z_]\w*)\.(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*"([^"]+)"\s*(?:,\s*([\w.]+))?`),
 		role:         contractmodel.RoleProvider,
-		methodGrp:    1,
-		pathGrp:      2,
-		handlerGrp:   3,
+		receiverGrp:  1,
+		methodGrp:    2,
+		pathGrp:      3,
+		handlerGrp:   4,
 		frameworkFor: resolveGoTitleCaseRouterFramework,
+		candidate:    true,
 		confidence:   0.55,
 		languages:    []string{basetypes.LanguageGo},
 	},
 	// Go fiber
 	{
-		re:           regexp.MustCompile(`\.(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*"(/[^"]+)"\s*(?:,\s*([\w.]+))?`),
+		re:           regexp.MustCompile(`([A-Za-z_]\w*)\.(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*"(/[^"]+)"\s*(?:,\s*([\w.]+))?`),
 		role:         contractmodel.RoleProvider,
-		methodGrp:    1,
-		pathGrp:      2,
-		handlerGrp:   3,
+		receiverGrp:  1,
+		methodGrp:    2,
+		pathGrp:      3,
+		handlerGrp:   4,
 		frameworkFor: resolveGoUpperCaseRouterFramework,
+		candidate:    true,
 		confidence:   0.55,
 		languages:    []string{basetypes.LanguageGo},
 	},
@@ -282,28 +296,6 @@ var httpPatterns = []httpPattern{
 		confidence: 0.85,
 		languages:  []string{basetypes.LanguageRust},
 	},
-}
-
-func resolveGoTitleCaseRouterFramework(source string) string {
-	switch {
-	case strings.Contains(source, "github.com/go-chi/chi"):
-		return basetypes.FrameworkChi
-	case strings.Contains(source, "github.com/gofiber/fiber"):
-		return basetypes.FrameworkFiber
-	default:
-		return ""
-	}
-}
-
-func resolveGoUpperCaseRouterFramework(source string) string {
-	switch {
-	case strings.Contains(source, "github.com/gin-gonic/gin"):
-		return basetypes.FrameworkGin
-	case strings.Contains(source, "github.com/labstack/echo"):
-		return basetypes.FrameworkEcho
-	default:
-		return ""
-	}
 }
 
 // --- Helper functions ---

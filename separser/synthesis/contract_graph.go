@@ -40,6 +40,9 @@ func contractSymbolEdges(c contractmodel.Contract) []*basetypes.Edge {
 	if c.ID == "" {
 		return nil
 	}
+	if c.Role == contractmodel.RoleProvider && isDispatchableRouteType(c.Type) && !routeProvidesAllowed(c) {
+		return nil
+	}
 	if c.SymbolID == "" {
 		return nil
 	}
@@ -53,6 +56,15 @@ func contractSymbolEdges(c contractmodel.Contract) []*basetypes.Edge {
 		edges = append(edges, newContractEdge(c, contractNodeID, routeKind, c.Confidence))
 	}
 	return edges
+}
+
+// routeProvidesAllowed prevents unresolved parser facts from becoming authoritative edges.
+func routeProvidesAllowed(c contractmodel.Contract) bool {
+	if c.Meta == nil {
+		return true
+	}
+	state, _ := c.Meta[basetypes.MetaRouterResolutionState].(string)
+	return state != basetypes.RouterResolutionCandidate && state != basetypes.RouterResolutionDynamic
 }
 
 // isDispatchableRouteType reports whether a contract can dispatch to a handler.

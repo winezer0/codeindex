@@ -174,9 +174,26 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }
 
-func TestResolve_DoesNotBindAmbiguousRouteHandlers(t *testing.T) {
+func TestResolve_PromotesCandidateAfterUniqueHandlerBinding(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
+	route.Meta[basetypes.MetaContractMeta] = map[string]any{
+		basetypes.MetaRouteHandlers:         []string{"GetUsers"},
+		basetypes.MetaRouterResolutionState: basetypes.RouterResolutionCandidate,
+	}
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
+	store := newContractTestStore([]*basetypes.Node{route, handler}, nil)
+
+	_, err := Resolve(store, Options{Context: context.Background()})
+	require.NoError(t, err)
+
+	meta := route.Meta[basetypes.MetaContractMeta].(map[string]any)
+	require.Equal(t, basetypes.RouterResolutionResolved, meta[basetypes.MetaRouterResolutionState])
+}
+
+func TestResolve_DoesNotBindAmbiguousRouteHandlers(t *testing.T) {
+	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
+	route.Meta[basetypes.MetaSymbolID] = "stale-handler"
 	route.Meta[basetypes.MetaContractMeta] = map[string]any{
 		basetypes.MetaRouteHandlers: []string{"Authenticate", "GetUsers"},
 	}

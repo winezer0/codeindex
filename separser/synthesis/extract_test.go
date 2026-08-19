@@ -153,6 +153,32 @@ func TestFromParserEvents_PreservesMultipleRouteHandlers(t *testing.T) {
 	require.ElementsMatch(t, []string{"auth", "getUsers"}, result.Nodes[0].Meta[basetypes.MetaContractMeta].(map[string]any)[basetypes.MetaRouteHandlers])
 }
 
+func TestFromParserEvents_PreservesAmbiguousProvidesAsCandidates(t *testing.T) {
+	event := &basetypes.Node{
+		ID: "route", Kind: basetypes.KindEvent, FilePath: "routes.go", StartLine: 3,
+		Meta: map[string]any{
+			basetypes.MetaEventKind: basetypes.EventKindRoute, basetypes.MetaPath: "/users",
+			basetypes.MetaHTTPMethod: "GET", basetypes.MetaFramework: basetypes.FrameworkGin,
+		},
+	}
+	contracts := fromParserEvents(Input{
+		FilePath: "routes.go",
+		Nodes:    []*basetypes.Node{event},
+		Edges: []*basetypes.Edge{
+			{From: "auth", To: event.ID, Kind: basetypes.EdgeProvides},
+			{From: "get-users", To: event.ID, Kind: basetypes.EdgeProvides},
+		},
+	})
+	require.Len(t, contracts, 1)
+	require.Empty(t, contracts[0].SymbolID)
+	require.Equal(t, []string{basetypes.RouterDiagnosticAmbiguousHandler}, contracts[0].Meta[basetypes.MetaRouterDiagnostics])
+	require.ElementsMatch(t, []string{"auth", "get-users"}, contracts[0].Meta[basetypes.MetaRouterCandidateIDs])
+
+	result := &basetypes.ExtractionResult{}
+	Append(result, contracts)
+	require.Empty(t, result.Edges)
+}
+
 func TestFindRouteHandlerNodeRequiresUniqueShortName(t *testing.T) {
 	first := &basetypes.Node{ID: "first", Kind: basetypes.KindMethod, Name: "Get", TypeName: "First"}
 	second := &basetypes.Node{ID: "second", Kind: basetypes.KindMethod, Name: "Get", TypeName: "Second"}
@@ -176,6 +202,34 @@ func TestMergeContracts_PrefersResolvedRouteHandler(t *testing.T) {
 	require.Len(t, contracts, 1)
 	require.Equal(t, "get-users", contracts[0].SymbolID)
 	require.Equal(t, 0.95, contracts[0].Confidence)
+}
+
+func TestMergeContracts_PrefersParserResolvedRouteOverFallbackCandidate(t *testing.T) {
+	contracts := mergeContracts([]contractmodel.Contract{
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			SymbolID: "fallback", FilePath: "routes.go", Line: 3,
+			Meta: map[string]any{basetypes.MetaRouterResolutionState: basetypes.RouterResolutionCandidate}},
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			SymbolID: "parser-handler", FilePath: "routes.go", Line: 3,
+			Meta: map[string]any{basetypes.MetaRouterResolutionState: basetypes.RouterResolutionResolved}},
+	})
+
+	require.Len(t, contracts, 1)
+	require.Equal(t, "parser-handler", contracts[0].SymbolID)
+	require.Equal(t, basetypes.RouterResolutionResolved, contracts[0].Meta[basetypes.MetaRouterResolutionState])
+}
+
+func TestMergeContractsDoesNotLetUnknownFallbackOverrideResolvedParser(t *testing.T) {
+	contracts := mergeContracts([]contractmodel.Contract{
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			SymbolID: "parser-handler", FilePath: "routes.go", Line: 3,
+			Meta: map[string]any{basetypes.MetaRouterResolutionState: basetypes.RouterResolutionResolved}},
+		{ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+			SymbolID: "fallback-handler", FilePath: "routes.go", Line: 3},
+	})
+
+	require.Len(t, contracts, 1)
+	require.Equal(t, "parser-handler", contracts[0].SymbolID)
 }
 
 func TestMergeContracts_UnionsRouteHandlersAndClearsConflictingSymbol(t *testing.T) {

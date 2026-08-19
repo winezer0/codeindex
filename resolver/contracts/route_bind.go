@@ -47,6 +47,7 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWri
 				return err
 			}
 			setContractSymbol(contractNode, handlers[0].ID)
+			promoteResolvedRouteState(contractNode)
 			clearRouteBindingDiagnostics(contractNode)
 		} else {
 			annotateRouteBindingDiagnostics(contractNode, handlers)
@@ -58,11 +59,27 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWri
 	return nil
 }
 
+// promoteResolvedRouteState upgrades a candidate after unique handler binding.
+func promoteResolvedRouteState(contractNode *basetypes.Node) {
+	if contractNode == nil || contractNode.Meta == nil {
+		return
+	}
+	meta, _ := contractNode.Meta[basetypes.MetaContractMeta].(map[string]any)
+	if meta == nil {
+		return
+	}
+	state, _ := meta[basetypes.MetaRouterResolutionState].(string)
+	if state == basetypes.RouterResolutionCandidate {
+		meta[basetypes.MetaRouterResolutionState] = basetypes.RouterResolutionResolved
+	}
+}
+
 // annotateRouteBindingDiagnostics records unresolved or ambiguous handler evidence.
 func annotateRouteBindingDiagnostics(contractNode *basetypes.Node, handlers []*basetypes.Node) {
 	if contractNode.Meta == nil {
 		contractNode.Meta = map[string]any{}
 	}
+	setContractSymbol(contractNode, "")
 	diagnostic := basetypes.RouterDiagnosticUnresolvedHandler
 	if len(handlers) > 1 {
 		diagnostic = basetypes.RouterDiagnosticAmbiguousHandler
@@ -112,6 +129,12 @@ func metadataRouteHandlersFromNodes(nodes map[string]*basetypes.Node, contractNo
 	var result []*basetypes.Node
 	for _, handler := range handlers {
 		if candidate := resolveRouteHandlerCandidate(nodes, handler, repoPrefix); candidate != nil {
+			result = appendUniqueRouteNodes(result, candidate)
+		}
+	}
+	candidateIDs, _ := meta[basetypes.MetaRouterCandidateIDs].([]string)
+	for _, candidateID := range candidateIDs {
+		if candidate := resolveRouteHandlerCandidate(nodes, candidateID, repoPrefix); candidate != nil {
 			result = appendUniqueRouteNodes(result, candidate)
 		}
 	}

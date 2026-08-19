@@ -11,6 +11,8 @@ import (
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
 	parsergo "github.com/winezer0/parser/languages/golang"
+	parserjs "github.com/winezer0/parser/languages/javascript"
+	parserpy "github.com/winezer0/parser/languages/python"
 )
 
 // TestResolveRouterContextsJoinsScopedGroups verifies nested scoped prefixes.
@@ -133,6 +135,157 @@ func setup(root chi.Router) { root.Mount("/admin", admin.Router()) }`,
 		}
 	}
 	t.Fatalf("missing propagated contract: %#v", registry.All())
+}
+
+// TestParserToCodeindexPropagatesFastifyAutoload verifies JS plugin prefix propagation.
+func TestParserToCodeindexPropagatesFastifyAutoload(t *testing.T) {
+	ctx := context.Background()
+	files := map[string]string{
+		"routes.js": `module.exports = async function routes(fastify) {
+  fastify.get('/users', listUsers);
+}`,
+		"main.js": `import fastify from 'fastify';
+const app = fastify();
+const routes = require('./routes');
+app.register(routes, { prefix: '/api' });`,
+	}
+	graph := graph_memory.New()
+	registry := contractmodel.NewRegistry()
+	for filePath, source := range files {
+		result, err := parserjs.NewJavaScriptExtractor().Extract(filePath, []byte(source), nil)
+		require.NoError(t, err)
+		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
+		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
+			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguageJavaScript,
+			Nodes: result.Nodes, Edges: result.Edges,
+		}, nil)
+		for _, contract := range contracts {
+			registry.Add(contract)
+		}
+	}
+	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	for _, contract := range registry.All() {
+		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
+			return
+		}
+	}
+	t.Fatalf("missing propagated Fastify contract: %#v", registry.All())
+}
+
+// TestParserToCodeindexPropagatesExpressMount verifies JS router mount propagation.
+func TestParserToCodeindexPropagatesExpressMount(t *testing.T) {
+	ctx := context.Background()
+	files := map[string]string{
+		"routes.js": `const express = require('express');
+const router = express.Router();
+router.get('/users', listUsers);
+module.exports = router;`,
+		"main.js": `const express = require('express');
+const app = express();
+const routes = require('./routes');
+app.use('/api', routes);`,
+	}
+	graph := graph_memory.New()
+	registry := contractmodel.NewRegistry()
+	for filePath, source := range files {
+		result, err := parserjs.NewJavaScriptExtractor().Extract(filePath, []byte(source), nil)
+		require.NoError(t, err)
+		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
+		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
+			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguageJavaScript,
+			Nodes: result.Nodes, Edges: result.Edges,
+		}, nil)
+		for _, contract := range contracts {
+			registry.Add(contract)
+		}
+	}
+	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	for _, contract := range registry.All() {
+		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
+			return
+		}
+	}
+	t.Fatalf("missing propagated Express contract: %#v", registry.All())
+}
+
+// TestParserToCodeindexPropagatesFastAPIRouter verifies Python router mount propagation.
+func TestParserToCodeindexPropagatesFastAPIRouter(t *testing.T) {
+	ctx := context.Background()
+	files := map[string]string{
+		"routes.py": `from fastapi import APIRouter
+router = APIRouter()
+
+@router.get('/users')
+def list_users():
+    return []
+`,
+		"main.py": `from fastapi import FastAPI
+from routes import router
+app = FastAPI()
+app.include_router(router, prefix='/api')
+`,
+	}
+	graph := graph_memory.New()
+	registry := contractmodel.NewRegistry()
+	for filePath, source := range files {
+		result, err := parserpy.NewPythonExtractor().Extract(filePath, []byte(source), nil)
+		require.NoError(t, err)
+		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
+		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
+			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguagePython,
+			Nodes: result.Nodes, Edges: result.Edges,
+		}, nil)
+		for _, contract := range contracts {
+			registry.Add(contract)
+		}
+	}
+	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	for _, contract := range registry.All() {
+		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
+			return
+		}
+	}
+	t.Fatalf("missing propagated FastAPI contract: %#v", registry.All())
+}
+
+// TestParserToCodeindexPropagatesFlaskBlueprint verifies Python blueprint mount propagation.
+func TestParserToCodeindexPropagatesFlaskBlueprint(t *testing.T) {
+	ctx := context.Background()
+	files := map[string]string{
+		"routes.py": `from flask import Blueprint
+bp = Blueprint('api', __name__)
+
+@bp.route('/users')
+def list_users():
+    return 'ok'
+`,
+		"main.py": `from flask import Flask
+from routes import bp
+app = Flask(__name__)
+app.register_blueprint(bp, url_prefix='/api')
+`,
+	}
+	graph := graph_memory.New()
+	registry := contractmodel.NewRegistry()
+	for filePath, source := range files {
+		result, err := parserpy.NewPythonExtractor().Extract(filePath, []byte(source), nil)
+		require.NoError(t, err)
+		require.NoError(t, graph.AddBatchContext(ctx, result.Nodes, result.Edges))
+		contracts := synthesis.ExtractFile(ctx, synthesis.Input{
+			FilePath: filePath, Source: []byte(source), Language: basetypes.LanguagePython,
+			Nodes: result.Nodes, Edges: result.Edges,
+		}, nil)
+		for _, contract := range contracts {
+			registry.Add(contract)
+		}
+	}
+	require.NoError(t, resolveRouterContexts(ctx, graph, registry, ""))
+	for _, contract := range registry.All() {
+		if contract.Role == contractmodel.RoleProvider && contract.Meta[basetypes.MetaPath] == "/api/users" {
+			return
+		}
+	}
+	t.Fatalf("missing propagated Flask contract: %#v", registry.All())
 }
 
 // routerFactNode builds a compact group fact fixture.

@@ -76,7 +76,7 @@ Parser 框架解析器、`EnsureRouteProvides`、Codeindex 的 `handler_bind.go`
 
 1. memory、SQLite、批量导入和增量更新入口统一调用 `ValidatePersistedEdges`；
 2. 增加全图审计测试：持久化边集合不得出现 `IsProjectionEdge`；
-3. 旧数据库可兼容读取，但回写、迁移和压缩不得新增投影边；
+3. 回写、迁移和压缩不得新增投影边；
 4. JSON/API 输出从查询投影生成，不直接复制旧投影边。
 
 ## 5. P2：清理未闭环的派生边定义
@@ -111,5 +111,5 @@ DerivedProjector 去重
 - 全仓库无生产代码持久化 `IsProjectionEdge`；
 - 同一逻辑关系在任一查询方向最多出现一次；
 - 路由查询保持 `RouteContract → Handler → Calls → Sink` 可达；
-- 增量索引、跨文件绑定和旧数据库回读结果不回归；
+- 增量索引和跨文件绑定结果不回归；
 - 文档、查询 API 和测试明确区分权威事实边与查询期投影边。

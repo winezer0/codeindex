@@ -105,6 +105,9 @@ func applyPrefixesToFile(reg *contractmodel.Registry, filePath string, src []byt
 
 // scopedPrefixesForContract filters file prefixes by the route receiver symbol.
 func scopedPrefixesForContract(src []byte, contract contractmodel.Contract, prefixes []RouterPrefix) []RouterPrefix {
+	if routerContextResolved(contract) {
+		return nil
+	}
 	receiver := routeReceiverAtLine(src, contract.Line)
 	if receiver != "" {
 		var matched []RouterPrefix
@@ -119,6 +122,16 @@ func scopedPrefixesForContract(src []byte, contract contractmodel.Contract, pref
 		return prefixes
 	}
 	return nil
+}
+
+// routerContextResolved reports whether parser facts already carry router scope information.
+func routerContextResolved(contract contractmodel.Contract) bool {
+	if contract.Meta == nil {
+		return false
+	}
+	symbol, _ := contract.Meta[basetypes.MetaRouterSymbol].(string)
+	scope, _ := contract.Meta[basetypes.MetaRouterScopeID].(string)
+	return symbol != "" || scope != ""
 }
 
 // routeReceiverAtLine extracts the router receiver at a contract source line.

@@ -8,7 +8,7 @@ import (
 )
 
 func fromParserEvents(input Input) []contractmodel.Contract {
-	providerByEvent := make(map[string]string)
+	providerByEvent := make(map[string][]string)
 	registrationByEvent := make(map[string]string)
 	for _, e := range input.Edges {
 		if e == nil {
@@ -16,7 +16,7 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 		}
 		switch e.Kind {
 		case basetypes.EdgeProvides:
-			providerByEvent[e.To] = e.From
+			providerByEvent[e.To] = appendUniqueString(providerByEvent[e.To], e.From)
 		case basetypes.EdgeEmits, basetypes.EdgeDefines:
 			if _, exists := registrationByEvent[e.To]; !exists {
 				registrationByEvent[e.To] = e.From
@@ -32,6 +32,10 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 		if n.Kind == basetypes.KindEvent {
 			symbolID := routeSymbolID(n, providerByEvent[n.ID], registrationByEvent[n.ID], input.Nodes)
 			if c := contractFromEvent(n, symbolID, input.FilePath); c != nil {
+				if isRouteEvent(n) && len(providerByEvent[n.ID]) > 1 {
+					c.Meta[basetypes.MetaRouterDiagnostics] = []string{basetypes.RouterDiagnosticAmbiguousHandler}
+					c.Meta[basetypes.MetaRouterCandidateIDs] = providerByEvent[n.ID]
+				}
 				out = append(out, *c)
 			}
 		}
@@ -45,12 +49,15 @@ func fromParserEvents(input Input) []contractmodel.Contract {
 }
 
 // routeSymbolID selects a confirmed route handler without falling back to the registration function.
-func routeSymbolID(event *basetypes.Node, providerID, registrationID string, nodes []*basetypes.Node) string {
+func routeSymbolID(event *basetypes.Node, providerIDs []string, registrationID string, nodes []*basetypes.Node) string {
 	if event == nil || !isRouteEvent(event) {
 		return registrationID
 	}
-	if providerID != "" {
-		return providerID
+	if len(providerIDs) == 1 {
+		return providerIDs[0]
+	}
+	if len(providerIDs) > 1 {
+		return ""
 	}
 	handlers := routeHandlerCandidates(event)
 	if len(handlers) == 0 {
@@ -65,6 +72,19 @@ func routeSymbolID(event *basetypes.Node, providerID, registrationID string, nod
 		}
 	}
 	return ""
+}
+
+// appendUniqueString appends a non-empty candidate without changing discovery order.
+func appendUniqueString(values []string, value string) []string {
+	if value == "" {
+		return values
+	}
+	for _, existing := range values {
+		if existing == value {
+			return values
+		}
+	}
+	return append(values, value)
 }
 
 // isRouteEvent reports whether a node contains an HTTP route event.

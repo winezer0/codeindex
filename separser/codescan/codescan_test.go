@@ -87,6 +87,84 @@ func setup(r Router) { r.Get("/users", listUsers) }`
 	}
 }
 
+func TestHTTPExtractor_GoFallbackRequiresReceiverProof(t *testing.T) {
+	src := `package main
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/labstack/echo/v4"
+)
+type Custom struct{}
+func (Custom) Get(string, func()) {}
+func setup(r *gin.Engine, e *echo.Echo) {
+	var custom Custom
+	custom.Get("/custom", handler)
+	r.Get("/users", handler)
+	e.GET("/echo", handler)
+}`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
+	if len(contracts) != 2 {
+		t.Fatalf("got %d contracts, want only proven Gin/Echo routes: %#v", len(contracts), contracts)
+	}
+	for _, contract := range contracts {
+		if contract.Meta[basetypes.MetaPath] == "/custom" {
+			t.Fatal("custom receiver was incorrectly classified as a framework route")
+		}
+		if contract.Meta[basetypes.MetaRouterResolutionState] != basetypes.RouterResolutionCandidate {
+			t.Fatalf("resolution state = %#v, want candidate", contract.Meta[basetypes.MetaRouterResolutionState])
+		}
+	}
+}
+
+func TestHTTPExtractor_GoFallbackDoesNotBindRegistrationSymbol(t *testing.T) {
+	src := `package main
+import "github.com/gin-gonic/gin"
+func setup(r *gin.Engine) { r.GET("/users", handler) }`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
+	if len(contracts) != 1 {
+		t.Fatalf("got %d contracts, want 1", len(contracts))
+	}
+	if contracts[0].SymbolID != "" {
+		t.Fatalf("symbol id = %q, want unresolved", contracts[0].SymbolID)
+	}
+}
+
+func TestHTTPExtractor_GoFallbackKeepsEvidenceWithinFunction(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "same receiver name in sibling function",
+			src: `package main
+import "github.com/gin-gonic/gin"
+type CustomRouter struct{}
+func setup(r *gin.Engine) {}
+func other(r CustomRouter) { r.Get("/wrong", handler) }`,
+		},
+		{
+			name: "lookalike import path",
+			src: `package main
+import "example.com/gin-gonic/gin"
+func setup(r *gin.Engine) { r.GET("/wrong", handler) }`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			store := memstore.New()
+			store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+			contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(test.src), store)
+			if len(contracts) != 0 {
+				t.Fatalf("unexpected fallback contracts: %#v", contracts)
+			}
+		})
+	}
+}
+
 // TestHTTPExtractor_NoMatch verifies that non-route code produces no contracts.
 func TestHTTPExtractor_NoMatch(t *testing.T) {
 	src := `package main

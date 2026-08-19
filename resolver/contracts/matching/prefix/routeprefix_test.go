@@ -40,3 +40,17 @@ func TestApplyPrefixesDoesNotGuessAcrossMultipleRouters(t *testing.T) {
 		t.Fatalf("ambiguous prefix changed path to %v", got)
 	}
 }
+
+func TestApplyPrefixesSkipsParserResolvedRouterContext(t *testing.T) {
+	registry := contractmodel.NewRegistry()
+	registry.Add(contractmodel.Contract{ID: "route", Type: contractmodel.ContractHTTP, FilePath: "routes.py", Line: 2, Meta: map[string]any{
+		basetypes.MetaPath: "/health", basetypes.MetaMethod: "GET", basetypes.MetaRouterSymbol: "users",
+		basetypes.MetaRouterScopeID: "users",
+	}})
+	prefixes := []RouterPrefix{{Name: "users", Prefix: "/users"}}
+	applyPrefixesToFile(registry, "routes.py", []byte("users = APIRouter(prefix=\"/users\")\nusers.get(\"/health\")"), prefixes)
+	contract := registry.ByFile("routes.py")[0]
+	if got := contract.Meta[basetypes.MetaPath]; got != "/health" {
+		t.Fatalf("parser-resolved path changed to %v", got)
+	}
+}
