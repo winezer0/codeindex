@@ -53,6 +53,7 @@ type ContextQueryReader interface {
 type ContextReader interface {
 	ContextGraphReader
 	ContextStatsReader
+	ContextProjectionRevisionReader
 	GetNodeByQualNameContext(context.Context, string) (*basetypes.Node, error)
 	GetNodesByQualNamesContext(context.Context, []string) (map[string]*basetypes.Node, error)
 	FindNodesByNameContext(context.Context, string) ([]*basetypes.Node, error)

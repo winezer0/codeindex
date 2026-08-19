@@ -245,7 +245,7 @@ func TestDispatchIndexBindsProjectionRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	projector, err := NewContextDispatchProjector(context.Background(), graph)
+	projector, err := newContextDispatchProjector(context.Background(), graph)
 	if err != nil {
 		t.Fatal(err)
 	}

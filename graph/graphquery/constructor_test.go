@@ -27,9 +27,9 @@ func mustQueryContext(t *testing.T, engine *QueryEngine, ctx context.Context, re
 
 func mustDispatchProjector(t *testing.T, reader graph_store.ContextProjectionReader) *DispatchProjector {
 	t.Helper()
-	projector, err := NewContextDispatchProjector(context.Background(), reader)
+	projector, err := newContextDispatchProjector(context.Background(), reader)
 	if err != nil {
-		t.Fatalf("NewContextDispatchProjector() error = %v", err)
+		t.Fatalf("newContextDispatchProjector() error = %v", err)
 	}
 	return projector
 }

@@ -73,21 +73,15 @@ func NewCallPathQuery(view *GraphView) *CallPathTracer {
 	return newCallPathTracer(view)
 }
 
-// NewDefaultCallPathTracer creates only the projectors enabled by policy.
+// NewDefaultCallPathTracer builds the canonical query engine and reuses its
+// standard projections so callers cannot accidentally omit required projectors.
 func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQueryReader, policy CallPathPolicy) (*CallPathTracer, error) {
-	var projectors []ContextProjector
-	if policy.IncludeRoutes {
-		projectors = append(projectors, NewContextRouteProjector(reader))
+	_ = policy
+	engine, err := NewContextQueryEngine(ctx, reader)
+	if err != nil {
+		return nil, err
 	}
-	if policy.IncludeDispatch {
-		dispatch, err := NewContextDispatchProjector(ctx, reader)
-		if err != nil {
-			return nil, err
-		}
-		projectors = append(projectors, dispatch)
-	}
-	projectors = append(projectors, NewContextDerivedProjector(reader))
-	return newCallPathTracer(NewContextGraphView(reader, projectors...)), nil
+	return engine.CallPathTracer(), nil
 }
 
 // Trace performs a bounded bidirectional search and retains all shortest paths

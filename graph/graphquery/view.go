@@ -16,9 +16,9 @@ type GraphView struct {
 	projectors    []ContextProjector
 }
 
-// NewContextGraphView creates a query view over the minimal context-only
+// newContextGraphView creates a query view over the minimal context-only
 // graph reader contract.
-func NewContextGraphView(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *GraphView {
+func newContextGraphView(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *GraphView {
 	if reader == nil {
 		return &GraphView{}
 	}
@@ -154,9 +154,6 @@ func (v *GraphView) evidenceContextBatch(ctx context.Context, nodeIDs []string, 
 }
 
 func projectionsEnabled(policy Policy) bool {
-	if policy.DisableProjections {
-		return false
-	}
 	if policy.IncludeRoutes || policy.IncludeDispatch || policy.Profile != "" {
 		return true
 	}

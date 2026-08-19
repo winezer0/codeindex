@@ -27,7 +27,7 @@ func TestContextCallPathTracerHonorsCancellation(t *testing.T) {
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "target"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := newCallPathTracer(NewContextGraphView(graph)).Trace(ctx, "source", "target", CallPathPolicy{})
+	_, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "target", CallPathPolicy{})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("trace error = %v, want context.Canceled", err)
 	}
@@ -44,7 +44,7 @@ func TestContextQueryConstructionHonorsCancellation(t *testing.T) {
 	if _, err := NewContextChainQueryService(ctx, graph, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("chain construction error = %v, want context.Canceled", err)
 	}
-	if _, err := NewContextDispatchProjector(ctx, graph); !errors.Is(err, context.Canceled) {
+	if _, err := newContextDispatchProjector(ctx, graph); !errors.Is(err, context.Canceled) {
 		t.Fatalf("dispatch construction error = %v, want context.Canceled", err)
 	}
 }

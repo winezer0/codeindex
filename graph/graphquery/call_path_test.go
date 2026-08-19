@@ -17,7 +17,7 @@ func TestCallPathTracerFindsMultipleShortestPaths(t *testing.T) {
 		callPathEdge("source", "right"), callPathEdge("right", "target"),
 	})
 
-	result, err := newCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{MaxDepth: 4, MaxPaths: 4, ScanBudget: 100})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{MaxDepth: 4, MaxPaths: 4, ScanBudget: 100})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 	graph.AddNodeContext(context.Background(), callPathNode("source"))
 	graph.AddEdgeContext(context.Background(), callPathEdge("source", "external"))
 
-	result, err := newCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "missing", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "missing", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
@@ -42,7 +42,7 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 		t.Fatalf("target gaps = %+v", result.Gaps)
 	}
 
-	result, err = newCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "source", CallPathPolicy{})
+	result, err = newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "source", CallPathPolicy{})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Nodes) != 1 {
 		t.Fatalf("self path = %+v, err=%v", result, err)
 	}
@@ -63,11 +63,11 @@ func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
-	dispatch, err := NewContextDispatchProjector(context.Background(), graph)
+	dispatch, err := newContextDispatchProjector(context.Background(), graph)
 	if err != nil {
-		t.Fatalf("NewContextDispatchProjector: %v", err)
+		t.Fatalf("newContextDispatchProjector: %v", err)
 	}
-	result, err := newCallPathTracer(NewContextGraphView(graph, dispatch)).Trace(context.Background(), "caller", "impl-method", CallPathPolicy{
+	result, err := newCallPathTracer(newContextGraphView(graph, dispatch)).Trace(context.Background(), "caller", "impl-method", CallPathPolicy{
 		IncludeDispatch: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls, basetypes.EdgeDispatchesTo}, MaxDepth: 3, MaxPaths: 4, ScanBudget: 20,
 	})
 	if err != nil {
@@ -83,7 +83,7 @@ func TestCallPathTracerReportsTierAndCandidateEvidence(t *testing.T) {
 	graph.AddBatchContext(context.Background(), []*basetypes.Node{callPathNode("source"), callPathNode("target")}, []*basetypes.Edge{
 		{From: "source", To: "target", Kind: basetypes.EdgeReferences, Origin: basetypes.OriginTextMatched},
 	})
-	result, err := newCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{
 		MinTier: basetypes.TierLSP, IncludeEvidenceEdges: true, MaxDepth: 2, MaxPaths: 2, ScanBudget: 10,
 	})
 	if err != nil {
@@ -180,7 +180,7 @@ func TestCallPathTracerProjectsRoutes(t *testing.T) {
 		{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
 		callPathEdge("handler", "sink"),
 	})
-	result := mustTraceCallPathWithView(t, NewContextGraphView(graph, NewContextRouteProjector(graph)), "route", "sink", CallPathPolicy{
+	result := mustTraceCallPathWithView(t, newContextGraphView(graph, newContextRouteProjector(graph)), "route", "sink", CallPathPolicy{
 		IncludeRoutes: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}, MaxDepth: 3,
 	})
 	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[0].Kind != basetypes.EdgeRouteDispatches {
@@ -225,7 +225,7 @@ func TestCallPathTracerSeparatesFilteredAndDynamicEvidence(t *testing.T) {
 
 func mustTraceCallPath(t *testing.T, graph *graph_memory.Graph, source, target string, policy CallPathPolicy) CallPathResult {
 	t.Helper()
-	return mustTraceCallPathWithView(t, NewContextGraphView(graph), source, target, policy)
+	return mustTraceCallPathWithView(t, newContextGraphView(graph), source, target, policy)
 }
 
 func mustTraceCallPathWithView(t *testing.T, view *GraphView, source, target string, policy CallPathPolicy) CallPathResult {

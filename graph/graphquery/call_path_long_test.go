@@ -18,7 +18,7 @@ func TestCallPathTracerLongOneSidedSearch(t *testing.T) {
 			graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "node-" + strconv.Itoa(i-1), To: id, Kind: basetypes.EdgeCalls})
 		}
 	}
-	result, err := newCallPathTracer(NewContextGraphView(graph)).Trace(context.Background(), "node-0", "node-255", CallPathPolicy{MaxDepth: 256, MaxPaths: 1, ScanBudget: 1000})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "node-0", "node-255", CallPathPolicy{MaxDepth: 256, MaxPaths: 1, ScanBudget: 1000})
 	if err != nil || len(result.Paths) != 1 || len(result.Paths[0].Edges) != 255 {
 		t.Fatalf("Trace() = %+v, %v", result, err)
 	}

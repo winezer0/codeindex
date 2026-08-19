@@ -25,15 +25,15 @@ const (
 
 // Service 提供基于数据库图产物的查询核心实现。
 type Service struct {
-	store             graph_store.ContextReader
-	flow              *dataflow.Engine
-	codeSearcher      *searchcode.Searcher
-	grepSearcher      *grepcode.Searcher
-	fileService       *fileops.Service
-	callPathMu        sync.Mutex
-	dispatchProjector *graphquery.DispatchProjector
-	dispatchRevision  int
-	dispatchReady     bool
+	store         graph_store.ContextReader
+	flow          *dataflow.Engine
+	codeSearcher  *searchcode.Searcher
+	grepSearcher  *grepcode.Searcher
+	fileService   *fileops.Service
+	callPathMu    sync.Mutex
+	queryEngine   *graphquery.QueryEngine
+	queryRevision uint64
+	queryReady    bool
 }
 
 // NewService creates the protocol-neutral query service.
@@ -79,29 +79,23 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 }
 
 func (s *Service) newCallPathTracer(ctx context.Context, policy graphquery.CallPathPolicy) (*graphquery.CallPathTracer, error) {
-	var projectors []graphquery.ContextProjector
-	if policy.IncludeRoutes {
-		projectors = append(projectors, graphquery.NewContextRouteProjector(s.store))
+	_ = policy
+	s.callPathMu.Lock()
+	defer s.callPathMu.Unlock()
+	revision, err := s.store.ProjectionRevisionContext(ctx)
+	if err != nil {
+		return nil, wrapBackendError("projection_revision", err)
 	}
-	if policy.IncludeDispatch {
-		revision, err := s.store.EdgeIdentityRevisionsContext(ctx)
-		if err != nil {
-			return nil, wrapBackendError("edge_identity_revisions", err)
+	if !s.queryReady || s.queryRevision != revision {
+		engine, buildErr := graphquery.NewContextQueryEngine(ctx, s.store)
+		if buildErr != nil {
+			return nil, buildErr
 		}
-		s.callPathMu.Lock()
-		defer s.callPathMu.Unlock()
-		if !s.dispatchReady || s.dispatchRevision != revision {
-			dispatch, buildErr := graphquery.NewContextDispatchProjector(ctx, s.store)
-			if buildErr != nil {
-				return nil, buildErr
-			}
-			s.dispatchProjector = dispatch
-			s.dispatchRevision = revision
-			s.dispatchReady = true
-		}
-		projectors = append(projectors, s.dispatchProjector)
+		s.queryEngine = engine
+		s.queryRevision = revision
+		s.queryReady = true
 	}
-	return graphquery.NewCallPathQuery(graphquery.NewContextGraphView(s.store, projectors...)), nil
+	return s.queryEngine.CallPathTracer(), nil
 }
 
 func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {

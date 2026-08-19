@@ -22,9 +22,9 @@ type dispatchTypeTarget struct {
 	scope string
 }
 
-// NewContextDispatchProjector builds the dispatch index through the strict
+// newContextDispatchProjector builds the dispatch index through the strict
 // context-aware reader contract.
-func NewContextDispatchProjector(ctx context.Context, reader graph_store.ContextProjectionReader) (*DispatchProjector, error) {
+func newContextDispatchProjector(ctx context.Context, reader graph_store.ContextProjectionReader) (*DispatchProjector, error) {
 	p := &DispatchProjector{
 		contextReader: reader,
 		forward:       make(map[string][]string),

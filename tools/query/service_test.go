@@ -180,14 +180,57 @@ func TestTraceCallPathCachesDispatchProjectionByRevision(t *testing.T) {
 	if graph.nodeSnapshots != 1 || graph.edgeSnapshots != 1 {
 		t.Fatalf("projection snapshots = nodes:%d edges:%d, want one cached build", graph.nodeSnapshots, graph.edgeSnapshots)
 	}
-	edge := &basetypes.Edge{From: "caller", To: "impl-method", Kind: basetypes.EdgeReferences}
-	graph.AddEdgeContext(context.Background(), edge)
-	graph.SetEdgeProvenanceContext(context.Background(), edge, basetypes.OriginASTResolved)
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "new-method", Kind: basetypes.KindMethod, Name: "Run"})
 	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
-		t.Fatalf("TraceCallPath after graph revision: %v", err)
+		t.Fatalf("TraceCallPath after projection revision: %v", err)
 	}
 	if graph.nodeSnapshots != 2 || graph.edgeSnapshots != 2 {
 		t.Fatalf("projection snapshots after revision = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
+	}
+	evidence := &basetypes.Edge{From: "caller", To: "impl-method", Kind: basetypes.EdgeReferences}
+	graph.AddEdgeContext(context.Background(), evidence)
+	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
+		t.Fatalf("TraceCallPath after evidence edge: %v", err)
+	}
+	if graph.nodeSnapshots != 3 || graph.edgeSnapshots != 3 {
+		t.Fatalf("projection snapshots after evidence edge = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
+	}
+	graph.SetEdgeProvenanceContext(context.Background(), evidence, basetypes.OriginASTResolved)
+	if _, err := svc.TraceCallPath(context.Background(), req); err != nil {
+		t.Fatalf("TraceCallPath after evidence provenance: %v", err)
+	}
+	if graph.nodeSnapshots != 4 || graph.edgeSnapshots != 4 {
+		t.Fatalf("projection snapshots after provenance = nodes:%d edges:%d, want rebuild", graph.nodeSnapshots, graph.edgeSnapshots)
+	}
+}
+
+func TestTraceCallPathRefreshesDispatchAfterImplementsMutation(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	graph.AddBatchContext(ctx, []*basetypes.Node{
+		{ID: "caller", Kind: basetypes.KindFunction},
+		{ID: "iface-type", Kind: basetypes.KindType, Name: "Runner"},
+		{ID: "impl-type", Kind: basetypes.KindType, Name: "ConcreteRunner"},
+		{ID: "iface-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"},
+		{ID: "impl-method", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ConcreteRunner"},
+	}, []*basetypes.Edge{
+		{From: "caller", To: "iface-method", Kind: basetypes.EdgeCalls},
+		{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf},
+		{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf},
+	})
+	svc, err := NewService(graph)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	req := toolscontract.CallPathRequest{Source: "caller", Target: "impl-method", MaxDepth: 3, Limit: 1}
+	before, err := svc.TraceCallPath(ctx, req)
+	if err != nil || len(before.Paths) != 0 {
+		t.Fatalf("TraceCallPath before Implements = %+v, err=%v", before, err)
+	}
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
+	after, err := svc.TraceCallPath(ctx, req)
+	if err != nil || len(after.Paths) != 1 {
+		t.Fatalf("TraceCallPath after Implements = %+v, err=%v", after, err)
 	}
 }
 

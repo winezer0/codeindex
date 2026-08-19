@@ -232,7 +232,7 @@ func TestGraphViewPreservesDistinctRouteEvidence(t *testing.T) {
 	addQueryNode(graph, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler"})
 	addQueryEdge(graph, "handler", "route", basetypes.EdgeProvides)
 
-	view := NewContextGraphView(graph, NewContextRouteProjector(graph))
+	view := newContextGraphView(graph, newContextRouteProjector(graph))
 	edges, err := view.OutgoingContext(context.Background(), "route", Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}, IncludeRoutes: true,
 	})
@@ -244,7 +244,7 @@ func TestGraphViewPreservesDistinctRouteEvidence(t *testing.T) {
 func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {
 	graph := newQueryGraph()
 	addQueryNode(graph, &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"})
-	view := NewContextGraphView(graph)
+	view := newContextGraphView(graph)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 

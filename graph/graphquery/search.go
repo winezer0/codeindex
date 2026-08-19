@@ -16,12 +16,12 @@ func NewContextQueryEngine(ctx context.Context, reader graph_store.ContextQueryR
 	if err != nil {
 		return nil, err
 	}
-	route := NewContextRouteProjector(contextReader)
-	dispatch, err := NewContextDispatchProjector(ctx, contextReader)
+	route := newContextRouteProjector(contextReader)
+	dispatch, err := newContextDispatchProjector(ctx, contextReader)
 	if err != nil {
 		return nil, err
 	}
-	return newContextQueryEngine(contextReader, route, dispatch, NewContextDerivedProjector(contextReader)), nil
+	return newContextQueryEngine(contextReader, route, dispatch, newContextDerivedProjector(contextReader)), nil
 }
 
 // executeQuery performs a directional graph query using the context-aware reader.
@@ -110,6 +110,14 @@ type QueryEngine struct {
 	projectionInputs int
 }
 
+// CallPathTracer reuses the engine's canonical graph view for call-path traces.
+func (e *QueryEngine) CallPathTracer() *CallPathTracer {
+	if e == nil {
+		return nil
+	}
+	return newCallPathTracer(e.view)
+}
+
 func newContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *QueryEngine {
 	inputs := 0
 	for _, projector := range projectors {
@@ -117,5 +125,5 @@ func newContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...
 			inputs += dispatch.InputCount()
 		}
 	}
-	return &QueryEngine{view: NewContextGraphView(reader, projectors...), projectionInputs: inputs}
+	return &QueryEngine{view: newContextGraphView(reader, projectors...), projectionInputs: inputs}
 }

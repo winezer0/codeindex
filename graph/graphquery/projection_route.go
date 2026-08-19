@@ -12,8 +12,8 @@ type RouteProjector struct {
 	reader graph_store.ContextGraphReader
 }
 
-// NewContextRouteProjector creates a route projector over the strict reader.
-func NewContextRouteProjector(reader graph_store.ContextQueryReader) *RouteProjector {
+// newContextRouteProjector creates a route projector over the strict reader.
+func newContextRouteProjector(reader graph_store.ContextQueryReader) *RouteProjector {
 	return &RouteProjector{reader: reader}
 }
 
@@ -124,8 +124,8 @@ type DerivedProjector struct {
 	reader graph_store.ContextQueryReader
 }
 
-// NewContextDerivedProjector creates a projector over authoritative facts.
-func NewContextDerivedProjector(reader graph_store.ContextQueryReader) *DerivedProjector {
+// newContextDerivedProjector creates a projector over authoritative facts.
+func newContextDerivedProjector(reader graph_store.ContextQueryReader) *DerivedProjector {
 	return &DerivedProjector{reader: reader}
 }
 
