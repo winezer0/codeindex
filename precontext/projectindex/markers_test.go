@@ -3,7 +3,7 @@ package projectindex
 import "testing"
 
 func TestProjectMarkersContainSupportedManifests(t *testing.T) {
-	required := []string{"go.mod", "package.json", "Cargo.toml", "pyproject.toml"}
+	required := []string{"go.mod", "package.json", "Cargo.toml", "pyproject.toml", "setup.py"}
 	markers := map[string]bool{}
 	for _, marker := range ProjectMarkers {
 		markers[marker] = true

@@ -23,12 +23,12 @@ func TestScanResolvesNestedProjectModules(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, ok := modules.LookupRelPath("services/api/main.go")
-	if !ok || service.ProjectID != "services/api" || service.Name != "example.com/services/api" || service.Language != "go" {
+	service, ok := modules.LookupRelPath("services/api/main.go", "go")
+	if !ok || service.ProjectID != "services/api" || service.Name != "example.com/services/api" {
 		t.Fatalf("service module = %#v, found = %v", service, ok)
 	}
-	tools, ok := modules.LookupRelPath("tools/api/index.ts")
-	if !ok || tools.ProjectID != "tools/api" || tools.Name != "@example/tools-api" || tools.Language != "javascript" {
+	tools, ok := modules.LookupRelPath("tools/api/index.ts", "typescript")
+	if !ok || tools.ProjectID != "tools/api" || tools.Name != "@example/tools-api" {
 		t.Fatalf("tools module = %#v, found = %v", tools, ok)
 	}
 }
@@ -44,7 +44,7 @@ func TestScanPreservesPackageAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	module, ok := modules.LookupRelPath("src/index.ts")
+	module, ok := modules.LookupRelPath("src/index.ts", "typescript")
 	if !ok || module.Aliases["shared"] != "@example/shared" {
 		t.Fatalf("module aliases = %#v, found = %v", module.Aliases, ok)
 	}
@@ -61,7 +61,7 @@ func TestLookupRelPathReturnsNoModuleOutsideProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := modules.LookupRelPath("README.md"); ok {
+	if _, ok := modules.LookupRelPath("README.md", "go"); ok {
 		t.Fatal("LookupRelPath() found a module outside project roots")
 	}
 }
@@ -93,11 +93,100 @@ func TestScanDetectsSupportedLanguageModuleContexts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			module, ok := modules.LookupRelPath(tc.source)
-			if !ok || module.Name != tc.wantName || module.Language != tc.wantLanguage || module.ProjectID != "." {
+			module, ok := modules.LookupRelPath(tc.source, tc.wantLanguage)
+			if !ok || module.Name != tc.wantName || module.ProjectID != "." {
 				t.Fatalf("module = %#v, found = %v", module, ok)
 			}
 		})
+	}
+}
+
+func TestScanPreservesModulesForMultipleEcosystemsInOneProject(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "go.mod", "module example.com/backend\n\nrequire github.com/acme/lib v1.0.0\n")
+	writeModuleFile(t, root, "package.json", `{"name":"@example/frontend","dependencies":{"react":"18.0.0"}}`)
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	goModule, ok := modules.LookupRelPath("main.go", "go")
+	if !ok || goModule.Name != "example.com/backend" || goModule.Ecosystem != "go" || len(goModule.Dependencies) != 1 {
+		t.Fatalf("Go module = %#v, found = %v", goModule, ok)
+	}
+	npmModule, ok := modules.LookupRelPath("src/app.ts", "typescript")
+	if !ok || npmModule.Name != "@example/frontend" || npmModule.Ecosystem != "npm" || len(npmModule.Dependencies) != 1 {
+		t.Fatalf("npm module = %#v, found = %v", npmModule, ok)
+	}
+}
+
+func TestScanKeepsFirstManifestForSameEcosystem(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "pom.xml", "<project><artifactId>maven-app</artifactId><dependencies><dependency><groupId>maven</groupId><artifactId>only</artifactId><version>1</version></dependency></dependencies></project>")
+	writeModuleFile(t, root, "build.gradle", "rootProject.name = \"gradle-app\"\ndependencies { implementation 'gradle:only:2' }")
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, ok := modules.LookupRelPath("src/Main.java", "java")
+	if !ok || module.ManifestPath != "build.gradle" || module.Name != "gradle-app" || len(module.Dependencies) != 1 || module.Dependencies[0].Path != "gradle:only" {
+		t.Fatalf("Java module = %#v, found = %v", module, ok)
+	}
+}
+
+func TestScanSupportsSetupPyWithRequirements(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "setup.py", `from setuptools import setup; setup(name="legacy-app")`)
+	writeModuleFile(t, root, "requirements.txt", "requests==2.32.0\n")
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	module, ok := modules.LookupRelPath("app.py", "python")
+	if !ok || module.Name != "legacy-app" || len(module.Dependencies) != 1 || module.Dependencies[0].Path != "requests" {
+		t.Fatalf("Python module = %#v, found = %v", module, ok)
+	}
+}
+
+func TestScanRejectsInvalidStructuredManifest(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "package.json", `{invalid`)
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Scan(projects); err == nil {
+		t.Fatal("Scan() succeeded with invalid package.json")
+	}
+}
+
+func TestModulesForProjectReturnsStableEcosystemOrder(t *testing.T) {
+	root := t.TempDir()
+	writeModuleFile(t, root, "go.mod", "module example.com/backend\n")
+	writeModuleFile(t, root, "package.json", `{"name":"frontend"}`)
+	projects := projectindex.New()
+	if err := projects.ScanRepo(root); err != nil {
+		t.Fatal(err)
+	}
+	modules, err := Scan(projects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := modules.ModulesForProject(".")
+	if len(got) != 2 || got[0].Ecosystem != "go" || got[1].Ecosystem != "npm" {
+		t.Fatalf("ModulesForProject() = %#v", got)
 	}
 }
 

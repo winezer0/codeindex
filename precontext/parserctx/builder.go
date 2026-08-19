@@ -34,19 +34,19 @@ func Build(input Input) *basetypes.ParserContext {
 	project := lookupProject(input.ProjectIndex, input.RelPath)
 	projectID := project.ID
 	projectRoot := project.Root
-	moduleName := detectModuleName(input.PackageIndex)
+	moduleName := ""
 	moduleLanguage := input.Language
-	moduleDeps := input.ModuleSpecs
+	var moduleDeps []manifest.Spec
 	if input.ModuleIndex != nil {
-		if module, ok := input.ModuleIndex.LookupRelPath(input.RelPath); ok {
+		if module, ok := input.ModuleIndex.LookupRelPath(input.RelPath, input.Language); ok {
 			projectID = module.ProjectID
 			projectRoot = module.Root
 			moduleName = module.Name
-			if moduleLanguage == "" {
-				moduleLanguage = module.Language
-			}
 			moduleDeps = module.Dependencies
 		}
+	} else {
+		moduleName = detectModuleName(input.PackageIndex)
+		moduleDeps = input.ModuleSpecs
 	}
 	return &basetypes.ParserContext{
 		Workspace: &basetypes.WorkspaceContext{

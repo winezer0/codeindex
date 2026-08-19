@@ -1052,3 +1052,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
   common Chinese security terms.
 - Converted the audit evaluation test into measurable Recall@1, Recall@5, MRR,
   average latency, maximum latency, and average result-count metrics.
+
+## 2026-08-19 Multi-ecosystem module index
+
+- A physical Project keeps one Module per ecosystem; `ProjectID` remains directory-derived and does not split for multiple manifests.
+- Parser context selects a Module from the current file language. With an active ModuleIndex, an unmatched ecosystem gets empty module metadata instead of global fallback data.
+- Dependencies are parsed only from the selected manifest so ignored same-ecosystem manifests cannot leak dependencies.
+- When multiple recognized manifests map to the same ecosystem, the first filename returned by `os.ReadDir` is retained; later manifests are ignored and their dependencies are not merged.
+- `pyproject.toml` and `setup.py` can create Python modules. `requirements.txt` only supplements dependencies after a Python module exists.
+- Project modules store Ecosystem rather than Language. ParserContext language always comes from the current source file.

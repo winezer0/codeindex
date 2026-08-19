@@ -95,6 +95,44 @@ func TestBuildKeepsFileLanguageWhenModuleManifestIsJavaScript(t *testing.T) {
 	require.Equal(t, basetypes.LanguageTypeScript, pc.Module.Language)
 }
 
+func TestBuildSelectsModuleByFileLanguage(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "go.mod", "module example.com/backend\n")
+	writeTestFile(t, root, "package.json", `{"name":"@example/frontend"}`)
+	projects := projectindex.New()
+	require.NoError(t, projects.ScanRepo(root))
+	modules, err := moduleindex.Scan(projects)
+	require.NoError(t, err)
+
+	goContext := Build(Input{AbsRoot: root, RelPath: "main.go", Language: basetypes.LanguageGo,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules})
+	tsContext := Build(Input{AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules})
+
+	require.Equal(t, "example.com/backend", goContext.Module.ModuleName)
+	require.Equal(t, "@example/frontend", tsContext.Module.ModuleName)
+	require.Equal(t, ".", goContext.Workspace.ProjectID)
+	require.Equal(t, ".", tsContext.Workspace.ProjectID)
+}
+
+func TestBuildDoesNotLeakAnotherEcosystemModule(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "go.mod", "module example.com/backend\n\nrequire github.com/acme/lib v1.0.0\n")
+	projects := projectindex.New()
+	require.NoError(t, projects.ScanRepo(root))
+	modules, err := moduleindex.Scan(projects)
+	require.NoError(t, err)
+
+	pc := Build(Input{AbsRoot: root, RelPath: "tool.py", Language: basetypes.LanguagePython,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules,
+		ModuleSpecs: manifest.ScanRoot(root)})
+
+	require.Empty(t, pc.Module.ModuleName)
+	require.Empty(t, pc.Module.Dependencies)
+	require.Equal(t, basetypes.LanguagePython, pc.Module.Language)
+	require.Equal(t, ".", pc.Workspace.ProjectID)
+}
+
 func writeTestFile(t *testing.T, root, relPath, content string) {
 	t.Helper()
 	fullPath := filepath.Join(root, filepath.FromSlash(relPath))

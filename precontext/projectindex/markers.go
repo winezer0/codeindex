@@ -8,6 +8,7 @@ var ProjectMarkers = []string{
 	"package.json",   // TypeScript / JavaScript / Node.js
 	"Cargo.toml",     // Rust
 	"pyproject.toml", // Python
+	"setup.py",       // Python legacy packaging
 	"pom.xml",        // Java / Kotlin (Maven)
 	"build.gradle",   // Gradle
 	"build.gradle.kts",
