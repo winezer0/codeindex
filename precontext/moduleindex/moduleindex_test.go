@@ -128,7 +128,7 @@ func TestScanPreservesModulesForMultipleEcosystemsInOneProject(t *testing.T) {
 func TestScanKeepsFirstManifestForSameEcosystem(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "pom.xml", "<project><artifactId>maven-app</artifactId><dependencies><dependency><groupId>maven</groupId><artifactId>only</artifactId><version>1</version></dependency></dependencies></project>")
-	writeModuleFile(t, root, "build.gradle", "rootProject.name = \"gradle-app\"\ndependencies { implementation 'gradle:only:2' }")
+	writeModuleFile(t, root, "build.gradle", "rootProject.name = \"gradle-app\"\ndependencies {\n    implementation 'gradle:only:2'\n}")
 	projects := projectindex.New()
 	if err := projects.ScanRepo(root); err != nil {
 		t.Fatal(err)

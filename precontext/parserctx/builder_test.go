@@ -53,7 +53,7 @@ func TestBuildUsesContextHints(t *testing.T) {
 func TestBuildUsesProjectModuleIndexAsModuleAuthority(t *testing.T) {
 	root := t.TempDir()
 	writeTestFile(t, root, "go.mod", "module example.com/root\n")
-	writeTestFile(t, root, "services/api/go.mod", "module example.com/services/api\n\nrequire github.com/acme/lib v2.0.0\n")
+	writeTestFile(t, root, "services/api/go.mod", "module example.com/services/api\n\nrequire github.com/acme/lib v1.0.0\n")
 	writeTestFile(t, root, "services/api/main.go", "package api\n")
 
 	projects := projectindex.New()
@@ -74,7 +74,7 @@ func TestBuildUsesProjectModuleIndexAsModuleAuthority(t *testing.T) {
 	require.Equal(t, "services/api", pc.Workspace.ProjectID)
 	require.Equal(t, filepath.Join(root, "services", "api"), pc.Module.Root)
 	require.Equal(t, "example.com/services/api", pc.Module.ModuleName)
-	require.Equal(t, "v2.0.0", pc.Module.Dependencies["github.com/acme/lib"])
+	require.Equal(t, "v1.0.0", pc.Module.Dependencies["github.com/acme/lib"])
 }
 
 func TestBuildKeepsFileLanguageWhenModuleManifestIsJavaScript(t *testing.T) {

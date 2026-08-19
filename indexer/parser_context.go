@@ -10,7 +10,7 @@ import (
 )
 
 // validateParserPrecontext verifies the identity required by production parsing.
-// Project scope remains optional because not every file belongs to a discovered project.
+// The root project fallback ensures every indexed file has a project scope.
 func validateParserPrecontext(ctx *precontext.Context) error {
 	if ctx == nil {
 		return fmt.Errorf("parser precontext is nil")
