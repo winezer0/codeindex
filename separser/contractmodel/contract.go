@@ -40,6 +40,7 @@ type Contract struct {
 	Role        Role           `json:"role"`
 	SymbolID    string         `json:"symbol_id"`
 	FilePath    string         `json:"file_path"`
+	Language    string         `json:"language,omitempty"`
 	Line        int            `json:"line"`
 	RepoPrefix  string         `json:"repo_prefix,omitempty"`
 	WorkspaceID string         `json:"workspace_id,omitempty"`

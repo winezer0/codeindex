@@ -196,7 +196,11 @@ func (s *Store) StatsContext(ctx context.Context) (graph_store.GraphStats, error
 	if err := scanStatsContext(ctx, s.readStmt(ctx, s.stmtStatsByKind), func(kind string, count int) { stats.ByKind[kind] = count }); err != nil {
 		return stats, backendErr("stats_by_kind", err)
 	}
-	if err := scanStatsContext(ctx, s.readStmt(ctx, s.stmtStatsByLanguage), func(language string, count int) { stats.ByLanguage[language] = count }); err != nil {
+	if err := scanStatsContext(ctx, s.readStmt(ctx, s.stmtStatsByLanguage), func(language string, count int) {
+		if language != "" {
+			stats.ByLanguage[language] = count
+		}
+	}); err != nil {
 		return stats, backendErr("stats_by_language", err)
 	}
 	return stats, contextErr(ctx)

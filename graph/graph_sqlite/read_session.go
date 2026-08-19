@@ -146,6 +146,14 @@ func (r *readSessionReader) AllEdgesContext(ctx context.Context) ([]*basetypes.E
 	}
 	return r.store.AllEdgesContext(ctx)
 }
+
+func (r *readSessionReader) ListProjectScopesContext(ctx context.Context) ([]graph_store.ProjectScope, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.ListProjectScopesContext(ctx)
+}
 func (r *readSessionReader) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {

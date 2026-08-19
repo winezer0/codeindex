@@ -60,7 +60,11 @@ func ExtractFile(ctx context.Context, input Input, extractors []Extractor) []con
 		}
 		result.AddContracts(applyParserContextToContracts(e.Extract(ctx, input.FilePath, input.Source, store), input.Context))
 	}
-	return finalizeContracts(input, mergeContracts(result.Contracts))
+	contracts := mergeContracts(result.Contracts)
+	for i := range contracts {
+		contracts[i].Language = input.Language
+	}
+	return finalizeContracts(input, contracts)
 }
 
 func applyParserContextToContracts(contracts []contractmodel.Contract, pc *basetypes.ParserContext) []contractmodel.Contract {

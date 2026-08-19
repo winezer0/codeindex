@@ -11,9 +11,9 @@ type GraphStats struct {
 	TotalNodes int `json:"total_nodes"`
 	// TotalEdges is the total number of associated edges.
 	TotalEdges int `json:"total_edges"`
-	// ByKind groups counts by associated edge type: key=edge type, value=corresponding count.
+	// ByKind groups node counts by node kind: key=node kind, value=corresponding count.
 	ByKind map[string]int `json:"by_kind"`
-	// ByLanguage groups counts by programming language: key=language name, value=corresponding count.
+	// ByLanguage groups nodes with a non-empty source language: key=language name, value=node count.
 	ByLanguage map[string]int `json:"by_language"`
 }
 

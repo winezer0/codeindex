@@ -380,7 +380,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByKind,
 		`SELECT kind, COUNT(*) FROM nodes GROUP BY kind`)
 	prep(&s.stmtStatsByLanguage,
-		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
+		`SELECT language, COUNT(*) FROM nodes WHERE language <> '' GROUP BY language`)
 
 	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, via, meta`
 

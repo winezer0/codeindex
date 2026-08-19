@@ -1979,17 +1979,17 @@ func testContractBridgeRoundTrip(t *testing.T, factory Factory) {
 	s.AddNodeContext(conformanceContext, &basetypes.Node{
 		ID: "http::GET::/v1/users", Kind: basetypes.KindContract,
 		Name: "http::GET::/v1/users", FilePath: "svc-a/routes.go",
-		Language: basetypes.LanguageContract, RepoPrefix: "svc-a",
+		RepoPrefix: "svc-a",
 	})
 	s.AddNodeContext(conformanceContext, &basetypes.Node{
 		ID: "grpc::Users::GetUser", Kind: basetypes.KindContract,
 		Name: "grpc::Users::GetUser", FilePath: "svc-b/client.go",
-		Language: basetypes.LanguageContract, RepoPrefix: "svc-b",
+		RepoPrefix: "svc-b",
 	})
 	s.AddNodeContext(conformanceContext, &basetypes.Node{
 		ID: "bridge::http::GET::/v1/users", Kind: basetypes.KindContractBridge,
 		Name: "GET /v1/users", FilePath: bridgeFile,
-		Language: basetypes.LanguageContract, RepoPrefix: "svc-a",
+		RepoPrefix: "svc-a",
 		Meta: map[string]any{
 			basetypes.MetaContractType:  "http",
 			basetypes.MetaCanonicalKey:  "GET /v1/users",

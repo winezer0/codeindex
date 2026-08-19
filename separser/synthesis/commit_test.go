@@ -12,13 +12,14 @@ func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-		SymbolID: "handler", FilePath: "app.go", Line: 7, Confidence: 0.9,
+		SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Confidence: 0.9,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
 
 	require.Len(t, result.Nodes, 1)
 	require.Len(t, result.Edges, 1)
 	require.Equal(t, basetypes.KindContract, result.Nodes[0].Kind)
+	require.Equal(t, basetypes.LanguageGo, result.Nodes[0].Language)
 	require.Equal(t, "http::GET::/users", result.Nodes[0].Meta[basetypes.MetaContractID])
 	require.NotNil(t, findEdge(result.Edges, "handler", "http::GET::/users", basetypes.EdgeProvides))
 }

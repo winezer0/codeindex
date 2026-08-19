@@ -37,6 +37,7 @@ package main`),
 	require.NotEmpty(t, got)
 	require.Equal(t, contractmodel.ContractHTTP, got[0].Type)
 	require.Equal(t, contractmodel.RoleProvider, got[0].Role)
+	require.Equal(t, basetypes.LanguageGo, got[0].Language)
 	require.Equal(t, "handler", got[0].SymbolID)
 	require.Equal(t, "http::GET::/users", got[0].ID)
 }
