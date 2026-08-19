@@ -33,13 +33,21 @@ func Build(input Input) *basetypes.ParserContext {
 	root := effectiveAbsRoot(input.AbsRoot)
 	project := lookupProject(input.ProjectIndex, input.RelPath)
 	projectID := project.ID
+	if projectID == "" {
+		projectID = "."
+	}
 	projectRoot := project.Root
+	if projectRoot == "" {
+		projectRoot = root
+	}
 	moduleName := ""
 	moduleLanguage := input.Language
 	var moduleDeps []manifest.Spec
 	if input.ModuleIndex != nil {
 		if module, ok := input.ModuleIndex.LookupRelPath(input.RelPath, input.Language); ok {
-			projectID = module.ProjectID
+			if module.ProjectID != "" {
+				projectID = module.ProjectID
+			}
 			projectRoot = module.Root
 			moduleName = module.Name
 			moduleDeps = module.Dependencies
@@ -69,11 +77,11 @@ func Build(input Input) *basetypes.ParserContext {
 
 func lookupProject(idx *projectindex.Index, relPath string) projectindex.Project {
 	if idx == nil {
-		return projectindex.Project{}
+		return projectindex.Project{ID: ".", RelRoot: "."}
 	}
 	project, ok := idx.LookupRelPath(relPath)
 	if !ok {
-		return projectindex.Project{}
+		return projectindex.Project{ID: ".", RelRoot: "."}
 	}
 	return project
 }

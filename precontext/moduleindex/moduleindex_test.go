@@ -50,7 +50,7 @@ func TestScanPreservesPackageAliases(t *testing.T) {
 	}
 }
 
-func TestLookupRelPathReturnsNoModuleOutsideProjects(t *testing.T) {
+func TestLookupRelPathFallsBackToRootProject(t *testing.T) {
 	root := t.TempDir()
 	writeModuleFile(t, root, "services/api/go.mod", "module example.com/services/api\n")
 	projects := projectindex.New()
@@ -61,8 +61,9 @@ func TestLookupRelPathReturnsNoModuleOutsideProjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := modules.LookupRelPath("README.md", "go"); ok {
-		t.Fatal("LookupRelPath() found a module outside project roots")
+	_, ok := modules.LookupRelPath("README.md", "go")
+	if ok {
+		t.Fatal("LookupRelPath() found a root Go module without a root manifest")
 	}
 }
 

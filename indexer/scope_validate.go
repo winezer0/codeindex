@@ -35,10 +35,14 @@ type parserScopeExpectation struct {
 }
 
 func expectedParserScope(wc *basetypes.WorkspaceContext) parserScopeExpectation {
+	projectID := wc.ProjectID
+	if projectID == "" {
+		projectID = "."
+	}
 	return parserScopeExpectation{
 		repoPrefix:  wc.RepoPrefix,
 		workspaceID: wc.WorkspaceID,
-		projectID:   wc.ProjectID,
+		projectID:   projectID,
 	}
 }
 

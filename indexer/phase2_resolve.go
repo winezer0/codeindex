@@ -45,9 +45,10 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) {
 		return
 	}
 	defer release()
+	graph := idx.scopedGraph()
 	if _, err := enrich.Run(enrich.Input{
 		Context:      ctx,
-		Graph:        idx.graph,
+		Graph:        graph,
 		Specs:        idx.prectx.Manifests,
 		Workspace:    idx.prectx.Workspace,
 		Members:      idx.prectx.Members,
@@ -80,13 +81,14 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	}
 	var lspHelper any
 	repo := idx.prectx.Repo
+	graph := idx.scopedGraph()
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
 		lspHelper = idx.semanticMgr.BuildLSPHelper(repo.RootPath, repo.RepoPrefix)
 	}
 
 	res, err := resolverpipeline.Run(resolverpipeline.Input{
 		Context:             ctx,
-		Graph:               idx.graph,
+		Graph:               graph,
 		Resolver:            idx.resolver,
 		WorkspaceMembership: idx.workspaceFn,
 		LSPHelper:           lspHelper,
@@ -104,7 +106,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	contractsStarted := time.Now()
 	contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Context:    ctx,
-		Graph:      idx.graph,
+		Graph:      graph,
 		RepoPrefix: repo.RepoPrefix,
 		RootPath:   repo.RootPath,
 	})
@@ -126,7 +128,7 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 	}
 	semanticStarted := time.Now()
 	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
-	semanticGraph, err := newSemanticStore(idx.graph)
+	semanticGraph, err := newSemanticStore(idx.scopedGraph())
 	if err != nil {
 		idx.logger.Warn("semantic enrichment unavailable", zap.Error(err))
 		return
@@ -170,13 +172,7 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		if idx.importNames.Has(basetypes.LanguageGo, binding.ImportPath) {
 			continue
 		}
-		projectID := ""
-		if idx.prectx.ProjectIndex != nil {
-			project, found := idx.prectx.ProjectIndex.LookupRelPath(binding.FilePath)
-			if found {
-				projectID = project.ID
-			}
-		}
+		projectID := idx.projectIDForRelPath(binding.FilePath)
 		stored = append(stored, graph_store.ImportBinding{RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
 	}
 	return writer.UpsertImportBindingsContext(ctx, stored)

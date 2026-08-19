@@ -37,8 +37,8 @@ func (idx *Index) ScanRepo(root string) error {
 	defer idx.mu.Unlock()
 
 	idx.root = root
-	idx.projects = map[string]Project{}
-	idx.ordered = nil
+	idx.projects = map[string]Project{".": {ID: ".", Root: root, RelRoot: "."}}
+	idx.ordered = []string{"."}
 	if root == "" {
 		return nil
 	}
@@ -86,7 +86,7 @@ func (idx *Index) LookupRelPath(relPath string) (Project, bool) {
 			return project, ok
 		}
 	}
-	return Project{}, false
+	return idx.projects["."], true
 }
 
 func (idx *Index) addProjectLocked(root, path string) {

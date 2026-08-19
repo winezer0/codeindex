@@ -68,11 +68,14 @@ func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, projectI
 func (idx *Indexer) projectIDForRelPath(relPath string) string {
 	ctx := idx.prectx
 	if ctx.ProjectIndex == nil {
-		return ""
+		return "."
 	}
 	project, ok := ctx.ProjectIndex.LookupRelPath(relPath)
 	if !ok {
-		return ""
+		return "."
+	}
+	if project.ID == "" {
+		return "."
 	}
 	return project.ID
 }
@@ -147,6 +150,9 @@ func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[stri
 }
 
 func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, projectID string) {
+	if projectID == "" {
+		projectID = "."
+	}
 	if *meta == nil {
 		*meta = make(map[string]any)
 	}

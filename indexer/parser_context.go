@@ -28,6 +28,7 @@ func validateParserPrecontext(ctx *precontext.Context) error {
 }
 
 // buildParserContext constructs a read-only context for the single-file parser.
+// The project scope is always populated; the root project uses ".".
 func (idx *Indexer) buildParserContext(relPath, lang string) *basetypes.ParserContext {
 	ctx := idx.prectx
 	input := parserctx.Input{

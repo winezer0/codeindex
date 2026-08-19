@@ -38,12 +38,13 @@ func TestLookupRelPathMatchesRootProject(t *testing.T) {
 	require.Equal(t, ".", project.RelRoot)
 }
 
-func TestLookupRelPathNoProject(t *testing.T) {
+func TestLookupRelPathFallsBackToRootProject(t *testing.T) {
 	idx := New()
 	require.NoError(t, idx.ScanRepo(t.TempDir()))
 
-	_, ok := idx.LookupRelPath("main.go")
-	require.False(t, ok)
+	project, ok := idx.LookupRelPath("main.go")
+	require.True(t, ok)
+	require.Equal(t, ".", project.ID)
 }
 
 func TestLookupRelPathDistinguishesSameNamedProjects(t *testing.T) {

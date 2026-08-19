@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS nodes (
     repo_prefix   TEXT NOT NULL DEFAULT '',
     pkg_name      TEXT NOT NULL DEFAULT '',
     workspace_id  TEXT NOT NULL DEFAULT '',
-    project_id    TEXT NOT NULL DEFAULT '',
+    project_id    TEXT NOT NULL DEFAULT '.',
     type_name     TEXT NOT NULL DEFAULT '',
     ecosys        TEXT NOT NULL DEFAULT '',
     arg_count     INTEGER,
@@ -149,7 +149,7 @@ CREATE INDEX IF NOT EXISTS constant_values_by_file ON constant_values(repo_prefi
 
 CREATE TABLE IF NOT EXISTS import_bindings (
     repo_prefix           TEXT NOT NULL DEFAULT '',
-    project_id            TEXT NOT NULL DEFAULT '',
+    project_id            TEXT NOT NULL DEFAULT '.',
     file_path             TEXT NOT NULL,
     language              TEXT NOT NULL,
     import_path           TEXT NOT NULL,
