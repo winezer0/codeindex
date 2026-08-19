@@ -300,6 +300,7 @@ func TestBuildConfig(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}}
 	args := cliArgs{workers: 8}
 	cfg := buildConfig(args, repo)
+	assert.True(t, cfg.ExcludeTests, "test files are excluded by default")
 	assert.Equal(t, 8, cfg.MaxWorkers)
 	assert.Equal(t, "my-org/repo", cfg.RepoPrefix)
 	assert.Equal(t, "ws", cfg.WorkspaceID)
@@ -309,6 +310,12 @@ func TestBuildConfig(t *testing.T) {
 	assert.False(t, cfg.CrashIsolation, "crash isolation disabled by default")
 	assert.True(t, cfg.DisableSemanticEnrichment, "semantic enrichment disabled by default")
 	assert.NotNil(t, cfg.Progress)
+}
+
+func TestBuildConfig_IncludeTestFiles(t *testing.T) {
+	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r"}}
+	cfg := buildConfig(cliArgs{includeTestFiles: true}, repo)
+	assert.False(t, cfg.ExcludeTests, "include-test-files disables test exclusion")
 }
 
 func TestParseFlagsProgressMode(t *testing.T) {
@@ -358,6 +365,7 @@ func TestParseFlagsSemanticProviders(t *testing.T) {
 		want cliArgs
 	}{
 		{name: "defaults disabled", args: []string{"-r", repo}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, logLevel: "info", logFormat: "LM"}},
+		{name: "test files included", args: []string{"-r", repo, "--include-test-files"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, includeTestFiles: true, logLevel: "info", logFormat: "LM"}},
 		{name: "providers enabled", args: []string{"-r", repo, "-t", "-s", "-l"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, enableTSTypes: true, enableSCIP: true, enableLSP: true, logLevel: "info", logFormat: "LM"}},
 		{name: "logging configured", args: []string{"-r", repo, "--log-file", "run.log", "--log-level", "debug", "--log-format", "TLCM"}, want: cliArgs{repoPath: repo, format: formatJSON, workers: 0, logFile: "run.log", logLevel: "debug", logFormat: "TLCM"}},
 	}
@@ -371,6 +379,7 @@ func TestParseFlagsSemanticProviders(t *testing.T) {
 			assert.Equal(t, tc.want.enableTSTypes, got.enableTSTypes)
 			assert.Equal(t, tc.want.enableSCIP, got.enableSCIP)
 			assert.Equal(t, tc.want.enableLSP, got.enableLSP)
+			assert.Equal(t, tc.want.includeTestFiles, got.includeTestFiles)
 			assert.Equal(t, tc.want.logFile, got.logFile)
 			assert.Equal(t, tc.want.logLevel, got.logLevel)
 			assert.Equal(t, tc.want.logFormat, got.logFormat)

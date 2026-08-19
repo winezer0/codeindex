@@ -17,7 +17,7 @@ var BuiltinFiles = []string{
 	"*~",
 }
 
-// TestPatterns contains opt-in gitignore patterns for common test source files and directories.
+// TestPatterns contains the shared opt-in rules for conventional test files and directories.
 // It is intentionally separate from BuiltinPatterns so callers can decide whether tests belong in an index.
 var TestPatterns = []string{
 	"**/*_test.go",
@@ -25,6 +25,9 @@ var TestPatterns = []string{
 	"**/src/test/**/*.kt",
 	"**/*Test.java",
 	"**/*Tests.java",
+	"**/*IT.java",
+	"**/*Test.kt",
+	"**/*Tests.kt",
 	"**/*.test.js",
 	"**/*.test.jsx",
 	"**/*.test.ts",
@@ -34,12 +37,20 @@ var TestPatterns = []string{
 	"**/*.spec.ts",
 	"**/*.spec.tsx",
 	"**/__tests__/",
+	"**/__mocks__/",
 	"**/test_*.py",
 	"**/*_test.py",
+	"**/*_test.rb",
 	"**/*_spec.rb",
 	"**/spec/**/*_spec.rb",
 	"**/*_test.rs",
 	"**/*.test.ets",
 	"**/test/**/*.jl",
+	"**/test/",
+	"**/tests/",
+	"**/spec/",
+	"**/*Test.cs",
+	"**/*Tests.cs",
+	"**/*Test.php",
 	"**/testdata/",
 }

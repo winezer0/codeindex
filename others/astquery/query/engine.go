@@ -8,14 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"sort"
-	"strings"
 	"sync"
 
 	"github.com/winezer0/codeindex/others/astquery/detector"
 	"github.com/winezer0/codeindex/others/astquery/language"
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/prequery"
 )
 
@@ -466,33 +465,9 @@ func RunOnSource(ctx context.Context, opts Options, filePath, languageName strin
 }
 
 // 璇ュ垪琛ㄦ湁鎰忎繚鎸佷繚瀹堬紱鍋囬槾鎬э紙鎴戜滑鏃犳硶璇嗗埆鐨勬祴璇曪級浼氬彂閫佷唬鐞嗗彲浠ヤ涪寮冪殑鍖归厤椤癸紝
-// IsTestPath reports whether a path belongs to a conventional test file or directory。
+// IsTestPath reports whether a path matches the shared test path policy.
 func IsTestPath(absPath string) bool {
-	base := filepath.Base(absPath)
-	dir := filepath.ToSlash(filepath.Dir(absPath))
-	switch {
-	case strings.HasSuffix(base, "_test.go"):
-		return true
-	case strings.HasSuffix(base, ".test.ts"), strings.HasSuffix(base, ".test.tsx"),
-		strings.HasSuffix(base, ".test.js"), strings.HasSuffix(base, ".test.jsx"),
-		strings.HasSuffix(base, ".spec.ts"), strings.HasSuffix(base, ".spec.tsx"),
-		strings.HasSuffix(base, ".spec.js"), strings.HasSuffix(base, ".spec.jsx"):
-		return true
-	case strings.HasPrefix(base, "test_") && strings.HasSuffix(base, ".py"):
-		return true
-	case strings.HasSuffix(base, "_test.py"):
-		return true
-	case strings.HasSuffix(base, "_test.rb"), strings.HasSuffix(base, "_spec.rb"):
-		return true
-	case strings.HasSuffix(base, "Test.java"), strings.HasSuffix(base, "Tests.java"),
-		strings.HasSuffix(base, "IT.java"):
-		return true
-	case strings.Contains(dir, "/__tests__/") || strings.HasSuffix(dir, "/__tests__"):
-		return true
-	case strings.Contains(dir, "/test/") || strings.Contains(dir, "/tests/") || strings.Contains(dir, "/spec/"):
-		return true
-	}
-	return false
+	return excludes.IsTestPath(absPath)
 }
 
 var _ = prequery.RunPrepared

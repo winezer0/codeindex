@@ -2,11 +2,11 @@ package query
 
 import (
 	"context"
-	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
@@ -194,39 +194,18 @@ func isTestNode(node *basetypes.Node) bool {
 	if node == nil {
 		return false
 	}
-	path := node.FilePath
+	if excludes.IsTestPath(node.FilePath) {
+		return true
+	}
 	name := node.Name
 	switch {
-	// Go: _test.go suffix or Test/Benchmark/Example prefix
-	case strings.HasSuffix(path, "_test.go"):
-		return true
+	// Go test symbols are test code even when their file has a normal name.
 	case node.Language == "go" && (strings.HasPrefix(name, "Test") || strings.HasPrefix(name, "Benchmark") || strings.HasPrefix(name, "Example")):
-		return true
-	// Python: test_ prefix or _test.py / tests.py suffix
-	case strings.HasPrefix(filepath.Base(path), "test_") || strings.HasSuffix(path, "_test.py"):
 		return true
 	case node.Language == "python" && strings.HasPrefix(name, "test_"):
 		return true
-	// JavaScript/TypeScript: .test. or .spec. in filename, or __tests__ directory
-	case strings.Contains(path, ".test.") || strings.Contains(path, ".spec."):
-		return true
-	case strings.Contains(path, "__tests__") || strings.Contains(path, "__mocks__"):
-		return true
-	// Java/Kotlin: Test suffix or Test prefix in class name
-	case strings.HasSuffix(path, "Test.java") || strings.HasSuffix(path, "Test.kt"):
-		return true
-	case strings.HasSuffix(path, "Tests.java") || strings.HasSuffix(path, "Tests.kt"):
-		return true
-	case strings.Contains(path, "/test/") || strings.Contains(path, "\\test\\"):
-		return true
-	// C#: [TestClass] or NUnit [Test] convention
-	case strings.HasSuffix(path, "Tests.cs") || strings.HasSuffix(path, "Test.cs"):
-		return true
 	// Rust: #[cfg(test)] module convention
 	case node.Language == "rust" && strings.HasPrefix(name, "test_"):
-		return true
-	// PHP: Test suffix
-	case strings.HasSuffix(path, "Test.php"):
 		return true
 	}
 	return false

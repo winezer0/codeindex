@@ -35,6 +35,8 @@ type IndexConfig struct {
 	MaxExtractMillis int64
 	// ExcludePatterns is a list of glob patterns to exclude from indexing (relative to repository root).
 	ExcludePatterns []string
+	// ExcludeTests controls whether conventional test source files are excluded from indexing.
+	ExcludeTests bool
 	// TransformRules is a list of content transform rules, applied in declared order.
 	TransformRules []TransformRule
 

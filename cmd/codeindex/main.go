@@ -63,6 +63,7 @@ type cliArgs struct {
 	minConfidence      float64
 	includeSpeculative bool
 	onlyPrecise        bool
+	includeTestFiles   bool
 	origins            string
 	tiers              string
 	logFile            string
@@ -86,6 +87,7 @@ type cliOptions struct {
 	MinConfidence      float64 `short:"m" long:"min-confidence" description:"Minimum JSON edge confidence"`
 	IncludeSpeculative bool    `short:"i" long:"include-speculative" description:"Include speculative JSON edges"`
 	OnlyPrecise        bool    `short:"q" long:"only-precise" description:"Only include precise JSON edges"`
+	IncludeTestFiles   bool    `long:"include-test-files" description:"Include test source files in the index"`
 	Origins            string  `short:"g" long:"origin" description:"Comma-separated JSON edge origin allowlist"`
 	Tiers              string  `short:"k" long:"tier" description:"Comma-separated JSON edge tier allowlist"`
 	LogFile            string  `long:"log-file" description:"JSON log file path; empty disables file output"`
@@ -116,7 +118,7 @@ func parseFlags(values []string) (cliArgs, error) {
 	if _, err := flags.ParseArgs(&options, values); err != nil {
 		return cliArgs{}, err
 	}
-	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
 	switch args.format {
 	case formatJSON, formatSQLite:
 	default:
@@ -346,6 +348,7 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig 
 	cfg.DisableSemanticEnrichment = !args.enableTSTypes && !args.enableLSP && !args.enableSCIP
 	cfg.CrashIsolation = args.enableCrash
 	cfg.DisableValueFlow = args.disableValueFlow
+	cfg.ExcludeTests = !args.includeTestFiles
 	cfg.ParserOptions = parserExtractOptions(args)
 	cfg.Progress = newProgressLogger(args.progress).Report
 	return cfg

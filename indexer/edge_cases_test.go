@@ -2,6 +2,7 @@ package indexer_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -103,6 +104,65 @@ func TestEdgeCases_ExcludedFiles(t *testing.T) {
 				"excluded files should not be indexed")
 		}
 	}
+}
+
+// TestEdgeCases_ExcludeTests verifies that test files are removed before parsing.
+func TestEdgeCases_ExcludeTests(t *testing.T) {
+	fixture := NewRepoFixture().
+		SetGoMod("example.com/test").
+		AddFile("keep.go", `package sample
+
+import "bytes"
+
+func Keep() *bytes.Buffer { return bytes.NewBuffer(nil) }
+`).
+		AddFile("keep_test.go", `package sample
+
+import "bytes"
+
+func TestKeep() {
+	source := bytes.NewBuffer(nil)
+	sink := source
+	_ = sink
+}
+`)
+
+	t.Run("excluded", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.ExcludeTests = true
+
+		g, _, result := IndexFixture(t, fixture, cfg)
+		assert.Equal(t, 1, result.FileCount)
+		for _, node := range graph_testutil.AllNodesNoT(context.Background(), g) {
+			if node != nil {
+				assert.NotContains(t, node.FilePath, "_test.go")
+			}
+		}
+		assert.NotEmpty(t, FindNodesByName(g, "bytes"),
+			"production imports must still materialize module nodes")
+		for _, edge := range graph_testutil.AllEdgesNoT(context.Background(), g) {
+			if edge != nil {
+				assert.NotContains(t, edge.SourceFile, "_test.go",
+					"excluded test files must not produce import or data-flow edges")
+			}
+		}
+	})
+
+	t.Run("included", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.ExcludeTests = false
+
+		g, _, result := IndexFixture(t, fixture, cfg)
+		assert.Equal(t, 2, result.FileCount,
+			"disabling test exclusion must preserve existing indexing behavior")
+		var testEdges int
+		for _, edge := range graph_testutil.AllEdgesNoT(context.Background(), g) {
+			if edge != nil && strings.HasSuffix(edge.SourceFile, "_test.go") {
+				testEdges++
+			}
+		}
+		assert.NotZero(t, testEdges, "included test fixture should produce graph edges")
+	})
 }
 
 // TestEdgeCases_LargeFileCount verifies indexing stability with many files.

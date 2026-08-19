@@ -7,6 +7,22 @@ import (
 	"github.com/winezer0/codeindex/others/astquery/detector"
 )
 
+func TestIsTestPathUsesSharedExclusionPolicy(t *testing.T) {
+	tests := []struct {
+		path string
+		want bool
+	}{
+		{path: "src/service_test.go", want: true},
+		{path: "src/__mocks__/client.ts", want: true},
+		{path: "src/service.go", want: false},
+	}
+	for _, test := range tests {
+		if got := IsTestPath(test.path); got != test.want {
+			t.Fatalf("IsTestPath(%q) = %v, want %v", test.path, got, test.want)
+		}
+	}
+}
+
 func TestRunOnSourceWithRawPattern(t *testing.T) {
 	result, err := RunOnSource(context.Background(), Options{
 		Pattern: `(function_declaration name: (identifier) @match)`,
