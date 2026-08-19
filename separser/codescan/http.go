@@ -64,6 +64,13 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 			continue
 		}
 		for _, m := range pat.re.FindAllStringSubmatchIndex(text, -1) {
+			framework := pat.framework
+			if pat.frameworkFor != nil {
+				framework = pat.frameworkFor(text)
+				if framework == "" {
+					continue
+				}
+			}
 			method := pat.method
 			if pat.methodGrp > 0 {
 				method = strings.ToUpper(text[m[pat.methodGrp*2]:m[pat.methodGrp*2+1]])
@@ -79,7 +86,7 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 			meta := map[string]any{
 				basetypes.MetaMethod:    method,
 				basetypes.MetaPath:      canonicalPath,
-				basetypes.MetaFramework: pat.framework,
+				basetypes.MetaFramework: framework,
 				basetypes.MetaLanguage:  lang,
 			}
 			if len(paramNames) > 0 {
@@ -116,15 +123,16 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 // --- Internal types ---
 
 type httpPattern struct {
-	re         *regexp.Regexp
-	role       contractmodel.Role
-	method     string
-	methodGrp  int
-	pathGrp    int
-	handlerGrp int
-	framework  string
-	confidence float64
-	languages  []string
+	re           *regexp.Regexp
+	role         contractmodel.Role
+	method       string
+	methodGrp    int
+	pathGrp      int
+	handlerGrp   int
+	framework    string
+	frameworkFor func(string) string
+	confidence   float64
+	languages    []string
 }
 
 func patternMatchesLang(pat httpPattern, lang string) bool {
@@ -153,25 +161,25 @@ var httpPatterns = []httpPattern{
 	},
 	// Go router method calls (gin/echo/chi)
 	{
-		re:         regexp.MustCompile(`(?:r|g|e|router|group|api|v1|mux|app)\.(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*"([^"]+)"\s*(?:,\s*([\w.]+))?`),
-		role:       contractmodel.RoleProvider,
-		methodGrp:  1,
-		pathGrp:    2,
-		handlerGrp: 3,
-		framework:  basetypes.FrameworkGinEchoChi,
-		confidence: 0.9,
-		languages:  []string{basetypes.LanguageGo},
+		re:           regexp.MustCompile(`(?:r|g|e|router|group|api|v1|mux|app)\.(Get|Post|Put|Delete|Patch|Head|Options)\s*\(\s*"([^"]+)"\s*(?:,\s*([\w.]+))?`),
+		role:         contractmodel.RoleProvider,
+		methodGrp:    1,
+		pathGrp:      2,
+		handlerGrp:   3,
+		frameworkFor: resolveGoTitleCaseRouterFramework,
+		confidence:   0.55,
+		languages:    []string{basetypes.LanguageGo},
 	},
 	// Go fiber
 	{
-		re:         regexp.MustCompile(`\.(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*"(/[^"]+)"\s*(?:,\s*([\w.]+))?`),
-		role:       contractmodel.RoleProvider,
-		methodGrp:  1,
-		pathGrp:    2,
-		handlerGrp: 3,
-		framework:  basetypes.FrameworkFiber,
-		confidence: 0.9,
-		languages:  []string{basetypes.LanguageGo},
+		re:           regexp.MustCompile(`\.(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*"(/[^"]+)"\s*(?:,\s*([\w.]+))?`),
+		role:         contractmodel.RoleProvider,
+		methodGrp:    1,
+		pathGrp:      2,
+		handlerGrp:   3,
+		frameworkFor: resolveGoUpperCaseRouterFramework,
+		confidence:   0.55,
+		languages:    []string{basetypes.LanguageGo},
 	},
 	// TS/JS express
 	{
@@ -274,6 +282,28 @@ var httpPatterns = []httpPattern{
 		confidence: 0.85,
 		languages:  []string{basetypes.LanguageRust},
 	},
+}
+
+func resolveGoTitleCaseRouterFramework(source string) string {
+	switch {
+	case strings.Contains(source, "github.com/go-chi/chi"):
+		return basetypes.FrameworkChi
+	case strings.Contains(source, "github.com/gofiber/fiber"):
+		return basetypes.FrameworkFiber
+	default:
+		return ""
+	}
+}
+
+func resolveGoUpperCaseRouterFramework(source string) string {
+	switch {
+	case strings.Contains(source, "github.com/gin-gonic/gin"):
+		return basetypes.FrameworkGin
+	case strings.Contains(source, "github.com/labstack/echo"):
+		return basetypes.FrameworkEcho
+	default:
+		return ""
+	}
 }
 
 // --- Helper functions ---

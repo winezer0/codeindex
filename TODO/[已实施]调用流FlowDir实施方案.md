@@ -361,3 +361,4 @@ Data Flow 通过独立选项查询。
 - 规则扫描、入口点解析和候选发现已迁移到权威边或标准查询接口。
 
 旧派生边常量暂时保留，仅用于旧 SQLite 读取、JSON 兼容和显式关系展示，不允许新写入。
+> RouteDispatches note: `route_dispatches` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.

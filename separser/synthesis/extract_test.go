@@ -197,6 +197,8 @@ func TestExtractFile_UsesExplicitFallbackExtractors(t *testing.T) {
 	src := []byte(`
 package main
 
+import "github.com/gin-gonic/gin"
+
 func Register(r *gin.Engine) {
 	r.GET("/api/users", getUsers)
 }
@@ -233,6 +235,8 @@ func getUsers(c *gin.Context) {}
 func TestExtractFile_AppliesParserContext(t *testing.T) {
 	src := []byte(`
 package main
+
+import "github.com/gin-gonic/gin"
 
 func Register(r *gin.Engine) {
 	r.GET("/api/users", getUsers)

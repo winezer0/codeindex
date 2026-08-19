@@ -315,3 +315,4 @@ parser 和正则产生的路由事实都进入 synthesis 的统一 handler bindi
 ```
 
 因此 Gin 的 AST 解析和 HTTP 正则不是两套并行的路由关系实现，而是“主解析 + 补充提取 + 统一合成”。
+> RouteDispatches note: `route_dispatches` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex. References below describing persisted dispatch edges are historical design context.

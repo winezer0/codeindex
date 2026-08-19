@@ -55,6 +55,42 @@ func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T
 	}
 }
 
+// TestRouteProjectionDeduplicatesRepeatedProvides verifies dynamic edges are not duplicated.
+func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
+	edges := []*basetypes.Edge{
+		{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
+		{From: "handler", To: "route", Kind: basetypes.EdgeProvides, Confidence: 0.8},
+	}
+	projected := projectRouteEdges(edges, "route")
+	if len(projected) != 1 || projected[0].Kind != basetypes.EdgeRouteDispatches {
+		t.Fatalf("projected edges = %#v", projected)
+	}
+}
+
+// TestRouteProjectionDoesNotPersistReverseEdges verifies query projection leaves graph facts unchanged.
+func TestRouteProjectionDoesNotPersistReverseEdges(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: "http"}})
+	graph.AddNodeContext(ctx, &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction})
+	graph.AddEdgeContext(ctx, &basetypes.Edge{From: "handler", To: "route", Kind: basetypes.EdgeProvides})
+	_, err := mustQueryEngine(t, graph).QueryContext(ctx, QueryRequest{
+		Starts: []string{"route"}, Targets: []string{"handler"}, Policy: Policy{Profile: basetypes.FlowCall, MaxDepth: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	allEdges, err := graph.AllEdgesContext(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, edge := range allEdges {
+		if edge.Kind == basetypes.EdgeRouteDispatches {
+			t.Fatalf("query persisted route dispatch edge: %#v", edge)
+		}
+	}
+}
+
 func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T) {
 	graph := graph_memory.New()
 	ifaceType := &basetypes.Node{ID: "iface-type", Kind: basetypes.KindType, Name: "Iface"}

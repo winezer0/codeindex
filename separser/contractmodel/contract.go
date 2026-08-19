@@ -145,6 +145,26 @@ func (r *Registry) ReplaceByID(id string, list []Contract) {
 	r.byID[id] = out
 }
 
+// ReplaceInstance updates one concrete contract while preserving peers with the same canonical ID.
+func (r *Registry) ReplaceInstance(originalID string, contract Contract) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	peers := r.byID[originalID]
+	kept := peers[:0]
+	for _, peer := range peers {
+		if peer.NodeID != contract.NodeID {
+			kept = append(kept, peer)
+		}
+	}
+	if len(kept) == 0 {
+		delete(r.byID, originalID)
+	} else {
+		r.byID[originalID] = kept
+	}
+	r.byID[contract.ID] = append(r.byID[contract.ID], contract)
+}
+
 func cloneContracts(src []Contract) []Contract {
 	out := make([]Contract, len(src))
 	copy(out, src)
