@@ -333,9 +333,7 @@ func (g *Graph) stats() graph_store.GraphStats {
 		for _, n := range s.nodes {
 			totalNodes++
 			byKind[string(n.Kind)]++
-			if n.Language != "" {
-				byLang[n.Language]++
-			}
+			byLang[n.Language]++
 		}
 	}
 

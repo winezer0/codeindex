@@ -113,13 +113,13 @@ func TestStats(t *testing.T) {
 	assert.Equal(t, 1, s.ByLanguage["typescript"])
 }
 
-func TestStatsOmitsNodesWithoutSourceLanguage(t *testing.T) {
+func TestStatsIncludesNodesWithoutSourceLanguage(t *testing.T) {
 	g := New()
 	g.AddNodeContext(context.Background(), makeNode("contract", "GET /users", basetypes.KindContract, "routes.go", ""))
 
 	s := graph_testutil.Stats(t, context.Background(), g)
 	assert.Equal(t, 1, s.ByKind[string(basetypes.KindContract)])
-	assert.Empty(t, s.ByLanguage)
+	assert.Equal(t, 1, s.ByLanguage[""])
 }
 
 func TestAllNodesAndEdges(t *testing.T) {

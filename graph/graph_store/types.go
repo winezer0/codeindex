@@ -13,7 +13,7 @@ type GraphStats struct {
 	TotalEdges int `json:"total_edges"`
 	// ByKind groups node counts by node kind: key=node kind, value=corresponding count.
 	ByKind map[string]int `json:"by_kind"`
-	// ByLanguage groups nodes with a non-empty source language: key=language name, value=node count.
+	// ByLanguage groups nodes by source language; an empty key is retained to expose invalid metadata.
 	ByLanguage map[string]int `json:"by_language"`
 }
 

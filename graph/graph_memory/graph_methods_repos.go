@@ -104,9 +104,7 @@ func (g *Graph) repoStats() map[string]graph_store.GraphStats {
 		byLang := make(map[string]int)
 		for _, n := range nodes {
 			byKind[string(n.Kind)]++
-			if n.Language != "" {
-				byLang[n.Language]++
-			}
+			byLang[n.Language]++
 		}
 		repoByKind[prefix] = byKind
 		repoByLang[prefix] = byLang

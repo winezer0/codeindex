@@ -731,13 +731,19 @@ func testStats(t *testing.T, factory Factory) {
 	s := newConformanceStore(t, factory)
 	s.AddNodeContext(conformanceContext, mkNode("a", "A", "x.go", basetypes.KindFunction))
 	s.AddNodeContext(conformanceContext, mkNode("b", "B", "y.go", basetypes.KindType))
+	emptyLanguage := mkNode("c", "C", "z.go", basetypes.KindContract)
+	emptyLanguage.Language = ""
+	s.AddNodeContext(conformanceContext, emptyLanguage)
 	s.AddEdgeContext(conformanceContext, mkEdge("a", "b", basetypes.EdgeReferences))
 	st := readStats(s)
-	if st.TotalNodes != 2 || st.TotalEdges != 1 {
-		t.Fatalf("Stats = %+v, want TotalNodes=2, TotalEdges=1", st)
+	if st.TotalNodes != 3 || st.TotalEdges != 1 {
+		t.Fatalf("Stats = %+v, want TotalNodes=3, TotalEdges=1", st)
 	}
 	if st.ByKind[string(basetypes.KindFunction)] != 1 || st.ByKind[string(basetypes.KindType)] != 1 {
 		t.Fatalf("Stats.ByKind = %v, want one each", st.ByKind)
+	}
+	if st.ByLanguage[""] != 1 {
+		t.Fatalf("Stats.ByLanguage[empty] = %d, want 1", st.ByLanguage[""])
 	}
 }
 
@@ -746,12 +752,18 @@ func testRepoStats(t *testing.T, factory Factory) {
 	s := newConformanceStore(t, factory)
 	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
 	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindType))
+	emptyLanguage := mkRepoNode("r1/z.go::Contract", "Contract", "r1/z.go", "r1", basetypes.KindContract)
+	emptyLanguage.Language = ""
+	s.AddNodeContext(conformanceContext, emptyLanguage)
 	st := readRepoStats(s)
 	if len(st) != 2 {
 		t.Fatalf("RepoStats has %d entries, want 2", len(st))
 	}
-	if st["r1"].TotalNodes != 1 {
-		t.Fatalf("RepoStats[r1].TotalNodes = %d, want 1", st["r1"].TotalNodes)
+	if st["r1"].TotalNodes != 2 {
+		t.Fatalf("RepoStats[r1].TotalNodes = %d, want 2", st["r1"].TotalNodes)
+	}
+	if st["r1"].ByLanguage[""] != 1 {
+		t.Fatalf("RepoStats[r1].ByLanguage[empty] = %d, want 1", st["r1"].ByLanguage[""])
 	}
 }
 
