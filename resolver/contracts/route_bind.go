@@ -8,7 +8,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// bindResolvedRouteSymbols materializes Provides edges after RouteDispatches targets resolve.
+// bindResolvedRouteSymbols materializes authoritative Provides edges for route contracts.
 func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWriter, repoPrefix string) error {
 	if g == nil {
 		return nil
@@ -42,19 +42,48 @@ func bindResolvedRouteSymbols(ctx context.Context, g graph_store.ContextGraphWri
 		}
 		handlers := metadataRouteHandlersFromNodes(nodes, contractNode, repoPrefix)
 		handlers = appendUniqueRouteNodes(handlers, providersFromEdges(edges, nodes, contractNode.ID)...)
-		for _, handlerNode := range handlers {
-			if !isCallableRouteNode(handlerNode) || !nodeInRepo(handlerNode, repoPrefix) {
-				continue
-			}
-			if err := addHandlerProvideEdge(ctx, g, handlerNode, contractNode); err != nil {
+		if len(handlers) == 1 {
+			if err := addHandlerProvideEdge(ctx, g, handlers[0], contractNode); err != nil {
 				return err
 			}
-		}
-		if len(handlers) == 1 {
 			setContractSymbol(contractNode, handlers[0].ID)
+			clearRouteBindingDiagnostics(contractNode)
+		} else {
+			annotateRouteBindingDiagnostics(contractNode, handlers)
+		}
+		if err := g.AddNodeContext(ctx, contractNode); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// annotateRouteBindingDiagnostics records unresolved or ambiguous handler evidence.
+func annotateRouteBindingDiagnostics(contractNode *basetypes.Node, handlers []*basetypes.Node) {
+	if contractNode.Meta == nil {
+		contractNode.Meta = map[string]any{}
+	}
+	diagnostic := basetypes.RouterDiagnosticUnresolvedHandler
+	if len(handlers) > 1 {
+		diagnostic = basetypes.RouterDiagnosticAmbiguousHandler
+	}
+	contractNode.Meta[basetypes.MetaRouterDiagnostics] = []string{diagnostic}
+	ids := make([]string, 0, len(handlers))
+	for _, handler := range handlers {
+		if handler != nil {
+			ids = append(ids, handler.ID)
+		}
+	}
+	contractNode.Meta[basetypes.MetaRouterCandidateIDs] = ids
+}
+
+// clearRouteBindingDiagnostics removes stale diagnostics after unique binding.
+func clearRouteBindingDiagnostics(contractNode *basetypes.Node) {
+	if contractNode == nil || contractNode.Meta == nil {
+		return
+	}
+	delete(contractNode.Meta, basetypes.MetaRouterDiagnostics)
+	delete(contractNode.Meta, basetypes.MetaRouterCandidateIDs)
 }
 
 func providersFromEdges(edges []*basetypes.Edge, nodes map[string]*basetypes.Node, contractID string) []*basetypes.Node {
@@ -95,7 +124,7 @@ func resolveRouteHandlerCandidate(nodes map[string]*basetypes.Node, value, repoP
 		return nil
 	}
 	for _, node := range nodes {
-		if (node.QualName == candidate || routeHandlerQualifiedName(node) == candidate) &&
+		if (node.ID == candidate || node.QualName == candidate || routeHandlerQualifiedName(node) == candidate) &&
 			isCallableRouteNode(node) && nodeInRepo(node, repoPrefix) {
 			return node
 		}
@@ -154,11 +183,6 @@ func routeHandlerQualifiedName(node *basetypes.Node) string {
 		return node.PkgName + "." + node.Name
 	}
 	return node.Name
-}
-
-// isResolvedRouteDispatch identifies route dispatch edges with concrete targets.
-func isResolvedRouteDispatch(edge *basetypes.Edge) bool {
-	return edge != nil && edge.Kind == basetypes.EdgeRouteDispatches && !basetypes.IsUnresolvedTarget(edge.To)
 }
 
 // isProviderRouteContract reports whether a node is a provider route contract.

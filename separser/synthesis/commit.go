@@ -18,7 +18,7 @@ func Append(result *basetypes.ExtractionResult, contracts []contractmodel.Contra
 	for i := range contracts {
 		appendOne(result, contracts[i])
 	}
-	graphrelations.DeriveRouteDispatches(result)
+	graphrelations.EnsureRouteProvides(result)
 }
 
 func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {

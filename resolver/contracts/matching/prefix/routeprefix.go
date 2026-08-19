@@ -3,6 +3,7 @@ package prefix
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/winezer0/codeindex/separser/contractmodel"
@@ -85,19 +86,58 @@ func JoinRouterPrefixes(reg *contractmodel.Registry, scanFiles []string, srcFor 
 		if len(prefixes) == 0 {
 			continue
 		}
-		applyPrefixesToFile(reg, filePath, prefixes)
+		applyPrefixesToFile(reg, filePath, src, prefixes)
 	}
 }
 
 // applyPrefixesToFile applies detected prefixes to all contracts in the specified file.
-func applyPrefixesToFile(reg *contractmodel.Registry, filePath string, prefixes []RouterPrefix) {
+// applyPrefixesToFile applies only prefixes associated with each route receiver.
+func applyPrefixesToFile(reg *contractmodel.Registry, filePath string, src []byte, prefixes []RouterPrefix) {
 	contracts := reg.ByFile(filePath)
 	if len(contracts) == 0 {
 		return
 	}
 	for i := range contracts {
-		applyPrefixesToContract(reg, contracts[i], prefixes)
+		matched := scopedPrefixesForContract(src, contracts[i], prefixes)
+		applyPrefixesToContract(reg, contracts[i], matched)
 	}
+}
+
+// scopedPrefixesForContract filters file prefixes by the route receiver symbol.
+func scopedPrefixesForContract(src []byte, contract contractmodel.Contract, prefixes []RouterPrefix) []RouterPrefix {
+	receiver := routeReceiverAtLine(src, contract.Line)
+	if receiver != "" {
+		var matched []RouterPrefix
+		for _, prefix := range prefixes {
+			if prefix.Name == receiver && !prefix.IsMount {
+				matched = append(matched, prefix)
+			}
+		}
+		return matched
+	}
+	if len(prefixes) == 1 && !prefixes[0].IsMount {
+		return prefixes
+	}
+	return nil
+}
+
+// routeReceiverAtLine extracts the router receiver at a contract source line.
+func routeReceiverAtLine(src []byte, line int) string {
+	lines := strings.Split(string(src), "\n")
+	if line <= 0 || line > len(lines) {
+		return ""
+	}
+	text := strings.TrimSpace(lines[line-1])
+	patterns := []*regexp.Regexp{
+		regexp.MustCompile(`@([A-Za-z_]\w*)\.`),
+		regexp.MustCompile(`\b([A-Za-z_]\w*)\.(?:get|post|put|delete|patch|options|head|route)\s*\(`),
+	}
+	for _, pattern := range patterns {
+		if match := pattern.FindStringSubmatch(text); len(match) == 2 {
+			return match[1]
+		}
+	}
+	return ""
 }
 
 // applyPrefixesToContract applies all prefixes to a single contract sequentially and writes back to the registry.

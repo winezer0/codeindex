@@ -56,6 +56,7 @@ func setup(r *gin.Engine) {
 
 func TestHTTPExtractor_GinRouteDoesNotUseRegistrationAsHandler(t *testing.T) {
 	src := `package main
+import "github.com/gin-gonic/gin"
 func setup(r *gin.Engine) {
 	r.GET("/users", external.GetUsers)
 }`
@@ -72,6 +73,17 @@ func setup(r *gin.Engine) {
 	handlers, ok := contracts[0].Meta[basetypes.MetaRouteHandlers].([]string)
 	if !ok || len(handlers) != 1 || handlers[0] != "external.GetUsers" {
 		t.Fatalf("route handlers = %#v, want [external.GetUsers]", contracts[0].Meta[basetypes.MetaRouteHandlers])
+	}
+}
+
+func TestHTTPExtractor_DoesNotGuessGoRouterFramework(t *testing.T) {
+	src := `package main
+func setup(r Router) { r.Get("/users", listUsers) }`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
+	if len(contracts) != 0 {
+		t.Fatalf("unexpected guessed contracts: %#v", contracts)
 	}
 }
 
@@ -131,7 +143,9 @@ func FetchUsers() { _, _ = http.Get("http://users/api/users") }
 
 // TestHTTPExtractor_PathParamNormalization verifies path parameter normalization.
 func TestHTTPExtractor_PathParamNormalization(t *testing.T) {
-	src := `r.GET("/users/:id", getUser)`
+	src := `package routes
+import "github.com/gin-gonic/gin"
+func register(r *gin.Engine) { r.GET("/users/:id", getUser) }`
 	store := memstore.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, Name: "routes.go", FilePath: "routes.go", Language: basetypes.LanguageGo})
 

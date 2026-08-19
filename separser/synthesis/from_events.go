@@ -101,7 +101,7 @@ func findRouteHandlerNode(nodes []*basetypes.Node, candidate string) *basetypes.
 		if node == nil || !isCallableRouteNode(node) {
 			continue
 		}
-		if node.QualName == candidate || routeHandlerQualifiedName(node) == candidate {
+		if node.ID == candidate || node.QualName == candidate || routeHandlerQualifiedName(node) == candidate {
 			return node
 		}
 		if strings.Contains(candidate, ".") || node.Name != shortName {
@@ -190,9 +190,23 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 	if handlers, ok := n.Meta[basetypes.MetaRouteHandlers].([]string); ok && len(handlers) > 0 {
 		meta[basetypes.MetaRouteHandlers] = handlers
 	}
+	copyRouterEventMeta(meta, n.Meta)
 	return &contractmodel.Contract{
 		ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Confidence: 0.9,
+	}
+}
+
+// copyRouterEventMeta preserves single-file router facts needed by graph-wide context resolution.
+func copyRouterEventMeta(target, source map[string]any) {
+	for _, key := range []string{
+		basetypes.MetaRouterOperation, basetypes.MetaRouterSymbol, basetypes.MetaRouterParent,
+		basetypes.MetaRouterScopeID, basetypes.MetaRouterFrameworkProof, basetypes.MetaRouterRawPath,
+		basetypes.MetaRouterResolutionState, basetypes.MetaRouteMiddlewares,
+	} {
+		if value, ok := source[key]; ok {
+			target[key] = value
+		}
 	}
 }
 

@@ -62,6 +62,9 @@ func Resolve(g graph_store.ContextGraphWriter, opts Options) (matching.MatchResu
 	if err := inlineWrappers(ctx, g, reg, opts); err != nil {
 		return matching.MatchResult{}, err
 	}
+	if err := resolveRouterContexts(ctx, g, reg, opts.RepoPrefix); err != nil {
+		return matching.MatchResult{}, err
+	}
 	if err := joinPrefixes(ctx, g, reg, opts); err != nil {
 		return matching.MatchResult{}, err
 	}

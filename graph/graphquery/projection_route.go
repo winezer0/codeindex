@@ -52,6 +52,7 @@ func (p *RouteProjector) IncomingContext(ctx context.Context, nodeID string, pol
 
 func projectRouteEdges(edges []*basetypes.Edge, endpoint string) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(edges))
+	seen := make(map[string]struct{}, len(edges))
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeProvides {
 			continue
@@ -60,14 +61,33 @@ func projectRouteEdges(edges []*basetypes.Edge, endpoint string) []*basetypes.Ed
 			if edge.From == "" {
 				continue
 			}
-			out = append(out, derivedRouteEdge(edge.To, edge.From, edge))
+			projected := derivedRouteEdge(edge.To, edge.From, edge)
+			if addProjectedRouteEdge(seen, projected) {
+				out = append(out, projected)
+			}
 			continue
 		}
 		if edge.From == endpoint {
-			out = append(out, derivedRouteEdge(edge.To, edge.From, edge))
+			projected := derivedRouteEdge(edge.To, edge.From, edge)
+			if addProjectedRouteEdge(seen, projected) {
+				out = append(out, projected)
+			}
 		}
 	}
 	return out
+}
+
+// addProjectedRouteEdge suppresses duplicate dynamic reverse edges by logical identity.
+func addProjectedRouteEdge(seen map[string]struct{}, edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	key := string(edge.Kind) + "\x00" + edge.From + "\x00" + edge.To
+	if _, exists := seen[key]; exists {
+		return false
+	}
+	seen[key] = struct{}{}
+	return true
 }
 
 func isRouteNode(node *basetypes.Node) bool {

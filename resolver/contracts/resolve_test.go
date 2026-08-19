@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/codeindex/separser/synthesis"
 	"github.com/winezer0/parser/basetypes"
+	parserphp "github.com/winezer0/parser/languages/php"
 )
 
 func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
@@ -21,6 +22,35 @@ func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
 		t.Fatal(err)
 	}
 	return got
+}
+
+// TestResolveThinkPHPHandlerAcrossFiles verifies qualified controller action binding.
+func TestResolveThinkPHPHandlerAcrossFiles(t *testing.T) {
+	ctx := context.Background()
+	files := map[string]string{
+		"route/app.php":                     `<?php \think\facade\Route::get('users/:id', [UserController::class, 'show']);`,
+		"app/controller/UserController.php": `<?php class UserController { public function show() {} }`,
+	}
+	store := graph_memory.New()
+	for filePath, source := range files {
+		result, err := parserphp.NewPHPExtractor().Extract(filePath, []byte(source), nil)
+		require.NoError(t, err)
+		require.NoError(t, store.AddBatchContext(ctx, result.Nodes, result.Edges))
+		for _, contract := range synthesis.ExtractFile(ctx, synthesis.Input{FilePath: filePath, Source: []byte(source), Language: basetypes.LanguagePHP, Nodes: result.Nodes, Edges: result.Edges}, nil) {
+			node := contractNode(contract.NodeID, contract.ID, contract.Role)
+			node.FilePath, node.Language, node.Meta[basetypes.MetaContractMeta] = contract.FilePath, basetypes.LanguagePHP, contract.Meta
+			require.NoError(t, store.AddNodeContext(ctx, node))
+		}
+	}
+	_, err := Resolve(store, Options{Context: ctx})
+	require.NoError(t, err)
+	for _, node := range graph_testutil.AllNodes(t, ctx, store) {
+		if node.Kind == basetypes.KindContract && node.Meta[basetypes.MetaContractID] == "http::GET::/users/{p1}" {
+			require.NotEmpty(t, node.Meta[basetypes.MetaSymbolID])
+			return
+		}
+	}
+	t.Fatal("missing ThinkPHP contract")
 }
 
 func TestBuildRegistry_UsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
@@ -144,7 +174,7 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
 }
 
-func TestResolve_BindsEveryRouteHandlerWithoutChoosingOneSymbol(t *testing.T) {
+func TestResolve_DoesNotBindAmbiguousRouteHandlers(t *testing.T) {
 	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
 	route.Meta[basetypes.MetaSymbolID] = ""
 	route.Meta[basetypes.MetaContractMeta] = map[string]any{
@@ -158,9 +188,11 @@ func TestResolve_BindsEveryRouteHandlerWithoutChoosingOneSymbol(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Empty(t, route.Meta[basetypes.MetaSymbolID])
+	require.Equal(t, []string{basetypes.RouterDiagnosticAmbiguousHandler}, route.Meta[basetypes.MetaRouterDiagnostics])
+	require.ElementsMatch(t, []string{auth.ID, handler.ID}, route.Meta[basetypes.MetaRouterCandidateIDs])
 	edges := graph_testutil.AllEdges(t, context.Background(), store)
-	require.NotNil(t, findEdge(edges, auth.ID, route.ID, basetypes.EdgeProvides))
-	require.NotNil(t, findEdge(edges, handler.ID, route.ID, basetypes.EdgeProvides))
+	require.Nil(t, findEdge(edges, auth.ID, route.ID, basetypes.EdgeProvides))
+	require.Nil(t, findEdge(edges, handler.ID, route.ID, basetypes.EdgeProvides))
 }
 
 func TestResolve_ResolvesUNRSRouteDispatchAndMaterializesProvider(t *testing.T) {
