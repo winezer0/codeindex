@@ -11,6 +11,8 @@ import (
 type DispatchProjector struct {
 	forward       map[string][]string
 	backward      map[string][]string
+	forwardSeen   map[string]map[string]struct{}
+	backwardSeen  map[string]map[string]struct{}
 	revision      uint64
 	inputCount    int
 	contextReader graph_store.ContextProjectionReader
@@ -29,6 +31,8 @@ func newContextDispatchProjector(ctx context.Context, reader graph_store.Context
 		contextReader: reader,
 		forward:       make(map[string][]string),
 		backward:      make(map[string][]string),
+		forwardSeen:   make(map[string]map[string]struct{}),
+		backwardSeen:  make(map[string]map[string]struct{}),
 	}
 	if reader == nil {
 		return p, nil
@@ -70,7 +74,7 @@ func (p *DispatchProjector) OutgoingContext(ctx context.Context, nodeID string, 
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	return p.edgesFor(nodeID, p.forward), nil
+	return p.edgesFor(nodeID, p.forward, policy.MaxFanout), nil
 }
 
 // IncomingContext returns concrete-to-interface method dispatch edges.
@@ -81,12 +85,13 @@ func (p *DispatchProjector) IncomingContext(ctx context.Context, nodeID string, 
 	if err := contextError(ctx); err != nil {
 		return nil, err
 	}
-	return p.reverseEdgesFor(nodeID), nil
+	return p.reverseEdgesFor(nodeID, policy.MaxFanout), nil
 }
 
-func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) []*basetypes.Edge {
+func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string, maxFanout int) []*basetypes.Edge {
 	from := nodeID
 	targets := index[nodeID]
+	targets = dispatchDiagnosticWindow(targets, maxFanout)
 	out := make([]*basetypes.Edge, 0, len(targets))
 	for _, to := range targets {
 		out = append(out, &basetypes.Edge{
@@ -99,8 +104,9 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string) [
 	return out
 }
 
-func (p *DispatchProjector) reverseEdgesFor(nodeID string) []*basetypes.Edge {
+func (p *DispatchProjector) reverseEdgesFor(nodeID string, maxFanout int) []*basetypes.Edge {
 	targets := p.backward[nodeID]
+	targets = dispatchDiagnosticWindow(targets, maxFanout)
 	out := make([]*basetypes.Edge, 0, len(targets))
 	for _, parent := range targets {
 		out = append(out, &basetypes.Edge{
@@ -111,6 +117,15 @@ func (p *DispatchProjector) reverseEdgesFor(nodeID string) []*basetypes.Edge {
 		})
 	}
 	return out
+}
+
+// dispatchDiagnosticWindow retains one edge beyond the traversal budget so the
+// query engine can report fan-out truncation without materializing every edge.
+func dispatchDiagnosticWindow(targets []string, maxFanout int) []string {
+	if maxFanout > 0 && len(targets) > maxFanout+1 {
+		return targets[:maxFanout+1]
+	}
+	return targets
 }
 
 func buildDispatchIndexContext(ctx context.Context, p *DispatchProjector, reader graph_store.ContextProjectionReader) error {
@@ -257,8 +272,40 @@ func dispatchNodeIDs(edges []*basetypes.Edge) []string {
 }
 
 func (p *DispatchProjector) addRelation(concrete, parent string) {
-	p.backward[concrete] = appendUnique(p.backward[concrete], parent)
-	p.forward[parent] = appendUnique(p.forward[parent], concrete)
+	if concrete == "" || parent == "" {
+		return
+	}
+	if p.backward == nil {
+		p.backward = make(map[string][]string)
+	}
+	if p.forward == nil {
+		p.forward = make(map[string][]string)
+	}
+	if p.backwardSeen == nil {
+		p.backwardSeen = make(map[string]map[string]struct{})
+	}
+	if p.forwardSeen == nil {
+		p.forwardSeen = make(map[string]map[string]struct{})
+	}
+	if addDispatchSeen(p.backwardSeen, concrete, parent) {
+		p.backward[concrete] = append(p.backward[concrete], parent)
+	}
+	if addDispatchSeen(p.forwardSeen, parent, concrete) {
+		p.forward[parent] = append(p.forward[parent], concrete)
+	}
+}
+
+func addDispatchSeen(index map[string]map[string]struct{}, key, value string) bool {
+	values := index[key]
+	if values == nil {
+		values = make(map[string]struct{})
+		index[key] = values
+	}
+	if _, exists := values[value]; exists {
+		return false
+	}
+	values[value] = struct{}{}
+	return true
 }
 
 func sameMethod(left, right *basetypes.Node) bool {
@@ -306,13 +353,4 @@ func appendDispatchTargets(values []dispatchTypeTarget, targets ...dispatchTypeT
 		}
 	}
 	return values
-}
-
-func appendUnique(values []string, value string) []string {
-	for _, existing := range values {
-		if existing == value {
-			return values
-		}
-	}
-	return append(values, value)
 }

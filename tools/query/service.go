@@ -78,8 +78,7 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 	}, nil
 }
 
-func (s *Service) newCallPathTracer(ctx context.Context, policy graphquery.CallPathPolicy) (*graphquery.CallPathTracer, error) {
-	_ = policy
+func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTracer, error) {
 	s.callPathMu.Lock()
 	defer s.callPathMu.Unlock()
 	revision, err := s.store.ProjectionRevisionContext(ctx)

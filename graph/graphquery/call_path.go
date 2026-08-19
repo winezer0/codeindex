@@ -67,16 +67,9 @@ func newCallPathTracer(view *GraphView) *CallPathTracer {
 	return &CallPathTracer{view: view}
 }
 
-// NewCallPathQuery creates the bounded call-path query service over an
-// explicitly configured graph view.
-func NewCallPathQuery(view *GraphView) *CallPathTracer {
-	return newCallPathTracer(view)
-}
-
 // NewDefaultCallPathTracer builds the canonical query engine and reuses its
 // standard projections so callers cannot accidentally omit required projectors.
-func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQueryReader, policy CallPathPolicy) (*CallPathTracer, error) {
-	_ = policy
+func NewDefaultCallPathTracer(ctx context.Context, reader graph_store.ContextQueryReader) (*CallPathTracer, error) {
 	engine, err := NewContextQueryEngine(ctx, reader)
 	if err != nil {
 		return nil, err

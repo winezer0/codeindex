@@ -202,7 +202,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		MinTier: req.MinTier, IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
 	}
-	tracer, err := s.newCallPathTracer(ctx, policy)
+	tracer, err := s.newCallPathTracer(ctx)
 	if err != nil {
 		return toolscontract.CallPathResult{}, err
 	}
