@@ -1,0 +1,43 @@
+version: 1
+rules:
+  - id: go-fmt-console-output
+    language: go
+    package: fmt
+    symbols: [Print, Printf, Println]
+    reason: console_output
+
+  - id: python-builtins-console-output
+    language: python
+    package: builtins
+    symbols: [print]
+    reason: console_output
+
+  - id: javascript-console-output
+    language: javascript
+    package: console
+    symbols: [debug, info, log]
+    reason: console_output
+
+  - id: typescript-console-output
+    language: typescript
+    package: console
+    symbols: [debug, info, log]
+    reason: console_output
+
+  - id: java-system-console-output
+    language: java
+    package: java.lang.System.out
+    symbols: [print, printf, println]
+    reason: console_output
+
+  - id: kotlin-system-console-output
+    language: kotlin
+    package: kotlin.io
+    symbols: [print, println]
+    reason: console_output
+
+  - id: ruby-kernel-console-output
+    language: ruby
+    package: Kernel
+    symbols: [print, puts]
+    reason: console_output

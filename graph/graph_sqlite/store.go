@@ -981,6 +981,43 @@ func (s *Store) removeEdgeContext(ctx context.Context, from, to string, kind bas
 	return n > 0, contextErr(ctx)
 }
 
+func (s *Store) removeEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
+	if err := contextErr(ctx); err != nil {
+		return 0, err
+	}
+	if len(keys) == 0 {
+		return 0, nil
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	seen := make(map[basetypes.EdgeKey]struct{}, len(keys))
+	removed := 0
+	for _, key := range keys {
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		result, err := tx.ExecContext(ctx, `DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`, key.From, key.To, string(key.Kind), key.FilePath, key.Line, key.ArgCount)
+		if err != nil {
+			return 0, err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		removed += int(count)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return removed, contextErr(ctx)
+}
+
 // EvictFile evicts all data for a single file: deletes every node in the file and every edge
 // touching one of those nodes; returns the counts of removed nodes and edges.
 func (s *Store) evictFileContext(ctx context.Context, filePath string) (nodesRemoved, edgesRemoved int, err error) {

@@ -125,6 +125,25 @@ func (g *Graph) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 	return removed, mutationContext(ctx)
 }
 
+// RemoveEdgesByKeyContext removes exact edge identities from the in-memory graph.
+func (g *Graph) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
+	if err := mutationContext(ctx); err != nil {
+		return 0, err
+	}
+	removed := 0
+	seen := make(map[basetypes.EdgeKey]struct{}, len(keys))
+	for _, key := range keys {
+		if _, exists := seen[key]; exists {
+			continue
+		}
+		seen[key] = struct{}{}
+		if g.removeEdgeByKey(key) {
+			removed++
+		}
+	}
+	return removed, mutationContext(ctx)
+}
+
 func (g *Graph) EvictFileContext(ctx context.Context, filePath string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err

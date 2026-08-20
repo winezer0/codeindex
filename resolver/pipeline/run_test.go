@@ -44,6 +44,30 @@ func TestRunResolvesUnresolvedCall(t *testing.T) {
 	}
 }
 
+func TestRunFiltersLanguageBuiltinAndReportsStats(t *testing.T) {
+	g := graph_memory.New()
+	ctx := context.Background()
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.py", Language: basetypes.LanguagePython}
+	call := &basetypes.Edge{
+		From: "caller",
+		To:   basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython}.ToNodeID(),
+		Kind: basetypes.EdgeCalls, SourceFile: "main.py", Line: 3,
+	}
+	if err := g.AddNodeContext(ctx, caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.AddEdgeContext(ctx, call); err != nil {
+		t.Fatal(err)
+	}
+	result := mustRun(t, Input{Context: ctx, Graph: g})
+	if result.CallFilter.FilteredCallsTotal != 1 || result.CallFilter.FilteredCallsByRule["python-builtins-console-output"] != 1 {
+		t.Fatalf("call filter stats = %#v", result.CallFilter)
+	}
+	if edges := graph_testutil.OutEdges(t, ctx, g, "caller"); len(edges) != 0 {
+		t.Fatalf("filtered edges = %#v", edges)
+	}
+}
+
 // TestRunRebindsSyntheticFactoryReceiver verifies late receiver binding after external-call synthesis.
 func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 	g := graph_memory.New()

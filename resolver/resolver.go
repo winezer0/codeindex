@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/resolver/passes"
 )
 
@@ -16,6 +17,9 @@ type WorkspaceMembership func(repoPrefix string) string
 type Resolver struct {
 	graph               graph_store.ContextGraphWriter
 	workspaceMembership WorkspaceMembership
+	callFilter          *callfilter.Filter
+	callFilterErr       error
+	filterStats         callfilter.Stats
 }
 
 func New(g graph_store.ContextGraphWriter) *Resolver {
@@ -36,10 +40,40 @@ func (r *Resolver) SetWorkspaceMembership(fn WorkspaceMembership) {
 
 func (r *Resolver) Graph() graph_store.ContextGraphWriter { return r.graph }
 
+// SetCallFilter installs the exact-match low-value call filter used by resolver passes.
+func (r *Resolver) SetCallFilter(filter *callfilter.Filter) {
+	if r == nil {
+		return
+	}
+	r.callFilter = filter
+	r.callFilterErr = nil
+}
+
+func (r *Resolver) ensureCallFilter() (*callfilter.Filter, error) {
+	if r.callFilter != nil || r.callFilterErr != nil {
+		return r.callFilter, r.callFilterErr
+	}
+	r.callFilter, r.callFilterErr = callfilter.LoadEmbedded()
+	return r.callFilter, r.callFilterErr
+}
+
+// TakeCallFilterStats returns and clears resolver-side filtering statistics.
+func (r *Resolver) TakeCallFilterStats() callfilter.Stats {
+	if r == nil {
+		return callfilter.Stats{}
+	}
+	stats := r.filterStats.Clone()
+	r.filterStats = callfilter.Stats{}
+	return stats
+}
+
 // ResolveAll resolves UNRS semantic edges in the graph.
 func (r *Resolver) ResolveAll(ctx context.Context) (int, error) {
 	if ctx == nil {
 		return 0, graph_store.ErrNilContext
+	}
+	if _, err := r.ensureCallFilter(); err != nil {
+		return 0, err
 	}
 	return r.resolveAll(ctx)
 }
@@ -76,7 +110,13 @@ func (r *Resolver) SynthesizeExternalCalls(ctx context.Context) (int, error) {
 	if ctx == nil {
 		return 0, graph_store.ErrNilContext
 	}
-	return passes.SynthesizeExternalCalls(ctx, r.graph)
+	filter, err := r.ensureCallFilter()
+	if err != nil {
+		return 0, err
+	}
+	count, stats, err := passes.SynthesizeExternalCallsWithFilter(ctx, r.graph, filter)
+	r.filterStats.Merge(stats)
+	return count, err
 }
 
 // NormalizeExternalCallProvenance upgrades structured external call metadata.

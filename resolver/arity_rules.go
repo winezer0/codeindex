@@ -22,6 +22,12 @@ func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []
 	return out
 }
 
+// FilterCallCandidatesByArity removes callable candidates incompatible with the call arity.
+// It is shared with resolver paths that do not build a full ResolverContext.
+func FilterCallCandidatesByArity(e *basetypes.Edge, candidates []*basetypes.Node) []*basetypes.Node {
+	return filterCallCandidates(nil, e, candidates, "")
+}
+
 // callArity reads the argument range at the call site from the edge or unresolved target.
 func callArity(e *basetypes.Edge) (basetypes.ArityRange, bool) {
 	if e == nil {

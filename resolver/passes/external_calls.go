@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/callfilter"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
@@ -14,23 +15,46 @@ import (
 // SynthesizeExternalCalls creates placeholder nodes for calls to unindexed external packages.
 // Returns the number of edges redirected to synthesized nodes.
 func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
-	if g == nil {
-		return 0, nil
-	}
-	synthesized := 0
-	var reindexBatch []graph_store.EdgeReindex
-	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
+	filter, err := callfilter.LoadEmbedded()
 	if err != nil {
 		return 0, err
 	}
+	synthesized, _, err := SynthesizeExternalCallsWithFilter(ctx, g, filter)
+	return synthesized, err
+}
+
+// SynthesizeExternalCallsWithFilter creates external placeholders and removes configured low-value calls.
+func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.ContextGraphWriter, filter *callfilter.Filter) (int, callfilter.Stats, error) {
+	var stats callfilter.Stats
+	if g == nil {
+		return 0, stats, nil
+	}
+	if filter == nil {
+		var err error
+		filter, err = callfilter.LoadEmbedded()
+		if err != nil {
+			return 0, stats, err
+		}
+	}
+	synthesized := 0
+	var filtered []FilteredCall
+	var reindexBatch []graph_store.EdgeReindex
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
+	if err != nil {
+		return 0, stats, err
+	}
 	for e := range edges {
+		if match, ok := filter.MatchCall(e); ok {
+			filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})
+			continue
+		}
 		source, ok := externalTargetSource(e)
 		if !ok {
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
 			if err := ensureExternalCallNode(ctx, g, e, source); err != nil {
-				return synthesized, err
+				return synthesized, stats, err
 			}
 			changed := normalizeExternalEdgeProvenance(e)
 			if e.Source != source {
@@ -39,14 +63,14 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 			}
 			if changed {
 				if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
-					return synthesized, err
+					return synthesized, stats, err
 				}
 			}
 			continue
 		}
 		canonical, err := isCanonicalExternalCallTarget(ctx, e.To, g)
 		if err != nil {
-			return synthesized, err
+			return synthesized, stats, err
 		}
 		if canonical {
 			changed := normalizeExternalEdgeProvenance(e)
@@ -56,7 +80,7 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 			}
 			if changed {
 				if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
-					return synthesized, err
+					return synthesized, stats, err
 				}
 			}
 			continue
@@ -67,12 +91,12 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 		}
 		fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 		if err != nil {
-			return synthesized, err
+			return synthesized, stats, err
 		}
 		inheritExternalScope(&toNode, fallback)
 		nodeID := toNode.ToNodeID()
 		if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
-			return synthesized, err
+			return synthesized, stats, err
 		}
 		oldKey := basetypes.EdgeKeyOf(e)
 		e.To = nodeID
@@ -81,12 +105,17 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 		reindexBatch = append(reindexBatch, graph_store.NewEdgeReindex(e, oldKey))
 		synthesized++
 	}
+	cleanupStats, err := RemoveFilteredCalls(ctx, g, filtered)
+	if err != nil {
+		return synthesized, stats, err
+	}
+	stats.Merge(cleanupStats)
 	if len(reindexBatch) > 0 {
 		if err := g.ReindexEdgesContext(ctx, reindexBatch); err != nil {
-			return 0, err
+			return 0, stats, err
 		}
 	}
-	return synthesized, nil
+	return synthesized, stats, nil
 }
 
 // NormalizeExternalCallProvenance upgrades structured standard-library calls

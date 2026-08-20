@@ -1092,3 +1092,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - The composite value is generated at precontext discovery time and then flows unchanged through ScopeID, NodeID, graph storage, queries, CLI output, and repository cleanup. No separate path field or RepositoryID is introduced.
 - A repository move changes the composite RepoPrefix and therefore creates a new scope; callers must rebuild the moved repository index. Existing database formats are intentionally not migrated or kept compatible.
 - `%` and `|` are escaped in both components so the pipe remains an unambiguous display separator even for unusual explicit names or POSIX paths.
+
+## 2026-08-20 multi-language low-value call filtering
+
+- Embedded YAML rules are loaded once with strict schema validation and indexed by exact language/package/symbol tuples; local file-backed targets are excluded.
+- Filtering is intercepted before external or builtin target materialization, including the resolver's early builtin path, so filtered calls do not create synthetic nodes.
+- Exact edge deletion uses `EdgeKey` through a shared mutation API. Related `EdgeArgOf` and evidence-backed `EdgeReturnsTo` edges are removed only when their callsite and callee evidence match; ambiguous cleanup is counted and skipped.
+- The pipeline aggregates per-rule filtering statistics while preserving the existing resolver pass interfaces for direct callers.
+- Builtin matching now rejects file-backed targets and never infers a package when a non-empty package hint disagrees; the standalone Go builtin attribution pass uses the same filter before rewriting calls.
+- Ambiguous same-callsite argument edges remain in the graph and increment `CleanupSkipped`; pipeline runs emit one aggregated English debug log for non-zero filtering.
+- Cross-repository call candidates reuse the resolver's `ArityRange` intersection filter before repository/workspace selection, so known-incompatible overloads cannot be selected while candidates with missing arity metadata remain eligible.

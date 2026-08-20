@@ -138,6 +138,38 @@ func (g *Graph) removeEdge(from, to string, kind basetypes.EdgeKind) bool {
 	return true
 }
 
+// removeEdgeByKey removes one exact edge identity from the in-memory graph.
+func (g *Graph) removeEdgeByKey(key basetypes.EdgeKey) bool {
+	unlock := g.lockTwoWrite(key.From, key.To)
+	defer unlock()
+
+	sFrom := g.shardFor(key.From)
+	hash := basetypes.HashEdgeKey(key)
+	positions := sFrom.outEdgeIdx[key.From]
+	position, ok := positions[hash]
+	if !ok {
+		return false
+	}
+	outList := sFrom.outEdges[key.From]
+	if position < 0 || position >= len(outList) {
+		return false
+	}
+	removed := outList[position]
+	if removed == nil || removed.From != key.From || removed.To != key.To || removed.Kind != key.Kind || basetypes.EdgeKeyOf(removed) != key {
+		return false
+	}
+	srcRepo := ""
+	if source, exists := sFrom.nodes[key.From]; exists && source != nil {
+		srcRepo = source.RepoPrefix
+	}
+	removeEdgeFromBucket(sFrom.outEdges, sFrom.outEdgeKeys, sFrom.outEdgeIdx, key.From, hash)
+	sTo := g.shardFor(key.To)
+	removeEdgeFromBucket(sTo.inEdges, sTo.inEdgeKeys, sTo.inEdgeIdx, key.To, hash)
+	sFrom.repoEdgeRemove(srcRepo, removed)
+	g.edgeMutGen.Add(1)
+	return true
+}
+
 // EdgeAdjacencyForKinds (in-memory): iterates edge adjacency filtered by edge kind + node kind.
 // Scans all edges once, filtering by edge kind as well as source/target node kind, and
 // yields (source node ID, target node ID) pairs. Empty edge kinds or empty node kinds

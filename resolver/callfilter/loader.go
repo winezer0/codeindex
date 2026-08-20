@@ -1,0 +1,130 @@
+package callfilter
+
+import (
+	"bytes"
+	"embed"
+	"fmt"
+	"io"
+	"strings"
+	"sync"
+
+	"github.com/winezer0/parser/basetypes"
+	"gopkg.in/yaml.v3"
+)
+
+//go:embed rules/*.yaml
+var ruleFiles embed.FS
+
+type ruleDocument struct {
+	Version int    `yaml:"version"`
+	Rules   []rule `yaml:"rules"`
+}
+
+type rule struct {
+	ID       string   `yaml:"id"`
+	Language string   `yaml:"language"`
+	Package  string   `yaml:"package"`
+	Symbols  []string `yaml:"symbols"`
+	Reason   string   `yaml:"reason"`
+}
+
+var embeddedRules struct {
+	once   sync.Once
+	filter *Filter
+	err    error
+}
+
+// LoadEmbedded loads and validates the compiled-in filtering rules once.
+func LoadEmbedded() (*Filter, error) {
+	embeddedRules.once.Do(func() {
+		data, err := ruleFiles.ReadFile("rules/low_value_calls.yaml")
+		if err != nil {
+			embeddedRules.err = fmt.Errorf("read embedded call filter rules: %w", err)
+			return
+		}
+		embeddedRules.filter, embeddedRules.err = parseRules(data)
+	})
+	return embeddedRules.filter, embeddedRules.err
+}
+
+func parseRules(data []byte) (*Filter, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	var document ruleDocument
+	if err := decoder.Decode(&document); err != nil {
+		return nil, fmt.Errorf("parse embedded call filter rules: %w", err)
+	}
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		if err == nil {
+			return nil, fmt.Errorf("parse embedded call filter rules: multiple documents are not supported")
+		}
+		return nil, fmt.Errorf("parse embedded call filter rules: %w", err)
+	}
+	if document.Version != 1 {
+		return nil, fmt.Errorf("unsupported call filter rule version %d", document.Version)
+	}
+	index := make(map[string]map[string]map[string]Match)
+	seenIDs := make(map[string]struct{}, len(document.Rules))
+	for _, item := range document.Rules {
+		if err := validateRule(item, seenIDs); err != nil {
+			return nil, err
+		}
+		language := strings.TrimSpace(item.Language)
+		packageName := strings.TrimSpace(item.Package)
+		if index[language] == nil {
+			index[language] = make(map[string]map[string]Match)
+		}
+		if index[language][packageName] == nil {
+			index[language][packageName] = make(map[string]Match)
+		}
+		for _, symbol := range item.Symbols {
+			symbol = strings.TrimSpace(symbol)
+			if _, exists := index[language][packageName][symbol]; exists {
+				return nil, fmt.Errorf("duplicate call filter target %s/%s/%s", language, packageName, symbol)
+			}
+			index[language][packageName][symbol] = Match{RuleID: item.ID, Reason: item.Reason}
+		}
+	}
+	return NewFilter(index), nil
+}
+
+func validateRule(item rule, seenIDs map[string]struct{}) error {
+	item.ID = strings.TrimSpace(item.ID)
+	item.Language = strings.TrimSpace(item.Language)
+	item.Package = strings.TrimSpace(item.Package)
+	item.Reason = strings.TrimSpace(item.Reason)
+	if item.ID == "" || item.Language == "" || item.Package == "" || item.Reason == "" || len(item.Symbols) == 0 {
+		return fmt.Errorf("call filter rule has an empty required field: %q", item.ID)
+	}
+	if !supportedLanguage(item.Language) {
+		return fmt.Errorf("call filter rule %q uses unsupported language %q", item.ID, item.Language)
+	}
+	if _, exists := seenIDs[item.ID]; exists {
+		return fmt.Errorf("duplicate call filter rule ID %q", item.ID)
+	}
+	seenIDs[item.ID] = struct{}{}
+	seenSymbols := make(map[string]struct{}, len(item.Symbols))
+	for _, symbol := range item.Symbols {
+		symbol = strings.TrimSpace(symbol)
+		if symbol == "" {
+			return fmt.Errorf("call filter rule %q has an empty symbol", item.ID)
+		}
+		if _, exists := seenSymbols[symbol]; exists {
+			return fmt.Errorf("call filter rule %q repeats symbol %q", item.ID, symbol)
+		}
+		seenSymbols[symbol] = struct{}{}
+	}
+	return nil
+}
+
+func supportedLanguage(language string) bool {
+	switch language {
+	case basetypes.LanguageGo, basetypes.LanguagePython, basetypes.LanguageJava,
+		basetypes.LanguageTypeScript, basetypes.LanguageJavaScript, basetypes.LanguageKotlin,
+		basetypes.LanguageRuby:
+		return true
+	default:
+		return false
+	}
+}

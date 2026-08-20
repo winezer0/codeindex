@@ -286,6 +286,9 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		Language:   language,
 		IsResolved: true,
 	}
+	if r.matchBuiltinCall(ctx, e, language, spec.pkgName, methodName, receiverType) {
+		return true, nil
+	}
 	nodeID := toNode.ToNodeID()
 	if ctx.nodeByID[nodeID] == nil {
 		if err := r.graph.AddNodeContext(ctx.context, &basetypes.Node{

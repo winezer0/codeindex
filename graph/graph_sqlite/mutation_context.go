@@ -164,6 +164,18 @@ func (s *Store) RemoveEdgeContext(ctx context.Context, from, to string, kind bas
 	return removed, err
 }
 
+// RemoveEdgesByKeyContext removes exact edge identities in one SQLite transaction.
+func (s *Store) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.EdgeKey) (int, error) {
+	if err := mutationContext(ctx); err != nil {
+		return 0, err
+	}
+	removed, err := s.removeEdgesByKeyContext(ctx, keys)
+	if err = backendErr("remove_edges_by_key", err); err == nil && removed > 0 {
+		s.projectionRev.Add(1)
+	}
+	return removed, err
+}
+
 func (s *Store) EvictFileContext(ctx context.Context, filePath string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err

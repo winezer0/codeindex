@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -146,6 +147,10 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	if err != nil {
 		return false, err
 	}
+	if len(cands) == 0 {
+		return false, nil
+	}
+	cands = resolver.FilterCallCandidatesByArity(e, cands)
 	if len(cands) == 0 {
 		return false, nil
 	}

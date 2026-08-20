@@ -10,6 +10,7 @@ import (
 
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/resolver/callfilter"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
@@ -289,29 +290,73 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 	g.AddEdgeContext(context.Background(), edge)
 
 	count := mustSynthesizeExternalCalls(t, context.Background(), g)
-	if count != 1 {
-		t.Fatalf("expected 1 synthesized edge, got %d", count)
+	if count != 0 {
+		t.Fatalf("expected filtered call to avoid synthesis, got %d", count)
 	}
-	want := basetypes.ToNode{
-		NodeKind:   basetypes.KindFunction,
-		Name:       "Println",
-		PkgName:    "fmt",
-		Language:   "go",
-		ImportType: basetypes.ImportTypePackage,
-		IsResolved: true,
-	}.ToNodeID()
-	if edge.To != want {
-		t.Fatalf("unexpected synthesized target: got %s want %s", edge.To, want)
+	if got := graph_testutil.OutEdges(t, context.Background(), g, "fn"); len(got) != 0 {
+		t.Fatalf("expected filtered call edge to be removed, got %d edges", len(got))
 	}
-	node := graph_testutil.Node(t, context.Background(), g, edge.To)
-	if node == nil {
-		t.Fatal("expected synthesized node")
+}
+
+func TestSynthesizeExternalCallsWithFilterRemovesRelatedDataflow(t *testing.T) {
+	ctx := context.Background()
+	g := newPassStore()
+	if err := g.AddNodeContext(ctx, makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")); err != nil {
+		t.Fatal(err)
 	}
-	if node.Meta[basetypes.MetaSynthetic] != true {
-		t.Fatal("expected synthetic node meta")
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
+	call := &basetypes.Edge{From: "fn", To: target, Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, SourceFile: "main.go", Line: 10}
+	arg := &basetypes.Edge{From: "arg", To: target, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10}
+	returns := &basetypes.Edge{From: target, To: "result", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 10, Meta: map[string]any{basetypes.MetaReturnsToCall: true}}
+	ambiguousArg := &basetypes.Edge{From: "other-arg", To: "other-target", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10}
+	other := &basetypes.Edge{From: "fn", To: "other", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 11}
+	for _, edge := range []*basetypes.Edge{call, arg, returns, ambiguousArg, other} {
+		if err := g.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if node.Meta[basetypes.MetaSource] != basetypes.SourceStd {
-		t.Fatalf("expected source std meta, got %v", node.Meta[basetypes.MetaSource])
+	filter, err := callfilter.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, stats, err := SynthesizeExternalCallsWithFilter(ctx, g, filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 || stats.FilteredCallsTotal != 1 || stats.FilteredRelatedEdgesTotal != 2 || stats.CleanupSkipped != 1 {
+		t.Fatalf("count = %d, stats = %#v", count, stats)
+	}
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(edges) != 2 {
+		t.Fatalf("remaining edges = %#v", edges)
+	}
+}
+
+func TestResolveBuiltinsWithFilterRemovesConfiguredBuiltin(t *testing.T) {
+	ctx := context.Background()
+	g := newPassStore()
+	if err := g.AddNodeContext(ctx, makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")); err != nil {
+		t.Fatal(err)
+	}
+	edge := &basetypes.Edge{From: "fn", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "make", Language: basetypes.LanguageGo}.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 3}
+	if err := g.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	filter := callfilter.NewFilter(map[string]map[string]map[string]callfilter.Match{
+		basetypes.LanguageGo: {"builtins": {"make": {RuleID: "go-test-builtin", Reason: "test"}}},
+	})
+	count, stats, err := ResolveBuiltinsWithFilter(ctx, g, filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 || stats.FilteredCallsTotal != 1 {
+		t.Fatalf("count = %d, stats = %#v", count, stats)
+	}
+	if edges := graph_testutil.OutEdges(t, ctx, g, "fn"); len(edges) != 0 {
+		t.Fatalf("filtered builtin edges = %#v", edges)
 	}
 }
 

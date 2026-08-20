@@ -30,6 +30,8 @@ type ResolverContext struct {
 	callsBySite         map[callsiteKey][]*basetypes.Edge
 	outEdgesByNode      map[string][]*basetypes.Edge
 	inEdgesByNode       map[string][]*basetypes.Edge
+	filteredCalls       []passes.FilteredCall
+	filteredKeys        map[basetypes.EdgeKey]struct{}
 }
 
 type depModuleEntry struct {
@@ -55,6 +57,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		typeParents:         make(map[string]map[string]struct{}),
 		outEdgesByNode:      make(map[string][]*basetypes.Edge),
 		inEdgesByNode:       make(map[string][]*basetypes.Edge),
+		filteredKeys:        make(map[basetypes.EdgeKey]struct{}),
 	}
 	edges, err := resolverEdges(runCtx, g)
 	if err != nil {
@@ -341,6 +344,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if err := runCtx.Err(); err != nil {
 			return count, err
 		}
+		if ctx.isFilteredCall(e) {
+			continue
+		}
 		if e.Kind == basetypes.EdgeImports {
 			continue
 		}
@@ -361,6 +367,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			return count, err
 		}
 		if resolved {
+			if ctx.isFilteredCall(e) {
+				continue
+			}
 			recordMutation(e, oldKey)
 			count++
 		}
@@ -368,6 +377,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	for _, e := range edges {
 		if err := runCtx.Err(); err != nil {
 			return count, err
+		}
+		if ctx.isFilteredCall(e) {
+			continue
 		}
 		if e.Kind != basetypes.EdgeCalls {
 			continue
@@ -401,6 +413,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 	}
 	for _, e := range edges {
+		if ctx.isFilteredCall(e) {
+			continue
+		}
 		if e.Kind != basetypes.EdgeCalls || !shouldResolveReceiverCall(ctx, e) {
 			continue
 		}
@@ -416,6 +431,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 	}
 	for _, e := range edges {
+		if ctx.isFilteredCall(e) {
+			continue
+		}
 		if e.Kind != basetypes.EdgeArgOf {
 			continue
 		}
@@ -431,6 +449,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		}
 	}
 	for _, e := range edges {
+		if ctx.isFilteredCall(e) {
+			continue
+		}
 		if e.Kind != basetypes.EdgeReturnsTo || e.Origin != basetypes.OriginTextMatched {
 			continue
 		}
@@ -458,6 +479,11 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
 			return count, err
 		}
+	}
+	if cleanupStats, err := passes.RemoveFilteredCalls(runCtx, r.graph, ctx.filteredCalls); err != nil {
+		return count, err
+	} else {
+		r.filterStats.Merge(cleanupStats)
 	}
 	if _, err := passes.NormalizeExternalCallProvenance(runCtx, r.graph); err != nil {
 		return count, err

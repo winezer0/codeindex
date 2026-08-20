@@ -38,6 +38,36 @@ func TestResolveAllRejectsNilContext(t *testing.T) {
 	}
 }
 
+func TestResolveAllDoesNotFilterFileBackedBuiltinCandidate(t *testing.T) {
+	ctx := context.Background()
+	g := newTestStore()
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.py", Language: basetypes.LanguagePython}
+	edge := &basetypes.Edge{
+		From: "caller",
+		To: basetypes.ToNode{
+			NodeKind: basetypes.KindFunction, Name: "print", PkgName: "app", Language: basetypes.LanguagePython,
+			FilePath: "main.py", IsResolved: false,
+		}.ToNodeID(),
+		Kind: basetypes.EdgeCalls, SourceFile: "main.py", Line: 3,
+	}
+	if err := g.AddNodeContext(ctx, caller); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	r := New(g)
+	if _, err := r.ResolveAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if stats := r.TakeCallFilterStats(); stats.FilteredCallsTotal != 0 {
+		t.Fatalf("filtered local builtin candidate: %#v", stats)
+	}
+	if edges := graph_testutil.OutEdges(t, ctx, g, "caller"); len(edges) != 1 {
+		t.Fatalf("local builtin candidate edge was removed: %#v", edges)
+	}
+}
+
 func mustResolveEdge(t *testing.T, r *Resolver, ctx *ResolverContext, edge *basetypes.Edge) bool {
 	t.Helper()
 	got, err := r.resolveEdge(ctx, edge)

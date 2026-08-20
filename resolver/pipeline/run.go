@@ -7,9 +7,11 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/codeindex/resolver/callfilter"
 	"github.com/winezer0/codeindex/resolver/crossrepo"
 	"github.com/winezer0/codeindex/resolver/dataflow"
 	"github.com/winezer0/codeindex/resolver/passes"
+	"github.com/winezer0/zaplogs"
 )
 
 // WorkspaceMembership maps a repo prefix to its workspace ID.
@@ -26,9 +28,10 @@ type Input struct {
 
 // Result represents the Phase3 resolver execution result.
 type Result struct {
-	Resolver *resolver.Resolver
-	Resolved int
-	Passes   []PassTiming
+	Resolver   *resolver.Resolver
+	Resolved   int
+	Passes     []PassTiming
+	CallFilter callfilter.Stats
 }
 
 // PassTiming describes one Phase 3 resolver pass duration.
@@ -59,6 +62,11 @@ func Run(input Input) (Result, error) {
 	if input.LSPHelper != nil {
 		r.SetLSPHelper(input.LSPHelper)
 	}
+	filter, err := callfilter.LoadEmbedded()
+	if err != nil {
+		return Result{Resolver: r}, err
+	}
+	r.SetCallFilter(filter)
 	// Resolver passes mutate shared edge targets and nested node metadata. A
 	// MultiIndexer may build several repository Indexers over one graph, so the
 	// complete resolution round must be serialized by the backend-owned gate.
@@ -79,6 +87,7 @@ func Run(input Input) (Result, error) {
 		}
 		started := time.Now()
 		resolved, err := pass()
+		result.CallFilter.Merge(r.TakeCallFilterStats())
 		if err != nil {
 			return err
 		}
@@ -97,7 +106,11 @@ func Run(input Input) (Result, error) {
 		{"synthesize_external_calls", func() (int, error) { return r.SynthesizeExternalCalls(ctx) }}, {"resolve_post_external_calls", func() (int, error) { return r.ResolveAll(ctx) }},
 		{"rebind_receiver_calls", func() (int, error) { return r.RebindReceiverCalls(ctx) }}, {"normalize_external_call_provenance", func() (int, error) { return r.NormalizeExternalCallProvenance(ctx) }},
 		{"resolve_post_rebind", func() (int, error) { return r.ResolveAll(ctx) }},
-		{"resolve_language_builtins", func() (int, error) { return passes.ResolveLanguageBuiltins(ctx, r.Graph()) }},
+		{"resolve_language_builtins", func() (int, error) {
+			resolved, stats, err := passes.ResolveLanguageBuiltinsWithFilter(ctx, r.Graph(), filter)
+			result.CallFilter.Merge(stats)
+			return resolved, err
+		}},
 	}
 	for _, pass := range passesToRun {
 		if err := runPass(pass.name, pass.pass); err != nil {
@@ -122,6 +135,9 @@ func Run(input Input) (Result, error) {
 	}
 	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(ctx, r.Graph()) }); err != nil {
 		return result, err
+	}
+	if result.CallFilter.FilteredCallsTotal > 0 {
+		zaplogs.Debugf("Filtered low-value calls: calls=%d related_edges=%d cleanup_skipped=%d", result.CallFilter.FilteredCallsTotal, result.CallFilter.FilteredRelatedEdgesTotal, result.CallFilter.CleanupSkipped)
 	}
 	return result, nil
 }

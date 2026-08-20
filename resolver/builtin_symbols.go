@@ -29,10 +29,16 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindBuiltin,
 		Name:       targetName,
+		PkgName:    tn.PkgName,
+		TypeName:   tn.TypeName,
+		Method:     tn.Method,
 		Language:   language,
 		ScopeID:    tn.ScopeID,
 		ArgCount:   tn.ArgCount,
 		IsResolved: true,
+	}
+	if e.Kind == basetypes.EdgeCalls && r.matchBuiltinCall(ctx, e, language, tn.PkgName, targetName, tn.TypeName) {
+		return true, nil
 	}
 	fallback := ctx.nodeByID[e.From]
 	if toNode.ScopeID == "" && fallback != nil {

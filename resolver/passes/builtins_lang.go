@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/callfilter"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
@@ -13,10 +14,29 @@ import (
 // ResolveLanguageBuiltins resolves language-specific builtin identifiers to canonical nodes.
 // Returns the number of edges resolved.
 func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
-	count := 0
-	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
+	filter, err := callfilter.LoadEmbedded()
 	if err != nil {
 		return 0, err
+	}
+	count, _, err := ResolveLanguageBuiltinsWithFilter(ctx, g, filter)
+	return count, err
+}
+
+// ResolveLanguageBuiltinsWithFilter resolves builtins and removes configured low-value calls.
+func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWriter, filter *callfilter.Filter) (int, callfilter.Stats, error) {
+	var stats callfilter.Stats
+	if filter == nil {
+		var err error
+		filter, err = callfilter.LoadEmbedded()
+		if err != nil {
+			return 0, stats, err
+		}
+	}
+	count := 0
+	var filtered []FilteredCall
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
+	if err != nil {
+		return 0, stats, err
 	}
 	for e := range edges {
 		if e == nil {
@@ -24,14 +44,28 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWrit
 		}
 		tn, ok, err := languageBuiltinTarget(ctx, g, e)
 		if err != nil {
-			return count, err
+			return count, stats, err
 		}
 		if !ok {
 			continue
 		}
+		symbol := tn.Name
+		if tn.Method != "" {
+			symbol = tn.Method
+		}
+		if tn.TypeName != "" && symbol != "" {
+			if match, matched := filter.MatchBuiltin(e, tn.Language, tn.PkgName, tn.TypeName+"."+symbol); matched {
+				filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})
+				continue
+			}
+		}
+		if match, matched := filter.MatchBuiltin(e, tn.Language, tn.PkgName, symbol); matched {
+			filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})
+			continue
+		}
 		canonID := tn.ToNodeID()
 		if err := ensureLanguageBuiltinNode(ctx, g, tn, canonID); err != nil {
-			return count, err
+			return count, stats, err
 		}
 		if e.To == canonID {
 			continue
@@ -40,14 +74,19 @@ func ResolveLanguageBuiltins(ctx context.Context, g graph_store.ContextGraphWrit
 		e.Origin = basetypes.OriginASTResolved
 		changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
 		if err != nil {
-			return count, err
+			return count, stats, err
 		}
 		if !changed {
 			continue
 		}
 		count++
 	}
-	return count, nil
+	cleanupStats, err := RemoveFilteredCalls(ctx, g, filtered)
+	if err != nil {
+		return count, stats, err
+	}
+	stats.Merge(cleanupStats)
+	return count, stats, nil
 }
 
 func languageBuiltinTarget(ctx context.Context, g graph_store.ContextReader, e *basetypes.Edge) (basetypes.ToNode, bool, error) {
