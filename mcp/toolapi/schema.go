@@ -12,12 +12,34 @@ func objectSchema(properties map[string]any, required []string) map[string]any {
 }
 
 func callQuerySchema() map[string]any {
-	return objectSchema(map[string]any{
+	return objectSchema(withScopeFilter(map[string]any{
 		"symbol":      stringSchema("Target symbol query."),
 		"depth":       integerSchema("Maximum call graph traversal depth."),
 		"limit":       integerSchema("Maximum number of results."),
 		"scan_budget": integerSchema("Maximum number of scanned edges."),
-	}, []string{"symbol"})
+	}), []string{"symbol"})
+}
+
+func withScopeFilter(properties map[string]any) map[string]any {
+	if properties == nil {
+		properties = map[string]any{}
+	}
+	for key, value := range scopeFilterProperties() {
+		properties[key] = value
+	}
+	return properties
+}
+
+func scopeFilterProperties() map[string]any {
+	return map[string]any{
+		"workspace_id":  stringSchema("Optional workspace identity filter."),
+		"repository_id": stringSchema("Optional stable repository identity filter."),
+		"repo_prefix":   stringSchema("Optional repository display prefix filter."),
+		"project_id":    stringSchema("Optional repository-relative project identity; root is '.'."),
+		"scope_id":      stringSchema("Optional complete code-scope identity filter."),
+		"package":       stringSchema("Optional exact package/module name filter."),
+		"language":      stringSchema("Optional programming language filter."),
+	}
 }
 
 func stringSchema(description string) map[string]any {

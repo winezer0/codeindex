@@ -9,13 +9,17 @@ import (
 // NodeQuery describes a storage-level node search. Empty filters are ignored;
 // Limit zero means no limit and Offset is clamped to zero by implementations.
 type NodeQuery struct {
-	Text         string
-	Kinds        []string
-	Languages    []string
-	Packages     []string
-	RepoPrefixes []string
-	Limit        int
-	Offset       int
+	Text          string
+	Kinds         []string
+	Languages     []string
+	Packages      []string
+	RepoPrefixes  []string
+	WorkspaceIDs  []string
+	RepositoryIDs []string
+	ProjectIDs    []string
+	ScopeIDs      []string
+	Limit         int
+	Offset        int
 }
 
 // ContextNodeQueryReader is the cancellable capability for pushing structured

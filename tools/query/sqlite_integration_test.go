@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/others/dataflow"
+	"github.com/winezer0/codeindex/scope"
 	contract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
@@ -160,14 +161,19 @@ func assertStrings(t *testing.T, got, want []string) {
 
 func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 	t.Helper()
-	mtimes, err := store.FileMtimesContext(context.Background(), repo)
+	scopes, err := store.ListScopesContext(context.Background(), scope.ScopeFilter{RepoPrefix: repo, ProjectID: "."})
+	if err != nil || len(scopes) != 1 {
+		t.Fatalf("root scopes = %+v, %v; want one scope", scopes, err)
+	}
+	scopeID := scopes[0].ScopeID
+	mtimes, err := store.FileMtimesContext(context.Background(), scopeID)
 	if err != nil {
 		t.Fatalf("FileMtimes: %v", err)
 	}
 	if mtimes["main.go"] <= 0 {
 		t.Fatalf("main.go mtime = %d, want positive", mtimes["main.go"])
 	}
-	state, ok, err := store.GetRepoIndexStateContext(context.Background(), repo)
+	state, ok, err := store.GetRepoIndexStateContext(context.Background(), scopeID)
 	if err != nil || !ok {
 		t.Fatalf("GetRepoIndexState = %+v, %v, %v; want persisted state", state, ok, err)
 	}
@@ -189,8 +195,13 @@ func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
 	if err != nil {
 		t.Fatalf("CodeindexStatus: %v", err)
 	}
-	if !status.Ready || status.RepoIndexes[repo].IndexedAt <= 0 {
+	if !status.Ready || len(status.RepoIndexes) != 1 {
 		t.Fatalf("status = %+v, want ready persisted repo index", status)
+	}
+	for _, index := range status.RepoIndexes {
+		if index.RepoPrefix != repo || index.IndexedAt <= 0 {
+			t.Fatalf("status = %+v, want readable scope index", status)
+		}
 	}
 	if !status.Capabilities["symbol_search"] || status.Capabilities["symbol_bundle_search"] {
 		t.Fatalf("capabilities = %v, SQLite must expose FTS symbol search without bundles", status.Capabilities)

@@ -63,9 +63,6 @@ func TestPromotedColumns_RoundTrip(t *testing.T) {
 
 // TestPromotedColumns_ExternalFalse protects the NULL-vs-false distinction: a stored false
 // must round-trip as false and must not disappear.
-// TestPromotedColumns_Migration verifies that ensureNodeColumns adds the promoted columns
-// to a database created with the pre-upgrade schema.
-
 func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 	s, err := Open(filepath.Join(t.TempDir(), "via.sqlite"))
 	if err != nil {
@@ -103,12 +100,11 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 		t.Fatalf("via column = %q", via)
 	}
 	if strings.Contains(string(blob), "via") {
-		t.Fatalf("edge meta must not contain legacy via key: %s", string(blob))
+		t.Fatalf("edge meta must not contain promoted via key: %s", string(blob))
 	}
 }
 
-// TestPromotedColumns_Migration verifies ensureNodeColumns on an old schema.
-func TestPromotedColumns_Migration(t *testing.T) {
+func TestPromotedColumnsRejectsOldSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.sqlite")
 	raw, err := sql.Open("sqlite", path)
 	if err != nil {
@@ -127,18 +123,7 @@ func TestPromotedColumns_Migration(t *testing.T) {
 	}
 	_ = raw.Close()
 
-	s, err := Open(path)
-	if err != nil {
-		t.Fatalf("Open old-schema db: %v", err)
+	if _, err := Open(path); err == nil {
+		t.Fatal("Open accepted an old-schema database")
 	}
-	defer func() { _ = s.Close() }()
-	s.AddNodeContext(context.Background(), &basetypes.Node{
-		ID: "m", Kind: basetypes.KindFunction, Name: "m", FilePath: "m.go",
-		Meta: map[string]any{basetypes.MetaSignature: "sig"},
-	})
-	n := graph_testutil.Node(t, context.Background(), s, "m")
-	if n == nil {
-		t.Fatal("nil after migration")
-	}
-	assertType[string](t, n.Meta, "signature", "sig")
 }

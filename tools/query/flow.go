@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 )
@@ -19,6 +20,10 @@ func (s *Service) FlowBetween(ctx context.Context, req toolscontract.FlowBetween
 	if req.SourceID == "" || req.SinkID == "" {
 		return toolscontract.FlowBetweenResult{}, toolscontract.ErrEmptyQuery
 	}
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	if err := validateScopedNodeIDs(ctx, s.store, []string{req.SourceID, req.SinkID}, filter); err != nil {
+		return toolscontract.FlowBetweenResult{}, err
+	}
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	result, err := s.flow.FindPathsContext(ctx, dataflow.Query{
 		SourceIDs: []string{req.SourceID}, TargetIDs: []string{req.SinkID},
@@ -26,6 +31,10 @@ func (s *Service) FlowBetween(ctx context.Context, req toolscontract.FlowBetween
 	})
 	if err != nil {
 		return toolscontract.FlowBetweenResult{}, wrapBackendError("dataflow", err)
+	}
+	result.Paths, err = filterDataflowPaths(ctx, s.store, result.Paths, filter)
+	if err != nil {
+		return toolscontract.FlowBetweenResult{}, err
 	}
 	return toolscontract.FlowBetweenResult{
 		Paths: result.Paths, ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,
@@ -45,6 +54,10 @@ func (s *Service) FindDataflowPaths(ctx context.Context, req toolscontract.Dataf
 	if len(req.SourceIDs) == 0 || len(req.TargetIDs) == 0 {
 		return toolscontract.DataflowPathsResult{}, toolscontract.ErrEmptyQuery
 	}
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	if err := validateScopedNodeIDs(ctx, s.store, append(append([]string(nil), req.SourceIDs...), req.TargetIDs...), filter); err != nil {
+		return toolscontract.DataflowPathsResult{}, err
+	}
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	result, err := s.flow.FindPathsContext(ctx, dataflow.Query{
 		SourceIDs: req.SourceIDs, TargetIDs: req.TargetIDs,
@@ -53,8 +66,45 @@ func (s *Service) FindDataflowPaths(ctx context.Context, req toolscontract.Dataf
 	if err != nil {
 		return toolscontract.DataflowPathsResult{}, wrapBackendError("dataflow", err)
 	}
+	result.Paths, err = filterDataflowPaths(ctx, s.store, result.Paths, filter)
+	if err != nil {
+		return toolscontract.DataflowPathsResult{}, err
+	}
 	return toolscontract.DataflowPathsResult{
 		Paths: result.Paths, ScannedNodes: result.ScannedNodes, ScannedEdges: result.ScannedEdges,
 		Truncated: result.Truncated, TruncationReason: result.TruncationReason,
 	}, nil
+}
+
+func validateScopedNodeIDs(ctx context.Context, store graph_store.ContextReader, ids []string, filter toolscontract.ScopeFilter) error {
+	if scopeFilterEmpty(filter) {
+		return nil
+	}
+	for _, id := range ids {
+		node, err := readNode(ctx, store, id)
+		if err != nil {
+			return err
+		}
+		if !nodeMatchesScopeFilter(node, filter) {
+			return toolscontract.ErrNodeNotFound
+		}
+	}
+	return nil
+}
+
+func filterDataflowPaths(ctx context.Context, store graph_store.ContextReader, paths []dataflow.Path, filter toolscontract.ScopeFilter) ([]dataflow.Path, error) {
+	if scopeFilterEmpty(filter) {
+		return paths, nil
+	}
+	out := make([]dataflow.Path, 0, len(paths))
+	for _, path := range paths {
+		matched, err := nodeIDsMatchScope(ctx, store, path.IDs, filter)
+		if err != nil {
+			return nil, err
+		}
+		if matched {
+			out = append(out, path)
+		}
+	}
+	return out, nil
 }

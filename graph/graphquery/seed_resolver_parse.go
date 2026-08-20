@@ -191,12 +191,20 @@ func seedScopeMatches(node *basetypes.Node, query SeedQuery, contextNode *basety
 	if query.WorkspaceID != "" && node.WorkspaceID != "" && query.WorkspaceID != node.WorkspaceID {
 		return false
 	}
+	if query.RepositoryID != "" && node.RepositoryID != "" && query.RepositoryID != node.RepositoryID {
+		return false
+	}
+	if query.ScopeID != "" && node.ScopeID != "" && query.ScopeID != node.ScopeID {
+		return false
+	}
 	if contextNode == nil {
 		return true
 	}
 	return compatibleSeedScope(node.Language, contextNode.Language) &&
 		compatibleSeedScope(node.RepoPrefix, contextNode.RepoPrefix) &&
 		compatibleSeedScope(node.WorkspaceID, contextNode.WorkspaceID) &&
+		compatibleSeedScope(node.RepositoryID, contextNode.RepositoryID) &&
+		compatibleSeedScope(node.ScopeID, contextNode.ScopeID) &&
 		compatibleSeedScope(node.ProjectID, contextNode.ProjectID)
 }
 

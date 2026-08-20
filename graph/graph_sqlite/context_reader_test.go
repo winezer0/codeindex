@@ -100,7 +100,7 @@ func TestContextReaderRejectsCancellation(t *testing.T) {
 	require.True(t, errors.Is(err, context.Canceled))
 }
 
-func TestContextReaderEmptyBatchMatchesLegacyReader(t *testing.T) {
+func TestContextReaderEmptyBatchMatchesSynchronousResult(t *testing.T) {
 	dir := t.TempDir()
 	store, err := Open(filepath.Join(dir, "empty.sqlite"))
 	require.NoError(t, err)

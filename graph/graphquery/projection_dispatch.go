@@ -322,6 +322,8 @@ func compatibleMethodScope(left, right *basetypes.Node) bool {
 	return compatibleScopeValue(left.Language, right.Language) &&
 		compatibleScopeValue(left.RepoPrefix, right.RepoPrefix) &&
 		compatibleScopeValue(left.WorkspaceID, right.WorkspaceID) &&
+		compatibleScopeValue(left.RepositoryID, right.RepositoryID) &&
+		compatibleScopeValue(left.ScopeID, right.ScopeID) &&
 		compatibleScopeValue(left.ProjectID, right.ProjectID)
 }
 
@@ -334,7 +336,7 @@ func nodeScopeKey(node *basetypes.Node, typeName string) string {
 		return "\x00" + typeName
 	}
 	return node.Language + "\x00" + node.RepoPrefix + "\x00" + node.WorkspaceID +
-		"\x00" + node.ProjectID + "\x00" + node.PkgName + "\x00" + typeName
+		"\x00" + node.RepositoryID + "\x00" + node.ScopeID + "\x00" + node.ProjectID + "\x00" + node.PkgName + "\x00" + typeName
 }
 
 func containsDispatchTarget(values []dispatchTypeTarget, target dispatchTypeTarget) bool {

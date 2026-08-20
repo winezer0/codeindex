@@ -59,7 +59,11 @@ func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 	if !ok {
 		return false, nil
 	}
-	state, found, err := reader.GetRepoIndexStateContext(ctx, idx.repoPrefix)
+	scopeID, err := idx.scopeIDForProject(".")
+	if err != nil {
+		return false, fmt.Errorf("build index contract scope: %w", err)
+	}
+	state, found, err := reader.GetRepoIndexStateContext(ctx, scopeID)
 	if err != nil {
 		return false, fmt.Errorf("read repo index state: %w", err)
 	}

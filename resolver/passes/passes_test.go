@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -410,19 +411,28 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 
 func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	g := newPassStore()
-	g.AddNodeContext(context.Background(), makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	scopeID, err := scope.BuildScopeID("workspace-a", "repository-a", ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")
+	caller.WorkspaceID = "workspace-a"
+	caller.RepositoryID = "repository-a"
+	caller.ProjectID = "."
+	caller.ScopeID = scopeID
+	if err := g.AddNodeContext(context.Background(), caller); err != nil {
+		t.Fatal(err)
+	}
 	toID := basetypes.ToNode{
-		NodeKind:    basetypes.KindMethod,
-		Name:        "Do",
-		Method:      "Do",
-		PkgName:     "github.com/acme/sdk",
-		Language:    "go",
-		Version:     "v1.2.3",
-		ImportType:  basetypes.ImportTypePackage,
-		RepoPrefix:  "repo-a",
-		WorkspaceID: "ws-a",
-		ProjectID:   "proj-a",
-		IsResolved:  true,
+		NodeKind:   basetypes.KindMethod,
+		Name:       "Do",
+		Method:     "Do",
+		PkgName:    "github.com/acme/sdk",
+		Language:   "go",
+		Version:    "v1.2.3",
+		ImportType: basetypes.ImportTypePackage,
+		ScopeID:    scopeID,
+		IsResolved: true,
 	}.ToNodeID()
 	edge := &basetypes.Edge{
 		From:       "fn",
@@ -460,14 +470,8 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if parsed.ImportType != basetypes.ImportTypePackage {
 		t.Fatalf("expected import type package, got %q", parsed.ImportType)
 	}
-	if parsed.RepoPrefix != "repo-a" {
-		t.Fatalf("expected repo repo-a, got %q", parsed.RepoPrefix)
-	}
-	if parsed.WorkspaceID != "ws-a" {
-		t.Fatalf("expected workspace ws-a, got %q", parsed.WorkspaceID)
-	}
-	if parsed.ProjectID != "proj-a" {
-		t.Fatalf("expected project proj-a, got %q", parsed.ProjectID)
+	if parsed.ScopeID != scopeID {
+		t.Fatalf("expected scope %s, got %q", scopeID, parsed.ScopeID)
 	}
 	node := graph_testutil.Node(t, context.Background(), g, edge.To)
 	if node == nil {

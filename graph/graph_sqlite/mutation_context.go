@@ -2,8 +2,10 @@ package graph_sqlite
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -26,6 +28,12 @@ func (s *Store) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
+	if err := s.validateNodesForWrite([]*basetypes.Node{n}); err != nil {
+		return err
+	}
+	if err := s.registerNodeScopeContext(ctx, n); err != nil {
+		return err
+	}
 	return s.projectionMutation("add_node", s.addNodeContext(ctx, n))
 }
 
@@ -36,7 +44,52 @@ func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
 		return err
 	}
+	if err := s.validateNodesForWrite(nodes); err != nil {
+		return err
+	}
+	for _, node := range nodes {
+		if err := s.registerNodeScopeContext(ctx, node); err != nil {
+			return err
+		}
+	}
 	return s.projectionMutation("add_batch", s.addBatchContext(ctx, nodes, edges))
+}
+
+func (s *Store) registerNodeScopeContext(ctx context.Context, node *basetypes.Node) error {
+	if node == nil {
+		return nil
+	}
+	if node.ScopeID == "" {
+		if s.scopedMode.Load() {
+			return fmt.Errorf("node scope ID is required once scoped graph writes begin")
+		}
+		return nil
+	}
+	return s.RegisterScopeContext(ctx, scope.CodeScope{
+		WorkspaceID: node.WorkspaceID, RepositoryID: node.RepositoryID,
+		RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID, ScopeID: node.ScopeID,
+	})
+}
+
+func (s *Store) validateNodesForWrite(nodes []*basetypes.Node) error {
+	active := s.scopedMode.Load()
+	if !active {
+		for _, node := range nodes {
+			if node != nil && node.ScopeID != "" {
+				active = true
+				break
+			}
+		}
+	}
+	if !active {
+		return nil
+	}
+	for i, node := range nodes {
+		if node != nil && node.ScopeID == "" {
+			return fmt.Errorf("node %d: scope ID is required once scoped graph writes begin", i)
+		}
+	}
+	return nil
 }
 
 func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
@@ -122,11 +175,14 @@ func (s *Store) EvictFileContext(ctx context.Context, filePath string) (int, int
 	return nodes, edges, err
 }
 
-func (s *Store) EvictRepoContext(ctx context.Context, repoPrefix string) (int, int, error) {
+func (s *Store) EvictRepoContext(ctx context.Context, repository scope.RepositoryScope) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err
 	}
-	nodes, edges, err := s.evictRepoContext(ctx, repoPrefix)
+	if err := scope.ValidateRepositoryScope(repository); err != nil {
+		return 0, 0, err
+	}
+	nodes, edges, err := s.evictRepoContext(ctx, repository)
 	if err = backendErr("evict_repo", err); err == nil && nodes+edges > 0 {
 		s.projectionRev.Add(1)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -18,6 +19,12 @@ func (g *Graph) AddNodeContext(ctx context.Context, n *basetypes.Node) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
+	if err := g.validateNodesForWrite([]*basetypes.Node{n}); err != nil {
+		return err
+	}
+	if err := registerNodeScope(g, ctx, n); err != nil {
+		return err
+	}
 	g.addNode(n)
 	g.edgeMutGen.Add(1)
 	return mutationContext(ctx)
@@ -29,6 +36,14 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	}
 	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
 		return err
+	}
+	if err := g.validateNodesForWrite(nodes); err != nil {
+		return err
+	}
+	for _, node := range nodes {
+		if err := registerNodeScope(g, ctx, node); err != nil {
+			return err
+		}
 	}
 	g.addBatch(nodes, edges)
 	return mutationContext(ctx)
@@ -118,10 +133,13 @@ func (g *Graph) EvictFileContext(ctx context.Context, filePath string) (int, int
 	return nodes, edges, mutationContext(ctx)
 }
 
-func (g *Graph) EvictRepoContext(ctx context.Context, repoPrefix string) (int, int, error) {
+func (g *Graph) EvictRepoContext(ctx context.Context, repository scope.RepositoryScope) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err
 	}
-	nodes, edges := g.evictRepo(repoPrefix)
+	if err := scope.ValidateRepositoryScope(repository); err != nil {
+		return 0, 0, err
+	}
+	nodes, edges := g.evictRepo(repository)
 	return nodes, edges, mutationContext(ctx)
 }

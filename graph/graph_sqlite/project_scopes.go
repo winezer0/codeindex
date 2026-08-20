@@ -11,7 +11,7 @@ func (s *Store) ListProjectScopesContext(ctx context.Context) ([]graph_store.Pro
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT workspace_id, repo_prefix, project_id, language, COUNT(*) FROM nodes GROUP BY workspace_id, repo_prefix, project_id, language ORDER BY workspace_id, repo_prefix, project_id, language`)
+	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT scope_id, workspace_id, repository_id, repo_prefix, project_id, language, COUNT(*) FROM nodes GROUP BY scope_id, workspace_id, repository_id, repo_prefix, project_id, language ORDER BY workspace_id, repo_prefix, repository_id, project_id, language`)
 	if err != nil {
 		return nil, err
 	}
@@ -19,7 +19,7 @@ func (s *Store) ListProjectScopesContext(ctx context.Context) ([]graph_store.Pro
 	result := make([]graph_store.ProjectScope, 0)
 	for rows.Next() {
 		var scope graph_store.ProjectScope
-		if err := rows.Scan(&scope.WorkspaceID, &scope.RepoPrefix, &scope.ProjectID, &scope.Language, &scope.NodeCount); err != nil {
+		if err := rows.Scan(&scope.ScopeID, &scope.WorkspaceID, &scope.RepositoryID, &scope.RepoPrefix, &scope.ProjectID, &scope.Language, &scope.NodeCount); err != nil {
 			return nil, err
 		}
 		result = append(result, scope)

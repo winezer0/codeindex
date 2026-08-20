@@ -3,10 +3,10 @@ package indexer
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 )
 
 // buildIndexMetadata prepares the complete file-time ledger and repository
@@ -14,18 +14,26 @@ import (
 func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, graph graph_store.ContextGraphWriter) (map[string]int64, graph_store.RepoIndexState, error) {
 	mtimes := make(map[string]int64, len(files))
 	for _, file := range files {
-		rel, err := filepath.Rel(idx.rootPath, file.path)
+		rel, err := scope.RepositoryFilePath(idx.rootPath, file.path)
 		if err != nil {
 			return nil, graph_store.RepoIndexState{}, fmt.Errorf("index metadata relative path: %w", err)
 		}
-		mtimes[filepath.ToSlash(rel)] = file.mtimeNano
+		mtimes[rel] = file.mtimeNano
 	}
 	stats, err := graph_store.ReadStatsStrict(ctx, graph)
 	if err != nil {
 		return nil, graph_store.RepoIndexState{}, fmt.Errorf("read graph stats: %w", err)
 	}
+	scopeID, err := scope.BuildScopeID(idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepositoryID, ".")
+	if err != nil {
+		return nil, graph_store.RepoIndexState{}, fmt.Errorf("build index scope: %w", err)
+	}
 	return mtimes, graph_store.RepoIndexState{
+		ScopeID:           scopeID,
+		WorkspaceID:       idx.prectx.Repo.WorkspaceID,
+		RepositoryID:      idx.prectx.Repo.RepositoryID,
 		RepoPrefix:        idx.repoPrefix,
+		ProjectID:         ".",
 		IndexedAt:         time.Now().UTC().Unix(),
 		NodeCount:         stats.TotalNodes,
 		EdgeCount:         stats.TotalEdges,
@@ -40,7 +48,7 @@ func (idx *Indexer) persistIndexMetadata(ctx context.Context, files []walkedFile
 		return err
 	}
 	if writer, ok := idx.graph.(graph_store.ContextFileMtimeReplacer); ok {
-		if err := writer.ReplaceFileMtimesContext(ctx, idx.repoPrefix, mtimes); err != nil {
+		if err := writer.ReplaceFileMtimesContext(ctx, state.ScopeID, mtimes); err != nil {
 			return fmt.Errorf("replace file mtimes: %w", err)
 		}
 	}

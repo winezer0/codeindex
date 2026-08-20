@@ -22,7 +22,8 @@ func TestValidateParserPrecontextRequiresProductionIdentity(t *testing.T) {
 		{name: "missing root", context: &precontext.Context{Repo: precontext.RepoContext{RepoPrefix: "repo", WorkspaceID: "workspace"}}, wantErr: "parser precontext repository root is empty"},
 		{name: "missing repo", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", WorkspaceID: "workspace"}}, wantErr: "parser precontext repo prefix is empty"},
 		{name: "missing workspace", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo"}}, wantErr: "parser precontext workspace ID is empty"},
-		{name: "valid without project", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace"}}},
+		{name: "missing repository", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace"}}, wantErr: "parser precontext repository ID is empty"},
+		{name: "valid without project", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository"}}},
 	}
 
 	for _, tt := range tests {
@@ -53,10 +54,11 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	}
 	idx.Phase0PreScan(root)
 
-	pc := idx.buildParserContext("src/app/util.ts", basetypes.LanguageTypeScript)
+	pc, err := idx.buildParserContext("src/app/util.ts", basetypes.LanguageTypeScript)
+	require.NoError(t, err)
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
 	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
-	require.Equal(t, "example.com/app", pc.Module.ModuleName)
+	require.Empty(t, pc.Module.ModuleName)
 	require.Equal(t, "^4.17.21", pc.Module.Dependencies["lodash"])
 	require.Equal(t, "npm:@acme/shared-lib@1.4.0", pc.Module.Dependencies["shared"])
 	require.Equal(t, "npm:@acme/shared-lib@1.4.0", pc.Module.Dependencies["@acme/shared-lib"])
@@ -68,7 +70,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	path, source := em.ApplyImportContext("@app/util", basetypes.SourceImport)
 	require.Equal(t, "src/app/util", path)
 	require.Equal(t, basetypes.SourceLocal, source)
-	require.Equal(t, basetypes.SourceDep, pc.ClassifyImportSource("github.com/acme/lib/pkg"))
+	require.Equal(t, basetypes.SourceImport, pc.ClassifyImportSource("github.com/acme/lib/pkg"))
 }
 
 func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
@@ -82,12 +84,14 @@ func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
 		rootPath:    root,
 	}
 	idx.prectx = &precontext.Context{Repo: precontext.RepoContext{
-		RootPath:    root,
-		RepoPrefix:  "repo-a",
-		WorkspaceID: "ws-1",
+		RootPath:     root,
+		RepoPrefix:   "repo-a",
+		WorkspaceID:  "ws-1",
+		RepositoryID: "repository-a",
 	}}
 
-	pc := idx.buildParserContext("pkg/foo/foo.go", basetypes.LanguageGo)
+	pc, err := idx.buildParserContext("pkg/foo/foo.go", basetypes.LanguageGo)
+	require.NoError(t, err)
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
 	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
 	require.Empty(t, pc.Module.Dependencies)

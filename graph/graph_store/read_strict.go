@@ -18,8 +18,12 @@ func ReadNodeByQualNameStrict(ctx context.Context, r ContextReader, name string)
 func ReadNodesByNameStrict(ctx context.Context, r ContextReader, name string) ([]*basetypes.Node, error) {
 	return r.FindNodesByNameContext(ctx, name)
 }
-func ReadNodesByNameInRepoStrict(ctx context.Context, r ContextReader, name, repo string) ([]*basetypes.Node, error) {
-	return r.FindNodesByNameInRepoContext(ctx, name, repo)
+func ReadNodesByQueryStrict(ctx context.Context, r ContextReader, query NodeQuery) ([]*basetypes.Node, error) {
+	reader, ok := r.(ContextNodeQueryReader)
+	if !ok {
+		return nil, ErrContextReaderUnavailable
+	}
+	return reader.QueryNodesContext(ctx, query)
 }
 func ReadNodesByQualNamesStrict(ctx context.Context, r ContextReader, names []string) (map[string]*basetypes.Node, error) {
 	return r.GetNodesByQualNamesContext(ctx, names)
@@ -33,9 +37,6 @@ func ReadNodesByNamesStrict(ctx context.Context, r ContextReader, names []string
 func ReadFileNodesStrict(ctx context.Context, r ContextReader, path string) ([]*basetypes.Node, error) {
 	return r.GetFileNodesContext(ctx, path)
 }
-func ReadRepoNodesStrict(ctx context.Context, r ContextReader, repo string) ([]*basetypes.Node, error) {
-	return r.GetRepoNodesContext(ctx, repo)
-}
 func ReadOutEdgesStrict(ctx context.Context, r ContextReader, id string) ([]*basetypes.Edge, error) {
 	return r.GetOutEdgesContext(ctx, id)
 }
@@ -47,9 +48,6 @@ func ReadOutEdgesByNodeIDsStrict(ctx context.Context, r ContextReader, ids []str
 }
 func ReadInEdgesByNodeIDsStrict(ctx context.Context, r ContextReader, ids []string) (map[string][]*basetypes.Edge, error) {
 	return r.GetInEdgesByNodeIDsContext(ctx, ids)
-}
-func ReadRepoEdgesStrict(ctx context.Context, r ContextReader, repo string) ([]*basetypes.Edge, error) {
-	return r.GetRepoEdgesContext(ctx, repo)
 }
 func ReadAllNodesStrict(ctx context.Context, r ContextReader) ([]*basetypes.Node, error) {
 	return r.AllNodesContext(ctx)
@@ -83,9 +81,6 @@ func ReadStatsStrict(ctx context.Context, r ContextReader) (GraphStats, error) {
 }
 func ReadRepoStatsStrict(ctx context.Context, r ContextReader) (map[string]GraphStats, error) {
 	return r.RepoStatsContext(ctx)
-}
-func ReadRepoPrefixesStrict(ctx context.Context, r ContextReader) ([]string, error) {
-	return r.RepoPrefixesContext(ctx)
 }
 func ReadEdgeIdentityRevisionsStrict(ctx context.Context, r ContextReader) (int, error) {
 	return r.EdgeIdentityRevisionsContext(ctx)

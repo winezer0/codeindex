@@ -85,7 +85,7 @@ func graphNodesInScope(ctx context.Context, g graph_store.ContextReader, repoPre
 	if repoPrefix == "" {
 		return g.AllNodesContext(ctx)
 	}
-	return g.GetRepoNodesContext(ctx, repoPrefix)
+	return graph_store.ReadNodesByQueryStrict(ctx, g, graph_store.NodeQuery{RepoPrefixes: []string{repoPrefix}})
 }
 
 func findRailsActionNode(nodes []*basetypes.Node, controller, action string) *basetypes.Node {

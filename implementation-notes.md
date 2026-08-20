@@ -1065,3 +1065,22 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 2026-08-19: Re-aligned route analysis around the parser/separser/resolver/synthesis boundary. Go AST RouterFacts remain authoritative single-file facts; separser fallback evidence is bounded to the current function and exact framework module imports; resolver upgrades a candidate only after unique handler binding; synthesis ranks resolved parser facts above unclassified fallback facts.
 - 2026-08-19: P2 framework work is explicitly sample-driven: add a hard-coded minimized real-project or audit regression first, define expected Contract/diagnostics/edges, then implement only the smallest missing capability and retain the case as a regression test.
 - 2026-08-19: Added sample-driven cross-file route propagation for Fastify autoload, Express Router mounts, FastAPI `include_router`, and Flask `register_blueprint`; parser emits local RouterFacts and resolver applies bounded cross-file prefixes. Dynamic loading and complex alias propagation remain unresolved by design.
+
+## 2026-08-20 unified scope and ProjectID contract
+
+- Introduced deterministic `RepositoryID` and compact `ScopeID` derived from
+  workspace, repository, and normalized repository-relative `ProjectID`.
+- Phase0, ParserContext, parser Node/ToNode IDs, indexer repair, graph Memory/
+  SQLite storage, project-scope summaries, and ScopeRegistry now carry the
+  same identity tuple. New node IDs encode the compact ScopeID; readable scope
+  fields remain result metadata and are not treated as identity keys.
+- SQLite nodes and auxiliary sidecars now persist repository/workspace scope
+  fields; query, CLI, graph-query, and tool contracts expose exact scope
+  filters. Unscoped import-binding contracts and old Gob/SQLite formats are
+  rejected; callers must use the scoped APIs and rebuild old databases.
+- ModuleIndex remains the authority for matched file ecosystems. An unmatched
+  ecosystem produces empty ModuleName and Dependencies instead of inheriting
+  another ecosystem's module data.
+- Memory and SQLite reject unknown or conflicting scoped node writes. Resolver
+  synthetic nodes hydrate their complete scope from ScopeRegistry or the source
+  node, and indexer scoped wrappers delegate the registry contract.

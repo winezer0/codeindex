@@ -2,13 +2,15 @@ package graph_sqlite
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 )
 
 // Compile-time assertions that the SQLite Store satisfies the optional
 // constant-value persistence capability. A KindConstant node's literal
-// value lives in this queryable sidecar (not the gob-encoded Meta blob)
+// value lives in this queryable sidecar (not the encoded Meta blob)
 // so the resolver can dereference a const-identifier dispatch name across
 // files without an unindexable per-node blob decode.
 var (
@@ -16,19 +18,39 @@ var (
 	_ graph_store.ContextConstantValueReader = (*Store)(nil)
 )
 
-// constValueChunk bounds rows per multi-row INSERT (4 params/row; 80 rows
-// = 320 host params, well under SQLite's 999 default).
+// constValueChunk bounds rows per multi-row INSERT (7 params/row; 80 rows
+// = 560 host params, well under SQLite's 999 default).
 const constValueChunk = 80
 
-// BulkSetConstantValuesContext persists constant values for one repo prefix in a
+// BulkSetConstantValuesContext persists constant values for one scope in a
 // single transaction, chunked under the host-parameter limit. Idempotent
-// on the node_id primary key. Empty input is a no-op.
-func (s *Store) BulkSetConstantValuesContext(ctx context.Context, repoPrefix string, rows []graph_store.ConstantValueRow) error {
+// on the (scope_id, node_id) primary key. Empty input is a no-op.
+func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string, rows []graph_store.ConstantValueRow) error {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	if len(rows) == 0 {
 		return nil
+	}
+	if scopeID == "" {
+		return fmt.Errorf("constant values: scope ID is required")
+	}
+	codeScope, err := s.requireRegisteredScope(scopeID)
+	if err != nil {
+		return err
+	}
+	canonicalRows := make([]graph_store.ConstantValueRow, len(rows))
+	for i, row := range rows {
+		canonicalPath, err := scope.NormalizeRepositoryPath(row.FilePath)
+		if err != nil {
+			return err
+		}
+		row.ScopeID = codeScope.ScopeID
+		row.WorkspaceID = codeScope.WorkspaceID
+		row.RepositoryID = codeScope.RepositoryID
+		row.RepoPrefix = codeScope.RepoPrefix
+		row.FilePath = canonicalPath
+		canonicalRows[i] = row
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -39,21 +61,21 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, repoPrefix str
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
-	for start := 0; start < len(rows); start += constValueChunk {
+	for start := 0; start < len(canonicalRows); start += constValueChunk {
 		end := start + constValueChunk
-		if end > len(rows) {
-			end = len(rows)
+		if end > len(canonicalRows) {
+			end = len(canonicalRows)
 		}
-		batch := rows[start:end]
-		args := make([]any, 0, len(batch)*4)
+		batch := canonicalRows[start:end]
+		args := make([]any, 0, len(batch)*7)
 		stmt := make([]byte, 0, 96+len(batch)*16)
-		stmt = append(stmt, "INSERT OR REPLACE INTO constant_values (node_id, repo_prefix, file_path, value) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO constant_values (scope_id, node_id, workspace_id, repository_id, repo_prefix, file_path, value) VALUES "...)
 		for i, r := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
-			stmt = append(stmt, "(?, ?, ?, ?)"...)
-			args = append(args, r.NodeID, repoPrefix, r.FilePath, r.Value)
+			stmt = append(stmt, "(?, ?, ?, ?, ?, ?, ?)"...)
+			args = append(args, scopeID, r.NodeID, r.WorkspaceID, r.RepositoryID, r.RepoPrefix, r.FilePath, r.Value)
 		}
 		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
 			return backendErr("constant_values_upsert", err)
@@ -63,14 +85,28 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, repoPrefix str
 }
 
 // DeleteConstantValuesByFilesContext drops all constant values sourced in the
-// supplied files for one repo prefix, chunked into `file_path IN (…)`
+// supplied files for one scope, chunked into `file_path IN (…)`
 // DELETEs. Empty input is a no-op.
-func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, repoPrefix string, files []string) error {
+func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID string, files []string) error {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
 	if len(files) == 0 {
 		return nil
+	}
+	if scopeID == "" {
+		return fmt.Errorf("constant values: scope ID is required")
+	}
+	if _, err := s.requireRegisteredScope(scopeID); err != nil {
+		return err
+	}
+	canonicalFiles := make([]string, len(files))
+	for i, file := range files {
+		canonical, err := scope.NormalizeRepositoryPath(file)
+		if err != nil {
+			return err
+		}
+		canonicalFiles[i] = canonical
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -81,16 +117,16 @@ func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, repoPref
 	}
 	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
 
-	for start := 0; start < len(files); start += constValueChunk {
+	for start := 0; start < len(canonicalFiles); start += constValueChunk {
 		end := start + constValueChunk
-		if end > len(files) {
-			end = len(files)
+		if end > len(canonicalFiles) {
+			end = len(canonicalFiles)
 		}
-		chunk := files[start:end]
+		chunk := canonicalFiles[start:end]
 		args := make([]any, 0, len(chunk)+1)
-		args = append(args, repoPrefix)
+		args = append(args, scopeID)
 		stmt := make([]byte, 0, 64+len(chunk)*2)
-		stmt = append(stmt, "DELETE FROM constant_values WHERE repo_prefix = ? AND file_path IN ("...)
+		stmt = append(stmt, "DELETE FROM constant_values WHERE scope_id = ? AND file_path IN ("...)
 		for i, f := range chunk {
 			if i > 0 {
 				stmt = append(stmt, ',')
@@ -108,7 +144,7 @@ func (s *Store) DeleteConstantValuesByFilesContext(ctx context.Context, repoPref
 
 // ConstantValuesByNodeIDsContext returns the persisted values for the supplied
 // node ids (omitting ids with no recorded value). Always non-nil.
-func (s *Store) ConstantValuesByNodeIDsContext(ctx context.Context, nodeIDs []string) (map[string]string, error) {
+func (s *Store) ConstantValuesByNodeIDsContext(ctx context.Context, scopeID string, nodeIDs []string) (map[string]string, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
@@ -116,15 +152,22 @@ func (s *Store) ConstantValuesByNodeIDsContext(ctx context.Context, nodeIDs []st
 	if len(nodeIDs) == 0 {
 		return out, nil
 	}
+	if scopeID == "" {
+		return nil, fmt.Errorf("constant values: scope ID is required")
+	}
+	if _, err := s.requireRegisteredScope(scopeID); err != nil {
+		return nil, err
+	}
 	for start := 0; start < len(nodeIDs); start += constValueChunk {
 		end := start + constValueChunk
 		if end > len(nodeIDs) {
 			end = len(nodeIDs)
 		}
 		chunk := nodeIDs[start:end]
-		args := make([]any, 0, len(chunk))
-		stmt := make([]byte, 0, 64+len(chunk)*2)
-		stmt = append(stmt, "SELECT node_id, value FROM constant_values WHERE node_id IN ("...)
+		args := make([]any, 0, len(chunk)+1)
+		args = append(args, scopeID)
+		stmt := make([]byte, 0, 80+len(chunk)*2)
+		stmt = append(stmt, "SELECT node_id, value FROM constant_values WHERE scope_id = ? AND node_id IN ("...)
 		for i, id := range chunk {
 			if i > 0 {
 				stmt = append(stmt, ',')

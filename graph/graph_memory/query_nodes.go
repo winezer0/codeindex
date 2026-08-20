@@ -38,6 +38,9 @@ func (g *Graph) queryNodes(query graph_store.NodeQuery) []*basetypes.Node {
 		if left.RepoPrefix != right.RepoPrefix {
 			return left.RepoPrefix < right.RepoPrefix
 		}
+		if left.RepositoryID != right.RepositoryID {
+			return left.RepositoryID < right.RepositoryID
+		}
 		if left.ProjectID != right.ProjectID {
 			return left.ProjectID < right.ProjectID
 		}
@@ -76,6 +79,12 @@ func nodeMatchesQuery(node *basetypes.Node, query graph_store.NodeQuery) bool {
 		}
 	}
 	if !matchesString(node.RepoPrefix, query.RepoPrefixes) {
+		return false
+	}
+	if !matchesString(node.WorkspaceID, query.WorkspaceIDs) ||
+		!matchesString(node.RepositoryID, query.RepositoryIDs) ||
+		!matchesString(node.ProjectID, query.ProjectIDs) ||
+		!matchesString(node.ScopeID, query.ScopeIDs) {
 		return false
 	}
 	return true

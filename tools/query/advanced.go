@@ -24,7 +24,8 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 //   - toolscontract.RiskHotspotsResult：按固定评分排序的热点，分数不代表漏洞结论。
 //   - error：当前实现不产生运行时错误。
 func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspotsRequest) (toolscontract.RiskHotspotsResult, error) {
-	nodes, err := hotspotNodes(ctx, s.store, req.RepoPrefix)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	nodes, err := hotspotNodes(ctx, s.store, filter)
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
@@ -32,7 +33,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
-	reachable, err := entrypointReachability(ctx, s.store, nodes, 5000)
+	reachable, err := entrypointReachability(ctx, s.store, nodes, filter, 5000)
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
 	}
@@ -55,7 +56,7 @@ func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspo
 	return toolscontract.RiskHotspotsResult{Hotspots: hotspots, Formula: "score = 2*fan_in + fan_out + 5*entrypoint_reachable"}, nil
 }
 
-func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, budget int) (map[string]bool, error) {
+func entrypointReachability(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node, filter toolscontract.ScopeFilter, budget int) (map[string]bool, error) {
 	reachable := make(map[string]bool)
 	queue := make([]string, 0)
 	for _, node := range nodes {
@@ -80,6 +81,13 @@ func entrypointReachability(ctx context.Context, store graph_store.ContextReader
 			if budget < 0 || edge == nil || edge.Kind != basetypes.EdgeCalls || reachable[edge.To] {
 				continue
 			}
+			next, err := readNode(ctx, store, edge.To)
+			if err != nil {
+				return nil, err
+			}
+			if !nodeMatchesScopeFilter(next, filter) {
+				continue
+			}
 			reachable[edge.To] = true
 			queue = append(queue, edge.To)
 		}
@@ -87,20 +95,8 @@ func entrypointReachability(ctx context.Context, store graph_store.ContextReader
 	return reachable, nil
 }
 
-func hotspotNodes(ctx context.Context, store graph_store.ContextReader, repo string) ([]*basetypes.Node, error) {
-	out := make([]*basetypes.Node, 0)
-	for _, kind := range deadCodeNodeKinds {
-		nodes, err := readNodesByKind(ctx, store, kind)
-		if err != nil {
-			return nil, err
-		}
-		for _, node := range nodes {
-			if nodeAllowed(node, repo, "", nil) {
-				out = append(out, node)
-			}
-		}
-	}
-	return out, nil
+func hotspotNodes(ctx context.Context, store graph_store.ContextReader, filter toolscontract.ScopeFilter) ([]*basetypes.Node, error) {
+	return readScopedNodes(ctx, store, deadCodeNodeKinds, filter)
 }
 
 func hotspotFans(ctx context.Context, store graph_store.ContextReader, nodes []*basetypes.Node) (map[string]graph_store.NodeFanRow, error) {
@@ -168,7 +164,8 @@ func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 //   - toolscontract.DependencyImpactResult：受影响节点、反向证据路径和截断状态。
 //   - error：目标无法解析时返回错误。
 func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.DependencyImpactRequest) (toolscontract.DependencyImpactResult, error) {
-	root, err := s.resolveNode(ctx, req.Target)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	root, err := s.resolveNodeWithFilter(ctx, req.Target, filter)
 	if err != nil {
 		return toolscontract.DependencyImpactResult{}, err
 	}
@@ -189,7 +186,7 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 		current := queue[0]
 		queue = queue[1:]
 		if current.depth >= depth {
-			if err := scanImpactDepthBoundary(ctx, s, current.id, seen, &depthBound); err != nil {
+			if err := scanImpactDepthBoundary(ctx, s, current.id, seen, filter, &depthBound); err != nil {
 				return toolscontract.DependencyImpactResult{}, err
 			}
 			continue
@@ -199,6 +196,16 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 			return toolscontract.DependencyImpactResult{}, err
 		}
 		for _, edge := range edges {
+			if edge == nil || !impactKinds[edge.Kind] {
+				continue
+			}
+			from, nodeErr := readNode(ctx, s.store, edge.From)
+			if nodeErr != nil {
+				return toolscontract.DependencyImpactResult{}, nodeErr
+			}
+			if !nodeMatchesScopeFilter(from, filter) {
+				continue
+			}
 			result.ScannedEdges++
 			if result.ScannedEdges > budget {
 				result.Truncated = true
@@ -238,13 +245,20 @@ func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.Depend
 }
 
 // scanImpactDepthBoundary checks whether unvisited nodes exist beyond the depth boundary.
-func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen map[string]bool, depthBound *bool) error {
+func scanImpactDepthBoundary(ctx context.Context, s *Service, id string, seen map[string]bool, filter toolscontract.ScopeFilter, depthBound *bool) error {
 	edges, err := readInEdges(ctx, s.store, id)
 	if err != nil {
 		return err
 	}
 	for _, edge := range edges {
 		if edge == nil || !impactKinds[edge.Kind] {
+			continue
+		}
+		node, err := readNode(ctx, s.store, edge.From)
+		if err != nil {
+			return err
+		}
+		if !nodeMatchesScopeFilter(node, filter) {
 			continue
 		}
 		if !seen[edge.From] {
@@ -268,7 +282,8 @@ func (s *Service) ExplainNodeEdges(ctx context.Context, req toolscontract.Explai
 	if query == "" {
 		query = req.Query
 	}
-	node, err := s.resolveNode(ctx, query)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	node, err := s.resolveNodeWithFilter(ctx, query, filter)
 	if err != nil {
 		return toolscontract.ExplainNodeEdgesResult{}, err
 	}
@@ -282,6 +297,14 @@ func (s *Service) ExplainNodeEdges(ctx context.Context, req toolscontract.Explai
 		return toolscontract.ExplainNodeEdgesResult{}, err
 	}
 	outEdges, err := readOutEdges(ctx, s.store, node.ID)
+	if err != nil {
+		return toolscontract.ExplainNodeEdgesResult{}, err
+	}
+	inEdges, err = filterEdgesByScope(ctx, s.store, inEdges, filter)
+	if err != nil {
+		return toolscontract.ExplainNodeEdgesResult{}, err
+	}
+	outEdges, err = filterEdgesByScope(ctx, s.store, outEdges, filter)
 	if err != nil {
 		return toolscontract.ExplainNodeEdgesResult{}, err
 	}

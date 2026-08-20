@@ -3,15 +3,25 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 )
 
-// SetRepoIndexState upserts the freshness-provenance row for one repo —
-// written at the end of every (re)index. One row per repo_prefix.
-// SetRepoIndexStateContext upserts repository freshness metadata with cancellation support.
+// SetRepoIndexStateContext upserts freshness metadata for one project scope.
 func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.RepoIndexState) error {
 	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if st.ScopeID == "" {
+		return fmt.Errorf("repo index state: scope ID is required")
+	}
+	codeScope := scope.CodeScope{WorkspaceID: st.WorkspaceID, RepositoryID: st.RepositoryID, RepoPrefix: st.RepoPrefix, ProjectID: st.ProjectID, ScopeID: st.ScopeID}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return err
+	}
+	if err := s.RegisterScopeContext(ctx, codeScope); err != nil {
 		return err
 	}
 	s.writeMu.Lock()
@@ -36,9 +46,9 @@ func setRepoIndexStateTxContext(ctx context.Context, exec interface {
 	}
 	_, err := exec.ExecContext(ctx, `
 INSERT OR REPLACE INTO repo_index_state
-(repo_prefix, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		st.RepoPrefix, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
+(scope_id, workspace_id, repository_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		st.ScopeID, st.WorkspaceID, st.RepositoryID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
 		st.NodeCount, st.EdgeCount, st.ExtractorVersions)
 	return err
 }
@@ -52,32 +62,31 @@ func setRepoIndexStateTx(exec interface {
 	}
 	_, err := exec.Exec(`
 INSERT OR REPLACE INTO repo_index_state
-(repo_prefix, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		st.RepoPrefix, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
+(scope_id, workspace_id, repository_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		st.ScopeID, st.WorkspaceID, st.RepositoryID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
 		st.NodeCount, st.EdgeCount, st.ExtractorVersions)
 	return err
 }
 
-// GetRepoIndexState returns the recorded freshness provenance for a repo.
-// The bool is false when no row exists yet (never-indexed / pre-feature).
-// GetRepoIndexStateContext returns repository freshness metadata with cancellation support.
-func (s *Store) GetRepoIndexStateContext(ctx context.Context, repoPrefix string) (graph_store.RepoIndexState, bool, error) {
+// GetRepoIndexStateContext returns the recorded freshness provenance for a scope.
+// The bool is false when no row exists yet.
+func (s *Store) GetRepoIndexStateContext(ctx context.Context, scopeID string) (graph_store.RepoIndexState, bool, error) {
 	if err := contextErr(ctx); err != nil {
-		return graph_store.RepoIndexState{RepoPrefix: repoPrefix}, false, err
+		return graph_store.RepoIndexState{ScopeID: scopeID}, false, err
 	}
 	row := s.db.QueryRowContext(ctx, `
-SELECT indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions
-  FROM repo_index_state WHERE repo_prefix = ?`, repoPrefix)
-	st := graph_store.RepoIndexState{RepoPrefix: repoPrefix}
+SELECT scope_id, workspace_id, repository_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions
+  FROM repo_index_state WHERE scope_id = ?`, scopeID)
+	st := graph_store.RepoIndexState{ScopeID: scopeID}
 	var dirty int
-	err := row.Scan(&st.IndexedSHA, &dirty, &st.IndexedAt, &st.WorkspaceFP,
+	err := row.Scan(&st.ScopeID, &st.WorkspaceID, &st.RepositoryID, &st.RepoPrefix, &st.ProjectID, &st.IndexedSHA, &dirty, &st.IndexedAt, &st.WorkspaceFP,
 		&st.NodeCount, &st.EdgeCount, &st.ExtractorVersions)
 	if err == sql.ErrNoRows {
-		return graph_store.RepoIndexState{RepoPrefix: repoPrefix}, false, nil
+		return graph_store.RepoIndexState{ScopeID: scopeID}, false, nil
 	}
 	if err != nil {
-		return graph_store.RepoIndexState{RepoPrefix: repoPrefix}, false, backendErr("repo_index_state_get", err)
+		return graph_store.RepoIndexState{ScopeID: scopeID}, false, backendErr("repo_index_state_get", err)
 	}
 	st.Dirty = dirty != 0
 	return st, true, nil

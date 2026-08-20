@@ -6,14 +6,14 @@ import "context"
 // Independently persists code-reference-relationship data from single-file parsing into a dedicated auxiliary data table.
 // Design philosophy is consistent with the symbol-fingerprint and file-modification-time interfaces: empty input performs no operation.
 type RefFactsWriter interface {
-	// BulkSetRefFacts batch-writes code-reference-relationship data for the specified repository.
+	// BulkSetRefFacts batch-writes code-reference-relationship data for the specified scope.
 	BulkSetRefFactsContext(context.Context, string, []RefFact) error
 	// DeleteRefFactsByFiles batch-deletes reference-relationship data by file path.
 	DeleteRefFactsByFilesContext(context.Context, string, []string) error
 }
 
 // RefFactsReader is the code-reference-relationship data read interface, used in tandem with RefFactsWriter.
-// Reads persisted reference data for specified source files; when the file list is empty, reads all data for the repository, used for auditing and diff comparison.
+// Reads persisted reference data for specified source files; when the file list is empty, reads all data for the scope, used for auditing and diff comparison.
 type RefFactsReader interface {
 	// LoadRefFactsByFiles batch-loads reference-relationship data by file path.
 	LoadRefFactsByFilesContext(context.Context, string, []string) ([]RefFact, error)

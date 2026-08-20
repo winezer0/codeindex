@@ -12,18 +12,42 @@ type testStore struct {
 	blame    []Blame
 }
 
-func (s *testStore) BulkSetChurn(_ string, rows []Churn) error       { s.churn = rows; return nil }
-func (s *testStore) DeleteChurn(_ []string) error                    { return nil }
-func (s *testStore) ChurnRows(_ string) []Churn                      { return s.churn }
-func (s *testStore) BulkSetCoverage(_ string, rows []Coverage) error { s.coverage = rows; return nil }
-func (s *testStore) DeleteCoverage(_ []string) error                 { return nil }
-func (s *testStore) CoverageRows(_ string) []Coverage                { return s.coverage }
-func (s *testStore) BulkSetReleases(_ string, rows []Release) error  { s.releases = rows; return nil }
-func (s *testStore) DeleteReleases(_ []string) error                 { return nil }
-func (s *testStore) ReleaseRows(_ string) []Release                  { return s.releases }
-func (s *testStore) BulkSetBlame(_ string, rows []Blame) error       { s.blame = rows; return nil }
-func (s *testStore) DeleteBlame(_ []string) error                    { return nil }
-func (s *testStore) BlameRows(_ string) []Blame                      { return s.blame }
+func (s *testStore) BulkSetChurn(scopeID string, rows []Churn) error {
+	for i := range rows {
+		rows[i].ScopeID = scopeID
+	}
+	s.churn = rows
+	return nil
+}
+func (s *testStore) DeleteChurn(_ string, _ []string) error { return nil }
+func (s *testStore) ChurnRows(_ string) []Churn             { return s.churn }
+func (s *testStore) BulkSetCoverage(scopeID string, rows []Coverage) error {
+	for i := range rows {
+		rows[i].ScopeID = scopeID
+	}
+	s.coverage = rows
+	return nil
+}
+func (s *testStore) DeleteCoverage(_ string, _ []string) error { return nil }
+func (s *testStore) CoverageRows(_ string) []Coverage          { return s.coverage }
+func (s *testStore) BulkSetReleases(scopeID string, rows []Release) error {
+	for i := range rows {
+		rows[i].ScopeID = scopeID
+	}
+	s.releases = rows
+	return nil
+}
+func (s *testStore) DeleteReleases(_ string, _ []string) error { return nil }
+func (s *testStore) ReleaseRows(_ string) []Release            { return s.releases }
+func (s *testStore) BulkSetBlame(scopeID string, rows []Blame) error {
+	for i := range rows {
+		rows[i].ScopeID = scopeID
+	}
+	s.blame = rows
+	return nil
+}
+func (s *testStore) DeleteBlame(_ string, _ []string) error { return nil }
+func (s *testStore) BlameRows(_ string) []Blame             { return s.blame }
 
 var (
 	_ ChurnWriter    = (*testStore)(nil)
@@ -46,22 +70,22 @@ func TestStoreContractsPreserveRows(t *testing.T) {
 			rows := []Churn{{NodeID: "fn", CommitCount: 2}}
 			_ = s.BulkSetChurn("repo", rows)
 			return s.ChurnRows("repo")
-		}, want: []Churn{{NodeID: "fn", CommitCount: 2}}},
+		}, want: []Churn{{NodeID: "fn", ScopeID: "repo", CommitCount: 2}}},
 		{name: "coverage", run: func(s *testStore) any {
 			rows := []Coverage{{NodeID: "fn", CoveragePct: 75}}
 			_ = s.BulkSetCoverage("repo", rows)
 			return s.CoverageRows("repo")
-		}, want: []Coverage{{NodeID: "fn", CoveragePct: 75}}},
+		}, want: []Coverage{{NodeID: "fn", ScopeID: "repo", CoveragePct: 75}}},
 		{name: "release", run: func(s *testStore) any {
 			rows := []Release{{NodeID: "file", AddedIn: "v1"}}
 			_ = s.BulkSetReleases("repo", rows)
 			return s.ReleaseRows("repo")
-		}, want: []Release{{NodeID: "file", AddedIn: "v1"}}},
+		}, want: []Release{{NodeID: "file", ScopeID: "repo", AddedIn: "v1"}}},
 		{name: "blame", run: func(s *testStore) any {
 			rows := []Blame{{NodeID: "fn", Commit: "abc"}}
 			_ = s.BulkSetBlame("repo", rows)
 			return s.BlameRows("repo")
-		}, want: []Blame{{NodeID: "fn", Commit: "abc"}}},
+		}, want: []Blame{{NodeID: "fn", ScopeID: "repo", Commit: "abc"}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -2,6 +2,7 @@ package graph_sqlite
 
 import (
 	"database/sql"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graphsidecar"
 )
@@ -11,13 +12,20 @@ var (
 	_ graphsidecar.BlameReader = (*Store)(nil)
 )
 
-const blameChunk = 180
+const blameChunk = 150
 
-const blameCols = `node_id, repo_prefix, commit_sha, email, ts`
+const blameCols = `node_id, scope_id, repo_prefix, commit_sha, email, ts`
 
-func (s *Store) BulkSetBlame(repoPrefix string, rows []graphsidecar.Blame) error {
+func (s *Store) BulkSetBlame(scopeID string, rows []graphsidecar.Blame) error {
 	if len(rows) == 0 {
 		return nil
+	}
+	if scopeID == "" {
+		return fmt.Errorf("blame: scope ID is required")
+	}
+	codeScope, err := s.requireRegisteredScope(scopeID)
+	if err != nil {
+		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -32,7 +40,7 @@ func (s *Store) BulkSetBlame(repoPrefix string, rows []graphsidecar.Blame) error
 			end = len(rows)
 		}
 		batch := rows[start:end]
-		args := make([]any, 0, len(batch)*5)
+		args := make([]any, 0, len(batch)*6)
 		stmt := make([]byte, 0, 96+len(batch)*16)
 		stmt = append(stmt, "INSERT OR REPLACE INTO blame_enrichment ("...)
 		stmt = append(stmt, blameCols...)
@@ -41,8 +49,8 @@ func (s *Store) BulkSetBlame(repoPrefix string, rows []graphsidecar.Blame) error
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
-			stmt = append(stmt, "(?,?,?,?,?)"...)
-			args = append(args, e.NodeID, repoPrefix, e.Commit, e.Email, e.Timestamp)
+			stmt = append(stmt, "(?,?,?,?,?,?)"...)
+			args = append(args, e.NodeID, codeScope.ScopeID, codeScope.RepoPrefix, e.Commit, e.Email, e.Timestamp)
 		}
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
 			return err
@@ -51,9 +59,15 @@ func (s *Store) BulkSetBlame(repoPrefix string, rows []graphsidecar.Blame) error
 	return tx.Commit()
 }
 
-func (s *Store) DeleteBlame(nodeIDs []string) error {
+func (s *Store) DeleteBlame(scopeID string, nodeIDs []string) error {
 	if len(nodeIDs) == 0 {
 		return nil
+	}
+	if scopeID == "" {
+		return fmt.Errorf("blame: scope ID is required")
+	}
+	if _, err := s.requireRegisteredScope(scopeID); err != nil {
+		return err
 	}
 	seen := make(map[string]struct{}, len(nodeIDs))
 	uniq := make([]string, 0, len(nodeIDs))
@@ -83,15 +97,16 @@ func (s *Store) DeleteBlame(nodeIDs []string) error {
 			end = len(uniq)
 		}
 		chunk := uniq[start:end]
-		args := make([]any, len(chunk))
+		args := make([]any, 0, len(chunk)+1)
+		args = append(args, scopeID)
 		stmt := make([]byte, 0, 56+len(chunk)*2)
-		stmt = append(stmt, "DELETE FROM blame_enrichment WHERE node_id IN ("...)
+		stmt = append(stmt, "DELETE FROM blame_enrichment WHERE scope_id = ? AND node_id IN ("...)
 		for i, id := range chunk {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
 			stmt = append(stmt, '?')
-			args[i] = id
+			args = append(args, id)
 		}
 		stmt = append(stmt, ')')
 		if _, err := tx.Exec(string(stmt), args...); err != nil {
@@ -101,15 +116,15 @@ func (s *Store) DeleteBlame(nodeIDs []string) error {
 	return tx.Commit()
 }
 
-func (s *Store) BlameRows(repoPrefix string) []graphsidecar.Blame {
+func (s *Store) BlameRows(scopeID string) []graphsidecar.Blame {
 	var (
 		rows *sql.Rows
 		err  error
 	)
-	if repoPrefix == "" {
+	if scopeID == "" {
 		rows, err = s.db.Query(`SELECT ` + blameCols + ` FROM blame_enrichment`)
 	} else {
-		rows, err = s.db.Query(`SELECT `+blameCols+` FROM blame_enrichment WHERE repo_prefix = ?`, repoPrefix)
+		rows, err = s.db.Query(`SELECT `+blameCols+` FROM blame_enrichment WHERE scope_id = ?`, scopeID)
 	}
 	if err != nil {
 		return nil
@@ -118,7 +133,7 @@ func (s *Store) BlameRows(repoPrefix string) []graphsidecar.Blame {
 	var out []graphsidecar.Blame
 	for rows.Next() {
 		var e graphsidecar.Blame
-		if err := rows.Scan(&e.NodeID, &e.RepoPrefix, &e.Commit, &e.Email, &e.Timestamp); err != nil {
+		if err := rows.Scan(&e.NodeID, &e.ScopeID, &e.RepoPrefix, &e.Commit, &e.Email, &e.Timestamp); err != nil {
 			return out
 		}
 		out = append(out, e)

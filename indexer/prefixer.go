@@ -1,33 +1,39 @@
 package indexer
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // applyIdentityScope injects indexer scope and atomically rewrites local IDs.
-func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) ScopeRepairStats {
+func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetypes.ExtractionResult) (ScopeRepairStats, error) {
 	if result == nil {
-		return ScopeRepairStats{}
+		return ScopeRepairStats{}, nil
 	}
 
 	projectID := idx.projectIDForRelPath(relPath)
-	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, projectID)
-	idMap := idx.rewriteScopedNodes(result.Nodes, projectID)
-	idx.rewriteScopedEdges(result.Edges, idMap, projectID)
+	scopeID, err := idx.scopeIDForProject(projectID)
+	if err != nil {
+		return ScopeRepairStats{}, err
+	}
+	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepositoryID, projectID, scopeID)
+	idMap := idx.rewriteScopedNodes(result.Nodes, projectID, scopeID)
+	idx.rewriteScopedEdges(result.Edges, idMap, projectID, scopeID)
 	idx.rewriteScopedConstValues(result.ConstValues, idMap)
-	return repairs
+	return repairs, nil
 }
 
-func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID string) ScopeRepairStats {
+func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, repositoryID, projectID, scopeID string) ScopeRepairStats {
 	var stats ScopeRepairStats
 	for _, node := range result.Nodes {
 		if node == nil {
 			continue
 		}
-		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, projectID) {
+		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.RepositoryID != repositoryID || node.ProjectID != projectID || node.ScopeID != scopeID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, repositoryID, projectID, scopeID) {
 			stats.Nodes++
 		}
 		if node.FilePath != scopedFilePath(node.FilePath) {
@@ -38,7 +44,7 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 		if edge == nil {
 			continue
 		}
-		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, projectID) || edge.SourceFile != scopedFilePath(edge.SourceFile) {
+		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, repositoryID, projectID, scopeID) || edge.SourceFile != scopedFilePath(edge.SourceFile) {
 			stats.Edges++
 			if edge.SourceFile != scopedFilePath(edge.SourceFile) {
 				stats.Paths++
@@ -46,7 +52,7 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 		}
 		if edge.To != "" && !basetypes.IsExternalSource(edge.Source) && basetypes.IsCanonicalUnresolvedTarget(edge.To) {
 			toNode := basetypes.ParseToNode(edge.To)
-			if toNode.ID != "" && (toNode.RepoPrefix != repoPrefix || toNode.WorkspaceID != workspaceID || toNode.ProjectID != projectID) {
+			if toNode.ID != "" && toNode.ScopeID != scopeID {
 				stats.Targets++
 			}
 		}
@@ -59,10 +65,23 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 	return stats
 }
 
-func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, projectID string) bool {
+func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, repositoryID, projectID, scopeID string) bool {
 	return metaString(meta, basetypes.MetaRepoPrefix) != repoPrefix ||
 		metaString(meta, basetypes.MetaWorkspaceID) != workspaceID ||
+		metaString(meta, basetypes.MetaRepositoryID) != repositoryID ||
+		metaString(meta, basetypes.MetaScopeID) != scopeID ||
 		metaString(meta, basetypes.MetaProjectID) != projectID
+}
+
+func (idx *Indexer) scopeIDForProject(projectID string) (string, error) {
+	if idx == nil || idx.prectx == nil {
+		return "", fmt.Errorf("indexer parser precontext is unavailable")
+	}
+	value, err := scope.BuildScopeID(idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepositoryID, projectID)
+	if err != nil {
+		return "", fmt.Errorf("build project scope %q: %w", projectID, err)
+	}
+	return value, nil
 }
 
 func (idx *Indexer) projectIDForRelPath(relPath string) string {
@@ -80,7 +99,7 @@ func (idx *Indexer) projectIDForRelPath(relPath string) string {
 	return project.ID
 }
 
-func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID string) map[string]string {
+func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scopeID string) map[string]string {
 	idMap := make(map[string]string, len(nodes))
 	for _, node := range nodes {
 		if node == nil {
@@ -88,7 +107,7 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID string
 		}
 		oldID := node.ID
 		node.FilePath = scopedFilePath(node.FilePath)
-		idx.applyNodeScope(node, projectID)
+		idx.applyNodeScope(node, projectID, scopeID)
 		node.InitID()
 		if oldID != "" {
 			idMap[oldID] = node.ID
@@ -97,12 +116,14 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID string
 	return idMap
 }
 
-func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID string) {
+func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID, scopeID string) {
 	repo := idx.prectx.Repo
 	node.RepoPrefix = repo.RepoPrefix
 	node.WorkspaceID = repo.WorkspaceID
+	node.RepositoryID = repo.RepositoryID
 	node.ProjectID = projectID
-	applyScopeMeta(&node.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID)
+	node.ScopeID = scopeID
+	applyScopeMeta(&node.Meta, repo.RepoPrefix, repo.WorkspaceID, repo.RepositoryID, projectID, scopeID)
 	if node.TypeName == "" && node.Meta != nil {
 		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {
 			node.TypeName = receiver
@@ -110,7 +131,7 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID string) {
 	}
 }
 
-func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, projectID string) {
+func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, projectID, scopeID string) {
 	for _, edge := range edges {
 		if edge == nil {
 			continue
@@ -120,12 +141,12 @@ func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string
 			edge.From = id
 		}
 		repo := idx.prectx.Repo
-		applyScopeMeta(&edge.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID)
-		idx.rewriteScopedEdgeTarget(edge, idMap, projectID)
+		applyScopeMeta(&edge.Meta, repo.RepoPrefix, repo.WorkspaceID, repo.RepositoryID, projectID, scopeID)
+		idx.rewriteScopedEdgeTarget(edge, idMap, projectID, scopeID)
 	}
 }
 
-func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[string]string, projectID string) {
+func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[string]string, projectID, scopeID string) {
 	if id, ok := idMap[edge.To]; ok {
 		edge.To = id
 		return
@@ -138,18 +159,11 @@ func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[stri
 	if toNode.ID == "" {
 		return
 	}
-	repo := idx.prectx.Repo
-	if toNode.RepoPrefix == "" {
-		toNode.RepoPrefix = repo.RepoPrefix
-	}
-	if toNode.WorkspaceID == "" {
-		toNode.WorkspaceID = repo.WorkspaceID
-	}
-	toNode.ProjectID = projectID
+	toNode.ScopeID = scopeID
 	edge.To = toNode.InitID()
 }
 
-func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, projectID string) {
+func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, repositoryID, projectID, scopeID string) {
 	if projectID == "" {
 		projectID = "."
 	}
@@ -158,6 +172,8 @@ func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, projectID str
 	}
 	(*meta)[basetypes.MetaRepoPrefix] = repoPrefix
 	(*meta)[basetypes.MetaWorkspaceID] = workspaceID
+	(*meta)[basetypes.MetaRepositoryID] = repositoryID
+	(*meta)[basetypes.MetaScopeID] = scopeID
 	if projectID != "" {
 		(*meta)[basetypes.MetaProjectID] = projectID
 	} else {
@@ -179,5 +195,8 @@ func (idx *Indexer) rewriteScopedConstValues(values []*basetypes.ConstValue, idM
 
 // scopedFilePath returns a normalized repository-relative path for comparisons.
 func scopedFilePath(filePath string) string {
+	if normalized, err := scope.NormalizeRepositoryPath(filePath); err == nil {
+		return normalized
+	}
 	return strings.TrimPrefix(filepath.ToSlash(filePath), "./")
 }

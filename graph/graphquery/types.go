@@ -144,16 +144,18 @@ type SeedQuery struct {
 	// ExactEndLine restricts a definition's end line when provided.
 	ExactEndLine int
 	// ExactSymbol restricts the resolved target symbol name or qualified name.
-	ExactSymbol string
-	FilePath    string
-	Line        int
-	Language    string
-	RepoPrefix  string
-	WorkspaceID string
-	ProjectID   string
-	Package     string
-	TypeName    string
-	Receiver    string
+	ExactSymbol  string
+	FilePath     string
+	Line         int
+	Language     string
+	RepoPrefix   string
+	WorkspaceID  string
+	RepositoryID string
+	ProjectID    string
+	ScopeID      string
+	Package      string
+	TypeName     string
+	Receiver     string
 }
 
 // SeedResolvePolicy controls fuzzy seed matching and candidate limits.

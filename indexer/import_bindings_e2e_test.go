@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 )
 
 func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T) {
@@ -40,9 +41,12 @@ func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T
 			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
 			fileNodes := graph_testutil.FileNodes(t, context.Background(), graph, tt.file)
 			require.NotEmpty(t, fileNodes)
-			scope := fileNodes[0]
-			reader := any(graph).(graph_store.ImportBindingReader)
-			binding, found, err := reader.FindImportBindingContext(context.Background(), scope.RepoPrefix, scope.ProjectID, tt.file, tt.local)
+			nodeScope := fileNodes[0]
+			reader := any(graph).(graph_store.ScopedImportBindingReader)
+			binding, found, err := reader.FindImportBindingInScopeContext(context.Background(), scope.CodeScope{
+				WorkspaceID: nodeScope.WorkspaceID, RepositoryID: nodeScope.RepositoryID, RepoPrefix: nodeScope.RepoPrefix,
+				ProjectID: nodeScope.ProjectID, ScopeID: nodeScope.ScopeID,
+			}, tt.file, tt.local)
 			require.NoError(t, err)
 			require.True(t, found)
 			require.Equal(t, tt.path, binding.ImportPath)

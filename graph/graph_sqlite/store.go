@@ -29,6 +29,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 
 	_ "modernc.org/sqlite"
@@ -55,6 +56,7 @@ type Store struct {
 
 	edgeIdentityRevs atomic.Int64 // monotonic edge-provenance change counter, in-memory atomic
 	projectionRev    atomic.Uint64
+	scopedMode       atomic.Bool
 
 	// WAL prewrite-log background loop lifecycle control.
 	// In WAL mode COMMIT only appends to the -wal file; page migration into the main DB and -wal
@@ -73,12 +75,9 @@ type Store struct {
 	stmtGetNode            *sql.Stmt
 	stmtGetNodeByQual      *sql.Stmt
 	stmtFindByName         *sql.Stmt
-	stmtFindByNameInRepo   *sql.Stmt
 	stmtFileNodes          *sql.Stmt
-	stmtRepoNodes          *sql.Stmt
 	stmtAllNodes           *sql.Stmt
 	stmtNodeCount          *sql.Stmt
-	stmtRepoPrefixes       *sql.Stmt
 	stmtRepoStatsNodes     *sql.Stmt
 	stmtRepoStatsEdges     *sql.Stmt
 	stmtRepoNodeCount      *sql.Stmt
@@ -91,7 +90,6 @@ type Store struct {
 	stmtInsertEdge       *sql.Stmt
 	stmtOutEdges         *sql.Stmt
 	stmtInEdges          *sql.Stmt
-	stmtRepoEdges        *sql.Stmt
 	stmtAllEdges         *sql.Stmt
 	stmtEdgeCount        *sql.Stmt
 	stmtRemoveEdge       *sql.Stmt
@@ -112,7 +110,7 @@ var _ graph_store.Store = (*Store)(nil)
 // BackendName identifies the SQLite graph backend.
 func (s *Store) BackendName() string { return "sqlite" }
 
-// Open creates/opens the SQLite database at the given path, runs schema migrations,
+// Open creates a new current-contract SQLite database or opens one with the exact current schema,
 // and precompiles all hot-path prepared statements.
 // WAL prewrite-log and synchronous=NORMAL are enabled by default, balancing write throughput
 // with durability — the standard configuration for embedded SQLite under heavy write load.
@@ -122,8 +120,8 @@ func Open(path string) (*Store, error) {
 	return open(path, false)
 }
 
-// OpenReadOnly opens an existing codeindex database without running migrations
-// or creating a second database/sql connection in the caller. The immutable
+// OpenReadOnly opens an existing current-contract codeindex database without
+// applying schema writes or creating a second database/sql connection in the caller. The immutable
 // SQLite URI prevents accidental writes while keeping the same ContextReader methods.
 func OpenReadOnly(path string) (*Store, error) {
 	return open(path, true)
@@ -171,27 +169,31 @@ func open(path string, readOnly bool) (*Store, error) {
 		db.SetMaxOpenConns(runtime.NumCPU())
 	}
 
+	freshDatabase := false
 	if !readOnly {
+		var tableName string
+		err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name='nodes'`).Scan(&tableName)
+		if err == sql.ErrNoRows {
+			freshDatabase = true
+		} else if err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("sqlite schema probe: %w", err)
+		}
+		if !freshDatabase {
+			if err := requireCodeindexSchema(db); err != nil {
+				_ = db.Close()
+				return nil, err
+			}
+		}
 		if _, err := db.Exec(schemaSQL); err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("sqlite schema: %w", err)
 		}
-		// Add the promoted node columns to databases created before they
-		// existed (CREATE TABLE IF NOT EXISTS won't alter an existing table).
-		// Must run before prepare(), whose node INSERT references them.
-		if err := ensureNodeColumns(db); err != nil {
+		if err := ensureIdentityVersion(db, freshDatabase); err != nil {
 			_ = db.Close()
-			return nil, fmt.Errorf("sqlite node columns: %w", err)
+			return nil, err
 		}
-		if err := ensureNodeQualIndex(db); err != nil {
-			_ = db.Close()
-			return nil, fmt.Errorf("sqlite node qual index: %w", err)
-		}
-		if err := ensureEdgeColumns(db); err != nil {
-			_ = db.Close()
-			return nil, fmt.Errorf("sqlite edge columns: %w", err)
-		}
-		if err := ensureSearchIndex(db); err != nil {
+		if err := ensureSearchIndex(db, freshDatabase); err != nil {
 			_ = db.Close()
 			return nil, err
 		}
@@ -201,6 +203,20 @@ func open(path string, readOnly bool) (*Store, error) {
 	}
 
 	s := &Store{db: db, dbPath: path, resolutionGate: make(chan struct{}, 1)}
+	var hasScopes, hasUnscopedNodes bool
+	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM code_scopes LIMIT 1)`).Scan(&hasScopes); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("sqlite scope probe: %w", err)
+	}
+	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM nodes WHERE scope_id = '' OR scope_id IS NULL)`).Scan(&hasUnscopedNodes); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("sqlite node scope probe: %w", err)
+	}
+	if hasScopes && hasUnscopedNodes {
+		_ = db.Close()
+		return nil, fmt.Errorf("sqlite graph contains unscoped nodes in a scoped database")
+	}
+	s.scopedMode.Store(hasScopes)
 	s.resolutionGate <- struct{}{}
 	if err := s.prepare(); err != nil {
 		_ = db.Close()
@@ -218,11 +234,51 @@ func open(path string, readOnly bool) (*Store, error) {
 }
 
 func requireCodeindexSchema(db *sql.DB) error {
-	for _, table := range []string{"nodes", "edges", "repo_index_state", "node_search_fts", "search_index_meta"} {
+	for _, table := range []string{
+		"nodes", "edges", "code_scopes", "file_mtimes", "repo_index_state",
+		"constant_values", "import_bindings", "ref_facts",
+		"churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment",
+		"node_search_fts", "search_index_meta", "scope_identity_meta",
+	} {
 		var name string
 		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=? LIMIT 1", table).Scan(&name)
 		if err != nil || name != table {
 			return fmt.Errorf("sqlite schema: required table %s not found", table)
+		}
+	}
+	for table, contract := range map[string][]string{
+		"nodes":               {"id", "scope_id", "workspace_id", "repository_id", "project_id", "file_path"},
+		"edges":               {"from_id", "to_id", "kind", "file_path"},
+		"code_scopes":         {"scope_id", "workspace_id", "repository_id", "repo_prefix", "project_id", "identity_version"},
+		"file_mtimes":         {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
+		"repo_index_state":    {"scope_id", "workspace_id", "repository_id", "repo_prefix", "project_id", "indexed_sha", "extractor_versions"},
+		"constant_values":     {"scope_id", "node_id", "workspace_id", "repository_id", "repo_prefix", "file_path", "value"},
+		"import_bindings":     {"workspace_id", "repository_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col"},
+		"ref_facts":           {"workspace_id", "repository_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
+		"churn_enrichment":    {"node_id", "scope_id", "repo_prefix"},
+		"coverage_enrichment": {"node_id", "scope_id", "repo_prefix"},
+		"release_enrichment":  {"node_id", "scope_id", "repo_prefix"},
+		"blame_enrichment":    {"node_id", "scope_id", "repo_prefix"},
+	} {
+		if err := requireTableColumns(db, table, contract); err != nil {
+			return err
+		}
+	}
+	for table, primaryKey := range map[string][]string{
+		"nodes":               {"id"},
+		"code_scopes":         {"scope_id"},
+		"file_mtimes":         {"scope_id", "file_path"},
+		"repo_index_state":    {"scope_id"},
+		"constant_values":     {"scope_id", "node_id"},
+		"import_bindings":     {"scope_id", "project_id", "file_path", "start_line", "start_col"},
+		"ref_facts":           {"scope_id", "from_id", "to_id", "kind", "line"},
+		"churn_enrichment":    {"scope_id", "node_id"},
+		"coverage_enrichment": {"scope_id", "node_id"},
+		"release_enrichment":  {"scope_id", "node_id"},
+		"blame_enrichment":    {"scope_id", "node_id"},
+	} {
+		if err := requireTablePrimaryKey(db, table, primaryKey); err != nil {
+			return err
 		}
 	}
 	var version int
@@ -231,6 +287,72 @@ func requireCodeindexSchema(db *sql.DB) error {
 	}
 	if version != searchIndexVersion {
 		return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d", version, searchIndexVersion)
+	}
+	var identityVersion int
+	if err := db.QueryRow(`SELECT identity_version FROM scope_identity_meta LIMIT 1`).Scan(&identityVersion); err != nil {
+		return fmt.Errorf("sqlite schema: scope identity version is unavailable: %w", err)
+	}
+	if identityVersion != scope.IdentityVersion {
+		return fmt.Errorf("sqlite schema: unsupported scope identity version %d, want %d; rebuild required", identityVersion, scope.IdentityVersion)
+	}
+	return nil
+}
+
+func requireTableColumns(db *sql.DB, table string, required []string) error {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return fmt.Errorf("sqlite schema: inspect %s: %w", table, err)
+	}
+	defer func() { _ = rows.Close() }()
+	columns := make(map[string]struct{}, len(required))
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, columnType string
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			return fmt.Errorf("sqlite schema: inspect %s: %w", table, err)
+		}
+		columns[name] = struct{}{}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("sqlite schema: inspect %s: %w", table, err)
+	}
+	for _, column := range required {
+		if _, ok := columns[column]; !ok {
+			return fmt.Errorf("sqlite schema: table %s is missing column %s; rebuild required", table, column)
+		}
+	}
+	return nil
+}
+
+func requireTablePrimaryKey(db *sql.DB, table string, required []string) error {
+	rows, err := db.Query(`PRAGMA table_info(` + table + `)`)
+	if err != nil {
+		return fmt.Errorf("sqlite schema: inspect primary key %s: %w", table, err)
+	}
+	defer func() { _ = rows.Close() }()
+	primaryKey := make(map[int]string, len(required))
+	for rows.Next() {
+		var cid, notNull, keyOrdinal int
+		var name, columnType string
+		var defaultValue any
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &keyOrdinal); err != nil {
+			return fmt.Errorf("sqlite schema: inspect primary key %s: %w", table, err)
+		}
+		if keyOrdinal > 0 {
+			primaryKey[keyOrdinal] = name
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("sqlite schema: inspect primary key %s: %w", table, err)
+	}
+	if len(primaryKey) != len(required) {
+		return fmt.Errorf("sqlite schema: table %s has an incompatible primary key; rebuild required", table)
+	}
+	for ordinal, column := range required {
+		if primaryKey[ordinal+1] != column {
+			return fmt.Errorf("sqlite schema: table %s has an incompatible primary key; rebuild required", table)
+		}
 	}
 	return nil
 }
@@ -291,15 +413,13 @@ func (s *Store) Close() error {
 	}
 	stmts := []*sql.Stmt{
 		s.stmtInsertNode, s.stmtGetNode, s.stmtGetNodeByQual,
-		s.stmtFindByName, s.stmtFindByNameInRepo,
-		s.stmtFileNodes, s.stmtRepoNodes,
-		s.stmtAllNodes, s.stmtNodeCount, s.stmtRepoPrefixes,
+		s.stmtFindByName, s.stmtFileNodes,
+		s.stmtAllNodes, s.stmtNodeCount,
 		s.stmtRepoStatsNodes, s.stmtRepoStatsEdges,
 		s.stmtRepoNodeCount, s.stmtRepoEdgeCount,
 		s.stmtAllRepoCountsNodes, s.stmtAllRepoCountsEdges,
 		s.stmtStatsByKind, s.stmtStatsByLanguage,
 		s.stmtInsertEdge, s.stmtOutEdges, s.stmtInEdges,
-		s.stmtRepoEdges,
 		s.stmtAllEdges, s.stmtEdgeCount, s.stmtRemoveEdge,
 		s.stmtUpdateEdgeOrigin, s.stmtUpdateEdgeAttrs, s.stmtSelectEdgeOrigin, s.stmtDeleteEdgeByKey,
 		s.stmtSelectFileNodeIDs, s.stmtSelectRepoNodeIDs,
@@ -333,25 +453,19 @@ func (s *Store) prepare() error {
 	const nodeCols = lookupNodeCols
 
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
 		`SELECT `+nodeCols+` FROM nodes WHERE qual_name = ? LIMIT 1`)
 	prep(&s.stmtFindByName,
 		`SELECT `+nodeCols+` FROM nodes WHERE name = ?`)
-	prep(&s.stmtFindByNameInRepo,
-		`SELECT `+nodeCols+` FROM nodes WHERE name = ? AND repo_prefix = ?`)
 	prep(&s.stmtFileNodes,
 		`SELECT `+nodeCols+` FROM nodes WHERE file_path = ?`)
-	prep(&s.stmtRepoNodes,
-		`SELECT `+nodeCols+` FROM nodes WHERE repo_prefix = ?`)
 	prep(&s.stmtAllNodes,
 		`SELECT `+nodeCols+` FROM nodes`)
 	prep(&s.stmtNodeCount,
 		`SELECT COUNT(*) FROM nodes`)
-	prep(&s.stmtRepoPrefixes,
-		`SELECT DISTINCT repo_prefix FROM nodes WHERE repo_prefix <> ''`)
 
 	prep(&s.stmtRepoStatsNodes,
 		`SELECT repo_prefix, kind, language, COUNT(*) FROM nodes WHERE repo_prefix <> '' GROUP BY repo_prefix, kind, language`)
@@ -390,13 +504,6 @@ func (s *Store) prepare() error {
 		`SELECT `+edgeCols+` FROM edges WHERE from_id = ?`)
 	prep(&s.stmtInEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE to_id = ?`)
-	prep(&s.stmtRepoEdges,
-		`SELECT e.from_id, e.to_id, e.kind, e.source, e.file_path, e.line,
-		        e.confidence, e.confidence_label, e.origin,
-		        e.cross_repo, e.via, e.arg_count, e.meta
-		   FROM edges e
-		   JOIN nodes n ON n.id = e.from_id
-		  WHERE n.repo_prefix = ?`)
 	prep(&s.stmtAllEdges,
 		`SELECT `+edgeCols+` FROM edges`)
 	prep(&s.stmtEdgeCount,
@@ -426,7 +533,7 @@ func (s *Store) prepare() error {
 }
 
 // encodeMeta / decodeMeta live in meta_json.go (JSON codec + the
-// metaWire typed DTO + the legacy-gob dual-read fallback).
+// metaWire typed DTO).
 
 // -- row scanners ---------------------------------------------------------
 
@@ -444,7 +551,7 @@ func scanNode(scanner interface {
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language, &n.Source,
-		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.ProjectID, &n.TypeName, &n.Ecosys, &argCount,
+		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.RepositoryID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &metaBlob,
 	)
 	if err != nil {
@@ -465,7 +572,7 @@ func scanNode(scanner interface {
 		n.Meta = m
 	}
 	// Restore the promoted columns into Meta. They are authoritative for
-	// rows written after the promotion; a NULL column (legacy gob rows)
+	// rows written after the promotion; a NULL column
 	// is left alone so the blob-carried value survives.
 	restorePromotedMeta(&n, sig, vis, doc)
 	return &n, nil
@@ -544,7 +651,7 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	_, err = stmt.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language, n.Source,
-		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.TypeName, n.Ecosys, argCount,
+		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.RepositoryID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
 		sig, vis, doc, metaBlob,
 	)
 	return err
@@ -887,7 +994,7 @@ func (s *Store) evictFileContext(ctx context.Context, filePath string) (nodesRem
 
 // EvictRepo evicts all data for a given repository: deletes every node and its edges under
 // the repo prefix; returns the removal counts.
-func (s *Store) evictRepoContext(ctx context.Context, repoPrefix string) (nodesRemoved, edgesRemoved int, err error) {
+func (s *Store) evictRepoContext(ctx context.Context, repository scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error) {
 	if err := contextErr(ctx); err != nil {
 		return 0, 0, err
 	}
@@ -897,7 +1004,7 @@ func (s *Store) evictRepoContext(ctx context.Context, repoPrefix string) (nodesR
 	if err != nil {
 		return 0, 0, err
 	}
-	nodesRemoved, edgesRemoved, err = clearRepoDataTxContext(ctx, tx, repoPrefix)
+	nodesRemoved, edgesRemoved, err = clearRepoDataTxContext(ctx, tx, repository)
 	if err != nil {
 		_ = tx.Rollback()
 		return 0, 0, err
@@ -911,35 +1018,93 @@ func (s *Store) evictRepoContext(ctx context.Context, repoPrefix string) (nodesR
 // clearRepoDataTx removes all generated repository data while retaining
 // user-configured import bindings. It must run inside the caller's
 // transaction so graph replacement is all-or-nothing.
-func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repoPrefix string) (nodesRemoved, edgesRemoved int, err error) {
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE repo_prefix = ?`, repoPrefix).Scan(&nodesRemoved); err != nil {
+func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repository scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error) {
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE workspace_id = ? AND repository_id = ?`, repository.WorkspaceID, repository.RepositoryID).Scan(&nodesRemoved); err != nil {
 		return 0, 0, err
 	}
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`, repoPrefix, repoPrefix).Scan(&edgesRemoved); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?) OR to_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?)`, repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID).Scan(&edgesRemoved); err != nil {
 		return 0, 0, err
 	}
-	deletes := []struct {
-		query string
-		args  []any
-	}{
-		{`DELETE FROM import_bindings WHERE repo_prefix = ? AND resolution_source <> ?`, []any{repoPrefix, basetypes.ImportBindingSourceUserConfig}},
-		{`DELETE FROM file_mtimes WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM constant_values WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM ref_facts WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM churn_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM coverage_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM release_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM blame_enrichment WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM repo_index_state WHERE repo_prefix = ?`, []any{repoPrefix}},
-		{`DELETE FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`, []any{repoPrefix, repoPrefix}},
-		{`DELETE FROM nodes WHERE repo_prefix = ?`, []any{repoPrefix}},
+	scopeIDs, err := scopeIDsForRepoTxContext(ctx, tx, repository)
+	if err != nil {
+		return 0, 0, err
 	}
-	for _, item := range deletes {
-		if _, err = tx.ExecContext(ctx, item.query, item.args...); err != nil {
+	if err := deleteScopeRowsTxContext(ctx, tx, "import_bindings", scopeIDs, "resolution_source <> ?", basetypes.ImportBindingSourceUserConfig); err != nil {
+		return 0, 0, err
+	}
+	for _, table := range []string{"file_mtimes", "constant_values", "ref_facts", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment", "repo_index_state"} {
+		if err := deleteScopeRowsTxContext(ctx, tx, table, scopeIDs, ""); err != nil {
 			return 0, 0, err
 		}
 	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?) OR to_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?)`, repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID); err != nil {
+		return 0, 0, err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM nodes WHERE workspace_id = ? AND repository_id = ?`, repository.WorkspaceID, repository.RepositoryID); err != nil {
+		return 0, 0, err
+	}
+	if err := deleteCodeScopesTxContext(ctx, tx, scopeIDs); err != nil {
+		return 0, 0, err
+	}
 	return nodesRemoved, edgesRemoved, nil
+}
+
+func deleteCodeScopesTxContext(ctx context.Context, tx *sql.Tx, scopeIDs []string) error {
+	if len(scopeIDs) == 0 {
+		return nil
+	}
+	placeholders := strings.TrimRight(strings.Repeat("?,", len(scopeIDs)), ",")
+	args := make([]any, 0, len(scopeIDs)+1)
+	for _, id := range scopeIDs {
+		args = append(args, id)
+	}
+	args = append(args, basetypes.ImportBindingSourceUserConfig)
+	_, err := tx.ExecContext(ctx, `DELETE FROM code_scopes WHERE scope_id IN (`+placeholders+`) AND NOT EXISTS (SELECT 1 FROM import_bindings WHERE import_bindings.scope_id = code_scopes.scope_id AND import_bindings.resolution_source = ?)`, args...)
+	return err
+}
+
+func scopeIDsForRepoTxContext(ctx context.Context, tx *sql.Tx, repository scope.RepositoryScope) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `
+SELECT scope_id FROM code_scopes WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
+UNION SELECT DISTINCT scope_id FROM nodes WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
+UNION SELECT scope_id FROM repo_index_state WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
+UNION SELECT scope_id FROM constant_values WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
+UNION SELECT scope_id FROM import_bindings WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
+UNION SELECT scope_id FROM ref_facts WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''`,
+		repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID,
+		repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID,
+		repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func deleteScopeRowsTxContext(ctx context.Context, tx *sql.Tx, table string, scopeIDs []string, suffix string, suffixArgs ...any) error {
+	if len(scopeIDs) == 0 {
+		return nil
+	}
+	placeholders := strings.TrimRight(strings.Repeat("?,", len(scopeIDs)), ",")
+	query := `DELETE FROM ` + table + ` WHERE scope_id IN (` + placeholders + `)`
+	args := make([]any, 0, len(scopeIDs)+len(suffixArgs))
+	for _, id := range scopeIDs {
+		args = append(args, id)
+	}
+	if suffix != "" {
+		query += " AND " + suffix
+		args = append(args, suffixArgs...)
+	}
+	_, err := tx.ExecContext(ctx, query, args...)
+	return err
 }
 
 // evictByScopeLocked is the shared file/repo eviction logic: queries all node IDs in scope,
@@ -1098,7 +1263,7 @@ func (s *Store) BeginShadowLoadContext(ctx context.Context) error {
 // BeginShadowLoadForRepo starts an atomic repository replacement. Existing
 // generated rows remain visible to readers until FinishShadowLoad commits;
 // AbortShadowLoad restores them unchanged.
-func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix string) error {
+func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repository scope.RepositoryScope) error {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
@@ -1117,7 +1282,11 @@ func (s *Store) BeginShadowLoadForRepoContext(ctx context.Context, repoPrefix st
 	s.shadowTx = tx
 	s.shadowInsertNode = tx.Stmt(s.stmtInsertNode)
 	s.shadowInsertEdge = tx.Stmt(s.stmtInsertEdge)
-	if _, _, err := clearRepoDataTxContext(ctx, tx, repoPrefix); err != nil {
+	if err := scope.ValidateRepositoryScope(repository); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	if _, _, err := clearRepoDataTxContext(ctx, tx, repository); err != nil {
 		err = backendErr("shadow_repo_clear", err)
 		s.shadowErr = err
 		return err
@@ -1180,6 +1349,11 @@ func (s *Store) AddShadowImportBindingsContext(ctx context.Context, bindings []g
 	if s.shadowTx == nil {
 		return fmt.Errorf("shadow load transaction is not open")
 	}
+	if err := registerImportBindingScopesTxContext(ctx, s.shadowTx, bindings); err != nil {
+		err = backendErr("shadow_register_import_scopes", err)
+		s.shadowErr = err
+		return err
+	}
 	if err := insertImportBindings(s.shadowTx, bindings, true); err != nil {
 		err = backendErr("shadow_add_import_bindings", err)
 		s.shadowErr = err
@@ -1203,12 +1377,27 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 	if s.shadowTx == nil {
 		return fmt.Errorf("shadow load transaction is not open")
 	}
-	if _, err := s.shadowTx.Exec(`DELETE FROM file_mtimes WHERE repo_prefix = ?`, state.RepoPrefix); err != nil {
+	if state.ScopeID == "" {
+		err := fmt.Errorf("shadow metadata: scope ID is required")
+		s.shadowErr = err
+		return err
+	}
+	codeScope := scope.CodeScope{WorkspaceID: state.WorkspaceID, RepositoryID: state.RepositoryID, RepoPrefix: state.RepoPrefix, ProjectID: state.ProjectID, ScopeID: state.ScopeID}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		s.shadowErr = err
+		return err
+	}
+	if _, err := s.shadowTx.Exec(`INSERT INTO code_scopes(scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=excluded.repo_prefix`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepositoryID, codeScope.RepoPrefix, codeScope.ProjectID, scope.IdentityVersion); err != nil {
+		err = backendErr("shadow_metadata_register_scope", err)
+		s.shadowErr = err
+		return err
+	}
+	if _, err := s.shadowTx.Exec(`DELETE FROM file_mtimes WHERE scope_id = ?`, state.ScopeID); err != nil {
 		err = backendErr("shadow_metadata_delete_mtimes", err)
 		s.shadowErr = err
 		return err
 	}
-	if err := insertMtimesTx(s.shadowTx, state.RepoPrefix, mtimes); err != nil {
+	if err := insertMtimesTx(s.shadowTx, codeScope, mtimes); err != nil {
 		err = backendErr("shadow_metadata_insert_mtimes", err)
 		s.shadowErr = err
 		return err

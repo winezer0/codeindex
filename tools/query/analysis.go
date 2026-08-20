@@ -35,33 +35,36 @@ func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEnt
 	budget := positiveOrDefault(req.ScanBudget, defaultScanBudget)
 	findings := make([]toolscontract.EntrypointFinding, 0, limit)
 	scanned := 0
-	for _, kind := range deadCodeNodeKinds {
-		nodes, err := readNodesByKind(ctx, s.store, kind)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	nodes, err := readScopedNodes(ctx, s.store, deadCodeNodeKinds, filter)
+	if err != nil {
+		return toolscontract.FindEntrypointsResult{}, err
+	}
+	for _, node := range nodes {
+		if scanned >= budget {
+			return toolscontract.FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: true, TruncationReason: truncationScanBudget}, nil
+		}
+		scanned++
+		if !entrypointAllowed(node, filter, req.IncludeTests) {
+			continue
+		}
+		kinds := entrypointKinds(node)
+		if len(kinds) == 0 {
+			continue
+		}
+		edges, err := readInEdges(ctx, s.store, node.ID)
 		if err != nil {
 			return toolscontract.FindEntrypointsResult{}, err
 		}
-		for _, node := range nodes {
-			if scanned >= budget {
-				return toolscontract.FindEntrypointsResult{Findings: findings, ScannedNodes: scanned, Truncated: true, TruncationReason: truncationScanBudget}, nil
-			}
-			scanned++
-			if !entrypointAllowed(node, req) {
-				continue
-			}
-			kinds := entrypointKinds(node)
-			if len(kinds) == 0 {
-				continue
-			}
-			edges, err := readInEdges(ctx, s.store, node.ID)
-			if err != nil {
-				return toolscontract.FindEntrypointsResult{}, err
-			}
-			findings = append(findings, toolscontract.EntrypointFinding{
-				Node:     nodeInfo(node),
-				Kinds:    kinds,
-				Evidence: entrypointEvidence(edges),
-			})
+		edges, err = filterEdgesByScope(ctx, s.store, edges, filter)
+		if err != nil {
+			return toolscontract.FindEntrypointsResult{}, err
 		}
+		findings = append(findings, toolscontract.EntrypointFinding{
+			Node:     nodeInfo(node),
+			Kinds:    kinds,
+			Evidence: entrypointEvidence(edges),
+		})
 	}
 	sort.SliceStable(findings, func(i, j int) bool { return findings[i].Node.ID < findings[j].Node.ID })
 	truncated := len(findings) > limit
@@ -146,16 +149,20 @@ func deadCodeFallback(ctx context.Context, store graph_store.ContextReader) ([]*
 	return out, nil
 }
 
-func entrypointAllowed(node *basetypes.Node, req toolscontract.FindEntrypointsRequest) bool {
-	return nodeAllowed(node, req.RepoPrefix, "", nil) && (req.IncludeTests || !isTestNode(node))
+func entrypointAllowed(node *basetypes.Node, filter toolscontract.ScopeFilter, includeTests bool) bool {
+	return nodeMatchesScopeFilter(node, filter) && (includeTests || !isTestNode(node))
 }
 
 func deadCodeAllowed(ctx context.Context, store graph_store.ContextReader, node *basetypes.Node, req toolscontract.DeadCodeCandidatesRequest) (bool, error) {
-	entryRequest := toolscontract.FindEntrypointsRequest{RepoPrefix: req.RepoPrefix, IncludeTests: req.IncludeTests, Limit: req.Limit}
-	if !entrypointAllowed(node, entryRequest) || len(entrypointKinds(node)) > 0 {
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	if !entrypointAllowed(node, filter, req.IncludeTests) || len(entrypointKinds(node)) > 0 {
 		return false, nil
 	}
 	edges, err := readInEdges(ctx, store, node.ID)
+	if err != nil {
+		return false, err
+	}
+	edges, err = filterEdgesByScope(ctx, store, edges, filter)
 	if err != nil {
 		return false, err
 	}

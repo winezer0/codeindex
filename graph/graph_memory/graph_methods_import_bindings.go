@@ -2,28 +2,51 @@ package graph_memory
 
 import (
 	"context"
+	"fmt"
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
-var _ graph_store.ImportBindingCleaner = (*Graph)(nil)
+var (
+	_ graph_store.ScopedImportBindingWriter  = (*Graph)(nil)
+	_ graph_store.ScopedImportBindingCleaner = (*Graph)(nil)
+	_ graph_store.ScopedImportBindingReader  = (*Graph)(nil)
+)
 
-// ReplaceImportBindingsContext replaces all bindings produced by one source file.
-func (g *Graph) ReplaceImportBindingsContext(ctx context.Context, repoPrefix, filePath string, bindings []graph_store.ImportBinding) error {
+// ReplaceImportBindingsInScopeContext replaces bindings within one complete code scope.
+func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return err
+	}
+	if err := g.RegisterScopeContext(ctx, codeScope); err != nil {
+		return err
+	}
+	canonicalPath, err := scope.NormalizeRepositoryPath(filePath)
+	if err != nil {
 		return err
 	}
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
-	key := importBindingFileKey(repoPrefix, filePath)
+	key := scopedImportBindingFileKey(codeScope.ScopeID, canonicalPath)
 	if len(bindings) == 0 {
 		delete(g.importBindings, key)
 		return nil
 	}
 	stored := make([]graph_store.ImportBinding, len(bindings))
-	copy(stored, bindings)
+	for i, binding := range bindings {
+		var scopeErr error
+		stored[i], scopeErr = applyImportBindingScope(binding, codeScope)
+		if scopeErr != nil {
+			return scopeErr
+		}
+		stored[i].FilePath = canonicalPath
+	}
 	g.importBindings[key] = stored
 	return ctx.Err()
 }
@@ -60,26 +83,55 @@ func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
 	return bindings
 }
 
-// DeleteImportBindingsContext removes bindings for one repository file.
-func (g *Graph) DeleteImportBindingsContext(ctx context.Context, repoPrefix, filePath string) error {
+func (g *Graph) DeleteImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) error {
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return err
+	}
+	if _, err := g.requireRegisteredScope(codeScope.ScopeID); err != nil {
+		return err
+	}
+	canonicalPath, err := scope.NormalizeRepositoryPath(filePath)
+	if err != nil {
 		return err
 	}
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
-	delete(g.importBindings, importBindingFileKey(repoPrefix, filePath))
+	delete(g.importBindings, scopedImportBindingFileKey(codeScope.ScopeID, canonicalPath))
 	return ctx.Err()
 }
 
-// UpsertImportBindingsContext replaces bindings with the same source location.
-func (g *Graph) UpsertImportBindingsContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
+func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	for _, binding := range bindings {
+		if binding.ScopeID == "" || binding.ProjectID == "" {
+			return fmt.Errorf("import binding: scope ID and project ID are required")
+		}
+		if _, err := g.requireRegisteredScope(binding.ScopeID); err != nil {
+			return err
+		}
 	}
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
 	for _, binding := range bindings {
-		key := importBindingFileKey(binding.RepoPrefix, binding.FilePath)
+		codeScope, err := g.requireRegisteredScope(binding.ScopeID)
+		if err != nil {
+			return err
+		}
+		binding, err = applyImportBindingScope(binding, codeScope)
+		if err != nil {
+			return err
+		}
+		canonicalPath, err := scope.NormalizeRepositoryPath(binding.FilePath)
+		if err != nil {
+			return err
+		}
+		binding.FilePath = canonicalPath
+		key := scopedImportBindingFileKey(binding.ScopeID, binding.FilePath)
 		current := g.importBindings[key]
 		updated := false
 		for i := range current {
@@ -98,9 +150,8 @@ func (g *Graph) UpsertImportBindingsContext(ctx context.Context, bindings []grap
 	return ctx.Err()
 }
 
-// FindImportBindingContext finds a local import name in one source file.
-func (g *Graph) FindImportBindingContext(ctx context.Context, repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
-	bindings, err := g.ListImportBindingsContext(ctx, repoPrefix, projectID, filePath)
+func (g *Graph) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+	bindings, err := g.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
 	if err != nil {
 		return graph_store.ImportBinding{}, false, err
 	}
@@ -112,19 +163,23 @@ func (g *Graph) FindImportBindingContext(ctx context.Context, repoPrefix, projec
 	return graph_store.ImportBinding{}, false, nil
 }
 
-// ListImportBindingsContext returns file bindings in deterministic resolution order.
-func (g *Graph) ListImportBindingsContext(ctx context.Context, repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
+func (g *Graph) ListImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
 	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return nil, err
+	}
+	if _, err := g.requireRegisteredScope(codeScope.ScopeID); err != nil {
+		return nil, err
+	}
+	canonicalPath, err := scope.NormalizeRepositoryPath(filePath)
+	if err != nil {
 		return nil, err
 	}
 	g.importBindingsMu.RLock()
 	defer g.importBindingsMu.RUnlock()
-	bindings := make([]graph_store.ImportBinding, 0)
-	for _, binding := range g.importBindings[importBindingFileKey(repoPrefix, filePath)] {
-		if binding.ProjectID == projectID {
-			bindings = append(bindings, binding)
-		}
-	}
+	bindings := append([]graph_store.ImportBinding(nil), g.importBindings[scopedImportBindingFileKey(codeScope.ScopeID, canonicalPath)]...)
 	sort.Slice(bindings, func(i, j int) bool { return importBindingLess(bindings[i], bindings[j]) })
 	return bindings, ctx.Err()
 }
@@ -150,17 +205,49 @@ func importBindingPriority(source string) int {
 	}
 }
 
-func importBindingFileKey(repoPrefix, filePath string) string {
-	return repoPrefix + "\x00" + filePath
+func scopedImportBindingFileKey(scopeID, filePath string) string {
+	return "scope:" + scopeID + "\x00" + filePath
 }
 
-func (g *Graph) deleteImportBindingsForRepo(repoPrefix string) {
+func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
+	for _, pair := range []struct{ name, actual, expected string }{
+		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
+		{"repository ID", binding.RepositoryID, codeScope.RepositoryID},
+		{"scope ID", binding.ScopeID, codeScope.ScopeID},
+		{"repo prefix", binding.RepoPrefix, codeScope.RepoPrefix},
+		{"project ID", binding.ProjectID, codeScope.ProjectID},
+	} {
+		if pair.actual != "" && pair.actual != pair.expected {
+			return graph_store.ImportBinding{}, fmt.Errorf("import binding: %s does not match code scope", pair.name)
+		}
+	}
+	binding.WorkspaceID = codeScope.WorkspaceID
+	binding.RepositoryID = codeScope.RepositoryID
+	binding.ScopeID = codeScope.ScopeID
+	binding.RepoPrefix = codeScope.RepoPrefix
+	binding.ProjectID = codeScope.ProjectID
+	return binding, nil
+}
+
+func (g *Graph) deleteImportBindingsForScopes(scopeIDs map[string]struct{}) {
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
-	prefix := repoPrefix + "\x00"
-	for key := range g.importBindings {
-		if len(key) >= len(prefix) && key[:len(prefix)] == prefix {
+	for key, bindings := range g.importBindings {
+		kept := bindings[:0]
+		for _, binding := range bindings {
+			if binding.ResolutionSource == basetypes.ImportBindingSourceUserConfig {
+				kept = append(kept, binding)
+				continue
+			}
+			if hasScope(scopeIDs, binding.ScopeID) {
+				continue
+			}
+			kept = append(kept, binding)
+		}
+		if len(kept) == 0 {
 			delete(g.importBindings, key)
+		} else {
+			g.importBindings[key] = kept
 		}
 	}
 }

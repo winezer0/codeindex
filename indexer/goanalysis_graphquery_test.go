@@ -25,7 +25,9 @@ func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
 	require.NoError(t, err)
 
 	provider := goanalysis.NewProvider(false, zap.NewNop())
-	result, err := provider.Enrich(context.Background(), graph, fixture)
+	scopedGraph, err := idx.ScopedGraph()
+	require.NoError(t, err)
+	result, err := provider.Enrich(context.Background(), scopedGraph, fixture)
 	require.NoError(t, err)
 	require.NotNil(t, result)
 

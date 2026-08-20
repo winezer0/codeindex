@@ -2,6 +2,7 @@ package indexer
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"go.uber.org/zap"
@@ -158,7 +159,7 @@ func countCrossRepoContracts(result matching.MatchResult) int {
 }
 
 func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
-	writer, ok := idx.graph.(graph_store.ImportBindingWriter)
+	writer, ok := idx.graph.(graph_store.ScopedImportBindingWriter)
 	if !ok || idx.semanticMgr == nil || idx.prectx == nil {
 		return nil
 	}
@@ -173,7 +174,11 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 			continue
 		}
 		projectID := idx.projectIDForRelPath(binding.FilePath)
-		stored = append(stored, graph_store.ImportBinding{RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
+		scopeID, err := idx.scopeIDForProject(projectID)
+		if err != nil {
+			return fmt.Errorf("build Go import binding scope: %w", err)
+		}
+		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, RepositoryID: idx.prectx.Repo.RepositoryID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
 	}
-	return writer.UpsertImportBindingsContext(ctx, stored)
+	return writer.UpsertImportBindingsInScopeContext(ctx, stored)
 }

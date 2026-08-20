@@ -4,12 +4,13 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // New creates a brand-new empty in-memory graph instance.
 func New() *Graph {
-	g := &Graph{importBindings: make(map[string][]graph_store.ImportBinding), resolutionGate: make(chan struct{}, 1)}
+	g := &Graph{importBindings: make(map[string][]graph_store.ImportBinding), scopes: make(map[string]scope.CodeScope), scopesByTuple: make(map[scopeTuple]string), resolutionGate: make(chan struct{}, 1)}
 	g.resolutionGate <- struct{}{}
 	// Initialize all data shards
 	for i := range g.shards {
@@ -83,7 +84,7 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 			// paths route through applyPkgName which always stamps
 			// the active idx.repoPrefix on the new node) and previously
 			// caused per-repo `byRepo[prefix]` to drain mid-warmup,
-			// breaking RepoStats / RepoMemoryEstimate / GetRepoNodes.
+			// breaking RepoStats / RepoMemoryEstimate / repository-filtered queries.
 			// Restore the old prefix on the new node so the bucket
 			// stays populated. The legitimate RepoPrefix-change case
 			// (snapshot prefix → new prefix because config moved) still

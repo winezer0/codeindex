@@ -41,12 +41,11 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
 
-	idx.applyIdentityScope(root, "services/order/main.go", result)
+	_, err := idx.applyIdentityScope(root, "services/order/main.go", result)
+	require.NoError(t, err)
 
 	parsedNode := basetypes.ParseUnifiedNodeID(node.ID)
-	require.Equal(t, "workspace-a", parsedNode.WorkspaceID)
-	require.Equal(t, "platform-repo", parsedNode.RepoPrefix)
-	require.Equal(t, "services/order", parsedNode.ProjectID)
+	require.NotEmpty(t, parsedNode.ScopeID)
 	require.NotEqual(t, oldID, node.ID)
 	require.Equal(t, node.ID, result.Edges[0].From)
 	require.Equal(t, node.ID, result.Edges[0].To)
@@ -54,9 +53,7 @@ func TestApplyIdentityScope_RewritesLocalIdentifiers(t *testing.T) {
 
 	parsedUnresolved := basetypes.ParseUnifiedNodeID(result.Edges[1].To)
 	require.False(t, parsedUnresolved.IsResolved)
-	require.Equal(t, "workspace-a", parsedUnresolved.WorkspaceID)
-	require.Equal(t, "platform-repo", parsedUnresolved.RepoPrefix)
-	require.Equal(t, "services/order", parsedUnresolved.ProjectID)
+	require.Equal(t, parsedNode.ScopeID, parsedUnresolved.ScopeID)
 }
 
 func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
@@ -72,7 +69,8 @@ func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	idx := &Indexer{repoPrefix: "repo-a", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
 
-	idx.applyIdentityScope(root, "main.go", result)
+	_, err := idx.applyIdentityScope(root, "main.go", result)
+	require.NoError(t, err)
 
 	require.Equal(t, externalID, result.Edges[0].To)
 }
@@ -102,11 +100,12 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	idx := &Indexer{repoPrefix: "platform-repo", workspaceID: "workspace-a"}
 	idx.Phase0PreScan(root)
 
-	idx.applyIdentityScope(root, node.FilePath, result)
+	_, err := idx.applyIdentityScope(root, node.FilePath, result)
+	require.NoError(t, err)
 
 	parsed := basetypes.ParseUnifiedNodeID(node.ID)
 	require.Equal(t, "services/order", node.ProjectID)
-	require.Equal(t, "services/order", parsed.ProjectID)
+	require.Equal(t, node.ScopeID, parsed.ScopeID)
 	require.Equal(t, "platform-repo", node.Meta[basetypes.MetaRepoPrefix])
 	require.Equal(t, "workspace-a", node.Meta[basetypes.MetaWorkspaceID])
 	require.Equal(t, "services/order", node.Meta[basetypes.MetaProjectID])
@@ -123,7 +122,8 @@ func TestApplyIdentityScopeNormalizesPathSeparators(t *testing.T) {
 		ConstValues: []*basetypes.ConstValue{{FilePath: `services\order\main.go`}},
 	}
 
-	repairs := idx.applyIdentityScope(root, "services/order/main.go", result)
+	repairs, err := idx.applyIdentityScope(root, "services/order/main.go", result)
+	require.NoError(t, err)
 	require.Equal(t, 3, repairs.Paths)
 	require.Greater(t, repairs.Total(), 0)
 	require.Equal(t, "services/order/main.go", result.Nodes[0].FilePath)

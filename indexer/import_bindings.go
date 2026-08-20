@@ -2,23 +2,28 @@ package indexer
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // persistParserImportBindings materializes syntax-level import facts for every language.
 func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, lang string, pc *basetypes.ParserContext, result *basetypes.ExtractionResult) error {
-	writer, ok := idx.graph.(graph_store.ImportBindingWriter)
+	scopedWriter, ok := idx.graph.(graph_store.ScopedImportBindingWriter)
 	if !ok || result == nil || pc == nil || pc.Workspace == nil {
 		return nil
 	}
+	if pc.Workspace.ScopeID == "" {
+		return fmt.Errorf("parser workspace scope_id is required for import bindings")
+	}
 	bindings := parserImportBindings(relPath, lang, pc, result.Edges)
-	return writer.ReplaceImportBindingsContext(ctx, pc.Workspace.RepoPrefix, relPath, bindings)
+	return scopedWriter.ReplaceImportBindingsInScopeContext(ctx, scope.CodeScope{WorkspaceID: pc.Workspace.WorkspaceID, RepositoryID: pc.Workspace.RepositoryID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, ScopeID: pc.Workspace.ScopeID}, relPath, bindings)
 }
 
 func parserImportBindings(relPath, lang string, pc *basetypes.ParserContext, edges []*basetypes.Edge) []graph_store.ImportBinding {
@@ -170,7 +175,7 @@ func newParserBinding(relPath, lang string, pc *basetypes.ParserContext, edge *b
 		ordinals[edge.Line]++
 		col = ordinals[edge.Line]
 	}
-	return graph_store.ImportBinding{RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, FilePath: relPath, Language: lang, ImportPath: path, LocalName: local, ImportedName: imported, DeclaredPackageName: imported, StartLine: edge.Line, StartCol: col, BindingKind: kind, ResolutionSource: source, Confidence: confidence}
+	return graph_store.ImportBinding{WorkspaceID: pc.Workspace.WorkspaceID, RepositoryID: pc.Workspace.RepositoryID, ScopeID: pc.Workspace.ScopeID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, FilePath: relPath, Language: lang, ImportPath: path, LocalName: local, ImportedName: imported, DeclaredPackageName: imported, StartLine: edge.Line, StartCol: col, BindingKind: kind, ResolutionSource: source, Confidence: confidence}
 }
 
 func parserBindingMeta(edge *basetypes.Edge) (int, string, string, string) {

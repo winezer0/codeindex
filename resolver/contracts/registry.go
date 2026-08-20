@@ -54,7 +54,7 @@ func ContractNodes(ctx context.Context, g graph_store.ContextReader, repoPrefix 
 		}
 		return out, nil
 	}
-	nodes, err := graph_store.ReadRepoNodesStrict(ctx, g, repoPrefix)
+	nodes, err := graph_store.ReadNodesByQueryStrict(ctx, g, graph_store.NodeQuery{RepoPrefixes: []string{repoPrefix}})
 	if err != nil {
 		return nil, err
 	}

@@ -44,7 +44,7 @@ func TestAddNode_Idempotent(t *testing.T) {
 	assert.Len(t, byFile, 1, "byFile must not duplicate")
 	byName := graph_testutil.NodesByName(t, context.Background(), g, "Foo")
 	assert.Len(t, byName, 1, "byName must not duplicate")
-	byRepo := graph_testutil.RepoNodes(t, context.Background(), g, "repo")
+	byRepo := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repo")
 	assert.Len(t, byRepo, 1, "byRepo must not duplicate")
 	assert.Equal(t, n, graph_testutil.NodeByQualName(t, context.Background(), g, "pkg.Foo"))
 }
@@ -144,8 +144,8 @@ func TestAddNode_MigrateBuckets(t *testing.T) {
 	assert.Len(t, graph_testutil.FileNodes(t, context.Background(), g, "new.go"), 1, "new bucket must have the entry")
 	assert.Empty(t, graph_testutil.NodesByName(t, context.Background(), g, "OldName"))
 	assert.Len(t, graph_testutil.NodesByName(t, context.Background(), g, "NewName"), 1)
-	assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "oldrepo"))
-	assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "newrepo"), 1)
+	assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "oldrepo"))
+	assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "newrepo"), 1)
 	assert.Nil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "pkg.Old"))
 	assert.NotNil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "pkg.New"))
 }
@@ -153,7 +153,7 @@ func TestAddNode_MigrateBuckets(t *testing.T) {
 // TestAddNode_PreservesPkgNameOnEmptyDowngrade pins the warmup bug where some paths
 // re-Added an existing repo-tagged node with PkgName="" — silently clearing it from
 // byRepo[prefix] without touching the underlying nodes map. The user-visible symptom:
-// per-repo queries (RepoStats / GetRepoNodes / RepoMemoryEstimate) for a repo whose
+// per-repo queries (RepoStats / structured node filtering / RepoMemoryEstimate) for a repo whose
 // nodes still existed in the graph returned empty. Defensive fix: a non-empty previous
 // PkgName is sticky — an empty new value is promoted to the previous value instead of
 // being allowed to silently peel the node out of its bucket.
@@ -164,7 +164,7 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 		FilePath: "myrepo/file.go", RepoPrefix: "myrepo",
 	}
 	g.AddNodeContext(context.Background(), original)
-	require.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "myrepo"), 1, "node must land in byRepo at first add")
+	require.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "myrepo"), 1, "node must land in repository-filtered query at first add")
 
 	// Re-add with empty PkgName (the buggy caller).
 	g.AddNodeContext(context.Background(), &basetypes.Node{
@@ -173,7 +173,7 @@ func TestAddNode_PreservesPkgNameOnEmptyDowngrade(t *testing.T) {
 		// PkgName intentionally empty.
 	})
 
-	assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "myrepo"), 1,
+	assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "myrepo"), 1,
 		"byRepo[myrepo] must still contain the node after empty-prefix re-add")
 	assert.NotNil(t, graph_testutil.Node(t, context.Background(), g, "myrepo/file.go::Foo"),
 		"node itself must still exist")

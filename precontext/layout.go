@@ -40,6 +40,9 @@ func ScanLayout(input ScanInput) *Layout {
 		if input.WorkspaceID != "" {
 			repoInfo.WorkspaceID = input.WorkspaceID
 		}
+		if input.RepositoryID != "" {
+			repoInfo.RepositoryID = input.RepositoryID
+		}
 		if layout.WorkspaceID == "" {
 			layout.WorkspaceID = repoInfo.WorkspaceID
 		}
@@ -48,6 +51,7 @@ func ScanLayout(input ScanInput) *Layout {
 			RootPath:     repoInfo.RootPath,
 			RepoPrefix:   repoInfo.RepoPrefix,
 			WorkspaceID:  repoInfo.WorkspaceID,
+			RepositoryID: repoInfo.RepositoryID,
 			PackageIndex: input.PackageIndex,
 			ProjectIndex: input.ProjectIndex,
 			ModuleIndex:  input.ModuleIndex,

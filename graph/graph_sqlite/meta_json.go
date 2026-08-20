@@ -3,17 +3,15 @@ package graph_sqlite
 import (
 	"bytes"
 	"database/sql"
-	"encoding/gob"
 	"encoding/json"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 )
 
 // Node / edge Meta is a map[string]any persisted in the `meta` column.
-// It is stored as JSON, not gob: JSON needs no per-call type-engine
-// compilation (the gob hot path recompiled its decoder on every edge,
-// which dominated cold-load CPU and allocation), and a JSON document is
-// human-readable and free of any custom binary versioning.
+// It is stored as JSON so the representation is deterministic, inspectable,
+// and free of a backend-specific binary type registry.
 //
 // JSON has one numeric type, so a naive json.Unmarshal into a
 // map[string]any widens every number to float64 and every []T to []any,
@@ -22,12 +20,11 @@ import (
 // document through metaWire — a typed DTO whose fields parse each known
 // key as its exact Go type — and normalises the open tail (Extra plus
 // nested maps) with a small key-type table. The in-memory map a caller
-// receives is byte-for-byte type-identical to what the old gob path
-// produced, so no reader changes.
+// receives preserves the established Go value types through the typed wire
+// representation.
 //
-// Existing on-disk stores still hold gob blobs; decodeMeta sniffs the
-// leading byte ('{' => JSON) and falls back to gob for legacy rows, which
-// migrate to JSON on their next write. No schema migration is required.
+// Non-JSON blobs are rejected. The schema contract requires a full rebuild
+// when the metadata representation changes.
 
 // metaWire is the decode-side DTO. Scalar fields are pointers so an absent
 // key (nil) is distinguished from a present zero value — comma-ok readers
@@ -61,8 +58,7 @@ type metaWire struct {
 	Count          *int     `json:"count,omitempty"`
 	CloneTokens    *int     `json:"clone_tokens,omitempty"`
 
-	// Nested enrichment maps (sidecar-primary; the meta map is the
-	// un-migrated / in-memory fallback). Decoded as plain maps then
+	// Nested enrichment maps. Decoded as plain maps then
 	// normalised via the key-type table so their integer children come
 	// back as int / int64 rather than float64.
 	Churn        map[string]any `json:"churn,omitempty"`
@@ -305,22 +301,19 @@ func encodeMeta(m map[string]any) ([]byte, error) {
 	return json.Marshal(m)
 }
 
-// decodeMeta reads a meta blob. New rows are JSON (routed through metaWire
-// for exact types); legacy rows are gob and decode through the fallback.
+// decodeMeta reads a JSON object through metaWire for exact Go types.
 func decodeMeta(b []byte) (map[string]any, error) {
 	if len(b) == 0 {
 		return nil, nil
 	}
-	if isJSONObject(b) {
-		var w metaWire
-		if err := json.Unmarshal(b, &w); err != nil {
-			// A gob blob whose first byte is '{' would land here; fall
-			// back rather than fail the row.
-			return decodeMetaGob(b)
-		}
-		return w.toMap(), nil
+	if !isJSONObject(b) {
+		return nil, fmt.Errorf("meta blob is not a JSON object")
 	}
-	return decodeMetaGob(b)
+	var w metaWire
+	if err := json.Unmarshal(b, &w); err != nil {
+		return nil, err
+	}
+	return w.toMap(), nil
 }
 
 // isJSONObject reports whether b looks like a JSON object (the only shape
@@ -337,14 +330,6 @@ func isJSONObject(b []byte) bool {
 		}
 	}
 	return false
-}
-
-func decodeMetaGob(b []byte) (map[string]any, error) {
-	var m map[string]any
-	if err := gob.NewDecoder(bytes.NewReader(b)).Decode(&m); err != nil {
-		return nil, err
-	}
-	return m, nil
 }
 
 // -- promoted node columns ------------------------------------------------
@@ -365,69 +350,6 @@ var promotedMetaColumns = []struct {
 	{basetypes.MetaVisibility, "visibility TEXT"},
 	{basetypes.MetaDoc, "doc TEXT"},
 	{"pkg_name", "pkg_name TEXT NOT NULL DEFAULT ''"},
-}
-
-var structuredNodeColumns = []struct {
-	name string
-	ddl  string
-}{
-	{"start_col", "start_col INTEGER NOT NULL DEFAULT 0"},
-	{"end_col", "end_col INTEGER NOT NULL DEFAULT 0"},
-	{"project_id", "project_id TEXT NOT NULL DEFAULT '.'"},
-	{"ecosys", "ecosys TEXT NOT NULL DEFAULT ''"},
-	{"arg_count", "arg_count TEXT"},
-}
-
-// ensureNodeColumns adds the promoted columns to a nodes table created
-// before they existed. A fresh DB already has them from the DDL, so this is
-// a no-op; an older DB is altered in place (ADD COLUMN defaults to NULL).
-func ensureNodeColumns(db *sql.DB) error {
-	rows, err := db.Query(`PRAGMA table_info(nodes)`)
-	if err != nil {
-		return err
-	}
-	existing := make(map[string]bool)
-	for rows.Next() {
-		var (
-			cid, notnull, pk int
-			name, ctype      string
-			dflt             sql.NullString
-		)
-		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		existing[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	_ = rows.Close()
-	columns := append(structuredNodeColumns, promotedMetaColumns...)
-	for _, c := range columns {
-		if existing[c.name] {
-			continue
-		}
-		if _, err := db.Exec(`ALTER TABLE nodes ADD COLUMN ` + c.ddl); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// ensureNodeQualIndex replaces legacy QualName uniqueness with a scoped lookup index.
-func ensureNodeQualIndex(db *sql.DB) error {
-	if _, err := db.Exec(`DROP INDEX IF EXISTS nodes_by_qual`); err != nil {
-		return err
-	}
-	if _, err := db.Exec(`DROP INDEX IF EXISTS nodes_by_scoped_qual`); err != nil {
-		return err
-	}
-	_, err := db.Exec(`CREATE INDEX IF NOT EXISTS nodes_by_scoped_qual
-		ON nodes(workspace_id, repo_prefix, project_id, language, qual_name)
-		WHERE qual_name <> ''`)
-	return err
 }
 
 // extractPromotedMeta splits the promoted keys out of m into typed column
@@ -474,8 +396,7 @@ func extractPromotedMeta(m map[string]any) (sig, vis, doc sql.NullString, rest m
 }
 
 // restorePromotedMeta writes the non-NULL promoted columns back into the
-// node's Meta. A NULL column is left alone so a legacy gob row's blob value
-// survives.
+// node's Meta. A NULL column is left alone when no promoted value was stored.
 func restorePromotedMeta(n *basetypes.Node, sig, vis, doc sql.NullString) {
 	if !sig.Valid && !vis.Valid && !doc.Valid {
 		return

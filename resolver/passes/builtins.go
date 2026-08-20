@@ -25,6 +25,11 @@ func ResolveBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int
 		}
 		if builtin.IsBuiltin(basetypes.LanguageGo, target) {
 			tn := builtin.MakeToNode(basetypes.LanguageGo, target)
+			fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
+			if err != nil {
+				return count, err
+			}
+			inheritExternalScope(&tn, fallback)
 			canonID := tn.ToNodeID()
 			changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
 			if err != nil {
@@ -38,7 +43,7 @@ func ResolveBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int
 				return count, err
 			}
 			if node == nil {
-				if err := g.AddNodeContext(ctx, &basetypes.Node{
+				node = &basetypes.Node{
 					ID:       canonID,
 					Kind:     tn.NodeKind,
 					Name:     tn.Name,
@@ -46,7 +51,12 @@ func ResolveBuiltins(ctx context.Context, g graph_store.ContextGraphWriter) (int
 					Meta: map[string]any{
 						basetypes.MetaBuiltin: true,
 					},
-				}); err != nil {
+				}
+				registry, _ := g.(graph_store.ScopeRegistry)
+				if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
+					return count, err
+				}
+				if err := g.AddNodeContext(ctx, node); err != nil {
 					return count, err
 				}
 			}

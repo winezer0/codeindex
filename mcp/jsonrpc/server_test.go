@@ -180,7 +180,8 @@ func canceledContext() context.Context {
 }
 
 func expiredContext() context.Context {
-	ctx, _ := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	cancel()
 	return ctx
 }
 

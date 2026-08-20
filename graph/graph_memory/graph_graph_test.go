@@ -169,17 +169,16 @@ func TestValidNodeKind(t *testing.T) {
 }
 
 func makeRepoNode(id, name string, kind basetypes.NodeKind, file, lang, repo string) *basetypes.Node {
-	return &basetypes.Node{
-		ID:         id,
-		Kind:       kind,
-		Name:       name,
-		QualName:   repo + "." + name,
-		FilePath:   file,
-		StartLine:  1,
-		EndLine:    10,
-		Language:   lang,
-		RepoPrefix: repo,
-	}
+	return stampMemoryTestNode(&basetypes.Node{
+		ID:        id,
+		Kind:      kind,
+		Name:      name,
+		QualName:  repo + "." + name,
+		FilePath:  file,
+		StartLine: 1,
+		EndLine:   10,
+		Language:  lang,
+	}, repo)
 }
 
 func TestAddNode_ByRepoIndex(t *testing.T) {
@@ -191,9 +190,9 @@ func TestAddNode_ByRepoIndex(t *testing.T) {
 	g.AddNodeContext(context.Background(), n2)
 	g.AddNodeContext(context.Background(), n3)
 
-	repoANodes := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
+	repoANodes := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA")
 	assert.Len(t, repoANodes, 2)
-	repoBNodes := graph_testutil.RepoNodes(t, context.Background(), g, "repoB")
+	repoBNodes := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoB")
 	assert.Len(t, repoBNodes, 1)
 	assert.Equal(t, "Bar", repoBNodes[0].Name)
 }
@@ -204,23 +203,23 @@ func TestAddNode_EmptyPkgName(t *testing.T) {
 	g.AddNodeContext(context.Background(), n)
 
 	// Nodes without PkgName should not appear in byRepo.
-	assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, ""))
-	assert.Empty(t, graph_testutil.RepoPrefixes(t, context.Background(), g))
+	assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, ""))
+	assert.Empty(t, graph_testutil.RepoPrefixValues(t, context.Background(), g))
 }
 
-func TestGetRepoNodes_ReturnsCopy(t *testing.T) {
+func TestQueryNodesByRepoPrefix_ReturnsCopy(t *testing.T) {
 	g := New()
 	n := makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA")
 	g.AddNodeContext(context.Background(), n)
 
-	nodes := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
+	nodes := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA")
 	nodes[0] = nil // mutate the returned slice
-	assert.NotNil(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA")[0], "GetRepoNodes should return a copy")
+	assert.NotNil(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA")[0], "query result should be a copy")
 }
 
-func TestGetRepoNodes_NotFound(t *testing.T) {
+func TestQueryNodesByRepoPrefix_NotFound(t *testing.T) {
 	g := New()
-	assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "nonexistent"))
+	assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "nonexistent"))
 }
 
 func TestEvictRepo(t *testing.T) {
@@ -237,18 +236,18 @@ func TestEvictRepo(t *testing.T) {
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: nA1.ID, To: nB1.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", Line: 2, CrossRepo: true})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: nB1.ID, To: nA2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoB/b.go", Line: 3, CrossRepo: true})
 
-	nodesRm, edgesRm, _ := g.EvictRepoContext(context.Background(), "repoA")
+	nodesRm, edgesRm, _ := g.EvictRepoContext(context.Background(), memoryTestRepositoryScope("repoA"))
 	assert.Equal(t, 2, nodesRm)
 	assert.Equal(t, 3, edgesRm) // all 3 edges reference repoA nodes
 
 	// repoA nodes gone.
 	assert.Nil(t, graph_testutil.Node(t, context.Background(), g, "repoA/a.go::Foo"))
 	assert.Nil(t, graph_testutil.Node(t, context.Background(), g, "repoA/a.go::Bar"))
-	assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"))
+	assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA"))
 
 	// repoB node still present.
 	assert.NotNil(t, graph_testutil.Node(t, context.Background(), g, "repoB/b.go::Baz"))
-	assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoB"), 1)
+	assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoB"), 1)
 
 	// byName cleaned for evicted nodes.
 	assert.Empty(t, graph_testutil.NodesByName(t, context.Background(), g, "Foo"))
@@ -262,7 +261,7 @@ func TestEvictRepo(t *testing.T) {
 
 func TestEvictRepo_NoNodes(t *testing.T) {
 	g := New()
-	n, e, _ := g.EvictRepoContext(context.Background(), "nonexistent")
+	n, e, _ := g.EvictRepoContext(context.Background(), memoryTestRepositoryScope("nonexistent"))
 	assert.Equal(t, 0, n)
 	assert.Equal(t, 0, e)
 }
@@ -273,7 +272,7 @@ func TestEvictRepo_QualNameCleaned(t *testing.T) {
 	g.AddNodeContext(context.Background(), n)
 
 	assert.NotNil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "repoA.Foo"))
-	g.EvictRepoContext(context.Background(), "repoA")
+	g.EvictRepoContext(context.Background(), memoryTestRepositoryScope("repoA"))
 	assert.Nil(t, graph_testutil.NodeByQualName(t, context.Background(), g, "repoA.Foo"))
 }
 
@@ -311,20 +310,20 @@ func TestRepoStats_Empty(t *testing.T) {
 	assert.Empty(t, stats)
 }
 
-func TestRepoPrefixes(t *testing.T) {
+func TestQueryRepoPrefixValues(t *testing.T) {
 	g := New()
 	g.AddNodeContext(context.Background(), makeRepoNode("repoA/a.go::Foo", "Foo", basetypes.KindFunction, "repoA/a.go", "go", "repoA"))
 	g.AddNodeContext(context.Background(), makeRepoNode("repoB/b.go::Bar", "Bar", basetypes.KindFunction, "repoB/b.go", "go", "repoB"))
 	g.AddNodeContext(context.Background(), makeRepoNode("repoA/c.go::Baz", "Baz", basetypes.KindFunction, "repoA/c.go", "go", "repoA"))
 
-	prefixes := graph_testutil.RepoPrefixes(t, context.Background(), g)
+	prefixes := graph_testutil.RepoPrefixValues(t, context.Background(), g)
 	assert.Len(t, prefixes, 2)
 	assert.ElementsMatch(t, []string{"repoA", "repoB"}, prefixes)
 }
 
-func TestRepoPrefixes_Empty(t *testing.T) {
+func TestQueryRepoPrefixValues_Empty(t *testing.T) {
 	g := New()
-	assert.Empty(t, graph_testutil.RepoPrefixes(t, context.Background(), g))
+	assert.Empty(t, graph_testutil.RepoPrefixValues(t, context.Background(), g))
 }
 
 func TestEvictFile_CleansByRepoIndex(t *testing.T) {
@@ -334,12 +333,12 @@ func TestEvictFile_CleansByRepoIndex(t *testing.T) {
 	g.AddNodeContext(context.Background(), n1)
 	g.AddNodeContext(context.Background(), n2)
 
-	assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"), 2)
+	assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA"), 2)
 
 	g.EvictFileContext(context.Background(), "repoA/a.go")
 
 	// Only n2 should remain in byRepo.
-	repoNodes := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
+	repoNodes := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA")
 	require.Len(t, repoNodes, 1)
 	assert.Equal(t, "Bar", repoNodes[0].Name)
 }
@@ -351,14 +350,14 @@ func TestEvictFile_CleansByRepoIndex_LastNode(t *testing.T) {
 
 	g.EvictFileContext(context.Background(), "repoA/a.go")
 
-	assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"))
-	assert.Empty(t, graph_testutil.RepoPrefixes(t, context.Background(), g))
+	assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA"))
+	assert.Empty(t, graph_testutil.RepoPrefixValues(t, context.Background(), g))
 }
 
 // Feature: multi-repo-support, Property 7: Per-repo index correctness
 
-// TestPropertyPerRepoIndexCorrectness verifies that GetRepoNodes returns exactly
-// nodes with a matching RepoPrefix, and the union of all GetRepoNodes results equals
+// TestPropertyPerRepoIndexCorrectness verifies that the structured repository query returns exactly
+// nodes with a matching RepoPrefix, and the union of all query results equals
 // all nodes that have a RepoPrefix.
 func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 	t.Run("TwoRepos", func(t *testing.T) {
@@ -370,22 +369,22 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		g.AddNodeContext(context.Background(), n2)
 		g.AddNodeContext(context.Background(), n3)
 
-		// GetRepoNodes returns exactly matching nodes
-		repoA := graph_testutil.RepoNodes(t, context.Background(), g, "repoA")
+		// Repository filtering returns exactly matching nodes.
+		repoA := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA")
 		assert.Len(t, repoA, 2)
 		for _, n := range repoA {
 			assert.Equal(t, "repoA", n.RepoPrefix)
 		}
 
-		repoB := graph_testutil.RepoNodes(t, context.Background(), g, "repoB")
+		repoB := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoB")
 		assert.Len(t, repoB, 1)
 		assert.Equal(t, "repoB", repoB[0].RepoPrefix)
 
-		// Union of all GetRepoNodes equals all nodes with RepoPrefix
-		prefixes := graph_testutil.RepoPrefixes(t, context.Background(), g)
+		// Union of all repository-filtered queries equals all nodes with RepoPrefix.
+		prefixes := graph_testutil.RepoPrefixValues(t, context.Background(), g)
 		unionIDs := make(map[string]bool)
 		for _, p := range prefixes {
-			for _, n := range graph_testutil.RepoNodes(t, context.Background(), g, p) {
+			for _, n := range graph_testutil.NodesByRepoPrefix(t, context.Background(), g, p) {
 				unionIDs[n.ID] = true
 			}
 		}
@@ -414,7 +413,7 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		}
 
 		for prefix, wantIDs := range expected {
-			got := graph_testutil.RepoNodes(t, context.Background(), g, prefix)
+			got := graph_testutil.NodesByRepoPrefix(t, context.Background(), g, prefix)
 			gotIDs := make([]string, len(got))
 			for i, n := range got {
 				gotIDs[i] = n.ID
@@ -432,9 +431,9 @@ func TestPropertyPerRepoIndexCorrectness(t *testing.T) {
 		g.AddNodeContext(context.Background(), n2)
 		g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n1.ID, To: n2.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
 
-		// Edices don't affect GetRepoNodes correctness
-		assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"), 1)
-		assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoB"), 1)
+		// Edges don't affect repository-filtered node query correctness.
+		assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA"), 1)
+		assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoB"), 1)
 	})
 }
 
@@ -453,10 +452,10 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 		g.AddNodeContext(context.Background(), n3)
 		g.AddEdgeContext(context.Background(), &basetypes.Edge{From: n1.ID, To: n3.ID, Kind: basetypes.EdgeCalls, SourceFile: "repoA/a.go", CrossRepo: true})
 
-		nodesRm, _, _ := g.EvictRepoContext(context.Background(), "repoA")
+		nodesRm, _, _ := g.EvictRepoContext(context.Background(), memoryTestRepositoryScope("repoA"))
 		assert.Equal(t, 2, nodesRm)
-		assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoA"))
-		assert.Len(t, graph_testutil.RepoNodes(t, context.Background(), g, "repoB"), 1)
+		assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoA"))
+		assert.Len(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "repoB"), 1)
 
 		// No nodes with evicted prefix remain
 		for _, n := range graph_testutil.AllNodes(t, context.Background(), g) {
@@ -485,14 +484,14 @@ func TestPropertyRepoEvictionCompleteness(t *testing.T) {
 		}
 
 		otherCounts := map[string]int{
-			"alpha": len(graph_testutil.RepoNodes(t, context.Background(), g, "alpha")),
-			"gamma": len(graph_testutil.RepoNodes(t, context.Background(), g, "gamma")),
+			"alpha": len(graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "alpha")),
+			"gamma": len(graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "gamma")),
 		}
 
-		nodesRm, _, _ := g.EvictRepoContext(context.Background(), "beta")
+		nodesRm, _, _ := g.EvictRepoContext(context.Background(), memoryTestRepositoryScope("beta"))
 		assert.Equal(t, 3, nodesRm)
-		assert.Empty(t, graph_testutil.RepoNodes(t, context.Background(), g, "beta"))
-		assert.Equal(t, otherCounts["alpha"], len(graph_testutil.RepoNodes(t, context.Background(), g, "alpha")))
-		assert.Equal(t, otherCounts["gamma"], len(graph_testutil.RepoNodes(t, context.Background(), g, "gamma")))
+		assert.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "beta"))
+		assert.Equal(t, otherCounts["alpha"], len(graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "alpha")))
+		assert.Equal(t, otherCounts["gamma"], len(graph_testutil.NodesByRepoPrefix(t, context.Background(), g, "gamma")))
 	})
 }

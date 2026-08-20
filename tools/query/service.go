@@ -102,17 +102,19 @@ func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 		return toolscontract.NodeInfo{}
 	}
 	return toolscontract.NodeInfo{
-		ID:          n.ID,
-		Kind:        n.Kind,
-		Name:        n.Name,
-		QualName:    n.QualName,
-		FilePath:    n.FilePath,
-		StartLine:   n.StartLine,
-		EndLine:     n.EndLine,
-		Language:    n.Language,
-		RepoPrefix:  n.RepoPrefix,
-		WorkspaceID: n.WorkspaceID,
-		ProjectID:   n.ProjectID,
+		ID:           n.ID,
+		Kind:         n.Kind,
+		Name:         n.Name,
+		QualName:     n.QualName,
+		FilePath:     n.FilePath,
+		StartLine:    n.StartLine,
+		EndLine:      n.EndLine,
+		Language:     n.Language,
+		RepoPrefix:   n.RepoPrefix,
+		WorkspaceID:  n.WorkspaceID,
+		RepositoryID: n.RepositoryID,
+		ProjectID:    n.ProjectID,
+		ScopeID:      n.ScopeID,
 	}
 }
 
@@ -178,29 +180,33 @@ func nodeKindSet(kinds []basetypes.NodeKind) map[basetypes.NodeKind]bool {
 	return out
 }
 
-func (s *Service) resolveNode(ctx context.Context, query string) (*basetypes.Node, error) {
+func (s *Service) resolveNodeWithFilter(ctx context.Context, query string, filter toolscontract.ScopeFilter) (*basetypes.Node, error) {
 	if query == "" {
 		return nil, toolscontract.ErrEmptyQuery
 	}
 	if n, err := readNode(ctx, s.store, query); err != nil {
 		return nil, err
 	} else if n != nil {
-		return n, nil
+		if nodeMatchesScopeFilter(n, filter) {
+			return n, nil
+		}
+		return nil, toolscontract.ErrNodeNotFound
 	}
-	if n, err := readNodeByQualName(ctx, s.store, query); err != nil {
+	nodes, err := readScopedTextNodes(ctx, s.store, query, filter)
+	if err != nil {
 		return nil, err
-	} else if n != nil {
-		return n, nil
 	}
-	if nodes, err := readNodesByName(ctx, s.store, query); err != nil {
-		return nil, err
-	} else if len(nodes) > 0 {
-		sortNodes(nodes)
-		return nodes[0], nil
+	for _, node := range nodes {
+		if node != nil && node.QualName == query {
+			return node, nil
+		}
 	}
-	if nodes, err := readNodesContaining(ctx, s.store, query, 1); err != nil {
-		return nil, err
-	} else if len(nodes) > 0 {
+	for _, node := range nodes {
+		if node != nil && node.Name == query {
+			return node, nil
+		}
+	}
+	if len(nodes) > 0 {
 		return nodes[0], nil
 	}
 	return nil, toolscontract.ErrNodeNotFound

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -74,13 +75,17 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	assert.Equal(t, "example/pkg", node.PkgName)
 }
 
-// TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing verifies repo prefix fallback for hollow callers.
+// TestResolveSyntheticUnresolvedInheritsScopeWhenPkgNameMissing verifies scope propagation for hollow callers.
 func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testing.T) {
 	store := graph_memory.New()
-	store.AddNodeContext(context.Background(), &basetypes.Node{
+	scopeID, err := scope.BuildScopeID("workspace-a", "repository-a", ".")
+	require.NoError(t, err)
+	caller := &basetypes.Node{
 		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
-		FilePath: "repo/caller.go", RepoPrefix: "repo-a", Language: basetypes.LanguageGo,
-	})
+		FilePath: "repo/caller.go", RepoPrefix: "repo-a", WorkspaceID: "workspace-a",
+		RepositoryID: "repository-a", ProjectID: ".", ScopeID: scopeID, Language: basetypes.LanguageGo,
+	}
+	require.NoError(t, store.AddNodeContext(context.Background(), caller))
 	edge := &basetypes.Edge{
 		From: "caller",
 		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
@@ -93,7 +98,7 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 	require.Equal(t, 1, count)
 	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads).To)
 	assert.Equal(t, "repo-a", target.PkgName)
-	assert.Equal(t, "repo-a", target.RepoPrefix)
+	assert.Equal(t, scopeID, target.ScopeID)
 }
 
 // TestResolveSyntheticUnresolvedInheritsSourceFilePkgName verifies file context is used when caller node is absent.

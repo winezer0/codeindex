@@ -115,47 +115,6 @@ func (g *Graph) findNodesByName(name string) []*basetypes.Node {
 	return out
 }
 
-// FindNodesByNameInRepo queries nodes by short name within a given repo.
-// Matches: nodes belonging to the target repo, plus synthetic / stdlib nodes whose repo
-// prefix is empty — these empty-repo nodes are by convention treated as the same scope as
-// the target repo.
-//
-// Functionally equivalent to a full name query followed by repo filtering, but this
-// implementation skips the intermediate temporary slice, reducing memory overhead.
-// When repoPrefix is empty (single-repo graph), behavior is identical to FindNodesByName.
-func (g *Graph) findNodesByNameInRepo(name, repoPrefix string) []*basetypes.Node {
-	if repoPrefix == "" {
-		return g.findNodesByName(name)
-	}
-	// First pass: count matches that pass the repo filter. Counting in
-	// a separate pass keeps `out` right-sized even when ~95% of the
-	// byName bucket lives in unrelated repos.
-	total := 0
-	for _, s := range g.shards {
-		s.mu.RLock()
-		for _, n := range s.byName[name] {
-			if n.RepoPrefix == "" || n.RepoPrefix == repoPrefix {
-				total++
-			}
-		}
-		s.mu.RUnlock()
-	}
-	if total == 0 {
-		return nil
-	}
-	out := make([]*basetypes.Node, 0, total)
-	for _, s := range g.shards {
-		s.mu.RLock()
-		for _, n := range s.byName[name] {
-			if n.RepoPrefix == "" || n.RepoPrefix == repoPrefix {
-				out = append(out, n)
-			}
-		}
-		s.mu.RUnlock()
-	}
-	return out
-}
-
 // FindNodesByNameContaining performs a fuzzy node query: matches nodes whose name contains
 // the specified substring (case-insensitive). The in-memory side maintains no substring
 // index, so it iterates the exact-name-grouped index set directly; the cost is roughly

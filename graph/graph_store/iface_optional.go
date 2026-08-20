@@ -3,6 +3,7 @@ package graph_store
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -25,7 +26,7 @@ type ShadowBatchWriter interface {
 // visible until the new graph is complete and committed.
 type ScopedShadowLoadCapable interface {
 	ShadowLoadCapable
-	BeginShadowLoadForRepoContext(context.Context, string) error
+	BeginShadowLoadForRepoContext(context.Context, scope.RepositoryScope) error
 }
 
 // ScopedShadowBatchWriter allows sidecar import bindings to be committed in

@@ -13,6 +13,7 @@ import (
 type summaryCollector struct {
 	ctx    context.Context
 	err    error
+	filter toolscontract.ScopeFilter
 	budget queryBudget
 	stats  queryStats
 	result toolscontract.FileSummaryResult
@@ -32,10 +33,16 @@ func (s *Service) GetFileSummary(ctx context.Context, req toolscontract.FileSumm
 	}
 	collector := summaryCollector{
 		ctx:    ctx,
+		filter: requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language),
 		budget: normalizeBudget(req.Limit, 0, req.ScanBudget),
 		result: toolscontract.FileSummaryResult{FilePath: req.FilePath, KindCounts: make(map[string]int)},
 	}
 	nodes, graphEdges, err := fileSummaryGraph(ctx, s.store, req.FilePath)
+	if err != nil {
+		return toolscontract.FileSummaryResult{}, err
+	}
+	nodes = filterNodesByScope(nodes, collector.filter)
+	graphEdges, err = filterEdgesByScope(ctx, s.store, graphEdges, collector.filter)
 	if err != nil {
 		return toolscontract.FileSummaryResult{}, err
 	}
@@ -128,6 +135,11 @@ func (c *summaryCollector) collectFallbackEdges(
 		}
 		seenSources[id] = true
 		edges, err := readOutEdges(c.ctx, service.store, id)
+		if err != nil {
+			c.err = err
+			return
+		}
+		edges, err = filterEdgesByScope(c.ctx, service.store, edges, c.filter)
 		if err != nil {
 			c.err = err
 			return

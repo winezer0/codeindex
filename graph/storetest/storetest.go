@@ -21,6 +21,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/graphsidecar"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -28,6 +29,7 @@ import (
 // suite. All reads use the cancellation-aware ContextReader surface.
 type ConformanceStore interface {
 	graph_store.Store
+	graph_store.ContextNodeQueryReader
 	RepoMemoryEstimate(string) estimate.RepoMemoryEstimate
 	AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate
 }
@@ -39,6 +41,35 @@ type conformanceStore struct{ ConformanceStore }
 func newConformanceStore(t *testing.T, factory Factory) conformanceStore {
 	t.Helper()
 	return conformanceStore{ConformanceStore: factory(t)}
+}
+
+func registerConformanceSidecarScopes(t *testing.T, store ConformanceStore) (string, string) {
+	t.Helper()
+	registry, ok := store.(graph_store.ScopeRegistry)
+	if !ok {
+		t.Skip("sidecar backend must implement ScopeRegistry")
+	}
+	ids := make([]string, 2)
+	for i, label := range []string{"repoA", "repoB"} {
+		workspaceID := "conformance-workspace-" + label
+		repositoryID := "conformance-repository-" + label
+		id, err := scope.BuildScopeID(workspaceID, repositoryID, ".")
+		if err != nil {
+			t.Fatalf("BuildScopeID(%s): %v", label, err)
+		}
+		if err := registry.RegisterScopeContext(conformanceContext, scope.CodeScope{
+			ScopeID: id, WorkspaceID: workspaceID, RepositoryID: repositoryID,
+			RepoPrefix: label, ProjectID: ".",
+		}); err != nil {
+			t.Fatalf("RegisterScopeContext(%s): %v", label, err)
+		}
+		ids[i] = id
+	}
+	return ids[0], ids[1]
+}
+
+func conformanceRepositoryScope(repo string) scope.RepositoryScope {
+	return scope.RepositoryScope{WorkspaceID: "conformance-workspace-" + repo, RepositoryID: "conformance-repository-" + repo, RepoPrefix: repo}
 }
 
 func readNode(s graph_store.ContextReader, id string) *basetypes.Node {
@@ -146,17 +177,42 @@ func readRepoStats(s graph_store.ContextReader) map[string]graph_store.GraphStat
 	}
 	return v
 }
-func readRepoPrefixes(s graph_store.ContextReader) []string {
-	v, err := s.RepoPrefixesContext(conformanceContext)
+func readRepoPrefixValues(s graph_store.ContextReader) []string {
+	nodes, err := s.AllNodesContext(conformanceContext)
 	if err != nil {
 		panic(err)
 	}
+	seen := make(map[string]struct{})
+	for _, node := range nodes {
+		if node != nil && node.RepoPrefix != "" {
+			seen[node.RepoPrefix] = struct{}{}
+		}
+	}
+	v := make([]string, 0, len(seen))
+	for repo := range seen {
+		v = append(v, repo)
+	}
+	sort.Strings(v)
 	return v
 }
-func readRepoEdges(s graph_store.ContextReader, repo string) []*basetypes.Edge {
-	v, err := s.GetRepoEdgesContext(conformanceContext, repo)
+func readEdgesByRepoPrefix(s graph_store.ContextReader, repo string) []*basetypes.Edge {
+	if repo == "" {
+		return nil
+	}
+	nodes := readNodesByRepoPrefix(s, repo)
+	ids := make([]string, 0, len(nodes))
+	for _, node := range nodes {
+		if node != nil && node.ID != "" {
+			ids = append(ids, node.ID)
+		}
+	}
+	byNode, err := s.GetOutEdgesByNodeIDsContext(conformanceContext, ids)
 	if err != nil {
 		panic(err)
+	}
+	v := make([]*basetypes.Edge, 0)
+	for _, edges := range byNode {
+		v = append(v, edges...)
 	}
 	return v
 }
@@ -167,8 +223,15 @@ func readFileNodes(s graph_store.ContextReader, file string) []*basetypes.Node {
 	}
 	return v
 }
-func readRepoNodes(s graph_store.ContextReader, repo string) []*basetypes.Node {
-	v, err := s.GetRepoNodesContext(conformanceContext, repo)
+func readNodesByRepoPrefix(s graph_store.ContextReader, repo string) []*basetypes.Node {
+	if repo == "" {
+		return nil
+	}
+	reader, ok := s.(graph_store.ContextNodeQueryReader)
+	if !ok {
+		panic(graph_store.ErrContextReaderUnavailable)
+	}
+	v, err := reader.QueryNodesContext(conformanceContext, graph_store.NodeQuery{RepoPrefixes: []string{repo}})
 	if err != nil {
 		panic(err)
 	}
@@ -181,12 +244,15 @@ func readFindNodesByName(s graph_store.ContextReader, name string) []*basetypes.
 	}
 	return v
 }
-func readFindNodesByNameInRepo(s graph_store.ContextReader, name, repo string) []*basetypes.Node {
-	v, err := s.FindNodesByNameInRepoContext(conformanceContext, name, repo)
-	if err != nil {
-		panic(err)
+func readNodesByNameAndRepoPrefix(s graph_store.ContextReader, name, repo string) []*basetypes.Node {
+	v := readNodesByRepoPrefix(s, repo)
+	filtered := make([]*basetypes.Node, 0, len(v))
+	for _, node := range v {
+		if node != nil && node.Name == name {
+			filtered = append(filtered, node)
+		}
 	}
-	return v
+	return filtered
 }
 func readFindNodesByNameContaining(s graph_store.ContextReader, text string, limit int) []*basetypes.Node {
 	v, err := s.FindNodesByNameContainingContext(conformanceContext, text, limit)
@@ -234,15 +300,15 @@ func RunConformance(t *testing.T, factory Factory) {
 	t.Run("NodeAndEdgeCount", func(t *testing.T) { testNodeAndEdgeCount(t, factory) })
 	t.Run("AllNodesAndEdges", func(t *testing.T) { testAllNodesAndEdges(t, factory) })
 	t.Run("FindNodesByName", func(t *testing.T) { testFindNodesByName(t, factory) })
-	t.Run("FindNodesByNameInRepo", func(t *testing.T) { testFindNodesByNameInRepo(t, factory) })
+	t.Run("QueryNodesByNameAndRepoPrefix", func(t *testing.T) { testQueryNodesByNameAndRepoPrefix(t, factory) })
 	t.Run("FindNodesByNameContaining", func(t *testing.T) { testFindNodesByNameContaining(t, factory) })
 	t.Run("GetFileNodes", func(t *testing.T) { testGetFileNodes(t, factory) })
-	t.Run("GetRepoNodes", func(t *testing.T) { testGetRepoNodes(t, factory) })
-	t.Run("GetRepoEdges", func(t *testing.T) { testGetRepoEdges(t, factory) })
+	t.Run("QueryNodesByRepoPrefix", func(t *testing.T) { testQueryNodesByRepoPrefix(t, factory) })
+	t.Run("QueryEdgesByRepoPrefix", func(t *testing.T) { testQueryEdgesByRepoPrefix(t, factory) })
 	t.Run("GetNodeByQualName", func(t *testing.T) { testGetNodeByQualName(t, factory) })
 	t.Run("Stats", func(t *testing.T) { testStats(t, factory) })
 	t.Run("RepoStats", func(t *testing.T) { testRepoStats(t, factory) })
-	t.Run("RepoPrefixes", func(t *testing.T) { testRepoPrefixes(t, factory) })
+	t.Run("QueryRepoPrefixValues", func(t *testing.T) { testQueryRepoPrefixValues(t, factory) })
 	t.Run("SetEdgeProvenance", func(t *testing.T) { testSetEdgeProvenance(t, factory) })
 	t.Run("SetEdgeProvenanceBatch", func(t *testing.T) { testSetEdgeProvenanceBatch(t, factory) })
 	t.Run("ReindexEdge", func(t *testing.T) { testReindexEdge(t, factory) })
@@ -285,7 +351,16 @@ func mkNode(id, name, file string, kind basetypes.NodeKind) *basetypes.Node {
 
 func mkRepoNode(id, name, file, repo string, kind basetypes.NodeKind) *basetypes.Node {
 	n := mkNode(id, name, file, kind)
-	n.RepoPrefix = repo
+	repository := conformanceRepositoryScope(repo)
+	n.RepoPrefix = repository.RepoPrefix
+	n.WorkspaceID = repository.WorkspaceID
+	n.RepositoryID = repository.RepositoryID
+	n.ProjectID = "."
+	scopeID, err := scope.BuildScopeID(repository.WorkspaceID, repository.RepositoryID, n.ProjectID)
+	if err != nil {
+		panic(err)
+	}
+	n.ScopeID = scopeID
 	return n
 }
 
@@ -491,7 +566,7 @@ func testEvictRepo(t *testing.T, factory Factory) {
 	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
 	s.AddEdgeContext(conformanceContext, mkEdge("r1/a.go::Foo", "r1/b.go::Bar", basetypes.EdgeCalls))
 
-	nodesRemoved, edgesRemoved, err := s.EvictRepoContext(conformanceContext, "r1")
+	nodesRemoved, edgesRemoved, err := s.EvictRepoContext(conformanceContext, conformanceRepositoryScope("r1"))
 	if err != nil {
 		t.Fatalf("EvictRepo: %v", err)
 	}
@@ -512,7 +587,7 @@ func testEvictRepo(t *testing.T, factory Factory) {
 func testEvictRepoNoNodes(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
-	n, e, err := s.EvictRepoContext(conformanceContext, "nonexistent-repo")
+	n, e, err := s.EvictRepoContext(conformanceContext, conformanceRepositoryScope("nonexistent-repo"))
 	if err != nil {
 		t.Fatalf("EvictRepo: %v", err)
 	}
@@ -572,15 +647,15 @@ func testFindNodesByName(t *testing.T, factory Factory) {
 	}
 }
 
-func testFindNodesByNameInRepo(t *testing.T, factory Factory) {
+func testQueryNodesByNameAndRepoPrefix(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
 	s.AddNodeContext(conformanceContext, mkRepoNode("r2/a.go::Foo", "Foo", "r2/a.go", "r2", basetypes.KindFunction))
-	got := sortNodeIDs(readFindNodesByNameInRepo(s, "Foo", "r1"))
+	got := sortNodeIDs(readNodesByNameAndRepoPrefix(s, "Foo", "r1"))
 	want := []string{"r1/a.go::Foo"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("FindNodesByNameInRepo(Foo, r1) = %v, want %v", got, want)
+		t.Fatalf("QueryNodesByNameAndRepoPrefix(Foo, r1) = %v, want %v", got, want)
 	}
 }
 
@@ -637,27 +712,27 @@ func testGetFileNodes(t *testing.T, factory Factory) {
 	}
 }
 
-func testGetRepoNodes(t *testing.T, factory Factory) {
+func testQueryNodesByRepoPrefix(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
 	s.AddNodeContext(conformanceContext, mkRepoNode("r1/b.go::Bar", "Bar", "r1/b.go", "r1", basetypes.KindFunction))
 	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindFunction))
-	got := sortNodeIDs(readRepoNodes(s, "r1"))
+	got := sortNodeIDs(readNodesByRepoPrefix(s, "r1"))
 	want := []string{"r1/a.go::Foo", "r1/b.go::Bar"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatalf("GetRepoNodes(r1) = %v, want %v", got, want)
+		t.Fatalf("QueryNodesByRepoPrefix(r1) = %v, want %v", got, want)
 	}
 }
 
-// testGetRepoEdges asserts that GetRepoEdges returns every edge whose
+// testQueryEdgesByRepoPrefix asserts that the repository-filtered edge query returns every edge whose
 // SOURCE node carries the requested PkgName, regardless of where
 // the target lives �?same-repo intra edges, cross-repo edges (source
 // in r1 �?target in r2), AND UNRS::* targets all count. Edges
 // whose source is in a different repo (or unscoped) MUST NOT appear.
 // Empty prefix returns nil so callers don't accidentally fall through
 // to a full-graph scan.
-func testGetRepoEdges(t *testing.T, factory Factory) {
+func testQueryEdgesByRepoPrefix(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	// r1 has two nodes that originate outgoing edges; r2 has a target
@@ -680,34 +755,34 @@ func testGetRepoEdges(t *testing.T, factory Factory) {
 	// because the source is in r2.
 	s.AddEdgeContext(conformanceContext, mkEdge("r2/y.go::Qux", "r1/a.go::Foo", basetypes.EdgeCalls))
 
-	gotR1 := sortEdgeKeys(readRepoEdges(s, "r1"))
+	gotR1 := sortEdgeKeys(readEdgesByRepoPrefix(s, "r1"))
 	wantR1 := sortEdgeKeys([]*basetypes.Edge{
 		mkEdge("r1/a.go::Foo", "r1/b.go::Bar", basetypes.EdgeCalls),
 		mkEdge("r1/a.go::Foo", "r2/x.go::Baz", basetypes.EdgeCalls),
 		mkEdge("r1/b.go::Bar", "UNRS::Missing", basetypes.EdgeCalls),
 	})
 	if fmt.Sprint(gotR1) != fmt.Sprint(wantR1) {
-		t.Fatalf("GetRepoEdges(r1) =\n  %v\nwant\n  %v", gotR1, wantR1)
+		t.Fatalf("QueryEdgesByRepoPrefix(r1) =\n  %v\nwant\n  %v", gotR1, wantR1)
 	}
 
-	gotR2 := sortEdgeKeys(readRepoEdges(s, "r2"))
+	gotR2 := sortEdgeKeys(readEdgesByRepoPrefix(s, "r2"))
 	wantR2 := sortEdgeKeys([]*basetypes.Edge{
 		mkEdge("r2/y.go::Qux", "r2/x.go::Baz", basetypes.EdgeCalls),
 		mkEdge("r2/y.go::Qux", "r1/a.go::Foo", basetypes.EdgeCalls),
 	})
 	if fmt.Sprint(gotR2) != fmt.Sprint(wantR2) {
-		t.Fatalf("GetRepoEdges(r2) =\n  %v\nwant\n  %v", gotR2, wantR2)
+		t.Fatalf("QueryEdgesByRepoPrefix(r2) =\n  %v\nwant\n  %v", gotR2, wantR2)
 	}
 
 	// Empty prefix MUST return nothing (use AllEdges for the global
 	// view). Disk backends must not fall through to a full scan.
-	if got := readRepoEdges(s, ""); len(got) != 0 {
-		t.Fatalf("GetRepoEdges(\"\") = %d edges, want 0", len(got))
+	if got := readEdgesByRepoPrefix(s, ""); len(got) != 0 {
+		t.Fatalf("QueryEdgesByRepoPrefix(\"\") = %d edges, want 0", len(got))
 	}
 
 	// Unknown prefix MUST return empty (no panic, no fallthrough).
-	if got := readRepoEdges(s, "nope"); len(got) != 0 {
-		t.Fatalf("GetRepoEdges(nope) = %d edges, want 0", len(got))
+	if got := readEdgesByRepoPrefix(s, "nope"); len(got) != 0 {
+		t.Fatalf("QueryEdgesByRepoPrefix(nope) = %d edges, want 0", len(got))
 	}
 }
 
@@ -767,12 +842,12 @@ func testRepoStats(t *testing.T, factory Factory) {
 	}
 }
 
-func testRepoPrefixes(t *testing.T, factory Factory) {
+func testQueryRepoPrefixValues(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
 	s.AddNodeContext(conformanceContext, mkRepoNode("r1/a.go::Foo", "Foo", "r1/a.go", "r1", basetypes.KindFunction))
 	s.AddNodeContext(conformanceContext, mkRepoNode("r2/x.go::Baz", "Baz", "r2/x.go", "r2", basetypes.KindType))
-	got := readRepoPrefixes(s)
+	got := readRepoPrefixValues(s)
 	sort.Strings(got)
 	want := []string{"r1", "r2"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
@@ -1200,7 +1275,7 @@ func testEmptyStore(t *testing.T, factory Factory) {
 	if len(readAllEdges(s)) != 0 {
 		t.Fatalf("empty AllEdges nonzero")
 	}
-	if len(readRepoPrefixes(s)) != 0 {
+	if len(readRepoPrefixValues(s)) != 0 {
 		t.Fatalf("empty RepoPrefix nonzero")
 	}
 }
@@ -1745,6 +1820,7 @@ func testNodeFanAggregator(t *testing.T, factory Factory) {
 func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
+	scopeA, scopeB := registerConformanceSidecarScopes(t, s.ConformanceStore)
 	w, ok := s.ConformanceStore.(graphsidecar.ChurnWriter)
 	if !ok {
 		t.Skip("backend does not implement enrichment.ChurnWriter")
@@ -1755,10 +1831,10 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 	}
 
 	// Empty store + empty input are no-ops.
-	if got := r.ChurnRows("repoA"); len(got) != 0 {
+	if got := r.ChurnRows(scopeA); len(got) != 0 {
 		t.Fatalf("ChurnRows(empty store) = %v, want empty", got)
 	}
-	if err := w.BulkSetChurn("repoA", nil); err != nil {
+	if err := w.BulkSetChurn(scopeA, nil); err != nil {
 		t.Fatalf("BulkSetChurn(nil): %v", err)
 	}
 
@@ -1769,18 +1845,18 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 	rowsB := []graphsidecar.Churn{
 		{NodeID: "b.go::Bar", CommitCount: 9, AgeDays: 90, ChurnRate: 0.1, LastAuthor: "q@y"},
 	}
-	if err := w.BulkSetChurn("repoA", rowsA); err != nil {
+	if err := w.BulkSetChurn(scopeA, rowsA); err != nil {
 		t.Fatalf("BulkSetChurn(repoA): %v", err)
 	}
-	if err := w.BulkSetChurn("repoB", rowsB); err != nil {
+	if err := w.BulkSetChurn(scopeB, rowsB); err != nil {
 		t.Fatalf("BulkSetChurn(repoB): %v", err)
 	}
 
 	// Per-repo read isolation.
-	if got := r.ChurnRows("repoA"); len(got) != 2 {
+	if got := r.ChurnRows(scopeA); len(got) != 2 {
 		t.Fatalf("ChurnRows(repoA) len = %d, want 2", len(got))
 	}
-	if got := r.ChurnRows("repoB"); len(got) != 1 {
+	if got := r.ChurnRows(scopeB); len(got) != 1 {
 		t.Fatalf("ChurnRows(repoB) len = %d, want 1", len(got))
 	}
 	// Empty prefix returns ALL rows across repos.
@@ -1789,13 +1865,13 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 		t.Fatalf("ChurnRows(\"\") len = %d, want 3 (all repos)", len(all))
 	}
 
-	// Field round-trip + repo_prefix stamping.
+	// Field round-trip + scope_id stamping.
 	byID := map[string]graphsidecar.Churn{}
 	for _, e := range all {
 		byID[e.NodeID] = e
 	}
 	foo := byID["a.go"]
-	if foo.RepoPrefix != "repoA" || foo.CommitCount != 5 || foo.ChurnRate != 1.5 ||
+	if foo.ScopeID != scopeA || foo.CommitCount != 5 || foo.ChurnRate != 1.5 ||
 		foo.LastAuthor != "x@y" || foo.LastCommitAt != "2026-01-01T00:00:00Z" ||
 		foo.HeadSHA != "abc" || foo.Branch != "main" {
 		t.Fatalf("round-trip mismatch for a.go: %+v", foo)
@@ -1803,23 +1879,23 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 
 	// Idempotent overwrite (INSERT OR REPLACE on node_id).
 	rowsA[0].CommitCount = 99
-	if err := w.BulkSetChurn("repoA", rowsA[:1]); err != nil {
+	if err := w.BulkSetChurn(scopeA, rowsA[:1]); err != nil {
 		t.Fatalf("BulkSetChurn(overwrite): %v", err)
 	}
-	for _, e := range r.ChurnRows("repoA") {
+	for _, e := range r.ChurnRows(scopeA) {
 		if e.NodeID == "a.go" && e.CommitCount != 99 {
 			t.Fatalf("overwrite failed: a.go commit_count = %d, want 99", e.CommitCount)
 		}
 	}
 
 	// Delete.
-	if err := w.DeleteChurn([]string{"a.go", "a.go::Foo"}); err != nil {
+	if err := w.DeleteChurn(scopeA, []string{"a.go", "a.go::Foo"}); err != nil {
 		t.Fatalf("DeleteChurn: %v", err)
 	}
-	if got := r.ChurnRows("repoA"); len(got) != 0 {
+	if got := r.ChurnRows(scopeA); len(got) != 0 {
 		t.Fatalf("ChurnRows(repoA) after delete = %d, want 0", len(got))
 	}
-	if got := r.ChurnRows("repoB"); len(got) != 1 {
+	if got := r.ChurnRows(scopeB); len(got) != 1 {
 		t.Fatalf("DeleteChurn must not touch repoB: len = %d, want 1", len(got))
 	}
 }
@@ -1828,6 +1904,7 @@ func testChurnEnrichmentSidecar(t *testing.T, factory Factory) {
 func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
+	scopeA, scopeB := registerConformanceSidecarScopes(t, s.ConformanceStore)
 	w, ok := s.ConformanceStore.(graphsidecar.CoverageWriter)
 	if !ok {
 		t.Skip("backend does not implement enrichment.CoverageWriter")
@@ -1836,10 +1913,10 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 	if !ok {
 		t.Skip("backend implements enrichment.CoverageWriter but not CoverageReader")
 	}
-	if got := r.CoverageRows("repoA"); len(got) != 0 {
+	if got := r.CoverageRows(scopeA); len(got) != 0 {
 		t.Fatalf("CoverageRows(empty) = %v, want empty", got)
 	}
-	if err := w.BulkSetCoverage("repoA", nil); err != nil {
+	if err := w.BulkSetCoverage(scopeA, nil); err != nil {
 		t.Fatalf("BulkSetCoverage(nil): %v", err)
 	}
 	rowsA := []graphsidecar.Coverage{
@@ -1847,13 +1924,13 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 		{NodeID: "a.go::Bar", CoveragePct: 0, NumStmt: 3, Hit: 0},
 	}
 	rowsB := []graphsidecar.Coverage{{NodeID: "b.go::Baz", CoveragePct: 100, NumStmt: 1, Hit: 1}}
-	if err := w.BulkSetCoverage("repoA", rowsA); err != nil {
+	if err := w.BulkSetCoverage(scopeA, rowsA); err != nil {
 		t.Fatalf("BulkSetCoverage(repoA): %v", err)
 	}
-	if err := w.BulkSetCoverage("repoB", rowsB); err != nil {
+	if err := w.BulkSetCoverage(scopeB, rowsB); err != nil {
 		t.Fatalf("BulkSetCoverage(repoB): %v", err)
 	}
-	if got := r.CoverageRows("repoA"); len(got) != 2 {
+	if got := r.CoverageRows(scopeA); len(got) != 2 {
 		t.Fatalf("CoverageRows(repoA) = %d, want 2", len(got))
 	}
 	if got := r.CoverageRows(""); len(got) != 3 {
@@ -1864,25 +1941,25 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 		byID[e.NodeID] = e
 	}
 	foo := byID["a.go::Foo"]
-	if foo.RepoPrefix != "repoA" || foo.CoveragePct != 87.5 || foo.NumStmt != 8 || foo.Hit != 7 {
+	if foo.ScopeID != scopeA || foo.CoveragePct != 87.5 || foo.NumStmt != 8 || foo.Hit != 7 {
 		t.Fatalf("round-trip mismatch: %+v", foo)
 	}
 	rowsA[0].CoveragePct = 12.0
-	if err := w.BulkSetCoverage("repoA", rowsA[:1]); err != nil {
+	if err := w.BulkSetCoverage(scopeA, rowsA[:1]); err != nil {
 		t.Fatalf("overwrite: %v", err)
 	}
-	for _, e := range r.CoverageRows("repoA") {
+	for _, e := range r.CoverageRows(scopeA) {
 		if e.NodeID == "a.go::Foo" && e.CoveragePct != 12.0 {
 			t.Fatalf("overwrite failed: %v", e.CoveragePct)
 		}
 	}
-	if err := w.DeleteCoverage([]string{"a.go::Foo", "a.go::Bar"}); err != nil {
+	if err := w.DeleteCoverage(scopeA, []string{"a.go::Foo", "a.go::Bar"}); err != nil {
 		t.Fatalf("DeleteCoverage: %v", err)
 	}
-	if got := r.CoverageRows("repoA"); len(got) != 0 {
+	if got := r.CoverageRows(scopeA); len(got) != 0 {
 		t.Fatalf("after delete repoA = %d, want 0", len(got))
 	}
-	if got := r.CoverageRows("repoB"); len(got) != 1 {
+	if got := r.CoverageRows(scopeB); len(got) != 1 {
 		t.Fatalf("delete must not touch repoB: %d", len(got))
 	}
 }
@@ -1891,24 +1968,25 @@ func testCoverageEnrichmentSidecar(t *testing.T, factory Factory) {
 func testReleaseEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
+	scopeA, scopeB := registerConformanceSidecarScopes(t, s.ConformanceStore)
 	w, ok := s.ConformanceStore.(graphsidecar.ReleaseWriter)
 	if !ok {
 		t.Skip("backend does not implement enrichment.ReleaseWriter")
 	}
 	r := s.ConformanceStore.(graphsidecar.ReleaseReader)
-	if err := w.BulkSetReleases("repoA", nil); err != nil {
+	if err := w.BulkSetReleases(scopeA, nil); err != nil {
 		t.Fatalf("BulkSetReleases(nil): %v", err)
 	}
-	if err := w.BulkSetReleases("repoA", []graphsidecar.Release{
+	if err := w.BulkSetReleases(scopeA, []graphsidecar.Release{
 		{NodeID: "a.go", AddedIn: "v1.0.0"},
 		{NodeID: "b.go", AddedIn: "v1.2.0"},
 	}); err != nil {
 		t.Fatalf("BulkSetReleases(repoA): %v", err)
 	}
-	if err := w.BulkSetReleases("repoB", []graphsidecar.Release{{NodeID: "c.go", AddedIn: "v2.0.0"}}); err != nil {
+	if err := w.BulkSetReleases(scopeB, []graphsidecar.Release{{NodeID: "c.go", AddedIn: "v2.0.0"}}); err != nil {
 		t.Fatalf("BulkSetReleases(repoB): %v", err)
 	}
-	if got := r.ReleaseRows("repoA"); len(got) != 2 {
+	if got := r.ReleaseRows(scopeA); len(got) != 2 {
 		t.Fatalf("ReleaseRows(repoA) = %d, want 2", len(got))
 	}
 	if got := r.ReleaseRows(""); len(got) != 3 {
@@ -1918,16 +1996,16 @@ func testReleaseEnrichmentSidecar(t *testing.T, factory Factory) {
 	for _, e := range r.ReleaseRows("") {
 		byID[e.NodeID] = e
 	}
-	if byID["a.go"].AddedIn != "v1.0.0" || byID["a.go"].RepoPrefix != "repoA" {
+	if byID["a.go"].AddedIn != "v1.0.0" || byID["a.go"].ScopeID != scopeA {
 		t.Fatalf("round-trip mismatch: %+v", byID["a.go"])
 	}
-	if err := w.DeleteReleases([]string{"a.go", "b.go"}); err != nil {
+	if err := w.DeleteReleases(scopeA, []string{"a.go", "b.go"}); err != nil {
 		t.Fatalf("DeleteReleases: %v", err)
 	}
-	if got := r.ReleaseRows("repoA"); len(got) != 0 {
+	if got := r.ReleaseRows(scopeA); len(got) != 0 {
 		t.Fatalf("after delete repoA = %d, want 0", len(got))
 	}
-	if got := r.ReleaseRows("repoB"); len(got) != 1 {
+	if got := r.ReleaseRows(scopeB); len(got) != 1 {
 		t.Fatalf("delete must not touch repoB: %d", len(got))
 	}
 }
@@ -1936,24 +2014,25 @@ func testReleaseEnrichmentSidecar(t *testing.T, factory Factory) {
 func testBlameEnrichmentSidecar(t *testing.T, factory Factory) {
 	t.Helper()
 	s := newConformanceStore(t, factory)
+	scopeA, scopeB := registerConformanceSidecarScopes(t, s.ConformanceStore)
 	w, ok := s.ConformanceStore.(graphsidecar.BlameWriter)
 	if !ok {
 		t.Skip("backend does not implement enrichment.BlameWriter")
 	}
 	r := s.ConformanceStore.(graphsidecar.BlameReader)
-	if err := w.BulkSetBlame("repoA", nil); err != nil {
+	if err := w.BulkSetBlame(scopeA, nil); err != nil {
 		t.Fatalf("BulkSetBlame(nil): %v", err)
 	}
-	if err := w.BulkSetBlame("repoA", []graphsidecar.Blame{
+	if err := w.BulkSetBlame(scopeA, []graphsidecar.Blame{
 		{NodeID: "a.go::Foo", Commit: "abc", Email: "x@y", Timestamp: 1700000000},
 		{NodeID: "a.go::Bar", Commit: "def", Email: "z@y", Timestamp: 1700001000},
 	}); err != nil {
 		t.Fatalf("BulkSetBlame(repoA): %v", err)
 	}
-	if err := w.BulkSetBlame("repoB", []graphsidecar.Blame{{NodeID: "b.go::Baz", Commit: "ghi", Email: "q@y", Timestamp: 1700002000}}); err != nil {
+	if err := w.BulkSetBlame(scopeB, []graphsidecar.Blame{{NodeID: "b.go::Baz", Commit: "ghi", Email: "q@y", Timestamp: 1700002000}}); err != nil {
 		t.Fatalf("BulkSetBlame(repoB): %v", err)
 	}
-	if got := r.BlameRows("repoA"); len(got) != 2 {
+	if got := r.BlameRows(scopeA); len(got) != 2 {
 		t.Fatalf("BlameRows(repoA) = %d, want 2", len(got))
 	}
 	if got := r.BlameRows(""); len(got) != 3 {
@@ -1964,16 +2043,16 @@ func testBlameEnrichmentSidecar(t *testing.T, factory Factory) {
 		byID[e.NodeID] = e
 	}
 	foo := byID["a.go::Foo"]
-	if foo.RepoPrefix != "repoA" || foo.Commit != "abc" || foo.Email != "x@y" || foo.Timestamp != 1700000000 {
+	if foo.ScopeID != scopeA || foo.Commit != "abc" || foo.Email != "x@y" || foo.Timestamp != 1700000000 {
 		t.Fatalf("round-trip mismatch: %+v", foo)
 	}
-	if err := w.DeleteBlame([]string{"a.go::Foo", "a.go::Bar"}); err != nil {
+	if err := w.DeleteBlame(scopeA, []string{"a.go::Foo", "a.go::Bar"}); err != nil {
 		t.Fatalf("DeleteBlame: %v", err)
 	}
-	if got := r.BlameRows("repoA"); len(got) != 0 {
+	if got := r.BlameRows(scopeA); len(got) != 0 {
 		t.Fatalf("after delete repoA = %d, want 0", len(got))
 	}
-	if got := r.BlameRows("repoB"); len(got) != 1 {
+	if got := r.BlameRows(scopeB); len(got) != 1 {
 		t.Fatalf("delete must not touch repoB: %d", len(got))
 	}
 }

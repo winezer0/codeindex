@@ -93,7 +93,7 @@ replace example.com/lib => ./third_party/lib
 	require.NotNil(t, localFile)
 	require.Equal(t, "example.com/parent", localFile.RepoPrefix)
 	require.Equal(t, "third_party/lib", localFile.ProjectID)
-	require.Empty(t, graph_testutil.RepoNodes(t, context.Background(), graph, "example.com/lib"))
+	require.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), graph, "example.com/lib"))
 }
 
 func writeNestedRepoFile(t *testing.T, root, relPath, content string) {

@@ -9,7 +9,11 @@ import "context"
 //
 // This struct is the repository-side storage carrier for the freshness validation layer; per-file freshness information is stored in Merkle leaf hashes (salted file-content hashes) and the file-modification-time ledger.
 type RepoIndexState struct {
+	ScopeID           string // Complete project scope owning the freshness snapshot
+	WorkspaceID       string // Workspace owning the freshness snapshot
+	RepositoryID      string // Repository owning the freshness snapshot
 	RepoPrefix        string // Repository isolation prefix, distinguishing multiple repositories
+	ProjectID         string // Project within the repository, normally the root project for freshness
 	IndexedSHA        string // Git Commit SHA corresponding to the index time
 	Dirty             bool   // Whether the workspace had uncommitted modifications at indexing time
 	IndexedAt         int64  // Index completion timestamp, Unix seconds
