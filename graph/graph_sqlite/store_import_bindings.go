@@ -64,7 +64,7 @@ func (s *Store) DeleteImportBindingsInScopeContext(ctx context.Context, codeScop
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		return err
 	}
-	if _, err := s.requireRegisteredScope(codeScope.ScopeID); err != nil {
+	if _, err := s.requireRegisteredScopeContext(ctx, codeScope.ScopeID); err != nil {
 		return err
 	}
 	canonicalPath, err := canonicalImportPath(filePath)
@@ -85,7 +85,7 @@ func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 		if err := validateImportBinding(binding); err != nil {
 			return err
 		}
-		codeScope, err := s.requireRegisteredScope(binding.ScopeID)
+		codeScope, err := s.requireRegisteredScopeContext(ctx, binding.ScopeID)
 		if err != nil {
 			return err
 		}
@@ -96,7 +96,7 @@ func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 	}
 	canonicalBindings := make([]graph_store.ImportBinding, len(bindings))
 	for i, binding := range bindings {
-		codeScope, err := s.requireRegisteredScope(binding.ScopeID)
+		codeScope, err := s.requireRegisteredScopeContext(ctx, binding.ScopeID)
 		if err != nil {
 			return err
 		}
@@ -184,7 +184,7 @@ func (s *Store) FindImportBindingInScopeContext(ctx context.Context, codeScope s
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		return graph_store.ImportBinding{}, false, err
 	}
-	if _, err := s.requireRegisteredScope(codeScope.ScopeID); err != nil {
+	if _, err := s.requireRegisteredScopeContext(ctx, codeScope.ScopeID); err != nil {
 		return graph_store.ImportBinding{}, false, err
 	}
 	canonicalPath, err := canonicalImportPath(filePath)
@@ -207,7 +207,7 @@ func (s *Store) ListImportBindingsInScopeContext(ctx context.Context, codeScope 
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		return nil, err
 	}
-	if _, err := s.requireRegisteredScope(codeScope.ScopeID); err != nil {
+	if _, err := s.requireRegisteredScopeContext(ctx, codeScope.ScopeID); err != nil {
 		return nil, err
 	}
 	canonicalPath, err := canonicalImportPath(filePath)

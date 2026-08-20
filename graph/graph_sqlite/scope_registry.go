@@ -65,15 +65,23 @@ func (s *Store) GetScopeContext(ctx context.Context, scopeID string) (scope.Code
 }
 
 func (s *Store) requireRegisteredScope(scopeID string) (scope.CodeScope, error) {
+	return s.requireRegisteredScopeContext(context.Background(), scopeID)
+}
+
+func (s *Store) requireRegisteredScopeContext(ctx context.Context, scopeID string) (scope.CodeScope, error) {
+	if err := contextErr(ctx); err != nil {
+		return scope.CodeScope{}, err
+	}
 	if scopeID == "" {
 		return scope.CodeScope{}, fmt.Errorf("scope ID is required")
 	}
-	value, ok, err := s.GetScopeContext(context.Background(), scopeID)
+	var value scope.CodeScope
+	err := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT scope_id, workspace_id, repo_prefix, project_id, identity_version FROM code_scopes WHERE scope_id = ?`, scopeID).Scan(&value.ScopeID, &value.WorkspaceID, &value.RepoPrefix, &value.ProjectID, &value.IdentityVersion)
+	if err == sql.ErrNoRows {
+		return scope.CodeScope{}, fmt.Errorf("scope %q is not registered", scopeID)
+	}
 	if err != nil {
 		return scope.CodeScope{}, backendErr("scope_lookup", err)
-	}
-	if !ok {
-		return scope.CodeScope{}, fmt.Errorf("scope %q is not registered", scopeID)
 	}
 	return value, nil
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -54,6 +55,45 @@ func TestContextReadSessionPushesDownNodeQuery(t *testing.T) {
 		return nil
 	})
 	require.NoError(t, err)
+}
+
+func TestContextReadSessionKeepsImportBindingSnapshot(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "binding-session.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	codeScope := readSessionTestScope(t)
+	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{{
+		FilePath: "main.go", LocalName: "before", ImportPath: "example/before",
+	}}))
+
+	err = store.WithContextReadSession(context.Background(), func(reader graph_store.ContextReader) error {
+		bindingReader, ok := reader.(graph_store.ScopedImportBindingReader)
+		require.True(t, ok)
+		before, readErr := bindingReader.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.go")
+		require.NoError(t, readErr)
+		require.Len(t, before, 1)
+		require.Equal(t, "before", before[0].LocalName)
+		require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{{
+			FilePath: "main.go", LocalName: "after", ImportPath: "example/after",
+		}}))
+		after, readErr := bindingReader.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.go")
+		require.NoError(t, readErr)
+		require.Len(t, after, 1)
+		require.Equal(t, "before", after[0].LocalName)
+		return nil
+	})
+	require.NoError(t, err)
+	latest, err := store.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.go")
+	require.NoError(t, err)
+	require.Len(t, latest, 1)
+	require.Equal(t, "after", latest[0].LocalName)
+}
+
+func readSessionTestScope(t *testing.T) scope.CodeScope {
+	t.Helper()
+	scopeID, err := scope.BuildScopeID("read-session-workspace", "read-session-repo", ".")
+	require.NoError(t, err)
+	return scope.CodeScope{WorkspaceID: "read-session-workspace", RepoPrefix: "read-session-repo", ProjectID: ".", ScopeID: scopeID}
 }
 
 func TestContextReadSessionRejectsUseAfterCallback(t *testing.T) {

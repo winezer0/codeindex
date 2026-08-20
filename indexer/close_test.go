@@ -1,6 +1,7 @@
 package indexer_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,4 +20,17 @@ func TestIndexerCloseIsIdempotentAndRejectsNewIndexing(t *testing.T) {
 
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "indexer is closed")
+}
+
+func TestIndexerIndexCtxRejectsCanceledContextBeforeScanning(t *testing.T) {
+	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
+		DisableSemanticEnrichment: true,
+		CrashIsolation:            false,
+	})
+	defer func() { require.NoError(t, idx.Close()) }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := idx.IndexCtx(ctx, t.TempDir())
+	require.ErrorIs(t, err, context.Canceled)
 }

@@ -148,6 +148,9 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 		return nil, err
 	}
 	defer idx.endIndex()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 
 	phaseStart := time.Now()
 	layout := precontext.ScanLayout(precontext.ScanInput{

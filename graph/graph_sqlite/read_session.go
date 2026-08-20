@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -196,6 +197,25 @@ func (r *readSessionReader) QueryNodesContext(ctx context.Context, query graph_s
 	}
 	return r.store.QueryNodesContext(ctx, query)
 }
+
+// FindImportBindingInScopeContext reads one binding from this read snapshot.
+func (r *readSessionReader) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	return r.store.FindImportBindingInScopeContext(ctx, codeScope, filePath, localName)
+}
+
+// ListImportBindingsInScopeContext reads bindings from this read snapshot.
+func (r *readSessionReader) ListImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return r.store.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
+}
+
 func (r *readSessionReader) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {
@@ -283,3 +303,4 @@ func (r *readSessionReader) ProjectionInputsContext(ctx context.Context) ([]*bas
 
 var _ graph_store.ContextReader = (*readSessionReader)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*readSessionReader)(nil)
+var _ graph_store.ScopedImportBindingReader = (*readSessionReader)(nil)
