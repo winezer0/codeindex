@@ -78,7 +78,7 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "a.go",
 		Line:       7,
-		Vias:        basetypes.ViaGRPCStub,
+		Vias:       []string{basetypes.ViaGRPCStub},
 		Meta:       map[string]any{"candidate_count": 1},
 	})
 
@@ -86,18 +86,18 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 	if len(edges) != 1 {
 		t.Fatalf("GetOutEdges count = %d", len(edges))
 	}
-	if edges[0].Vias != basetypes.ViaGRPCStub {
-		t.Fatalf("edge via = %q", edges[0].Vias)
+	if len(edges[0].Vias) != 1 || edges[0].Vias[0] != basetypes.ViaGRPCStub {
+		t.Fatalf("edge vias = %#v", edges[0].Vias)
 	}
 
-	var via string
+	var vias string
 	var blob []byte
-	row := s.db.QueryRow(`SELECT via, meta FROM edges WHERE from_id=? AND to_id=?`, "a.go::A", "a.go::B")
-	if err := row.Scan(&via, &blob); err != nil {
+	row := s.db.QueryRow(`SELECT vias, meta FROM edges WHERE from_id=? AND to_id=?`, "a.go::A", "a.go::B")
+	if err := row.Scan(&vias, &blob); err != nil {
 		t.Fatal(err)
 	}
-	if via != basetypes.ViaGRPCStub {
-		t.Fatalf("via column = %q", via)
+	if vias != `["grpc.stub"]` {
+		t.Fatalf("vias column = %q", vias)
 	}
 	if strings.Contains(string(blob), "via") {
 		t.Fatalf("edge meta must not contain promoted via key: %s", string(blob))

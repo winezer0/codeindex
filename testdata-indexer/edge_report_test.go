@@ -25,7 +25,7 @@ type edgeReport struct {
 	Origin          string                `json:"origin,omitempty"`
 	Tier            string                `json:"tier,omitempty"`
 	CrossRepo       bool                  `json:"cross_repo,omitempty"`
-	Via             string                `json:"via,omitempty"`
+	Vias            []string              `json:"vias,omitempty"`
 	Alias           string                `json:"alias,omitempty"`
 	Meta            map[string]any        `json:"meta,omitempty"`
 }
@@ -54,7 +54,7 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 			Origin:          edge.Origin,
 			Tier:            edge.ResolutionTier(),
 			CrossRepo:       edge.CrossRepo,
-			Vias:             edge.Vias,
+			Vias:            append([]string(nil), edge.Vias...),
 			Alias:           edge.Alias,
 			Meta:            edge.Meta,
 		})

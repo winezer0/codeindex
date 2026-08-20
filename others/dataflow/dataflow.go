@@ -40,13 +40,13 @@ const DefaultMaxPaths = 10
 // pruned：该跳转源头变量定义在抵达目标前已被全部覆盖，路径不可达
 // 跨函数跳转无精细化标记，Refined字段留空
 type EdgeStep struct {
-	From    string `json:"from"`
-	To      string `json:"to"`
-	Kind    string `json:"kind"`
-	Origin  string `json:"origin,omitempty"`
-	Tier    string `json:"tier,omitempty"`
-	Via     string `json:"via,omitempty"`
-	Refined string `json:"refined,omitempty"`
+	From    string   `json:"from"`
+	To      string   `json:"to"`
+	Kind    string   `json:"kind"`
+	Origin  string   `json:"origin,omitempty"`
+	Tier    string   `json:"tier,omitempty"`
+	Vias    []string `json:"vias,omitempty"`
+	Refined string   `json:"refined,omitempty"`
 }
 
 // Path 从源头节点到汇点节点有序跳转序列

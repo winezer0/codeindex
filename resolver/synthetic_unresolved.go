@@ -59,6 +59,7 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
 			return false
 		}
+		nodeID = node.ID
 		ctx.nodeByID[nodeID] = node
 	}
 	e.To = nodeID

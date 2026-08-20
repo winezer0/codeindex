@@ -13,6 +13,19 @@
 - Existing databases require a full reindex because changing node kinds changes
   canonical node IDs; this is not handled as an in-place migration.
 
+## 2026-08-21 Edge Vias migration
+
+- Replaced the single `Edge.Via` and SQLite `edges.via` value with normalized,
+  sorted, deduplicated `Edge.Vias` and `edges.vias` JSON arrays. Existing
+  development databases require rebuild; no legacy-column migration or
+  compatibility read path is provided.
+- Centralized Vias normalization and union in `parser/graphrelations`, and
+  applied the same union rule to Memory, SQLite, reindex, shadow-load, and
+  attribute-persistence paths. Vias remain evidence only and do not affect
+  edge identity, projection classification, or path identity.
+- Updated graphquery, resolver, dataflow, CLI/DTO, and mgsast adapters to copy
+  the slice across boundaries. Query-time derived edges do not invent Vias.
+
 ## 2026-08-18 Store and tool boundary cleanup
 
 - Removed `Store.ResolveMutex`; resolver and indexer phases now acquire the

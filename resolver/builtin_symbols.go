@@ -42,11 +42,25 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		return true, nil
 	}
 	fallback := ctx.nodeByID[e.From]
+	if fallback == nil {
+		var err error
+		fallback, err = graph_store.ReadNodeStrict(ctx.context, r.graph, e.From)
+		if err != nil {
+			return false, err
+		}
+	}
 	if toNode.ScopeID == "" && fallback != nil {
 		toNode.ScopeID = fallback.ScopeID
 	}
+	if toNode.ScopeID == "" && e.Meta != nil {
+		if scopeID, ok := e.Meta[basetypes.MetaScopeID].(string); ok {
+			toNode.ScopeID = scopeID
+		}
+	}
 	nodeID := toNode.ToNodeID()
-	if err := ensureBuiltinSymbolNode(ctx.context, r.graph, toNode, nodeID, fallback); err != nil {
+	var err error
+	nodeID, err = ensureBuiltinSymbolNode(ctx.context, r.graph, toNode, nodeID, fallback)
+	if err != nil {
 		return false, err
 	}
 	e.To = nodeID
@@ -83,13 +97,13 @@ func builtinTargetNodeKind(edgeKind basetypes.EdgeKind, builtinKind basetypes.No
 	return basetypes.KindFunction
 }
 
-func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, nodeID string, fallback *basetypes.Node) error {
+func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, nodeID string, fallback *basetypes.Node) (string, error) {
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
-		return err
+		return nodeID, err
 	}
 	if node != nil {
-		return nil
+		return node.ID, nil
 	}
 	node = &basetypes.Node{
 		ID:       nodeID,
@@ -103,9 +117,12 @@ func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWrit
 	}
 	registry, _ := g.(graph_store.ScopeRegistry)
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
-		return err
+		return nodeID, err
 	}
-	return g.AddNodeContext(ctx, node)
+	if err := g.AddNodeContext(ctx, node); err != nil {
+		return nodeID, err
+	}
+	return node.ID, nil
 }
 
 func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {

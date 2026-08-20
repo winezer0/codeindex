@@ -65,7 +65,7 @@ type edgeOutput struct {
 	Origin          string         `json:"origin,omitempty"`
 	Tier            string         `json:"tier,omitempty"`
 	CrossRepo       bool           `json:"cross_repo,omitempty"`
-	Via             string         `json:"via,omitempty"`
+	Vias            []string       `json:"vias,omitempty"`
 	ReturnUsage     string         `json:"return_usage,omitempty"`
 	Alias           string         `json:"alias,omitempty"`
 	Meta            map[string]any `json:"meta,omitempty"`
@@ -134,7 +134,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Origin:          e.Origin,
 			Tier:            e.ResolutionTier(),
 			CrossRepo:       e.CrossRepo,
-			Vias:             e.Vias,
+			Vias:            append([]string(nil), e.Vias...),
 			ReturnUsage:     e.MetaReturnUsage(),
 			Alias:           e.Alias,
 			Meta:            e.Meta,

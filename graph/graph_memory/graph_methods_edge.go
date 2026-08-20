@@ -93,8 +93,28 @@ func (g *Graph) setEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 	return true
 }
 
-// persistEdgeAttributes is a no-op because Graph stores live edge pointers.
-func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {}
+// persistEdgeAttributes merges mutable evidence into the stored edge identity.
+func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {
+	if e == nil {
+		return
+	}
+	e.NormalizeEdge()
+	unlock := g.lockTwoWrite(e.From, e.To)
+	defer unlock()
+
+	sFrom := g.shardFor(e.From)
+	hash := basetypes.HashEdgeKey(basetypes.EdgeKeyOf(e))
+	position, ok := sFrom.outEdgeIdx[e.From][hash]
+	if !ok || position < 0 || position >= len(sFrom.outEdges[e.From]) {
+		return
+	}
+	stored := sFrom.outEdges[e.From][position]
+	if stored == nil || basetypes.EdgeKeyOf(stored) != basetypes.EdgeKeyOf(e) {
+		return
+	}
+	stored.Vias = basetypes.MergeVias(stored.Vias, e.Vias)
+	stored.NormalizeEdge()
+}
 
 // RemoveEdge deletes the specified edge by source, target, and kind.
 // Returns true if the edge was found and removed. When multiple edges share the same

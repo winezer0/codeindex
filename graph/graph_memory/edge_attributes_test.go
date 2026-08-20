@@ -32,7 +32,7 @@ func TestPersistEdgeAttributesKeepsLiveEdgeChanges(t *testing.T) {
 func TestAddEdgePreservesViaWhenDuplicateIncomingEdgeOmitsIt(t *testing.T) {
 	ctx := context.Background()
 	store := New()
-	first := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: basetypes.ViaGRPCStub}
+	first := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}
 	second := &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls}
 
 	if err := store.AddEdgeContext(ctx, first); err != nil {
@@ -43,26 +43,49 @@ func TestAddEdgePreservesViaWhenDuplicateIncomingEdgeOmitsIt(t *testing.T) {
 	}
 
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Vias != basetypes.ViaGRPCStub {
-		t.Fatalf("duplicate edge Via = %q, want %q", got.Vias, basetypes.ViaGRPCStub)
+	if len(got.Vias) != 1 || got.Vias[0] != basetypes.ViaGRPCStub {
+		t.Fatalf("duplicate edge Vias = %#v, want %q", got.Vias, basetypes.ViaGRPCStub)
 	}
 }
 
 func TestAddEdgeUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store := New()
-	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: basetypes.ViaTemporalStub}); err != nil {
+	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaTemporalStub}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: basetypes.ViaGRPCStub}); err != nil {
+	if err := store.AddEdgeContext(ctx, &basetypes.Edge{From: "caller", To: "target", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}}); err != nil {
 		t.Fatal(err)
 	}
 
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Vias != basetypes.ViaGRPCStub {
-		t.Fatalf("conflicting Via = %q, want %q", got.Vias, basetypes.ViaGRPCStub)
+	if len(got.Vias) != 2 || got.Vias[0] != basetypes.ViaGRPCStub || got.Vias[1] != basetypes.ViaTemporalStub {
+		t.Fatalf("conflicting Vias = %#v", got.Vias)
 	}
 	if len(got.Meta) != 0 {
 		t.Fatalf("Via conflict must not create metadata: %#v", got.Meta)
+	}
+}
+
+func TestPersistEdgeAttributesMergesViasIntoStoredEdge(t *testing.T) {
+	ctx := context.Background()
+	store := New()
+	if err := store.AddEdgeContext(ctx, &basetypes.Edge{
+		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
+		Vias: []string{basetypes.ViaGRPCStub},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	incoming := &basetypes.Edge{
+		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
+		Vias: []string{basetypes.ViaTemporalStub},
+	}
+	if err := store.PersistEdgeAttributesContext(ctx, incoming); err != nil {
+		t.Fatal(err)
+	}
+
+	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
+	if len(got.Vias) != 2 || got.Vias[0] != basetypes.ViaGRPCStub || got.Vias[1] != basetypes.ViaTemporalStub {
+		t.Fatalf("persisted Vias = %#v", got.Vias)
 	}
 }

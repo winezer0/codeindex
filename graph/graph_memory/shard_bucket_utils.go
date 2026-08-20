@@ -103,10 +103,10 @@ func addEdgeToBucket(
 	// 1. Index already exists -> check for a match
 	if inner, ok := idx[key]; ok {
 		if pos, exists := inner[h]; exists {
-			// Match: replace the edge while preserving a Via discovered by an
-			// earlier producer when the incoming edge does not carry one.
+			// Match: replace the edge while preserving all mechanisms discovered
+			// by earlier and current producers.
 			old := bucket[key][pos]
-			basetypes.MergeEdgeVia(old, e)
+			e.Vias = basetypes.MergeVias(old.Vias, e.Vias)
 			// Only flag originChanged when the old edge is non-nil, is not the same
 			// object as the new edge, and has a different Origin
 			originChanged = old != nil && old != e && old.Origin != e.Origin

@@ -54,14 +54,31 @@ func (w *scopedWriter) AddNodeContext(ctx context.Context, node *basetypes.Node)
 }
 
 func (w *scopedWriter) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	idMap := make(map[string]string, len(nodes))
 	for _, node := range nodes {
+		oldID := ""
+		if node != nil {
+			oldID = node.ID
+		}
 		if err := normalizeScopedNode(node, w.repoPrefix, w.workspaceID); err != nil {
 			return err
+		}
+		if node != nil && oldID != "" && oldID != node.ID {
+			idMap[oldID] = node.ID
 		}
 	}
 	for _, edge := range edges {
 		if err := normalizeScopedEdge(edge, w.repoPrefix, w.workspaceID); err != nil {
 			return err
+		}
+		if edge == nil {
+			continue
+		}
+		if id, ok := idMap[edge.From]; ok {
+			edge.From = id
+		}
+		if id, ok := idMap[edge.To]; ok {
+			edge.To = id
 		}
 	}
 	return w.ContextGraphWriter.AddBatchContext(ctx, nodes, edges)
@@ -125,6 +142,12 @@ func normalizeScopedNode(node *basetypes.Node, repoPrefix, workspaceID string) e
 	node.ScopeID, err = scope.BuildScopeID(workspaceID, repoPrefix, node.ProjectID)
 	if err != nil {
 		return err
+	}
+	if parsed := basetypes.ParseToNode(node.ID); parsed.ID != "" {
+		parsed.ScopeID = node.ScopeID
+		node.ID = parsed.InitID()
+	} else {
+		node.InitID()
 	}
 	applyScopeMeta(&node.Meta, node.RepoPrefix, node.WorkspaceID, node.ProjectID, node.ScopeID)
 	return nil

@@ -128,10 +128,10 @@ func parityNodes() []*basetypes.Node {
 
 func parityEdges() []*basetypes.Edge {
 	edges := testEdges()
-	edges[len(edges)-1].Vias = basetypes.ViaGRPCStub
+	edges[len(edges)-1].Vias = []string{basetypes.ViaGRPCStub}
 	return append(edges, &basetypes.Edge{
 		From: "main.go::Handle#param:input", To: "main.go::RunCommand#param:cmd",
 		Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 6,
-		Origin: basetypes.OriginASTInferred, Vias: basetypes.ViaGRPCStub,
+		Origin: basetypes.OriginASTInferred, Vias: []string{basetypes.ViaGRPCStub},
 	})
 }

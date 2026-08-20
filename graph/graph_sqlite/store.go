@@ -496,18 +496,13 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByLanguage,
 		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
-	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, via, arg_count, meta`
+	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, vias, arg_count, meta`
 
 	edgeInsertSQL := fmt.Sprintf(
 		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
 		 ON CONFLICT(from_id, to_id, kind, file_path, line, arg_count) DO UPDATE SET
-		 via = CASE
-			WHEN edges.via = '' THEN excluded.via
-			WHEN excluded.via = '' THEN edges.via
-			WHEN edges.via < excluded.via THEN edges.via
-			ELSE excluded.via
-		 END
-		 RETURNING via`,
+			 vias = excluded.vias
+		 RETURNING vias`,
 		edgeCols,
 	)
 	prep(&s.stmtInsertEdge, edgeInsertSQL)
@@ -527,7 +522,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtUpdateEdgeOrigin,
 		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET source = ?, confidence = ?, confidence_label = ?, origin = ?, cross_repo = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
+		`UPDATE edges SET source = ?, confidence = ?, confidence_label = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
 
@@ -598,17 +593,22 @@ func scanEdge(scanner interface {
 		e         basetypes.Edge
 		metaBlob  []byte
 		crossRepo int64
+		viasBlob  string
 		argCount  sql.NullString
 	)
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
 		&e.Confidence, &e.ConfidenceLabel, &e.Origin,
-		&crossRepo, &e.Vias, &argCount, &metaBlob,
+		&crossRepo, &viasBlob, &argCount, &metaBlob,
 	)
 	if err != nil {
 		return nil, err
 	}
 	e.CrossRepo = crossRepo != 0
+	e.Vias, err = decodeVias(viasBlob)
+	if err != nil {
+		return nil, err
+	}
 	if argCount.Valid && argCount.String != "" {
 		value, parseErr := basetypes.ParseArityRange(argCount.String)
 		if parseErr != nil {
@@ -670,7 +670,7 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 
 // AddEdge inserts a single edge, idempotent on the logical key (from,to,kind,file_path,line) —
 // repeated calls do not create duplicate rows. Transient edges to proxy nodes are skipped;
-// duplicate Via values are resolved by the same deterministic policy used by the in-memory graph.
+// duplicate Vias are resolved by the same deterministic policy used by the in-memory graph.
 func (s *Store) addEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if e == nil {
 		return contextErr(ctx)
@@ -682,15 +682,20 @@ func (s *Store) addEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	basetypes.NormalizeEdgeLocation(e)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, e); err != nil {
+	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, s.db, e); err != nil {
 		return err
 	}
 	return contextErr(ctx)
 }
 
-// insertEdgeLocked is the low-level edge-insert logic: serializes edge meta, converts the
-// cross-repo bool flag to an integer, and executes the insert. Must hold the write lock.
-func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, e *basetypes.Edge) error {
+type edgeQueryer interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+// insertEdgeLocked is the low-level edge-insert logic. It merges the incoming
+// Vias with the row already stored under the write transaction before encoding
+// the canonical sorted JSON array.
+func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer edgeQueryer, e *basetypes.Edge) error {
 	e.NormalizeEdge()
 	basetypes.NormalizeEdgeLocation(e)
 	metaBlob, err := encodeMeta(e.Meta)
@@ -707,14 +712,37 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, e *basetyp
 	} else {
 		argCount = ""
 	}
-	var storedVia string
+	var storedVias string
+	key := basetypes.EdgeKeyOf(e)
+	err = queryer.QueryRowContext(ctx,
+		`SELECT vias FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount,
+	).Scan(&storedVias)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	} else if err != nil {
+		return err
+	}
+	if storedVias != "" {
+		oldVias, decodeErr := decodeVias(storedVias)
+		if decodeErr != nil {
+			return decodeErr
+		}
+		e.Vias = basetypes.MergeVias(oldVias, e.Vias)
+	} else {
+		e.Vias = basetypes.NormalizeVias(e.Vias)
+	}
+	viasBlob, err := encodeVias(e.Vias)
+	if err != nil {
+		return err
+	}
 	err = stmt.QueryRowContext(ctx,
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
 		e.Confidence, e.ConfidenceLabel, e.Origin,
-		crossRepo, e.Vias, argCount, metaBlob,
-	).Scan(&storedVia)
+		crossRepo, viasBlob, argCount, metaBlob,
+	).Scan(&storedVias)
 	if err == nil {
-		e.Vias = storedVia
+		e.Vias, err = decodeVias(storedVias)
 	}
 	return err
 }
@@ -760,7 +788,7 @@ func (s *Store) addBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 		if e == nil {
 			continue
 		}
-		if err := s.insertEdgeLocked(ctx, insertEdge, e); err != nil {
+		if err := s.insertEdgeLocked(ctx, insertEdge, tx, e); err != nil {
 			return err
 		}
 	}
@@ -825,12 +853,32 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	var storedVias string
+	key := basetypes.EdgeKeyOf(e)
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT vias FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount,
+	).Scan(&storedVias); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	stored, err := decodeVias(storedVias)
+	if err != nil {
+		return err
+	}
+	e.Vias = basetypes.MergeVias(stored, e.Vias)
+	viasBlob, err := encodeVias(e.Vias)
+	if err != nil {
+		return err
+	}
 	var crossRepo int64
 	if e.CrossRepo {
 		crossRepo = 1
 	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.Source, e.Confidence, e.ConfidenceLabel, e.Origin, crossRepo, e.Vias, metaBlob,
+		e.Source, e.Confidence, e.ConfidenceLabel, e.Origin, crossRepo, viasBlob, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount,
 	); err != nil {
 		return err
@@ -851,7 +899,7 @@ func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount); err != nil {
 		return err
 	}
-	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, e); err != nil {
+	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, s.db, e); err != nil {
 		return err
 	}
 	return contextErr(ctx)
@@ -901,7 +949,7 @@ func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 				_ = tx.Rollback()
 				return err
 			}
-			if err := s.insertEdgeLocked(ctx, insStmt, r.Edge); err != nil {
+			if err := s.insertEdgeLocked(ctx, insStmt, tx, r.Edge); err != nil {
 				_ = tx.Rollback()
 				return err
 			}
@@ -1382,7 +1430,7 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 		if edge == nil {
 			continue
 		}
-		if err := s.insertEdgeLocked(ctx, insertEdge, edge); err != nil {
+		if err := s.insertEdgeLocked(ctx, insertEdge, s.shadowTx, edge); err != nil {
 			err = backendErr("shadow_add_edge", err)
 			s.shadowErr = err
 			return err
