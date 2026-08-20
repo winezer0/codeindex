@@ -1,0 +1,144 @@
+package indexer
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/parser/basetypes"
+)
+
+type lowValueFilterFixture struct {
+	name         string
+	path         string
+	goModule     string
+	source       string
+	language     string
+	packageName  string
+	symbol       string
+	businessName string
+}
+
+// TestLowValueCallFilterRealLanguageFixtures verifies parser-to-resolver behavior for every embedded rule.
+func TestLowValueCallFilterRealLanguageFixtures(t *testing.T) {
+	fixtures := []lowValueFilterFixture{
+		{
+			name: "go fmt", path: "main.go", goModule: "example.com/filter",
+			source: `package main
+import "fmt"
+func goBusiness() {}
+func main() { fmt.Printf("noise"); goBusiness() }
+`, language: basetypes.LanguageGo, packageName: "fmt", symbol: "Printf", businessName: "goBusiness",
+		},
+		{
+			name: "python builtins", path: "main.py",
+			source: `def py_business():
+    pass
+def main():
+    print("noise")
+    py_business()
+		`, language: basetypes.LanguagePython, packageName: "", symbol: "print", businessName: "py_business",
+		},
+		{
+			name: "javascript console", path: "main.js",
+			source: `function jsBusiness() {}
+function main() { console.log("noise"); jsBusiness(); }
+		`, language: basetypes.LanguageJavaScript, packageName: "", symbol: "log", businessName: "jsBusiness",
+		},
+		{
+			name: "typescript console", path: "main.ts",
+			source: `function tsBusiness(): void {}
+function main(): void { console.info("noise"); tsBusiness(); }
+		`, language: basetypes.LanguageTypeScript, packageName: "", symbol: "info", businessName: "tsBusiness",
+		},
+		{
+			name: "java system", path: "Main.java",
+			source: `class Main {
+    static void javaBusiness() {}
+    public static void main(String[] args) { System.out.println("noise"); javaBusiness(); }
+}
+		`, language: basetypes.LanguageJava, packageName: "std", symbol: "println", businessName: "javaBusiness",
+		},
+		{
+			name: "kotlin io", path: "Main.kt",
+			source: `fun kotlinBusiness() {}
+fun main() { println("noise"); kotlinBusiness() }
+		`, language: basetypes.LanguageKotlin, packageName: "std", symbol: "println", businessName: "kotlinBusiness",
+		},
+	}
+
+	for _, fixture := range fixtures {
+		fixture := fixture
+		t.Run(fixture.name, func(t *testing.T) {
+			ctx := context.Background()
+			dir := t.TempDir()
+			if fixture.goModule != "" {
+				writeFileT(t, dir, "go.mod", "module "+fixture.goModule+"\ngo 1.21\n")
+			}
+			writeFileT(t, dir, fixture.path, fixture.source)
+
+			idx := newTestIndexer(t)
+			idx.Phase0PreScan(dir)
+			require.NotNil(t, idx.prectx)
+			before, err := idx.indexPrecontext(ctx, idx.prectx, false)
+			require.NoError(t, err)
+			require.NotNil(t, before)
+			beforeEdges := graph_testutil.AllEdges(t, ctx, idx.graph)
+			if count := countLowValueCalls(beforeEdges, fixture); count == 0 {
+				t.Fatalf("fixture did not produce the expected parser target; edges=%v", edgeTargetSummaries(beforeEdges))
+			}
+
+			_, err = idx.Phase3ResolveGraphReport(ctx)
+			require.NoError(t, err)
+			afterEdges := graph_testutil.AllEdges(t, ctx, idx.graph)
+			if count := countLowValueCalls(afterEdges, fixture); count != 0 {
+				t.Fatalf("low-value call remained after resolver filtering; edges=%v", edgeTargetSummaries(afterEdges))
+			}
+			require.Positive(t, countCallsByName(afterEdges, fixture.businessName), "business call was unexpectedly removed")
+		})
+	}
+}
+
+func edgeTargetSummaries(edges []*basetypes.Edge) []string {
+	out := make([]string, 0, len(edges))
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		out = append(out, edge.To)
+	}
+	return out
+}
+
+func countLowValueCalls(edges []*basetypes.Edge, fixture lowValueFilterFixture) int {
+	count := 0
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		target := basetypes.ParseUnifiedNodeID(edge.To)
+		symbol := target.Name
+		if target.Method != "" {
+			symbol = target.Method
+		}
+		if target.Language == fixture.language && target.PkgName == fixture.packageName && symbol == fixture.symbol {
+			count++
+		}
+	}
+	return count
+}
+
+func countCallsByName(edges []*basetypes.Edge, name string) int {
+	count := 0
+	for _, edge := range edges {
+		if edge == nil || edge.Kind != basetypes.EdgeCalls {
+			continue
+		}
+		target := basetypes.ParseUnifiedNodeID(edge.To)
+		if target.Name == name || target.Method == name {
+			count++
+		}
+	}
+	return count
+}

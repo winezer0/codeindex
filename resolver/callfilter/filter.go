@@ -13,13 +13,21 @@ func (f *Filter) MatchCall(edge *basetypes.Edge) (Match, bool) {
 		return Match{}, false
 	}
 	target, ok := ParseTarget(edge)
-	if !ok || target.Language == "" || target.PkgName == "" {
+	if !ok {
+		target = basetypes.ParseUnifiedNodeID(edge.To)
+		ok = isParserOwnedStdTarget(target)
+	}
+	if !ok || target.Language == "" {
 		return Match{}, false
 	}
-	if !isFilterableExternal(edge, target) && target.NodeKind != basetypes.KindBuiltin {
+	packageName := targetPackage(edge, target)
+	if packageName == "" {
 		return Match{}, false
 	}
-	return f.MatchTarget(TargetTuple{Language: target.Language, Package: target.PkgName, Symbol: targetSymbol(target)})
+	if !isFilterableExternal(edge, target, packageName) && target.NodeKind != basetypes.KindBuiltin {
+		return Match{}, false
+	}
+	return f.MatchTarget(TargetTuple{Language: target.Language, Package: packageName, Symbol: targetSymbol(target)})
 }
 
 // MatchBuiltin matches a builtin call using a normalized package hint or a unique rule package.
@@ -76,12 +84,38 @@ func targetSymbol(target basetypes.ToNode) string {
 	return target.Name
 }
 
-func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode) bool {
+func targetPackage(edge *basetypes.Edge, target basetypes.ToNode) string {
+	if target.PkgName != "" {
+		return target.PkgName
+	}
+	if edge == nil || edge.Meta == nil {
+		return ""
+	}
+	receiver, _ := edge.Meta["receiver"].(string)
+	return strings.TrimSpace(receiver)
+}
+
+func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, packageName string) bool {
 	if basetypes.IsExternalSource(edge.Source) || basetypes.IsExternalSource(target.Ecosys) {
 		return true
 	}
-	if stdlib.IsStdLib(target.Language, target.PkgName) {
+	if stdlib.IsStdLib(target.Language, packageName) {
 		return true
 	}
-	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName)
+	if target.PkgName == "" && (target.Language == basetypes.LanguageJavaScript || target.Language == basetypes.LanguageTypeScript) {
+		// JavaScript-family parsers preserve an unresolved receiver in edge
+		// metadata when the receiver cannot be resolved to a declaration.
+		return true
+	}
+	// Java and Kotlin parsers use the canonical std package for language-owned
+	// calls, while their resolved nodes do not carry a standard-library source.
+	if packageName == "std" && (target.Language == basetypes.LanguageJava || target.Language == basetypes.LanguageKotlin) {
+		return true
+	}
+	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, packageName)
+}
+
+func isParserOwnedStdTarget(target basetypes.ToNode) bool {
+	return target.IsResolved && target.PkgName == "std" &&
+		(target.Language == basetypes.LanguageJava || target.Language == basetypes.LanguageKotlin)
 }

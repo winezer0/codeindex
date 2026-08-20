@@ -26,18 +26,12 @@ rules:
 
   - id: java-system-console-output
     language: java
-    package: java.lang.System.out
+    package: std
     symbols: [print, printf, println]
     reason: console_output
 
   - id: kotlin-system-console-output
     language: kotlin
-    package: kotlin.io
+    package: std
     symbols: [print, println]
-    reason: console_output
-
-  - id: ruby-kernel-console-output
-    language: ruby
-    package: Kernel
-    symbols: [print, puts]
     reason: console_output
