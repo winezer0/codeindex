@@ -49,7 +49,7 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 		querySQL += " OFFSET ?"
 		args = append(args, query.Offset)
 	}
-	return queryNodesRowsContext(ctx, s.db, querySQL, args...)
+	return queryNodesRowsContext(ctx, s.readQueryer(ctx), querySQL, args...)
 }
 
 func appendStringInFilter(parts *[]string, args *[]any, column string, values []string) {

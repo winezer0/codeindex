@@ -38,6 +38,24 @@ func TestContextReadSessionKeepsOneSQLiteSnapshot(t *testing.T) {
 	require.NotNil(t, got)
 }
 
+func TestContextReadSessionPushesDownNodeQuery(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "query-session.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	require.NoError(t, store.AddNodeContext(context.Background(), &basetypes.Node{ID: "query-node", Name: "QueryNode"}))
+
+	err = store.WithContextReadSession(context.Background(), func(reader graph_store.ContextReader) error {
+		queryReader, ok := reader.(graph_store.ContextNodeQueryReader)
+		require.True(t, ok)
+		nodes, queryErr := queryReader.QueryNodesContext(context.Background(), graph_store.NodeQuery{Text: "query", Limit: 1})
+		require.NoError(t, queryErr)
+		require.Len(t, nodes, 1)
+		require.Equal(t, "query-node", nodes[0].ID)
+		return nil
+	})
+	require.NoError(t, err)
+}
+
 func TestContextReadSessionRejectsUseAfterCallback(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "closed-session.sqlite"))
 	require.NoError(t, err)
