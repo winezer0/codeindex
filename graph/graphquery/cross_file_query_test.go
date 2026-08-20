@@ -106,7 +106,7 @@ func TestQueryBetweenProjectsCrossFileInterfaceDispatch(t *testing.T) {
 	require.Len(t, result.Paths, 1)
 	require.Equal(t, []string{"dispatch-handler", "runner-run", "shell-run", "command"}, result.Paths[0].Nodes)
 	require.Equal(t, basetypes.EdgeDispatchesTo, result.Paths[0].Edges[1].Kind)
-	require.Empty(t, result.Paths[0].Edges[1].Vias)
+	require.Empty(t, result.Paths[0].Edges[1].Via)
 	require.Equal(t, "internal/handlers/handler.go", result.Paths[0].Edges[0].SourceFile)
 	require.Equal(t, "internal/services/shell_runner.go", result.Paths[0].Edges[2].SourceFile)
 }

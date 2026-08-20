@@ -743,6 +743,7 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	).Scan(&storedVias)
 	if err == nil {
 		e.Vias, err = decodeVias(storedVias)
+	if err == nil {
 	}
 	return err
 }

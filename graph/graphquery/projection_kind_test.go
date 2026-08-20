@@ -17,3 +17,14 @@ func TestObserveStatsCountsProjectionByKindOnly(t *testing.T) {
 		t.Fatalf("projection edge count = %d, want 1", stats.ProjectionEdges)
 	}
 }
+
+func TestUniqueEdgesDoesNotSplitEvidenceByVia(t *testing.T) {
+	edges := uniqueEdges([]*basetypes.Edge{
+		{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, SourceFile: "call.go", Line: 12, Via: basetypes.ViaGRPCStub},
+		{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, SourceFile: "call.go", Line: 12, Via: basetypes.ViaTemporalStub},
+	})
+
+	if len(edges) != 1 {
+		t.Fatalf("unique edges = %d, want 1 when only Via differs", len(edges))
+	}
+}
