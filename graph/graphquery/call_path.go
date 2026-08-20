@@ -302,7 +302,7 @@ func isDispatchEvidence(kind basetypes.EdgeKind) bool {
 
 func dispatchReason(kind basetypes.EdgeKind) string {
 	switch kind {
-	case basetypes.EdgeDispatchesTo, basetypes.EdgeOverrides, basetypes.EdgeImplements:
+	case basetypes.EdgeDispatchesTo, basetypes.EdgeImplements:
 		return "filtered_dispatch_edge"
 	case basetypes.EdgeMatches:
 		return "contract_candidate"

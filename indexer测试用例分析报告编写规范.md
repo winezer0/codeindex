@@ -49,7 +49,7 @@
 |------|------|-----------|
 | **Parser (AST 解析)** | Tree-sitter 解析源文件，生成初始节点和边 | **新增** — 所有初始节点和边 |
 | **Resolver (边解析)** | 将 `unresolved::*` 占位符解析为真实节点 ID | **修改** — 更新边的 To/From 端点 |
-| | 推断接口实现和方法覆盖关系 | **新增** — `EdgeImplements` / `EdgeOverrides` |
+| | 推断接口实现关系 | **新增** — `EdgeImplements` |
 | | 构建模块依赖关系 | **新增** — `EdgeDependsOnModule` / `KindModule` |
 | | 守卫跨包调用 | **还原** — 将弱跨包边回退到 `unresolved::*` |
 | | 数据流参数重写 | **删除+新增** — `EdgeArgOf` / `EdgeReturnsTo` |
@@ -127,11 +127,10 @@
 | `impl/foo.go::FooImpl` | `implements` | `iface/bar.go::BarInterface` | ✅ | `impl/foo.go:1` | FooImpl 实现了 BarInterface 的所有方法 |
 | `cmd_exec/InterfaceImpl.go::InterfaceImpl` | `implements` | `iface/VulnRunner.go::VulnRunner` | ❌ | `cmd_exec/InterfaceImpl.go:1` | InterfaceImpl 并未实现 VulnRunner（仅测试示例） |
 
-**要求**：逐条列出每一条新增的 `EdgeImplements` 和 `EdgeOverrides` 边，说明其是否正确，并给出判定依据。
+**要求**：逐条列出每一条新增的 `EdgeImplements` 边，说明其是否正确，并给出判定依据。
 
 **判定方法**：
 - 对于 `EdgeImplements`：阅读接口定义和实现类型的方法集，检查是否所有接口方法都有对应实现
-- 对于 `EdgeOverrides`：阅读父类和子类的方法定义，检查子类方法是否确实覆盖了父类方法
 - 注意：Go 的结构化隐式实现可能导致误报（方法名匹配但语义不匹配）
 
 #### 3.4.3 还原的边 (Reverted Edges)
@@ -241,7 +240,7 @@
 | 方法调用解析 | N | 将 unresolved::*.Method 解析为方法节点 |
 | 函数调用解析 | N | 将 unresolved::FuncName 解析为函数节点 |
 | 接口实现推断 | N | 新增 EdgeImplements 边 |
-| 方法覆盖推断 | N | 新增 EdgeOverrides 边 |
+| 方法分发投影 | N | 查询期 `EdgeDispatchesTo` 关系 |
 | 跨包守卫还原 | N | 还原弱跨包调用 |
 | Go 方法接收者重绑定 | N | 修复跨文件方法接收者 |
 | 内建函数归属 | N | 将 Go 内建绑定到 builtin::go::* |
@@ -419,7 +418,7 @@
 │    └─ rewriteReturnsTo()— 返回值归属重写               │
 │                                                        │
 │  InferImplements():    — 接口实现推断 (新增边)          │
-│  InferOverrides():     — 方法覆盖推断 (新增边)          │
+│  DispatchIndex:        — 查询期方法分发投影             │
 │  resolveTypeScriptAliases(): — TS 别名解析 (当前空壳)   │
 └──────────────────────┬───────────────────────────────┘
                        │
@@ -459,7 +458,6 @@
 | `EdgeImplements` | Parser | 新增 | `unresolved::InterfaceName` | — |
 | `EdgeImplements` | Resolver | 修改 | `unresolved::InterfaceName` | `<Interface node ID>` |
 | `EdgeImplements` | Resolver (Infer) | **新增** | — | `<Type> → <Interface>` |
-| `EdgeOverrides` | Resolver (Infer) | **新增** | — | `<ChildMethod> → <ParentMethod>` |
 | `EdgeReferences` | Parser | 新增 | `unresolved::*` | — |
 | `EdgeReferences` | Resolver | 修改/升级 | `unresolved::*` | `<Function/Method/Type node ID>` |
 | `EdgeArgOf` | Parser | 新增 | `<Function/Method node ID>` | — |

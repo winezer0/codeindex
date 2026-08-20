@@ -181,7 +181,6 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	require.NotNil(t, match)
 	require.True(t, match.CrossRepo)
 	require.Equal(t, "contracts", match.Via)
-	require.Equal(t, true, match.Meta[basetypes.MetaCrossRepo])
 	require.Nil(t, FindExactEdge(g, consumer.ID, decoy.ID, basetypes.EdgeMatches))
 }
 

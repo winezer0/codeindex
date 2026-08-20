@@ -8,7 +8,7 @@
 
 - `Resolver`：持有图存储并运行完整解析流程。
 - `ResolveAll`：解析未解析目标并执行通用关系推断。
-- `InferImplements`、`InferOverrides`：补充类型实现和重写关系。
+- `InferImplements`：补充类型实现关系。
 - `ResolveSpeculativeDispatch`、`SynthesizeExternalCalls`：处理推测分派和外部调用。
 - 跨仓库解析：根据工作区成员关系判断可达范围并解析模块依赖。
 - 合同、数据流、文件归属、语言内置和裸名称绑定等专用 pass。

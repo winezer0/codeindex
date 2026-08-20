@@ -206,8 +206,6 @@ func buildDispatchIndexFrom(p *DispatchProjector, nodes []*basetypes.Node, edges
 					typeRelationsByScope[key] = append(typeRelationsByScope[key], parentTarget)
 				}
 			}
-		case basetypes.EdgeOverrides:
-			p.addRelation(edge.From, edge.To)
 		}
 	}
 	for methodID, owners := range methodOwners {

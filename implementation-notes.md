@@ -710,7 +710,7 @@
 ## 2026-08-12 Graph edge reduction design
 
 - Added `graph_edge_reduction_plan.md` to classify canonical fact edges, resolver-derived edges, and query-time projection edges.
-- The design treats `EdgeExtends` and `EdgeImplements` as authoritative type relations; method dispatch is intended to use a query-time `DispatchIndex` instead of persisting `EdgeOverrides`.
+- The design treats `EdgeExtends` and `EdgeImplements` as authoritative type relations; method dispatch uses a query-time `DispatchIndex`.
 - Route dispatch, capability, field-access, reverse-test, and cross-repository projection edges are candidates for query-time indexes, but their consumers must be migrated before their writers or constants are removed.
 - `EdgeValueFlow`, `EdgeArgOf`, and `EdgeReturnsTo` remain canonical because they carry source-to-sink propagation evidence and cannot be reconstructed safely from `EdgeCalls` alone.
 
@@ -719,7 +719,7 @@
 - Reused the existing context graph read ports instead of extending the storage interface.
 - Added `graph/graphquery` as a read-only query layer with `GraphView` and `QueryEngine`.
 - Route dispatch is projected at query time from `EdgeProvides` into `EdgeRouteDispatches`; no derived edge is persisted.
-- Interface and inheritance dispatch is projected at query time from `EdgeImplements`, `EdgeExtends`, `EdgeMemberOf`, and existing `EdgeOverrides` relations.
+- Interface and inheritance dispatch is projected at query time from `EdgeImplements`, `EdgeExtends`, and `EdgeMemberOf` relations.
 - Added bounded forward, reverse, and bidirectional traversal. Reverse paths are normalized back to source-to-sink order.
 - Added route, reverse-sink, bidirectional, and interface-dispatch tests using `graph_memory`.
 - Derived relation projections remain opt-in through `Policy.IncludeRoutes` and `Policy.IncludeDispatch` to avoid changing existing raw graph traversal semantics.

@@ -133,7 +133,6 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 		Confidence:      confidence,
 		ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeRouteDispatches, confidence),
 		Origin:          source.Origin,
-		Via:             basetypes.ViaRouteProjection,
 		Meta:            map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
 	}
 }
@@ -162,7 +161,7 @@ func (p *DerivedProjector) OutgoingContext(ctx context.Context, nodeID string, p
 	if err != nil {
 		return nil, err
 	}
-	return p.project(ctx, outgoing, incoming, true), nil
+	return p.project(ctx, outgoing, incoming), nil
 }
 
 // IncomingContext returns derived edges ending at nodeID.
@@ -178,11 +177,12 @@ func (p *DerivedProjector) IncomingContext(ctx context.Context, nodeID string, p
 	if err != nil {
 		return nil, err
 	}
-	return p.project(ctx, incoming, outgoing, false), nil
+	return p.project(ctx, incoming, outgoing), nil
 }
 
-func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*basetypes.Edge, outgoing bool) []*basetypes.Edge {
+func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*basetypes.Edge) []*basetypes.Edge {
 	result := make([]*basetypes.Edge, 0)
+	seen := make(map[string]struct{}, len(primary)+len(opposite))
 	for _, edge := range primary {
 		if edge == nil {
 			continue
@@ -190,30 +190,15 @@ func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*bas
 		switch edge.Kind {
 		case basetypes.EdgeReads, basetypes.EdgeWrites:
 			if p.isFieldTarget(ctx, edge.To) {
-				result = append(result, derivedFactEdge(edge, edge.From, edge.To, basetypes.EdgeAccessesField, "query-access"))
+				result = appendDerivedEdge(result, seen, derivedFactEdge(edge, edge.From, edge.To, basetypes.EdgeAccessesField, "query-access"))
 			}
-		case basetypes.EdgeImplements, basetypes.EdgeExtends:
-			if edge.CrossRepo {
-				kind := basetypes.EdgeCrossRepoImplements
-				if edge.Kind == basetypes.EdgeExtends {
-					kind = basetypes.EdgeCrossRepoExtends
-				}
-				result = append(result, derivedFactEdge(edge, edge.From, edge.To, kind, "query-cross-repo"))
-			}
-		}
-		if edge.Kind == basetypes.EdgeCalls && edge.CrossRepo {
-			result = append(result, derivedFactEdge(edge, edge.From, edge.To, basetypes.EdgeCrossRepoCalls, "query-cross-repo"))
 		}
 	}
 	for _, edge := range opposite {
 		if edge == nil || edge.Kind != basetypes.EdgeTests {
 			continue
 		}
-		if outgoing {
-			result = append(result, derivedFactEdge(edge, edge.To, edge.From, basetypes.EdgeCoveredBy, "query-coverage"))
-		} else {
-			result = append(result, derivedFactEdge(edge, edge.To, edge.From, basetypes.EdgeCoveredBy, "query-coverage"))
-		}
+		result = appendDerivedEdge(result, seen, derivedFactEdge(edge, edge.To, edge.From, basetypes.EdgeCoveredBy, "query-coverage"))
 	}
 	return result
 }
@@ -229,4 +214,17 @@ func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.Edg
 	clone.Meta = map[string]any{basetypes.MetaDerivedFrom: source.Kind}
 	clone.ConfidenceLabel = basetypes.ConfidenceLabelFor(kind, clone.Confidence)
 	return &clone
+}
+
+// appendDerivedEdge appends one logical projection edge and suppresses duplicates.
+func appendDerivedEdge(result []*basetypes.Edge, seen map[string]struct{}, edge *basetypes.Edge) []*basetypes.Edge {
+	if edge == nil {
+		return result
+	}
+	key := string(edge.Kind) + "\x00" + edge.From + "\x00" + edge.To
+	if _, exists := seen[key]; exists {
+		return result
+	}
+	seen[key] = struct{}{}
+	return append(result, edge)
 }

@@ -70,7 +70,7 @@ Phase 1: PER-FILE（逐文件解析）
 Phase 2: RESOLVE（跨文件边解析）
   ├─ UNRS 边解析（同包优先 → import 可达 → 跨 repo）
   ├─ 数据流材料化（EdgeArgOf/EdgeReturnsTo → KindParam）
-  ├─ 接口/重写推断（结构性 implements/overrides 边）
+  ├─ 接口实现推断（结构性 implements 边）
   ├─ 裸名作用域绑定（局部变量/参数解析）
   ├─ Go 方法接收者类型修复
   ├─ 外部调用占位节点合成（external-call:: 节点）
@@ -352,7 +352,6 @@ type IndexConfig struct {
 | `calls` | 函数调用关系 | parser 提取 |
 | `imports` | 导入依赖关系 | parser 提取 |
 | `implements` | 接口实现关系 | resolver 推断 |
-| `overrides` | 方法重写关系 | resolver 推断 |
 | `member_of` | 符号→所属类型 | parser 提取 |
 | `param_of` | 参数→函数 | parser 提取 + dataflow |
 | `arg_of` | 实参→形参 | parser 数据流 |

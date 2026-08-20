@@ -100,7 +100,7 @@ Forward and reverse traversal now use a per-root visited set. This preserves pat
 
 - Keep `MaxDepth`, `MaxFanout`, `MaxStates`, and `MaxPaths` limits.
 - Never mutate persisted graph edges during seed resolution.
-- Keep `EdgeOverrides`/dispatch relations query-time only.
+- Keep dispatch relations query-time only.
 - Return ambiguity and truncation information to callers.
 
 ## Required tests

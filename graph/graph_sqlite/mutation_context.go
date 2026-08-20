@@ -106,6 +106,9 @@ func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	if err := mutationContext(ctx); err != nil {
 		return false, err
 	}
+	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+		return false, err
+	}
 	changed, err := s.setEdgeProvenanceContext(ctx, e, origin)
 	if err = backendErr("set_edge_provenance", err); err == nil && changed {
 		s.projectionRev.Add(1)
@@ -115,6 +118,9 @@ func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 
 func (s *Store) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
+		return err
+	}
+	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	return s.projectionMutation("persist_edge_attributes", s.persistEdgeAttributesContext(ctx, e))
@@ -145,6 +151,11 @@ func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, err
+	}
+	for _, update := range batch {
+		if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{update.Edge}); err != nil {
+			return 0, err
+		}
 	}
 	changed, err := s.setEdgeProvenanceBatchContext(ctx, batch)
 	if err = backendErr("set_edge_provenance_batch", err); err == nil && changed > 0 {

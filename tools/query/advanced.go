@@ -359,8 +359,6 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 		return "type implements interface or abstract type"
 	case basetypes.EdgeExtends:
 		return "subtype extends or inherits from base type"
-	case basetypes.EdgeOverrides:
-		return "method overrides parent or interface method"
 	case basetypes.EdgeInstantiates:
 		return "code instantiates target type"
 	case basetypes.EdgeProvides:
@@ -369,8 +367,6 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 		return "consumer uses external service or resource"
 	case basetypes.EdgeMatches:
 		return "consumer contract matches provider contract"
-	case basetypes.EdgeBridges:
-		return "contract bridge links to contract node"
 	case basetypes.EdgeAnnotated:
 		return "symbol is annotated with decorator or annotation"
 	case basetypes.EdgeTests:
@@ -405,8 +401,6 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 		return "code writes configuration item"
 	case basetypes.EdgeReadsEnv:
 		return "code reads environment variable"
-	case basetypes.EdgeExecutesProcess:
-		return "code executes external process"
 	case basetypes.EdgeAccessesField:
 		return "code accesses struct field or property"
 	case basetypes.EdgeTogglesFlag:
@@ -435,12 +429,6 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 		return "type alias points to base type"
 	case basetypes.EdgeComposes:
 		return "type embeds or composes another type"
-	case basetypes.EdgeCrossRepoCalls:
-		return "cross-repository function call"
-	case basetypes.EdgeCrossRepoImplements:
-		return "cross-repository interface implementation"
-	case basetypes.EdgeCrossRepoExtends:
-		return "cross-repository type inheritance"
 	case basetypes.EdgeConfigures:
 		return "workload references config resource"
 	case basetypes.EdgeMounts:

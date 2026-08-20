@@ -100,7 +100,7 @@ var metaInt64Keys = map[string]bool{
 // arrays decode to []any); readers assert .([]string).
 var metaStringSliceKeys = map[string]bool{
 	basetypes.MetaPathParamNames: true, basetypes.MetaQueryParams: true, basetypes.MetaStatusCodes: true,
-	basetypes.MetaNotes: true, basetypes.MetaMethods: true, basetypes.MetaArgNames: true, basetypes.MetaRepos: true,
+	basetypes.MetaNotes: true, basetypes.MetaMethods: true, basetypes.MetaArgNames: true,
 }
 
 // metaMapSliceKeys are keys whose array value must be []map[string]any.

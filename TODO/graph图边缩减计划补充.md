@@ -6,7 +6,7 @@
 
 ### 问题
 
-`graph/graphquery/projection_route.go` 的 `DerivedProjector.project` 直接追加派生边，没有统一的 `kind + from + to` 去重。函数同时存在 `Reads` 和 `Writes` 时，可能重复产生 `AccessesField`；合并索引来源时，`CrossRepo*`、`CoveredBy` 也存在重复输出风险。
+`graph/graphquery/projection_route.go` 的 `DerivedProjector.project` 直接追加派生边，没有统一的 `kind + from + to` 去重。函数同时存在 `Reads` 和 `Writes` 时，可能重复产生 `AccessesField`；合并索引来源时，`CoveredBy` 也存在重复输出风险。
 
 ### 修复
 
@@ -18,7 +18,6 @@
 ### 测试
 
 - 同一函数到字段同时存在 `Reads`、`Writes` 时只返回一条 `AccessesField`；
-- 重复输入的跨仓库 Calls、Implements、Extends 只返回一条投影；
 - 多条 Tests 证据指向同一覆盖关系时只返回一条 `CoveredBy`；
 - 正向和反向查询均不重复。
 
@@ -81,10 +80,7 @@ Parser 框架解析器、`EnsureRouteProvides`、Codeindex 的 `handler_bind.go`
 
 ## 5. P2：清理未闭环的派生边定义
 
-`EdgeExecutesProcess` 已声明为投影关系，但当前未发现完整投影生成器。二选一：
-
-- 基于 `EdgeCalls` 和 capability/sink 规则实现查询期投影；或
-- 从投影类型、查询选项、测试和文档中移除，避免声明支持但没有结果。
+独立进程能力投影已移除。当前项目保留 `EdgeCalls` 作为进程 API 调用事实，不再维护没有独立生成器和 capability/sink 索引支撑的额外关系。
 
 同时合并 `DerivedProjector` 中重复的分支逻辑，降低维护成本。
 
@@ -102,7 +98,7 @@ DerivedProjector 去重
 → 路由 EdgeCalls 语义收口
 → Provides 生产职责收敛
 → 全存储投影边审计
-→ EdgeExecutesProcess 定义清理
+→ 进程调用语义收口为 EdgeCalls
 ```
 
 完成标准：

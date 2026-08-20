@@ -52,14 +52,6 @@ func (r *Resolver) InferImplements(ctx context.Context) (int, error) {
 	return passes.InferImplements(ctx, r.graph)
 }
 
-// InferOverrides detects method overrides from parent types.
-func (r *Resolver) InferOverrides(ctx context.Context) (int, error) {
-	if ctx == nil {
-		return 0, graph_store.ErrNilContext
-	}
-	return passes.InferOverrides(ctx, r.graph)
-}
-
 // SetLSPHelper injects compiler-grade symbol resolution (noop in resolver).
 func (r *Resolver) SetLSPHelper(h interface{}) { /* noop */ }
 

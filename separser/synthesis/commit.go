@@ -26,8 +26,21 @@ func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {
 	if c.ID == "" {
 		return
 	}
-	result.AddNode(contractNode(c))
+	node := contractNode(c)
+	if !hasContractNode(result.Nodes, node.ID) {
+		result.AddNode(node)
+	}
 	for _, edge := range contractSymbolEdges(c) {
 		result.AddEdge(edge)
 	}
+}
+
+// hasContractNode reports whether a synthesized contract node is already present.
+func hasContractNode(nodes []*basetypes.Node, id string) bool {
+	for _, node := range nodes {
+		if node != nil && node.ID == id {
+			return true
+		}
+	}
+	return false
 }

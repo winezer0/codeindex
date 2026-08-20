@@ -24,6 +24,22 @@ func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	require.NotNil(t, findEdge(result.Edges, "handler", "http::GET::/users", basetypes.EdgeProvides))
 }
 
+// TestAppendIsIdempotentForRepeatedProviderFacts keeps synthesized nodes and edges unique.
+func TestAppendIsIdempotentForRepeatedProviderFacts(t *testing.T) {
+	result := &basetypes.ExtractionResult{}
+	contract := contractmodel.Contract{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+		SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Confidence: 0.9,
+		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
+	}
+	Append(result, []contractmodel.Contract{contract})
+	Append(result, []contractmodel.Contract{contract})
+
+	require.Len(t, result.Nodes, 1)
+	require.Len(t, result.Edges, 1)
+	require.NotNil(t, findEdge(result.Edges, "handler", "http::GET::/users", basetypes.EdgeProvides))
+}
+
 func TestAppend_WritesUnresolvedRouteDispatch(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
 	Append(result, []contractmodel.Contract{{

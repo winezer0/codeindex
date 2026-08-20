@@ -96,7 +96,7 @@ type RouteBinding struct {
 保持：
 
 - `synthesis/contract_graph.go` 只根据 Provider 的 `SymbolID` 生成 `Provides`；
-- `synthesis/commit.go` 调用 `graphrelations.DeriveRouteDispatches`；
+- `synthesis/commit.go` 调用 `graphrelations.EnsureRouteProvides`；
 - 不在 `codescan` 中直接创建 `RouteDispatches`。
 
 对于未解析的 Contract，不生成以下错误关系：
@@ -245,7 +245,7 @@ DigHost ──Provides──> route
 route ──RouteDispatches──> DigHost
 ```
 
-补边过程需要去重，不能产生重复的 `Provides` 或 `RouteDispatches`。如果仍需保持“正常路由边全部由 `Provides` 派生”，则解析成功后应重新运行 `DeriveRouteDispatches`，并删除对应的临时占位边。
+补边过程需要去重，不能产生重复的 `Provides` 或 `RouteDispatches`。如果仍需保持“正常路由边全部由 `Provides` 派生”，则解析成功后应重新运行 `EnsureRouteProvides`，并删除对应的临时占位边。
 
 ### 10.4 未解析结果
 
@@ -307,7 +307,7 @@ parser 和正则产生的路由事实都进入 synthesis 的统一 handler bindi
 ```text
 已确认 handler
   -> handler --Provides--> route
-  -> DeriveRouteDispatches
+  -> EnsureRouteProvides
 
 未确认 handler
   -> route --RouteDispatches--> canonical UNRS handler

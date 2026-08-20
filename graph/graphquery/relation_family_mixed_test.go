@@ -89,7 +89,7 @@ func TestMixedRelationFamiliesKeepRouteProjectionProvenance(t *testing.T) {
 	require.Equal(t, []string{"route", "handler", "sink"}, path.Nodes)
 	require.Equal(t, []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls}, edgeKinds(path))
 	require.Equal(t, basetypes.EdgeProvides, path.RelationContexts[0].ProjectionSource)
-	require.Equal(t, basetypes.ViaRouteProjection, path.RelationContexts[0].Via)
+	require.Empty(t, path.RelationContexts[0].Via)
 	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[0].Family)
 	require.Equal(t, basetypes.RelationExecution, path.RelationContexts[1].Family)
 }

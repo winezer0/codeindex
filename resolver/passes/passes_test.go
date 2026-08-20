@@ -2,7 +2,6 @@ package passes
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -68,15 +67,6 @@ func mustNormalizeExternalCallProvenance(t *testing.T, ctx context.Context, g gr
 func mustInferImplements(t *testing.T, ctx context.Context, g graph_store.Store) int {
 	t.Helper()
 	count, err := InferImplements(ctx, g)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return count
-}
-
-func mustInferOverrides(t *testing.T, ctx context.Context, g graph_store.Store) int {
-	t.Helper()
-	count, err := InferOverrides(ctx, g)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,28 +579,6 @@ func TestInferImplements_DuplicateInterfaceNames(t *testing.T) {
 		if len(edges) != 1 || edges[0].To != "iface-a" {
 			t.Fatalf("implements target = %v, want iface-a", edges)
 		}
-	}
-}
-
-func TestInferOverrides_Basic(t *testing.T) {
-	g := newPassStore()
-	g.AddNodeContext(context.Background(), makeTestNode("Parent", basetypes.KindType, "Parent", "types.go"))
-	g.AddNodeContext(context.Background(), makeTestNode("Child", basetypes.KindType, "Child", "types.go"))
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "Child", To: "Parent", Kind: basetypes.EdgeExtends})
-	g.AddNodeContext(context.Background(), makeTestNode("Child.DoStuff", basetypes.KindMethod, "DoStuff", "types.go"))
-	g.AddNodeContext(context.Background(), makeTestNode("Parent.DoStuff", basetypes.KindMethod, "DoStuff", "types.go"))
-
-	count, err := InferOverrides(context.Background(), g)
-	if !errors.Is(err, ErrQueryTimeProjection) || count != 0 {
-		t.Fatalf("InferOverrides() = (%d, %v)", count, err)
-	}
-}
-
-func TestInferOverrides_EmptyGraph(t *testing.T) {
-	g := newPassStore()
-	count, err := InferOverrides(context.Background(), g)
-	if !errors.Is(err, ErrQueryTimeProjection) || count != 0 {
-		t.Fatalf("InferOverrides() = (%d, %v)", count, err)
 	}
 }
 

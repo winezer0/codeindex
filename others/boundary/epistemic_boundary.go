@@ -151,7 +151,7 @@ func CallerBoundaries(ctx context.Context, g graph_store.Store, nodeIDs []string
 			return nil, err
 		}
 		for _, e := range edges {
-			if e.Kind != basetypes.EdgeImplements && e.Kind != basetypes.EdgeOverrides {
+			if e.Kind != basetypes.EdgeImplements {
 				continue
 			}
 			key := id + "\x00" + e.To
