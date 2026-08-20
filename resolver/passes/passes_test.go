@@ -411,13 +411,13 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 
 func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	g := newPassStore()
-	scopeID, err := scope.BuildScopeID("workspace-a", "repository-a", ".")
+	scopeID, err := scope.BuildScopeID("workspace-a", "repo-a", ".")
 	if err != nil {
 		t.Fatal(err)
 	}
 	caller := makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go")
+	caller.RepoPrefix = "repo-a"
 	caller.WorkspaceID = "workspace-a"
-	caller.RepositoryID = "repository-a"
 	caller.ProjectID = "."
 	caller.ScopeID = scopeID
 	if err := g.AddNodeContext(context.Background(), caller); err != nil {
@@ -431,6 +431,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 		Language:   "go",
 		Version:    "v1.2.3",
 		ImportType: basetypes.ImportTypePackage,
+		RepoPrefix: "repo-a",
 		ScopeID:    scopeID,
 		IsResolved: true,
 	}.ToNodeID()

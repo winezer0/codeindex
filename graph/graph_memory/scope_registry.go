@@ -11,7 +11,7 @@ import (
 )
 
 type scopeTuple struct {
-	workspaceID, repositoryID, projectID string
+	workspaceID, repoPrefix, projectID string
 }
 
 func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope) error {
@@ -28,13 +28,13 @@ func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 		return err
 	}
 	g.scopesMu.Lock()
-	tuple := scopeTuple{value.WorkspaceID, value.RepositoryID, value.ProjectID}
+	tuple := scopeTuple{value.WorkspaceID, value.RepoPrefix, value.ProjectID}
 	if existingID, ok := g.scopesByTuple[tuple]; ok && existingID != value.ScopeID {
 		g.scopesMu.Unlock()
 		return fmt.Errorf("scope tuple already registered as %q", existingID)
 	}
 	if existing, ok := g.scopes[value.ScopeID]; ok {
-		if existing.WorkspaceID != value.WorkspaceID || existing.RepositoryID != value.RepositoryID || existing.ProjectID != value.ProjectID {
+		if existing.WorkspaceID != value.WorkspaceID || existing.RepoPrefix != value.RepoPrefix || existing.ProjectID != value.ProjectID {
 			g.scopesMu.Unlock()
 			return fmt.Errorf("scope ID %q is registered for another identity tuple", value.ScopeID)
 		}
@@ -53,8 +53,8 @@ func registerNodeScope(g *Graph, ctx context.Context, node *basetypes.Node) erro
 		return nil
 	}
 	return g.RegisterScopeContext(ctx, scope.CodeScope{
-		WorkspaceID: node.WorkspaceID, RepositoryID: node.RepositoryID,
-		RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID, ScopeID: node.ScopeID,
+		WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix,
+		ProjectID: node.ProjectID, ScopeID: node.ScopeID,
 	})
 }
 
@@ -128,7 +128,6 @@ func (g *Graph) ListScopesContext(ctx context.Context, filter scope.ScopeFilter)
 
 func scopeMatches(value scope.CodeScope, filter scope.ScopeFilter) bool {
 	return (filter.WorkspaceID == "" || value.WorkspaceID == filter.WorkspaceID) &&
-		(filter.RepositoryID == "" || value.RepositoryID == filter.RepositoryID) &&
 		(filter.RepoPrefix == "" || value.RepoPrefix == filter.RepoPrefix) &&
 		(filter.ProjectID == "" || value.ProjectID == filter.ProjectID)
 }

@@ -17,7 +17,7 @@ func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.Rep
 	if st.ScopeID == "" {
 		return fmt.Errorf("repo index state: scope ID is required")
 	}
-	codeScope := scope.CodeScope{WorkspaceID: st.WorkspaceID, RepositoryID: st.RepositoryID, RepoPrefix: st.RepoPrefix, ProjectID: st.ProjectID, ScopeID: st.ScopeID}
+	codeScope := scope.CodeScope{WorkspaceID: st.WorkspaceID, RepoPrefix: st.RepoPrefix, ProjectID: st.ProjectID, ScopeID: st.ScopeID}
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		return err
 	}
@@ -46,9 +46,9 @@ func setRepoIndexStateTxContext(ctx context.Context, exec interface {
 	}
 	_, err := exec.ExecContext(ctx, `
 INSERT OR REPLACE INTO repo_index_state
-(scope_id, workspace_id, repository_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		st.ScopeID, st.WorkspaceID, st.RepositoryID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
+(scope_id, workspace_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		st.ScopeID, st.WorkspaceID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
 		st.NodeCount, st.EdgeCount, st.ExtractorVersions)
 	return err
 }
@@ -62,9 +62,9 @@ func setRepoIndexStateTx(exec interface {
 	}
 	_, err := exec.Exec(`
 INSERT OR REPLACE INTO repo_index_state
-(scope_id, workspace_id, repository_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		st.ScopeID, st.WorkspaceID, st.RepositoryID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
+(scope_id, workspace_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		st.ScopeID, st.WorkspaceID, st.RepoPrefix, st.ProjectID, st.IndexedSHA, dirty, st.IndexedAt, st.WorkspaceFP,
 		st.NodeCount, st.EdgeCount, st.ExtractorVersions)
 	return err
 }
@@ -76,11 +76,11 @@ func (s *Store) GetRepoIndexStateContext(ctx context.Context, scopeID string) (g
 		return graph_store.RepoIndexState{ScopeID: scopeID}, false, err
 	}
 	row := s.db.QueryRowContext(ctx, `
-SELECT scope_id, workspace_id, repository_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions
+SELECT scope_id, workspace_id, repo_prefix, project_id, indexed_sha, dirty, indexed_at, workspace_fp, node_count, edge_count, extractor_versions
   FROM repo_index_state WHERE scope_id = ?`, scopeID)
 	st := graph_store.RepoIndexState{ScopeID: scopeID}
 	var dirty int
-	err := row.Scan(&st.ScopeID, &st.WorkspaceID, &st.RepositoryID, &st.RepoPrefix, &st.ProjectID, &st.IndexedSHA, &dirty, &st.IndexedAt, &st.WorkspaceFP,
+	err := row.Scan(&st.ScopeID, &st.WorkspaceID, &st.RepoPrefix, &st.ProjectID, &st.IndexedSHA, &dirty, &st.IndexedAt, &st.WorkspaceFP,
 		&st.NodeCount, &st.EdgeCount, &st.ExtractorVersions)
 	if err == sql.ErrNoRows {
 		return graph_store.RepoIndexState{ScopeID: scopeID}, false, nil

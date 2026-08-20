@@ -57,15 +57,17 @@ func CallBackend() {}
 	reg.RegisterAll()
 	mi := indexer.NewMultiIndexer(g, reg, zap.NewNop())
 
-	mi.RegisterWorkspace("myapp", []string{"backend", "frontend"})
+	backendContext := precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "myapp"})
+	frontendContext := precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "myapp"})
+	mi.RegisterWorkspace("myapp", []string{backendContext.Repo.RepoPrefix, frontendContext.Repo.RepoPrefix})
 
 	repos := []indexer.RepoConfig{
 		{
-			Precontext: precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "myapp"}),
+			Precontext: backendContext,
 			Config:     cfg,
 		},
 		{
-			Precontext: precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "myapp"}),
+			Precontext: frontendContext,
 			Config:     cfg,
 		},
 	}
@@ -101,11 +103,13 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
 	index := indexer.NewMultiIndexer(graph, registry, zap.NewNop())
-	index.RegisterWorkspace("app", []string{"backend", "frontend"})
+	backendContext := precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "app"})
+	frontendContext := precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "app"})
+	index.RegisterWorkspace("app", []string{backendContext.Repo.RepoPrefix, frontendContext.Repo.RepoPrefix})
 
 	result, err := index.IndexAll(t.Context(), []indexer.RepoConfig{
-		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "app"}), Config: cfg},
-		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "app"}), Config: cfg},
+		{Precontext: backendContext, Config: cfg},
+		{Precontext: frontendContext, Config: cfg},
 	})
 	require.NoError(t, err)
 	require.Empty(t, result.Errors)
@@ -116,10 +120,10 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 		if node == nil {
 			continue
 		}
-		if node.RepoPrefix == "frontend" && node.Name == "Run" {
+		if node.RepoPrefix == frontendContext.Repo.RepoPrefix && node.Name == "Run" {
 			caller = node
 		}
-		if node.RepoPrefix == "backend" && node.Name == "Process" {
+		if node.RepoPrefix == backendContext.Repo.RepoPrefix && node.Name == "Process" {
 			target = node
 		}
 	}
@@ -153,11 +157,13 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 	mi := indexer.NewMultiIndexer(g, reg, zap.NewNop())
-	mi.RegisterWorkspace("app", []string{"backend", "frontend"})
+	backendContext := precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "app"})
+	frontendContext := precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "app"})
+	mi.RegisterWorkspace("app", []string{backendContext.Repo.RepoPrefix, frontendContext.Repo.RepoPrefix})
 
 	result, err := mi.IndexAll(t.Context(), []indexer.RepoConfig{
-		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: backendPath, RepoPrefix: "backend", WorkspaceID: "app"}), Config: cfg},
-		{Precontext: precontext.Scan(precontext.ScanInput{RootPath: frontendPath, RepoPrefix: "frontend", WorkspaceID: "app"}), Config: cfg},
+		{Precontext: backendContext, Config: cfg},
+		{Precontext: frontendContext, Config: cfg},
 	})
 	require.NoError(t, err)
 	if result.CrossRepoContracts == 0 {
@@ -168,9 +174,9 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 		}
 	}
 	require.Equal(t, 1, result.CrossRepoContracts)
-	provider := requireContractTruthNode(t, g, "backend", "provider", "http::GET::/api/health")
-	consumer := requireContractTruthNode(t, g, "frontend", "consumer", "http::GET::/api/health")
-	decoy := requireContractTruthNode(t, g, "backend", "provider", "http::POST::/api/health")
+	provider := requireContractTruthNode(t, g, backendContext.Repo.RepoPrefix, "provider", "http::GET::/api/health")
+	consumer := requireContractTruthNode(t, g, frontendContext.Repo.RepoPrefix, "consumer", "http::GET::/api/health")
+	decoy := requireContractTruthNode(t, g, backendContext.Repo.RepoPrefix, "provider", "http::POST::/api/health")
 	match := FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches)
 	require.NotNil(t, match)
 	require.True(t, match.CrossRepo)
@@ -207,15 +213,17 @@ func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 	mi := indexer.NewMultiIndexer(g, reg, zap.NewNop())
+	repoAContext := precontext.Scan(precontext.ScanInput{RootPath: pathA, RepoPrefix: "repo-a", WorkspaceID: "ws-a"})
+	repoBContext := precontext.Scan(precontext.ScanInput{RootPath: pathB, RepoPrefix: "repo-b", WorkspaceID: "ws-b"})
 
 	// Two different workspaces
 	repos := []indexer.RepoConfig{
 		{
-			Precontext: precontext.Scan(precontext.ScanInput{RootPath: pathA, RepoPrefix: "repo-a", WorkspaceID: "ws-a"}),
+			Precontext: repoAContext,
 			Config:     cfg,
 		},
 		{
-			Precontext: precontext.Scan(precontext.ScanInput{RootPath: pathB, RepoPrefix: "repo-b", WorkspaceID: "ws-b"}),
+			Precontext: repoBContext,
 			Config:     cfg,
 		},
 	}
@@ -229,8 +237,8 @@ func FuncB() { _, _ = http.Get("http://repo-a/api/shared") }`)
 	funcB := FindNodesByName(g, "FuncB")
 	assert.GreaterOrEqual(t, len(funcA), 1)
 	assert.GreaterOrEqual(t, len(funcB), 1)
-	requireContractTruthNode(t, g, "repo-a", "provider", "http::GET::/api/shared")
-	requireContractTruthNode(t, g, "repo-b", "consumer", "http::GET::/api/shared")
+	requireContractTruthNode(t, g, repoAContext.Repo.RepoPrefix, "provider", "http::GET::/api/shared")
+	requireContractTruthNode(t, g, repoBContext.Repo.RepoPrefix, "consumer", "http::GET::/api/shared")
 	require.Empty(t, FindEdgesByKind(g, basetypes.EdgeMatches), "different workspaces must not create contract matches")
 }
 

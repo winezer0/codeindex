@@ -3,8 +3,6 @@ package scope
 import (
 	"os"
 	"path/filepath"
-	"runtime"
-	"strings"
 	"testing"
 )
 
@@ -39,24 +37,6 @@ func TestScopeIDDeterministicAndDistinct(t *testing.T) {
 	}
 	if first == second || len(first) != len("s_")+12 {
 		t.Fatalf("scope IDs are not compact and distinct: %q, %q", first, second)
-	}
-}
-
-func TestRepositoryIDCanonicalizesWindowsRootCase(t *testing.T) {
-	if runtime.GOOS != "windows" {
-		t.Skip("Windows filesystem identity only")
-	}
-	root := t.TempDir()
-	first, err := BuildRepositoryID("workspace", root, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := BuildRepositoryID("workspace", strings.ToUpper(root), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first != second {
-		t.Fatalf("case-variant repository roots produced different IDs: %q != %q", first, second)
 	}
 }
 

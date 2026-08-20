@@ -34,7 +34,6 @@ func TestBuildUsesContextHints(t *testing.T) {
 		Language:     basetypes.LanguageTypeScript,
 		RepoPrefix:   "repo-a",
 		WorkspaceID:  "ws-1",
-		RepositoryID: "repository-a",
 		ModuleSpecs:  manifest.ScanRoot(root),
 		PackageIndex: pkgIndex,
 		ProjectIndex: projectIndex,
@@ -69,7 +68,6 @@ func TestBuildUsesProjectModuleIndexAsModuleAuthority(t *testing.T) {
 		Language:     basetypes.LanguageGo,
 		RepoPrefix:   "repo-a",
 		WorkspaceID:  "ws-1",
-		RepositoryID: "repository-a",
 		ProjectIndex: projects,
 		ModuleIndex:  modules,
 	})
@@ -92,7 +90,7 @@ func TestBuildKeepsFileLanguageWhenModuleManifestIsJavaScript(t *testing.T) {
 
 	pc, err := Build(Input{
 		AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
-		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules,
 	})
 	require.NoError(t, err)
 
@@ -110,10 +108,10 @@ func TestBuildSelectsModuleByFileLanguage(t *testing.T) {
 	require.NoError(t, err)
 
 	goContext, err := Build(Input{AbsRoot: root, RelPath: "main.go", Language: basetypes.LanguageGo,
-		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules})
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules})
 	require.NoError(t, err)
 	tsContext, err := Build(Input{AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
-		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules})
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules})
 	require.NoError(t, err)
 
 	require.Equal(t, "example.com/backend", goContext.Module.ModuleName)
@@ -131,7 +129,7 @@ func TestBuildDoesNotLeakAnotherEcosystemModule(t *testing.T) {
 	require.NoError(t, err)
 
 	pc, err := Build(Input{AbsRoot: root, RelPath: "tool.py", Language: basetypes.LanguagePython,
-		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules,
 		ModuleSpecs: manifest.ScanRoot(root)})
 	require.NoError(t, err)
 
@@ -154,7 +152,7 @@ func TestBuildDoesNotFallbackWhenModuleIndexHasNoMatchingEcosystem(t *testing.T)
 
 	pc, err := Build(Input{
 		AbsRoot: root, RelPath: "tool.py", Language: basetypes.LanguagePython,
-		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects,
+		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects,
 		ModuleIndex: modules, PackageIndex: pkgIndex,
 		ModuleSpecs: manifest.ScanRoot(root),
 	})

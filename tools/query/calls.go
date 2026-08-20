@@ -51,7 +51,7 @@ func (s *Service) FindCallees(ctx context.Context, req toolscontract.CallQueryRe
 }
 
 func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequest, reverse bool) (toolscontract.CallQueryResult, error) {
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	root, err := s.resolveNodeWithFilter(ctx, req.Symbol, filter)
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
@@ -197,7 +197,7 @@ func callEdgeKey(edge *basetypes.Edge) string {
 //   - toolscontract.CallPathResult：调用路径、扫描量和截断状态。
 //   - error：起点或终点无法解析时返回错误。
 func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathRequest) (toolscontract.CallPathResult, error) {
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	source, err := s.resolveNodeWithFilter(ctx, req.Source, filter)
 	if errors.Is(err, toolscontract.ErrNodeNotFound) {
 		return toolscontract.CallPathResult{Gaps: []toolscontract.Gap{{Code: "source_not_found", From: req.Source, BreakpointNodeID: req.Source, TargetNodeID: req.Target}}}, nil

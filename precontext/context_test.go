@@ -22,7 +22,7 @@ func TestScanBuildsRepoScopedPrecontext(t *testing.T) {
 	})
 
 	require.Empty(t, ctx.Errors)
-	require.Equal(t, "repo-a", ctx.Repo.RepoPrefix)
+	require.Equal(t, "repo-a|.", ctx.Repo.RepoPrefix)
 	require.Equal(t, "ws-a", ctx.Repo.WorkspaceID)
 	require.NotEmpty(t, ctx.Manifests)
 	require.NotNil(t, ctx.PackageIndex)
@@ -56,8 +56,26 @@ func TestScanLayoutDiscoversWorkspaceRepos(t *testing.T) {
 		require.Equal(t, "custom-ws", repoCtx.Repo.WorkspaceID)
 		require.NotNil(t, repoCtx.ProjectIndex)
 	}
-	require.True(t, prefixes["api"])
-	require.True(t, prefixes["web"])
+	require.True(t, prefixes["api|packages/api"])
+	require.True(t, prefixes["web|packages/web"])
+}
+
+func TestScanLayoutQualifiesDuplicateRepoNamesByRealpath(t *testing.T) {
+	root := t.TempDir()
+	writeContextTestFile(t, root, "package.json", `{"workspaces":["packages/*"]}`)
+	writeContextTestFile(t, root, "packages/first/package.json", `{"name":"api"}`)
+	writeContextTestFile(t, root, "packages/second/package.json", `{"name":"api"}`)
+
+	layout := ScanLayout(ScanInput{RootPath: root, WorkspaceID: "workspace"})
+
+	require.Empty(t, layout.Errors)
+	require.Len(t, layout.Repos, 2)
+	prefixes := map[string]bool{}
+	for _, repoCtx := range layout.Repos {
+		prefixes[repoCtx.Repo.RepoPrefix] = true
+	}
+	require.True(t, prefixes["api|packages/first"])
+	require.True(t, prefixes["api|packages/second"])
 }
 
 func TestScanLayoutDiscoversNestedGitRepo(t *testing.T) {
@@ -76,10 +94,10 @@ func TestScanLayoutDiscoversNestedGitRepo(t *testing.T) {
 	for _, repoCtx := range layout.Repos {
 		byPrefix[repoCtx.Repo.RepoPrefix] = repoCtx
 	}
-	require.NotNil(t, byPrefix["example.com/parent"])
-	require.NotNil(t, byPrefix["example.com/service"])
-	require.Equal(t, []string{"service"}, byPrefix["example.com/parent"].ExcludedRelRoots)
-	require.Empty(t, byPrefix["example.com/service"].ExcludedRelRoots)
+	require.NotNil(t, byPrefix["example.com/parent|."])
+	require.NotNil(t, byPrefix["example.com/service|service"])
+	require.Equal(t, []string{"service"}, byPrefix["example.com/parent|."].ExcludedRelRoots)
+	require.Empty(t, byPrefix["example.com/service|service"].ExcludedRelRoots)
 }
 
 func TestScanLayoutTreatsLocalGoReplaceAsProjectOnly(t *testing.T) {
@@ -98,7 +116,7 @@ replace example.com/lib => ./third_party/lib
 	require.Empty(t, layout.Errors)
 	require.False(t, layout.IsWorkspace)
 	require.Len(t, layout.Repos, 1)
-	require.Equal(t, "example.com/parent", layout.Repos[0].Repo.RepoPrefix)
+	require.Equal(t, "example.com/parent|.", layout.Repos[0].Repo.RepoPrefix)
 	require.Empty(t, layout.Repos[0].ExcludedRelRoots)
 
 	project, ok := layout.Repos[0].ProjectIndex.LookupRelPath("third_party/lib/lib.go")

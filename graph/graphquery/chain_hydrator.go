@@ -132,7 +132,7 @@ func (h *PathHydrator) hydrateCallSite(ctx context.Context, edge *basetypes.Edge
 	if filePath == "" {
 		return nil, nil
 	}
-	file := SourceFile{WorkspaceID: from.WorkspaceID, RepositoryID: from.RepositoryID, ScopeID: from.ScopeID, RepoPrefix: from.RepoPrefix, ProjectID: from.ProjectID, Path: filePath}
+	file := SourceFile{WorkspaceID: from.WorkspaceID, ScopeID: from.ScopeID, RepoPrefix: from.RepoPrefix, ProjectID: from.ProjectID, Path: filePath}
 	span := SourceSpan{FilePath: filePath, StartLine: edge.Line, EndLine: edge.Line}
 	return h.readSnippet(ctx, file, span)
 }
@@ -161,7 +161,7 @@ func snapshotResolvedNode(node *basetypes.Node) NodeSnapshot {
 		PkgName: node.PkgName, TypeName: node.TypeName, FilePath: node.FilePath,
 		StartLine: node.StartLine, StartCol: node.StartCol, EndLine: node.EndLine,
 		EndCol: node.EndCol, Language: node.Language, Ecosys: node.Ecosys, Source: node.Source,
-		RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, RepositoryID: node.RepositoryID, ProjectID: node.ProjectID, ScopeID: node.ScopeID,
+		RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID,
 		ArgCount: cloneArity(node.ArgCount), Meta: cloneMeta(node.Meta), Resolved: true,
 	}
 	if node.Kind == basetypes.KindMethod {
@@ -186,7 +186,7 @@ func snapshotUnresolvedNode(nodeID string) NodeSnapshot {
 		PkgName: target.PkgName, TypeName: target.TypeName, Method: target.Method,
 		FilePath: target.FilePath, StartLine: target.StartLine, StartCol: target.StartCol,
 		Language: target.Language, Ecosys: target.Ecosys, RepoPrefix: target.RepoPrefix,
-		WorkspaceID: target.WorkspaceID, RepositoryID: target.RepositoryID, ProjectID: target.ProjectID, ScopeID: target.ScopeID, ArgCount: cloneArity(target.ArgCount),
+		WorkspaceID: target.WorkspaceID, ProjectID: target.ProjectID, ScopeID: target.ScopeID, ArgCount: cloneArity(target.ArgCount),
 		Resolved: target.IsResolved,
 	}
 }
@@ -202,7 +202,7 @@ func nodeSpan(node *basetypes.Node) SourceSpan {
 
 // sourceFileForNode converts node scope metadata into a source file request.
 func sourceFileForNode(node *basetypes.Node) SourceFile {
-	return SourceFile{WorkspaceID: node.WorkspaceID, RepositoryID: node.RepositoryID, ScopeID: node.ScopeID, RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID, Path: node.FilePath}
+	return SourceFile{WorkspaceID: node.WorkspaceID, ScopeID: node.ScopeID, RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID, Path: node.FilePath}
 }
 
 // candidateIndex indexes endpoint evidence by its concrete node ID.

@@ -18,10 +18,10 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	defer s.Close()
 	codeScope := testEvictScope("repo")
 
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo:file", Kind: basetypes.KindFile, Name: "file.go", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo:fn", Kind: basetypes.KindFunction, Name: "run", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo:file", Kind: basetypes.KindFile, Name: "file.go", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo:fn", Kind: basetypes.KindFunction, Name: "run", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	otherScope := testEvictScope("other")
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external:fn", Kind: basetypes.KindFunction, Name: "external", FilePath: "external.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, RepositoryID: otherScope.RepositoryID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external:fn", Kind: basetypes.KindFunction, Name: "external", FilePath: "external.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
 	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "repo:fn", To: "external:fn", Kind: basetypes.EdgeCalls, SourceFile: "file.go"})
 
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "generated.go", []graph_store.ImportBinding{{
@@ -35,17 +35,17 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 
 	_, err = s.db.Exec(`
 		INSERT INTO file_mtimes(scope_id, repo_prefix, file_path, mtime_ns) VALUES (?, 'repo', 'file.go', 1);
-		INSERT INTO constant_values(scope_id, node_id, workspace_id, repository_id, repo_prefix, file_path, value) VALUES (?, 'repo:fn', ?, ?, 'repo', 'file.go', '1');
-		INSERT INTO ref_facts(scope_id, workspace_id, repository_id, repo_prefix, from_id, to_id, kind, file_path) VALUES (?, ?, ?, 'repo', 'repo:fn', 'external:fn', 'calls', 'file.go');
+		INSERT INTO constant_values(scope_id, node_id, workspace_id, repo_prefix, file_path, value) VALUES (?, 'repo:fn', ?, 'repo', 'file.go', '1');
+		INSERT INTO ref_facts(scope_id, workspace_id, repo_prefix, from_id, to_id, kind, file_path) VALUES (?, ?, 'repo', 'repo:fn', 'external:fn', 'calls', 'file.go');
 		        INSERT INTO churn_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
 		        INSERT INTO coverage_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
 		        INSERT INTO release_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
 		        INSERT INTO blame_enrichment(node_id, scope_id, repo_prefix) VALUES ('repo:fn', ?, 'repo');
-		INSERT INTO repo_index_state(scope_id, workspace_id, repository_id, repo_prefix, project_id, extractor_versions) VALUES (?, ?, ?, 'repo', '.', '{}');`,
-		codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepositoryID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepositoryID)
+		INSERT INTO repo_index_state(scope_id, workspace_id, repo_prefix, project_id, extractor_versions) VALUES (?, ?, 'repo', '.', '{}');`,
+		codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.ScopeID, codeScope.WorkspaceID)
 	require.NoError(t, err)
 
-	repository := scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, RepoPrefix: codeScope.RepoPrefix}
+	repository := scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix}
 	nodes, edges, err := s.EvictRepoContext(context.Background(), repository)
 	require.Equal(t, 2, nodes)
 	require.Equal(t, 1, edges)
@@ -66,26 +66,25 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)
 	defer s.Close()
-	scopeA := testEvictScopeIdentity("repository-a", "same")
-	scopeB := testEvictScopeIdentity("repository-b", "same")
+	scopeA := testEvictScope("repo-a")
+	scopeB := testEvictScope("repo-b")
 	require.NoError(t, s.RegisterScopeContext(ctx, scopeA))
 	require.NoError(t, s.RegisterScopeContext(ctx, scopeB))
 
 	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{
 		ID: "a:file", Kind: basetypes.KindFile, Name: "a.go", FilePath: "a.go",
-		WorkspaceID: scopeA.WorkspaceID, RepositoryID: scopeA.RepositoryID,
-		RepoPrefix: scopeA.RepoPrefix, ProjectID: scopeA.ProjectID, ScopeID: scopeA.ScopeID,
+		WorkspaceID: scopeA.WorkspaceID,
+		RepoPrefix:  scopeA.RepoPrefix, ProjectID: scopeA.ProjectID, ScopeID: scopeA.ScopeID,
 	}))
 	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{
 		ID: "b:file", Kind: basetypes.KindFile, Name: "b.go", FilePath: "b.go",
-		WorkspaceID: scopeB.WorkspaceID, RepositoryID: scopeB.RepositoryID,
-		RepoPrefix: scopeB.RepoPrefix, ProjectID: scopeB.ProjectID, ScopeID: scopeB.ScopeID,
+		WorkspaceID: scopeB.WorkspaceID,
+		RepoPrefix:  scopeB.RepoPrefix, ProjectID: scopeB.ProjectID, ScopeID: scopeB.ScopeID,
 	}))
 
 	nodes, edges, err := s.EvictRepoContext(ctx, scope.RepositoryScope{
-		WorkspaceID:  scopeA.WorkspaceID,
-		RepositoryID: scopeA.RepositoryID,
-		RepoPrefix:   scopeA.RepoPrefix,
+		WorkspaceID: scopeA.WorkspaceID,
+		RepoPrefix:  scopeA.RepoPrefix,
 	})
 	require.NoError(t, err)
 	require.Equal(t, 1, nodes)
@@ -106,11 +105,11 @@ func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 
 	codeScope := testEvictScope("repo")
 	otherScope := testEvictScope("other")
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "other", Kind: basetypes.KindFunction, Name: "other", FilePath: "other.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, RepositoryID: otherScope.RepositoryID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "other", Kind: basetypes.KindFunction, Name: "other", FilePath: "other.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
 
-	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, RepoPrefix: codeScope.RepoPrefix})
-	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}}, nil))
+	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
+	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}}, nil))
 	s.AbortShadowLoadContext(context.Background())
 
 	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, "old"))
@@ -124,15 +123,15 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	defer s.Close()
 
 	codeScope := testEvictScope("repo")
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
-	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, RepoPrefix: codeScope.RepoPrefix})
-	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}}, nil))
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
+	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}}, nil))
 	require.NoError(t, s.AddShadowImportBindingsContext(context.Background(), []graph_store.ImportBinding{{
-		WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ScopeID: codeScope.ScopeID, RepoPrefix: "repo", ProjectID: codeScope.ProjectID, FilePath: "new.go", LocalName: "lib", ImportPath: "example/lib",
+		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: "repo", ProjectID: codeScope.ProjectID, FilePath: "new.go", LocalName: "lib", ImportPath: "example/lib",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
 	require.NoError(t, s.AddShadowMetadataContext(context.Background(), map[string]int64{"new.go": 7}, graph_store.RepoIndexState{
-		ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, RepoPrefix: "repo", ProjectID: ".", ExtractorVersions: `{"__codeindex_context_contract":2}`,
+		ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: "repo", ProjectID: ".", ExtractorVersions: `{"__codeindex_context_contract":2}`,
 	}))
 	require.NoError(t, s.FinishShadowLoadContext(context.Background()))
 
@@ -150,14 +149,10 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 }
 
 func testEvictScope(repoPrefix string) scope.CodeScope {
-	return testEvictScopeIdentity("repository-"+repoPrefix, repoPrefix)
-}
-
-func testEvictScopeIdentity(repositoryID, repoPrefix string) scope.CodeScope {
 	workspaceID := "workspace"
-	scopeID, err := scope.BuildScopeID(workspaceID, repositoryID, ".")
+	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, ".")
 	if err != nil {
 		panic(err)
 	}
-	return scope.CodeScope{WorkspaceID: workspaceID, RepositoryID: repositoryID, RepoPrefix: repoPrefix, ProjectID: ".", ScopeID: scopeID}
+	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: ".", ScopeID: scopeID}
 }

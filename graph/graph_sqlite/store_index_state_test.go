@@ -21,7 +21,7 @@ func openIndexStateStore(t *testing.T) *graph_sqlite.Store {
 
 func TestRepoIndexState_RoundTrip(t *testing.T) {
 	s := openIndexStateStore(t)
-	scopeID, err := scope.BuildScopeID("workspace", "repository", ".")
+	scopeID, err := scope.BuildScopeID("workspace", "gortex", ".")
 	require.NoError(t, err)
 
 	// Absent state reads back as (zero, false, nil).
@@ -33,7 +33,6 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	want := graph_store.RepoIndexState{
 		ScopeID:           scopeID,
 		WorkspaceID:       "workspace",
-		RepositoryID:      "repository",
 		RepoPrefix:        "gortex",
 		ProjectID:         ".",
 		IndexedSHA:        "abc123",

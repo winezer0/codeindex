@@ -33,7 +33,7 @@ func (s *Service) GetFileSummary(ctx context.Context, req toolscontract.FileSumm
 	}
 	collector := summaryCollector{
 		ctx:    ctx,
-		filter: requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language),
+		filter: requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language),
 		budget: normalizeBudget(req.Limit, 0, req.ScanBudget),
 		result: toolscontract.FileSummaryResult{FilePath: req.FilePath, KindCounts: make(map[string]int)},
 	}

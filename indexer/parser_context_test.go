@@ -22,8 +22,7 @@ func TestValidateParserPrecontextRequiresProductionIdentity(t *testing.T) {
 		{name: "missing root", context: &precontext.Context{Repo: precontext.RepoContext{RepoPrefix: "repo", WorkspaceID: "workspace"}}, wantErr: "parser precontext repository root is empty"},
 		{name: "missing repo", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", WorkspaceID: "workspace"}}, wantErr: "parser precontext repo prefix is empty"},
 		{name: "missing workspace", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo"}}, wantErr: "parser precontext workspace ID is empty"},
-		{name: "missing repository", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace"}}, wantErr: "parser precontext repository ID is empty"},
-		{name: "valid without project", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository"}}},
+		{name: "valid without project", context: &precontext.Context{Repo: precontext.RepoContext{RootPath: ".", RepoPrefix: "repo", WorkspaceID: "workspace"}}},
 	}
 
 	for _, tt := range tests {
@@ -56,7 +55,7 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 
 	pc, err := idx.buildParserContext("src/app/util.ts", basetypes.LanguageTypeScript)
 	require.NoError(t, err)
-	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
+	require.Equal(t, "repo-a|.", pc.Workspace.RepoPrefix)
 	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
 	require.Empty(t, pc.Module.ModuleName)
 	require.Equal(t, "^4.17.21", pc.Module.Dependencies["lodash"])
@@ -84,10 +83,9 @@ func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {
 		rootPath:    root,
 	}
 	idx.prectx = &precontext.Context{Repo: precontext.RepoContext{
-		RootPath:     root,
-		RepoPrefix:   "repo-a",
-		WorkspaceID:  "ws-1",
-		RepositoryID: "repository-a",
+		RootPath:    root,
+		RepoPrefix:  "repo-a",
+		WorkspaceID: "ws-1",
 	}}
 
 	pc, err := idx.buildParserContext("pkg/foo/foo.go", basetypes.LanguageGo)

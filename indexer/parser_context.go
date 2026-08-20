@@ -24,9 +24,6 @@ func validateParserPrecontext(ctx *precontext.Context) error {
 	if strings.TrimSpace(ctx.Repo.WorkspaceID) == "" {
 		return fmt.Errorf("parser precontext workspace ID is empty")
 	}
-	if strings.TrimSpace(ctx.Repo.RepositoryID) == "" {
-		return fmt.Errorf("parser precontext repository ID is empty")
-	}
 	return nil
 }
 
@@ -40,7 +37,6 @@ func (idx *Indexer) buildParserContext(relPath, lang string) (*basetypes.ParserC
 		Language:     lang,
 		RepoPrefix:   ctx.Repo.RepoPrefix,
 		WorkspaceID:  ctx.Repo.WorkspaceID,
-		RepositoryID: ctx.Repo.RepositoryID,
 		ModuleSpecs:  ctx.Manifests,
 		PackageIndex: ctx.PackageIndex,
 		ProjectIndex: ctx.ProjectIndex,

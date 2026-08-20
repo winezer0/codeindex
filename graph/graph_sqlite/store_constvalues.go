@@ -47,7 +47,6 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 		}
 		row.ScopeID = codeScope.ScopeID
 		row.WorkspaceID = codeScope.WorkspaceID
-		row.RepositoryID = codeScope.RepositoryID
 		row.RepoPrefix = codeScope.RepoPrefix
 		row.FilePath = canonicalPath
 		canonicalRows[i] = row
@@ -67,15 +66,15 @@ func (s *Store) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 			end = len(canonicalRows)
 		}
 		batch := canonicalRows[start:end]
-		args := make([]any, 0, len(batch)*7)
+		args := make([]any, 0, len(batch)*6)
 		stmt := make([]byte, 0, 96+len(batch)*16)
-		stmt = append(stmt, "INSERT OR REPLACE INTO constant_values (scope_id, node_id, workspace_id, repository_id, repo_prefix, file_path, value) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO constant_values (scope_id, node_id, workspace_id, repo_prefix, file_path, value) VALUES "...)
 		for i, r := range batch {
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
-			stmt = append(stmt, "(?, ?, ?, ?, ?, ?, ?)"...)
-			args = append(args, scopeID, r.NodeID, r.WorkspaceID, r.RepositoryID, r.RepoPrefix, r.FilePath, r.Value)
+			stmt = append(stmt, "(?, ?, ?, ?, ?, ?)"...)
+			args = append(args, scopeID, r.NodeID, r.WorkspaceID, r.RepoPrefix, r.FilePath, r.Value)
 		}
 		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
 			return backendErr("constant_values_upsert", err)

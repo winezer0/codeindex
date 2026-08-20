@@ -49,9 +49,9 @@ func TestIndexCtxIndexesNestedReposWithoutParentDuplication(t *testing.T) {
 		repoFiles[node.RepoPrefix] = append(repoFiles[node.RepoPrefix], node.FilePath)
 	}
 
-	require.Contains(t, repoFiles, "example.com/parent")
-	require.Contains(t, repoFiles, "example.com/service")
-	for _, filePath := range repoFiles["example.com/parent"] {
+	require.Contains(t, repoFiles, "example.com/parent|.")
+	require.Contains(t, repoFiles, "example.com/service|service")
+	for _, filePath := range repoFiles["example.com/parent|."] {
 		require.False(t, strings.Contains(filePath, "service/"), filePath)
 	}
 }
@@ -91,7 +91,7 @@ replace example.com/lib => ./third_party/lib
 		}
 	}
 	require.NotNil(t, localFile)
-	require.Equal(t, "example.com/parent", localFile.RepoPrefix)
+	require.Equal(t, "example.com/parent|.", localFile.RepoPrefix)
 	require.Equal(t, "third_party/lib", localFile.ProjectID)
 	require.Empty(t, graph_testutil.NodesByRepoPrefix(t, context.Background(), graph, "example.com/lib"))
 }

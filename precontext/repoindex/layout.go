@@ -46,6 +46,13 @@ func DetectLayout(absRoot string) (*DetectResult, error) {
 			}
 		}
 	}
+	for i := range out {
+		prefix, err := BuildRepoPrefix(out[i].RepoPrefix, absRoot, out[i].RootPath)
+		if err != nil {
+			return nil, err
+		}
+		out[i].RepoPrefix = prefix
+	}
 	return &DetectResult{
 		Repos:       out,
 		IsWorkspace: base.IsWorkspace || len(out) > 1,

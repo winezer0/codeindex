@@ -11,8 +11,7 @@ import "context"
 type RepoIndexState struct {
 	ScopeID           string // Complete project scope owning the freshness snapshot
 	WorkspaceID       string // Workspace owning the freshness snapshot
-	RepositoryID      string // Repository owning the freshness snapshot
-	RepoPrefix        string // Repository isolation prefix, distinguishing multiple repositories
+	RepoPrefix        string // Canonical repository identity, distinguishing multiple repositories
 	ProjectID         string // Project within the repository, normally the root project for freshness
 	IndexedSHA        string // Git Commit SHA corresponding to the index time
 	Dirty             bool   // Whether the workspace had uncommitted modifications at indexing time

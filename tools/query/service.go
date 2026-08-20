@@ -102,19 +102,18 @@ func nodeInfo(n *basetypes.Node) toolscontract.NodeInfo {
 		return toolscontract.NodeInfo{}
 	}
 	return toolscontract.NodeInfo{
-		ID:           n.ID,
-		Kind:         n.Kind,
-		Name:         n.Name,
-		QualName:     n.QualName,
-		FilePath:     n.FilePath,
-		StartLine:    n.StartLine,
-		EndLine:      n.EndLine,
-		Language:     n.Language,
-		RepoPrefix:   n.RepoPrefix,
-		WorkspaceID:  n.WorkspaceID,
-		RepositoryID: n.RepositoryID,
-		ProjectID:    n.ProjectID,
-		ScopeID:      n.ScopeID,
+		ID:          n.ID,
+		Kind:        n.Kind,
+		Name:        n.Name,
+		QualName:    n.QualName,
+		FilePath:    n.FilePath,
+		StartLine:   n.StartLine,
+		EndLine:     n.EndLine,
+		Language:    n.Language,
+		RepoPrefix:  n.RepoPrefix,
+		WorkspaceID: n.WorkspaceID,
+		ProjectID:   n.ProjectID,
+		ScopeID:     n.ScopeID,
 	}
 }
 

@@ -21,18 +21,16 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 	defer disk.Close()
 
 	shadow := graph_memory.New()
-	scopeID, err := scope.BuildScopeID("workspace", "repository", "project")
+	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
 	require.NoError(t, err)
 	codeScope := scope.CodeScope{
-		WorkspaceID:  "workspace",
-		RepositoryID: "repository",
-		RepoPrefix:   "repo",
-		ProjectID:    "project",
-		ScopeID:      scopeID,
+		WorkspaceID: "workspace",
+		RepoPrefix:  "repo",
+		ProjectID:   "project",
+		ScopeID:     scopeID,
 	}
 	binding := graph_store.ImportBinding{
 		WorkspaceID:      codeScope.WorkspaceID,
-		RepositoryID:     codeScope.RepositoryID,
 		ScopeID:          codeScope.ScopeID,
 		RepoPrefix:       "repo",
 		ProjectID:        "project",
@@ -49,12 +47,12 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 	require.NoError(t, shadow.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{binding}))
 	shadow.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo",
-		WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
+		WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
 	})
 	require.NoError(t, disk.RegisterScopeContext(context.Background(), codeScope))
 
 	idx := &Indexer{
-		prectx: &precontext.Context{Repo: precontext.RepoContext{RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID}},
+		prectx: &precontext.Context{Repo: precontext.RepoContext{RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID}},
 		logger: zap.NewNop(),
 	}
 	result := shadowSwapResult{active: true, shadow: shadow, disk: disk, shadowLoader: disk, scopedLoader: disk}

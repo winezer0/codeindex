@@ -11,11 +11,11 @@ import (
 
 func TestNodeWriteRegistersScope(t *testing.T) {
 	g := New()
-	scopeID, err := scope.BuildScopeID("ws", "repo", "services/api")
+	scopeID, err := scope.BuildScopeID("ws", "prefix", "services/api")
 	require.NoError(t, err)
-	value := scope.CodeScope{ScopeID: scopeID, WorkspaceID: "ws", RepositoryID: "repo", RepoPrefix: "prefix", ProjectID: "services/api", IdentityVersion: scope.IdentityVersion}
+	value := scope.CodeScope{ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "prefix", ProjectID: "services/api", IdentityVersion: scope.IdentityVersion}
 	context := context.Background()
-	require.NoError(t, g.AddNodeContext(context, &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Run", ScopeID: value.ScopeID, WorkspaceID: value.WorkspaceID, RepositoryID: value.RepositoryID, RepoPrefix: value.RepoPrefix, ProjectID: value.ProjectID}))
+	require.NoError(t, g.AddNodeContext(context, &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Run", ScopeID: value.ScopeID, WorkspaceID: value.WorkspaceID, RepoPrefix: value.RepoPrefix, ProjectID: value.ProjectID}))
 	got, found, err := g.GetScopeContext(context, value.ScopeID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -30,7 +30,7 @@ func TestNodeWriteRejectsInvalidScope(t *testing.T) {
 
 	err = g.AddNodeContext(ctx, &basetypes.Node{
 		ID: "invalid-scope-node", Kind: basetypes.KindFunction, Name: "Run",
-		ScopeID: scopeID, WorkspaceID: "ws", RepositoryID: "other-repo", ProjectID: "services/api",
+		ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "other-repo", ProjectID: "services/api",
 	})
 	require.Error(t, err)
 	node, err := g.GetNodeContext(ctx, "invalid-scope-node")
@@ -45,7 +45,7 @@ func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, g.AddNodeContext(ctx, &basetypes.Node{
 		ID: "scoped", Kind: basetypes.KindFunction, ScopeID: scopeID,
-		WorkspaceID: "ws", RepositoryID: "repo", RepoPrefix: "repo", ProjectID: ".",
+		WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
 	}))
 
 	err = g.AddNodeContext(ctx, &basetypes.Node{ID: "unscoped", Kind: basetypes.KindFunction, WorkspaceID: "ws"})

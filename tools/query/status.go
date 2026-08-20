@@ -86,7 +86,7 @@ func scopedGraphStats(ctx context.Context, store graph_store.ContextReader, scop
 	result := make(map[string]toolscontract.GraphSummary, len(scopes))
 	for _, codeScope := range scopes {
 		result[codeScope.ScopeID] = toolscontract.GraphSummary{
-			ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID,
+			ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID,
 			RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID,
 			ByKind: make(map[string]int), ByLanguage: make(map[string]int),
 		}
@@ -107,7 +107,6 @@ func scopedGraphStats(ctx context.Context, store graph_store.ContextReader, scop
 			summary.ByLanguage = make(map[string]int)
 			summary.ScopeID = node.ScopeID
 			summary.WorkspaceID = node.WorkspaceID
-			summary.RepositoryID = node.RepositoryID
 			summary.RepoPrefix = node.RepoPrefix
 			summary.ProjectID = node.ProjectID
 		}
@@ -245,7 +244,6 @@ func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
 	return toolscontract.RepoIndex{
 		ScopeID:           state.ScopeID,
 		WorkspaceID:       state.WorkspaceID,
-		RepositoryID:      state.RepositoryID,
 		RepoPrefix:        state.RepoPrefix,
 		ProjectID:         state.ProjectID,
 		IndexedSHA:        state.IndexedSHA,
@@ -272,7 +270,7 @@ func scopeInfos(values []scope.CodeScope) []toolscontract.ScopeInfo {
 	}
 	out := make([]toolscontract.ScopeInfo, 0, len(values))
 	for _, value := range values {
-		out = append(out, toolscontract.ScopeInfo{ScopeID: value.ScopeID, WorkspaceID: value.WorkspaceID, RepositoryID: value.RepositoryID, RepoPrefix: value.RepoPrefix, ProjectID: value.ProjectID})
+		out = append(out, toolscontract.ScopeInfo{ScopeID: value.ScopeID, WorkspaceID: value.WorkspaceID, RepoPrefix: value.RepoPrefix, ProjectID: value.ProjectID})
 	}
 	return out
 }

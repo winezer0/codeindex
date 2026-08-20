@@ -25,7 +25,6 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	appendStringInFilter(&parts, &args, "language", query.Languages)
 	appendStringInFilter(&parts, &args, "repo_prefix", query.RepoPrefixes)
 	appendStringInFilter(&parts, &args, "workspace_id", query.WorkspaceIDs)
-	appendStringInFilter(&parts, &args, "repository_id", query.RepositoryIDs)
 	appendStringInFilter(&parts, &args, "project_id", query.ProjectIDs)
 	appendStringInFilter(&parts, &args, "scope_id", query.ScopeIDs)
 	if len(query.Packages) > 0 {
@@ -38,7 +37,7 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 		parts = append(parts, "("+strings.Join(packageParts, " OR ")+")")
 	}
 	querySQL := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE ` + strings.Join(parts, " AND ") +
-		` ORDER BY workspace_id, repo_prefix, repository_id, project_id, language, id`
+		` ORDER BY workspace_id, repo_prefix, project_id, language, id`
 	if query.Limit > 0 {
 		querySQL += " LIMIT ?"
 		args = append(args, query.Limit)

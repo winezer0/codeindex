@@ -10,7 +10,7 @@ import (
 // SearchSymbols preserves the narrow symbol-search contract over the hybrid engine.
 func (s *Service) SearchSymbols(ctx context.Context, req toolscontract.SearchSymbolsRequest) ([]toolscontract.SymbolSearchHit, error) {
 	hits, err := s.searchCode(ctx, toolscontract.SearchCodeRequest{
-		Query: req.Query, Limit: req.Limit, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID,
+		Query: req.Query, Limit: req.Limit, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID,
 		Package: req.Package, Language: req.Language, Kinds: req.Kinds,
 	}, true)
 	if err != nil {
@@ -80,7 +80,7 @@ func (s *Service) exactCandidateCount(ctx context.Context, req toolscontract.Sea
 }
 
 func searchNodeAllowed(n *basetypes.Node, req toolscontract.SearchSymbolsRequest, kinds map[basetypes.NodeKind]bool) bool {
-	if n == nil || (req.WorkspaceID != "" && n.WorkspaceID != req.WorkspaceID) || (req.RepositoryID != "" && n.RepositoryID != req.RepositoryID) || (req.RepoPrefix != "" && n.RepoPrefix != req.RepoPrefix) || (req.ProjectID != "" && n.ProjectID != req.ProjectID) || (req.ScopeID != "" && n.ScopeID != req.ScopeID) || (req.Package != "" && n.PkgName != req.Package) || (req.Language != "" && n.Language != req.Language) {
+	if n == nil || (req.WorkspaceID != "" && n.WorkspaceID != req.WorkspaceID) || (req.RepoPrefix != "" && n.RepoPrefix != req.RepoPrefix) || (req.ProjectID != "" && n.ProjectID != req.ProjectID) || (req.ScopeID != "" && n.ScopeID != req.ScopeID) || (req.Package != "" && n.PkgName != req.Package) || (req.Language != "" && n.Language != req.Language) {
 		return false
 	}
 	return len(kinds) == 0 || kinds[n.Kind]

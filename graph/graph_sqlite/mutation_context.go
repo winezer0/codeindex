@@ -66,8 +66,8 @@ func (s *Store) registerNodeScopeContext(ctx context.Context, node *basetypes.No
 		return nil
 	}
 	return s.RegisterScopeContext(ctx, scope.CodeScope{
-		WorkspaceID: node.WorkspaceID, RepositoryID: node.RepositoryID,
-		RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID, ScopeID: node.ScopeID,
+		WorkspaceID: node.WorkspaceID, RepoPrefix: node.RepoPrefix,
+		ProjectID: node.ProjectID, ScopeID: node.ScopeID,
 	})
 }
 

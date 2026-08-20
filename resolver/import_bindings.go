@@ -27,7 +27,7 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 	if caller.ScopeID == "" {
 		return nil
 	}
-	bindings, err := scopedReader.ListImportBindingsInScopeContext(ctx.context, scope.CodeScope{WorkspaceID: caller.WorkspaceID, RepositoryID: caller.RepositoryID, RepoPrefix: caller.RepoPrefix, ProjectID: caller.ProjectID, ScopeID: caller.ScopeID}, caller.FilePath)
+	bindings, err := scopedReader.ListImportBindingsInScopeContext(ctx.context, scope.CodeScope{WorkspaceID: caller.WorkspaceID, RepoPrefix: caller.RepoPrefix, ProjectID: caller.ProjectID, ScopeID: caller.ScopeID}, caller.FilePath)
 	if err != nil {
 		return err
 	}

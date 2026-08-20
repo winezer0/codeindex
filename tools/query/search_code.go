@@ -17,7 +17,7 @@ func (s *Service) SearchCode(ctx context.Context, req toolscontract.SearchCodeRe
 
 func (s *Service) searchCode(ctx context.Context, req toolscontract.SearchCodeRequest, disableTextSearch bool) ([]toolscontract.CodeSearchHit, error) {
 	hits, err := s.codeSearcher.Search(ctx, searchcode.Request{
-		Query: req.Query, Limit: req.Limit, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID,
+		Query: req.Query, Limit: req.Limit, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID,
 		Package: req.Package, Language: req.Language, Kinds: req.Kinds, DisableTextSearch: disableTextSearch,
 	})
 	if err != nil {
@@ -98,19 +98,19 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 	}
 	switch strings.ToLower(strings.TrimSpace(req.QueryType)) {
 	case "resolve", "resolve_node":
-		result, err := s.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{Query: req.Symbol, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language})
+		result, err := s.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{Query: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
 		return toolscontract.GraphQueryResult{QueryType: "resolve_node", Node: &result.Node}, nil
 	case "find_callers":
-		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth})
+		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
 		return toolscontract.GraphQueryResult{QueryType: "find_callers", Node: &result.Root, Nodes: result.Nodes}, nil
 	case "find_callees":
-		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth})
+		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
@@ -119,7 +119,7 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		if strings.TrimSpace(req.Target) == "" {
 			return toolscontract.GraphQueryResult{}, toolscontract.ErrEmptyQuery
 		}
-		filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+		filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 		source, err := s.resolveNodeWithFilter(ctx, req.Symbol, filter)
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
@@ -128,7 +128,7 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		flow, err := s.FlowBetween(ctx, toolscontract.FlowBetweenRequest{SourceID: source.ID, SinkID: target.ID, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth})
+		flow, err := s.FlowBetween(ctx, toolscontract.FlowBetweenRequest{SourceID: source.ID, SinkID: target.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}

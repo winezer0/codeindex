@@ -69,9 +69,9 @@ func (s *Store) BulkSetRefFactsContext(ctx context.Context, scopeID string, fact
 			end = len(facts)
 		}
 		batch := facts[start:end]
-		args := make([]any, 0, len(batch)*13)
+		args := make([]any, 0, len(batch)*12)
 		stmt := make([]byte, 0, 96+len(batch)*24)
-		stmt = append(stmt, "INSERT OR REPLACE INTO ref_facts (workspace_id, repository_id, scope_id, repo_prefix, from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang) VALUES "...)
+		stmt = append(stmt, "INSERT OR REPLACE INTO ref_facts (workspace_id, scope_id, repo_prefix, from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang) VALUES "...)
 		for i, f := range batch {
 			canonicalPath, err := scope.NormalizeRepositoryPath(f.FilePath)
 			if err != nil {
@@ -80,13 +80,12 @@ func (s *Store) BulkSetRefFactsContext(ctx context.Context, scopeID string, fact
 			f.FilePath = canonicalPath
 			f.ScopeID = codeScope.ScopeID
 			f.WorkspaceID = codeScope.WorkspaceID
-			f.RepositoryID = codeScope.RepositoryID
 			f.RepoPrefix = codeScope.RepoPrefix
 			if i > 0 {
 				stmt = append(stmt, ',')
 			}
-			stmt = append(stmt, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"...)
-			args = append(args, f.WorkspaceID, f.RepositoryID, scopeID, f.RepoPrefix, f.FromID, f.ToID, f.Kind, f.RefName, f.Line, f.Origin, encodeCandidates(f.Candidates), f.FilePath, f.Lang)
+			stmt = append(stmt, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"...)
+			args = append(args, f.WorkspaceID, scopeID, f.RepoPrefix, f.FromID, f.ToID, f.Kind, f.RefName, f.Line, f.Origin, encodeCandidates(f.Candidates), f.FilePath, f.Lang)
 		}
 		if _, err := tx.ExecContext(ctx, string(stmt), args...); err != nil {
 			return backendErr("ref_facts_upsert", err)
@@ -180,7 +179,7 @@ func (s *Store) LoadRefFactsByFilesContext(ctx context.Context, scopeID string, 
 			}
 			var f graph_store.RefFact
 			var cand string
-			if err := rows.Scan(&f.WorkspaceID, &f.RepositoryID, &f.ScopeID, &f.RepoPrefix, &f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
+			if err := rows.Scan(&f.WorkspaceID, &f.ScopeID, &f.RepoPrefix, &f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
 				return backendErr("ref_facts_by_files_scan", err)
 			}
 			f.Candidates = decodeCandidates(cand)
@@ -188,7 +187,7 @@ func (s *Store) LoadRefFactsByFilesContext(ctx context.Context, scopeID string, 
 		}
 		return backendErr("ref_facts_by_files_rows", rows.Err())
 	}
-	const cols = `workspace_id, repository_id, scope_id, repo_prefix, from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
+	const cols = `workspace_id, scope_id, repo_prefix, from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
 	if len(canonicalFiles) == 0 {
 		if err := scan(`SELECT `+cols+` FROM ref_facts WHERE scope_id = ?`, scopeID); err != nil {
 			return nil, err
@@ -243,7 +242,7 @@ func (s *Store) LoadRefFactsByTargetsContext(ctx context.Context, scopeID string
 	if _, err := s.requireRegisteredScope(scopeID); err != nil {
 		return nil, err
 	}
-	const cols = `workspace_id, repository_id, scope_id, repo_prefix, from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
+	const cols = `workspace_id, scope_id, repo_prefix, from_id, to_id, kind, ref_name, line, origin, candidates, file_path, lang`
 	for start := 0; start < len(targetIDs); start += refFactChunk {
 		if err := contextErr(ctx); err != nil {
 			return nil, err
@@ -276,7 +275,7 @@ func (s *Store) LoadRefFactsByTargetsContext(ctx context.Context, scopeID string
 			}
 			var f graph_store.RefFact
 			var cand string
-			if err := rows.Scan(&f.WorkspaceID, &f.RepositoryID, &f.ScopeID, &f.RepoPrefix, &f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
+			if err := rows.Scan(&f.WorkspaceID, &f.ScopeID, &f.RepoPrefix, &f.FromID, &f.ToID, &f.Kind, &f.RefName, &f.Line, &f.Origin, &cand, &f.FilePath, &f.Lang); err != nil {
 				_ = rows.Close()
 				return nil, backendErr("ref_facts_by_targets_scan", err)
 			}

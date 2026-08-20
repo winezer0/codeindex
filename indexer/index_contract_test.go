@@ -50,21 +50,21 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "index.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
-	scopeID, err := scope.BuildScopeID("workspace", "repository", ".")
+	repoPrefix := "repo|."
+	scopeID, err := scope.BuildScopeID("workspace", repoPrefix, ".")
 	require.NoError(t, err)
 	require.NoError(t, store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
 		ScopeID:           scopeID,
 		WorkspaceID:       "workspace",
-		RepositoryID:      "repository",
-		RepoPrefix:        "repo",
+		RepoPrefix:        repoPrefix,
 		ProjectID:         ".",
 		ExtractorVersions: `{"__codeindex_context_contract":1}`,
 	}))
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectID: ".", ScopeID: scopeID})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: repoPrefix, WorkspaceID: "workspace", ProjectID: ".", ScopeID: scopeID})
 
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
-	idx, err := New(store, registry, IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", DisableSemanticEnrichment: true}, zap.NewNop())
+	idx, err := New(store, registry, IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", DisableSemanticEnrichment: true}, zap.NewNop())
 	require.NoError(t, err)
 	defer idx.Close()
 	result, err := idx.IndexCtx(t.Context(), root)

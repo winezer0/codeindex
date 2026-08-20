@@ -78,12 +78,12 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 // TestResolveSyntheticUnresolvedInheritsScopeWhenPkgNameMissing verifies scope propagation for hollow callers.
 func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testing.T) {
 	store := graph_memory.New()
-	scopeID, err := scope.BuildScopeID("workspace-a", "repository-a", ".")
+	scopeID, err := scope.BuildScopeID("workspace-a", "repo-a", ".")
 	require.NoError(t, err)
 	caller := &basetypes.Node{
 		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
 		FilePath: "repo/caller.go", RepoPrefix: "repo-a", WorkspaceID: "workspace-a",
-		RepositoryID: "repository-a", ProjectID: ".", ScopeID: scopeID, Language: basetypes.LanguageGo,
+		ProjectID: ".", ScopeID: scopeID, Language: basetypes.LanguageGo,
 	}
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
 	edge := &basetypes.Edge{

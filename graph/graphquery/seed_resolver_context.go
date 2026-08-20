@@ -178,14 +178,14 @@ func (r *SeedResolver) importBindings(ctx context.Context, query SeedQuery, call
 	}
 	filePath := query.FilePath
 	codeScope := scope.CodeScope{
-		WorkspaceID: query.WorkspaceID, RepositoryID: query.RepositoryID,
-		RepoPrefix: query.RepoPrefix, ProjectID: query.ProjectID, ScopeID: query.ScopeID,
+		WorkspaceID: query.WorkspaceID,
+		RepoPrefix:  query.RepoPrefix, ProjectID: query.ProjectID, ScopeID: query.ScopeID,
 	}
 	if caller != nil {
 		filePath = caller.FilePath
 		codeScope = scope.CodeScope{
-			WorkspaceID: caller.WorkspaceID, RepositoryID: caller.RepositoryID,
-			RepoPrefix: caller.RepoPrefix, ProjectID: caller.ProjectID, ScopeID: caller.ScopeID,
+			WorkspaceID: caller.WorkspaceID,
+			RepoPrefix:  caller.RepoPrefix, ProjectID: caller.ProjectID, ScopeID: caller.ScopeID,
 		}
 	}
 	if filePath == "" || codeScope.ScopeID == "" {

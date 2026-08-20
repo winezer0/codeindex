@@ -19,19 +19,18 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 
 	require.NoError(t, g.AddNodeContext(ctx, &basetypes.Node{
 		ID: "a:file", Kind: basetypes.KindFile, Name: "a.go", FilePath: "a.go",
-		WorkspaceID: scopeA.WorkspaceID, RepositoryID: scopeA.RepositoryID,
-		RepoPrefix: scopeA.RepoPrefix, ProjectID: scopeA.ProjectID, ScopeID: scopeA.ScopeID,
+		WorkspaceID: scopeA.WorkspaceID,
+		RepoPrefix:  scopeA.RepoPrefix, ProjectID: scopeA.ProjectID, ScopeID: scopeA.ScopeID,
 	}))
 	require.NoError(t, g.AddNodeContext(ctx, &basetypes.Node{
 		ID: "b:file", Kind: basetypes.KindFile, Name: "b.go", FilePath: "b.go",
-		WorkspaceID: scopeB.WorkspaceID, RepositoryID: scopeB.RepositoryID,
-		RepoPrefix: scopeB.RepoPrefix, ProjectID: scopeB.ProjectID, ScopeID: scopeB.ScopeID,
+		WorkspaceID: scopeB.WorkspaceID,
+		RepoPrefix:  scopeB.RepoPrefix, ProjectID: scopeB.ProjectID, ScopeID: scopeB.ScopeID,
 	}))
 
 	nodes, edges, err := g.EvictRepoContext(ctx, scope.RepositoryScope{
-		WorkspaceID:  scopeA.WorkspaceID,
-		RepositoryID: scopeA.RepositoryID,
-		RepoPrefix:   scopeA.RepoPrefix,
+		WorkspaceID: scopeA.WorkspaceID,
+		RepoPrefix:  scopeA.RepoPrefix,
 	})
 	require.NoError(t, err)
 	require.Equal(t, 1, nodes)
@@ -45,16 +44,15 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	require.NotNil(t, remaining)
 }
 
-func collisionRepositoryScope(repositoryID string) scope.CodeScope {
-	scopeID, err := scope.BuildScopeID("workspace", repositoryID, ".")
+func collisionRepositoryScope(repoPrefix string) scope.CodeScope {
+	scopeID, err := scope.BuildScopeID("workspace", repoPrefix, ".")
 	if err != nil {
 		panic(err)
 	}
 	return scope.CodeScope{
-		WorkspaceID:  "workspace",
-		RepositoryID: repositoryID,
-		RepoPrefix:   "same",
-		ProjectID:    ".",
-		ScopeID:      scopeID,
+		WorkspaceID: "workspace",
+		RepoPrefix:  repoPrefix,
+		ProjectID:   ".",
+		ScopeID:     scopeID,
 	}
 }

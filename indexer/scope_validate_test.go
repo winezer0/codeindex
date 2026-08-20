@@ -116,11 +116,10 @@ func TestParseSingleFileRejectsMissingParserPrecontext(t *testing.T) {
 
 func TestValidateScopedBeforeAddBatchRejectsUnscopedCanonicalNodeID(t *testing.T) {
 	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
-		RepoPrefix:   "repo-a",
-		WorkspaceID:  "ws-1",
-		ProjectID:    "proj-1",
-		RepositoryID: "repo-id",
-		ScopeID:      "scope-test",
+		RepoPrefix:  "repo-a",
+		WorkspaceID: "ws-1",
+		ProjectID:   "proj-1",
+		ScopeID:     "scope-test",
 	}}
 	node := &basetypes.Node{
 		Kind:        basetypes.KindFunction,
@@ -211,11 +210,10 @@ func TestValidateScopedBeforeAddBatchRejectsUnpreparedEdgeTarget(t *testing.T) {
 
 func testScopeParserContext() *basetypes.ParserContext {
 	return &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
-		RepoPrefix:   "repo-a",
-		WorkspaceID:  "ws-1",
-		ProjectID:    "proj-1",
-		RepositoryID: "repo-id",
-		ScopeID:      "scope-test",
+		RepoPrefix:  "repo-a",
+		WorkspaceID: "ws-1",
+		ProjectID:   "proj-1",
+		ScopeID:     "scope-test",
 	}}
 }
 

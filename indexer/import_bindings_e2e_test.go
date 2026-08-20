@@ -44,7 +44,7 @@ func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T
 			nodeScope := fileNodes[0]
 			reader := any(graph).(graph_store.ScopedImportBindingReader)
 			binding, found, err := reader.FindImportBindingInScopeContext(context.Background(), scope.CodeScope{
-				WorkspaceID: nodeScope.WorkspaceID, RepositoryID: nodeScope.RepositoryID, RepoPrefix: nodeScope.RepoPrefix,
+				WorkspaceID: nodeScope.WorkspaceID, RepoPrefix: nodeScope.RepoPrefix,
 				ProjectID: nodeScope.ProjectID, ScopeID: nodeScope.ScopeID,
 			}, tt.file, tt.local)
 			require.NoError(t, err)

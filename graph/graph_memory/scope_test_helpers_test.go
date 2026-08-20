@@ -12,24 +12,23 @@ import (
 func registerMemoryTestScope(t *testing.T, g *Graph, label string) string {
 	t.Helper()
 	repository := memoryTestRepositoryScope(label)
-	id, err := scope.BuildScopeID(repository.WorkspaceID, repository.RepositoryID, ".")
+	id, err := scope.BuildScopeID(repository.WorkspaceID, repository.RepoPrefix, ".")
 	require.NoError(t, err)
-	require.NoError(t, g.RegisterScopeContext(context.Background(), scope.CodeScope{ScopeID: id, WorkspaceID: repository.WorkspaceID, RepositoryID: repository.RepositoryID, RepoPrefix: label, ProjectID: "."}))
+	require.NoError(t, g.RegisterScopeContext(context.Background(), scope.CodeScope{ScopeID: id, WorkspaceID: repository.WorkspaceID, RepoPrefix: label, ProjectID: "."}))
 	return id
 }
 
 func memoryTestRepositoryScope(label string) scope.RepositoryScope {
-	return scope.RepositoryScope{WorkspaceID: "workspace-" + label, RepositoryID: "repository-" + label, RepoPrefix: label}
+	return scope.RepositoryScope{WorkspaceID: "workspace-" + label, RepoPrefix: label}
 }
 
 func stampMemoryTestNode(node *basetypes.Node, label string) *basetypes.Node {
 	repository := memoryTestRepositoryScope(label)
 	node.WorkspaceID = repository.WorkspaceID
-	node.RepositoryID = repository.RepositoryID
 	node.RepoPrefix = repository.RepoPrefix
 	node.ProjectID = "."
 	var err error
-	node.ScopeID, err = scope.BuildScopeID(repository.WorkspaceID, repository.RepositoryID, node.ProjectID)
+	node.ScopeID, err = scope.BuildScopeID(repository.WorkspaceID, repository.RepoPrefix, node.ProjectID)
 	if err != nil {
 		panic(err)
 	}

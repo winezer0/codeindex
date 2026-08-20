@@ -15,12 +15,12 @@ WorkspaceID
 | 字段 | 域（Scope） | 含义 | 来源 |
 |---|---|---|---|
 | `WorkspaceID` | 工作空间 | 完整工作空间的稳定标识符，跨仓库匹配的边界 | `--workspace` 或稳定的工作空间根目录 slug |
-| `RepoPrefix` | 逻辑仓库命名空间 | 工作空间内的仓库或逻辑命名空间 | 显式 CLI 值、git remote、模块名或目录名 |
+| `RepoPrefix` | 复合仓库命名空间 | `逻辑名称|workspace 相对规范化 realpath`，用于区分同名仓库 | 显式 CLI 值或仓库探测结果 + workspace root |
 | `ProjectID` | 物理项目 | 仓库内部的物理项目根目录。一个仓库可包含多个项目 | 按文件向上检测 `go.mod`、`package.json`、`composer.json`、`Cargo.toml`、`pyproject.toml`、`pom.xml` 等标记文件 |
 | `FilePath` | 文件 | 仓库相对路径的源文件路径 | 解析器输入 |
 | `NodeKind`、名称、位置 | 符号 | 文件内的符号标识 | 解析器 AST 提取 |
 
-`RepoPrefix` 和 `ProjectID` 是不同的维度。单个仓库可以包含多个物理项目。
+`RepoPrefix` 和 `ProjectID` 是不同的维度。单个仓库可以包含多个物理项目；仓库移动后相对 realpath 改变，必须重新索引。
 
 ```text
 workspace-a
@@ -172,7 +172,7 @@ pom.xml
 ```text
 WorkspaceID = 当前工作空间
 ProjectID   = 调用方或当前文件的项目
-RepoPrefix  = 当前仓库
+RepoPrefix  = 当前仓库的名称|workspace 相对规范化 realpath
 ```
 
 ### 外部依赖和内置节点

@@ -14,7 +14,7 @@ func (g *Graph) getRepositoryNodes(repository scope.RepositoryScope) []*basetype
 	for _, s := range g.shards {
 		s.mu.RLock()
 		for _, node := range s.nodes {
-			if node != nil && node.WorkspaceID == repository.WorkspaceID && node.RepositoryID == repository.RepositoryID {
+			if node != nil && node.WorkspaceID == repository.WorkspaceID && node.RepoPrefix == repository.RepoPrefix {
 				out = append(out, node)
 			}
 		}
@@ -68,7 +68,7 @@ func (g *Graph) scopeIDsForRepo(repository scope.RepositoryScope) map[string]str
 	ids := make(map[string]struct{})
 	g.scopesMu.RLock()
 	for id, value := range g.scopes {
-		if value.WorkspaceID == repository.WorkspaceID && value.RepositoryID == repository.RepositoryID {
+		if value.WorkspaceID == repository.WorkspaceID && value.RepoPrefix == repository.RepoPrefix {
 			ids[id] = struct{}{}
 		}
 	}
@@ -141,7 +141,7 @@ func (g *Graph) deleteScopes(scopeIDs map[string]struct{}) {
 		}
 		if _, ok := scopeIDs[id]; ok {
 			delete(g.scopes, id)
-			delete(g.scopesByTuple, scopeTuple{value.WorkspaceID, value.RepositoryID, value.ProjectID})
+			delete(g.scopesByTuple, scopeTuple{value.WorkspaceID, value.RepoPrefix, value.ProjectID})
 		}
 	}
 }

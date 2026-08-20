@@ -1,10 +1,10 @@
-// Package repo auto-derives repoPrefix (repo isolation prefix) from the repository root.
+// Package repo auto-derives the logical repository name from the repository root.
 //
 // Detection priority (high → low):
-//  1. Git remote origin URL (most authoritative, reflects real repo identity)
-//  2. go.mod module path (standard identifier for Go projects)
-//  3. package.json name field (npm project package name)
-//  4. Cargo.toml package.name field (Rust project package name)
+//  1. go.mod module path (standard identifier for Go projects)
+//  2. package.json name field (npm project package name)
+//  3. Cargo.toml package.name field (Rust project package name)
+//  4. Git remote origin URL
 //  5. Directory name (fallback, uses the last segment of the absolute path)
 //
 // Multi-repo mode: when the root is a package manager workspace,
@@ -27,13 +27,11 @@ import (
 type RepoInfo struct {
 	// RootPath is the absolute path of the repository root.
 	RootPath string `json:"root_path"`
-	// RepoPrefix is the auto-derived repo isolation prefix.
-	// When explicitly provided by the user, the user value takes precedence.
+// RepoPrefix is the logical repository name, or its finalized name-and-path
+// identity when returned by repository layout discovery.
 	RepoPrefix string `json:"repo_prefix"`
 	// WorkspaceID identifies the workspace this repo belongs to (filled during monorepo expansion).
 	WorkspaceID string `json:"workspace_id,omitempty"`
-	// RepositoryID is the stable repository isolation key within the workspace.
-	RepositoryID string `json:"repository_id,omitempty"`
 }
 
 // DetectResult is the auto-discovery result.
@@ -44,7 +42,7 @@ type DetectResult struct {
 	IsWorkspace bool `json:"is_workspace"`
 }
 
-// DetectRepo detects the repoPrefix for a single repository.
+// DetectRepo detects the raw logical repository name for a single repository.
 // Detection order: go.mod → package.json → Cargo.toml → git remote → dirname.
 func DetectRepo(absRoot string) (string, error) {
 	if absRoot == "" {
@@ -91,13 +89,17 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &DetectResult{
+		result := &DetectResult{
 			Repos: []RepoInfo{{
 				RootPath:   absRoot,
 				RepoPrefix: prefix,
 			}},
 			IsWorkspace: false,
-		}, nil
+		}
+		if err := qualifyRepoInfos(absRoot, result.Repos); err != nil {
+			return nil, err
+		}
+		return result, nil
 	}
 
 	// Is a workspace → expand members
@@ -108,14 +110,18 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &DetectResult{
+		result := &DetectResult{
 			Repos: []RepoInfo{{
 				RootPath:    absRoot,
 				RepoPrefix:  prefix,
 				WorkspaceID: filepath.Base(absRoot),
 			}},
 			IsWorkspace: false,
-		}, nil
+		}
+		if err := qualifyRepoInfos(absRoot, result.Repos); err != nil {
+			return nil, err
+		}
+		return result, nil
 	}
 
 	// Expand into multiple repos
@@ -132,10 +138,14 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 		})
 	}
 
-	return &DetectResult{
+	result := &DetectResult{
 		Repos:       repos,
 		IsWorkspace: true,
-	}, nil
+	}
+	if err := qualifyRepoInfos(absRoot, result.Repos); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // deriveMemberPrefix derives an independent repoPrefix for a workspace member.

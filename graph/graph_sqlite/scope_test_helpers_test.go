@@ -12,10 +12,9 @@ import (
 func registerSQLiteTestScope(t *testing.T, store *graph_sqlite.Store, label string) scope.CodeScope {
 	t.Helper()
 	workspaceID := "workspace-" + label
-	repositoryID := "repository-" + label
-	scopeID, err := scope.BuildScopeID(workspaceID, repositoryID, ".")
+	scopeID, err := scope.BuildScopeID(workspaceID, label, ".")
 	require.NoError(t, err)
-	value := scope.CodeScope{ScopeID: scopeID, WorkspaceID: workspaceID, RepositoryID: repositoryID, RepoPrefix: label, ProjectID: "."}
+	value := scope.CodeScope{ScopeID: scopeID, WorkspaceID: workspaceID, RepoPrefix: label, ProjectID: "."}
 	require.NoError(t, store.RegisterScopeContext(context.Background(), value))
 	return value
 }

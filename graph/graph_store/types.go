@@ -20,13 +20,12 @@ type GraphStats struct {
 // ConstantValueRow is a single constant-value data storage entry.
 // Records the constant node ID, the file path it belongs to (supporting per-file bulk data cleanup), and the constant literal content.
 type ConstantValueRow struct {
-	WorkspaceID  string
-	RepositoryID string
-	ScopeID      string
-	RepoPrefix   string
-	NodeID       string // Unique identifier of the constant node
-	FilePath     string // File path where the constant resides
-	Value        string // Original literal value of the constant
+	WorkspaceID string
+	ScopeID     string
+	RepoPrefix  string
+	NodeID      string // Unique identifier of the constant node
+	FilePath    string // File path where the constant resides
+	Value       string // Original literal value of the constant
 }
 
 // RefFact is a code-reference-relationship persistence data entry.
@@ -35,19 +34,18 @@ type ConstantValueRow struct {
 // Distinct from the ordinary code graph: this structure stores **fully resolved** reference targets and five-tier origin information;
 // when ambiguous references exist, the candidate node list is stored in Candidates for subsequent disambiguation and data auditing.
 type RefFact struct {
-	WorkspaceID  string   // Workspace the entry belongs to
-	RepositoryID string   // Repository the entry belongs to
-	ScopeID      string   // Complete code scope the entry belongs to
-	RepoPrefix   string   // Repository display prefix
-	FromID       string   // Reference source node ID
-	ToID         string   // Referenced target node ID
-	Kind         string   // Association-relationship type (call, reference, etc.)
-	RefName      string   // Original name of the referenced symbol
-	Line         int      // Line number in the code
-	Origin       string   // Precise resolution origin tier
-	Candidates   []string // Candidate node ID list for ambiguous scenarios
-	FilePath     string   // Source file path the entry belongs to (redundant field for fast per-file lookup)
-	Lang         string   // Programming language of the code
+	WorkspaceID string   // Workspace the entry belongs to
+	ScopeID     string   // Complete code scope the entry belongs to
+	RepoPrefix  string   // Canonical repository identity
+	FromID      string   // Reference source node ID
+	ToID        string   // Referenced target node ID
+	Kind        string   // Association-relationship type (call, reference, etc.)
+	RefName     string   // Original name of the referenced symbol
+	Line        int      // Line number in the code
+	Origin      string   // Precise resolution origin tier
+	Candidates  []string // Candidate node ID list for ambiguous scenarios
+	FilePath    string   // Source file path the entry belongs to (redundant field for fast per-file lookup)
+	Lang        string   // Programming language of the code
 }
 
 // EdgeReindex is the edge-relationship reindex data carrier, used for ReindexEdges operations.

@@ -178,7 +178,7 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("build Go import binding scope: %w", err)
 		}
-		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, RepositoryID: idx.prectx.Repo.RepositoryID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
+		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
 	}
 	return writer.UpsertImportBindingsInScopeContext(ctx, stored)
 }

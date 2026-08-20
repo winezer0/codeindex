@@ -131,13 +131,13 @@ func TestIndexMultiFileRepo(t *testing.T) {
 func TestAutoDiscoverPrefix(t *testing.T) {
 	dir := makeGoFixture(t)
 	ctx := precontext.Scan(precontext.ScanInput{RootPath: dir})
-	assert.Equal(t, "example.com/test", ctx.Repo.RepoPrefix)
+	assert.Equal(t, "example.com/test|.", ctx.Repo.RepoPrefix)
 }
 
 func TestAutoDiscoverFallbackDirname(t *testing.T) {
 	dir := t.TempDir()
 	ctx := precontext.Scan(precontext.ScanInput{RootPath: dir})
-	assert.Equal(t, filepath.Base(dir), ctx.Repo.RepoPrefix)
+	assert.Equal(t, filepath.Base(dir)+"|.", ctx.Repo.RepoPrefix)
 }
 
 func TestWorkspaceDetection(t *testing.T) {
@@ -150,8 +150,8 @@ func TestWorkspaceDetection(t *testing.T) {
 	for _, r := range layout.Repos {
 		prefixes[r.Repo.RootPath] = r.Repo.RepoPrefix
 	}
-	assert.Equal(t, "frontend", prefixes[frontendDir])
-	assert.Equal(t, "backend", prefixes[backendDir])
+	assert.Equal(t, "frontend|packages/frontend", prefixes[frontendDir])
+	assert.Equal(t, "backend|packages/backend", prefixes[backendDir])
 	for _, r := range layout.Repos {
 		assert.Equal(t, filepath.Base(dir), r.Repo.WorkspaceID)
 	}
@@ -162,13 +162,13 @@ func TestExplicitPrefixOverridesAutoDetect(t *testing.T) {
 
 	// Auto-discovery → module path from go.mod
 	autoCtx := precontext.Scan(precontext.ScanInput{RootPath: dir})
-	assert.Equal(t, "example.com/test", autoCtx.Repo.RepoPrefix)
+	assert.Equal(t, "example.com/test|.", autoCtx.Repo.RepoPrefix)
 
 	// Simulate user explicitly passing repo-prefix
 	explicit := "my-custom-prefix"
 	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir, RepoPrefix: explicit})
 	require.Len(t, layout.Repos, 1)
-	assert.Equal(t, explicit, layout.Repos[0].Repo.RepoPrefix)
+	assert.Equal(t, explicit+"|.", layout.Repos[0].Repo.RepoPrefix)
 }
 
 // ── JSON Output Tests ──────────────────────────────────────────────────────
@@ -406,7 +406,7 @@ func TestResetSQLiteOutput(t *testing.T) {
 func TestRunSingleRepo(t *testing.T) {
 	dir := makeGoFixture(t)
 	repo := precontext.Scan(precontext.ScanInput{RootPath: dir})
-	assert.Equal(t, "example.com/test", repo.Repo.RepoPrefix)
+	assert.Equal(t, "example.com/test|.", repo.Repo.RepoPrefix)
 	args := cliArgs{format: formatJSON, workers: 4}
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()

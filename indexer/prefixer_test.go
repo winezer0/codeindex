@@ -106,7 +106,7 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	parsed := basetypes.ParseUnifiedNodeID(node.ID)
 	require.Equal(t, "services/order", node.ProjectID)
 	require.Equal(t, node.ScopeID, parsed.ScopeID)
-	require.Equal(t, "platform-repo", node.Meta[basetypes.MetaRepoPrefix])
+	require.Equal(t, "platform-repo|.", node.Meta[basetypes.MetaRepoPrefix])
 	require.Equal(t, "workspace-a", node.Meta[basetypes.MetaWorkspaceID])
 	require.Equal(t, "services/order", node.Meta[basetypes.MetaProjectID])
 }

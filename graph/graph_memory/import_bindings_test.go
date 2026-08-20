@@ -19,7 +19,6 @@ func TestImportBindingsReplaceAndUpsert(t *testing.T) {
 	}
 	semanticBinding := parserBinding
 	semanticBinding.WorkspaceID = codeScope.WorkspaceID
-	semanticBinding.RepositoryID = codeScope.RepositoryID
 	semanticBinding.ScopeID = codeScope.ScopeID
 	semanticBinding.ProjectID = codeScope.ProjectID
 	semanticBinding.LocalName = "anyignore"
@@ -38,16 +37,16 @@ func TestImportBindingsReplaceAndUpsert(t *testing.T) {
 
 func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	g := New()
-	firstID, err := scope.BuildScopeID("ws-a", "repo-a", ".")
+	firstID, err := scope.BuildScopeID("ws-a", "same", ".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondID, err := scope.BuildScopeID("ws-b", "repo-b", ".")
+	secondID, err := scope.BuildScopeID("ws-b", "same", ".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	first := scope.CodeScope{WorkspaceID: "ws-a", RepositoryID: "repo-a", RepoPrefix: "same", ProjectID: ".", ScopeID: firstID}
-	second := scope.CodeScope{WorkspaceID: "ws-b", RepositoryID: "repo-b", RepoPrefix: "same", ProjectID: ".", ScopeID: secondID}
+	first := scope.CodeScope{WorkspaceID: "ws-a", RepoPrefix: "same", ProjectID: ".", ScopeID: firstID}
+	second := scope.CodeScope{WorkspaceID: "ws-b", RepoPrefix: "same", ProjectID: ".", ScopeID: secondID}
 	row := graph_store.ImportBinding{RepoPrefix: "same", ProjectID: ".", FilePath: "main.go", LocalName: "first"}
 	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.go", []graph_store.ImportBinding{row}); err != nil {
 		t.Fatal(err)
@@ -75,7 +74,6 @@ func TestImportBindingsKeepUserConfiguration(t *testing.T) {
 	}
 	semantic := configured
 	semantic.WorkspaceID = codeScope.WorkspaceID
-	semantic.RepositoryID = codeScope.RepositoryID
 	semantic.ScopeID = codeScope.ScopeID
 	semantic.ProjectID = codeScope.ProjectID
 	semantic.LocalName = "semantic"
@@ -159,7 +157,6 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 	got := g.DrainImportBindings()
 	for i := range rows {
 		rows[i].WorkspaceID = codeScope.WorkspaceID
-		rows[i].RepositoryID = codeScope.RepositoryID
 		rows[i].ScopeID = codeScope.ScopeID
 		rows[i].RepoPrefix = codeScope.RepoPrefix
 		rows[i].ProjectID = codeScope.ProjectID
@@ -179,10 +176,9 @@ func TestDrainImportBindingsIsDeterministicAndClearsStorage(t *testing.T) {
 
 func testImportScope(repoPrefix, projectID string) scope.CodeScope {
 	workspaceID := "test-workspace-" + repoPrefix
-	repositoryID := "test-repository-" + repoPrefix
-	scopeID, err := scope.BuildScopeID(workspaceID, repositoryID, projectID)
+	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)
 	if err != nil {
 		panic(err)
 	}
-	return scope.CodeScope{WorkspaceID: workspaceID, RepositoryID: repositoryID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}
+	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}
 }

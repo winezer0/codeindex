@@ -40,22 +40,19 @@ func ScanLayout(input ScanInput) *Layout {
 		if input.WorkspaceID != "" {
 			repoInfo.WorkspaceID = input.WorkspaceID
 		}
-		if input.RepositoryID != "" {
-			repoInfo.RepositoryID = input.RepositoryID
-		}
 		if layout.WorkspaceID == "" {
 			layout.WorkspaceID = repoInfo.WorkspaceID
 		}
 
 		ctx := Scan(ScanInput{
-			RootPath:     repoInfo.RootPath,
-			RepoPrefix:   repoInfo.RepoPrefix,
-			WorkspaceID:  repoInfo.WorkspaceID,
-			RepositoryID: repoInfo.RepositoryID,
-			PackageIndex: input.PackageIndex,
-			ProjectIndex: input.ProjectIndex,
-			ModuleIndex:  input.ModuleIndex,
-			TSAliasCache: input.TSAliasCache,
+			RootPath:      repoInfo.RootPath,
+			WorkspaceRoot: root,
+			RepoPrefix:    repoInfo.RepoPrefix,
+			WorkspaceID:   repoInfo.WorkspaceID,
+			PackageIndex:  input.PackageIndex,
+			ProjectIndex:  input.ProjectIndex,
+			ModuleIndex:   input.ModuleIndex,
+			TSAliasCache:  input.TSAliasCache,
 		})
 		layout.Errors = append(layout.Errors, ctx.Errors...)
 		layout.Repos = append(layout.Repos, ctx)

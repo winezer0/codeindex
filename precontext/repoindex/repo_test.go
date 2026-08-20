@@ -254,7 +254,7 @@ func TestDetectMultiRepos_SingleRepo(t *testing.T) {
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
 	assert.Equal(t, dir, res.Repos[0].RootPath)
-	assert.Equal(t, filepath.Base(dir), res.Repos[0].RepoPrefix)
+	assert.Equal(t, filepath.Base(dir)+"|.", res.Repos[0].RepoPrefix)
 }
 
 func TestDetectMultiRepos_SingleRepoWithGoMod(t *testing.T) {
@@ -269,7 +269,7 @@ func TestDetectMultiRepos_SingleRepoWithGoMod(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
-	assert.Equal(t, "github.com/example/single-repo", res.Repos[0].RepoPrefix)
+	assert.Equal(t, "github.com/example/single-repo|.", res.Repos[0].RepoPrefix)
 }
 
 // ── DetectMultiRepos workspace mode
@@ -311,8 +311,8 @@ func TestDetectMultiRepos_WorkspaceNPM(t *testing.T) {
 	for _, r := range res.Repos {
 		repoPrefixes[r.RootPath] = r.RepoPrefix
 	}
-	assert.Equal(t, "@myapp/frontend", repoPrefixes[pkg1])
-	assert.Equal(t, "@myapp/backend", repoPrefixes[pkg2])
+	assert.Equal(t, "@myapp/frontend|packages/frontend", repoPrefixes[pkg1])
+	assert.Equal(t, "@myapp/backend|packages/backend", repoPrefixes[pkg2])
 
 	// Verify workspace ID
 	for _, r := range res.Repos {
@@ -344,7 +344,7 @@ func TestDetectMultiRepos_WorkspaceMemberNoName(t *testing.T) {
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
 	// Fallback to root directory's dirname
-	assert.Equal(t, filepath.Base(dir), res.Repos[0].RepoPrefix)
+	assert.Equal(t, filepath.Base(dir)+"|.", res.Repos[0].RepoPrefix)
 }
 
 func TestDetectMultiRepos_NotWorkspace(t *testing.T) {
@@ -361,7 +361,7 @@ func TestDetectMultiRepos_NotWorkspace(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
-	assert.Equal(t, "github.com/example/not-workspace", res.Repos[0].RepoPrefix)
+	assert.Equal(t, "github.com/example/not-workspace|.", res.Repos[0].RepoPrefix)
 }
 
 func TestDetectMultiRepos_EmptyPath(t *testing.T) {
@@ -650,7 +650,7 @@ func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
 	assert.False(t, res.IsWorkspace)
 	require.Len(t, res.Repos, 1)
 	// Use root directory's dirname
-	assert.Equal(t, filepath.Base(dir), res.Repos[0].RepoPrefix)
+	assert.Equal(t, filepath.Base(dir)+"|.", res.Repos[0].RepoPrefix)
 }
 
 // ── Verify nolint compatibility: long-line URLs
@@ -712,4 +712,81 @@ func TestDetectMultiRepos_OrderStable(t *testing.T) {
 		assert.Equal(t, res1.Repos[i].RepoPrefix, res2.Repos[i].RepoPrefix)
 		assert.Equal(t, res1.Repos[i].RootPath, res2.Repos[i].RootPath)
 	}
+}
+
+func TestBuildRepoPrefix_UsesWorkspaceRelativeRealpath(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	repoRoot := filepath.Join(workspaceRoot, "services", "api")
+	require.NoError(t, os.MkdirAll(repoRoot, 0755))
+
+	got, err := BuildRepoPrefix("api", workspaceRoot, repoRoot)
+	require.NoError(t, err)
+	assert.Equal(t, "api|services/api", got)
+}
+
+func TestBuildRepoPrefix_DistinguishesSameNameAtDifferentRoots(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	firstRoot := filepath.Join(workspaceRoot, "services", "api")
+	secondRoot := filepath.Join(workspaceRoot, "tools", "api")
+	require.NoError(t, os.MkdirAll(firstRoot, 0755))
+	require.NoError(t, os.MkdirAll(secondRoot, 0755))
+
+	first, err := BuildRepoPrefix("api", workspaceRoot, firstRoot)
+	require.NoError(t, err)
+	second, err := BuildRepoPrefix("api", workspaceRoot, secondRoot)
+	require.NoError(t, err)
+	assert.Equal(t, "api|services/api", first)
+	assert.Equal(t, "api|tools/api", second)
+	assert.NotEqual(t, first, second)
+}
+
+func TestBuildRepoPrefix_EscapesSeparatorInName(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	got, err := BuildRepoPrefix("name|with-pipe", workspaceRoot, workspaceRoot)
+	require.NoError(t, err)
+	assert.Equal(t, "name%7Cwith-pipe|.", got)
+}
+
+func TestBuildRepoPrefix_IsIdempotent(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	repoRoot := filepath.Join(workspaceRoot, "services", "api")
+	require.NoError(t, os.MkdirAll(repoRoot, 0755))
+
+	first, err := BuildRepoPrefix("api", workspaceRoot, repoRoot)
+	require.NoError(t, err)
+	second, err := BuildRepoPrefix(first, workspaceRoot, repoRoot)
+	require.NoError(t, err)
+	assert.Equal(t, first, second)
+}
+
+func TestBuildRepoPrefix_PathMoveChangesIdentity(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	oldRoot := filepath.Join(workspaceRoot, "services", "api")
+	newRoot := filepath.Join(workspaceRoot, "moved", "api")
+	require.NoError(t, os.MkdirAll(oldRoot, 0755))
+	require.NoError(t, os.MkdirAll(newRoot, 0755))
+
+	oldPrefix, err := BuildRepoPrefix("api", workspaceRoot, oldRoot)
+	require.NoError(t, err)
+	newPrefix, err := BuildRepoPrefix("api", workspaceRoot, newRoot)
+	require.NoError(t, err)
+	assert.Equal(t, "api|services/api", oldPrefix)
+	assert.Equal(t, "api|moved/api", newPrefix)
+	assert.NotEqual(t, oldPrefix, newPrefix)
+}
+
+func TestDetectLayoutReturnsPathQualifiedPrefixes(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(workspaceRoot, "package.json"), []byte(`{"workspaces":["packages/*"]}`), 0644))
+	for _, name := range []string{"first", "second"} {
+		memberRoot := filepath.Join(workspaceRoot, "packages", name)
+		require.NoError(t, os.MkdirAll(memberRoot, 0755))
+		require.NoError(t, os.WriteFile(filepath.Join(memberRoot, "package.json"), []byte(`{"name":"api"}`), 0644))
+	}
+
+	result, err := DetectLayout(workspaceRoot)
+	require.NoError(t, err)
+	require.Len(t, result.Repos, 2)
+	assert.Equal(t, "api|packages/first", result.Repos[0].RepoPrefix)
+	assert.Equal(t, "api|packages/second", result.Repos[1].RepoPrefix)
 }

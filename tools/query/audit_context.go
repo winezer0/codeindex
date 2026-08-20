@@ -19,7 +19,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 	budget := normalizeBudget(limit, req.MaxDepth, req.ScanBudget)
 	tracker := newQueryBudgetTracker(budget.scanBudget)
 	result := toolscontract.AuditContextResult{Anchor: &anchor}
-	symbolContext, err := s.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{ID: anchor.ID, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxEdges: limit})
+	symbolContext, err := s.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{ID: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxEdges: limit})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
@@ -27,7 +27,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 		symbolContext.DataFlows = nil
 	}
 	result.SymbolContext = &symbolContext
-	callers, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	callers, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
@@ -38,7 +38,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 		result.Uncertainties = []string{"shared_scan_budget_exhausted"}
 		return result, nil
 	}
-	callees, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	callees, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
@@ -49,7 +49,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 		result.Uncertainties = []string{"shared_scan_budget_exhausted"}
 		return result, nil
 	}
-	impact, err := s.DependencyImpact(ctx, toolscontract.DependencyImpactRequest{Target: anchor.ID, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
+	impact, err := s.DependencyImpact(ctx, toolscontract.DependencyImpactRequest{Target: anchor.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: limit, ScanBudget: tracker.remaining})
 	if err != nil {
 		return toolscontract.AuditContextResult{}, err
 	}
@@ -63,14 +63,14 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 	result.Truncated = callers.Truncated || callees.Truncated || impact.Truncated
 	result.Uncertainties = append(result.Uncertainties, symbolContext.Uncertainties...)
 	if anchor.FilePath != "" {
-		summary, summaryErr := s.GetFileSummary(ctx, toolscontract.FileSummaryRequest{FilePath: anchor.FilePath, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Limit: limit, ScanBudget: tracker.remaining})
+		summary, summaryErr := s.GetFileSummary(ctx, toolscontract.FileSummaryRequest{FilePath: anchor.FilePath, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Limit: limit, ScanBudget: tracker.remaining})
 		if summaryErr == nil {
 			result.FileSummary = &summary
 			tracker.consumeResult(summary.ScannedNodes, summary.ScannedEdges, summary.Truncated, summary.TruncationReason)
 			result.Truncated = result.Truncated || summary.Truncated
 		}
 	}
-	entrypoints, entryErr := s.FindEntrypoints(ctx, toolscontract.FindEntrypointsRequest{WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Limit: limit, ScanBudget: tracker.remaining})
+	entrypoints, entryErr := s.FindEntrypoints(ctx, toolscontract.FindEntrypointsRequest{WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Limit: limit, ScanBudget: tracker.remaining})
 	if entryErr == nil {
 		result.Entrypoints = entrypoints.Findings
 		result.Truncated = result.Truncated || entrypoints.Truncated
@@ -83,7 +83,7 @@ func (s *Service) GetAuditContext(ctx context.Context, req toolscontract.AuditCo
 }
 
 func (s *Service) auditAnchor(ctx context.Context, req toolscontract.AuditContextRequest) (toolscontract.NodeInfo, error) {
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	query := firstNonEmpty(req.Entry, req.Symbol)
 	if query != "" {
 		node, err := s.resolveNodeWithFilter(ctx, query, filter)
@@ -109,7 +109,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 	if req.Entry == "" || len(req.SinkPatterns) == 0 {
 		return toolscontract.ReachableSinksResult{}, toolscontract.ErrEmptyQuery
 	}
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	root, err := s.resolveNodeWithFilter(ctx, req.Entry, filter)
 	if err != nil {
 		return toolscontract.ReachableSinksResult{}, err
@@ -131,7 +131,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 			result.Truncated, result.TruncationReason = true, truncationScanBudget
 			break
 		}
-		pathResult, pathErr := s.TraceCallPath(ctx, toolscontract.CallPathRequest{Source: root.ID, Target: sink.ID, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: 1, ScanBudget: tracker.remaining})
+		pathResult, pathErr := s.TraceCallPath(ctx, toolscontract.CallPathRequest{Source: root.ID, Target: sink.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: 1, ScanBudget: tracker.remaining})
 		result.ScannedNodes += pathResult.ScannedNodes
 		result.ScannedEdges += pathResult.ScannedEdges
 		tracker.consumeResult(pathResult.ScannedNodes, pathResult.ScannedEdges, pathResult.Truncated, pathResult.TruncationReason)
@@ -162,7 +162,7 @@ func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req toolscontr
 	if err != nil {
 		return toolscontract.SourceSinkCandidatesResult{}, err
 	}
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	sources := matchingNodes(allNodes, req.SourcePatterns, filter, candidateLimit, tracker)
 	sinks := matchingNodes(allNodes, req.SinkPatterns, filter, candidateLimit, tracker)
 	result := toolscontract.SourceSinkCandidatesResult{ScannedNodes: tracker.stats.scannedNodes}
@@ -176,7 +176,7 @@ func (s *Service) FindSourceToSinkCandidates(ctx context.Context, req toolscontr
 				result.Truncated, result.TruncationReason = true, reason
 				return result, nil
 			}
-			paths, err := s.FindDataflowPaths(ctx, toolscontract.DataflowPathsRequest{SourceIDs: []string{source.ID}, TargetIDs: []string{sink.ID}, WorkspaceID: req.WorkspaceID, RepositoryID: req.RepositoryID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: tracker.remaining, MinTier: req.MinTier})
+			paths, err := s.FindDataflowPaths(ctx, toolscontract.DataflowPathsRequest{SourceIDs: []string{source.ID}, TargetIDs: []string{sink.ID}, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: tracker.remaining, MinTier: req.MinTier})
 			if err != nil {
 				return result, err
 			}

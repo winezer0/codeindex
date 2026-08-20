@@ -18,7 +18,6 @@ func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{parser}))
 	semantic := parser
 	semantic.WorkspaceID = codeScope.WorkspaceID
-	semantic.RepositoryID = codeScope.RepositoryID
 	semantic.ScopeID = codeScope.ScopeID
 	semantic.ProjectID = codeScope.ProjectID
 	semantic.LocalName = "actual"
@@ -45,12 +44,12 @@ func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 
 func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	s := openConstValStore(t)
-	firstID, err := scope.BuildScopeID("ws-a", "repo-a", ".")
+	firstID, err := scope.BuildScopeID("ws-a", "same", ".")
 	require.NoError(t, err)
-	secondID, err := scope.BuildScopeID("ws-b", "repo-b", ".")
+	secondID, err := scope.BuildScopeID("ws-b", "same", ".")
 	require.NoError(t, err)
-	first := scope.CodeScope{WorkspaceID: "ws-a", RepositoryID: "repo-a", RepoPrefix: "same", ProjectID: ".", ScopeID: firstID}
-	second := scope.CodeScope{WorkspaceID: "ws-b", RepositoryID: "repo-b", RepoPrefix: "same", ProjectID: ".", ScopeID: secondID}
+	first := scope.CodeScope{WorkspaceID: "ws-a", RepoPrefix: "same", ProjectID: ".", ScopeID: firstID}
+	second := scope.CodeScope{WorkspaceID: "ws-b", RepoPrefix: "same", ProjectID: ".", ScopeID: secondID}
 	row := graph_store.ImportBinding{RepoPrefix: "same", ProjectID: ".", FilePath: "main.go", LocalName: "first"}
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.go", []graph_store.ImportBinding{row}))
 	row.LocalName = "second"
@@ -93,7 +92,6 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	}
 	configured := derived
 	configured.WorkspaceID = codeScope.WorkspaceID
-	configured.RepositoryID = codeScope.RepositoryID
 	configured.ScopeID = codeScope.ScopeID
 	configured.ProjectID = codeScope.ProjectID
 	configured.LocalName = "configured"
@@ -103,7 +101,7 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	require.NoError(t, s.UpsertImportBindingsInScopeContext(context.Background(), []graph_store.ImportBinding{configured}))
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "main.go", Kind: basetypes.KindFile, Name: "main.go", FilePath: "main.go", RepoPrefix: "repo"})
 
-	s.EvictRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, RepoPrefix: codeScope.RepoPrefix})
+	s.EvictRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
 	_, found, err := s.FindImportBindingInScopeContext(context.Background(), codeScope, "main.go", "derived")
 	require.NoError(t, err)
 	require.False(t, found)
@@ -115,10 +113,9 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 
 func testImportScope(repoPrefix, projectID string) scope.CodeScope {
 	workspaceID := "test-workspace-" + repoPrefix
-	repositoryID := "test-repository-" + repoPrefix
-	scopeID, err := scope.BuildScopeID(workspaceID, repositoryID, projectID)
+	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)
 	if err != nil {
 		panic(err)
 	}
-	return scope.CodeScope{WorkspaceID: workspaceID, RepositoryID: repositoryID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}
+	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}
 }

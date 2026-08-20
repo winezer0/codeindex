@@ -1068,8 +1068,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 ## 2026-08-20 unified scope and ProjectID contract
 
-- Introduced deterministic `RepositoryID` and compact `ScopeID` derived from
-  workspace, repository, and normalized repository-relative `ProjectID`.
+- Introduced canonical `RepoPrefix` and compact `ScopeID` derived from
+  `WorkspaceID`, `RepoPrefix`, and normalized repository-relative `ProjectID`.
 - Phase0, ParserContext, parser Node/ToNode IDs, indexer repair, graph Memory/
   SQLite storage, project-scope summaries, and ScopeRegistry now carry the
   same identity tuple. New node IDs encode the compact ScopeID; readable scope
@@ -1084,3 +1084,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Memory and SQLite reject unknown or conflicting scoped node writes. Resolver
   synthetic nodes hydrate their complete scope from ScopeRegistry or the source
   node, and indexer scoped wrappers delegate the registry contract.
+
+## 2026-08-20 RepoPrefix path-qualified identity
+
+- The final externally visible `RepoPrefix` is generated as `escapedLogicalName|escapedWorkspaceRelativeRealpath`.
+- The realpath is normalized with absolute resolution, symlink evaluation, slash normalization, and Windows case normalization before it is made relative to the workspace root.
+- The composite value is generated at precontext discovery time and then flows unchanged through ScopeID, NodeID, graph storage, queries, CLI output, and repository cleanup. No separate path field or RepositoryID is introduced.
+- A repository move changes the composite RepoPrefix and therefore creates a new scope; callers must rebuild the moved repository index. Existing database formats are intentionally not migrated or kept compatible.
+- `%` and `|` are escaped in both components so the pipe remains an unambiguous display separator even for unusual explicit names or POSIX paths.

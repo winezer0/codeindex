@@ -22,7 +22,6 @@ type Input struct {
 	Language     string
 	RepoPrefix   string
 	WorkspaceID  string
-	RepositoryID string
 	ScopeID      string
 	ModuleSpecs  []manifest.Spec
 	PackageIndex *pkgindex.PackageIndex
@@ -61,7 +60,7 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 			moduleDeps = append(moduleDeps, module.Dependencies...)
 		}
 	}
-	scopeID, err := scope.BuildScopeID(input.WorkspaceID, input.RepositoryID, projectID)
+	scopeID, err := scope.BuildScopeID(input.WorkspaceID, input.RepoPrefix, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("build parser scope: %w", err)
 	}
@@ -70,12 +69,11 @@ func Build(input Input) (*basetypes.ParserContext, error) {
 	}
 	return &basetypes.ParserContext{
 		Workspace: &basetypes.WorkspaceContext{
-			Root:         root,
-			RepoPrefix:   input.RepoPrefix,
-			WorkspaceID:  input.WorkspaceID,
-			RepositoryID: input.RepositoryID,
-			ProjectID:    projectID,
-			ScopeID:      scopeID,
+			Root:        root,
+			RepoPrefix:  input.RepoPrefix,
+			WorkspaceID: input.WorkspaceID,
+			ProjectID:   projectID,
+			ScopeID:     scopeID,
 		},
 		Module: &basetypes.ModuleContext{
 			Root:          projectRoot,

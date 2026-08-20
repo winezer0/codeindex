@@ -11,16 +11,15 @@ import (
 var ErrEmptyQuery = errors.New("search code: empty query")
 
 type Request struct {
-	Query        string
-	Limit        int
-	WorkspaceID  string
-	RepositoryID string
-	RepoPrefix   string
-	ProjectID    string
-	ScopeID      string
-	Package      string
-	Language     string
-	Kinds        []basetypes.NodeKind
+	Query       string
+	Limit       int
+	WorkspaceID string
+	RepoPrefix  string
+	ProjectID   string
+	ScopeID     string
+	Package     string
+	Language    string
+	Kinds       []basetypes.NodeKind
 	// DisableTextSearch preserves the legacy search_symbols ranking path.
 	DisableTextSearch bool
 }

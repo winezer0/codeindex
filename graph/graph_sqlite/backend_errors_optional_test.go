@@ -15,9 +15,9 @@ func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.Close())
 	ctx := context.Background()
-	codeScopeID, err := scope.BuildScopeID("workspace", "repository", ".")
+	codeScopeID, err := scope.BuildScopeID("workspace", "repo", ".")
 	require.NoError(t, err)
-	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepositoryID: "repository", RepoPrefix: "repo", ScopeID: codeScopeID, ProjectID: "."}
+	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ScopeID: codeScopeID, ProjectID: "."}
 
 	tests := []struct {
 		name string

@@ -26,23 +26,23 @@ func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	var existingID string
-	err := s.db.QueryRowContext(ctx, `SELECT scope_id FROM code_scopes WHERE workspace_id=? AND repository_id=? AND project_id=?`, value.WorkspaceID, value.RepositoryID, value.ProjectID).Scan(&existingID)
+	err := s.db.QueryRowContext(ctx, `SELECT scope_id FROM code_scopes WHERE workspace_id=? AND repo_prefix=? AND project_id=?`, value.WorkspaceID, value.RepoPrefix, value.ProjectID).Scan(&existingID)
 	if err == nil && existingID != value.ScopeID {
 		return fmt.Errorf("scope tuple already registered as %q", existingID)
 	}
 	if err != nil && err != sql.ErrNoRows {
 		return err
 	}
-	var workspaceID, repositoryID, projectID string
-	err = s.db.QueryRowContext(ctx, `SELECT workspace_id, repository_id, project_id FROM code_scopes WHERE scope_id=?`, value.ScopeID).Scan(&workspaceID, &repositoryID, &projectID)
+	var workspaceID, repoPrefix, projectID string
+	err = s.db.QueryRowContext(ctx, `SELECT workspace_id, repo_prefix, project_id FROM code_scopes WHERE scope_id=?`, value.ScopeID).Scan(&workspaceID, &repoPrefix, &projectID)
 	if err == nil {
-		if workspaceID != value.WorkspaceID || repositoryID != value.RepositoryID || projectID != value.ProjectID {
+		if workspaceID != value.WorkspaceID || repoPrefix != value.RepoPrefix || projectID != value.ProjectID {
 			return fmt.Errorf("scope ID %q is registered for another identity tuple", value.ScopeID)
 		}
 	} else if err != sql.ErrNoRows {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=CASE WHEN excluded.repo_prefix = '' THEN code_scopes.repo_prefix ELSE excluded.repo_prefix END`, value.ScopeID, value.WorkspaceID, value.RepositoryID, value.RepoPrefix, value.ProjectID, value.IdentityVersion)
+	_, err = s.db.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id, identity_version) VALUES(?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=CASE WHEN excluded.repo_prefix = '' THEN code_scopes.repo_prefix ELSE excluded.repo_prefix END`, value.ScopeID, value.WorkspaceID, value.RepoPrefix, value.ProjectID, value.IdentityVersion)
 	if err == nil {
 		s.scopedMode.Store(true)
 	}
@@ -54,7 +54,7 @@ func (s *Store) GetScopeContext(ctx context.Context, scopeID string) (scope.Code
 		return scope.CodeScope{}, false, err
 	}
 	var value scope.CodeScope
-	err := s.db.QueryRowContext(ctx, `SELECT scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version FROM code_scopes WHERE scope_id = ?`, scopeID).Scan(&value.ScopeID, &value.WorkspaceID, &value.RepositoryID, &value.RepoPrefix, &value.ProjectID, &value.IdentityVersion)
+	err := s.db.QueryRowContext(ctx, `SELECT scope_id, workspace_id, repo_prefix, project_id, identity_version FROM code_scopes WHERE scope_id = ?`, scopeID).Scan(&value.ScopeID, &value.WorkspaceID, &value.RepoPrefix, &value.ProjectID, &value.IdentityVersion)
 	if err != nil {
 		if strings.Contains(err.Error(), "no rows") {
 			return scope.CodeScope{}, false, nil
@@ -82,9 +82,9 @@ func (s *Store) ListScopesContext(ctx context.Context, filter scope.ScopeFilter)
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	query := `SELECT scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version FROM code_scopes WHERE 1=1`
+	query := `SELECT scope_id, workspace_id, repo_prefix, project_id, identity_version FROM code_scopes WHERE 1=1`
 	args := make([]any, 0, 4)
-	for _, item := range []struct{ column, value string }{{"workspace_id", filter.WorkspaceID}, {"repository_id", filter.RepositoryID}, {"repo_prefix", filter.RepoPrefix}, {"project_id", filter.ProjectID}} {
+	for _, item := range []struct{ column, value string }{{"workspace_id", filter.WorkspaceID}, {"repo_prefix", filter.RepoPrefix}, {"project_id", filter.ProjectID}} {
 		if item.value == "" {
 			continue
 		}
@@ -100,7 +100,7 @@ func (s *Store) ListScopesContext(ctx context.Context, filter scope.ScopeFilter)
 	result := make([]scope.CodeScope, 0)
 	for rows.Next() {
 		var value scope.CodeScope
-		if err := rows.Scan(&value.ScopeID, &value.WorkspaceID, &value.RepositoryID, &value.RepoPrefix, &value.ProjectID, &value.IdentityVersion); err != nil {
+		if err := rows.Scan(&value.ScopeID, &value.WorkspaceID, &value.RepoPrefix, &value.ProjectID, &value.IdentityVersion); err != nil {
 			return nil, err
 		}
 		result = append(result, value)

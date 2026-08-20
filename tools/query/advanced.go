@@ -24,7 +24,7 @@ var impactKinds = map[basetypes.EdgeKind]bool{
 //   - toolscontract.RiskHotspotsResult：按固定评分排序的热点，分数不代表漏洞结论。
 //   - error：当前实现不产生运行时错误。
 func (s *Service) RiskHotspots(ctx context.Context, req toolscontract.RiskHotspotsRequest) (toolscontract.RiskHotspotsResult, error) {
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	nodes, err := hotspotNodes(ctx, s.store, filter)
 	if err != nil {
 		return toolscontract.RiskHotspotsResult{}, err
@@ -164,7 +164,7 @@ func countEdges(edges []*basetypes.Edge, kind basetypes.EdgeKind) int {
 //   - toolscontract.DependencyImpactResult：受影响节点、反向证据路径和截断状态。
 //   - error：目标无法解析时返回错误。
 func (s *Service) DependencyImpact(ctx context.Context, req toolscontract.DependencyImpactRequest) (toolscontract.DependencyImpactResult, error) {
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	root, err := s.resolveNodeWithFilter(ctx, req.Target, filter)
 	if err != nil {
 		return toolscontract.DependencyImpactResult{}, err
@@ -282,7 +282,7 @@ func (s *Service) ExplainNodeEdges(ctx context.Context, req toolscontract.Explai
 	if query == "" {
 		query = req.Query
 	}
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	node, err := s.resolveNodeWithFilter(ctx, query, filter)
 	if err != nil {
 		return toolscontract.ExplainNodeEdgesResult{}, err

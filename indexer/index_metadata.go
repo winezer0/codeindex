@@ -24,14 +24,13 @@ func (idx *Indexer) buildIndexMetadata(ctx context.Context, files []walkedFile, 
 	if err != nil {
 		return nil, graph_store.RepoIndexState{}, fmt.Errorf("read graph stats: %w", err)
 	}
-	scopeID, err := scope.BuildScopeID(idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepositoryID, ".")
+	scopeID, err := scope.BuildScopeID(idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepoPrefix, ".")
 	if err != nil {
 		return nil, graph_store.RepoIndexState{}, fmt.Errorf("build index scope: %w", err)
 	}
 	return mtimes, graph_store.RepoIndexState{
 		ScopeID:           scopeID,
 		WorkspaceID:       idx.prectx.Repo.WorkspaceID,
-		RepositoryID:      idx.prectx.Repo.RepositoryID,
 		RepoPrefix:        idx.repoPrefix,
 		ProjectID:         ".",
 		IndexedAt:         time.Now().UTC().Unix(),

@@ -212,9 +212,8 @@ func scopedImportBindingFileKey(scopeID, filePath string) string {
 func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
 	for _, pair := range []struct{ name, actual, expected string }{
 		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
-		{"repository ID", binding.RepositoryID, codeScope.RepositoryID},
-		{"scope ID", binding.ScopeID, codeScope.ScopeID},
 		{"repo prefix", binding.RepoPrefix, codeScope.RepoPrefix},
+		{"scope ID", binding.ScopeID, codeScope.ScopeID},
 		{"project ID", binding.ProjectID, codeScope.ProjectID},
 	} {
 		if pair.actual != "" && pair.actual != pair.expected {
@@ -222,7 +221,6 @@ func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.
 		}
 	}
 	binding.WorkspaceID = codeScope.WorkspaceID
-	binding.RepositoryID = codeScope.RepositoryID
 	binding.ScopeID = codeScope.ScopeID
 	binding.RepoPrefix = codeScope.RepoPrefix
 	binding.ProjectID = codeScope.ProjectID

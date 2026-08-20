@@ -52,13 +52,12 @@ func registerConformanceSidecarScopes(t *testing.T, store ConformanceStore) (str
 	ids := make([]string, 2)
 	for i, label := range []string{"repoA", "repoB"} {
 		workspaceID := "conformance-workspace-" + label
-		repositoryID := "conformance-repository-" + label
-		id, err := scope.BuildScopeID(workspaceID, repositoryID, ".")
+		id, err := scope.BuildScopeID(workspaceID, label, ".")
 		if err != nil {
 			t.Fatalf("BuildScopeID(%s): %v", label, err)
 		}
 		if err := registry.RegisterScopeContext(conformanceContext, scope.CodeScope{
-			ScopeID: id, WorkspaceID: workspaceID, RepositoryID: repositoryID,
+			ScopeID: id, WorkspaceID: workspaceID,
 			RepoPrefix: label, ProjectID: ".",
 		}); err != nil {
 			t.Fatalf("RegisterScopeContext(%s): %v", label, err)
@@ -69,7 +68,7 @@ func registerConformanceSidecarScopes(t *testing.T, store ConformanceStore) (str
 }
 
 func conformanceRepositoryScope(repo string) scope.RepositoryScope {
-	return scope.RepositoryScope{WorkspaceID: "conformance-workspace-" + repo, RepositoryID: "conformance-repository-" + repo, RepoPrefix: repo}
+	return scope.RepositoryScope{WorkspaceID: "conformance-workspace-" + repo, RepoPrefix: repo}
 }
 
 func readNode(s graph_store.ContextReader, id string) *basetypes.Node {
@@ -354,9 +353,8 @@ func mkRepoNode(id, name, file, repo string, kind basetypes.NodeKind) *basetypes
 	repository := conformanceRepositoryScope(repo)
 	n.RepoPrefix = repository.RepoPrefix
 	n.WorkspaceID = repository.WorkspaceID
-	n.RepositoryID = repository.RepositoryID
 	n.ProjectID = "."
-	scopeID, err := scope.BuildScopeID(repository.WorkspaceID, repository.RepositoryID, n.ProjectID)
+	scopeID, err := scope.BuildScopeID(repository.WorkspaceID, repository.RepoPrefix, n.ProjectID)
 	if err != nil {
 		panic(err)
 	}

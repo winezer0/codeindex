@@ -99,12 +99,13 @@ func newScopedQueryService(t *testing.T) (*Service, scope.CodeScope, scope.CodeS
 	return service, scopeA, scopeB
 }
 
-func queryTestScope(repositoryID string) scope.CodeScope {
-	scopeID, err := scope.BuildScopeID("workspace", repositoryID, ".")
+func queryTestScope(workspaceSuffix string) scope.CodeScope {
+	workspaceID := "workspace-" + workspaceSuffix
+	scopeID, err := scope.BuildScopeID(workspaceID, "same", ".")
 	if err != nil {
 		panic(err)
 	}
-	return scope.CodeScope{WorkspaceID: "workspace", RepositoryID: repositoryID, RepoPrefix: "same", ProjectID: ".", ScopeID: scopeID}
+	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: "same", ProjectID: ".", ScopeID: scopeID}
 }
 
 func queryTestNode(codeScope scope.CodeScope, id string, kind basetypes.NodeKind, name string) *basetypes.Node {
@@ -114,7 +115,7 @@ func queryTestNode(codeScope scope.CodeScope, id string, kind basetypes.NodeKind
 	}
 	return &basetypes.Node{
 		ID: id, Kind: kind, Name: name, QualName: name, FilePath: filePath, Language: basetypes.LanguageGo,
-		RepoPrefix: codeScope.RepoPrefix, WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID,
+		RepoPrefix: codeScope.RepoPrefix, WorkspaceID: codeScope.WorkspaceID,
 		ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
 	}
 }

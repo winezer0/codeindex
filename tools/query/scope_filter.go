@@ -9,9 +9,9 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-func requestScopeFilter(workspaceID, repositoryID, repoPrefix, projectID, scopeID, packageName, language string) toolscontract.ScopeFilter {
+func requestScopeFilter(workspaceID, repoPrefix, projectID, scopeID, packageName, language string) toolscontract.ScopeFilter {
 	return toolscontract.ScopeFilter{
-		WorkspaceID: workspaceID, RepositoryID: repositoryID, RepoPrefix: repoPrefix,
+		WorkspaceID: workspaceID, RepoPrefix: repoPrefix,
 		ProjectID: projectID, ScopeID: scopeID, Package: packageName, Language: language,
 	}
 }
@@ -21,7 +21,6 @@ func nodeMatchesScopeFilter(node *basetypes.Node, filter toolscontract.ScopeFilt
 		return false
 	}
 	return (filter.WorkspaceID == "" || node.WorkspaceID == filter.WorkspaceID) &&
-		(filter.RepositoryID == "" || node.RepositoryID == filter.RepositoryID) &&
 		(filter.RepoPrefix == "" || node.RepoPrefix == filter.RepoPrefix) &&
 		(filter.ProjectID == "" || node.ProjectID == filter.ProjectID) &&
 		(filter.ScopeID == "" || node.ScopeID == filter.ScopeID) &&
@@ -98,13 +97,12 @@ func readScopedNodes(ctx context.Context, store graph_store.ContextReader, kinds
 	var nodes []*basetypes.Node
 	if reader, ok := store.(graph_store.ContextNodeQueryReader); ok {
 		query := graph_store.NodeQuery{
-			WorkspaceIDs:  optionalFilter(filter.WorkspaceID),
-			RepositoryIDs: optionalFilter(filter.RepositoryID),
-			RepoPrefixes:  optionalFilter(filter.RepoPrefix),
-			ProjectIDs:    optionalFilter(filter.ProjectID),
-			ScopeIDs:      optionalFilter(filter.ScopeID),
-			Packages:      optionalFilter(filter.Package),
-			Languages:     optionalFilter(filter.Language),
+			WorkspaceIDs: optionalFilter(filter.WorkspaceID),
+			RepoPrefixes: optionalFilter(filter.RepoPrefix),
+			ProjectIDs:   optionalFilter(filter.ProjectID),
+			ScopeIDs:     optionalFilter(filter.ScopeID),
+			Packages:     optionalFilter(filter.Package),
+			Languages:    optionalFilter(filter.Language),
 		}
 		for _, kind := range kinds {
 			if kind != "" {
@@ -140,14 +138,13 @@ func readScopedTextNodes(ctx context.Context, store graph_store.ContextReader, t
 	var nodes []*basetypes.Node
 	if reader, ok := store.(graph_store.ContextNodeQueryReader); ok {
 		query := graph_store.NodeQuery{
-			Text:          text,
-			WorkspaceIDs:  optionalFilter(filter.WorkspaceID),
-			RepositoryIDs: optionalFilter(filter.RepositoryID),
-			RepoPrefixes:  optionalFilter(filter.RepoPrefix),
-			ProjectIDs:    optionalFilter(filter.ProjectID),
-			ScopeIDs:      optionalFilter(filter.ScopeID),
-			Packages:      optionalFilter(filter.Package),
-			Languages:     optionalFilter(filter.Language),
+			Text:         text,
+			WorkspaceIDs: optionalFilter(filter.WorkspaceID),
+			RepoPrefixes: optionalFilter(filter.RepoPrefix),
+			ProjectIDs:   optionalFilter(filter.ProjectID),
+			ScopeIDs:     optionalFilter(filter.ScopeID),
+			Packages:     optionalFilter(filter.Package),
+			Languages:    optionalFilter(filter.Language),
 		}
 		var err error
 		nodes, err = reader.QueryNodesContext(ctx, query)

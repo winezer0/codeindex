@@ -49,8 +49,8 @@ func PopulateNodeScopeContext(ctx context.Context, registry ScopeRegistry, node,
 	}
 	value := scope.CodeScope{
 		ScopeID: node.ScopeID, WorkspaceID: fallback.WorkspaceID,
-		RepositoryID: fallback.RepositoryID, RepoPrefix: fallback.RepoPrefix,
-		ProjectID: fallback.ProjectID,
+		RepoPrefix: fallback.RepoPrefix,
+		ProjectID:  fallback.ProjectID,
 	}
 	if err := scope.ValidateCodeScope(value); err != nil {
 		return err
@@ -66,9 +66,6 @@ func validateNodeScope(node *basetypes.Node, value scope.CodeScope) error {
 	if node.WorkspaceID != "" && node.WorkspaceID != value.WorkspaceID {
 		return fmt.Errorf("node scope workspace %q conflicts with %q", node.WorkspaceID, value.WorkspaceID)
 	}
-	if node.RepositoryID != "" && node.RepositoryID != value.RepositoryID {
-		return fmt.Errorf("node scope repository %q conflicts with %q", node.RepositoryID, value.RepositoryID)
-	}
 	if node.RepoPrefix != "" && node.RepoPrefix != value.RepoPrefix {
 		return fmt.Errorf("node scope repo prefix %q conflicts with %q", node.RepoPrefix, value.RepoPrefix)
 	}
@@ -81,7 +78,6 @@ func validateNodeScope(node *basetypes.Node, value scope.CodeScope) error {
 func copyNodeScope(node, source *basetypes.Node) {
 	node.ScopeID = source.ScopeID
 	node.WorkspaceID = source.WorkspaceID
-	node.RepositoryID = source.RepositoryID
 	node.RepoPrefix = source.RepoPrefix
 	node.ProjectID = source.ProjectID
 }
@@ -89,7 +85,6 @@ func copyNodeScope(node, source *basetypes.Node) {
 func applyNodeScope(node *basetypes.Node, value scope.CodeScope) {
 	node.ScopeID = value.ScopeID
 	node.WorkspaceID = value.WorkspaceID
-	node.RepositoryID = value.RepositoryID
 	node.RepoPrefix = value.RepoPrefix
 	node.ProjectID = value.ProjectID
 }

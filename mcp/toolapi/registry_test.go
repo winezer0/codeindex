@@ -65,7 +65,7 @@ func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	wantProperties := []string{"language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "repository_id", "scan_budget", "scope_id", "source_ids", "target_ids", "workspace_id"}
+	wantProperties := []string{"language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source_ids", "target_ids", "workspace_id"}
 	gotProperties := make([]string, 0, len(properties))
 	for name := range properties {
 		gotProperties = append(gotProperties, name)
@@ -86,7 +86,7 @@ func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
 	if !ok {
 		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
 	}
-	want := []string{"edge_kinds", "include_dispatch", "include_evidence_edges", "include_routes", "language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "repository_id", "scan_budget", "scope_id", "source", "target", "workspace_id"}
+	want := []string{"edge_kinds", "include_dispatch", "include_evidence_edges", "include_routes", "language", "limit", "max_depth", "min_tier", "package", "project_id", "repo_prefix", "scan_budget", "scope_id", "source", "target", "workspace_id"}
 	got := make([]string, 0, len(properties))
 	for name := range properties {
 		got = append(got, name)

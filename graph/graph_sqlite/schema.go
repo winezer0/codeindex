@@ -54,7 +54,6 @@ CREATE TABLE IF NOT EXISTS nodes (
     repo_prefix   TEXT NOT NULL DEFAULT '',
     pkg_name      TEXT NOT NULL DEFAULT '',
     workspace_id  TEXT NOT NULL DEFAULT '',
-    repository_id TEXT NOT NULL DEFAULT '',
     project_id    TEXT NOT NULL DEFAULT '.',
     scope_id      TEXT NOT NULL DEFAULT '',
     type_name     TEXT NOT NULL DEFAULT '',
@@ -74,13 +73,12 @@ CREATE INDEX IF NOT EXISTS nodes_by_repo ON nodes(repo_prefix) WHERE repo_prefix
 CREATE TABLE IF NOT EXISTS code_scopes (
     scope_id         TEXT PRIMARY KEY,
     workspace_id     TEXT NOT NULL DEFAULT '',
-    repository_id    TEXT NOT NULL DEFAULT '',
     repo_prefix      TEXT NOT NULL DEFAULT '',
     project_id       TEXT NOT NULL DEFAULT '.',
     identity_version INTEGER NOT NULL DEFAULT 3,
-    UNIQUE (workspace_id, repository_id, project_id)
+    UNIQUE (workspace_id, repo_prefix, project_id)
 ) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS code_scopes_by_repository ON code_scopes(workspace_id, repository_id, project_id);
+CREATE INDEX IF NOT EXISTS code_scopes_by_repository ON code_scopes(workspace_id, repo_prefix, project_id);
 
 CREATE TABLE IF NOT EXISTS edges (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -127,7 +125,6 @@ CREATE TABLE IF NOT EXISTS file_mtimes (
 CREATE TABLE IF NOT EXISTS repo_index_state (
     scope_id           TEXT PRIMARY KEY,
     workspace_id       TEXT NOT NULL DEFAULT '',
-    repository_id      TEXT NOT NULL DEFAULT '',
     repo_prefix        TEXT NOT NULL DEFAULT '',
     project_id         TEXT NOT NULL DEFAULT '.',
     indexed_sha        TEXT NOT NULL DEFAULT '',
@@ -161,7 +158,6 @@ CREATE TABLE IF NOT EXISTS constant_values (
     scope_id      TEXT NOT NULL,
     node_id       TEXT NOT NULL,
     workspace_id  TEXT NOT NULL DEFAULT '',
-    repository_id TEXT NOT NULL DEFAULT '',
     repo_prefix   TEXT NOT NULL DEFAULT '',
     file_path     TEXT NOT NULL DEFAULT '',
     value         TEXT NOT NULL DEFAULT '',
@@ -172,7 +168,6 @@ CREATE INDEX IF NOT EXISTS constant_values_by_file ON constant_values(scope_id, 
 
 CREATE TABLE IF NOT EXISTS import_bindings (
     workspace_id          TEXT NOT NULL DEFAULT '',
-    repository_id         TEXT NOT NULL DEFAULT '',
     scope_id              TEXT NOT NULL,
     repo_prefix           TEXT NOT NULL DEFAULT '',
     project_id            TEXT NOT NULL,
@@ -202,7 +197,6 @@ CREATE INDEX IF NOT EXISTS import_bindings_by_path ON import_bindings(scope_id, 
 -- file replaces its facts in place; WITHOUT ROWID — the PK index IS the table.
 CREATE TABLE IF NOT EXISTS ref_facts (
     workspace_id  TEXT NOT NULL DEFAULT '',
-    repository_id TEXT NOT NULL DEFAULT '',
     scope_id      TEXT NOT NULL,
     repo_prefix   TEXT NOT NULL DEFAULT '',
     from_id       TEXT NOT NULL,

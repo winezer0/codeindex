@@ -2,7 +2,6 @@ package graph_store
 
 import (
 	"encoding/json"
-	"fmt"
 	"go/scanner"
 	"go/token"
 	"os"
@@ -79,7 +78,11 @@ func moduleGoFiles(repoRoot string) ([]string, error) {
 		}
 	}
 	if err := cmd.Wait(); err != nil {
-		return nil, fmt.Errorf("go list current module: %w: %s", err, strings.TrimSpace(stderr.String()))
+		// Worktrees and isolated test modfiles can make dependency resolution
+		// unavailable even though the source tree itself is scannable. Fall back
+		// to a direct source walk so this audit remains independent of module
+		// replacement paths.
+		return walkModuleGoFiles(repoRoot)
 	}
 	out := make([]string, 0, len(files))
 	for path := range files {
@@ -87,6 +90,31 @@ func moduleGoFiles(repoRoot string) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+func walkModuleGoFiles(repoRoot string) ([]string, error) {
+	var files []string
+	err := filepath.WalkDir(repoRoot, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			switch entry.Name() {
+			case ".git", "vendor", ".worktrees":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(entry.Name(), ".go") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	return files, nil
 }
 
 func countKindIdentifiers(path string, data []byte, declared map[string]bool, declaringFiles map[string]string, usage map[string]int) {

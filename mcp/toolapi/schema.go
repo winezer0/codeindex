@@ -32,13 +32,12 @@ func withScopeFilter(properties map[string]any) map[string]any {
 
 func scopeFilterProperties() map[string]any {
 	return map[string]any{
-		"workspace_id":  stringSchema("Optional workspace identity filter."),
-		"repository_id": stringSchema("Optional stable repository identity filter."),
-		"repo_prefix":   stringSchema("Optional repository display prefix filter."),
-		"project_id":    stringSchema("Optional repository-relative project identity; root is '.'."),
-		"scope_id":      stringSchema("Optional complete code-scope identity filter."),
-		"package":       stringSchema("Optional exact package/module name filter."),
-		"language":      stringSchema("Optional programming language filter."),
+		"workspace_id": stringSchema("Optional workspace identity filter."),
+		"repo_prefix":  stringSchema("Optional canonical repository prefix filter."),
+		"project_id":   stringSchema("Optional repository-relative project identity; root is '.'."),
+		"scope_id":     stringSchema("Optional complete code-scope identity filter."),
+		"package":      stringSchema("Optional exact package/module name filter."),
+		"language":     stringSchema("Optional programming language filter."),
 	}
 }
 

@@ -20,7 +20,7 @@ func (s *Service) FlowBetween(ctx context.Context, req toolscontract.FlowBetween
 	if req.SourceID == "" || req.SinkID == "" {
 		return toolscontract.FlowBetweenResult{}, toolscontract.ErrEmptyQuery
 	}
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	if err := validateScopedNodeIDs(ctx, s.store, []string{req.SourceID, req.SinkID}, filter); err != nil {
 		return toolscontract.FlowBetweenResult{}, err
 	}
@@ -54,7 +54,7 @@ func (s *Service) FindDataflowPaths(ctx context.Context, req toolscontract.Dataf
 	if len(req.SourceIDs) == 0 || len(req.TargetIDs) == 0 {
 		return toolscontract.DataflowPathsResult{}, toolscontract.ErrEmptyQuery
 	}
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	if err := validateScopedNodeIDs(ctx, s.store, append(append([]string(nil), req.SourceIDs...), req.TargetIDs...), filter); err != nil {
 		return toolscontract.DataflowPathsResult{}, err
 	}

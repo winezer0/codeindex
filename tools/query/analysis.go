@@ -35,7 +35,7 @@ func (s *Service) FindEntrypoints(ctx context.Context, req toolscontract.FindEnt
 	budget := positiveOrDefault(req.ScanBudget, defaultScanBudget)
 	findings := make([]toolscontract.EntrypointFinding, 0, limit)
 	scanned := 0
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	nodes, err := readScopedNodes(ctx, s.store, deadCodeNodeKinds, filter)
 	if err != nil {
 		return toolscontract.FindEntrypointsResult{}, err
@@ -154,7 +154,7 @@ func entrypointAllowed(node *basetypes.Node, filter toolscontract.ScopeFilter, i
 }
 
 func deadCodeAllowed(ctx context.Context, store graph_store.ContextReader, node *basetypes.Node, req toolscontract.DeadCodeCandidatesRequest) (bool, error) {
-	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
 	if !entrypointAllowed(node, filter, req.IncludeTests) || len(entrypointKinds(node)) > 0 {
 		return false, nil
 	}

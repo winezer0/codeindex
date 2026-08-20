@@ -11,7 +11,6 @@ import (
 // parser-derived names without leaving stale rows behind.
 type ImportBinding struct {
 	WorkspaceID         string
-	RepositoryID        string
 	ScopeID             string
 	RepoPrefix          string
 	ProjectID           string

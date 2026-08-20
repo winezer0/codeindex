@@ -247,14 +247,14 @@ func requireCodeindexSchema(db *sql.DB) error {
 		}
 	}
 	for table, contract := range map[string][]string{
-		"nodes":               {"id", "scope_id", "workspace_id", "repository_id", "project_id", "file_path"},
+		"nodes":               {"id", "scope_id", "workspace_id", "repo_prefix", "project_id", "file_path"},
 		"edges":               {"from_id", "to_id", "kind", "file_path"},
-		"code_scopes":         {"scope_id", "workspace_id", "repository_id", "repo_prefix", "project_id", "identity_version"},
+		"code_scopes":         {"scope_id", "workspace_id", "repo_prefix", "project_id", "identity_version"},
 		"file_mtimes":         {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
-		"repo_index_state":    {"scope_id", "workspace_id", "repository_id", "repo_prefix", "project_id", "indexed_sha", "extractor_versions"},
-		"constant_values":     {"scope_id", "node_id", "workspace_id", "repository_id", "repo_prefix", "file_path", "value"},
-		"import_bindings":     {"workspace_id", "repository_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col"},
-		"ref_facts":           {"workspace_id", "repository_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
+		"repo_index_state":    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "extractor_versions"},
+		"constant_values":     {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
+		"import_bindings":     {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col"},
+		"ref_facts":           {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
 		"churn_enrichment":    {"node_id", "scope_id", "repo_prefix"},
 		"coverage_enrichment": {"node_id", "scope_id", "repo_prefix"},
 		"release_enrichment":  {"node_id", "scope_id", "repo_prefix"},
@@ -453,7 +453,7 @@ func (s *Store) prepare() error {
 	const nodeCols = lookupNodeCols
 
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -551,7 +551,7 @@ func scanNode(scanner interface {
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
 		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language, &n.Source,
-		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.RepositoryID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
+		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &metaBlob,
 	)
 	if err != nil {
@@ -651,7 +651,7 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	_, err = stmt.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language, n.Source,
-		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.RepositoryID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
+		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
 		sig, vis, doc, metaBlob,
 	)
 	return err
@@ -1019,10 +1019,10 @@ func (s *Store) evictRepoContext(ctx context.Context, repository scope.Repositor
 // user-configured import bindings. It must run inside the caller's
 // transaction so graph replacement is all-or-nothing.
 func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repository scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error) {
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE workspace_id = ? AND repository_id = ?`, repository.WorkspaceID, repository.RepositoryID).Scan(&nodesRemoved); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM nodes WHERE workspace_id = ? AND repo_prefix = ?`, repository.WorkspaceID, repository.RepoPrefix).Scan(&nodesRemoved); err != nil {
 		return 0, 0, err
 	}
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?) OR to_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?)`, repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID).Scan(&edgesRemoved); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repo_prefix = ?)`, repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix).Scan(&edgesRemoved); err != nil {
 		return 0, 0, err
 	}
 	scopeIDs, err := scopeIDsForRepoTxContext(ctx, tx, repository)
@@ -1037,10 +1037,10 @@ func clearRepoDataTxContext(ctx context.Context, tx *sql.Tx, repository scope.Re
 			return 0, 0, err
 		}
 	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?) OR to_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repository_id = ?)`, repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID); err != nil {
+	if _, err = tx.ExecContext(ctx, `DELETE FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repo_prefix = ?) OR to_id IN (SELECT id FROM nodes WHERE workspace_id = ? AND repo_prefix = ?)`, repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix); err != nil {
 		return 0, 0, err
 	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM nodes WHERE workspace_id = ? AND repository_id = ?`, repository.WorkspaceID, repository.RepositoryID); err != nil {
+	if _, err = tx.ExecContext(ctx, `DELETE FROM nodes WHERE workspace_id = ? AND repo_prefix = ?`, repository.WorkspaceID, repository.RepoPrefix); err != nil {
 		return 0, 0, err
 	}
 	if err := deleteCodeScopesTxContext(ctx, tx, scopeIDs); err != nil {
@@ -1065,15 +1065,15 @@ func deleteCodeScopesTxContext(ctx context.Context, tx *sql.Tx, scopeIDs []strin
 
 func scopeIDsForRepoTxContext(ctx context.Context, tx *sql.Tx, repository scope.RepositoryScope) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `
-SELECT scope_id FROM code_scopes WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
-UNION SELECT DISTINCT scope_id FROM nodes WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
-UNION SELECT scope_id FROM repo_index_state WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
-UNION SELECT scope_id FROM constant_values WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
-UNION SELECT scope_id FROM import_bindings WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''
-UNION SELECT scope_id FROM ref_facts WHERE workspace_id = ? AND repository_id = ? AND scope_id <> ''`,
-		repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID,
-		repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID,
-		repository.WorkspaceID, repository.RepositoryID, repository.WorkspaceID, repository.RepositoryID)
+SELECT scope_id FROM code_scopes WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
+UNION SELECT DISTINCT scope_id FROM nodes WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
+UNION SELECT scope_id FROM repo_index_state WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
+UNION SELECT scope_id FROM constant_values WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
+UNION SELECT scope_id FROM import_bindings WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''
+UNION SELECT scope_id FROM ref_facts WHERE workspace_id = ? AND repo_prefix = ? AND scope_id <> ''`,
+		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix,
+		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix,
+		repository.WorkspaceID, repository.RepoPrefix, repository.WorkspaceID, repository.RepoPrefix)
 	if err != nil {
 		return nil, err
 	}
@@ -1382,12 +1382,12 @@ func (s *Store) AddShadowMetadataContext(ctx context.Context, mtimes map[string]
 		s.shadowErr = err
 		return err
 	}
-	codeScope := scope.CodeScope{WorkspaceID: state.WorkspaceID, RepositoryID: state.RepositoryID, RepoPrefix: state.RepoPrefix, ProjectID: state.ProjectID, ScopeID: state.ScopeID}
+	codeScope := scope.CodeScope{WorkspaceID: state.WorkspaceID, RepoPrefix: state.RepoPrefix, ProjectID: state.ProjectID, ScopeID: state.ScopeID}
 	if err := scope.ValidateCodeScope(codeScope); err != nil {
 		s.shadowErr = err
 		return err
 	}
-	if _, err := s.shadowTx.Exec(`INSERT INTO code_scopes(scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=excluded.repo_prefix`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepositoryID, codeScope.RepoPrefix, codeScope.ProjectID, scope.IdentityVersion); err != nil {
+	if _, err := s.shadowTx.Exec(`INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id, identity_version) VALUES (?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=excluded.repo_prefix`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepoPrefix, codeScope.ProjectID, scope.IdentityVersion); err != nil {
 		err = backendErr("shadow_metadata_register_scope", err)
 		s.shadowErr = err
 		return err

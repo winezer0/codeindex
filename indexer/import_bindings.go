@@ -23,7 +23,7 @@ func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, la
 		return fmt.Errorf("parser workspace scope_id is required for import bindings")
 	}
 	bindings := parserImportBindings(relPath, lang, pc, result.Edges)
-	return scopedWriter.ReplaceImportBindingsInScopeContext(ctx, scope.CodeScope{WorkspaceID: pc.Workspace.WorkspaceID, RepositoryID: pc.Workspace.RepositoryID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, ScopeID: pc.Workspace.ScopeID}, relPath, bindings)
+	return scopedWriter.ReplaceImportBindingsInScopeContext(ctx, scope.CodeScope{WorkspaceID: pc.Workspace.WorkspaceID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, ScopeID: pc.Workspace.ScopeID}, relPath, bindings)
 }
 
 func parserImportBindings(relPath, lang string, pc *basetypes.ParserContext, edges []*basetypes.Edge) []graph_store.ImportBinding {
@@ -175,7 +175,7 @@ func newParserBinding(relPath, lang string, pc *basetypes.ParserContext, edge *b
 		ordinals[edge.Line]++
 		col = ordinals[edge.Line]
 	}
-	return graph_store.ImportBinding{WorkspaceID: pc.Workspace.WorkspaceID, RepositoryID: pc.Workspace.RepositoryID, ScopeID: pc.Workspace.ScopeID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, FilePath: relPath, Language: lang, ImportPath: path, LocalName: local, ImportedName: imported, DeclaredPackageName: imported, StartLine: edge.Line, StartCol: col, BindingKind: kind, ResolutionSource: source, Confidence: confidence}
+	return graph_store.ImportBinding{WorkspaceID: pc.Workspace.WorkspaceID, ScopeID: pc.Workspace.ScopeID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, FilePath: relPath, Language: lang, ImportPath: path, LocalName: local, ImportedName: imported, DeclaredPackageName: imported, StartLine: edge.Line, StartCol: col, BindingKind: kind, ResolutionSource: source, Confidence: confidence}
 }
 
 func parserBindingMeta(edge *basetypes.Edge) (int, string, string, string) {

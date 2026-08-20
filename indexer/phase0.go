@@ -27,5 +27,4 @@ func (idx *Indexer) Phase0PreScan(absRoot string) {
 	idx.rootPath = idx.prectx.Repo.RootPath
 	idx.repoPrefix = idx.prectx.Repo.RepoPrefix
 	idx.workspaceID = idx.prectx.Repo.WorkspaceID
-	idx.repositoryID = idx.prectx.Repo.RepositoryID
 }

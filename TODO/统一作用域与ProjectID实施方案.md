@@ -4,7 +4,7 @@
 
 本文统一 `codeindex` 的 Workspace、Repository、Project、Package、File 五类概念，明确 `ProjectID` 的生成规则，并规划 ParserContext、节点 ID、物理路径、存储隔离和查询筛选的后续实现。
 
-本方案只调整模型和职责边界，不把 `RepoPrefix` 拼接到物理文件路径中。
+本方案保留 `RepoPrefix` 字段，但最终值自动组合为“逻辑名称|workspace 相对规范化 realpath”；该路径只参与仓库身份，不拼接到 `FilePath`。
 
 ## 2. 当前问题
 
@@ -16,14 +16,14 @@
 - `RepoPrefix` 在语义上是仓库身份，但历史命名容易让调用方误认为它是文件路径前缀。
 - 查询层已有 `RepoPrefix`、`Package`、`Language` 筛选，但缺少统一的 `WorkspaceID`、`ProjectID` 作用域筛选。
 - ParserContext 的能力没有形成明确的支持矩阵，筛选能力和 parser 实际支持能力容易错配。
-- 多仓库同名概率较低，但当前没有明确的冲突检测和兜底策略。
+- 多仓库同名概率较低；最终 `RepoPrefix` 通过 workspace 相对规范化 realpath 自动区分同名仓库。
 
 当前实现中的重要基线：
 
 - `precontext/projectindex` 按项目根目录相对仓库根目录生成 `Project.ID`，仓库根项目为 `.`。
 - `precontext/moduleindex` 为 Project 补充 manifest、模块名、语言和依赖。
 - `precontext/parserctx.Build` 将 ProjectID 放入 `WorkspaceContext`，将 ModuleName 放入 `ModuleContext`。
-- `indexer/prefixer.go` 将文件归一化为仓库相对路径，不应重新引入 `RepoPrefix/FilePath` 物理路径。
+- `indexer/prefixer.go` 将文件归一化为仓库相对路径；`RepoPrefix` 的 realpath 部分只用于身份，不重新拼接到 `FilePath`。
 - 节点 ID 已将 `PkgName`、`RepoPrefix`、`WorkspaceID`、`ProjectID` 等字段编码进统一 ToNode ID。
 
 ## 3. 目标模型
@@ -47,18 +47,17 @@ Workspace
 内部身份使用以下复合范围：
 
 ```text
-(WorkspaceID, RepositoryKey, ProjectID, PkgName, FilePath, SymbolPosition)
+(WorkspaceID, RepoPrefix, ProjectID, PkgName, FilePath, SymbolPosition)
 ```
 
-其中 `RepositoryKey` 是仓库隔离身份，`RepoPrefix` 仅作为展示和兼容字段，二者都不是物理路径层级。
+其中 `RepoPrefix` 是 Workspace 内的规范仓库身份，格式为 `escapedLogicalName|escapedWorkspaceRelativeRealpath`，必须唯一且不作为 `FilePath` 层级。
 
 推荐在 codeindex 内部逐步引入以下概念结构：
 
 ```go
 type CodeScope struct {
 	WorkspaceID string
-	RepositoryKey string
-	RepoPrefix  string
+RepoPrefix  string
 	ProjectID   string
 	ScopeID     string
 }
@@ -70,13 +69,13 @@ type CodeLocation struct {
 }
 ```
 
-第一阶段可以保留现有公开字段，通过转换函数使用 `CodeScope`；不要求立即修改所有 Node、ToNode 的字段布局。
+本次采用一次性重构：Node、ToNode、Meta、存储列和公共请求合同同步切换到新结构，不保留旧字段兼容层。
 
-`RepositoryKey` 的公开名称统一为 `RepositoryID`；文档中尚未完成代码迁移的位置可保留 RepositoryKey 作为实现过渡名。为避免 Node ID 膨胀，节点身份不重复编码完整 Scope，而使用短 `ScopeID`：
+`RepoPrefix` 直接作为规范仓库身份参与 Scope 计算。其路径部分经过 realpath 归一化；仓库移动后产生新身份。为避免 Node ID 膨胀，节点身份不重复编码完整 Scope，而使用短 `ScopeID`：
 
 ```text
-RepositoryID = "r_" + Base32(80-bit workspace registry ID)
-ScopeID      = "s_" + Base32-96(lengthPrefixed(WorkspaceID, RepositoryID, ProjectID))
+RepoPrefix   = escapedLogicalName|escapedWorkspaceRelativeRealpath
+ScopeID      = "s_" + Base32-96(lengthPrefixed(WorkspaceID, RepoPrefix, ProjectID))
 NodeID       = identityVersion + ScopeID + local node identity
 ```
 
@@ -87,9 +86,8 @@ NodeID       = identityVersion + ScopeID + local node identity
 | 字段 | 语义 | 来源 | 是否进入物理路径 |
 | --- | --- | --- | --- |
 | `WorkspaceID` | 组织、产品或索引工作区边界 | 上层配置或工作区根目录 | 否 |
-| `RepositoryKey` | Workspace 内稳定且唯一的仓库隔离键 | 显式 RepoID 或 canonical repo root 摘要 | 否 |
-| `ScopeID` | 完整 Project Scope 的短内部身份 | WorkspaceID、RepositoryID、ProjectID 的版本化摘要 | 否 |
-| `RepoPrefix` | 仓库展示名和兼容字段 | 显式配置或仓库探测 | 否 |
+| `RepoPrefix` | Workspace 内名称与相对 realpath 组成的规范仓库身份 | 显式配置或仓库探测 + workspace 相对 realpath | 否（不作为 `FilePath`） |
+| `ScopeID` | 完整 Project Scope 的短内部身份 | WorkspaceID、RepoPrefix、ProjectID 的版本化摘要 | 否 |
 | `ProjectID` | 仓库内项目边界的确定性路径 ID | 项目根目录相对路径 | 否 |
 | `ModuleName` | 某生态 manifest 中声明的逻辑模块名 | `go.mod`、`package.json` 等 | 否 |
 | `PkgName` | 当前节点所属的语言级包名 | 源码声明、PackageIndex、解析器 | 否 |
@@ -212,7 +210,7 @@ PkgName    = api
 
 ## 5. RepoPrefix 处理规则
 
-### 5.1 保留但降级为展示和兼容字段
+### 5.1 作为规范仓库身份
 
 `RepoPrefix` 不进入：
 
@@ -221,7 +219,7 @@ PkgName    = api
 - 项目相对路径；
 - PackageIndex 的物理目录值。
 
-`RepoPrefix` 继续用于展示、兼容查询和结果补充信息，不再单独承担唯一身份。以下仓库级行为统一使用 `(WorkspaceID, RepositoryKey)`：
+`RepoPrefix` 同时用于展示、查询和结果补充，并承担 Workspace 内唯一仓库身份。以下仓库级行为统一使用 `(WorkspaceID, RepoPrefix)`：
 
 - 节点和 ToNode 身份；
 - repo 级删除、快照、增量索引；
@@ -231,25 +229,24 @@ PkgName    = api
 
 ### 5.2 重名保护
 
-`RepositoryKey` 是必须字段，生成规则为：
+`RepoPrefix` 是必须字段，生成规则为：
 
 ```text
-RepositoryKey = 显式 RepoID
-                或 canonical repo root 的稳定摘要
+RepoPrefix = 显式仓库前缀或仓库探测得到的规范前缀
 ```
 
-同一 Workspace 内 `RepositoryKey` 必须唯一；重复时拒绝索引。`RepoPrefix` 允许重复，重复时展示层必须同时显示 RepositoryKey 或其他可区分信息，禁止静默覆盖。
+同一 Workspace 内 `RepoPrefix` 必须唯一；重复时拒绝索引，禁止静默覆盖。
 
-canonical repo root 仅用于生成隔离键，不写入图、日志或公开查询结果。摘要算法和版本必须固定；显式 RepoID 优先且不得在同一 Workspace 重复。
+RepoPrefix 是公开且规范的仓库身份，格式为 `名称|workspace 相对规范化 realpath`；它不写入 `FilePath`，但必须参与 ScopeID 计算。仓库移动后必须重新索引。
 
-兼容阶段若存储结构尚无 `RepositoryKey` 字段，则布局扫描必须要求 `RepoPrefix` 在 Workspace 内唯一并在冲突时报错，不得以此作为长期模型。
+不提供旧仓库身份字段的兼容读取；旧数据库必须重建。
 
 ### 5.3 完整身份
 
 Project 的完整身份为：
 
 ```text
-(WorkspaceID, RepositoryKey, ProjectID)
+(WorkspaceID, RepoPrefix, ProjectID)
 ```
 
 禁止把 `ProjectID` 或 `(WorkspaceID, ProjectID)` 当作全局唯一键；多仓库中 `.`、`packages/a` 等 ProjectID 可以重复。
@@ -260,7 +257,7 @@ ParserContext 不应被视为单一的“类型筛选维度”，应按能力分
 
 | 能力 | 主要字段/对象 | 支持范围 | 查询含义 |
 | --- | --- | --- | --- |
-| Scope 注入 | WorkspaceID、RepositoryKey、RepoPrefix、ProjectID | 所有接入 ParserContext 的 extractor | 节点身份和隔离 |
+| Scope 注入 | WorkspaceID、RepoPrefix、ProjectID | 所有接入 ParserContext 的 extractor | 节点身份和隔离 |
 | Project 发现 | ProjectIndex | 所有存在项目标记的语言 | 项目边界 |
 | Module 发现 | ModuleIndex、ModuleContext | Go、JS/TS、Rust、Python、Java/Kotlin、PHP、Ruby、Elixir 等 | 生态模块名和依赖；语言取当前文件 |
 | Package 识别 | PkgName、PackageIndex | Go、Java、Python、Rust、Kotlin、PHP、C/C++、C#、JS/TS 等 | 节点包归属 |
@@ -324,13 +321,13 @@ StartLine
 StartCol
 PkgName
 WorkspaceID
-RepositoryKey
+RepoPrefix
 ProjectID
 ```
 
 ID 使用带版本的长度前缀编码，禁止直接用未转义分隔符拼接。字段顺序固定为空间字段、位置字段、语义字段；空字符串与字段缺失采用同一规范值。行列统一使用 1-based，未知位置使用 `0`。文件外部节点和合成节点必须使用各自稳定的 kind-specific identity，不能伪造文件位置。ID 算法变更必须提升版本并执行全量重建。
 
-`Language`、`TypeName`、`ArgCount` 等现有语义字段继续按当前 ToNode 规则处理，并纳入上述版本化编码合同。`RepoPrefix` 不再参与新版本身份，仅作为兼容字段保留。
+`Language`、`TypeName`、`ArgCount` 等现有语义字段继续按当前 ToNode 规则处理，并纳入上述版本化编码合同。`RepoPrefix` 是包含相对 realpath 的规范仓库身份，参与 ScopeID 计算，不作为兼容字段保留。
 
 ### 8.2 文件路径
 
@@ -362,7 +359,7 @@ ID 使用带版本的长度前缀编码，禁止直接用未转义分隔符拼�
 
 ```text
 本地未解析目标       → 继承 caller 的 Scope
-明确跨仓库目标       → 使用目标 WorkspaceID、RepositoryKey、RepoPrefix 和 ProjectID
+明确跨仓库目标       → 使用目标 WorkspaceID、RepoPrefix 和 ProjectID
 外部依赖目标         → 不伪造本地 ProjectID
 ```
 
@@ -377,8 +374,7 @@ Parser、Indexer、Resolver、GraphQuery 必须使用同一规则，不能由各
 ```go
 type ScopeFilter struct {
 	WorkspaceID string
-	RepositoryKey string
-	RepoPrefix  string
+        RepoPrefix  string
 	ProjectID   string
 	Package     string
 	Language    string
@@ -389,7 +385,7 @@ type ScopeFilter struct {
 
 1. 请求 DTO 中省略字段表示不限制；存储身份中的空值表示 unknown，二者不得共用同一语义。内部实现应使用指针、可选类型或显式 presence bit 区分。
 2. 非空字段全部使用 AND。
-3. `WorkspaceID`、`RepositoryKey`、`RepoPrefix`、`ProjectID` 默认精确匹配。
+3. `WorkspaceID`、`RepoPrefix`、`ProjectID` 默认精确匹配。
 4. `Package` 默认精确匹配；模糊搜索单独提供 `PackageQuery`。
 5. 结果必须返回完整 Scope，不能只返回 RepoPrefix。
 
@@ -399,7 +395,6 @@ type ScopeFilter struct {
 
 ```go
 WorkspaceIDs []string
-RepositoryKeys []string
 ProjectIDs   []string
 Packages     []string
 RepoPrefixes []string
@@ -435,11 +430,10 @@ ParserContext 能力矩阵用于描述数据覆盖范围，不直接作为 NodeQ
 CREATE TABLE code_scopes (
     scope_id         TEXT PRIMARY KEY,
     workspace_id     TEXT NOT NULL,
-    repository_id    TEXT NOT NULL,
     repo_prefix      TEXT NOT NULL,
     project_id       TEXT NOT NULL,
     identity_version INTEGER NOT NULL,
-    UNIQUE (workspace_id, repository_id, project_id)
+    UNIQUE (workspace_id, repo_prefix, project_id)
 );
 ```
 
@@ -447,7 +441,7 @@ CREATE TABLE code_scopes (
 
 - `code_scopes` 是 ScopeID 与可读作用域映射的唯一事实来源；
 - 相同 ScopeID 对应不同三元组，或相同三元组对应不同 ScopeID 时拒绝写入；
-- RepoPrefix 可更新且不改变 RepositoryID、ScopeID 或 Node ID；
+- RepoPrefix 是规范身份的一部分，变更会产生新的 ScopeID，旧 Scope 必须在重建快照中删除；
 - Project 移动创建新 ScopeID，并在同一仓库快照事务中删除旧 Scope；
 - 不在注册表中保存 canonical 绝对路径；
 - Node、Edge 和 sidecar 写入前必须先注册 Scope；
@@ -472,16 +466,16 @@ byID    map[string]CodeScope
 byTuple map[scopeTuple]string
 ```
 
-注册、节点批量写入和仓库删除必须位于同一锁或原子批次内。Scope 查询先解析为 ScopeID 集合，再筛选节点；删除 RepositoryID 时同步清理 Scope、节点和 sidecar。Memory 与 SQLite 共用注册幂等、碰撞、RepoPrefix 重命名、Project 枚举、过滤、删除、未知 ScopeID 写入及排序契约测试。
+注册、节点批量写入和仓库删除必须位于同一锁或原子批次内。Scope 查询先解析为 ScopeID 集合，再筛选节点；删除 `(WorkspaceID, RepoPrefix)` 时同步清理 Scope、节点和 sidecar。Memory 与 SQLite 共用注册幂等、冲突、Project 枚举、过滤、删除、未知 ScopeID 写入及排序契约测试。
 
 ### 10.3 索引策略
 
 在查询需求稳定后，根据实际 benchmark 增加组合索引，候选索引为：
 
 ```sql
-(workspace_id, repository_key, project_id, language)
-(workspace_id, repository_key, project_id, pkg_name)
-(workspace_id, repository_key, file_path)
+(workspace_id, repo_prefix, project_id, language)
+(workspace_id, repo_prefix, project_id, pkg_name)
+(workspace_id, repo_prefix, file_path)
 ```
 
 不应为了所有字段组合建立大量索引。SQLite 和 Memory 的行为必须先由同一组契约测试固定。
@@ -490,20 +484,20 @@ byTuple map[scopeTuple]string
 
 file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn、blame 等 sidecar 必须声明完整主键，至少遵循：
 
-- repo 文件级：`(WorkspaceID, RepositoryKey, FilePath, sidecar-specific key)`；
-- project 文件级：`(WorkspaceID, RepositoryKey, ProjectID, FilePath, sidecar-specific key)`；
+- repo 文件级：`(WorkspaceID, RepoPrefix, FilePath, sidecar-specific key)`；
+- project 文件级：`(WorkspaceID, RepoPrefix, ProjectID, FilePath, sidecar-specific key)`；
 - node 级：节点 ID 加 sidecar-specific key；
 - workspace 级：显式使用 WorkspaceID，不得用 ProjectID 代替；
-- RepoPrefix 可随结果返回，但不得作为新数据的唯一隔离键。
+- RepoPrefix 是新数据的规范隔离键，必须与 WorkspaceID 一起使用。
 
-`ImportBinding` 必须补充 WorkspaceID 和 RepositoryKey。删除、替换、upsert、查询接口必须使用同一完整主键，禁止不同 Workspace 或仓库因相同 RepoPrefix/FilePath 相互覆盖。
+`ImportBinding` 必须补充 WorkspaceID 和 RepoPrefix。删除、替换、upsert、查询接口必须使用同一完整主键，禁止不同 Workspace 或仓库因相同 RepoPrefix/FilePath 相互覆盖。
 
 ### 10.5 失败、重建和原子性
 
 - manifest 内容无法解析、无法读取或项目边界扫描不完整时本次仓库索引失败；ProjectID 算法和已发现边界不因此改变。
 - ProjectIndex、ModuleIndex、节点、边和 sidecar 必须作为同一仓库快照原子发布；失败时继续保留上一完整快照。
 - Project 目录移动按“删除旧 Scope + 创建新 Scope”处理，二者在同一提交中完成。
-- RepositoryKey、ProjectID、路径规范化或 Node ID 算法改变时必须执行全量重建，不读取或混写旧算法数据。
+- RepoPrefix、ProjectID、路径规范化或 Node ID 算法改变时必须执行全量重建，不读取或混写旧算法数据。
 - 数据库保存 schema/identity version；当前版本不匹配时明确拒绝打开。项目处于开发阶段，不实现旧版本迁移和兼容读取。
 - 并发查询只能看到更新前或更新后的完整快照，不能看到半写入 Scope。
 
@@ -516,10 +510,10 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 | ProjectIndex 与最长根匹配 | 已部分实现 | 保留并补齐标记、排除、诊断和路径校验 |
 | 单一 ModuleIndex | 已实现 | 替换为按 Ecosystem 保存多个 ProjectModule |
 | parserctx.Build | 已部分接入 | 保留并统一所有生产入口及生态选择 |
-| NodeQuery | 已有 Kind、Language、Package、RepoPrefix | 扩展 WorkspaceID、RepositoryKey、ProjectID |
-| ProjectScope | 已存在 | 补齐 RepositoryKey 和完整 Scope 语义 |
+| NodeQuery | 已有 Kind、Language、Package、RepoPrefix | 保持 WorkspaceID、RepoPrefix、ProjectID 完整筛选 |
+| ProjectScope | 已存在 | 保持 WorkspaceID、RepoPrefix、ProjectID 完整 Scope 语义 |
 | Memory/SQLite 查询 | 已部分实现 | 使用同一契约测试固定行为 |
-| RepositoryKey 与完整 sidecar scope | 未实现 | 按 Phase 3/5 引入并全量重建 |
+| RepoPrefix 与完整 sidecar scope | 已实现 | 按统一 Scope 合同维护并全量重建旧数据 |
 | WebUI Project Scope | 已使用 WorkspaceID、RepoPrefix、ProjectID 和 scope_key | 改为后端 ScopeID 精确筛选，继续展示可读 Scope |
 
 以下 Phase 表示对现有能力的保留、扩展或替换，不表示全部从零新增。
@@ -527,9 +521,9 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 ### Phase 0：规范和不变量
 
 - 固化字段语义和 ProjectID 算法。
-- 固化 RepositoryKey、路径 canonicalization、Node ID 编码版本和 sidecar 主键。
+- 固化 RepoPrefix、路径 canonicalization、Node ID 编码版本和 sidecar 主键。
 - 增加 Scope、路径和 ToNode 的纯函数校验。
-- 清理“RepoPrefix 是物理路径前缀”的旧注释和测试数据。
+- 清理“RepoPrefix 是物理路径前缀”的旧注释和测试数据；保留 `名称|相对 realpath` 的身份说明。
 - 不修改数据库结构。
 
 验收：同一文件重复扫描产生相同 ProjectID、FilePath 和 Node ID。
@@ -556,17 +550,17 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 
 ### Phase 3：Scope 和 ID 统一
 
-- 引入包含 RepositoryKey 的 `CodeScope` 内部结构。
-- 引入版本化 RepositoryID/ScopeID 生成器和统一 ScopeRegistry；禁止各后端、WebUI 或工具层重复计算。
+- 使用包含 RepoPrefix 的 `CodeScope` 内部结构。
+- 使用版本化 ScopeID 生成器和统一 ScopeRegistry；禁止各后端、WebUI 或工具层重复计算。
 - 统一 Node、ToNode、Edge、Meta、ImportBinding 的 scope 传播。
 - 统一本地、跨仓库、外部目标规则。
-- 增加 RepositoryKey 唯一性校验；兼容阶段增加 RepoPrefix 冲突检测。
+- 增加 RepoPrefix 在 Workspace 内的唯一性校验。
 
 验收：同名仓库、同名项目、同名包不会覆盖；外部目标不会被误归入本地项目。
 
 ### Phase 4：查询合同扩展
 
-- 在现有 NodeQuery 基础上补充 WorkspaceID、RepositoryKey、ProjectID 筛选。
+- 在现有 NodeQuery 基础上保持 WorkspaceID、RepoPrefix、ProjectID 筛选。
 - 扩展搜索和分析请求的 ScopeFilter。
 - Memory/SQLite 使用同一契约测试。
 - 输出 ProjectScope 和完整节点 Scope。
@@ -576,7 +570,7 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 ### Phase 5：存储和性能
 
 - 按查询 benchmark 决定组合索引。
-- 为 sidecar 补齐 WorkspaceID、RepositoryKey 及 project/file 级完整主键。
+- 为 sidecar 补齐 WorkspaceID、RepoPrefix 及 project/file 级完整主键。
 - 验证大仓库和多仓库查询的内存、SQLite 计划和分页性能。
 
 验收：常用 Scope 查询不退化为全表扫描；增量删除不影响其他 repo/project。
@@ -584,8 +578,8 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 ### Phase 6：展示层和文档清理
 
 - 默认隐藏 RepoPrefix。
-- Workspace 内出现多仓库或冲突时展示 RepoPrefix/RepositoryKey。
-- MCP、CLI、AI 和 WebUI API 同时返回 ScopeID、RepositoryID 及完整可读 Scope。
+- Workspace 内出现多仓库或冲突时展示 RepoPrefix。
+- MCP、CLI、AI 和 WebUI API 返回 ScopeID 及完整可读 Scope（WorkspaceID、RepoPrefix、ProjectID）。
 - WebUI 的项目选择值使用后端返回的 ScopeID，筛选请求优先发送 ScopeID；选项文本继续显示 `WorkspaceID / RepoPrefix / ProjectID`，默认不展示短 ID。
 - WebUI 在 ScopeID 不存在或 identity version 变化时清除已保存选择并回退到“全部项目”，禁止复用过期 scope_key。
 - 更新 MCP schema、CLI 帮助、README 和设计文档。
@@ -605,8 +599,7 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 | 多仓库相同 FilePath | 节点 ID 和查询结果隔离 |
 | 隐式根 Project | 根目录无 manifest 时仍存在 `.`，未命中嵌套项目的文件归属 `.` |
 | npm workspace 三层项目 | 根 package.json 和两个成员分别生成 `.`, `packages/a`, `packages/b` |
-| RepositoryKey 冲突 | 同一 Workspace 重复时拒绝索引 |
-| RepoPrefix 重复 | RepositoryKey 不同则不覆盖，展示时可区分 |
+| RepoPrefix 冲突 | 同一 Workspace 重复时拒绝索引 |
 | 跨生态 manifest | ProjectID 不分裂，每个生态分别保存权威 Module |
 | 同生态多个 manifest | 保留文件名字典序遇到的第一个，不合并后续 manifest 的名称和依赖 |
 | Python legacy 配置 | setup.py 创建 Module，requirements.txt 仅补充其依赖 |
@@ -629,21 +622,21 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 
 1. 给定同一 canonical repoRoot、ProjectIndex 和 filePath，可确定性重算 `ProjectID`；目录移动按删除旧 Project、创建新 Project 处理。
 2. `ProjectID` 不依赖 module/package name。
-3. `RepositoryKey` 是 Workspace 内仓库唯一隔离键，RepoPrefix 仅用于展示和兼容；二者都不出现在物理文件路径中。
-4. 节点、未解析目标、边和 sidecar 使用一致的 `(WorkspaceID, RepositoryKey, ProjectID)` Scope 规则。
+3. `RepoPrefix` 是 Workspace 内仓库唯一隔离键，不出现在物理文件路径中。
+4. 节点、未解析目标、边和 sidecar 使用一致的 `(WorkspaceID, RepoPrefix, ProjectID)` Scope 规则。
 5. Workspace、Repo、Project、Package 查询语义明确且可测试。
 6. Memory 与 SQLite 的筛选结果一致。
-7. 多 Workspace、多仓库及 RepoPrefix 同名不会静默覆盖；RepositoryKey 冲突明确拒绝。
+7. 多 Workspace、多仓库及 RepoPrefix 冲突不会静默覆盖；冲突明确拒绝。
 8. ParserContext 能力矩阵与实际语言支持一致。
-9. 默认展示层级不包含 RepoPrefix，但冲突时可追溯到仓库。
+9. 默认展示使用 `WorkspaceID / RepoPrefix / ProjectID` 的可读 Scope；`ScopeID` 只作为内部精确引用和消歧。
 10. 一个 Project 可按 Ecosystem 保存多个权威 Module；同生态多个 manifest 只保留扫描遇到的第一个。
 
 ## 14. 2026-08-20 实施验收记录
 
 本次实施已完成 codeindex/parser 工作树内的统一作用域改造：
 
-- `RepositoryID`、`ScopeID`、`ProjectID`、路径 canonicalization 和 ScopeRegistry 已统一到解析器、索引器、Memory/SQLite 图存储及 sidecar。
-- import binding、ref fact、constant、mtime、coverage、churn、release、blame 均按 ScopeID 隔离；仓库清理和影子加载按 `(WorkspaceID, RepositoryID)` 执行。
+- `RepoPrefix`、`ScopeID`、`ProjectID`、路径 canonicalization 和 ScopeRegistry 已统一到解析器、索引器、Memory/SQLite 图存储及 sidecar。
+- import binding、ref fact、constant、mtime、coverage、churn、release、blame 均按 ScopeID 隔离；仓库清理和影子加载按 `(WorkspaceID, RepoPrefix)` 执行。
 - 查询、分析、MCP schema、CLI 状态和搜索结果均支持完整 ScopeFilter，并对节点、边和数据流结果执行作用域校验。
 - 旧 Gob Meta、旧 SQLite schema/identity version、非作用域 import-binding 接口不再读取或兼容；旧数据库必须重建。
 - ModuleIndex 对未匹配生态不再跨生态回退，MyBatis 等 parser 测试已按 ScopeID 节点 ID 合同更新。
@@ -666,11 +659,11 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 ProjectID：projectRoot 相对 repoRoot 的规范化路径
 ModuleName：manifest 声明的逻辑模块名
 PkgName：源码级实际包名
-RepositoryKey：隐藏的仓库唯一隔离键
-RepoPrefix：仓库展示名和兼容字段
+RepoPrefix：Workspace 内规范的仓库唯一隔离键
+RepoPrefix：Workspace 内规范且唯一的仓库身份
 ScopeID：完整 Project Scope 的短内部身份
 ModuleIndex：ProjectID → map[Ecosystem]ProjectModule
-内部范围：(WorkspaceID, RepositoryKey, ProjectID)
+内部范围：(WorkspaceID, RepoPrefix, ProjectID)
 Node ID 范围编码：ScopeID
 ```
 

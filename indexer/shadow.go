@@ -143,7 +143,7 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 		return nil
 	}
 	repoPrefix := idx.prectx.Repo.RepoPrefix
-	repository := scope.RepositoryScope{WorkspaceID: idx.prectx.Repo.WorkspaceID, RepositoryID: idx.prectx.Repo.RepositoryID, RepoPrefix: repoPrefix}
+	repository := scope.RepositoryScope{WorkspaceID: idx.prectx.Repo.WorkspaceID, RepoPrefix: repoPrefix}
 
 	chunkSize := shadowDrainChunkSize()
 

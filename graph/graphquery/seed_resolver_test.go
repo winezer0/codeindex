@@ -49,8 +49,8 @@ func TestSeedResolverUsesImportAliasForCallExpression(t *testing.T) {
 func TestSeedResolverUsesTypedReceiverWithoutGlobalNameMatch(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	typeNode := &basetypes.Node{ID: "sql-db-type", Kind: basetypes.KindType, Name: "DB", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
-	local := &basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo}
+	typeNode := &basetypes.Node{ID: "sql-db-type", Kind: basetypes.KindType, Name: "DB", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
+	local := &basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo}
 	graph.AddNodeContext(context.Background(), method)
 	graph.AddNodeContext(context.Background(), typeNode)
 	graph.AddNodeContext(context.Background(), local)
@@ -134,8 +134,8 @@ func TestSeedResolverHonorsScoreThresholdAndCandidateLimit(t *testing.T) {
 
 func TestSeedResolverUsesFactoryReturnReceiver(t *testing.T) {
 	graph := newSeedContextGraph()
-	open := &basetypes.Node{ID: "sql-open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
-	local := &basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo}
+	open := &basetypes.Node{ID: "sql-open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
+	local := &basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo}
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
 	graph.AddNodeContext(context.Background(), open)
 	graph.AddNodeContext(context.Background(), local)
@@ -164,7 +164,7 @@ func TestSeedResolverUsesPackageNameImportFallback(t *testing.T) {
 	}}))
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
-		Text: "sql.DB.QueryContext", FilePath: "handler.go", WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, RepoPrefix: "repo", ProjectID: "app", ScopeID: seedScope().ScopeID,
+		Text: "sql.DB.QueryContext", FilePath: "handler.go", WorkspaceID: seedScope().WorkspaceID, RepoPrefix: "repo", ProjectID: "app", ScopeID: seedScope().ScopeID,
 	}, SeedResolvePolicy{AllowFuzzy: true})
 
 	require.NoError(t, err)
@@ -269,7 +269,7 @@ func newSeedContextGraph() *graph_memory.Graph {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{
 		ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go",
-		WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, ProjectID: "app", RepoPrefix: "repo", ScopeID: seedScope().ScopeID, Language: basetypes.LanguageGo,
+		WorkspaceID: seedScope().WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: seedScope().ScopeID, Language: basetypes.LanguageGo,
 	})
 	return graph
 }
@@ -278,16 +278,16 @@ func seedMethod(id, qualName, pkgName, typeName, source string) *basetypes.Node 
 	return &basetypes.Node{
 		ID: id, Kind: basetypes.KindMethod, Name: "QueryContext", QualName: qualName,
 		PkgName: pkgName, TypeName: typeName, Language: basetypes.LanguageGo, Source: source,
-		WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, ProjectID: "app", RepoPrefix: "repo", ScopeID: seedScope().ScopeID,
+		WorkspaceID: seedScope().WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: seedScope().ScopeID,
 	}
 }
 
 func seedScope() scope.CodeScope {
-	scopeID, err := scope.BuildScopeID("seed-workspace", "seed-repository", "app")
+	scopeID, err := scope.BuildScopeID("seed-workspace", "repo", "app")
 	if err != nil {
 		panic(err)
 	}
-	return scope.CodeScope{WorkspaceID: "seed-workspace", RepositoryID: "seed-repository", RepoPrefix: "repo", ProjectID: "app", ScopeID: scopeID}
+	return scope.CodeScope{WorkspaceID: "seed-workspace", RepoPrefix: "repo", ProjectID: "app", ScopeID: scopeID}
 }
 
 func seedCallEdge(from, to, filePath, origin string) *basetypes.Edge {

@@ -14,7 +14,7 @@ import (
 )
 
 func defaultRefScopeID() string {
-	id, err := scope.BuildScopeID("workspace-default", "repository-default", ".")
+	id, err := scope.BuildScopeID("workspace-default", "default", ".")
 	if err != nil {
 		panic(err)
 	}
@@ -27,7 +27,7 @@ func openRefFactStore(t *testing.T) *graph_sqlite.Store {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Close() })
 	require.NoError(t, s.RegisterScopeContext(context.Background(), scope.CodeScope{
-		ScopeID: defaultRefScopeID(), WorkspaceID: "workspace-default", RepositoryID: "repository-default", RepoPrefix: "default", ProjectID: ".",
+		ScopeID: defaultRefScopeID(), WorkspaceID: "workspace-default", RepoPrefix: "default", ProjectID: ".",
 	}))
 	return s
 }

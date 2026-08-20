@@ -15,9 +15,9 @@ func TestNodeWriteRegistersScope(t *testing.T) {
 	defer s.Close()
 	scopeID, err := scope.BuildScopeID("ws", "repo", "services/api")
 	require.NoError(t, err)
-	value := scope.CodeScope{ScopeID: scopeID, WorkspaceID: "ws", RepositoryID: "repo", RepoPrefix: "prefix", ProjectID: "services/api", IdentityVersion: scope.IdentityVersion}
+	value := scope.CodeScope{ScopeID: scopeID, WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: "services/api", IdentityVersion: scope.IdentityVersion}
 	ctx := context.Background()
-	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Run", ScopeID: value.ScopeID, WorkspaceID: value.WorkspaceID, RepositoryID: value.RepositoryID, RepoPrefix: value.RepoPrefix, ProjectID: value.ProjectID}))
+	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{ID: "node", Kind: basetypes.KindFunction, Name: "Run", ScopeID: value.ScopeID, WorkspaceID: value.WorkspaceID, RepoPrefix: value.RepoPrefix, ProjectID: value.ProjectID}))
 	got, found, err := s.GetScopeContext(ctx, value.ScopeID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -33,7 +33,7 @@ func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{
 		ID: "scoped", Kind: basetypes.KindFunction, ScopeID: scopeID,
-		WorkspaceID: "ws", RepositoryID: "repo", RepoPrefix: "repo", ProjectID: ".",
+		WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
 	}))
 
 	err = s.AddNodeContext(ctx, &basetypes.Node{ID: "unscoped", Kind: basetypes.KindFunction, WorkspaceID: "ws"})

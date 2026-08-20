@@ -26,18 +26,15 @@ const (
 type CodeScope struct {
 	IdentityVersion int
 	WorkspaceID     string
-	RepositoryID    string
 	RepoPrefix      string
 	ProjectID       string
 	ScopeID         string
 }
 
-// RepositoryScope identifies one repository within a workspace. RepoPrefix is
-// display metadata; repository operations use the two stable identity fields.
+// RepositoryScope identifies one repository within a workspace by its canonical prefix.
 type RepositoryScope struct {
-	WorkspaceID  string
-	RepositoryID string
-	RepoPrefix   string
+	WorkspaceID string
+	RepoPrefix  string
 }
 
 // ValidateRepositoryScope verifies the stable repository identity tuple.
@@ -45,8 +42,8 @@ func ValidateRepositoryScope(value RepositoryScope) error {
 	if strings.TrimSpace(value.WorkspaceID) == "" {
 		return errors.New("workspace ID is required")
 	}
-	if strings.TrimSpace(value.RepositoryID) == "" {
-		return errors.New("repository ID is required")
+	if strings.TrimSpace(value.RepoPrefix) == "" {
+		return errors.New("repository prefix is required")
 	}
 	return nil
 }
@@ -60,41 +57,25 @@ type CodeLocation struct {
 
 // ScopeFilter selects scopes using exact-match fields. Empty fields are unrestricted.
 type ScopeFilter struct {
-	WorkspaceID  string
-	RepositoryID string
-	RepoPrefix   string
-	ProjectID    string
-	Package      string
-	Language     string
-}
-
-// BuildRepositoryID returns the explicit repository ID or a deterministic root-derived ID.
-func BuildRepositoryID(workspaceID, repoRoot, explicitID string) (string, error) {
-	if explicitID != "" {
-		return normalizeID(explicitID, "repository")
-	}
-	if strings.TrimSpace(repoRoot) == "" {
-		return "", errors.New("repository root is required")
-	}
-	canonicalRoot := canonicalInputPath(repoRoot)
-	if runtime.GOOS == "windows" {
-		canonicalRoot = strings.ToLower(filepath.ToSlash(canonicalRoot))
-	}
-	return "r_" + digestBase32(identityVersion, workspaceID, canonicalRoot, 10), nil
+	WorkspaceID string
+	RepoPrefix  string
+	ProjectID   string
+	Package     string
+	Language    string
 }
 
 // BuildScopeID returns a compact deterministic identity for a project scope.
-func BuildScopeID(workspaceID, repositoryID, projectID string) (string, error) {
+func BuildScopeID(workspaceID, repoPrefix, projectID string) (string, error) {
 	if strings.TrimSpace(workspaceID) == "" {
 		return "", errors.New("workspace ID is required")
 	}
-	if strings.TrimSpace(repositoryID) == "" {
-		return "", errors.New("repository ID is required")
+	if strings.TrimSpace(repoPrefix) == "" {
+		return "", errors.New("repository prefix is required")
 	}
 	if err := ValidateProjectID(projectID); err != nil {
 		return "", err
 	}
-	return "s_" + digestBase32(identityVersion, workspaceID, repositoryID, projectID, 12), nil
+	return "s_" + digestBase32(identityVersion, workspaceID, repoPrefix, projectID, 12), nil
 }
 
 // ValidateCodeScope verifies the persisted identity tuple and its deterministic ScopeID.
@@ -105,7 +86,7 @@ func ValidateCodeScope(value CodeScope) error {
 	if value.IdentityVersion != IdentityVersion {
 		return fmt.Errorf("unsupported scope identity version %d", value.IdentityVersion)
 	}
-	expected, err := BuildScopeID(value.WorkspaceID, value.RepositoryID, value.ProjectID)
+	expected, err := BuildScopeID(value.WorkspaceID, value.RepoPrefix, value.ProjectID)
 	if err != nil {
 		return err
 	}
@@ -183,14 +164,6 @@ func ValidateProjectID(projectID string) error {
 		}
 	}
 	return nil
-}
-
-func normalizeID(value, kind string) (string, error) {
-	value = strings.TrimSpace(value)
-	if value == "" || strings.ContainsAny(value, "\x00\r\n") {
-		return "", fmt.Errorf("%s ID is invalid", kind)
-	}
-	return value, nil
 }
 
 func normalizeRelativePath(value string) (string, error) {

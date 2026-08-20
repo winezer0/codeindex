@@ -97,7 +97,7 @@ func (s *Searcher) collectExact(ctx context.Context, candidates map[string]*cand
 func (s *Searcher) collectStructured(ctx context.Context, candidates map[string]*candidate, req Request, kinds map[basetypes.NodeKind]bool, term string, limit int) error {
 	query := graph_store.NodeQuery{
 		Text: term, Kinds: kindStrings(req.Kinds), Languages: languageFilter(req.Language),
-		WorkspaceIDs: stringFilter(req.WorkspaceID), RepositoryIDs: stringFilter(req.RepositoryID),
+		WorkspaceIDs: stringFilter(req.WorkspaceID),
 		RepoPrefixes: stringFilter(req.RepoPrefix), ProjectIDs: stringFilter(req.ProjectID), ScopeIDs: stringFilter(req.ScopeID), Packages: stringFilter(req.Package), Limit: limit * 4,
 	}
 	if reader, ok := s.store.(graph_store.ContextNodeQueryReader); ok {
@@ -190,7 +190,7 @@ func (s *Searcher) addNodeRank(candidates map[string]*candidate, node *basetypes
 }
 
 func nodeAllowed(node *basetypes.Node, req Request, kinds map[basetypes.NodeKind]bool) bool {
-	if node == nil || (req.WorkspaceID != "" && node.WorkspaceID != req.WorkspaceID) || (req.RepositoryID != "" && node.RepositoryID != req.RepositoryID) || (req.RepoPrefix != "" && node.RepoPrefix != req.RepoPrefix) || (req.ProjectID != "" && node.ProjectID != req.ProjectID) || (req.ScopeID != "" && node.ScopeID != req.ScopeID) || (req.Package != "" && node.PkgName != req.Package) || (req.Language != "" && node.Language != req.Language) {
+	if node == nil || (req.WorkspaceID != "" && node.WorkspaceID != req.WorkspaceID) || (req.RepoPrefix != "" && node.RepoPrefix != req.RepoPrefix) || (req.ProjectID != "" && node.ProjectID != req.ProjectID) || (req.ScopeID != "" && node.ScopeID != req.ScopeID) || (req.Package != "" && node.PkgName != req.Package) || (req.Language != "" && node.Language != req.Language) {
 		return false
 	}
 	return len(kinds) == 0 || kinds[node.Kind]

@@ -132,7 +132,6 @@ func indexerGoCloneNodesWithScope(t *testing.T, nodes []*basetypes.Node) []*base
 		if clone.ScopeID == "" {
 			clone.ScopeID = scopeTemplate.ScopeID
 			clone.WorkspaceID = scopeTemplate.WorkspaceID
-			clone.RepositoryID = scopeTemplate.RepositoryID
 			clone.ProjectID = scopeTemplate.ProjectID
 			clone.RepoPrefix = scopeTemplate.RepoPrefix
 		}
@@ -470,7 +469,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	clonedNodes := indexerGoCloneNodesWithScope(t, graph_testutil.AllNodes(t, context.Background(), g))
 	for _, n := range clonedNodes {
 		if n != nil {
-			require.NoErrorf(t, resolverGraph.AddNodeContext(context.Background(), n), "clone node %s scope=%q workspace=%q repository=%q project=%q", n.ID, n.ScopeID, n.WorkspaceID, n.RepositoryID, n.ProjectID)
+			require.NoErrorf(t, resolverGraph.AddNodeContext(context.Background(), n), "clone node %s scope=%q workspace=%q repo_prefix=%q project=%q", n.ID, n.ScopeID, n.WorkspaceID, n.RepoPrefix, n.ProjectID)
 		}
 	}
 	for _, e := range resolvedEdges {

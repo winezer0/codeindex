@@ -20,20 +20,20 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 	if err != nil {
 		return ScopeRepairStats{}, err
 	}
-	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepositoryID, projectID, scopeID)
+	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, projectID, scopeID)
 	idMap := idx.rewriteScopedNodes(result.Nodes, projectID, scopeID)
 	idx.rewriteScopedEdges(result.Edges, idMap, projectID, scopeID)
 	idx.rewriteScopedConstValues(result.ConstValues, idMap)
 	return repairs, nil
 }
 
-func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, repositoryID, projectID, scopeID string) ScopeRepairStats {
+func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID, scopeID string) ScopeRepairStats {
 	var stats ScopeRepairStats
 	for _, node := range result.Nodes {
 		if node == nil {
 			continue
 		}
-		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.RepositoryID != repositoryID || node.ProjectID != projectID || node.ScopeID != scopeID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, repositoryID, projectID, scopeID) {
+		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || node.ScopeID != scopeID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, projectID, scopeID) {
 			stats.Nodes++
 		}
 		if node.FilePath != scopedFilePath(node.FilePath) {
@@ -44,7 +44,7 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 		if edge == nil {
 			continue
 		}
-		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, repositoryID, projectID, scopeID) || edge.SourceFile != scopedFilePath(edge.SourceFile) {
+		if scopeMetaNeedsRepair(edge.Meta, repoPrefix, workspaceID, projectID, scopeID) || edge.SourceFile != scopedFilePath(edge.SourceFile) {
 			stats.Edges++
 			if edge.SourceFile != scopedFilePath(edge.SourceFile) {
 				stats.Paths++
@@ -65,10 +65,9 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 	return stats
 }
 
-func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, repositoryID, projectID, scopeID string) bool {
+func scopeMetaNeedsRepair(meta map[string]any, repoPrefix, workspaceID, projectID, scopeID string) bool {
 	return metaString(meta, basetypes.MetaRepoPrefix) != repoPrefix ||
 		metaString(meta, basetypes.MetaWorkspaceID) != workspaceID ||
-		metaString(meta, basetypes.MetaRepositoryID) != repositoryID ||
 		metaString(meta, basetypes.MetaScopeID) != scopeID ||
 		metaString(meta, basetypes.MetaProjectID) != projectID
 }
@@ -77,7 +76,7 @@ func (idx *Indexer) scopeIDForProject(projectID string) (string, error) {
 	if idx == nil || idx.prectx == nil {
 		return "", fmt.Errorf("indexer parser precontext is unavailable")
 	}
-	value, err := scope.BuildScopeID(idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepositoryID, projectID)
+	value, err := scope.BuildScopeID(idx.prectx.Repo.WorkspaceID, idx.prectx.Repo.RepoPrefix, projectID)
 	if err != nil {
 		return "", fmt.Errorf("build project scope %q: %w", projectID, err)
 	}
@@ -120,10 +119,9 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID, scopeID stri
 	repo := idx.prectx.Repo
 	node.RepoPrefix = repo.RepoPrefix
 	node.WorkspaceID = repo.WorkspaceID
-	node.RepositoryID = repo.RepositoryID
 	node.ProjectID = projectID
 	node.ScopeID = scopeID
-	applyScopeMeta(&node.Meta, repo.RepoPrefix, repo.WorkspaceID, repo.RepositoryID, projectID, scopeID)
+	applyScopeMeta(&node.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID, scopeID)
 	if node.TypeName == "" && node.Meta != nil {
 		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {
 			node.TypeName = receiver
@@ -141,7 +139,7 @@ func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string
 			edge.From = id
 		}
 		repo := idx.prectx.Repo
-		applyScopeMeta(&edge.Meta, repo.RepoPrefix, repo.WorkspaceID, repo.RepositoryID, projectID, scopeID)
+		applyScopeMeta(&edge.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID, scopeID)
 		idx.rewriteScopedEdgeTarget(edge, idMap, projectID, scopeID)
 	}
 }
@@ -163,7 +161,7 @@ func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[stri
 	edge.To = toNode.InitID()
 }
 
-func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, repositoryID, projectID, scopeID string) {
+func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, projectID, scopeID string) {
 	if projectID == "" {
 		projectID = "."
 	}
@@ -172,7 +170,6 @@ func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, repositoryID,
 	}
 	(*meta)[basetypes.MetaRepoPrefix] = repoPrefix
 	(*meta)[basetypes.MetaWorkspaceID] = workspaceID
-	(*meta)[basetypes.MetaRepositoryID] = repositoryID
 	(*meta)[basetypes.MetaScopeID] = scopeID
 	if projectID != "" {
 		(*meta)[basetypes.MetaProjectID] = projectID

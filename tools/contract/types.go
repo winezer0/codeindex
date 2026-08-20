@@ -10,30 +10,28 @@ import (
 // ScopeFilter restricts node-oriented queries to one or more exact scope
 // dimensions. Empty fields are unrestricted and all non-empty fields use AND.
 type ScopeFilter struct {
-	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	ProjectID    string `json:"project_id,omitempty"`
-	ScopeID      string `json:"scope_id,omitempty"`
-	Package      string `json:"package,omitempty"`
-	Language     string `json:"language,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
 }
 
 // NodeInfo is the compact node shape returned by query tools.
 type NodeInfo struct {
-	ID           string             `json:"id"`
-	Kind         basetypes.NodeKind `json:"kind"`
-	Name         string             `json:"name"`
-	QualName     string             `json:"qual_name,omitempty"`
-	FilePath     string             `json:"file_path,omitempty"`
-	StartLine    int                `json:"start_line,omitempty"`
-	EndLine      int                `json:"end_line,omitempty"`
-	Language     string             `json:"language,omitempty"`
-	RepoPrefix   string             `json:"repo_prefix,omitempty"`
-	WorkspaceID  string             `json:"workspace_id,omitempty"`
-	RepositoryID string             `json:"repository_id,omitempty"`
-	ProjectID    string             `json:"project_id,omitempty"`
-	ScopeID      string             `json:"scope_id,omitempty"`
+	ID          string             `json:"id"`
+	Kind        basetypes.NodeKind `json:"kind"`
+	Name        string             `json:"name"`
+	QualName    string             `json:"qual_name,omitempty"`
+	FilePath    string             `json:"file_path,omitempty"`
+	StartLine   int                `json:"start_line,omitempty"`
+	EndLine     int                `json:"end_line,omitempty"`
+	Language    string             `json:"language,omitempty"`
+	RepoPrefix  string             `json:"repo_prefix,omitempty"`
+	WorkspaceID string             `json:"workspace_id,omitempty"`
+	ProjectID   string             `json:"project_id,omitempty"`
+	ScopeID     string             `json:"scope_id,omitempty"`
 }
 
 // EdgeInfo is the compact edge shape returned by query tools.
@@ -81,22 +79,20 @@ type PreparationResult struct {
 
 // GraphSummary contains per-repository graph counts.
 type GraphSummary struct {
-	ScopeID      string         `json:"scope_id,omitempty"`
-	WorkspaceID  string         `json:"workspace_id,omitempty"`
-	RepositoryID string         `json:"repository_id,omitempty"`
-	RepoPrefix   string         `json:"repo_prefix,omitempty"`
-	ProjectID    string         `json:"project_id,omitempty"`
-	TotalNodes   int            `json:"total_nodes"`
-	TotalEdges   int            `json:"total_edges"`
-	ByKind       map[string]int `json:"by_kind,omitempty"`
-	ByLanguage   map[string]int `json:"by_language,omitempty"`
+	ScopeID     string         `json:"scope_id,omitempty"`
+	WorkspaceID string         `json:"workspace_id,omitempty"`
+	RepoPrefix  string         `json:"repo_prefix,omitempty"`
+	ProjectID   string         `json:"project_id,omitempty"`
+	TotalNodes  int            `json:"total_nodes"`
+	TotalEdges  int            `json:"total_edges"`
+	ByKind      map[string]int `json:"by_kind,omitempty"`
+	ByLanguage  map[string]int `json:"by_language,omitempty"`
 }
 
 // RepoIndex contains persisted freshness metadata for one repository.
 type RepoIndex struct {
 	ScopeID           string `json:"scope_id,omitempty"`
 	WorkspaceID       string `json:"workspace_id,omitempty"`
-	RepositoryID      string `json:"repository_id,omitempty"`
 	RepoPrefix        string `json:"repo_prefix,omitempty"`
 	ProjectID         string `json:"project_id,omitempty"`
 	IndexedSHA        string `json:"indexed_sha,omitempty"`
@@ -110,39 +106,36 @@ type RepoIndex struct {
 
 // ScopeInfo is the readable scope mapping returned by status and discovery tools.
 type ScopeInfo struct {
-	ScopeID      string `json:"scope_id"`
-	WorkspaceID  string `json:"workspace_id"`
-	RepositoryID string `json:"repository_id"`
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	ProjectID    string `json:"project_id"`
+	ScopeID     string `json:"scope_id"`
+	WorkspaceID string `json:"workspace_id"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id"`
 }
 
 // SearchSymbolsRequest configures symbol search.
 type SearchSymbolsRequest struct {
-	Query        string               `json:"query"`
-	Limit        int                  `json:"limit,omitempty"`
-	RepoPrefix   string               `json:"repo_prefix,omitempty"`
-	WorkspaceID  string               `json:"workspace_id,omitempty"`
-	RepositoryID string               `json:"repository_id,omitempty"`
-	ProjectID    string               `json:"project_id,omitempty"`
-	ScopeID      string               `json:"scope_id,omitempty"`
-	Package      string               `json:"package,omitempty"`
-	Language     string               `json:"language,omitempty"`
-	Kinds        []basetypes.NodeKind `json:"kinds,omitempty"`
+	Query       string               `json:"query"`
+	Limit       int                  `json:"limit,omitempty"`
+	RepoPrefix  string               `json:"repo_prefix,omitempty"`
+	WorkspaceID string               `json:"workspace_id,omitempty"`
+	ProjectID   string               `json:"project_id,omitempty"`
+	ScopeID     string               `json:"scope_id,omitempty"`
+	Package     string               `json:"package,omitempty"`
+	Language    string               `json:"language,omitempty"`
+	Kinds       []basetypes.NodeKind `json:"kinds,omitempty"`
 }
 
 // SearchCodeRequest configures graph-aware hybrid code search.
 type SearchCodeRequest struct {
-	Query        string               `json:"query"`
-	Limit        int                  `json:"limit,omitempty"`
-	RepoPrefix   string               `json:"repo_prefix,omitempty"`
-	WorkspaceID  string               `json:"workspace_id,omitempty"`
-	RepositoryID string               `json:"repository_id,omitempty"`
-	ProjectID    string               `json:"project_id,omitempty"`
-	ScopeID      string               `json:"scope_id,omitempty"`
-	Package      string               `json:"package,omitempty"`
-	Language     string               `json:"language,omitempty"`
-	Kinds        []basetypes.NodeKind `json:"kinds,omitempty"`
+	Query       string               `json:"query"`
+	Limit       int                  `json:"limit,omitempty"`
+	RepoPrefix  string               `json:"repo_prefix,omitempty"`
+	WorkspaceID string               `json:"workspace_id,omitempty"`
+	ProjectID   string               `json:"project_id,omitempty"`
+	ScopeID     string               `json:"scope_id,omitempty"`
+	Package     string               `json:"package,omitempty"`
+	Language    string               `json:"language,omitempty"`
+	Kinds       []basetypes.NodeKind `json:"kinds,omitempty"`
 }
 
 // SymbolSearchHit is a ranked symbol search result.
@@ -191,17 +184,16 @@ type GrepCodeResult struct {
 
 // SymbolContextRequest identifies a symbol and limits edge expansion.
 type SymbolContextRequest struct {
-	ID           string               `json:"id,omitempty"`
-	Query        string               `json:"query,omitempty"`
-	WorkspaceID  string               `json:"workspace_id,omitempty"`
-	RepositoryID string               `json:"repository_id,omitempty"`
-	RepoPrefix   string               `json:"repo_prefix,omitempty"`
-	ProjectID    string               `json:"project_id,omitempty"`
-	ScopeID      string               `json:"scope_id,omitempty"`
-	Package      string               `json:"package,omitempty"`
-	Language     string               `json:"language,omitempty"`
-	MaxEdges     int                  `json:"max_edges,omitempty"`
-	EdgeKinds    []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
+	ID          string               `json:"id,omitempty"`
+	Query       string               `json:"query,omitempty"`
+	WorkspaceID string               `json:"workspace_id,omitempty"`
+	RepoPrefix  string               `json:"repo_prefix,omitempty"`
+	ProjectID   string               `json:"project_id,omitempty"`
+	ScopeID     string               `json:"scope_id,omitempty"`
+	Package     string               `json:"package,omitempty"`
+	Language    string               `json:"language,omitempty"`
+	MaxEdges    int                  `json:"max_edges,omitempty"`
+	EdgeKinds   []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
 }
 
 // SymbolContextResult describes a symbol with nearby graph evidence.
@@ -217,16 +209,15 @@ type SymbolContextResult struct {
 
 // FileSummaryRequest identifies a file graph slice.
 type FileSummaryRequest struct {
-	FilePath     string `json:"file_path"`
-	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	ProjectID    string `json:"project_id,omitempty"`
-	ScopeID      string `json:"scope_id,omitempty"`
-	Package      string `json:"package,omitempty"`
-	Language     string `json:"language,omitempty"`
-	Limit        int    `json:"limit,omitempty"`
-	ScanBudget   int    `json:"scan_budget,omitempty"`
+	FilePath    string `json:"file_path"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
+	ScanBudget  int    `json:"scan_budget,omitempty"`
 }
 
 // FileSummaryResult summarizes a file-level subgraph.
@@ -246,17 +237,16 @@ type FileSummaryResult struct {
 
 // CallQueryRequest configures caller or callee lookup.
 type CallQueryRequest struct {
-	Symbol       string `json:"symbol"`
-	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	ProjectID    string `json:"project_id,omitempty"`
-	ScopeID      string `json:"scope_id,omitempty"`
-	Package      string `json:"package,omitempty"`
-	Language     string `json:"language,omitempty"`
-	Depth        int    `json:"depth,omitempty"`
-	Limit        int    `json:"limit,omitempty"`
-	ScanBudget   int    `json:"scan_budget,omitempty"`
+	Symbol      string `json:"symbol"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+	Depth       int    `json:"depth,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
+	ScanBudget  int    `json:"scan_budget,omitempty"`
 }
 
 // CallQueryResult contains reachable call nodes and edges.
@@ -275,7 +265,6 @@ type CallPathRequest struct {
 	Source               string               `json:"source"`
 	Target               string               `json:"target"`
 	WorkspaceID          string               `json:"workspace_id,omitempty"`
-	RepositoryID         string               `json:"repository_id,omitempty"`
 	RepoPrefix           string               `json:"repo_prefix,omitempty"`
 	ProjectID            string               `json:"project_id,omitempty"`
 	ScopeID              string               `json:"scope_id,omitempty"`
@@ -336,7 +325,6 @@ type AuditContextRequest struct {
 	Symbol          string `json:"symbol,omitempty"`
 	FilePath        string `json:"file_path,omitempty"`
 	WorkspaceID     string `json:"workspace_id,omitempty"`
-	RepositoryID    string `json:"repository_id,omitempty"`
 	RepoPrefix      string `json:"repo_prefix,omitempty"`
 	ProjectID       string `json:"project_id,omitempty"`
 	ScopeID         string `json:"scope_id,omitempty"`
@@ -366,7 +354,6 @@ type ReachableSinksRequest struct {
 	Entry        string   `json:"entry"`
 	SinkPatterns []string `json:"sink_patterns"`
 	WorkspaceID  string   `json:"workspace_id,omitempty"`
-	RepositoryID string   `json:"repository_id,omitempty"`
 	RepoPrefix   string   `json:"repo_prefix,omitempty"`
 	ProjectID    string   `json:"project_id,omitempty"`
 	ScopeID      string   `json:"scope_id,omitempty"`
@@ -394,7 +381,6 @@ type SourceSinkCandidatesRequest struct {
 	SourcePatterns []string `json:"source_patterns"`
 	SinkPatterns   []string `json:"sink_patterns"`
 	WorkspaceID    string   `json:"workspace_id,omitempty"`
-	RepositoryID   string   `json:"repository_id,omitempty"`
 	RepoPrefix     string   `json:"repo_prefix,omitempty"`
 	ProjectID      string   `json:"project_id,omitempty"`
 	ScopeID        string   `json:"scope_id,omitempty"`
@@ -425,19 +411,18 @@ type SourceSinkCandidatesResult struct {
 
 // FlowBetweenRequest configures data-flow path lookup.
 type FlowBetweenRequest struct {
-	SourceID     string `json:"source_id"`
-	SinkID       string `json:"sink_id"`
-	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	ProjectID    string `json:"project_id,omitempty"`
-	ScopeID      string `json:"scope_id,omitempty"`
-	Package      string `json:"package,omitempty"`
-	Language     string `json:"language,omitempty"`
-	MaxDepth     int    `json:"max_depth,omitempty"`
-	Limit        int    `json:"limit,omitempty"`
-	ScanBudget   int    `json:"scan_budget,omitempty"`
-	MinTier      string `json:"min_tier,omitempty"`
+	SourceID    string `json:"source_id"`
+	SinkID      string `json:"sink_id"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+	MaxDepth    int    `json:"max_depth,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
+	ScanBudget  int    `json:"scan_budget,omitempty"`
+	MinTier     string `json:"min_tier,omitempty"`
 }
 
 // FlowBetweenResult contains data-flow paths.
@@ -451,19 +436,18 @@ type FlowBetweenResult struct {
 
 // DataflowPathsRequest configures a multi-source to multi-target data-flow query.
 type DataflowPathsRequest struct {
-	SourceIDs    []string `json:"source_ids"`
-	TargetIDs    []string `json:"target_ids"`
-	WorkspaceID  string   `json:"workspace_id,omitempty"`
-	RepositoryID string   `json:"repository_id,omitempty"`
-	RepoPrefix   string   `json:"repo_prefix,omitempty"`
-	ProjectID    string   `json:"project_id,omitempty"`
-	ScopeID      string   `json:"scope_id,omitempty"`
-	Package      string   `json:"package,omitempty"`
-	Language     string   `json:"language,omitempty"`
-	MaxDepth     int      `json:"max_depth,omitempty"`
-	Limit        int      `json:"limit,omitempty"`
-	ScanBudget   int      `json:"scan_budget,omitempty"`
-	MinTier      string   `json:"min_tier,omitempty"`
+	SourceIDs   []string `json:"source_ids"`
+	TargetIDs   []string `json:"target_ids"`
+	WorkspaceID string   `json:"workspace_id,omitempty"`
+	RepoPrefix  string   `json:"repo_prefix,omitempty"`
+	ProjectID   string   `json:"project_id,omitempty"`
+	ScopeID     string   `json:"scope_id,omitempty"`
+	Package     string   `json:"package,omitempty"`
+	Language    string   `json:"language,omitempty"`
+	MaxDepth    int      `json:"max_depth,omitempty"`
+	Limit       int      `json:"limit,omitempty"`
+	ScanBudget  int      `json:"scan_budget,omitempty"`
+	MinTier     string   `json:"min_tier,omitempty"`
 }
 
 // DataflowPathsResult contains paths, scan counters, and truncation state.
@@ -479,7 +463,6 @@ type DataflowPathsResult struct {
 type FindEntrypointsRequest struct {
 	RepoPrefix   string `json:"repo_prefix,omitempty"`
 	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
 	ProjectID    string `json:"project_id,omitempty"`
 	ScopeID      string `json:"scope_id,omitempty"`
 	Package      string `json:"package,omitempty"`
@@ -508,7 +491,6 @@ type FindEntrypointsResult struct {
 type DeadCodeCandidatesRequest struct {
 	RepoPrefix   string `json:"repo_prefix,omitempty"`
 	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
 	ProjectID    string `json:"project_id,omitempty"`
 	ScopeID      string `json:"scope_id,omitempty"`
 	Package      string `json:"package,omitempty"`
@@ -533,14 +515,13 @@ type DeadCodeCandidatesResult struct {
 
 // RiskHotspotsRequest configures function and method hotspot discovery.
 type RiskHotspotsRequest struct {
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
-	ProjectID    string `json:"project_id,omitempty"`
-	ScopeID      string `json:"scope_id,omitempty"`
-	Package      string `json:"package,omitempty"`
-	Language     string `json:"language,omitempty"`
-	Limit        int    `json:"limit,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
 }
 
 // RiskHotspot describes an explainable static-analysis priority signal, not a vulnerability.
@@ -561,17 +542,16 @@ type RiskHotspotsResult struct {
 
 // DependencyImpactRequest configures bounded reverse dependency traversal.
 type DependencyImpactRequest struct {
-	Target       string `json:"target"`
-	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	ProjectID    string `json:"project_id,omitempty"`
-	ScopeID      string `json:"scope_id,omitempty"`
-	Package      string `json:"package,omitempty"`
-	Language     string `json:"language,omitempty"`
-	MaxDepth     int    `json:"max_depth,omitempty"`
-	Limit        int    `json:"limit,omitempty"`
-	ScanBudget   int    `json:"scan_budget,omitempty"`
+	Target      string `json:"target"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+	MaxDepth    int    `json:"max_depth,omitempty"`
+	Limit       int    `json:"limit,omitempty"`
+	ScanBudget  int    `json:"scan_budget,omitempty"`
 }
 
 // DependencyImpactResult contains affected nodes, evidence paths, and budget state.
@@ -587,16 +567,15 @@ type DependencyImpactResult struct {
 
 // ExplainNodeEdgesRequest identifies a node and bounds its adjacent edge output.
 type ExplainNodeEdgesRequest struct {
-	ID           string `json:"id,omitempty"`
-	Query        string `json:"query,omitempty"`
-	WorkspaceID  string `json:"workspace_id,omitempty"`
-	RepositoryID string `json:"repository_id,omitempty"`
-	RepoPrefix   string `json:"repo_prefix,omitempty"`
-	ProjectID    string `json:"project_id,omitempty"`
-	ScopeID      string `json:"scope_id,omitempty"`
-	Package      string `json:"package,omitempty"`
-	Language     string `json:"language,omitempty"`
-	MaxEdges     int    `json:"max_edges,omitempty"`
+	ID          string `json:"id,omitempty"`
+	Query       string `json:"query,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	RepoPrefix  string `json:"repo_prefix,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	ScopeID     string `json:"scope_id,omitempty"`
+	Package     string `json:"package,omitempty"`
+	Language    string `json:"language,omitempty"`
+	MaxEdges    int    `json:"max_edges,omitempty"`
 }
 
 // EdgeExplanation groups evidence edges by their stable graph meaning.

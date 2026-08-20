@@ -59,7 +59,11 @@ func TestSchemaParityAudit(t *testing.T) {
 		t.Fatalf("locate repo root: %v", err)
 	}
 
-	declared, err := extractKindDeclarations(filepath.Join(repoRoot, "..", "parser", "basetypes"))
+	parserRoot, err := findParserRoot(repoRoot)
+	if err != nil {
+		t.Fatalf("locate parser root: %v", err)
+	}
+	declared, err := extractKindDeclarations(filepath.Join(parserRoot, "basetypes"))
 	if err != nil {
 		t.Fatalf("scan declarations: %v", err)
 	}
@@ -67,7 +71,7 @@ func TestSchemaParityAudit(t *testing.T) {
 		t.Fatal("scan returned zero declarations — audit is broken")
 	}
 
-	usage, err := scanKindUsageModules(repoRoot, filepath.Join(repoRoot, "..", "parser"), declared)
+	usage, err := scanKindUsageModules(repoRoot, parserRoot, declared)
 	if err != nil {
 		t.Fatalf("scan usage: %v", err)
 	}
@@ -435,6 +439,31 @@ func findRepoRoot() (string, error) {
 		}
 		dir = parent
 	}
+}
+
+// findParserRoot resolves the parser module beside the codeindex module. The
+// normal checkout uses ../parser; worktree layouts may use a suffixed sibling
+// such as parser-repoprefix.
+func findParserRoot(repoRoot string) (string, error) {
+	parent := filepath.Dir(repoRoot)
+	direct := filepath.Join(parent, "parser")
+	if _, err := os.Stat(filepath.Join(direct, "basetypes")); err == nil {
+		return direct, nil
+	}
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "parser") {
+			continue
+		}
+		candidate := filepath.Join(parent, entry.Name())
+		if _, err := os.Stat(filepath.Join(candidate, "basetypes")); err == nil {
+			return candidate, nil
+		}
+	}
+	return "", os.ErrNotExist
 }
 
 func formatOrphan(d kindDecl) string {
