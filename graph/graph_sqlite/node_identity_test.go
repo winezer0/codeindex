@@ -17,7 +17,7 @@ func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 	store, err := Open(":memory:")
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	argCount := 0
+	argCount := basetypes.ExactArity(0)
 	node := &basetypes.Node{
 		ID: "node", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run",
 		FilePath: "pkg/run.go", StartLine: 3, StartCol: 4, EndLine: 8, EndCol: 9,
@@ -33,7 +33,33 @@ func TestNodeStructuredFieldsRoundTrip(t *testing.T) {
 	require.Equal(t, node.ProjectID, got.ProjectID)
 	require.Equal(t, node.Ecosys, got.Ecosys)
 	require.NotNil(t, got.ArgCount)
-	require.Equal(t, 0, *got.ArgCount)
+	require.True(t, got.ArgCount.Contains(0))
+}
+
+// TestEdgeArgCountRoundTrip verifies that call arity ranges survive SQLite persistence.
+func TestEdgeArgCountRoundTrip(t *testing.T) {
+	store, err := Open(":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	argCount, err := basetypes.ParseArityRange("1..*")
+	require.NoError(t, err)
+	require.NoError(t, store.AddEdgeContext(context.Background(), &basetypes.Edge{
+		From: "caller", To: "callee", Kind: basetypes.EdgeCalls, ArgCount: &argCount,
+	}))
+	otherArgCount, err := basetypes.ParseArityRange("1..2")
+	require.NoError(t, err)
+	require.NoError(t, store.AddEdgeContext(context.Background(), &basetypes.Edge{
+		From: "caller", To: "callee", Kind: basetypes.EdgeCalls, ArgCount: &otherArgCount,
+	}))
+	edges := graph_testutil.OutEdges(t, context.Background(), store, "caller")
+	require.Len(t, edges, 2)
+	seen := map[string]bool{}
+	for _, edge := range edges {
+		require.NotNil(t, edge.ArgCount)
+		seen[edge.ArgCount.String()] = true
+	}
+	require.True(t, seen["1..*"])
+	require.True(t, seen["1..2"])
 }
 
 // TestScopedQualNameIndexMigration verifies that the old global unique index migrates when the database is opened.

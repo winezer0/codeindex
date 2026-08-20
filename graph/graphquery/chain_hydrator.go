@@ -162,7 +162,7 @@ func snapshotResolvedNode(node *basetypes.Node) NodeSnapshot {
 		StartLine: node.StartLine, StartCol: node.StartCol, EndLine: node.EndLine,
 		EndCol: node.EndCol, Language: node.Language, Ecosys: node.Ecosys, Source: node.Source,
 		RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID,
-		ArgCount: cloneInt(node.ArgCount), Meta: cloneMeta(node.Meta), Resolved: true,
+		ArgCount: cloneArity(node.ArgCount), Meta: cloneMeta(node.Meta), Resolved: true,
 	}
 	if node.Kind == basetypes.KindMethod {
 		snapshot.Method = node.Name
@@ -186,7 +186,7 @@ func snapshotUnresolvedNode(nodeID string) NodeSnapshot {
 		PkgName: target.PkgName, TypeName: target.TypeName, Method: target.Method,
 		FilePath: target.FilePath, StartLine: target.StartLine, StartCol: target.StartCol,
 		Language: target.Language, Ecosys: target.Ecosys, RepoPrefix: target.RepoPrefix,
-		WorkspaceID: target.WorkspaceID, ProjectID: target.ProjectID, ArgCount: cloneInt(target.ArgCount),
+		WorkspaceID: target.WorkspaceID, ProjectID: target.ProjectID, ArgCount: cloneArity(target.ArgCount),
 		Resolved: target.IsResolved,
 	}
 }
@@ -234,11 +234,15 @@ func clonePath(path Path) Path {
 }
 
 // cloneInt copies an optional argument count pointer.
-func cloneInt(value *int) *int {
+func cloneArity(value *basetypes.ArityRange) *basetypes.ArityRange {
 	if value == nil {
 		return nil
 	}
 	copyValue := *value
+	if value.Max != nil {
+		max := *value.Max
+		copyValue.Max = &max
+	}
 	return &copyValue
 }
 
@@ -265,7 +269,7 @@ func cloneNodeMap(nodes map[string]*basetypes.Node) map[string]*basetypes.Node {
 			continue
 		}
 		copyNode := *node
-		copyNode.ArgCount = cloneInt(node.ArgCount)
+		copyNode.ArgCount = cloneArity(node.ArgCount)
 		copyNode.Meta = cloneMeta(node.Meta)
 		copyNodes[id] = &copyNode
 	}

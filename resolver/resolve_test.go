@@ -582,8 +582,8 @@ func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 
 func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 	store := newTestStore()
-	one := 1
-	two := 2
+	one := basetypes.ExactArity(1)
+	two := basetypes.ExactArity(2)
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			{ID: "fn_caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "pkg", Language: basetypes.LanguageGo},
@@ -615,8 +615,8 @@ func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 
 func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 	store := newTestStore()
-	zero := 0
-	one := 1
+	zero := basetypes.ExactArity(0)
+	one := basetypes.ExactArity(1)
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
 			{ID: "fn_caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "pkg", Language: basetypes.LanguageGo},

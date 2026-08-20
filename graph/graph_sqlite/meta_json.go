@@ -375,7 +375,7 @@ var structuredNodeColumns = []struct {
 	{"end_col", "end_col INTEGER NOT NULL DEFAULT 0"},
 	{"project_id", "project_id TEXT NOT NULL DEFAULT '.'"},
 	{"ecosys", "ecosys TEXT NOT NULL DEFAULT ''"},
-	{"arg_count", "arg_count INTEGER"},
+	{"arg_count", "arg_count TEXT"},
 }
 
 // ensureNodeColumns adds the promoted columns to a nodes table created

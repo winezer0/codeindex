@@ -10,24 +10,24 @@ const (
 
 // edgeReport represents the observable edge fields in the test report.
 type edgeReport struct {
-	From            string             `json:"from"`
-	To              string             `json:"to"`
-	Kind            basetypes.EdgeKind `json:"kind"`
-	Source          string             `json:"source,omitempty"`
-	SourceFile      string             `json:"source_file"`
-	Line            int                `json:"line"`
-	ArgCount        *int               `json:"arg_count,omitempty"`
-	Confidence      float64            `json:"confidence"`
-	ConfidenceRaw   float64            `json:"confidence_raw"`
-	OriginScore     float64            `json:"origin_score"`
-	OriginScoreSrc  string             `json:"origin_score_source"`
-	ConfidenceLabel string             `json:"confidence_label,omitempty"`
-	Origin          string             `json:"origin,omitempty"`
-	Tier            string             `json:"tier,omitempty"`
-	CrossRepo       bool               `json:"cross_repo,omitempty"`
-	Via             string             `json:"via,omitempty"`
-	Alias           string             `json:"alias,omitempty"`
-	Meta            map[string]any     `json:"meta,omitempty"`
+	From            string                `json:"from"`
+	To              string                `json:"to"`
+	Kind            basetypes.EdgeKind    `json:"kind"`
+	Source          string                `json:"source,omitempty"`
+	SourceFile      string                `json:"source_file"`
+	Line            int                   `json:"line"`
+	ArgCount        *basetypes.ArityRange `json:"arg_count,omitempty"`
+	Confidence      float64               `json:"confidence"`
+	ConfidenceRaw   float64               `json:"confidence_raw"`
+	OriginScore     float64               `json:"origin_score"`
+	OriginScoreSrc  string                `json:"origin_score_source"`
+	ConfidenceLabel string                `json:"confidence_label,omitempty"`
+	Origin          string                `json:"origin,omitempty"`
+	Tier            string                `json:"tier,omitempty"`
+	CrossRepo       bool                  `json:"cross_repo,omitempty"`
+	Via             string                `json:"via,omitempty"`
+	Alias           string                `json:"alias,omitempty"`
+	Meta            map[string]any        `json:"meta,omitempty"`
 }
 
 // edgeReports converts internal Edge to report DTO, preserving confidence fields hidden in the official JSON.

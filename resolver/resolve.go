@@ -27,7 +27,6 @@ type ResolverContext struct {
 	workspaceRepos      map[string]map[string]struct{}
 	repoWorkspaces      map[string]string
 	typeParents         map[string]map[string]struct{}
-	paramCountsByNode   map[string]int
 	callsBySite         map[callsiteKey][]*basetypes.Edge
 	outEdgesByNode      map[string][]*basetypes.Edge
 	inEdgesByNode       map[string][]*basetypes.Edge
@@ -54,7 +53,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		workspaceRepos:      make(map[string]map[string]struct{}),
 		repoWorkspaces:      make(map[string]string),
 		typeParents:         make(map[string]map[string]struct{}),
-		paramCountsByNode:   make(map[string]int),
 		outEdgesByNode:      make(map[string][]*basetypes.Edge),
 		inEdgesByNode:       make(map[string][]*basetypes.Edge),
 	}
@@ -121,17 +119,6 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		ctx.depModuleIndex[repo] = append(ctx.depModuleIndex[repo], depModuleEntry{modulePath: mp, node: n})
 	}
 	sortResolverContext(ctx)
-
-	paramEdges, err := graph_store.ReadEdgesByKindStrict(runCtx, g, basetypes.EdgeParamOf)
-	if err != nil {
-		return nil, err
-	}
-	for e := range paramEdges {
-		if e == nil || e.To == "" {
-			continue
-		}
-		ctx.paramCountsByNode[e.To]++
-	}
 
 	if err := ctx.buildReachabilityIndex(g); err != nil {
 		return nil, err

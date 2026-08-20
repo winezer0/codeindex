@@ -215,7 +215,7 @@ func TestQueryForwardProjectsInterfaceDispatchWithUnownedInterfaceMethod(t *test
 	addQueryNode(graph, &basetypes.Node{ID: "iface", Kind: basetypes.KindInterface, Name: "Runner"})
 	addQueryNode(graph, &basetypes.Node{ID: "impl", Kind: basetypes.KindType, Name: "ShellRunner"})
 	addQueryNode(graph, &basetypes.Node{ID: "ifaceRun", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Runner"})
-	addQueryNode(graph, &basetypes.Node{ID: "implRun", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ShellRunner", ArgCount: intPtr(1)})
+	addQueryNode(graph, &basetypes.Node{ID: "implRun", Kind: basetypes.KindMethod, Name: "Run", TypeName: "ShellRunner", ArgCount: basetypes.ArityPtr(basetypes.ExactArity(1))})
 	addQueryEdge(graph, "impl", "iface", basetypes.EdgeImplements)
 	addQueryEdge(graph, "implRun", "impl", basetypes.EdgeMemberOf)
 

@@ -35,7 +35,7 @@ func TestShouldPreserveResolvedExternalCall(t *testing.T) {
 // TestResolveStructuredExternalCall verifies that import-path evidence survives
 // when the external package is not indexed locally.
 func TestResolveStructuredExternalCall(t *testing.T) {
-	argCount := 1
+	argCount := basetypes.ExactArity(1)
 	edge := &basetypes.Edge{
 		Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport,
 		To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "net/url", Language: basetypes.LanguageGo, ArgCount: &argCount}.ToNodeID(),

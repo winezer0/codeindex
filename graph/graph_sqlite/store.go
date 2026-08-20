@@ -382,10 +382,10 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByLanguage,
 		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
-	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, via, meta`
+	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, via, arg_count, meta`
 
 	prep(&s.stmtInsertEdge,
-		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtOutEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE from_id = ?`)
 	prep(&s.stmtInEdges,
@@ -393,7 +393,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtRepoEdges,
 		`SELECT e.from_id, e.to_id, e.kind, e.source, e.file_path, e.line,
 		        e.confidence, e.confidence_label, e.origin,
-		        e.cross_repo, e.via, e.meta
+		        e.cross_repo, e.via, e.arg_count, e.meta
 		   FROM edges e
 		   JOIN nodes n ON n.id = e.from_id
 		  WHERE n.repo_prefix = ?`)
@@ -405,13 +405,13 @@ func (s *Store) prepare() error {
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ?`)
 
 	prep(&s.stmtSelectEdgeOrigin,
-		`SELECT origin FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`SELECT origin FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
 	prep(&s.stmtUpdateEdgeOrigin,
-		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET source = ?, confidence = ?, confidence_label = ?, origin = ?, cross_repo = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`UPDATE edges SET source = ?, confidence = ?, confidence_label = ?, origin = ?, cross_repo = ?, via = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
-		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ?`)
+		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
 
 	prep(&s.stmtSelectFileNodeIDs,
 		`SELECT id FROM nodes WHERE file_path = ?`)
@@ -439,7 +439,7 @@ func scanNode(scanner interface {
 		n             basetypes.Node
 		metaBlob      []byte
 		sig, vis, doc sql.NullString
-		argCount      sql.NullInt64
+		argCount      sql.NullString
 	)
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
@@ -450,8 +450,11 @@ func scanNode(scanner interface {
 	if err != nil {
 		return nil, err
 	}
-	if argCount.Valid {
-		value := int(argCount.Int64)
+	if argCount.Valid && argCount.String != "" {
+		value, parseErr := basetypes.ParseArityRange(argCount.String)
+		if parseErr != nil {
+			return nil, parseErr
+		}
 		n.ArgCount = &value
 	}
 	if len(metaBlob) > 0 {
@@ -477,16 +480,24 @@ func scanEdge(scanner interface {
 		e         basetypes.Edge
 		metaBlob  []byte
 		crossRepo int64
+		argCount  sql.NullString
 	)
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
 		&e.Confidence, &e.ConfidenceLabel, &e.Origin,
-		&crossRepo, &e.Via, &metaBlob,
+		&crossRepo, &e.Via, &argCount, &metaBlob,
 	)
 	if err != nil {
 		return nil, err
 	}
 	e.CrossRepo = crossRepo != 0
+	if argCount.Valid && argCount.String != "" {
+		value, parseErr := basetypes.ParseArityRange(argCount.String)
+		if parseErr != nil {
+			return nil, parseErr
+		}
+		e.ArgCount = &value
+	}
 	if len(metaBlob) > 0 {
 		m, derr := decodeMeta(metaBlob)
 		if derr != nil {
@@ -526,10 +537,14 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	if err != nil {
 		return err
 	}
+	var argCount any
+	if n.ArgCount != nil {
+		argCount = n.ArgCount.String()
+	}
 	_, err = stmt.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
 		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language, n.Source,
-		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.TypeName, n.Ecosys, n.ArgCount,
+		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.TypeName, n.Ecosys, argCount,
 		sig, vis, doc, metaBlob,
 	)
 	return err
@@ -568,10 +583,16 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, e *basetyp
 	if e.CrossRepo {
 		crossRepo = 1
 	}
+	var argCount any
+	if e.ArgCount != nil {
+		argCount = e.ArgCount.String()
+	} else {
+		argCount = ""
+	}
 	_, err = stmt.ExecContext(ctx,
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
 		e.Confidence, e.ConfidenceLabel, e.Origin,
-		crossRepo, e.Via, metaBlob,
+		crossRepo, e.Via, argCount, metaBlob,
 	)
 	return err
 }
@@ -647,7 +668,7 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	// detached copy whose Origin already matches newOrigin even though
 	// the row still has the old value.
 	var storedOrigin string
-	row := s.stmtSelectEdgeOrigin.QueryRowContext(ctx, e.From, e.To, string(e.Kind), e.SourceFile, e.Line)
+	row := s.stmtSelectEdgeOrigin.QueryRowContext(ctx, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount)
 	if err := row.Scan(&storedOrigin); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
@@ -657,7 +678,7 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	if storedOrigin == newOrigin {
 		return false, nil
 	}
-	if _, err := s.stmtUpdateEdgeOrigin.ExecContext(ctx, newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line); err != nil {
+	if _, err := s.stmtUpdateEdgeOrigin.ExecContext(ctx, newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount); err != nil {
 		return false, err
 	}
 	// Reflect the change on the caller's struct, mirroring the
@@ -688,7 +709,7 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
 		e.Source, e.Confidence, e.ConfidenceLabel, e.Origin, crossRepo, e.Via, metaBlob,
-		e.From, e.To, string(e.Kind), e.SourceFile, e.Line,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount,
 	); err != nil {
 		return err
 	}
@@ -705,7 +726,7 @@ func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line); err != nil {
+	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount); err != nil {
 		return err
 	}
 	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, e); err != nil {
@@ -754,7 +775,7 @@ func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 			if oldKey == basetypes.EdgeKeyOf(r.Edge) {
 				continue
 			}
-			if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line); err != nil {
+			if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount); err != nil {
 				_ = tx.Rollback()
 				return err
 			}
@@ -798,7 +819,7 @@ func (s *Store) setEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 				continue
 			}
 			var storedOrigin string
-			row := selStmt.QueryRowContext(ctx, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line)
+			row := selStmt.QueryRowContext(ctx, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line, basetypes.EdgeKeyOf(u.Edge).ArgCount)
 			if err := row.Scan(&storedOrigin); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					continue
@@ -809,7 +830,7 @@ func (s *Store) setEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 			if storedOrigin == u.NewOrigin {
 				continue
 			}
-			if _, err := updStmt.ExecContext(ctx, u.NewOrigin, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line); err != nil {
+			if _, err := updStmt.ExecContext(ctx, u.NewOrigin, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line, basetypes.EdgeKeyOf(u.Edge).ArgCount); err != nil {
 				_ = tx.Rollback()
 				return totalChanged, err
 			}

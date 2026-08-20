@@ -312,7 +312,7 @@ func sameMethod(left, right *basetypes.Node) bool {
 	if left == nil || right == nil || left.Name == "" || left.Name != right.Name {
 		return false
 	}
-	return left.ArgCount == nil || right.ArgCount == nil || *left.ArgCount == *right.ArgCount
+	return left.ArgCount == nil || right.ArgCount == nil || left.ArgCount.String() == right.ArgCount.String()
 }
 
 func compatibleMethodScope(left, right *basetypes.Node) bool {
