@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/winezer0/codeindex/scope"
 )
 
 // Project represents a discovered project boundary within a repository.
@@ -90,11 +92,10 @@ func (idx *Index) LookupRelPath(relPath string) (Project, bool) {
 }
 
 func (idx *Index) addProjectLocked(root, path string) {
-	rel, err := filepath.Rel(root, path)
+	rel, err := scope.ProjectID(root, path)
 	if err != nil {
 		return
 	}
-	rel = normalizeRel(rel)
 	idx.projects[rel] = Project{
 		ID:      rel,
 		Root:    path,

@@ -11,11 +11,21 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 )
 
-const searchIndexVersion = 1
+const searchIndexVersion = 3
 
 var errSearchIndexUnavailable = errors.New("sqlite search index is unavailable")
 
-func ensureSearchIndex(db *sql.DB) error {
+func ensureSearchIndex(db *sql.DB, fresh bool) error {
+	if !fresh {
+		var version int
+		if err := db.QueryRow(`SELECT version FROM search_index_meta LIMIT 1`).Scan(&version); err != nil {
+			return fmt.Errorf("sqlite search index version is unavailable; rebuild required: %w", err)
+		}
+		if version != searchIndexVersion {
+			return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d; rebuild required", version, searchIndexVersion)
+		}
+		return nil
+	}
 	statements := []string{
 		`CREATE VIRTUAL TABLE IF NOT EXISTS node_search_fts USING fts5(
 			node_id UNINDEXED, repo_prefix UNINDEXED, kind UNINDEXED,
@@ -41,17 +51,11 @@ func ensureSearchIndex(db *sql.DB) error {
 			return fmt.Errorf("create search index: %w", err)
 		}
 	}
-	var version int
-	err := db.QueryRow(`SELECT version FROM search_index_meta LIMIT 1`).Scan(&version)
-	if errors.Is(err, sql.ErrNoRows) || version != searchIndexVersion {
-		if err := rebuildSearchIndex(db); err != nil {
-			return err
-		}
-		if _, err := db.Exec(`DELETE FROM search_index_meta; INSERT INTO search_index_meta(version) VALUES (?)`, searchIndexVersion); err != nil {
-			return fmt.Errorf("store search index version: %w", err)
-		}
-	} else if err != nil {
-		return fmt.Errorf("read search index version: %w", err)
+	if err := rebuildSearchIndex(db); err != nil {
+		return err
+	}
+	if _, err := db.Exec(`DELETE FROM search_index_meta; INSERT INTO search_index_meta(version) VALUES (?)`, searchIndexVersion); err != nil {
+		return fmt.Errorf("store search index version: %w", err)
 	}
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -23,15 +24,19 @@ func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResu
 	if err != nil {
 		return toolscontract.StatusResult{}, err
 	}
-	repoStats, err := readRepoStats(ctx, s.store)
-	if err != nil {
-		return toolscontract.StatusResult{}, err
-	}
 	fileCount, err := countFiles(ctx, s.store)
 	if err != nil {
 		return toolscontract.StatusResult{}, err
 	}
-	repos, err := readRepoPrefixes(ctx, s.store)
+	repos, err := readRepoPrefixValues(ctx, s.store)
+	if err != nil {
+		return toolscontract.StatusResult{}, err
+	}
+	scopes, err := readScopes(ctx, s.store)
+	if err != nil {
+		return toolscontract.StatusResult{}, err
+	}
+	repoStats, err := scopedGraphStats(ctx, s.store, scopes)
 	if err != nil {
 		return toolscontract.StatusResult{}, err
 	}
@@ -43,6 +48,7 @@ func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResu
 		EdgeCount:            stats.TotalEdges,
 		FileCount:            fileCount,
 		RepoPrefixes:         repos,
+		Scopes:               scopeInfos(scopes),
 		ByKind:               stats.ByKind,
 		ByLanguage:           stats.ByLanguage,
 		Capabilities:         nil,
@@ -53,13 +59,8 @@ func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResu
 	if err != nil {
 		return toolscontract.StatusResult{}, err
 	}
-	for repo, stat := range repoStats {
-		result.RepoStats[repo] = toolscontract.GraphSummary{
-			TotalNodes: stat.TotalNodes,
-			TotalEdges: stat.TotalEdges,
-			ByKind:     stat.ByKind,
-			ByLanguage: stat.ByLanguage,
-		}
+	for scopeID, summary := range repoStats {
+		result.RepoStats[scopeID] = summary
 	}
 	if len(result.RepoStats) == 0 {
 		result.RepoStats = nil
@@ -70,6 +71,77 @@ func (s *Service) CodeindexStatus(ctx context.Context) (toolscontract.StatusResu
 		return result, err
 	}
 	result.Preparation = preparationResult(result)
+	return result, nil
+}
+
+func scopedGraphStats(ctx context.Context, store graph_store.ContextReader, scopes []scope.CodeScope) (map[string]toolscontract.GraphSummary, error) {
+	nodes, err := readAllNodes(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	edges, err := readAllEdges(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[string]toolscontract.GraphSummary, len(scopes))
+	for _, codeScope := range scopes {
+		result[codeScope.ScopeID] = toolscontract.GraphSummary{
+			ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID,
+			RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID,
+			ByKind: make(map[string]int), ByLanguage: make(map[string]int),
+		}
+	}
+	nodeByID := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		nodeByID[node.ID] = node
+		key := node.ScopeID
+		if key == "" && len(scopes) == 0 {
+			key = node.RepoPrefix
+		}
+		summary := result[key]
+		if summary.ByKind == nil {
+			summary.ByKind = make(map[string]int)
+			summary.ByLanguage = make(map[string]int)
+			summary.ScopeID = node.ScopeID
+			summary.WorkspaceID = node.WorkspaceID
+			summary.RepositoryID = node.RepositoryID
+			summary.RepoPrefix = node.RepoPrefix
+			summary.ProjectID = node.ProjectID
+		}
+		summary.TotalNodes++
+		summary.ByKind[string(node.Kind)]++
+		summary.ByLanguage[node.Language]++
+		result[key] = summary
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		from, to := nodeByID[edge.From], nodeByID[edge.To]
+		key := ""
+		if from != nil {
+			key = from.ScopeID
+		}
+		if key == "" && to != nil {
+			key = to.ScopeID
+		}
+		if key == "" && len(scopes) == 0 {
+			if from != nil {
+				key = from.RepoPrefix
+			} else if to != nil {
+				key = to.RepoPrefix
+			}
+		}
+		if _, ok := result[key]; !ok {
+			continue
+		}
+		summary := result[key]
+		summary.TotalEdges++
+		result[key] = summary
+	}
 	return result, nil
 }
 
@@ -129,7 +201,15 @@ func enrichStatusMetadata(ctx context.Context, store graph_store.ContextReader, 
 	if !ok {
 		return nil
 	}
-	indexes, err := repoIndexes(ctx, reader, result.RepoPrefixes)
+	registry, ok := store.(graph_store.ScopeRegistry)
+	if !ok {
+		return nil
+	}
+	scopes, err := registry.ListScopesContext(ctx, scope.ScopeFilter{ProjectID: "."})
+	if err != nil {
+		return wrapBackendError("status_scopes", err)
+	}
+	indexes, err := repoIndexes(ctx, reader, scopes)
 	if err != nil {
 		return wrapBackendError("status_metadata", err)
 	}
@@ -140,19 +220,19 @@ func enrichStatusMetadata(ctx context.Context, store graph_store.ContextReader, 
 func repoIndexes(
 	ctx context.Context,
 	reader graph_store.RepoIndexStateReader,
-	repos []string,
+	scopes []scope.CodeScope,
 ) (map[string]toolscontract.RepoIndex, error) {
-	if len(repos) == 0 {
+	if len(scopes) == 0 {
 		return nil, nil
 	}
-	out := make(map[string]toolscontract.RepoIndex, len(repos))
-	for _, repo := range repos {
-		state, ok, err := reader.GetRepoIndexStateContext(ctx, repo)
+	out := make(map[string]toolscontract.RepoIndex, len(scopes))
+	for _, codeScope := range scopes {
+		state, ok, err := reader.GetRepoIndexStateContext(ctx, codeScope.ScopeID)
 		if err != nil {
-			return nil, wrapBackendError("read repo index state", fmt.Errorf("read repo index state %q: %w", repo, err))
+			return nil, wrapBackendError("read repo index state", fmt.Errorf("read repo index state %q: %w", codeScope.ScopeID, err))
 		}
 		if ok {
-			out[repo] = repoIndex(state)
+			out[codeScope.ScopeID] = repoIndex(state)
 		}
 	}
 	if len(out) == 0 {
@@ -163,6 +243,11 @@ func repoIndexes(
 
 func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
 	return toolscontract.RepoIndex{
+		ScopeID:           state.ScopeID,
+		WorkspaceID:       state.WorkspaceID,
+		RepositoryID:      state.RepositoryID,
+		RepoPrefix:        state.RepoPrefix,
+		ProjectID:         state.ProjectID,
 		IndexedSHA:        state.IndexedSHA,
 		Dirty:             state.Dirty,
 		IndexedAt:         state.IndexedAt,
@@ -171,6 +256,25 @@ func repoIndex(state graph_store.RepoIndexState) toolscontract.RepoIndex {
 		EdgeCount:         state.EdgeCount,
 		ExtractorVersions: state.ExtractorVersions,
 	}
+}
+
+func readScopes(ctx context.Context, store graph_store.ContextReader) ([]scope.CodeScope, error) {
+	registry, ok := store.(graph_store.ScopeRegistry)
+	if !ok {
+		return nil, nil
+	}
+	return registry.ListScopesContext(ctx, scope.ScopeFilter{})
+}
+
+func scopeInfos(values []scope.CodeScope) []toolscontract.ScopeInfo {
+	if len(values) == 0 {
+		return nil
+	}
+	out := make([]toolscontract.ScopeInfo, 0, len(values))
+	for _, value := range values {
+		out = append(out, toolscontract.ScopeInfo{ScopeID: value.ScopeID, WorkspaceID: value.WorkspaceID, RepositoryID: value.RepositoryID, RepoPrefix: value.RepoPrefix, ProjectID: value.ProjectID})
+	}
+	return out
 }
 
 func capabilities(ctx context.Context, store graph_store.ContextReader) (map[string]bool, error) {

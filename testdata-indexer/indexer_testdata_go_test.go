@@ -93,7 +93,7 @@ func indexerGoParseTestdata(t *testing.T, g graph_store.Store) {
 		require.True(t, ok)
 		res, err := ext.Extract(rel, src, nil)
 		require.NoError(t, err)
-		g.AddBatchContext(context.Background(), res.Nodes, res.Edges)
+		require.NoError(t, g.AddBatchContext(context.Background(), res.Nodes, res.Edges))
 	}
 }
 
@@ -106,6 +106,37 @@ func indexerGoCloneEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 		copyEdge := *e
 		copyEdge.Meta = nil
 		out = append(out, &copyEdge)
+	}
+	return out
+}
+
+func indexerGoCloneNodesWithScope(t *testing.T, nodes []*basetypes.Node) []*basetypes.Node {
+	t.Helper()
+	// Parser-only seed nodes may be unscoped; the indexed graph supplies the
+	// canonical repository scope needed by the independent strict resolver graph.
+	var scopeTemplate *basetypes.Node
+	for _, node := range nodes {
+		if node != nil && node.ScopeID != "" {
+			scopeTemplate = node
+			break
+		}
+	}
+	require.NotNil(t, scopeTemplate, "indexed graph must contain a scoped node")
+
+	out := make([]*basetypes.Node, 0, len(nodes))
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		clone := *node
+		if clone.ScopeID == "" {
+			clone.ScopeID = scopeTemplate.ScopeID
+			clone.WorkspaceID = scopeTemplate.WorkspaceID
+			clone.RepositoryID = scopeTemplate.RepositoryID
+			clone.ProjectID = scopeTemplate.ProjectID
+			clone.RepoPrefix = scopeTemplate.RepoPrefix
+		}
+		out = append(out, &clone)
 	}
 	return out
 }
@@ -436,14 +467,15 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 
 	// Create an independent resolver from the parsed graph, run ResolveAll to get resolved edges
 	resolverGraph := graph_memory.New()
-	for _, n := range graph_testutil.AllNodes(t, context.Background(), g) {
+	clonedNodes := indexerGoCloneNodesWithScope(t, graph_testutil.AllNodes(t, context.Background(), g))
+	for _, n := range clonedNodes {
 		if n != nil {
-			resolverGraph.AddNodeContext(context.Background(), n)
+			require.NoErrorf(t, resolverGraph.AddNodeContext(context.Background(), n), "clone node %s scope=%q workspace=%q repository=%q project=%q", n.ID, n.ScopeID, n.WorkspaceID, n.RepositoryID, n.ProjectID)
 		}
 	}
 	for _, e := range resolvedEdges {
 		if e != nil {
-			resolverGraph.AddEdgeContext(context.Background(), e)
+			require.NoError(t, resolverGraph.AddEdgeContext(context.Background(), e))
 		}
 	}
 	r := resolver.New(resolverGraph)

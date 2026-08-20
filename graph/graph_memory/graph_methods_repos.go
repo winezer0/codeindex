@@ -3,39 +3,19 @@ package graph_memory
 import (
 	"github.com/winezer0/codeindex/graph/estimate"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
-// GetRepoNodes returns all nodes under the specified repo prefix.
-// Each shard maintains a repo-grouped node slice; this method aggregates data across all
-// shards and returns it.
-func (g *Graph) getRepoNodes(repoPrefix string) []*basetypes.Node {
+// EvictRepo evicts the specified repo: deletes all nodes belonging to the repo and all
+// edges associated with those nodes. Returns the total number of nodes and edges removed.
+func (g *Graph) getRepositoryNodes(repository scope.RepositoryScope) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, s := range g.shards {
 		s.mu.RLock()
-		if src := s.byRepo[repoPrefix]; len(src) > 0 {
-			out = append(out, src...)
-		}
-		s.mu.RUnlock()
-	}
-	return out
-}
-
-// GetRepoEdges returns all edges whose source node belongs to the specified repo.
-// In-memory implementation of the storage-layer interface: directly iterates the repo-grouped
-// nodes within each shard and concatenates their out-edges. Avoids per-node edge-fetch slice
-// copies; performance matches the original scan logic. An empty repo prefix returns nil;
-// callers should use AllEdges for the full edge set.
-func (g *Graph) getRepoEdges(repoPrefix string) []*basetypes.Edge {
-	if repoPrefix == "" {
-		return nil
-	}
-	var out []*basetypes.Edge
-	for _, s := range g.shards {
-		s.mu.RLock()
-		for _, n := range s.byRepo[repoPrefix] {
-			if src := s.outEdges[n.ID]; len(src) > 0 {
-				out = append(out, src...)
+		for _, node := range s.nodes {
+			if node != nil && node.WorkspaceID == repository.WorkspaceID && node.RepositoryID == repository.RepositoryID {
+				out = append(out, node)
 			}
 		}
 		s.mu.RUnlock()
@@ -43,23 +23,26 @@ func (g *Graph) getRepoEdges(repoPrefix string) []*basetypes.Edge {
 	return out
 }
 
-// EvictRepo evicts the specified repo: deletes all nodes belonging to the repo and all
-// edges associated with those nodes. Returns the total number of nodes and edges removed.
-func (g *Graph) evictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
-	g.deleteImportBindingsForRepo(repoPrefix)
+func (g *Graph) evictRepo(repository scope.RepositoryScope) (nodesRemoved, edgesRemoved int) {
+	nodes := g.getRepositoryNodes(repository)
+	scopeIDs := g.scopeIDsForRepo(repository)
+	for _, node := range nodes {
+		if node != nil && node.ScopeID != "" {
+			scopeIDs[node.ScopeID] = struct{}{}
+		}
+	}
+	g.deleteImportBindingsForScopes(scopeIDs)
+	g.deleteSidecarsForNodes(scopeIDs, nodes)
+	g.deleteScopes(scopeIDs)
 	g.lockAllWrite()
 	defer g.unlockAllWrite()
 
-	var nodes []*basetypes.Node
-	for _, s := range g.shards {
-		nodes = append(nodes, s.byRepo[repoPrefix]...)
-	}
 	if len(nodes) == 0 {
 		return 0, 0
 	}
 	evictedIDs := make(map[string]string, len(nodes))
 	for _, n := range nodes {
-		evictedIDs[n.ID] = repoPrefix
+		evictedIDs[n.ID] = n.RepoPrefix
 	}
 
 	for _, n := range nodes {
@@ -73,12 +56,108 @@ func (g *Graph) evictRepo(repoPrefix string) (nodesRemoved, edgesRemoved int) {
 		}
 		removeNodeFromBucket(s.byName, s.byNameIdx, n.Name, n.ID)
 		removeNodeFromBucket(s.byFile, s.byFileIdx, n.FilePath, n.ID)
-		removeNodeFromBucket(s.byRepo, s.byRepoIdx, repoPrefix, n.ID)
+		removeNodeFromBucket(s.byRepo, s.byRepoIdx, n.RepoPrefix, n.ID)
 	}
 	nodesRemoved = len(nodes)
 
 	edgesRemoved = g.evictEdgesLocked(evictedIDs)
 	return nodesRemoved, edgesRemoved
+}
+
+func (g *Graph) scopeIDsForRepo(repository scope.RepositoryScope) map[string]struct{} {
+	ids := make(map[string]struct{})
+	g.scopesMu.RLock()
+	for id, value := range g.scopes {
+		if value.WorkspaceID == repository.WorkspaceID && value.RepositoryID == repository.RepositoryID {
+			ids[id] = struct{}{}
+		}
+	}
+	g.scopesMu.RUnlock()
+	return ids
+}
+
+func (g *Graph) deleteSidecarsForNodes(scopeIDs map[string]struct{}, nodes []*basetypes.Node) {
+	ids := make(map[string]struct{}, len(nodes))
+	for _, node := range nodes {
+		if node != nil {
+			ids[node.ID] = struct{}{}
+		}
+	}
+	g.constValuesMu.Lock()
+	for key, entry := range g.constValues {
+		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, entry.scopeID) {
+			delete(g.constValues, key)
+		}
+	}
+	g.constValuesMu.Unlock()
+
+	g.churnEnrichMu.Lock()
+	for key, row := range g.churnEnrich {
+		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+			delete(g.churnEnrich, key)
+		}
+	}
+	g.churnEnrichMu.Unlock()
+	g.coverageEnrichMu.Lock()
+	for key, row := range g.coverageEnrich {
+		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+			delete(g.coverageEnrich, key)
+		}
+	}
+	g.coverageEnrichMu.Unlock()
+	g.releaseEnrichMu.Lock()
+	for key, row := range g.releaseEnrich {
+		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+			delete(g.releaseEnrich, key)
+		}
+	}
+	g.releaseEnrichMu.Unlock()
+	g.blameEnrichMu.Lock()
+	for key, row := range g.blameEnrich {
+		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+			delete(g.blameEnrich, key)
+		}
+	}
+	g.blameEnrichMu.Unlock()
+}
+
+func hasScope(scopeIDs map[string]struct{}, scopeID string) bool {
+	_, ok := scopeIDs[scopeID]
+	return scopeID != "" && ok
+}
+
+func nodeInSet(ids map[string]struct{}, nodeID string) bool {
+	_, ok := ids[nodeID]
+	return ok
+}
+
+func (g *Graph) deleteScopes(scopeIDs map[string]struct{}) {
+	userScopes := g.userConfiguredScopeIDs()
+	g.scopesMu.Lock()
+	defer g.scopesMu.Unlock()
+	for id, value := range g.scopes {
+		if _, keep := userScopes[id]; keep {
+			continue
+		}
+		if _, ok := scopeIDs[id]; ok {
+			delete(g.scopes, id)
+			delete(g.scopesByTuple, scopeTuple{value.WorkspaceID, value.RepositoryID, value.ProjectID})
+		}
+	}
+}
+
+func (g *Graph) userConfiguredScopeIDs() map[string]struct{} {
+	result := make(map[string]struct{})
+	g.importBindingsMu.RLock()
+	defer g.importBindingsMu.RUnlock()
+	for _, bindings := range g.importBindings {
+		for _, binding := range bindings {
+			if binding.ResolutionSource == basetypes.ImportBindingSourceUserConfig && binding.ScopeID != "" {
+				result[binding.ScopeID] = struct{}{}
+			}
+		}
+	}
+	return result
 }
 
 // RepoStats aggregates node and edge metrics by repo, returning per-repo statistics.
@@ -181,21 +260,4 @@ func (g *Graph) AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate 
 		}
 	}
 	return out
-}
-
-// RepoPrefixes returns a list of all unique repo prefixes in the graph.
-func (g *Graph) repoPrefixes() []string {
-	seen := make(map[string]struct{})
-	for _, s := range g.shards {
-		s.mu.RLock()
-		for prefix := range s.byRepo {
-			seen[prefix] = struct{}{}
-		}
-		s.mu.RUnlock()
-	}
-	prefixes := make([]string, 0, len(seen))
-	for prefix := range seen {
-		prefixes = append(prefixes, prefix)
-	}
-	return prefixes
 }

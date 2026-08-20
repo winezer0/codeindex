@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graphsidecar"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -40,37 +41,50 @@ type Graph struct {
 
 	// Code churn enrichment data (in-memory cache).
 	churnEnrichMu sync.Mutex
-	churnEnrich   map[string]graphsidecar.Churn
+	churnEnrich   map[scopedNodeKey]graphsidecar.Churn
 
 	// Coverage enrichment data (in-memory cache).
 	coverageEnrichMu sync.Mutex
-	coverageEnrich   map[string]graphsidecar.Coverage
+	coverageEnrich   map[scopedNodeKey]graphsidecar.Coverage
 
 	// Version / release enrichment data (in-memory cache).
 	releaseEnrichMu sync.Mutex
-	releaseEnrich   map[string]graphsidecar.Release
+	releaseEnrich   map[scopedNodeKey]graphsidecar.Release
 
 	// Code-line ownership / blame enrichment data (in-memory cache).
 	blameEnrichMu sync.Mutex
-	blameEnrich   map[string]graphsidecar.Blame
+	blameEnrich   map[scopedNodeKey]graphsidecar.Blame
 
 	// Constant value store: records the literal value, owning file, and repo prefix
 	// of constant-typed nodes. Supports file-scoped cleanup; independent lock for
 	// concurrency safety.
 	constValuesMu sync.Mutex
-	constValues   map[string]constValueEntry
+	constValues   map[scopedNodeKey]constValueEntry
 
 	importBindingsMu sync.RWMutex
 	importBindings   map[string][]graph_store.ImportBinding
+
+	scopesMu      sync.RWMutex
+	scopes        map[string]scope.CodeScope
+	scopesByTuple map[scopeTuple]string
 }
 
 // constValueEntry is a single in-memory constant data record.
-// Records the constant's owning repo prefix, file path (supporting file-scoped
+// Records the constant's owning scope, file path (supporting file-scoped
 // cleanup), and literal value.
 type constValueEntry struct {
-	repoPrefix string // owning repo prefix
-	filePath   string // file path where the constant resides
-	value      string // constant literal value
+	scopeID  string // owning complete code scope
+	filePath string // file path where the constant resides
+	value    string // constant literal value
+}
+
+type scopedNodeKey struct {
+	scopeID string
+	nodeID  string
+}
+
+func newScopedNodeKey(scopeID, nodeID string) scopedNodeKey {
+	return scopedNodeKey{scopeID: scopeID, nodeID: nodeID}
 }
 
 // Compile-time interface assertion: verifies that the in-memory Graph fully
@@ -96,6 +110,5 @@ var (
 	_ graph_store.ContextConstantValueWriter = (*Graph)(nil)
 	_ graph_store.ContextConstantValueReader = (*Graph)(nil)
 	_ graph_store.ContextAnalysisReader      = (*Graph)(nil)
-	_ graph_store.ImportBindingWriter        = (*Graph)(nil)
-	_ graph_store.ImportBindingReader        = (*Graph)(nil)
+	_ graph_store.ScopeRegistry              = (*Graph)(nil)
 )

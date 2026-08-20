@@ -17,12 +17,12 @@ func TestSeedResolverUsesSQLiteImportBindings(t *testing.T) {
 
 	caller := &basetypes.Node{
 		ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: `pkg\handler.go`,
-		RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo,
+		WorkspaceID: seedScope().WorkspaceID, RepositoryID: seedScope().RepositoryID, RepoPrefix: "repo", ProjectID: "app", ScopeID: seedScope().ScopeID, Language: basetypes.LanguageGo,
 	}
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
 	store.AddNodeContext(context.Background(), caller)
 	store.AddNodeContext(context.Background(), method)
-	require.NoError(t, store.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
+	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "pkg/handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 

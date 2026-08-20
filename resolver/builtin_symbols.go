@@ -30,11 +30,16 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		NodeKind:   basetypes.KindBuiltin,
 		Name:       targetName,
 		Language:   language,
+		ScopeID:    tn.ScopeID,
 		ArgCount:   tn.ArgCount,
 		IsResolved: true,
 	}
+	fallback := ctx.nodeByID[e.From]
+	if toNode.ScopeID == "" && fallback != nil {
+		toNode.ScopeID = fallback.ScopeID
+	}
 	nodeID := toNode.ToNodeID()
-	if err := ensureBuiltinSymbolNode(ctx.context, r.graph, toNode, nodeID); err != nil {
+	if err := ensureBuiltinSymbolNode(ctx.context, r.graph, toNode, nodeID, fallback); err != nil {
 		return false, err
 	}
 	e.To = nodeID
@@ -53,7 +58,7 @@ func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 	}
 }
 
-func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, nodeID string) error {
+func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, nodeID string, fallback *basetypes.Node) error {
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
 		return err
@@ -61,15 +66,21 @@ func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWrit
 	if node != nil {
 		return nil
 	}
-	return g.AddNodeContext(ctx, &basetypes.Node{
+	node = &basetypes.Node{
 		ID:       nodeID,
 		Kind:     tn.NodeKind,
 		Name:     tn.Name,
 		Language: tn.Language,
+		ScopeID:  tn.ScopeID,
 		Meta: map[string]any{
 			basetypes.MetaBuiltin: true,
 		},
-	})
+	}
+	registry, _ := g.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
+		return err
+	}
+	return g.AddNodeContext(ctx, node)
 }
 
 func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {

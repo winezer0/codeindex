@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -175,20 +176,22 @@ func (r *SeedResolver) importBindings(ctx context.Context, query SeedQuery, call
 	if r.contextBinding == nil {
 		return nil, nil
 	}
-	filePath, repoPrefix, projectID := query.FilePath, query.RepoPrefix, query.ProjectID
+	filePath := query.FilePath
+	codeScope := scope.CodeScope{
+		WorkspaceID: query.WorkspaceID, RepositoryID: query.RepositoryID,
+		RepoPrefix: query.RepoPrefix, ProjectID: query.ProjectID, ScopeID: query.ScopeID,
+	}
 	if caller != nil {
 		filePath = caller.FilePath
-		if repoPrefix == "" {
-			repoPrefix = caller.RepoPrefix
-		}
-		if projectID == "" {
-			projectID = caller.ProjectID
+		codeScope = scope.CodeScope{
+			WorkspaceID: caller.WorkspaceID, RepositoryID: caller.RepositoryID,
+			RepoPrefix: caller.RepoPrefix, ProjectID: caller.ProjectID, ScopeID: caller.ScopeID,
 		}
 	}
-	if filePath == "" {
+	if filePath == "" || codeScope.ScopeID == "" {
 		return nil, nil
 	}
-	return r.contextBinding.ListImportBindingsContext(ctx, repoPrefix, projectID, filePath)
+	return r.contextBinding.ListImportBindingsInScopeContext(ctx, codeScope, filePath)
 }
 
 func (r *SeedResolver) inferReceiver(ctx context.Context, caller *basetypes.Node, query SeedQuery, receiver string) (receiverInfo, error) {

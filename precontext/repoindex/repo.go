@@ -32,6 +32,8 @@ type RepoInfo struct {
 	RepoPrefix string `json:"repo_prefix"`
 	// WorkspaceID identifies the workspace this repo belongs to (filled during monorepo expansion).
 	WorkspaceID string `json:"workspace_id,omitempty"`
+	// RepositoryID is the stable repository isolation key within the workspace.
+	RepositoryID string `json:"repository_id,omitempty"`
 }
 
 // DetectResult is the auto-discovery result.

@@ -1,8 +1,6 @@
 package graph_sqlite
 
 import (
-	"bytes"
-	"encoding/gob"
 	"reflect"
 	"testing"
 
@@ -123,21 +121,10 @@ func TestEdgeMetaRoundTripExactTypes(t *testing.T) {
 	assertType[string](t, got, "synthesized_by", "grpc")
 }
 
-// TestDecodeLegacyGob proves that existing on-disk gob blobs can still be decoded.
-func TestDecodeLegacyGob(t *testing.T) {
-	orig := map[string]any{basetypes.MetaVisibility: basetypes.VisibilityPrivate, "complexity": 9, "confidence": 1.0}
-	var buf bytes.Buffer
-	if err := gob.NewEncoder(&buf).Encode(orig); err != nil {
-		t.Fatalf("gob encode: %v", err)
+func TestDecodeRejectsNonJSONMeta(t *testing.T) {
+	if _, err := decodeMeta([]byte{0x03, 0x10, 0x00}); err == nil {
+		t.Fatal("decodeMeta accepted a non-JSON metadata blob")
 	}
-	got, err := decodeMeta(buf.Bytes())
-	if err != nil {
-		t.Fatalf("decodeMeta(gob): %v", err)
-	}
-	// gob preserves exact types natively.
-	assertType[string](t, got, basetypes.MetaVisibility, basetypes.VisibilityPrivate)
-	assertType[int](t, got, "complexity", 9)
-	assertType[float64](t, got, "confidence", 1.0)
 }
 
 func TestEncodeMetaEmpty(t *testing.T) {

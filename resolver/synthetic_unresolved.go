@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -20,17 +21,15 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 	inheritSyntheticContext(ctx, e, &tn, &language)
 	nodeKind := syntheticNodeKind(e.Kind, tn.NodeKind)
 	toNode := basetypes.ToNode{
-		NodeKind:    nodeKind,
-		Name:        targetName,
-		TypeName:    tn.TypeName,
-		Method:      tn.Method,
-		PkgName:     tn.PkgName,
-		RepoPrefix:  tn.RepoPrefix,
-		WorkspaceID: tn.WorkspaceID,
-		ProjectID:   tn.ProjectID,
-		Language:    language,
-		ArgCount:    tn.ArgCount,
-		IsResolved:  true,
+		NodeKind:   nodeKind,
+		Name:       targetName,
+		TypeName:   tn.TypeName,
+		Method:     tn.Method,
+		PkgName:    tn.PkgName,
+		ScopeID:    tn.ScopeID,
+		Language:   language,
+		ArgCount:   tn.ArgCount,
+		IsResolved: true,
 	}
 	source := basetypes.SourceUnknown
 	nodeID := toNode.ToNodeID()
@@ -39,21 +38,28 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 			basetypes.MetaSpeculative:    true,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		})
-		if err := r.graph.AddNodeContext(ctx.context, &basetypes.Node{
-			ID:          nodeID,
-			Kind:        nodeKind,
-			Name:        targetName,
-			TypeName:    tn.TypeName,
-			PkgName:     tn.PkgName,
-			RepoPrefix:  tn.RepoPrefix,
-			WorkspaceID: tn.WorkspaceID,
-			ProjectID:   tn.ProjectID,
-			Language:    language,
-			Meta:        meta,
-		}); err != nil {
+		node := &basetypes.Node{
+			ID:       nodeID,
+			Kind:     nodeKind,
+			Name:     targetName,
+			TypeName: tn.TypeName,
+			PkgName:  tn.PkgName,
+			ScopeID:  tn.ScopeID,
+			Language: language,
+			Meta:     meta,
+		}
+		fallback := ctx.nodeByID[e.From]
+		if fallback == nil {
+			fallback = ctx.fileByPath[filepathKey(e.SourceFile)]
+		}
+		registry, _ := r.graph.(graph_store.ScopeRegistry)
+		if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
 			return false
 		}
-		ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: nodeKind, Name: targetName, TypeName: tn.TypeName, PkgName: tn.PkgName, Language: language}
+		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
+			return false
+		}
+		ctx.nodeByID[nodeID] = node
 	}
 	e.To = nodeID
 	e.Source = source
@@ -134,14 +140,8 @@ func inheritSyntheticNodeContext(tn *basetypes.ToNode, language *string, node *b
 	if tn.PkgName == "" {
 		tn.PkgName = pkgName(node)
 	}
-	if tn.RepoPrefix == "" {
-		tn.RepoPrefix = node.RepoPrefix
-	}
-	if tn.WorkspaceID == "" {
-		tn.WorkspaceID = node.WorkspaceID
-	}
-	if tn.ProjectID == "" {
-		tn.ProjectID = node.ProjectID
+	if tn.ScopeID == "" {
+		tn.ScopeID = node.ScopeID
 	}
 	if language != nil && *language == "" {
 		*language = node.Language

@@ -24,12 +24,15 @@ func validateParserPrecontext(ctx *precontext.Context) error {
 	if strings.TrimSpace(ctx.Repo.WorkspaceID) == "" {
 		return fmt.Errorf("parser precontext workspace ID is empty")
 	}
+	if strings.TrimSpace(ctx.Repo.RepositoryID) == "" {
+		return fmt.Errorf("parser precontext repository ID is empty")
+	}
 	return nil
 }
 
 // buildParserContext constructs a read-only context for the single-file parser.
 // The project scope is always populated; the root project uses ".".
-func (idx *Indexer) buildParserContext(relPath, lang string) *basetypes.ParserContext {
+func (idx *Indexer) buildParserContext(relPath, lang string) (*basetypes.ParserContext, error) {
 	ctx := idx.prectx
 	input := parserctx.Input{
 		AbsRoot:      ctx.Repo.RootPath,
@@ -37,6 +40,7 @@ func (idx *Indexer) buildParserContext(relPath, lang string) *basetypes.ParserCo
 		Language:     lang,
 		RepoPrefix:   ctx.Repo.RepoPrefix,
 		WorkspaceID:  ctx.Repo.WorkspaceID,
+		RepositoryID: ctx.Repo.RepositoryID,
 		ModuleSpecs:  ctx.Manifests,
 		PackageIndex: ctx.PackageIndex,
 		ProjectIndex: ctx.ProjectIndex,

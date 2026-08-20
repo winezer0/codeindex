@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -12,7 +13,7 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 	if r == nil || edge == nil || target == nil || target.PkgName == "" || strings.Contains(target.PkgName, "/") {
 		return nil
 	}
-	reader, ok := r.graph.(graph_store.ImportBindingReader)
+	scopedReader, ok := r.graph.(graph_store.ScopedImportBindingReader)
 	if !ok {
 		return nil
 	}
@@ -23,7 +24,10 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 	if caller == nil || caller.FilePath == "" {
 		return nil
 	}
-	bindings, err := reader.ListImportBindingsContext(ctx.context, caller.RepoPrefix, caller.ProjectID, caller.FilePath)
+	if caller.ScopeID == "" {
+		return nil
+	}
+	bindings, err := scopedReader.ListImportBindingsInScopeContext(ctx.context, scope.CodeScope{WorkspaceID: caller.WorkspaceID, RepositoryID: caller.RepositoryID, RepoPrefix: caller.RepoPrefix, ProjectID: caller.ProjectID, ScopeID: caller.ScopeID}, caller.FilePath)
 	if err != nil {
 		return err
 	}

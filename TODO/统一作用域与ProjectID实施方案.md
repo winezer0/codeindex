@@ -637,6 +637,19 @@ file_mtimes、import_bindings、ref_facts、constant_values、coverage、churn�
 8. ParserContext 能力矩阵与实际语言支持一致。
 9. 默认展示层级不包含 RepoPrefix，但冲突时可追溯到仓库。
 10. 一个 Project 可按 Ecosystem 保存多个权威 Module；同生态多个 manifest 只保留扫描遇到的第一个。
+
+## 14. 2026-08-20 实施验收记录
+
+本次实施已完成 codeindex/parser 工作树内的统一作用域改造：
+
+- `RepositoryID`、`ScopeID`、`ProjectID`、路径 canonicalization 和 ScopeRegistry 已统一到解析器、索引器、Memory/SQLite 图存储及 sidecar。
+- import binding、ref fact、constant、mtime、coverage、churn、release、blame 均按 ScopeID 隔离；仓库清理和影子加载按 `(WorkspaceID, RepositoryID)` 执行。
+- 查询、分析、MCP schema、CLI 状态和搜索结果均支持完整 ScopeFilter，并对节点、边和数据流结果执行作用域校验。
+- 旧 Gob Meta、旧 SQLite schema/identity version、非作用域 import-binding 接口不再读取或兼容；旧数据库必须重建。
+- ModuleIndex 对未匹配生态不再跨生态回退，MyBatis 等 parser 测试已按 ScopeID 节点 ID 合同更新。
+
+验收结果：codeindex 与 parser 全量 `go test ./...`、codeindex 作用域相关竞态测试、`go vet ./...` 和 `git diff --check` 均通过。
+- Memory/SQLite 对未知或冲突 ScopeID 写入均拒绝；解析器合成节点会从 ScopeRegistry 或来源节点补齐完整作用域。
 11. 所有新增公共结构、筛选接口和路径规则具备单元测试、契约测试和多仓库集成测试。
 12. 仓库快照原子发布，identity version 不匹配时拒绝打开并要求全量重建。
 13. SQLite `code_scopes` 与 Memory ScopeRegistry 使用同一合同，ScopeID 不可映射到不同 Scope。

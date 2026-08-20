@@ -62,8 +62,8 @@ func TestEdgeArgCountRoundTrip(t *testing.T) {
 	require.True(t, seen["1..2"])
 }
 
-// TestScopedQualNameIndexMigration verifies that the old global unique index migrates when the database is opened.
-func TestScopedQualNameIndexMigration(t *testing.T) {
+// TestScopedQualNameIndexRejectsOldSchema verifies that an old schema requires a rebuild.
+func TestScopedQualNameIndexRejectsOldSchema(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "old.sqlite")
 	database, err := sql.Open("sqlite", path)
 	require.NoError(t, err)
@@ -78,12 +78,9 @@ func TestScopedQualNameIndexMigration(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, database.Close())
 
-	store, err := Open(path)
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, store.Close()) })
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "a", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "a.go", Language: basetypes.LanguageGo, RepoPrefix: "a"})
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "b", Kind: basetypes.KindFunction, Name: "run", QualName: "pkg.run", FilePath: "b.go", Language: basetypes.LanguageGo, RepoPrefix: "b"})
-	require.Equal(t, 2, graph_testutil.NodeCount(t, context.Background(), store))
+	if _, err := Open(path); err == nil {
+		t.Fatal("Open accepted an old schema")
+	}
 }
 
 // TestScopedQualNameAllowsIndependentRepositories verifies that QualName uniqueness is scoped by workspace and repository.

@@ -35,7 +35,8 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 		},
 	}
 	idx.Phase0PreScan(root)
-	pc := idx.buildParserContext("main.go", "go")
+	pc, err := idx.buildParserContext("main.go", "go")
+	require.NoError(t, err)
 	result, err := idx.extractFile("main.go", "go", src, pc)
 	require.NoError(t, err)
 	if result.Tree != nil {
@@ -51,7 +52,8 @@ func TestPhase1ResultScopedBeforeAddBatch(t *testing.T) {
 		EnablePubSub:      idx.config.EnablePubSub,
 	}, result)
 	idx.detectEntrypoints("main.go", "go", src, result)
-	idx.applyIdentityScope(root, "main.go", result)
+	_, err = idx.applyIdentityScope(root, "main.go", result)
+	require.NoError(t, err)
 	require.NoError(t, validateScopedBeforeAddBatch(result, pc))
 }
 
@@ -114,9 +116,11 @@ func TestParseSingleFileRejectsMissingParserPrecontext(t *testing.T) {
 
 func TestValidateScopedBeforeAddBatchRejectsUnscopedCanonicalNodeID(t *testing.T) {
 	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
-		RepoPrefix:  "repo-a",
-		WorkspaceID: "ws-1",
-		ProjectID:   "proj-1",
+		RepoPrefix:   "repo-a",
+		WorkspaceID:  "ws-1",
+		ProjectID:    "proj-1",
+		RepositoryID: "repo-id",
+		ScopeID:      "scope-test",
 	}}
 	node := &basetypes.Node{
 		Kind:        basetypes.KindFunction,
@@ -137,7 +141,7 @@ func TestValidateScopedBeforeAddBatchRejectsUnscopedCanonicalNodeID(t *testing.T
 	err := validateScopedBeforeAddBatch(&basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}}, pc)
 
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "to.repo_prefix")
+	require.Contains(t, err.Error(), "scope_id")
 }
 
 func TestValidateScopedBeforeAddBatchRejectsUnpreparedNode(t *testing.T) {
@@ -153,7 +157,7 @@ func TestValidateScopedBeforeAddBatchRejectsUnpreparedNode(t *testing.T) {
 	err := validateScopedBeforeAddBatch(result, pc)
 
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "repo_prefix")
+	require.Contains(t, err.Error(), "scope_id")
 }
 
 func TestValidateScopedBeforeAddBatchRejectsUnpreparedEdgeMeta(t *testing.T) {
@@ -175,7 +179,7 @@ func TestValidateScopedBeforeAddBatchRejectsUnpreparedEdgeMeta(t *testing.T) {
 	err := validateScopedBeforeAddBatch(result, pc)
 
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "meta.repo_prefix")
+	require.Contains(t, err.Error(), "scope_id")
 }
 
 func TestValidateScopedBeforeAddBatchRejectsUnpreparedEdgeTarget(t *testing.T) {
@@ -202,14 +206,16 @@ func TestValidateScopedBeforeAddBatchRejectsUnpreparedEdgeTarget(t *testing.T) {
 	err := validateScopedBeforeAddBatch(result, pc)
 
 	require.Error(t, err)
-	require.Contains(t, err.Error(), "to.repo_prefix")
+	require.Contains(t, err.Error(), "scope_id")
 }
 
 func testScopeParserContext() *basetypes.ParserContext {
 	return &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{
-		RepoPrefix:  "repo-a",
-		WorkspaceID: "ws-1",
-		ProjectID:   "proj-1",
+		RepoPrefix:   "repo-a",
+		WorkspaceID:  "ws-1",
+		ProjectID:    "proj-1",
+		RepositoryID: "repo-id",
+		ScopeID:      "scope-test",
 	}}
 }
 

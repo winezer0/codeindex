@@ -19,6 +19,7 @@ type callSearch struct {
 	service    *Service
 	ctx        context.Context
 	budget     queryBudget
+	filter     toolscontract.ScopeFilter
 	stats      queryStats
 	seen       map[string]bool
 	depthBound bool
@@ -50,11 +51,12 @@ func (s *Service) FindCallees(ctx context.Context, req toolscontract.CallQueryRe
 }
 
 func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequest, reverse bool) (toolscontract.CallQueryResult, error) {
-	root, err := s.resolveNode(ctx, req.Symbol)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	root, err := s.resolveNodeWithFilter(ctx, req.Symbol, filter)
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
-	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID)
+	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID, filter)
 	nodes, edges := search.walk(root.ID, reverse)
 	if search.err != nil {
 		return toolscontract.CallQueryResult{}, search.err
@@ -66,9 +68,9 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	}, nil
 }
 
-func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string) *callSearch {
+func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter) *callSearch {
 	return &callSearch{
-		service: service, ctx: ctx, budget: budget,
+		service: service, ctx: ctx, budget: budget, filter: filter,
 		seen:  map[string]bool{rootID: true},
 		stats: queryStats{scannedNodes: 1},
 	}
@@ -105,6 +107,10 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 			if node == nil {
 				continue
 			}
+			if !nodeMatchesScopeFilter(node, s.filter) {
+				s.seen[nextID] = true
+				continue
+			}
 			s.seen[nextID] = true
 			s.stats.scannedNodes++
 			nodes = append(nodes, nodeInfo(node))
@@ -123,6 +129,14 @@ func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 		}
 		nextID, ok := nextCallNode(edge, reverse)
 		if ok && !s.seen[nextID] {
+			node, err := readNode(s.ctx, s.service.store, nextID)
+			if err != nil {
+				s.err = err
+				return
+			}
+			if !nodeMatchesScopeFilter(node, s.filter) {
+				continue
+			}
 			s.depthBound = true
 			return
 		}
@@ -183,14 +197,15 @@ func callEdgeKey(edge *basetypes.Edge) string {
 //   - toolscontract.CallPathResult：调用路径、扫描量和截断状态。
 //   - error：起点或终点无法解析时返回错误。
 func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathRequest) (toolscontract.CallPathResult, error) {
-	source, err := s.resolveNode(ctx, req.Source)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	source, err := s.resolveNodeWithFilter(ctx, req.Source, filter)
 	if errors.Is(err, toolscontract.ErrNodeNotFound) {
 		return toolscontract.CallPathResult{Gaps: []toolscontract.Gap{{Code: "source_not_found", From: req.Source, BreakpointNodeID: req.Source, TargetNodeID: req.Target}}}, nil
 	}
 	if err != nil {
 		return toolscontract.CallPathResult{}, err
 	}
-	target, err := s.resolveNode(ctx, req.Target)
+	target, err := s.resolveNodeWithFilter(ctx, req.Target, filter)
 	if errors.Is(err, toolscontract.ErrNodeNotFound) {
 		return toolscontract.CallPathResult{Gaps: []toolscontract.Gap{{Code: "target_not_found", To: req.Target, BreakpointNodeID: req.Target, TargetNodeID: req.Target}}}, nil
 	}
@@ -220,6 +235,13 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		result.TruncationReason = traced.Stats.TruncationReasons[len(traced.Stats.TruncationReasons)-1]
 	}
 	for _, path := range traced.Paths {
+		matched, pathErr := nodeIDsMatchScope(ctx, s.store, path.Nodes, filter)
+		if pathErr != nil {
+			return toolscontract.CallPathResult{}, pathErr
+		}
+		if !matched {
+			continue
+		}
 		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), LowerBound: traced.LowerBound}
 		for _, edge := range path.Edges {
 			converted.Edges = append(converted.Edges, edgeInfo(edge))

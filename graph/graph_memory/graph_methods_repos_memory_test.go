@@ -130,13 +130,13 @@ func TestRepoMemoryEstimate_EvictFileDecrements(t *testing.T) {
 
 func TestRepoMemoryEstimate_EvictRepoZeroesCounter(t *testing.T) {
 	g := New()
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", RepoPrefix: "r1"})
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", RepoPrefix: "r2"})
+	g.AddNodeContext(context.Background(), stampMemoryTestNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a"}, "r1"))
+	g.AddNodeContext(context.Background(), stampMemoryTestNode(&basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a"}, "r1"))
+	g.AddNodeContext(context.Background(), stampMemoryTestNode(&basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x"}, "r2"))
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/a::A", To: "r1/a::B", Kind: "CALLS", SourceFile: "a"})
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "r1/a::A", To: "r2/x::X", Kind: "CALLS", SourceFile: "a"})
 
-	g.EvictRepoContext(context.Background(), "r1")
+	g.EvictRepoContext(context.Background(), memoryTestRepositoryScope("r1"))
 
 	r1 := g.RepoMemoryEstimate("r1")
 	if r1.NodeCount != 0 || r1.EdgeCount != 0 || r1.Total() != 0 {
@@ -234,13 +234,13 @@ func TestRepoMemoryCounters_StayInSyncUnderMixedMutations(t *testing.T) {
 
 	// Two repos, several nodes each, a mix of intra- and cross-repo edges.
 	r1Nodes := []*basetypes.Node{
-		{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a", RepoPrefix: "r1"},
-		{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a", RepoPrefix: "r1"},
-		{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r1"},
+		stampMemoryTestNode(&basetypes.Node{ID: "r1/a::A", Kind: basetypes.KindFunction, Name: "A", FilePath: "a"}, "r1"),
+		stampMemoryTestNode(&basetypes.Node{ID: "r1/a::B", Kind: basetypes.KindFunction, Name: "B", FilePath: "a"}, "r1"),
+		stampMemoryTestNode(&basetypes.Node{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b"}, "r1"),
 	}
 	r2Nodes := []*basetypes.Node{
-		{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x", RepoPrefix: "r2"},
-		{ID: "r2/x::Y", Kind: basetypes.KindFunction, Name: "Y", FilePath: "x", RepoPrefix: "r2"},
+		stampMemoryTestNode(&basetypes.Node{ID: "r2/x::X", Kind: basetypes.KindFunction, Name: "X", FilePath: "x"}, "r2"),
+		stampMemoryTestNode(&basetypes.Node{ID: "r2/x::Y", Kind: basetypes.KindFunction, Name: "Y", FilePath: "x"}, "r2"),
 	}
 	for _, n := range append(append([]*basetypes.Node{}, r1Nodes...), r2Nodes...) {
 		g.AddNodeContext(context.Background(), n)
@@ -274,12 +274,12 @@ func TestRepoMemoryCounters_StayInSyncUnderMixedMutations(t *testing.T) {
 	assertCountersMatchWalk(t, g, "after EvictFile(a)")
 
 	// AddNode an updated version of an existing node (PkgName change).
-	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b", RepoPrefix: "r1"})
+	g.AddNodeContext(context.Background(), stampMemoryTestNode(&basetypes.Node{ID: "r1/b::C", Kind: basetypes.KindFunction, Name: "C", FilePath: "b"}, "r1"))
 	assertCountersMatchWalk(t, g, "after node update (same prefix)")
 
 	// EvictRepo r2 — must zero its counters and decrement r1's edge
 	// counter for the r1/b::C → r2/x::X edge (source is r1, target was r2).
-	g.EvictRepoContext(context.Background(), "r2")
+	g.EvictRepoContext(context.Background(), memoryTestRepositoryScope("r2"))
 	assertCountersMatchWalk(t, g, "after EvictRepo(r2)")
 }
 

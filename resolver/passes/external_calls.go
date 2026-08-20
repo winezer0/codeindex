@@ -65,8 +65,13 @@ func SynthesizeExternalCalls(ctx context.Context, g graph_store.ContextGraphWrit
 		if !ok {
 			continue
 		}
+		fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
+		if err != nil {
+			return synthesized, err
+		}
+		inheritExternalScope(&toNode, fallback)
 		nodeID := toNode.ToNodeID()
-		if err := addExternalCallNode(ctx, g, toNode, source); err != nil {
+		if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
 			return synthesized, err
 		}
 		oldKey := basetypes.EdgeKeyOf(e)
@@ -173,17 +178,15 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 
 	oldTo := basetypes.ParseToNode(e.To)
 	toNode := basetypes.ToNode{
-		NodeKind:    chooseExternalCallKind(oldTo),
-		Name:        externalCallName(oldTo, importPath),
-		PkgName:     importPath,
-		Language:    externalCallLanguage(oldTo),
-		Version:     oldTo.Version,
-		ImportType:  externalCallImportType(oldTo),
-		TypeName:    oldTo.TypeName,
-		RepoPrefix:  oldTo.RepoPrefix,
-		WorkspaceID: oldTo.WorkspaceID,
-		ProjectID:   oldTo.ProjectID,
-		IsResolved:  true,
+		NodeKind:   chooseExternalCallKind(oldTo),
+		Name:       externalCallName(oldTo, importPath),
+		PkgName:    importPath,
+		Language:   externalCallLanguage(oldTo),
+		Version:    oldTo.Version,
+		ImportType: externalCallImportType(oldTo),
+		TypeName:   oldTo.TypeName,
+		ScopeID:    oldTo.ScopeID,
+		IsResolved: true,
 	}
 	return toNode, true
 }
@@ -194,15 +197,21 @@ func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWrite
 	if !isResolvedImportTarget(toNode) {
 		return nil
 	}
-	if err := addExternalCallNode(ctx, g, toNode, source); err != nil {
+	fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
+	if err != nil {
 		return err
 	}
+	inheritExternalScope(&toNode, fallback)
+	if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
+		return err
+	}
+	e.To = toNode.ToNodeID()
 	e.Source = source
 	return nil
 }
 
 // addExternalCallNode writes the external-call placeholder node.
-func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, source string) error {
+func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, source string, fallback *basetypes.Node) error {
 	nodeID := toNode.ToNodeID()
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
@@ -212,16 +221,14 @@ func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, 
 		return nil
 	}
 	node = &basetypes.Node{
-		ID:          nodeID,
-		Kind:        toNode.NodeKind,
-		Name:        toNode.Name,
-		Source:      basetypes.NormalizeImportSource(source),
-		PkgName:     toNode.PkgName,
-		Language:    toNode.Language,
-		RepoPrefix:  toNode.RepoPrefix,
-		WorkspaceID: toNode.WorkspaceID,
-		ProjectID:   toNode.ProjectID,
-		TypeName:    toNode.TypeName,
+		ID:       nodeID,
+		Kind:     toNode.NodeKind,
+		Name:     toNode.Name,
+		Source:   basetypes.NormalizeImportSource(source),
+		PkgName:  toNode.PkgName,
+		Language: toNode.Language,
+		ScopeID:  toNode.ScopeID,
+		TypeName: toNode.TypeName,
 		Meta: syntheticExternalCallMeta(source, map[string]any{
 			basetypes.MetaExternalCall: true,
 			basetypes.MetaImportPath:   toNode.PkgName,
@@ -232,7 +239,18 @@ func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, 
 	// This mirrors the parser-side NodeEmitter behaviour which calls UpdateQualName
 	// for every emitted node.
 	node.UpdateQualName(node.Name, node.Kind)
+	registry, _ := g.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
+		return err
+	}
 	return g.AddNodeContext(ctx, node)
+}
+
+func inheritExternalScope(toNode *basetypes.ToNode, fallback *basetypes.Node) {
+	if toNode == nil || fallback == nil || toNode.ScopeID != "" {
+		return
+	}
+	toNode.ScopeID = fallback.ScopeID
 }
 
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.

@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 )
 
 func openIndexStateStore(t *testing.T) *graph_sqlite.Store {
@@ -20,15 +21,21 @@ func openIndexStateStore(t *testing.T) *graph_sqlite.Store {
 
 func TestRepoIndexState_RoundTrip(t *testing.T) {
 	s := openIndexStateStore(t)
+	scopeID, err := scope.BuildScopeID("workspace", "repository", ".")
+	require.NoError(t, err)
 
 	// Absent state reads back as (zero, false, nil).
-	got, ok, err := s.GetRepoIndexStateContext(context.Background(), "gortex")
+	got, ok, err := s.GetRepoIndexStateContext(context.Background(), scopeID)
 	require.NoError(t, err)
 	require.False(t, ok)
-	require.Equal(t, "gortex", got.RepoPrefix)
+	require.Equal(t, scopeID, got.ScopeID)
 
 	want := graph_store.RepoIndexState{
+		ScopeID:           scopeID,
+		WorkspaceID:       "workspace",
+		RepositoryID:      "repository",
 		RepoPrefix:        "gortex",
+		ProjectID:         ".",
 		IndexedSHA:        "abc123",
 		Dirty:             true,
 		IndexedAt:         1700000000,
@@ -39,23 +46,23 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	}
 	require.NoError(t, s.SetRepoIndexStateContext(context.Background(), want))
 
-	got, ok, err = s.GetRepoIndexStateContext(context.Background(), "gortex")
+	got, ok, err = s.GetRepoIndexStateContext(context.Background(), scopeID)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, want, got)
 
-	// Upsert replaces in place (one row per repo_prefix).
+	// Upsert replaces in place (one row per scope).
 	want.IndexedSHA = "def456"
 	want.Dirty = false
 	require.NoError(t, s.SetRepoIndexStateContext(context.Background(), want))
-	got, ok, err = s.GetRepoIndexStateContext(context.Background(), "gortex")
+	got, ok, err = s.GetRepoIndexStateContext(context.Background(), scopeID)
 	require.NoError(t, err)
 	require.True(t, ok)
 	require.Equal(t, "def456", got.IndexedSHA)
 	require.False(t, got.Dirty)
 
 	// A different repo is isolated.
-	_, ok, err = s.GetRepoIndexStateContext(context.Background(), "other")
+	_, ok, err = s.GetRepoIndexStateContext(context.Background(), "other-scope")
 	require.NoError(t, err)
 	require.False(t, ok)
 }

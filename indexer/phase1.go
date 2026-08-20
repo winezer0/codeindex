@@ -118,7 +118,11 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		idx.recordParseFailure(res, relPath, err)
 		return
 	}
-	pc := idx.buildParserContext(relPath, lang)
+	pc, err := idx.buildParserContext(relPath, lang)
+	if err != nil {
+		idx.recordParseFailure(res, relPath, err)
+		return
+	}
 
 	if isContractOnlyLanguage(lang) {
 		result = &basetypes.ExtractionResult{}
@@ -168,7 +172,12 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 
 	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 
-	if repairs := idx.applyIdentityScope(absRoot, relPath, result); repairs.Total() > 0 {
+	repairs, err := idx.applyIdentityScope(absRoot, relPath, result)
+	if err != nil {
+		idx.recordParseFailure(res, relPath, err)
+		return
+	}
+	if repairs.Total() > 0 {
 		idx.updateIndexResult(func() {
 			res.ScopeRepairCount += repairs.Total()
 			res.ScopeRepairStats.Add(repairs)

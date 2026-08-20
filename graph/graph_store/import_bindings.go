@@ -1,11 +1,18 @@
 package graph_store
 
-import "context"
+import (
+	"context"
+
+	"github.com/winezer0/codeindex/scope"
+)
 
 // ImportBinding stores one source-file import binding.
 // The source position identifies the import spec so semantic enrichment can replace
 // parser-derived names without leaving stale rows behind.
 type ImportBinding struct {
+	WorkspaceID         string
+	RepositoryID        string
+	ScopeID             string
 	RepoPrefix          string
 	ProjectID           string
 	FilePath            string
@@ -21,19 +28,19 @@ type ImportBinding struct {
 	Confidence          string
 }
 
-// ImportBindingWriter persists file-scoped import bindings.
-type ImportBindingWriter interface {
-	ReplaceImportBindingsContext(context.Context, string, string, []ImportBinding) error
-	UpsertImportBindingsContext(context.Context, []ImportBinding) error
+// ScopedImportBindingWriter persists bindings using the complete code scope.
+type ScopedImportBindingWriter interface {
+	ReplaceImportBindingsInScopeContext(context.Context, scope.CodeScope, string, []ImportBinding) error
+	UpsertImportBindingsInScopeContext(context.Context, []ImportBinding) error
 }
 
-// ImportBindingCleaner removes bindings owned by one repository file.
-type ImportBindingCleaner interface {
-	DeleteImportBindingsContext(context.Context, string, string) error
+// ScopedImportBindingCleaner removes bindings using the complete code scope.
+type ScopedImportBindingCleaner interface {
+	DeleteImportBindingsInScopeContext(context.Context, scope.CodeScope, string) error
 }
 
-// ImportBindingReader queries bindings visible in one source file.
-type ImportBindingReader interface {
-	FindImportBindingContext(context.Context, string, string, string, string) (ImportBinding, bool, error)
-	ListImportBindingsContext(context.Context, string, string, string) ([]ImportBinding, error)
+// ScopedImportBindingReader queries bindings using the complete code scope.
+type ScopedImportBindingReader interface {
+	FindImportBindingInScopeContext(context.Context, scope.CodeScope, string, string) (ImportBinding, bool, error)
+	ListImportBindingsInScopeContext(context.Context, scope.CodeScope, string) ([]ImportBinding, error)
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -14,6 +15,9 @@ func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, store.Close())
 	ctx := context.Background()
+	codeScopeID, err := scope.BuildScopeID("workspace", "repository", ".")
+	require.NoError(t, err)
+	codeScope := scope.CodeScope{WorkspaceID: "workspace", RepositoryID: "repository", RepoPrefix: "repo", ScopeID: codeScopeID, ProjectID: "."}
 
 	tests := []struct {
 		name string
@@ -36,34 +40,34 @@ func TestOptionalContextCapabilitiesWrapClosedBackend(t *testing.T) {
 		{
 			name: "constant values",
 			call: func() error {
-				return store.BulkSetConstantValuesContext(ctx, "repo", []graph_store.ConstantValueRow{{NodeID: "n", Value: "1"}})
+				return store.BulkSetConstantValuesContext(ctx, codeScopeID, []graph_store.ConstantValueRow{{NodeID: "n", FilePath: "x.go", Value: "1"}})
 			},
 		},
 		{
 			name: "import bindings",
 			call: func() error {
-				_, _, err := store.FindImportBindingContext(ctx, "repo", "project", "main.go", "fmt")
+				_, _, err := store.FindImportBindingInScopeContext(ctx, codeScope, "main.go", "fmt")
 				return err
 			},
 		},
 		{
 			name: "repo index state",
 			call: func() error {
-				_, _, err := store.GetRepoIndexStateContext(ctx, "repo")
+				_, _, err := store.GetRepoIndexStateContext(ctx, codeScopeID)
 				return err
 			},
 		},
 		{
 			name: "file mtimes",
 			call: func() error {
-				_, err := store.FileMtimesContext(ctx, "repo")
+				_, err := store.FileMtimesContext(ctx, codeScopeID)
 				return err
 			},
 		},
 		{
 			name: "reference facts",
 			call: func() error {
-				_, err := store.LoadRefFactsByFilesContext(ctx, "repo", []string{"main.go"})
+				_, err := store.LoadRefFactsByFilesContext(ctx, codeScopeID, []string{"main.go"})
 				return err
 			},
 		},

@@ -6,14 +6,19 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func TestApplyImportBinding(t *testing.T) {
 	g := graph_memory.New()
-	caller := &basetypes.Node{ID: "caller", FilePath: "main.go", RepoPrefix: "repo", ProjectID: "project"}
+	scopeID, err := scope.BuildScopeID("workspace", "repository", "project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := &basetypes.Node{ID: "caller", FilePath: "main.go", RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectID: "project", ScopeID: scopeID}
 	g.AddNodeContext(context.Background(), caller)
-	err := g.ReplaceImportBindingsContext(context.Background(), "repo", "main.go", []graph_store.ImportBinding{{RepoPrefix: "repo", ProjectID: "project", FilePath: "main.go", LocalName: "anyignore", ImportPath: "github.com/winezer0/go-gitignore"}})
+	err = g.ReplaceImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: "workspace", RepositoryID: "repository", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}, "main.go", []graph_store.ImportBinding{{RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID, FilePath: "main.go", LocalName: "anyignore", ImportPath: "github.com/winezer0/go-gitignore"}})
 	if err != nil {
 		t.Fatal(err)
 	}

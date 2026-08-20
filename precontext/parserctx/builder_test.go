@@ -28,17 +28,19 @@ func TestBuildUsesContextHints(t *testing.T) {
 	require.NoError(t, projectIndex.ScanRepo(root))
 	cache := tsalias.New()
 
-	pc := Build(Input{
+	pc, err := Build(Input{
 		AbsRoot:      root,
 		RelPath:      "src/app/util.ts",
 		Language:     basetypes.LanguageTypeScript,
 		RepoPrefix:   "repo-a",
 		WorkspaceID:  "ws-1",
+		RepositoryID: "repository-a",
 		ModuleSpecs:  manifest.ScanRoot(root),
 		PackageIndex: pkgIndex,
 		ProjectIndex: projectIndex,
 		TSAliasCache: cache,
 	})
+	require.NoError(t, err)
 
 	require.Equal(t, "repo-a", pc.Workspace.RepoPrefix)
 	require.Equal(t, "ws-1", pc.Workspace.WorkspaceID)
@@ -61,15 +63,17 @@ func TestBuildUsesProjectModuleIndexAsModuleAuthority(t *testing.T) {
 	modules, err := moduleindex.Scan(projects)
 	require.NoError(t, err)
 
-	pc := Build(Input{
+	pc, err := Build(Input{
 		AbsRoot:      root,
 		RelPath:      "services/api/main.go",
 		Language:     basetypes.LanguageGo,
 		RepoPrefix:   "repo-a",
 		WorkspaceID:  "ws-1",
+		RepositoryID: "repository-a",
 		ProjectIndex: projects,
 		ModuleIndex:  modules,
 	})
+	require.NoError(t, err)
 
 	require.Equal(t, "services/api", pc.Workspace.ProjectID)
 	require.Equal(t, filepath.Join(root, "services", "api"), pc.Module.Root)
@@ -86,10 +90,11 @@ func TestBuildKeepsFileLanguageWhenModuleManifestIsJavaScript(t *testing.T) {
 	modules, err := moduleindex.Scan(projects)
 	require.NoError(t, err)
 
-	pc := Build(Input{
+	pc, err := Build(Input{
 		AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
-		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules,
+		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules,
 	})
+	require.NoError(t, err)
 
 	require.Equal(t, "example/web", pc.Module.ModuleName)
 	require.Equal(t, basetypes.LanguageTypeScript, pc.Module.Language)
@@ -104,10 +109,12 @@ func TestBuildSelectsModuleByFileLanguage(t *testing.T) {
 	modules, err := moduleindex.Scan(projects)
 	require.NoError(t, err)
 
-	goContext := Build(Input{AbsRoot: root, RelPath: "main.go", Language: basetypes.LanguageGo,
-		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules})
-	tsContext := Build(Input{AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
-		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules})
+	goContext, err := Build(Input{AbsRoot: root, RelPath: "main.go", Language: basetypes.LanguageGo,
+		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules})
+	require.NoError(t, err)
+	tsContext, err := Build(Input{AbsRoot: root, RelPath: "src/app.ts", Language: basetypes.LanguageTypeScript,
+		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules})
+	require.NoError(t, err)
 
 	require.Equal(t, "example.com/backend", goContext.Module.ModuleName)
 	require.Equal(t, "@example/frontend", tsContext.Module.ModuleName)
@@ -123,14 +130,38 @@ func TestBuildDoesNotLeakAnotherEcosystemModule(t *testing.T) {
 	modules, err := moduleindex.Scan(projects)
 	require.NoError(t, err)
 
-	pc := Build(Input{AbsRoot: root, RelPath: "tool.py", Language: basetypes.LanguagePython,
-		RepoPrefix: "repo", WorkspaceID: "workspace", ProjectIndex: projects, ModuleIndex: modules,
+	pc, err := Build(Input{AbsRoot: root, RelPath: "tool.py", Language: basetypes.LanguagePython,
+		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects, ModuleIndex: modules,
 		ModuleSpecs: manifest.ScanRoot(root)})
+	require.NoError(t, err)
 
 	require.Empty(t, pc.Module.ModuleName)
 	require.Empty(t, pc.Module.Dependencies)
 	require.Equal(t, basetypes.LanguagePython, pc.Module.Language)
 	require.Equal(t, ".", pc.Workspace.ProjectID)
+}
+
+func TestBuildDoesNotFallbackWhenModuleIndexHasNoMatchingEcosystem(t *testing.T) {
+	root := t.TempDir()
+	writeTestFile(t, root, "go.mod", "module example.com/backend\n\nrequire github.com/acme/lib v1.0.0\n")
+	writeTestFile(t, root, "tool.py", "import acme\n")
+	pkgIndex := pkgindex.NewPackageIndex()
+	require.NoError(t, pkgIndex.ScanRepo(root))
+	projects := projectindex.New()
+	require.NoError(t, projects.ScanRepo(root))
+	modules, err := moduleindex.Scan(projects)
+	require.NoError(t, err)
+
+	pc, err := Build(Input{
+		AbsRoot: root, RelPath: "tool.py", Language: basetypes.LanguagePython,
+		RepoPrefix: "repo", WorkspaceID: "workspace", RepositoryID: "repository", ProjectIndex: projects,
+		ModuleIndex: modules, PackageIndex: pkgIndex,
+		ModuleSpecs: manifest.ScanRoot(root),
+	})
+	require.NoError(t, err)
+
+	require.Empty(t, pc.Module.ModuleName)
+	require.Empty(t, pc.Module.Dependencies)
 }
 
 func writeTestFile(t *testing.T, root, relPath, content string) {

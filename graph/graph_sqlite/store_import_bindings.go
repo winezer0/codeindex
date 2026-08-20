@@ -3,71 +3,125 @@ package graph_sqlite
 import (
 	"context"
 	"database/sql"
-	"strings"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
 var (
-	_ graph_store.ImportBindingWriter  = (*Store)(nil)
-	_ graph_store.ImportBindingReader  = (*Store)(nil)
-	_ graph_store.ImportBindingCleaner = (*Store)(nil)
+	_ graph_store.ScopedImportBindingWriter  = (*Store)(nil)
+	_ graph_store.ScopedImportBindingCleaner = (*Store)(nil)
+	_ graph_store.ScopedImportBindingReader  = (*Store)(nil)
 )
 
-// ReplaceImportBindingsContext replaces one file's persisted bindings with cancellation support.
-func (s *Store) ReplaceImportBindingsContext(ctx context.Context, repoPrefix, filePath string, bindings []graph_store.ImportBinding) error {
+const importBindingColumns = `workspace_id, repository_id, scope_id, repo_prefix, project_id, file_path, language, import_path, local_name, imported_name, declared_package_name, start_line, start_col, binding_kind, resolution_source, confidence`
+
+func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return err
+	}
+	if err := s.RegisterScopeContext(ctx, codeScope); err != nil {
+		return err
+	}
+	canonicalPath, err := canonicalImportPath(filePath)
+	if err != nil {
 		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return backendErr("import_bindings_replace_begin", err)
+		return backendErr("import_bindings_scope_replace_begin", err)
 	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, canonicalImportPath(filePath)); err != nil {
+	if _, err = tx.ExecContext(ctx, `DELETE FROM import_bindings WHERE scope_id=? AND project_id=? AND file_path=?`, codeScope.ScopeID, codeScope.ProjectID, canonicalPath); err != nil {
 		_ = tx.Rollback()
-		return backendErr("import_bindings_replace_delete", err)
+		return backendErr("import_bindings_scope_replace_delete", err)
 	}
-	if err = insertImportBindingsContext(ctx, tx, bindings, false); err != nil {
+	scopedBindings := make([]graph_store.ImportBinding, len(bindings))
+	for i, binding := range bindings {
+		scopedBindings[i], err = applyImportBindingScope(binding, codeScope)
+		if err != nil {
+			_ = tx.Rollback()
+			return backendErr("import_bindings_scope_replace_scope", err)
+		}
+	}
+	if err = insertImportBindingsContext(ctx, tx, scopedBindings, false); err != nil {
 		_ = tx.Rollback()
-		return backendErr("import_bindings_replace_insert", err)
+		return backendErr("import_bindings_scope_replace_insert", err)
 	}
-	return backendErr("import_bindings_replace_commit", tx.Commit())
+	return backendErr("import_bindings_scope_replace_commit", tx.Commit())
 }
 
-const importBindingColumns = `repo_prefix, project_id, file_path, language, import_path, local_name, imported_name, declared_package_name, start_line, start_col, binding_kind, resolution_source, confidence`
-
-// DeleteImportBindingsContext removes one file's persisted bindings with cancellation support.
-func (s *Store) DeleteImportBindingsContext(ctx context.Context, repoPrefix, filePath string) error {
+func (s *Store) DeleteImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) error {
 	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return err
+	}
+	if _, err := s.requireRegisteredScope(codeScope.ScopeID); err != nil {
+		return err
+	}
+	canonicalPath, err := canonicalImportPath(filePath)
+	if err != nil {
 		return err
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	_, err := s.db.ExecContext(ctx, `DELETE FROM import_bindings WHERE repo_prefix = ? AND file_path = ?`, repoPrefix, canonicalImportPath(filePath))
-	return backendErr("import_bindings_delete", err)
+	_, err = s.db.ExecContext(ctx, `DELETE FROM import_bindings WHERE scope_id=? AND project_id=? AND file_path=?`, codeScope.ScopeID, codeScope.ProjectID, canonicalPath)
+	return backendErr("import_bindings_scope_delete", err)
 }
 
-// UpsertImportBindingsContext writes semantic bindings with cancellation support.
-func (s *Store) UpsertImportBindingsContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
+func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
+	for _, binding := range bindings {
+		if err := validateImportBinding(binding); err != nil {
+			return err
+		}
+		codeScope, err := s.requireRegisteredScope(binding.ScopeID)
+		if err != nil {
+			return err
+		}
+		binding, err = applyImportBindingScope(binding, codeScope)
+		if err != nil {
+			return err
+		}
+	}
+	canonicalBindings := make([]graph_store.ImportBinding, len(bindings))
+	for i, binding := range bindings {
+		codeScope, err := s.requireRegisteredScope(binding.ScopeID)
+		if err != nil {
+			return err
+		}
+		canonicalBindings[i], err = applyImportBindingScope(binding, codeScope)
+		if err != nil {
+			return err
+		}
+	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return backendErr("import_bindings_upsert", insertImportBindingsContext(ctx, s.db, bindings, true))
+	return backendErr("import_bindings_scope_upsert", insertImportBindingsContext(ctx, s.db, canonicalBindings, true))
 }
 
 func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
-	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if preserveUserConfig {
-		query += ` ON CONFLICT(repo_prefix, project_id, file_path, start_line, start_col) DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
+		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
 	}
 	for _, b := range bindings {
-		b.FilePath = canonicalImportPath(b.FilePath)
-		if _, err := exec.Exec(query, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
+		var err error
+		b.FilePath, err = canonicalImportPath(b.FilePath)
+		if err != nil {
+			return err
+		}
+		if _, err := exec.Exec(query, b.WorkspaceID, b.RepositoryID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
 			return err
 		}
 	}
@@ -77,16 +131,44 @@ func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding
 func insertImportBindingsContext(ctx context.Context, exec interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
-	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if preserveUserConfig {
-		query += ` ON CONFLICT(repo_prefix, project_id, file_path, start_line, start_col) DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
+		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
 	}
 	for _, b := range bindings {
 		if err := contextErr(ctx); err != nil {
 			return err
 		}
-		b.FilePath = canonicalImportPath(b.FilePath)
-		if _, err := exec.ExecContext(ctx, query, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
+		var err error
+		b.FilePath, err = canonicalImportPath(b.FilePath)
+		if err != nil {
+			return err
+		}
+		if _, err := exec.ExecContext(ctx, query, b.WorkspaceID, b.RepositoryID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func registerImportBindingScopesTxContext(ctx context.Context, tx *sql.Tx, bindings []graph_store.ImportBinding) error {
+	seen := make(map[string]struct{}, len(bindings))
+	for _, binding := range bindings {
+		if err := validateImportBinding(binding); err != nil {
+			return err
+		}
+		if _, ok := seen[binding.ScopeID]; ok {
+			continue
+		}
+		seen[binding.ScopeID] = struct{}{}
+		codeScope := scope.CodeScope{
+			WorkspaceID: binding.WorkspaceID, RepositoryID: binding.RepositoryID,
+			RepoPrefix: binding.RepoPrefix, ProjectID: binding.ProjectID, ScopeID: binding.ScopeID,
+		}
+		if err := scope.ValidateCodeScope(codeScope); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET workspace_id=excluded.workspace_id, repository_id=excluded.repository_id, repo_prefix=excluded.repo_prefix, project_id=excluded.project_id, identity_version=excluded.identity_version`, codeScope.ScopeID, codeScope.WorkspaceID, codeScope.RepositoryID, codeScope.RepoPrefix, codeScope.ProjectID, scope.IdentityVersion); err != nil {
 			return err
 		}
 	}
@@ -95,46 +177,94 @@ func insertImportBindingsContext(ctx context.Context, exec interface {
 
 const importBindingOrder = ` ORDER BY CASE resolution_source WHEN 'user_config' THEN 0 WHEN 'go_packages' THEN 1 ELSE 2 END, start_line, start_col`
 
-// FindImportBindingContext is the context-aware binding lookup.
-func (s *Store) FindImportBindingContext(ctx context.Context, repoPrefix, projectID, filePath, localName string) (graph_store.ImportBinding, bool, error) {
+func (s *Store) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	if err := contextErr(ctx); err != nil {
 		return graph_store.ImportBinding{}, false, err
 	}
-	row := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=? AND local_name=?`+importBindingOrder+` LIMIT 1`, repoPrefix, projectID, canonicalImportPath(filePath), localName)
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	if _, err := s.requireRegisteredScope(codeScope.ScopeID); err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	canonicalPath, err := canonicalImportPath(filePath)
+	if err != nil {
+		return graph_store.ImportBinding{}, false, err
+	}
+	row := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE scope_id=? AND project_id=? AND file_path=? AND local_name=?`+importBindingOrder+` LIMIT 1`, codeScope.ScopeID, codeScope.ProjectID, canonicalPath, localName)
 	var b graph_store.ImportBinding
-	err := row.Scan(&b.RepoPrefix, &b.ProjectID, &b.FilePath, &b.Language, &b.ImportPath, &b.LocalName, &b.ImportedName, &b.DeclaredPackageName, &b.StartLine, &b.StartCol, &b.BindingKind, &b.ResolutionSource, &b.Confidence)
+	err = row.Scan(&b.WorkspaceID, &b.RepositoryID, &b.ScopeID, &b.RepoPrefix, &b.ProjectID, &b.FilePath, &b.Language, &b.ImportPath, &b.LocalName, &b.ImportedName, &b.DeclaredPackageName, &b.StartLine, &b.StartCol, &b.BindingKind, &b.ResolutionSource, &b.Confidence)
 	if err == sql.ErrNoRows {
 		return graph_store.ImportBinding{}, false, nil
 	}
-	return b, err == nil, backendErr("import_bindings_find", err)
+	return b, err == nil, backendErr("import_bindings_scope_find", err)
 }
 
-// ListImportBindingsContext is the context-aware binding list lookup.
-func (s *Store) ListImportBindingsContext(ctx context.Context, repoPrefix, projectID, filePath string) ([]graph_store.ImportBinding, error) {
+func (s *Store) ListImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) ([]graph_store.ImportBinding, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
-	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE repo_prefix=? AND project_id=? AND file_path=?`+importBindingOrder, repoPrefix, projectID, canonicalImportPath(filePath))
+	if err := scope.ValidateCodeScope(codeScope); err != nil {
+		return nil, err
+	}
+	if _, err := s.requireRegisteredScope(codeScope.ScopeID); err != nil {
+		return nil, err
+	}
+	canonicalPath, err := canonicalImportPath(filePath)
 	if err != nil {
-		return nil, backendErr("import_bindings_list", err)
+		return nil, err
+	}
+	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE scope_id=? AND project_id=? AND file_path=?`+importBindingOrder, codeScope.ScopeID, codeScope.ProjectID, canonicalPath)
+	if err != nil {
+		return nil, backendErr("import_bindings_scope_list", err)
 	}
 	defer rows.Close()
 	bindings := make([]graph_store.ImportBinding, 0)
 	for rows.Next() {
 		var binding graph_store.ImportBinding
-		if err := rows.Scan(&binding.RepoPrefix, &binding.ProjectID, &binding.FilePath, &binding.Language, &binding.ImportPath, &binding.LocalName, &binding.ImportedName, &binding.DeclaredPackageName, &binding.StartLine, &binding.StartCol, &binding.BindingKind, &binding.ResolutionSource, &binding.Confidence); err != nil {
-			return nil, backendErr("import_bindings_list_scan", err)
+		if err := rows.Scan(&binding.WorkspaceID, &binding.RepositoryID, &binding.ScopeID, &binding.RepoPrefix, &binding.ProjectID, &binding.FilePath, &binding.Language, &binding.ImportPath, &binding.LocalName, &binding.ImportedName, &binding.DeclaredPackageName, &binding.StartLine, &binding.StartCol, &binding.BindingKind, &binding.ResolutionSource, &binding.Confidence); err != nil {
+			return nil, backendErr("import_bindings_scope_list_scan", err)
 		}
 		bindings = append(bindings, binding)
 	}
-	return bindings, backendErr("import_bindings_list_rows", rows.Err())
+	return bindings, backendErr("import_bindings_scope_list_rows", rows.Err())
 }
 
 // canonicalImportPath normalizes logical source paths before SQLite key operations.
-func canonicalImportPath(value string) string {
-	return strings.TrimSpace(strings.ReplaceAll(value, "\\", "/"))
+func canonicalImportPath(value string) (string, error) {
+	return scope.NormalizeRepositoryPath(value)
 }
 
 type sqlExecutor interface {
 	Exec(query string, args ...any) (sql.Result, error)
+}
+
+func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.CodeScope) (graph_store.ImportBinding, error) {
+	for _, pair := range []struct{ name, actual, expected string }{
+		{"workspace ID", binding.WorkspaceID, codeScope.WorkspaceID},
+		{"repository ID", binding.RepositoryID, codeScope.RepositoryID},
+		{"scope ID", binding.ScopeID, codeScope.ScopeID},
+		{"repo prefix", binding.RepoPrefix, codeScope.RepoPrefix},
+		{"project ID", binding.ProjectID, codeScope.ProjectID},
+	} {
+		if pair.actual != "" && pair.actual != pair.expected {
+			return graph_store.ImportBinding{}, fmt.Errorf("import binding: %s does not match code scope", pair.name)
+		}
+	}
+	binding.WorkspaceID = codeScope.WorkspaceID
+	binding.RepositoryID = codeScope.RepositoryID
+	binding.ScopeID = codeScope.ScopeID
+	binding.RepoPrefix = codeScope.RepoPrefix
+	binding.ProjectID = codeScope.ProjectID
+	return binding, nil
+}
+
+func validateImportBinding(binding graph_store.ImportBinding) error {
+	if binding.ScopeID == "" {
+		return fmt.Errorf("import binding: scope ID is required")
+	}
+	if binding.ProjectID == "" {
+		return fmt.Errorf("import binding: project ID is required")
+	}
+	return nil
 }

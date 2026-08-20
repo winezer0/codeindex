@@ -13,7 +13,6 @@ import (
 var _ graph_store.ContextQueryReader = (*Store)(nil)
 var _ graph_store.ContextReader = (*Store)(nil)
 var _ graph_store.ContextReadSessionProvider = (*Store)(nil)
-var _ graph_store.ImportBindingReader = (*Store)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*Store)(nil)
 
 // GetNodeContext reads one node with a context-aware SQLite query.
@@ -299,10 +298,6 @@ func (s *Store) FindNodesByNameContext(ctx context.Context, name string) ([]*bas
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE name = ?`, name)
 }
 
-func (s *Store) FindNodesByNameInRepoContext(ctx context.Context, name, repo string) ([]*basetypes.Node, error) {
-	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE name = ? AND repo_prefix = ?`, name, repo)
-}
-
 func (s *Store) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	if name == "" {
 		return nil, nil
@@ -340,32 +335,6 @@ func (s *Store) FindNodesByNamesContext(ctx context.Context, names []string) (ma
 
 func (s *Store) GetFileNodesContext(ctx context.Context, path string) ([]*basetypes.Node, error) {
 	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE file_path = ?`, path)
-}
-
-func (s *Store) GetRepoNodesContext(ctx context.Context, repo string) ([]*basetypes.Node, error) {
-	return queryNodesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupNodeCols+` FROM nodes WHERE repo_prefix = ?`, repo)
-}
-
-func (s *Store) RepoPrefixesContext(ctx context.Context) ([]string, error) {
-	rows, err := s.readQueryer(ctx).QueryContext(ctx, `SELECT DISTINCT repo_prefix FROM nodes WHERE repo_prefix <> '' ORDER BY repo_prefix`)
-	if err != nil {
-		return nil, backendErr("repo_prefixes", err)
-	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var value string
-		if err := rows.Scan(&value); err != nil {
-			return nil, backendErr("repo_prefixes_scan", err)
-		}
-		out = append(out, value)
-	}
-	return out, backendErr("repo_prefixes_rows", rows.Err())
-}
-
-func (s *Store) GetRepoEdgesContext(ctx context.Context, repo string) ([]*basetypes.Edge, error) {
-	query := `SELECT ` + lookupEdgeCols + ` FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE repo_prefix = ?)`
-	return queryEdgesRowsContext(ctx, s.readQueryer(ctx), query, repo)
 }
 
 func (s *Store) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {

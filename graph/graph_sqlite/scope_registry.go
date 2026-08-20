@@ -1,0 +1,113 @@
+package graph_sqlite
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/winezer0/codeindex/scope"
+)
+
+func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if value.ScopeID == "" {
+		return fmt.Errorf("scope ID is required")
+	}
+	if value.IdentityVersion == 0 {
+		value.IdentityVersion = scope.IdentityVersion
+	}
+	if err := scope.ValidateCodeScope(value); err != nil {
+		return err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	var existingID string
+	err := s.db.QueryRowContext(ctx, `SELECT scope_id FROM code_scopes WHERE workspace_id=? AND repository_id=? AND project_id=?`, value.WorkspaceID, value.RepositoryID, value.ProjectID).Scan(&existingID)
+	if err == nil && existingID != value.ScopeID {
+		return fmt.Errorf("scope tuple already registered as %q", existingID)
+	}
+	if err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	var workspaceID, repositoryID, projectID string
+	err = s.db.QueryRowContext(ctx, `SELECT workspace_id, repository_id, project_id FROM code_scopes WHERE scope_id=?`, value.ScopeID).Scan(&workspaceID, &repositoryID, &projectID)
+	if err == nil {
+		if workspaceID != value.WorkspaceID || repositoryID != value.RepositoryID || projectID != value.ProjectID {
+			return fmt.Errorf("scope ID %q is registered for another identity tuple", value.ScopeID)
+		}
+	} else if err != sql.ErrNoRows {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version) VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=CASE WHEN excluded.repo_prefix = '' THEN code_scopes.repo_prefix ELSE excluded.repo_prefix END`, value.ScopeID, value.WorkspaceID, value.RepositoryID, value.RepoPrefix, value.ProjectID, value.IdentityVersion)
+	if err == nil {
+		s.scopedMode.Store(true)
+	}
+	return err
+}
+
+func (s *Store) GetScopeContext(ctx context.Context, scopeID string) (scope.CodeScope, bool, error) {
+	if err := contextErr(ctx); err != nil {
+		return scope.CodeScope{}, false, err
+	}
+	var value scope.CodeScope
+	err := s.db.QueryRowContext(ctx, `SELECT scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version FROM code_scopes WHERE scope_id = ?`, scopeID).Scan(&value.ScopeID, &value.WorkspaceID, &value.RepositoryID, &value.RepoPrefix, &value.ProjectID, &value.IdentityVersion)
+	if err != nil {
+		if strings.Contains(err.Error(), "no rows") {
+			return scope.CodeScope{}, false, nil
+		}
+		return scope.CodeScope{}, false, err
+	}
+	return value, true, contextErr(ctx)
+}
+
+func (s *Store) requireRegisteredScope(scopeID string) (scope.CodeScope, error) {
+	if scopeID == "" {
+		return scope.CodeScope{}, fmt.Errorf("scope ID is required")
+	}
+	value, ok, err := s.GetScopeContext(context.Background(), scopeID)
+	if err != nil {
+		return scope.CodeScope{}, backendErr("scope_lookup", err)
+	}
+	if !ok {
+		return scope.CodeScope{}, fmt.Errorf("scope %q is not registered", scopeID)
+	}
+	return value, nil
+}
+
+func (s *Store) ListScopesContext(ctx context.Context, filter scope.ScopeFilter) ([]scope.CodeScope, error) {
+	if err := contextErr(ctx); err != nil {
+		return nil, err
+	}
+	query := `SELECT scope_id, workspace_id, repository_id, repo_prefix, project_id, identity_version FROM code_scopes WHERE 1=1`
+	args := make([]any, 0, 4)
+	for _, item := range []struct{ column, value string }{{"workspace_id", filter.WorkspaceID}, {"repository_id", filter.RepositoryID}, {"repo_prefix", filter.RepoPrefix}, {"project_id", filter.ProjectID}} {
+		if item.value == "" {
+			continue
+		}
+		query += " AND " + item.column + " = ?"
+		args = append(args, item.value)
+	}
+	query += " ORDER BY scope_id"
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := make([]scope.CodeScope, 0)
+	for rows.Next() {
+		var value scope.CodeScope
+		if err := rows.Scan(&value.ScopeID, &value.WorkspaceID, &value.RepositoryID, &value.RepoPrefix, &value.ProjectID, &value.IdentityVersion); err != nil {
+			return nil, err
+		}
+		result = append(result, value)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].ScopeID < result[j].ScopeID })
+	return result, contextErr(ctx)
+}

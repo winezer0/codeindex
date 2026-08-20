@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"go.uber.org/zap"
 
 	"github.com/winezer0/parser/basetypes"
@@ -142,6 +143,7 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 		return nil
 	}
 	repoPrefix := idx.prectx.Repo.RepoPrefix
+	repository := scope.RepositoryScope{WorkspaceID: idx.prectx.Repo.WorkspaceID, RepositoryID: idx.prectx.Repo.RepositoryID, RepoPrefix: repoPrefix}
 
 	chunkSize := shadowDrainChunkSize()
 
@@ -169,7 +171,7 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 	}
 
 	if res.scopedLoader != nil {
-		if err := res.scopedLoader.BeginShadowLoadForRepoContext(ctx, repoPrefix); err != nil {
+		if err := res.scopedLoader.BeginShadowLoadForRepoContext(ctx, repository); err != nil {
 			return fmt.Errorf("indexer: begin scoped shadow load: %w", err)
 		}
 	} else {
@@ -269,11 +271,11 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 	}
 
 	if len(bindings) > 0 && !(res.scopedLoader != nil && scopedBindings) {
-		writer, ok := res.disk.(graph_store.ImportBindingWriter)
+		writer, ok := res.disk.(graph_store.ScopedImportBindingWriter)
 		if !ok {
 			return fmt.Errorf("indexer: drain import bindings: disk store does not support import bindings")
 		}
-		if err := writer.UpsertImportBindingsContext(ctx, bindings); err != nil {
+		if err := writer.UpsertImportBindingsInScopeContext(ctx, bindings); err != nil {
 			return fmt.Errorf("indexer: drain import bindings: %w", err)
 		}
 	}

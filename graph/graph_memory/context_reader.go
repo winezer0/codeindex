@@ -9,7 +9,6 @@ import (
 
 var _ graph_store.ContextQueryReader = (*Graph)(nil)
 var _ graph_store.ContextReader = (*Graph)(nil)
-var _ graph_store.ImportBindingReader = (*Graph)(nil)
 
 // GetNodeContext reads a node while honoring context cancellation.
 func (g *Graph) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
@@ -181,14 +180,6 @@ func (g *Graph) FindNodesByNameContext(ctx context.Context, name string) ([]*bas
 	return nodes, contextErr(ctx)
 }
 
-func (g *Graph) FindNodesByNameInRepoContext(ctx context.Context, name, repo string) ([]*basetypes.Node, error) {
-	if err := contextErr(ctx); err != nil {
-		return nil, err
-	}
-	values := g.findNodesByNameInRepo(name, repo)
-	return values, contextErr(ctx)
-}
-
 func (g *Graph) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	if err := contextErr(ctx); err != nil {
 		return nil, err
@@ -211,30 +202,6 @@ func (g *Graph) GetFileNodesContext(ctx context.Context, path string) ([]*basety
 	}
 	nodes := g.getFileNodes(path)
 	return nodes, contextErr(ctx)
-}
-
-func (g *Graph) GetRepoNodesContext(ctx context.Context, repo string) ([]*basetypes.Node, error) {
-	if err := contextErr(ctx); err != nil {
-		return nil, err
-	}
-	nodes := g.getRepoNodes(repo)
-	return nodes, contextErr(ctx)
-}
-
-func (g *Graph) RepoPrefixesContext(ctx context.Context) ([]string, error) {
-	if err := contextErr(ctx); err != nil {
-		return nil, err
-	}
-	values := g.repoPrefixes()
-	return values, contextErr(ctx)
-}
-
-func (g *Graph) GetRepoEdgesContext(ctx context.Context, repo string) ([]*basetypes.Edge, error) {
-	if err := contextErr(ctx); err != nil {
-		return nil, err
-	}
-	edges := g.getRepoEdges(repo)
-	return edges, contextErr(ctx)
 }
 
 func (g *Graph) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {

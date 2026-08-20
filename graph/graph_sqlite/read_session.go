@@ -189,12 +189,12 @@ func (r *readSessionReader) FindNodesByNameContext(ctx context.Context, name str
 	}
 	return r.store.FindNodesByNameContext(ctx, name)
 }
-func (r *readSessionReader) FindNodesByNameInRepoContext(ctx context.Context, name, repo string) ([]*basetypes.Node, error) {
+func (r *readSessionReader) QueryNodesContext(ctx context.Context, query graph_store.NodeQuery) ([]*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return r.store.FindNodesByNameInRepoContext(ctx, name, repo)
+	return r.store.QueryNodesContext(ctx, query)
 }
 func (r *readSessionReader) FindNodesByNameContainingContext(ctx context.Context, name string, limit int) ([]*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
@@ -216,27 +216,6 @@ func (r *readSessionReader) GetFileNodesContext(ctx context.Context, path string
 		return nil, err
 	}
 	return r.store.GetFileNodesContext(ctx, path)
-}
-func (r *readSessionReader) GetRepoNodesContext(ctx context.Context, repo string) ([]*basetypes.Node, error) {
-	ctx, err := r.bind(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return r.store.GetRepoNodesContext(ctx, repo)
-}
-func (r *readSessionReader) RepoPrefixesContext(ctx context.Context) ([]string, error) {
-	ctx, err := r.bind(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return r.store.RepoPrefixesContext(ctx)
-}
-func (r *readSessionReader) GetRepoEdgesContext(ctx context.Context, repo string) ([]*basetypes.Edge, error) {
-	ctx, err := r.bind(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return r.store.GetRepoEdgesContext(ctx, repo)
 }
 func (r *readSessionReader) NodesByKindContext(ctx context.Context, kind basetypes.NodeKind) ([]*basetypes.Node, error) {
 	ctx, err := r.bind(ctx)
@@ -301,21 +280,6 @@ func (r *readSessionReader) ProjectionInputsContext(ctx context.Context) ([]*bas
 	}
 	return r.store.ProjectionInputsContext(ctx)
 }
-func (r *readSessionReader) FindImportBindingContext(ctx context.Context, repo, project, file, local string) (graph_store.ImportBinding, bool, error) {
-	ctx, err := r.bind(ctx)
-	if err != nil {
-		return graph_store.ImportBinding{}, false, err
-	}
-	return r.store.FindImportBindingContext(ctx, repo, project, file, local)
-}
-func (r *readSessionReader) ListImportBindingsContext(ctx context.Context, repo, project, file string) ([]graph_store.ImportBinding, error) {
-	ctx, err := r.bind(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return r.store.ListImportBindingsContext(ctx, repo, project, file)
-}
 
 var _ graph_store.ContextReader = (*readSessionReader)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*readSessionReader)(nil)
-var _ graph_store.ImportBindingReader = (*readSessionReader)(nil)

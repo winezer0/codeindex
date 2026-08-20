@@ -2,6 +2,7 @@
 package parserctx
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/projectindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -20,6 +22,8 @@ type Input struct {
 	Language     string
 	RepoPrefix   string
 	WorkspaceID  string
+	RepositoryID string
+	ScopeID      string
 	ModuleSpecs  []manifest.Spec
 	PackageIndex *pkgindex.PackageIndex
 	ProjectIndex *projectindex.Index
@@ -29,7 +33,7 @@ type Input struct {
 }
 
 // Build constructs the read-only context for a single-file parser.
-func Build(input Input) *basetypes.ParserContext {
+func Build(input Input) (*basetypes.ParserContext, error) {
 	root := effectiveAbsRoot(input.AbsRoot)
 	project := lookupProject(input.ProjectIndex, input.RelPath)
 	projectID := project.ID
@@ -44,6 +48,7 @@ func Build(input Input) *basetypes.ParserContext {
 	moduleLanguage := input.Language
 	moduleDeps := input.ModuleSpecs
 	if input.ModuleIndex != nil {
+		moduleName = ""
 		moduleDeps = nil
 		if module, ok := input.ModuleIndex.LookupRelPath(input.RelPath, input.Language); ok {
 			if module.ProjectID != "" {
@@ -53,16 +58,24 @@ func Build(input Input) *basetypes.ParserContext {
 			if module.Name != "" {
 				moduleName = module.Name
 			}
-			moduleDeps = append(moduleDeps, input.ModuleSpecs...)
 			moduleDeps = append(moduleDeps, module.Dependencies...)
 		}
 	}
+	scopeID, err := scope.BuildScopeID(input.WorkspaceID, input.RepositoryID, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("build parser scope: %w", err)
+	}
+	if input.ScopeID != "" && input.ScopeID != scopeID {
+		return nil, fmt.Errorf("parser scope ID %q does not match identity tuple, want %q", input.ScopeID, scopeID)
+	}
 	return &basetypes.ParserContext{
 		Workspace: &basetypes.WorkspaceContext{
-			Root:        root,
-			RepoPrefix:  input.RepoPrefix,
-			WorkspaceID: input.WorkspaceID,
-			ProjectID:   projectID,
+			Root:         root,
+			RepoPrefix:   input.RepoPrefix,
+			WorkspaceID:  input.WorkspaceID,
+			RepositoryID: input.RepositoryID,
+			ProjectID:    projectID,
+			ScopeID:      scopeID,
 		},
 		Module: &basetypes.ModuleContext{
 			Root:          projectRoot,
@@ -73,7 +86,7 @@ func Build(input Input) *basetypes.ParserContext {
 			PathAliases:   pathAliases(root, input.RelPath, input.RepoPrefix, input.TSAliasCache),
 			ImportNames:   input.ImportNames,
 		},
-	}
+	}, nil
 }
 
 func lookupProject(idx *projectindex.Index, relPath string) projectindex.Project {

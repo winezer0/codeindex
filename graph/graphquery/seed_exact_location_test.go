@@ -13,15 +13,16 @@ import (
 // TestSeedQueryBetweenSeedsUsesExactCallSites verifies precise source and sink lookup in one chain.
 func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "ReadParam", QualName: "app.ReadParam", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "middle", Kind: basetypes.KindFunction, Name: "BuildQuery", ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindMethod, Name: "QueryContext", QualName: "database/sql.DB.QueryContext", TypeName: "DB", PkgName: "database/sql", Source: basetypes.SourceStd, ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
+	codeScope := seedScope()
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "ReadParam", QualName: "app.ReadParam", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "middle", Kind: basetypes.KindFunction, Name: "BuildQuery", WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
+	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindMethod, Name: "QueryContext", QualName: "database/sql.DB.QueryContext", TypeName: "DB", PkgName: "database/sql", Source: basetypes.SourceStd, WorkspaceID: codeScope.WorkspaceID, RepositoryID: codeScope.RepositoryID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "source", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 12})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls, SourceFile: "source.go", Line: 8})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "query.go", Line: 18})
-	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
+	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 
@@ -95,7 +96,7 @@ func TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls(t *testing.T)
 	graph.AddNodeContext(context.Background(), method)
 	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
-	require.NoError(t, graph.ReplaceImportBindingsContext(context.Background(), "repo", "handler.go", []graph_store.ImportBinding{{
+	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
 	}}))
 

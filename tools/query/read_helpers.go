@@ -2,8 +2,10 @@ package query
 
 import (
 	"context"
+	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -43,6 +45,11 @@ func readAllNodes(ctx context.Context, store graph_store.ContextReader) ([]*base
 	return nodes, wrapBackendError("all_nodes", err)
 }
 
+func readAllEdges(ctx context.Context, store graph_store.ContextReader) ([]*basetypes.Edge, error) {
+	edges, err := store.AllEdgesContext(ctx)
+	return edges, wrapBackendError("all_edges", err)
+}
+
 func readFileNodes(ctx context.Context, store graph_store.ContextReader, path string) ([]*basetypes.Node, error) {
 	nodes, err := store.GetFileNodesContext(ctx, path)
 	return nodes, wrapBackendError("get_file_nodes", err)
@@ -53,9 +60,42 @@ func readNodesByKind(ctx context.Context, store graph_store.ContextReader, kind 
 	return nodes, wrapBackendError("nodes_by_kind", err)
 }
 
-func readRepoPrefixes(ctx context.Context, store graph_store.ContextReader) ([]string, error) {
-	repos, err := store.RepoPrefixesContext(ctx)
-	return repos, wrapBackendError("repo_prefixes", err)
+func readRepoPrefixValues(ctx context.Context, store graph_store.ContextReader) ([]string, error) {
+	if registry, ok := store.(graph_store.ScopeRegistry); ok {
+		scopes, err := registry.ListScopesContext(ctx, scope.ScopeFilter{})
+		if err != nil {
+			return nil, wrapBackendError("repo_prefixes", err)
+		}
+		seen := make(map[string]struct{}, len(scopes))
+		for _, value := range scopes {
+			if value.RepoPrefix != "" {
+				seen[value.RepoPrefix] = struct{}{}
+			}
+		}
+		if len(seen) > 0 {
+			return sortedStrings(seen), nil
+		}
+	}
+	nodes, err := store.AllNodesContext(ctx)
+	if err != nil {
+		return nil, wrapBackendError("repo_prefixes", err)
+	}
+	seen := make(map[string]struct{})
+	for _, node := range nodes {
+		if node != nil && node.RepoPrefix != "" {
+			seen[node.RepoPrefix] = struct{}{}
+		}
+	}
+	return sortedStrings(seen), nil
+}
+
+func sortedStrings(values map[string]struct{}) []string {
+	result := make([]string, 0, len(values))
+	for value := range values {
+		result = append(result, value)
+	}
+	sort.Strings(result)
+	return result
 }
 
 func readStats(ctx context.Context, store graph_store.ContextReader) (graph_store.GraphStats, error) {

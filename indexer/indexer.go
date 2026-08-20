@@ -27,13 +27,14 @@ type Indexer struct {
 	indexCount atomic.Int32
 	resultMu   sync.Mutex
 
-	registry    *tsmgr.Registry
-	resolver    *resolver.Resolver
-	config      IndexConfig
-	transforms  *transformPipeline
-	repoPrefix  string
-	workspaceID string
-	logger      *zap.Logger
+	registry     *tsmgr.Registry
+	resolver     *resolver.Resolver
+	config       IndexConfig
+	transforms   *transformPipeline
+	repoPrefix   string
+	workspaceID  string
+	repositoryID string
+	logger       *zap.Logger
 
 	// Crash isolation
 	parsePool   *crashpool.Pool
@@ -98,12 +99,13 @@ func New(
 	}
 
 	idx := &Indexer{
-		graph:       g,
-		registry:    reg,
-		config:      cfg,
-		repoPrefix:  cfg.RepoPrefix,
-		workspaceID: cfg.WorkspaceID,
-		logger:      logger,
+		graph:        g,
+		registry:     reg,
+		config:       cfg,
+		repoPrefix:   cfg.RepoPrefix,
+		workspaceID:  cfg.WorkspaceID,
+		repositoryID: cfg.RepositoryID,
+		logger:       logger,
 	}
 
 	phaseStart := time.Now()
@@ -151,9 +153,10 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 
 	phaseStart := time.Now()
 	layout := precontext.ScanLayout(precontext.ScanInput{
-		RootPath:    absRoot,
-		RepoPrefix:  idx.repoPrefix,
-		WorkspaceID: idx.workspaceID,
+		RootPath:     absRoot,
+		RepoPrefix:   idx.repoPrefix,
+		WorkspaceID:  idx.workspaceID,
+		RepositoryID: idx.repositoryID,
 	})
 	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	for _, err := range layout.Errors {
@@ -190,6 +193,7 @@ func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) 
 		cfg := idx.config
 		cfg.RepoPrefix = pc.Repo.RepoPrefix
 		cfg.WorkspaceID = pc.Repo.WorkspaceID
+		cfg.RepositoryID = pc.Repo.RepositoryID
 		repoPrefixes = append(repoPrefixes, pc.Repo.RepoPrefix)
 		repoConfigs = append(repoConfigs, RepoConfig{
 			Precontext: pc,
@@ -233,6 +237,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.rootPath = absRoot
 	idx.repoPrefix = pc.Repo.RepoPrefix
 	idx.workspaceID = pc.Repo.WorkspaceID
+	idx.repositoryID = pc.Repo.RepositoryID
 	contextRebuilt, err := idx.prepareContextContract(ctx)
 	if err != nil {
 		return nil, err

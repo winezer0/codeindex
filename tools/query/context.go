@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/others/dataflow"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
@@ -21,7 +22,8 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 	if query == "" {
 		query = req.Query
 	}
-	n, err := s.resolveNode(ctx, query)
+	filter := requestScopeFilter(req.WorkspaceID, req.RepositoryID, req.RepoPrefix, req.ProjectID, req.ScopeID, req.Package, req.Language)
+	n, err := s.resolveNodeWithFilter(ctx, query, filter)
 	if err != nil {
 		return toolscontract.SymbolContextResult{}, err
 	}
@@ -38,15 +40,23 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 	if err != nil {
 		return toolscontract.SymbolContextResult{}, err
 	}
-	callers, err := s.nodesFromEdges(ctx, inEdges, true, basetypes.EdgeCalls, limit)
+	inEdges, err = filterEdgesByScope(ctx, s.store, inEdges, filter)
 	if err != nil {
 		return toolscontract.SymbolContextResult{}, err
 	}
-	callees, err := s.nodesFromEdges(ctx, outEdges, false, basetypes.EdgeCalls, limit)
+	outEdges, err = filterEdgesByScope(ctx, s.store, outEdges, filter)
 	if err != nil {
 		return toolscontract.SymbolContextResult{}, err
 	}
-	dataFlows, err := s.symbolDataflowEdges(ctx, n.ID, inEdges, outEdges, limit)
+	callers, err := s.nodesFromEdges(ctx, inEdges, true, basetypes.EdgeCalls, limit, filter)
+	if err != nil {
+		return toolscontract.SymbolContextResult{}, err
+	}
+	callees, err := s.nodesFromEdges(ctx, outEdges, false, basetypes.EdgeCalls, limit, filter)
+	if err != nil {
+		return toolscontract.SymbolContextResult{}, err
+	}
+	dataFlows, err := s.symbolDataflowEdges(ctx, n.ID, inEdges, outEdges, limit, filter)
 	if err != nil {
 		return toolscontract.SymbolContextResult{}, err
 	}
@@ -58,7 +68,7 @@ func (s *Service) GetSymbolContext(ctx context.Context, req toolscontract.Symbol
 		Callees:   callees,
 		DataFlows: dataFlows,
 	}
-	queryNodes, err := readNodesByName(ctx, s.store, req.Query)
+	queryNodes, err := readScopedTextNodes(ctx, s.store, req.Query, filter)
 	if err != nil {
 		return toolscontract.SymbolContextResult{}, err
 	}
@@ -74,6 +84,7 @@ func (s *Service) nodesFromEdges(
 	useFrom bool,
 	kind basetypes.EdgeKind,
 	limit int,
+	filter toolscontract.ScopeFilter,
 ) ([]toolscontract.NodeInfo, error) {
 	out := make([]toolscontract.NodeInfo, 0, min(len(edges), limit))
 	seen := make(map[string]bool, len(edges))
@@ -93,7 +104,7 @@ func (s *Service) nodesFromEdges(
 		if err != nil {
 			return nil, err
 		}
-		if n != nil {
+		if nodeMatchesScopeFilter(n, filter) {
 			out = append(out, nodeInfo(n))
 		}
 		if len(out) >= limit {
@@ -129,7 +140,17 @@ func (s *Service) symbolDataflowEdges(
 	inEdges []*basetypes.Edge,
 	outEdges []*basetypes.Edge,
 	limit int,
+	filter toolscontract.ScopeFilter,
 ) ([]toolscontract.EdgeInfo, error) {
+	var err error
+	inEdges, err = filterEdgesByScope(ctx, s.store, inEdges, filter)
+	if err != nil {
+		return nil, err
+	}
+	outEdges, err = filterEdgesByScope(ctx, s.store, outEdges, filter)
+	if err != nil {
+		return nil, err
+	}
 	out := dataflowEdges(inEdges, outEdges, limit)
 	if len(out) >= limit {
 		return out, nil
@@ -149,12 +170,16 @@ func (s *Service) symbolDataflowEdges(
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, dataflowEdges(inEdges, outEdges, limit-len(out))...)
+		scoped, scopeErr := dataflowEdgesForScope(ctx, s.store, inEdges, outEdges, limit-len(out), filter)
+		if scopeErr != nil {
+			return nil, scopeErr
+		}
+		out = append(out, scoped...)
 		if len(out) >= limit {
 			return out, nil
 		}
 	}
-	outEdges, err := readOutEdges(ctx, s.store, nodeID)
+	outEdges, err = readOutEdges(ctx, s.store, nodeID)
 	if err != nil {
 		return nil, err
 	}
@@ -170,10 +195,26 @@ func (s *Service) symbolDataflowEdges(
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, dataflowEdges(inEdges, outEdges, limit-len(out))...)
+		scoped, scopeErr := dataflowEdgesForScope(ctx, s.store, inEdges, outEdges, limit-len(out), filter)
+		if scopeErr != nil {
+			return nil, scopeErr
+		}
+		out = append(out, scoped...)
 		if len(out) >= limit {
 			return out, nil
 		}
 	}
 	return out, nil
+}
+
+func dataflowEdgesForScope(ctx context.Context, store graph_store.ContextReader, inEdges, outEdges []*basetypes.Edge, limit int, filter toolscontract.ScopeFilter) ([]toolscontract.EdgeInfo, error) {
+	inEdges, err := filterEdgesByScope(ctx, store, inEdges, filter)
+	if err != nil {
+		return nil, err
+	}
+	outEdges, err = filterEdgesByScope(ctx, store, outEdges, filter)
+	if err != nil {
+		return nil, err
+	}
+	return dataflowEdges(inEdges, outEdges, limit), nil
 }

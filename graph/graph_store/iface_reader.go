@@ -42,7 +42,7 @@ type ContextGraphReader interface {
 }
 
 // ContextQueryReader is the strict graph-read contract consumed by GraphQuery.
-// It deliberately contains no synchronous or compatibility methods.
+// It deliberately contains no synchronous methods.
 type ContextQueryReader interface {
 	ContextGraphReader
 }
@@ -57,13 +57,9 @@ type ContextReader interface {
 	GetNodeByQualNameContext(context.Context, string) (*basetypes.Node, error)
 	GetNodesByQualNamesContext(context.Context, []string) (map[string]*basetypes.Node, error)
 	FindNodesByNameContext(context.Context, string) ([]*basetypes.Node, error)
-	FindNodesByNameInRepoContext(context.Context, string, string) ([]*basetypes.Node, error)
 	FindNodesByNameContainingContext(context.Context, string, int) ([]*basetypes.Node, error)
 	FindNodesByNamesContext(context.Context, []string) (map[string][]*basetypes.Node, error)
 	GetFileNodesContext(context.Context, string) ([]*basetypes.Node, error)
-	GetRepoNodesContext(context.Context, string) ([]*basetypes.Node, error)
-	RepoPrefixesContext(context.Context) ([]string, error)
-	GetRepoEdgesContext(context.Context, string) ([]*basetypes.Edge, error)
 	NodesByKindContext(context.Context, basetypes.NodeKind) ([]*basetypes.Node, error)
 	EdgesByKindContext(context.Context, basetypes.EdgeKind) ([]*basetypes.Edge, error)
 	EdgesWithUnresolvedTargetContext(context.Context) ([]*basetypes.Edge, error)

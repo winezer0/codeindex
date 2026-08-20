@@ -3,6 +3,7 @@ package graph_store
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -20,5 +21,5 @@ type MutationWriter interface {
 	SetEdgeProvenanceBatchContext(context.Context, []EdgeProvenanceUpdate) (int, error)
 	RemoveEdgeContext(context.Context, string, string, basetypes.EdgeKind) (bool, error)
 	EvictFileContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
-	EvictRepoContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
+	EvictRepoContext(context.Context, scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error)
 }

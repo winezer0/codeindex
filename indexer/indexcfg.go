@@ -40,11 +40,13 @@ type IndexConfig struct {
 	// TransformRules is a list of content transform rules, applied in declared order.
 	TransformRules []TransformRule
 
-	// RepoPrefix is the repository prefix in multi-repo mode; empty in single-repo mode.
-	// All node IDs and file paths will be prefixed with this value.
+	// RepoPrefix is the repository display label in multi-repo mode; it never
+	// becomes part of a node ID or repository-relative file path.
 	RepoPrefix string
 	// WorkspaceID is the hard-boundary slug of the graph, identifying the owning workspace.
 	WorkspaceID string
+	// RepositoryID is the stable repository isolation key within WorkspaceID.
+	RepositoryID string
 
 	// EnableFuncShape controls whether to keep function parameter/generic parameter/closure nodes.
 	EnableFuncShape bool
