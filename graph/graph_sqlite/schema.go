@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS edges (
     confidence_label TEXT NOT NULL DEFAULT '',
     origin           TEXT NOT NULL DEFAULT '',
     cross_repo       INTEGER NOT NULL DEFAULT 0,
-    via              TEXT NOT NULL DEFAULT '',
+    vias             TEXT NOT NULL DEFAULT '[]',
     arg_count        TEXT NOT NULL DEFAULT '',
     meta             BLOB,
     UNIQUE(from_id, to_id, kind, file_path, line, arg_count)

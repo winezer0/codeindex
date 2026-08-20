@@ -237,7 +237,7 @@ func newAnalysisStore() *graph_memory.Graph {
 
 func frameworkEntry(from, to string) *basetypes.Edge {
 	entry := edge(from, to, basetypes.EdgeFrameworkEntry, 1)
-	entry.Vias = basetypes.ViaFrameworkEntry
+	entry.Vias = []string{basetypes.ViaFrameworkEntry}
 	return entry
 }
 

@@ -10,7 +10,7 @@ func TestObserveStatsCountsProjectionByKindOnly(t *testing.T) {
 	stats := QueryStats{}
 	observeStats(&stats, []*basetypes.Edge{
 		{From: "abstract", To: "concrete", Kind: basetypes.EdgeDispatchesTo},
-		{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, Vias: basetypes.ViaGRPCStub},
+		{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, Vias: []string{basetypes.ViaGRPCStub}},
 	})
 
 	if stats.ProjectionEdges != 1 {

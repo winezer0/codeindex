@@ -288,11 +288,23 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		IsResolved: true,
 	}
 	fallback := ctx.nodeByID[e.From]
+	if fallback == nil {
+		var err error
+		fallback, err = graph_store.ReadNodeStrict(ctx.context, r.graph, e.From)
+		if err != nil {
+			return false, err
+		}
+	}
 	// Builtin methods keep their canonical package identity. Only inherit the
 	// caller scope here; inheriting the caller package would change IDs such as
 	// java.lang.Runtime.exec and defeat the builtin-method split.
 	if toNode.ScopeID == "" && fallback != nil {
 		toNode.ScopeID = fallback.ScopeID
+	}
+	if toNode.ScopeID == "" && e.Meta != nil {
+		if scopeID, ok := e.Meta[basetypes.MetaScopeID].(string); ok {
+			toNode.ScopeID = scopeID
+		}
 	}
 	if language == "" && fallback != nil {
 		language = fallback.Language

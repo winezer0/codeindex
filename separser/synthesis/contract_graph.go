@@ -99,7 +99,7 @@ func newContractEdge(c contractmodel.Contract, to string, kind basetypes.EdgeKin
 		Line:       c.Line,
 		Confidence: confidence,
 		Origin:     basetypes.OriginTierByEdge(kind, confidence, ""),
-		Vias:        basetypes.ViaContracts,
+		Vias:       []string{basetypes.ViaContracts},
 		Meta: map[string]any{
 			basetypes.MetaContractID:     c.ID,
 			basetypes.MetaContractNodeID: contractmodel.ContractNodeID(c),

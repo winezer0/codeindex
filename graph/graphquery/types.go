@@ -103,7 +103,7 @@ type RelationContext struct {
 	Family           basetypes.RelationFamily
 	Origin           string
 	Confidence       float64
-	Via              string
+	Vias             []string
 	SourceFile       string
 	Line             int
 	IsUnresolved     bool

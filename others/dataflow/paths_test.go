@@ -75,13 +75,13 @@ func TestEngineFindPathsPreservesViaEvidence(t *testing.T) {
 	graph := newGraphWithNodes("S", "T")
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "S", To: "T", Kind: basetypes.EdgeArgOf,
-		SourceFile: "test.go", Origin: basetypes.OriginASTResolved, Vias: basetypes.ViaGRPCStub,
+		SourceFile: "test.go", Origin: basetypes.OriginASTResolved, Vias: []string{basetypes.ViaGRPCStub},
 	})
 
 	result := mustFindPaths(t, New(graph), Query{SourceIDs: []string{"S"}, TargetIDs: []string{"T"}})
 
 	require.Len(t, result.Paths, 1)
-	assert.Equal(t, basetypes.ViaGRPCStub, result.Paths[0].Edges[0].Vias)
+	assert.Equal(t, []string{basetypes.ViaGRPCStub}, result.Paths[0].Edges[0].Vias)
 }
 
 // TestEngineFindPathsRejectsMissingNodes 验证查询不会为不存在的节点生成零跳路径。

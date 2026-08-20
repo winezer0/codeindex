@@ -27,7 +27,7 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 				continue
 			}
 			if depth >= policy.MaxDepth {
-				addGap(CallPathGap{Code: "max_depth", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: edge.Vias, Truncated: true, LowerBound: intPointer(policy.MaxDepth + 1)})
+				addGap(CallPathGap{Code: "max_depth", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), Truncated: true, LowerBound: intPointer(policy.MaxDepth + 1)})
 				result.Truncated = true
 				result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_depth")
 				continue
@@ -61,7 +61,7 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 			nextID := candidate.nextID
 			if nodes[nextID] == nil {
 				edge := candidate.edge
-				addGap(CallPathGap{Code: "external_boundary", From: edge.From, To: edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: edge.Vias, EvidenceEdges: evidenceEdges(edge, policy)})
+				addGap(CallPathGap{Code: "external_boundary", From: edge.From, To: edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidenceEdges(edge, policy)})
 				continue
 			}
 			if _, seen := distances[nextID]; seen {

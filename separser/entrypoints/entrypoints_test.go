@@ -309,7 +309,7 @@ func requireEntryEdge(t *testing.T, result *basetypes.ExtractionResult, target *
 		if edge == nil || edge.Kind != basetypes.EdgeFrameworkEntry {
 			continue
 		}
-		if edge.To != target.ID || edge.Vias != basetypes.ViaFrameworkEntry {
+		if edge.To != target.ID || len(edge.Vias) != 1 || edge.Vias[0] != basetypes.ViaFrameworkEntry {
 			continue
 		}
 		if got, ok := edge.Meta[MetaEntryKinds].([]string); ok && len(got) == 1 && got[0] == kind {

@@ -43,7 +43,7 @@ type EdgeInfo struct {
 	Line       int                `json:"line,omitempty"`
 	Origin     string             `json:"origin,omitempty"`
 	Tier       string             `json:"tier,omitempty"`
-	Via        string             `json:"via,omitempty"`
+	Vias       []string           `json:"vias,omitempty"`
 }
 
 // StatusResult describes the currently loaded graph database product.
@@ -302,7 +302,7 @@ type Gap struct {
 	Kind             basetypes.EdgeKind `json:"kind,omitempty"`
 	Origin           string             `json:"origin,omitempty"`
 	Tier             string             `json:"tier,omitempty"`
-	Via              string             `json:"via,omitempty"`
+	Vias             []string           `json:"vias,omitempty"`
 	DispatchReason   string             `json:"dispatch_reason,omitempty"`
 	EvidenceEdges    []EdgeInfo         `json:"evidence_edges,omitempty"`
 	CandidateNodeIDs []string           `json:"candidate_node_ids,omitempty"`

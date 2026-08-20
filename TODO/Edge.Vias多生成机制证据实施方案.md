@@ -1,12 +1,12 @@
 # Edge.Vias 多生成机制证据实施方案
 
-状态：待独立实施
+状态：核心实现完成；三仓库相关测试通过，mgsast 全量测试仍受既有环境/测试数据问题影响
 
 ## 实施前修订
 
 本方案按以下约束实施：
 
-1. `NormalizeVias`、`MergeVias` 和 `CloneVias` 放在 `parser/graphrelations`，作为跨 parser、Memory、SQLite 和 resolver 的关系合并工具；不放入 `basetypes`，避免基础模型包承担存储合并职责，也避免依赖方向反转。
+1. `NormalizeVias`、`MergeVias` 和 `CloneVias` 放在 parser 的 `basetypes`，作为 Edge 模型层的基础集合操作；`graphrelations`、Memory、SQLite 和 resolver 直接复用，避免维护两套算法并保持依赖方向单向。
 2. `Vias` 的规范结果由存储层和统一关系写入层保证。调用方传入的 `Edge` 不要求在所有后端中被原地回写；测试应以最终存储结果为准。
 3. 所有写入入口必须遵循同一合并规则，不得只覆盖 `AddEdge`/`AddBatch`：包括 `Reindex`、`ReindexEdges`、ShadowBatch、`PersistEdgeAttributes` 以及 Memory/SQLite 的 upsert 路径。
 4. SQLite schema 从 `via` 切换到 `vias` 后不提供旧数据库迁移。实施前必须删除并重建开发数据库，并通过关闭后重新打开测试确认数据完整性。
@@ -65,7 +65,7 @@ Vias []string `json:"vias,omitempty"`
 4. 按字典序排序。
 5. 空集合统一为 `nil`。
 
-建议在 `parser/graphrelations` 提供：
+建议在 parser 的 `basetypes` 提供：
 
 ```go
 func NormalizeVias(vias []string) []string
@@ -128,7 +128,7 @@ SQLite 写入前在 Go 中合并并编码规范化 Vias。批量写入、Reindex
 
 ## 六、属性更新边界
 
-1. AddEdge、AddBatch、Reindex、ReindexEdges 和 ShadowBatch 负责合并 Vias，且必须复用 `graphrelations.MergeVias`。
+1. AddEdge、AddBatch、Reindex、ReindexEdges 和 ShadowBatch 负责合并 Vias，且必须复用 `basetypes.MergeVias`。
 2. `PersistEdgeAttributesContext` 不得用旧 Edge 快照降低或清空数据库 Vias；属性更新必须读取当前持久化值并执行并集更新。
 3. 如果业务需要后置增加机制，提供显式接口：
 
@@ -179,7 +179,7 @@ JSON 输出从：
 
 ## 九、实施顺序
 
-1. 在 `graphrelations` 增加 `NormalizeVias`、`MergeVias`、`CloneVias` 及测试，验证交换律、结合律、幂等性和输入切片不被修改。
+1. 在 `basetypes` 增加 `NormalizeVias`、`MergeVias`、`CloneVias` 及测试，验证交换律、结合律、幂等性和输入切片不被修改。
 2. 修改 `Edge` 数据模型和 parser 全部写入点。
 3. 修改 Memory 存储并完成 AddEdge、AddBatch、Reindex、ReindexEdges、ShadowBatch 和属性更新的一致性测试。
 4. 修改 SQLite schema、codec 和所有写入路径；删除并重建旧数据库，完成关闭/重开测试。

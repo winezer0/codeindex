@@ -190,7 +190,7 @@ func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*bas
 		switch edge.Kind {
 		case basetypes.EdgeReads, basetypes.EdgeWrites:
 			if p.isFieldTarget(ctx, edge.To) {
-				result = appendDerivedEdge(result, seen, derivedFactEdge(edge, edge.From, edge.To, basetypes.EdgeAccessesField, "query-access"))
+				result = appendDerivedEdge(result, seen, derivedFactEdge(edge, edge.From, edge.To, basetypes.EdgeAccessesField))
 			}
 		}
 	}
@@ -198,7 +198,7 @@ func (p *DerivedProjector) project(ctx context.Context, primary, opposite []*bas
 		if edge == nil || edge.Kind != basetypes.EdgeTests {
 			continue
 		}
-		result = appendDerivedEdge(result, seen, derivedFactEdge(edge, edge.To, edge.From, basetypes.EdgeCoveredBy, "query-coverage"))
+		result = appendDerivedEdge(result, seen, derivedFactEdge(edge, edge.To, edge.From, basetypes.EdgeCoveredBy))
 	}
 	return result
 }
@@ -208,9 +208,9 @@ func (p *DerivedProjector) isFieldTarget(ctx context.Context, nodeID string) boo
 	return err == nil && node != nil && node.Kind == basetypes.KindField
 }
 
-func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.EdgeKind, via string) *basetypes.Edge {
+func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	clone := *source
-	clone.From, clone.To, clone.Kind, clone.Vias = from, to, kind, via
+	clone.From, clone.To, clone.Kind, clone.Vias = from, to, kind, nil
 	clone.Meta = map[string]any{basetypes.MetaDerivedFrom: source.Kind}
 	clone.ConfidenceLabel = basetypes.ConfidenceLabelFor(kind, clone.Confidence)
 	return &clone
