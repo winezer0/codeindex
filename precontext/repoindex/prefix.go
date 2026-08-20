@@ -2,6 +2,7 @@ package repoindex
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -61,14 +62,24 @@ func qualifyRepoInfos(workspaceRoot string, repos []RepoInfo) error {
 }
 
 func canonicalRepoPath(path string) (string, error) {
+	return canonicalRepoPathWith(path, filepath.EvalSymlinks)
+}
+
+func canonicalRepoPathWith(path string, resolveSymlinks func(string) (string, error)) (string, error) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return "", err
 	}
 	absPath = filepath.Clean(absPath)
-	resolved, err := filepath.EvalSymlinks(absPath)
+	resolved, err := resolveSymlinks(absPath)
 	if err != nil {
-		return "", err
+		if !os.IsPermission(err) {
+			return "", err
+		}
+		// Some Windows sandboxes deny final-path lookup for otherwise readable
+		// temporary directories. The absolute path remains a stable identity
+		// fallback when symlink resolution is unavailable for that reason.
+		resolved = absPath
 	}
 	resolved = filepath.Clean(resolved)
 	if runtime.GOOS == "windows" {

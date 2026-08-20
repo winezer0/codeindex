@@ -2,6 +2,7 @@ package indexer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sync"
@@ -163,6 +164,9 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 		idx.logger.Warn("precontext scan failed", zap.Error(err))
 	}
 	if len(layout.Repos) == 0 {
+		if len(layout.Errors) > 0 {
+			return nil, fmt.Errorf("scan precontext: no repositories discovered: %w", errors.Join(layout.Errors...))
+		}
 		return nil, fmt.Errorf("scan precontext: no repositories discovered")
 	}
 	if len(layout.Repos) == 1 {

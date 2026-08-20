@@ -2,6 +2,8 @@ package indexer_test
 
 import (
 	"context"
+	"io/fs"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -33,4 +35,18 @@ func TestIndexerIndexCtxRejectsCanceledContextBeforeScanning(t *testing.T) {
 	cancel()
 	_, err := idx.IndexCtx(ctx, t.TempDir())
 	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestIndexerIndexCtxPreservesPrecontextErrors(t *testing.T) {
+	idx, _ := NewIndexerForTest(t, indexer.IndexConfig{
+		DisableSemanticEnrichment: true,
+		CrashIsolation:            false,
+	})
+	defer func() { require.NoError(t, idx.Close()) }()
+
+	missingRoot := filepath.Join(t.TempDir(), "missing-repository")
+	_, err := idx.IndexCtx(t.Context(), missingRoot)
+
+	require.Error(t, err)
+	require.ErrorIs(t, err, fs.ErrNotExist)
 }

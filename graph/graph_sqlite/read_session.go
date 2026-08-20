@@ -198,6 +198,8 @@ func (r *readSessionReader) QueryNodesContext(ctx context.Context, query graph_s
 	return r.store.QueryNodesContext(ctx, query)
 }
 
+var _ graph_store.ContextNodeQueryReader = (*readSessionReader)(nil)
+
 // FindImportBindingInScopeContext reads one binding from this read snapshot.
 func (r *readSessionReader) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	ctx, err := r.bind(ctx)

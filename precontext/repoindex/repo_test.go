@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -722,6 +724,23 @@ func TestBuildRepoPrefix_UsesWorkspaceRelativeRealpath(t *testing.T) {
 	got, err := BuildRepoPrefix("api", workspaceRoot, repoRoot)
 	require.NoError(t, err)
 	assert.Equal(t, "api|services/api", got)
+}
+
+func TestBuildRepoPrefixFallsBackWhenSymlinkResolutionIsDenied(t *testing.T) {
+	workspaceRoot := t.TempDir()
+	repoRoot := filepath.Join(workspaceRoot, "repo")
+	require.NoError(t, os.MkdirAll(repoRoot, 0755))
+
+	permissionErr := &os.PathError{Op: "evalsymlinks", Path: workspaceRoot, Err: os.ErrPermission}
+	got, err := canonicalRepoPathWith(workspaceRoot, func(string) (string, error) {
+		return "", permissionErr
+	})
+	require.NoError(t, err)
+	expected := filepath.Clean(workspaceRoot)
+	if runtime.GOOS == "windows" {
+		expected = strings.ToLower(expected)
+	}
+	assert.Equal(t, expected, got)
 }
 
 func TestBuildRepoPrefix_DistinguishesSameNameAtDifferentRoots(t *testing.T) {

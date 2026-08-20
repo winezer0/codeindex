@@ -1102,3 +1102,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Builtin matching now rejects file-backed targets and never infers a package when a non-empty package hint disagrees; the standalone Go builtin attribution pass uses the same filter before rewriting calls.
 - Ambiguous same-callsite argument edges remain in the graph and increment `CleanupSkipped`; pipeline runs emit one aggregated English debug log for non-zero filtering.
 - Cross-repository call candidates reuse the resolver's `ArityRange` intersection filter before repository/workspace selection, so known-incompatible overloads cannot be selected while candidates with missing arity metadata remain eligible.
+
+## 2026-08-20 Windows temporary-root repository discovery
+
+- Windows sandboxes may deny `filepath.EvalSymlinks` for otherwise readable test temporary directories.
+- `canonicalRepoPath` now falls back to the normalized absolute path only for permission errors; missing or invalid paths still fail normally.
+- `Indexer.IndexCtx` now preserves precontext layout errors when repository discovery returns an empty layout instead of hiding them behind a generic message.
+- Existing single-file and no-manifest repository tests remain the regression coverage for this behavior.
