@@ -37,3 +37,4 @@ go.work.sum
 *.json
 *.sqlite
 /.gocache*
+/.go-build-cache
