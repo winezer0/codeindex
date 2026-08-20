@@ -67,6 +67,56 @@ func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
 	}
 }
 
+// TestDerivedProjectorDeduplicatesLogicalEdges keeps one edge per projection identity.
+func TestDerivedProjectorDeduplicatesLogicalEdges(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	for _, node := range []*basetypes.Node{
+		{ID: "fn", Kind: basetypes.KindFunction},
+		{ID: "field", Kind: basetypes.KindField},
+		{ID: "callee", Kind: basetypes.KindFunction},
+		{ID: "iface", Kind: basetypes.KindType},
+		{ID: "test-a", Kind: basetypes.KindFunction},
+		{ID: "test-b", Kind: basetypes.KindFunction},
+	} {
+		if err := graph.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edge := range []*basetypes.Edge{
+		{From: "fn", To: "field", Kind: basetypes.EdgeReads, SourceFile: "a.go", Line: 1},
+		{From: "fn", To: "field", Kind: basetypes.EdgeWrites, SourceFile: "b.go", Line: 2},
+		{From: "fn", To: "callee", Kind: basetypes.EdgeCalls, CrossRepo: true, SourceFile: "a.go", Line: 3},
+		{From: "fn", To: "callee", Kind: basetypes.EdgeCalls, CrossRepo: true, SourceFile: "b.go", Line: 4},
+		{From: "fn", To: "iface", Kind: basetypes.EdgeImplements, CrossRepo: true, SourceFile: "a.go", Line: 5},
+		{From: "fn", To: "iface", Kind: basetypes.EdgeImplements, CrossRepo: true, SourceFile: "b.go", Line: 6},
+		{From: "test-a", To: "fn", Kind: basetypes.EdgeTests, SourceFile: "test_a.go", Line: 1},
+		{From: "test-a", To: "fn", Kind: basetypes.EdgeTests, SourceFile: "test_b.go", Line: 1},
+	} {
+		if err := graph.AddEdgeContext(ctx, edge); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	projector := newContextDerivedProjector(graph)
+	projected, err := projector.OutgoingContext(ctx, "fn", Policy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := make(map[basetypes.EdgeKind]int)
+	for _, edge := range projected {
+		counts[edge.Kind]++
+	}
+	for _, kind := range []basetypes.EdgeKind{
+		basetypes.EdgeAccessesField,
+		basetypes.EdgeCoveredBy,
+	} {
+		if counts[kind] != 1 {
+			t.Fatalf("projection %s count = %d, edges = %#v", kind, counts[kind], projected)
+		}
+	}
+}
+
 // TestRouteProjectionDoesNotPersistReverseEdges verifies query projection leaves graph facts unchanged.
 func TestRouteProjectionDoesNotPersistReverseEdges(t *testing.T) {
 	ctx := context.Background()
@@ -230,20 +280,6 @@ func TestDerivedRelationProjectionRequiresPreciseTargets(t *testing.T) {
 		if err != nil || len(result.Paths) != 0 {
 			t.Fatalf("unexpected %s projection = %+v, error = %v", test.kind, result, err)
 		}
-	}
-}
-
-func TestCallsDoNotProjectProcessCapability(t *testing.T) {
-	graph := graph_memory.New()
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn", Kind: basetypes.KindFunction})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "exec", Kind: basetypes.KindFunction, QualName: "os/exec.Command"})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn", To: "exec", Kind: basetypes.EdgeCalls})
-	result, err := mustQueryEngine(t, graph).QueryContext(context.Background(), QueryRequest{
-		Starts: []string{"fn"}, Targets: []string{"exec"},
-		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeExecutesProcess}, MaxDepth: 1},
-	})
-	if err != nil || len(result.Paths) != 0 {
-		t.Fatalf("unexpected process capability projection = %+v, error = %v", result, err)
 	}
 }
 

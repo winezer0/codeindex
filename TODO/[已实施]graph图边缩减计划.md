@@ -57,17 +57,11 @@ EdgeReturnsTo
 
 | 边 | 当前来源 | 处理方案 | 优先级 |
 |---|---|---|---|
-| `EdgeOverrides` | `EdgeExtends`/`EdgeImplements` + 方法匹配 | 建立 `DispatchIndex`，查询时动态展开 | P0 |
 | `EdgeAccessesField` | `EdgeReads` + `EdgeWrites` | 查询时合并读写关系 | P0 |
-| `EdgeExecutesProcess` | 已知进程 API 的 `EdgeCalls` | 使用 sink/capability 索引判断 | P0 |
-| `EdgeCrossRepoCalls` | `EdgeCalls` + `CrossRepo` 标记 | 使用基础边的 `CrossRepo` 字段过滤 | P0 |
-| `EdgeCrossRepoImplements` | `EdgeImplements` + `CrossRepo` 标记 | 同上 | P0 |
-| `EdgeCrossRepoExtends` | `EdgeExtends` + `CrossRepo` 标记 | 同上 | P0 |
 | `EdgeRouteDispatches` | 路由型 `EdgeProvides` 的反向投影 | 默认不落盘，查询时生成 route → handler 结果 | P1 |
 | `EdgeCoveredBy` | `EdgeTests` 的反向关系 | 使用反向索引查询 | P1 |
 | `EdgeTests` | 测试识别 + `EdgeCalls` 的启发式关系 | 可选缓存；非安全调用图基础边 | P1 |
 | `EdgeSemanticallyRelated` | `EdgeSimilarTo` 的图扩散 | 移至可选相似度索引 | P2 |
-| `EdgeBridges` | 契约匹配后的分组关系 | 使用契约分组索引；需要展示时再投影 | P2 |
 
 ## 3. 重点关系的目标语义
 
@@ -201,11 +195,9 @@ QueryTestCoverage
 
 优先停止生成：
 
-1. `EdgeOverrides`；
-2. `EdgeAccessesField`；
-3. `EdgeExecutesProcess`；
-4. `EdgeCrossRepo*`；
-5. `EdgeRouteDispatches`。
+1. `EdgeAccessesField`；
+2. `EdgeCrossRepo*`；
+4. `EdgeRouteDispatches`。
 
 每一步都必须先保证对应查询仍能得到相同语义结果，再删除生成逻辑。
 
@@ -249,7 +241,7 @@ QueryTestCoverage
 route → handler → calls → value_flow/arg_of/returns_to → sink
 ```
 
-不能仅因为 `route_dispatches` 或 `executes_process` 投影边不存在，就判定链路不可达。
+不能仅因为 `route_dispatches` 投影边不存在，就判定链路不可达；进程执行语义直接使用 `EdgeCalls`。
 
 ## 8. 最终目标
 
@@ -269,14 +261,14 @@ child ──Extends──> parent
 route ──RouteDispatches──> handler
 interface method ──Dispatches──> concrete method
 function ──AccessesField──> field
-function ──ExecutesProcess──> process capability
+function ──Calls──> process API
 ```
 
 这样可以降低图规模，避免重复关系和错误路径，同时保留代码审计所需的调用、类型和数据流证据。
 
 ## 9. 当前实施状态
 
-P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`ExecutesProcess`、`CrossRepo*`、`RouteDispatches` 和 `CoveredBy` 均改为查询期投影或基础边过滤。parser、resolver、semantic、规则扫描与 WebUI 消费者已经迁移。存储层禁止新增这些投影边。
+P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`CrossRepo*`、`RouteDispatches` 和 `CoveredBy` 均改为查询期投影或基础边过滤；进程执行语义统一使用基础 `EdgeCalls`，不再保留额外进程能力关系。parser、resolver、semantic、规则扫描与 WebUI 消费者已经迁移。存储层禁止新增这些投影边。
 
-`EdgeTests`、`EdgeMatches` 和 `EdgeBridges` 仍作为独立权威分析结果保留：它们包含测试识别、跨服务匹配和契约分组信息，不能仅由邻接方向无损恢复。`EdgeSemanticallyRelated` 当前没有生产生成器，因此无需执行数据迁移。
+`EdgeTests` 和 `EdgeMatches` 仍作为独立权威分析结果保留：它们包含测试识别和跨服务契约匹配信息，不能仅由邻接方向无损恢复。跨仓库调用、实现和继承统一使用基础边的 `CrossRepo` 字段，不再维护专用 `EdgeCrossRepo*` 边。契约桥接节点与 `EdgeBridges` 已移除。`EdgeSemanticallyRelated` 当前没有生产生成器，因此无需执行数据迁移。
 > RouteDispatches note: `route_dispatches` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.

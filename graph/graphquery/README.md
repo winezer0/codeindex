@@ -458,4 +458,4 @@ RenderText / RenderMarkdown / RenderJSON
 - `ReturnBestPairs` 和 `ReturnShortestPair` 会合并同一 source/sink 对的多条线路；需要保留分支时使用 `ReturnTopPaths`。
 - 模糊 Seed 可能产生多个候选或误匹配，应结合 import、调用上下文、包名、类型名和最低分数约束。
 - 源码展示依赖节点的文件路径和行号；没有位置信息时只能返回节点元信息。
-- 路由分发和接口分派是查询时关系，不代表数据库中存在对应的持久化 `EdgeRouteDispatches` 或 `EdgeOverrides` 边。
+- 路由分发和接口分派是查询时关系，不代表数据库中存在对应的持久化 `EdgeRouteDispatches` 边。

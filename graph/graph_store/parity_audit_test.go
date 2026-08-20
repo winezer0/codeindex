@@ -22,7 +22,6 @@ import (
 //	parity_audit_test.go:77: schema-parity audit found 6 orphan kind(s) — wire emitter or remove from schema:
 //	       EdgeKind.EdgeCoChange declared at internal\graph\edge_kind.go:432
 //	       EdgeKind.EdgeCoveredBy declared at internal\graph\edge_kind.go:237
-//	       EdgeKind.EdgeExecutesProcess declared at internal\graph\edge_kind.go:171
 //	       EdgeKind.EdgeSemanticallyRelated declared at internal\graph\edge_kind.go:420
 //	       EdgeKind.EdgeSimilarTo declared at internal\graph\edge_kind.go:409
 //	       NodeKind.KindBuiltin declared at internal\graph\node_kind.go:68
@@ -133,10 +132,6 @@ var reservedKinds = map[string]bool{
 	// is planned to be wired as a coverage enricher; currently only the type constant is
 	// retained.
 	"EdgeCoveredBy": true,
-	// EdgeExecutesProcess: external-process-spawning edges, auto-derived from EdgeCalls
-	// whose target is a process-type node. Process-node emission is not yet ready, so
-	// the derived edge is deferred accordingly.
-	"EdgeExecutesProcess": true,
 	// EdgeSemanticallyRelated: graph diffusion smoothing relation edges produced after
 	// clone detection. Depends on the synthesis result of EdgeSimilarTo; its emit shares
 	// the same pipeline and is deferred in sync.

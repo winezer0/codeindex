@@ -60,6 +60,41 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 	require.ErrorIs(t, err, graph_store.ErrProjectionEdgePersistence)
 }
 
+// TestMutationContextRejectsProjectionEdgesAcrossWritePaths protects SQLite mutation boundaries.
+func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
+	store, err := Open(filepath.Join(t.TempDir(), "projection-paths.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	ctx := context.Background()
+	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo}
+	oldKey := basetypes.EdgeKeyOf(edge)
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{"add-batch", func() error { return store.AddBatchContext(ctx, nil, []*basetypes.Edge{edge}) }},
+		{"set-provenance", func() error {
+			_, err := store.SetEdgeProvenanceContext(ctx, edge, basetypes.OriginLSPResolved)
+			return err
+		}},
+		{"persist-attributes", func() error { return store.PersistEdgeAttributesContext(ctx, edge) }},
+		{"reindex", func() error { return store.ReindexEdgeByKeyContext(ctx, oldKey, edge) }},
+		{"reindex-batch", func() error {
+			return store.ReindexEdgesContext(ctx, []graph_store.EdgeReindex{{Edge: edge, OldKey: &oldKey}})
+		}},
+		{"provenance-batch", func() error {
+			_, err := store.SetEdgeProvenanceBatchContext(ctx, []graph_store.EdgeProvenanceUpdate{{Edge: edge}})
+			return err
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.call()
+			require.ErrorIs(t, err, graph_store.ErrProjectionEdgePersistence)
+		})
+	}
+}
+
 func TestProjectionRevisionChangesAfterMutation(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "revision.sqlite"))
 	require.NoError(t, err)

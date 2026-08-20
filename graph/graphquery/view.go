@@ -4,7 +4,6 @@ import (
 	"context"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -270,7 +269,10 @@ func projectionEvidence(edge *basetypes.Edge) bool {
 	if edge == nil {
 		return false
 	}
-	return edge.Via == basetypes.ViaRouteProjection || edge.Via == "query-dispatch" || strings.HasPrefix(edge.Via, "query-")
+	if edge.Meta != nil && edge.Meta[basetypes.MetaDerivedFrom] != nil {
+		return true
+	}
+	return edge.Via == "query-dispatch"
 }
 
 func edgeEvidenceKey(edge *basetypes.Edge) string {

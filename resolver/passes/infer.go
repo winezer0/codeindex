@@ -2,7 +2,6 @@ package passes
 
 import (
 	"context"
-	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -10,9 +9,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
-
-// ErrQueryTimeProjection reports a relation that is no longer persisted.
-var ErrQueryTimeProjection = errors.New("resolver: relation is derived by graphquery at query time")
 
 // InferImplements detects interface implementations from method sets.
 // For each type node, compare its method set against known interfaces.
@@ -114,15 +110,6 @@ func trailingPackageName(pkg string) string {
 		pkg = pkg[idx+1:]
 	}
 	return pkg
-}
-
-// InferOverrides is retained for source compatibility and fails explicitly.
-// DispatchIndex derives method dispatch from Implements/Extends and ownership.
-func InferOverrides(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
-	if err := ctx.Err(); err != nil {
-		return 0, err
-	}
-	return 0, ErrQueryTimeProjection
 }
 
 type relationshipIndex struct {

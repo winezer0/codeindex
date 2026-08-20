@@ -86,7 +86,7 @@ route_dispatches
 dispatches_to
 ```
 
-`executes_process` 由基础 `calls` 和 CapabilityIndex 查询时判断；跨仓库调用使用基础边的 `CrossRepo` 字段过滤，不保存独立 `cross_repo_*` 边。
+进程执行审计直接使用基础 `calls` 边；跨仓库调用使用基础边的 `CrossRepo` 字段过滤，不保存独立能力边或 `cross_repo_*` 边。
 
 ### 4.2 反向解析输入
 
@@ -95,7 +95,7 @@ implements
 extends
 ```
 
-这些边作为派发索引输入，不直接拼接为普通调用边。`overrides` 由它们和方法签名查询时推导，不作为长期基础输入。
+这些边作为派发索引输入，不直接拼接为普通调用边。方法级分发关系由它们和方法签名在查询时推导，不作为长期基础输入。
 
 ### 4.3 非调用流关系
 
