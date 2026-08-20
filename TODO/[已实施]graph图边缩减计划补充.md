@@ -1,5 +1,12 @@
 # Graph 图边缩减计划补充
 
+## 当前实施状态
+
+- 派生边 `EdgeAccessesField`、`EdgeCoveredBy`、`EdgeRouteDispatches`、`EdgeDispatchesTo` 仅允许查询期生成，memory 与 SQLite 的写入入口统一拒绝持久化。
+- `EdgeProvides` 由 parser 事实与 codeindex 未解析绑定共同补全，并按 `From + To + Kind` 去重；resolver 只补充缺失绑定。
+- 已清理路由注册产生的伪 `EdgeCalls`，保留 `EdgeEmits`、`EdgeProvides` 和查询期 `EdgeRouteDispatches`。
+- 既有数据库中的历史派生边不在本次范围内迁移或删除。
+
 本文档记录现有图边缩减方案完成后的遗留问题、修复顺序和验收标准。总体原则是：权威事实唯一保存，派生关系仅在查询期生成。
 
 ## 1. P0：统一查询投影去重

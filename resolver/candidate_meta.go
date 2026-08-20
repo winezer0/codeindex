@@ -33,9 +33,6 @@ func clearResolvedParserMeta(e *basetypes.Edge) bool {
 		return false
 	}
 	delete(e.Meta, basetypes.MetaResolverReason)
-	if e.Meta[basetypes.MetaResolverScope] == basetypes.ResolverScopeCodeIndex {
-		delete(e.Meta, basetypes.MetaResolverScope)
-	}
 	return true
 }
 

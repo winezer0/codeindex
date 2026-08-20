@@ -94,8 +94,7 @@ func (g *Graph) setEdgeProvenance(e *basetypes.Edge, newOrigin string) bool {
 }
 
 // persistEdgeAttributes is a no-op because Graph stores live edge pointers.
-func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {
-}
+func (g *Graph) persistEdgeAttributes(e *basetypes.Edge) {}
 
 // RemoveEdge deletes the specified edge by source, target, and kind.
 // Returns true if the edge was found and removed. When multiple edges share the same

@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/resolver/contracts"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -92,4 +94,85 @@ func TestProjectionInputsContextConcurrentBatchWritesRemainConsistent(t *testing
 		runtime.Gosched()
 	}
 	writerWG.Wait()
+}
+
+func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(filepath.Join(t.TempDir(), "projection-persistence.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	require.NoError(t, store.AddBatchContext(ctx,
+		[]*basetypes.Node{
+			{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}},
+			{ID: "handler", Kind: basetypes.KindFunction},
+			{ID: "fn", Kind: basetypes.KindFunction},
+			{ID: "field", Kind: basetypes.KindField},
+			{ID: "test", Kind: basetypes.KindFunction},
+		},
+		[]*basetypes.Edge{
+			{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
+			{From: "fn", To: "field", Kind: basetypes.EdgeReads},
+			{From: "test", To: "fn", Kind: basetypes.EdgeTests},
+		}))
+
+	engine, err := graphquery.NewContextQueryEngine(ctx, store)
+	require.NoError(t, err)
+	for _, request := range []graphquery.QueryRequest{
+		{Starts: []string{"route"}, Targets: []string{"handler"}, Policy: graphquery.Policy{MaxDepth: 1, IncludeRoutes: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}}},
+		{Starts: []string{"fn"}, Targets: []string{"field"}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeAccessesField}}},
+		{Starts: []string{"fn"}, Targets: []string{"test"}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCoveredBy}}},
+	} {
+		result, queryErr := engine.QueryContext(ctx, request)
+		require.NoError(t, queryErr)
+		require.Len(t, result.Paths, 1)
+	}
+
+	stored, err := store.AllEdgesContext(ctx)
+	require.NoError(t, err)
+	for _, edge := range stored {
+		require.False(t, basetypes.IsProjectionEdge(edge.Kind), "projection edge was persisted: %#v", edge)
+	}
+}
+
+// TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses verifies that
+// resolver retries cannot duplicate the authoritative Provides row.
+func TestResolverProvidesRemainUniqueAcrossSQLiteIncrementalPasses(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(filepath.Join(t.TempDir(), "resolver-provides.sqlite"))
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+
+	route := &basetypes.Node{
+		ID: "route-contract", Kind: basetypes.KindContract, Name: "http::GET::/users",
+		FilePath: "routes.go",
+		Meta: map[string]any{
+			basetypes.MetaContractID: "http::GET::/users",
+			basetypes.MetaType:       string(basetypes.ContractHTTP),
+			basetypes.MetaRole:       string(basetypes.ContractRoleProvider),
+			basetypes.MetaSymbolID:   "",
+			basetypes.MetaContractMeta: map[string]any{
+				basetypes.MetaRouteHandlers: []string{"GetUsers"},
+			},
+		},
+	}
+	require.NoError(t, store.AddNodeContext(ctx, route))
+	_, err = contracts.Resolve(store, contracts.Options{Context: ctx})
+	require.NoError(t, err)
+
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go"}
+	require.NoError(t, store.AddNodeContext(ctx, handler))
+	for i := 0; i < 2; i++ {
+		_, err = contracts.Resolve(store, contracts.Options{Context: ctx})
+		require.NoError(t, err)
+	}
+
+	edges, err := store.AllEdgesContext(ctx)
+	require.NoError(t, err)
+	provides := 0
+	for _, edge := range edges {
+		if edge != nil && edge.From == handler.ID && edge.To == route.ID && edge.Kind == basetypes.EdgeProvides {
+			provides++
+		}
+	}
+	require.Equal(t, 1, provides)
 }

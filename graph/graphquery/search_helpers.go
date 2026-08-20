@@ -173,7 +173,7 @@ func observeStats(stats *QueryStats, edges []*basetypes.Edge) {
 		if basetypes.IsUnresolvedTarget(edge.To) {
 			stats.UnresolvedEdges++
 		}
-		if edge.Via != "" || edge.Meta[basetypes.MetaDerivedFrom] != nil {
+		if basetypes.IsProjectionEdge(edge.Kind) {
 			stats.ProjectionEdges++
 		}
 	}

@@ -180,8 +180,143 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 	match := FindExactEdge(g, consumer.ID, provider.ID, basetypes.EdgeMatches)
 	require.NotNil(t, match)
 	require.True(t, match.CrossRepo)
-	require.Equal(t, "contracts", match.Via)
+	require.Equal(t, "contracts", match.Vias)
 	require.Nil(t, FindExactEdge(g, consumer.ID, decoy.ID, basetypes.EdgeMatches))
+}
+
+// TestMultiRepo_HTTPClientMatchesGinAcrossRepos verifies that a standard HTTP client matches a Gin route.
+func TestMultiRepo_HTTPClientMatchesGinAcrossRepos(t *testing.T) {
+	cfg := DefaultConfig()
+	providerRepo := NewRepoFixture().SetGoMod("example.com/provider").AddGoFiles(map[string]string{
+		"routes.go": `package main
+
+import "github.com/gin-gonic/gin"
+
+func registerRoutes(router *gin.Engine) {
+	router.GET("/api/xxx", getResource)
+}
+
+func getResource(*gin.Context) {}
+`,
+	})
+	consumerRepo := NewRepoFixture().SetGoMod("example.com/consumer").AddGoFiles(map[string]string{
+		"client.go": `package client
+
+import "net/http"
+
+func fetchResource() {
+	_, _ = http.Get("http://provider/api/xxx")
+}
+`,
+	})
+
+	providerPath := providerRepo.Write(t)
+	consumerPath := consumerRepo.Write(t)
+	g := graph_memory.New()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	mi := indexer.NewMultiIndexer(g, reg, zap.NewNop())
+	providerContext := precontext.Scan(precontext.ScanInput{RootPath: providerPath, RepoPrefix: "provider", WorkspaceID: "app"})
+	consumerContext := precontext.Scan(precontext.ScanInput{RootPath: consumerPath, RepoPrefix: "consumer", WorkspaceID: "app"})
+	mi.RegisterWorkspace("app", []string{providerContext.Repo.RepoPrefix, consumerContext.Repo.RepoPrefix})
+
+	result, err := mi.IndexAll(t.Context(), []indexer.RepoConfig{
+		{Precontext: providerContext, Config: cfg},
+		{Precontext: consumerContext, Config: cfg},
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, result.CrossRepoContracts)
+
+	provider := requireContractTruthNode(t, g, providerContext.Repo.RepoPrefix, "provider", "http::GET::/api/xxx")
+	consumer := requireContractTruthNode(t, g, consumerContext.Repo.RepoPrefix, "consumer", "http::GET::/api/xxx")
+	matches := FindEdgesByKind(g, basetypes.EdgeMatches)
+	require.Len(t, matches, 1)
+	require.Equal(t, consumer.ID, matches[0].From)
+	require.Equal(t, provider.ID, matches[0].To)
+	require.True(t, matches[0].CrossRepo)
+}
+
+func TestMultiRepo_HTTPConsumerVariantsMatchGinAcrossRepos(t *testing.T) {
+	tests := []struct {
+		name      string
+		consumer  string
+		wantMatch bool
+	}{
+		{
+			name: "client get",
+			consumer: `package client
+import "net/http"
+func fetch(client *http.Client) { _, _ = client.Get("http://provider/api/xxx") }`,
+			wantMatch: true,
+		},
+		{
+			name: "new request do",
+			consumer: `package client
+import "net/http"
+func fetch(client *http.Client) {
+  req, _ := http.NewRequest(http.MethodGet, "http://provider/api/xxx", nil)
+  _, _ = client.Do(req)
+}`,
+			wantMatch: true,
+		},
+		{
+			name: "method mismatch",
+			consumer: `package client
+import "net/http"
+func fetch() { _, _ = http.Post("http://provider/api/xxx", "application/json", nil) }`,
+			wantMatch: false,
+		},
+		{
+			name: "dynamic URL",
+			consumer: `package client
+import "net/http"
+func fetch(path string) { _, _ = http.Get("http://provider" + path) }`,
+			wantMatch: false,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			g := indexGinHTTPPair(t, test.consumer)
+			matches := FindEdgesByKind(g, basetypes.EdgeMatches)
+			if !test.wantMatch {
+				require.Empty(t, matches)
+				return
+			}
+			require.Len(t, matches, 1)
+			require.True(t, matches[0].CrossRepo)
+		})
+	}
+}
+
+func indexGinHTTPPair(t *testing.T, consumerSource string) *graph_memory.Graph {
+	t.Helper()
+	cfg := DefaultConfig()
+	providerRepo := NewRepoFixture().SetGoMod("example.com/provider").AddGoFiles(map[string]string{
+		"routes.go": `package main
+import "github.com/gin-gonic/gin"
+func registerRoutes(router *gin.Engine) {
+  api := router.Group("/api")
+  api.GET("/xxx", getResource)
+}
+func getResource(*gin.Context) {}`,
+	})
+	consumerRepo := NewRepoFixture().SetGoMod("example.com/consumer").AddGoFiles(map[string]string{
+		"client.go": consumerSource,
+	})
+	providerPath, consumerPath := providerRepo.Write(t), consumerRepo.Write(t)
+	g := graph_memory.New()
+	reg := tsmgr.NewRegistry()
+	reg.RegisterAll()
+	mi := indexer.NewMultiIndexer(g, reg, zap.NewNop())
+	providerContext := precontext.Scan(precontext.ScanInput{RootPath: providerPath, RepoPrefix: "provider", WorkspaceID: "app"})
+	consumerContext := precontext.Scan(precontext.ScanInput{RootPath: consumerPath, RepoPrefix: "consumer", WorkspaceID: "app"})
+	mi.RegisterWorkspace("app", []string{"provider", "consumer"})
+	_, err := mi.IndexAll(t.Context(), []indexer.RepoConfig{
+		{Precontext: providerContext, Config: cfg},
+		{Precontext: consumerContext, Config: cfg},
+	})
+	require.NoError(t, err)
+	return g
 }
 
 // TestMultiRepo_DifferentWorkspaceIsolation verifies cross-workspace isolation.

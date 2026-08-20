@@ -42,7 +42,7 @@ func addEntryPoint(input Input, target *basetypes.Node, kind string) bool {
 
 func runtimeNode(relPath, lang, kind string) *basetypes.Node {
 	n := &basetypes.Node{
-		Kind:     basetypes.KindBuiltin,
+		Kind:     basetypes.KindEvent,
 		Name:     runtimeNodePrefix + kind,
 		QualName: runtimeNodePrefix + kind,
 		FilePath: relPath,
@@ -60,7 +60,7 @@ func frameworkEntryEdge(runtime, target *basetypes.Node, relPath, kind string) *
 	edge := basetypes.MakeEdge(runtime.ID, targetToNode(target), basetypes.EdgeFrameworkEntry, relPath, target.StartLine)
 	edge.Origin = basetypes.OriginASTResolved
 	edge.Confidence = 1
-	edge.Via = basetypes.ViaFrameworkEntry
+	edge.Vias = basetypes.ViaFrameworkEntry
 	edge.Meta = map[string]any{MetaEntryKinds: []string{kind}}
 	return edge
 }

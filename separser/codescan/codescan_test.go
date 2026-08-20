@@ -54,6 +54,66 @@ func setup(r *gin.Engine) {
 	}
 }
 
+func TestHTTPExtractor_GinGroupPrefix(t *testing.T) {
+	src := `package main
+import "github.com/gin-gonic/gin"
+func setup(r *gin.Engine) {
+  api := r.Group("/api")
+  users := api.Group("/users")
+  users.GET("/:id", getUser)
+}`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "routes.go", Kind: basetypes.KindFile, FilePath: "routes.go", Language: basetypes.LanguageGo})
+
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "routes.go", []byte(src), store)
+	if len(contracts) != 1 || contracts[0].ID != "http::GET::/api/users/{p1}" {
+		t.Fatalf("contracts = %#v, want one grouped Gin contract", contracts)
+	}
+}
+
+func TestHTTPExtractor_GoHTTPClientGet(t *testing.T) {
+	src := `package client
+import "net/http"
+func fetch() { client := &http.Client{}; _, _ = client.Get("http://provider/api/xxx") }`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, FilePath: "client.go", Language: basetypes.LanguageGo})
+
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "client.go", []byte(src), store)
+	if len(contracts) != 1 || contracts[0].ID != "http::GET::/api/xxx" || contracts[0].Role != contractmodel.RoleConsumer {
+		t.Fatalf("contracts = %#v, want one Client.Get consumer", contracts)
+	}
+}
+
+func TestHTTPExtractor_GoNewRequestDo(t *testing.T) {
+	src := `package client
+import "net/http"
+func fetch() {
+  req, _ := http.NewRequest(http.MethodGet, "http://provider/api/xxx", nil)
+  client := &http.Client{}
+  _, _ = client.Do(req)
+}`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, FilePath: "client.go", Language: basetypes.LanguageGo})
+
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "client.go", []byte(src), store)
+	if len(contracts) != 1 || contracts[0].ID != "http::GET::/api/xxx" {
+		t.Fatalf("contracts = %#v, want one NewRequest consumer", contracts)
+	}
+}
+
+func TestHTTPExtractor_GoDynamicClientURLIsIgnored(t *testing.T) {
+	src := `package client
+import "net/http"
+func fetch(path string) { _, _ = http.Get("http://provider" + path) }`
+	store := memstore.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "client.go", Kind: basetypes.KindFile, FilePath: "client.go", Language: basetypes.LanguageGo})
+
+	contracts := (&HTTPExtractor{}).Extract(context.Background(), "client.go", []byte(src), store)
+	if len(contracts) != 0 {
+		t.Fatalf("dynamic URL produced contracts = %#v", contracts)
+	}
+}
+
 func TestHTTPExtractor_GinRouteDoesNotUseRegistrationAsHandler(t *testing.T) {
 	src := `package main
 import "github.com/gin-gonic/gin"

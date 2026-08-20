@@ -2,6 +2,17 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-21 Builtin node-kind cleanup
+
+- Removed the broad `KindBuiltin` node kind and resolver-scope metadata.
+  Materialized builtin nodes now use concrete `Function`, `Method`, `Type`, or
+  `Constant` kinds and carry `MetaBuiltin` when applicable.
+- The parser builtin registry uses `basetypes.NodeKind` directly. Lookup first
+  checks an exact symbol and then a `*.Method` entry, preserving receiver-aware
+  method classification without a duplicate `BuiltinKind` enum.
+- Existing databases require a full reindex because changing node kinds changes
+  canonical node IDs; this is not handled as an in-place migration.
+
 ## 2026-08-18 Store and tool boundary cleanup
 
 - Removed `Store.ResolveMutex`; resolver and indexer phases now acquire the
@@ -87,7 +98,7 @@
 ## 2026-07-19 edge Via persistence
 
 - Added a first-class `via` column to SQLite edges and wired insert, scan, attribute update, lookup, and conditional edge queries to `basetypes.Edge.Via`.
-- Kept legacy `MetaVia` out of the JSON meta blob for new writes; Via is stored as a typed edge column.
+- Completed the source migration from legacy `MetaVia` to the typed `Edge.Via` column; runtime code no longer reads or translates the legacy Meta representation.
 - Added a round-trip assertion covering `Edge.Via` storage and confirming the legacy meta key is not emitted.
 
 ## 2026-07-19 contracts rewrite
@@ -126,7 +137,7 @@
 
 - Entry point detection now writes both node metadata and graph topology. Nodes keep `Meta["entry_points"]` as the multi-identity list, while each detected identity also creates a `framework_entry` edge.
 - Added `basetypes.EdgeFrameworkEntry` and `basetypes.ViaFrameworkEntry`. `Via` records the stable generation channel (`framework.entry`); the specific entry identity remains in edge/node `Meta["entry_points"]`.
-- Each file gets a synthetic `KindBuiltin` runtime node per entry identity. The edge direction is runtime node -> entry node, so audit queries can find entry points from incoming edges and structural dead-code checks can treat them as reachable when `framework_entry` is allowed.
+- Each file gets a synthetic `KindEvent` runtime node per entry identity. The edge direction is runtime node -> entry node, so audit queries can find entry points from incoming edges and structural dead-code checks can treat them as reachable when `framework_entry` is allowed.
 
 ## 2026-07-20 context and resolver split
 
@@ -912,7 +923,7 @@
   verified at both the raw path and hydrated chain API boundaries.
 - Added a SQLite interface-dispatch test covering a caller file, interface
   method file, concrete implementation file, and sink file. The projected
-  `query-dispatch` override remains query-time only.
+  dispatch projection is classified exclusively by `EdgeDispatchesTo`; it remains query-time only and no longer duplicates that state in Via.
 - Added indexer end-to-end tests over the existing Go and Java cross-file
   fixtures. They index source files first, then use graphquery to assert real
   multi-file paths and edge source-file provenance. Java has two valid equal
@@ -1109,3 +1120,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `canonicalRepoPath` now falls back to the normalized absolute path only for permission errors; missing or invalid paths still fail normally.
 - `Indexer.IndexCtx` now preserves precontext layout errors when repository discovery returns an empty layout instead of hiding them behind a generic message.
 - Existing single-file and no-manifest repository tests remain the regression coverage for this behavior.
+
+## 2026-08-21 same-file contract matching regression
+
+- The graph-reduction commit `505fe2e` changed `separser/synthesis/commit.go` to deduplicate synthesized contract nodes with `hasContractNode(result.Nodes, node.ID)`.
+- This is incorrect for provider and consumer instances that share one canonical contract ID, such as `http::GET::/api`. Their roles are different even when the protocol, method, and path are identical.
+- When provider and consumer declarations are in the same source file, they share one `ExtractionResult`; the second `KindContract` node is dropped, so graph-wide registry reconstruction cannot produce a provider-consumer pair or a `matches` edge.
+- The existing cross-file contract test did not expose the defect because each file has an independent `ExtractionResult`.
+- The dbgen regression `TestGenerateWithCandidatesRebuildsResolverAndContracts` reproduces the issue deterministically. Candidate value-flow upgrade succeeds, while the base and upgraded graphs both contain zero `matches` edges. Disabling SQLite shadow loading does not change the result.
+- The follow-up fix must make the graph node identity instance-specific (for example, distinguish role and source location) while retaining the canonical contract ID in `MetaContractID` for matching. Add a same-file provider/consumer regression test before changing the implementation.

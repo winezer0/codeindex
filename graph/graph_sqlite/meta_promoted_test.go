@@ -78,7 +78,7 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "a.go",
 		Line:       7,
-		Via:        basetypes.ViaGRPCStub,
+		Vias:        basetypes.ViaGRPCStub,
 		Meta:       map[string]any{"candidate_count": 1},
 	})
 
@@ -86,8 +86,8 @@ func TestEdgeViaColumn_RoundTrip(t *testing.T) {
 	if len(edges) != 1 {
 		t.Fatalf("GetOutEdges count = %d", len(edges))
 	}
-	if edges[0].Via != basetypes.ViaGRPCStub {
-		t.Fatalf("edge via = %q", edges[0].Via)
+	if edges[0].Vias != basetypes.ViaGRPCStub {
+		t.Fatalf("edge via = %q", edges[0].Vias)
 	}
 
 	var via string

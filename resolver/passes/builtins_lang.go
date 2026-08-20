@@ -111,11 +111,12 @@ func languageBuiltinTarget(ctx context.Context, g graph_store.ContextReader, e *
 
 func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetypes.ToNode, bool) {
 	for _, name := range builtinNameCandidates(target) {
-		if !builtin.IsBuiltin(lang, name) {
+		kind, ok := builtin.Lookup(lang, name)
+		if !ok {
 			continue
 		}
 		return basetypes.ToNode{
-			NodeKind:   basetypes.KindBuiltin,
+			NodeKind:   languageBuiltinNodeKind(kind, target),
 			Name:       name,
 			TypeName:   simpleBuiltinType(target.TypeName),
 			Method:     target.Method,
@@ -126,6 +127,20 @@ func lookupLanguageBuiltinToNode(lang string, target basetypes.ToNode) (basetype
 		}, true
 	}
 	return basetypes.ToNode{}, false
+}
+
+func languageBuiltinNodeKind(kind basetypes.NodeKind, target basetypes.ToNode) basetypes.NodeKind {
+	if target.Method != "" || kind == basetypes.KindMethod {
+		return basetypes.KindMethod
+	}
+	switch kind {
+	case basetypes.KindType:
+		return basetypes.KindType
+	case basetypes.KindConstant:
+		return basetypes.KindConstant
+	default:
+		return basetypes.KindFunction
+	}
 }
 
 func builtinNameCandidates(target basetypes.ToNode) []string {

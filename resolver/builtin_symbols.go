@@ -23,11 +23,12 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 			return false, err
 		}
 	}
-	if language == "" || !builtin.IsBuiltin(language, targetName) {
+	builtinKind, ok := builtin.Lookup(language, targetName)
+	if language == "" || !ok {
 		return false, nil
 	}
 	toNode := basetypes.ToNode{
-		NodeKind:   basetypes.KindBuiltin,
+		NodeKind:   builtinTargetNodeKind(e.Kind, builtinKind, tn),
 		Name:       targetName,
 		PkgName:    tn.PkgName,
 		TypeName:   tn.TypeName,
@@ -62,6 +63,24 @@ func builtinEligibleEdge(kind basetypes.EdgeKind) bool {
 	default:
 		return false
 	}
+}
+
+func builtinTargetNodeKind(edgeKind basetypes.EdgeKind, builtinKind basetypes.NodeKind, target basetypes.ToNode) basetypes.NodeKind {
+	if target.Method != "" || builtinKind == basetypes.KindMethod {
+		return basetypes.KindMethod
+	}
+	switch builtinKind {
+	case basetypes.KindType:
+		return basetypes.KindType
+	case basetypes.KindConstant:
+		return basetypes.KindConstant
+	case basetypes.KindFunction:
+		return basetypes.KindFunction
+	}
+	if edgeKind == basetypes.EdgeCalls {
+		return basetypes.KindFunction
+	}
+	return basetypes.KindFunction
 }
 
 func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, nodeID string, fallback *basetypes.Node) error {

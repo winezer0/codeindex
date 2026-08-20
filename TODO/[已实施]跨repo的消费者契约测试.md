@@ -86,8 +86,8 @@ resolver 应：
 
 - 不增加 HTTP/gRPC/GraphQL 等路由目标类型校验；
 - 不支持无法静态提取路径的动态 URL；
-- 不引入 `contract_bridge` 或 `EdgeBridges`；
-- 不恢复已移除的 `EdgeOverrides`、`EdgeExecutesProcess` 和 `EdgeCrossRepo*` 常量；
+- 不引入桥接节点抽象；
+- 不恢复已移除的历史边协议；
 - 本阶段不新增测试用例，测试在实现分支合并后补充。
 
 ## 5. 合并后的测试计划

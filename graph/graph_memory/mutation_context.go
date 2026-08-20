@@ -6,6 +6,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/graphrelations"
 )
 
 func mutationContext(ctx context.Context) error {
@@ -37,6 +38,7 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
 		return err
 	}
+	edges = graphrelations.DeduplicatePersistedEdges(edges)
 	if err := g.validateNodesForWrite(nodes); err != nil {
 		return err
 	}
@@ -56,6 +58,11 @@ func (g *Graph) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
 		return err
 	}
+	edges := graphrelations.DeduplicatePersistedEdges([]*basetypes.Edge{e})
+	if len(edges) == 0 {
+		return nil
+	}
+	e = edges[0]
 	g.addEdge(e)
 	return mutationContext(ctx)
 }

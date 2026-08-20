@@ -35,33 +35,41 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 
 // TestMutationContextRejectsProjectionEdgesAcrossWritePaths protects every edge mutation boundary.
 func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
-	g := New()
 	ctx := context.Background()
-	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo}
-	oldKey := basetypes.EdgeKeyOf(edge)
-	tests := []struct {
-		name string
-		call func() error
-	}{
-		{"add-batch", func() error { return g.AddBatchContext(ctx, nil, []*basetypes.Edge{edge}) }},
-		{"set-provenance", func() error {
-			_, err := g.SetEdgeProvenanceContext(ctx, edge, basetypes.OriginLSPResolved)
-			return err
-		}},
-		{"persist-attributes", func() error { return g.PersistEdgeAttributesContext(ctx, edge) }},
-		{"reindex", func() error { return g.ReindexEdgeByKeyContext(ctx, oldKey, edge) }},
-		{"reindex-batch", func() error {
-			return g.ReindexEdgesContext(ctx, []graph_store.EdgeReindex{{Edge: edge, OldKey: &oldKey}})
-		}},
-		{"provenance-batch", func() error {
-			_, err := g.SetEdgeProvenanceBatchContext(ctx, []graph_store.EdgeProvenanceUpdate{{Edge: edge}})
-			return err
-		}},
+	projectionKinds := []basetypes.EdgeKind{
+		basetypes.EdgeDispatchesTo,
+		basetypes.EdgeRouteDispatches,
+		basetypes.EdgeAccessesField,
+		basetypes.EdgeCoveredBy,
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if err := test.call(); !errors.Is(err, graph_store.ErrProjectionEdgePersistence) {
-				t.Fatalf("error = %v", err)
+	for _, kind := range projectionKinds {
+		t.Run(string(kind), func(t *testing.T) {
+			edge := &basetypes.Edge{From: "a", To: "b", Kind: kind}
+			oldKey := basetypes.EdgeKeyOf(edge)
+			for _, test := range []struct {
+				name string
+				call func(*Graph) error
+			}{
+				{"add-batch", func(g *Graph) error { return g.AddBatchContext(ctx, nil, []*basetypes.Edge{edge}) }},
+				{"set-provenance", func(g *Graph) error {
+					_, err := g.SetEdgeProvenanceContext(ctx, edge, basetypes.OriginLSPResolved)
+					return err
+				}},
+				{"persist-attributes", func(g *Graph) error { return g.PersistEdgeAttributesContext(ctx, edge) }},
+				{"reindex", func(g *Graph) error { return g.ReindexEdgeByKeyContext(ctx, oldKey, edge) }},
+				{"reindex-batch", func(g *Graph) error {
+					return g.ReindexEdgesContext(ctx, []graph_store.EdgeReindex{{Edge: edge, OldKey: &oldKey}})
+				}},
+				{"provenance-batch", func(g *Graph) error {
+					_, err := g.SetEdgeProvenanceBatchContext(ctx, []graph_store.EdgeProvenanceUpdate{{Edge: edge}})
+					return err
+				}},
+			} {
+				t.Run(test.name, func(t *testing.T) {
+					if err := test.call(New()); !errors.Is(err, graph_store.ErrProjectionEdgePersistence) {
+						t.Fatalf("error = %v", err)
+					}
+				})
 			}
 		})
 	}

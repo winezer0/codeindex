@@ -64,7 +64,22 @@ func TestRouteProvidesRemainIdempotentAcrossPipelineStages(t *testing.T) {
 			providesByTarget[edge.To]++
 		}
 	}
-	require.Equal(t, 1, providesByTarget["http::GET::/users"])
+	require.Equal(t, 1, providesByTarget[synthesisResult.Nodes[0].ID])
+}
+
+func TestHandlerProvideBindingDoesNotConfuseDifferentContracts(t *testing.T) {
+	ctx := context.Background()
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler", FilePath: "routes.go"}
+	first := contractNode("route-a", "http::GET::/a", contractmodel.RoleProvider)
+	second := contractNode("route-b", "http::GET::/b", contractmodel.RoleProvider)
+	store := newContractTestStore([]*basetypes.Node{handler, first, second}, []*basetypes.Edge{{
+		From: handler.ID, To: first.ID, Kind: basetypes.EdgeProvides,
+	}})
+
+	require.NoError(t, addHandlerProvideEdge(ctx, store, handler, second))
+	edges := graph_testutil.AllEdges(t, ctx, store)
+	require.NotNil(t, findEdge(edges, handler.ID, first.ID, basetypes.EdgeProvides))
+	require.NotNil(t, findEdge(edges, handler.ID, second.ID, basetypes.EdgeProvides))
 }
 
 // TestResolveThinkPHPHandlerAcrossFiles verifies qualified controller action binding.
@@ -215,6 +230,41 @@ func TestResolve_BindsResolvedRouteDispatchToProvider(t *testing.T) {
 
 	require.Equal(t, handler.ID, route.Meta[basetypes.MetaSymbolID])
 	require.NotNil(t, findEdge(graph_testutil.AllEdges(t, context.Background(), store), handler.ID, route.ID, basetypes.EdgeProvides))
+}
+
+// TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses verifies
+// that adding a handler after an unresolved pass still materializes one Provides edge.
+func TestResolveRouteProvidesIsIdempotentAcrossIncrementalCrossFilePasses(t *testing.T) {
+	ctx := context.Background()
+	route := contractNode("route-contract", "http::GET::/users", contractmodel.RoleProvider)
+	route.FilePath = "routes.go"
+	route.Meta[basetypes.MetaSymbolID] = ""
+	route.Meta[basetypes.MetaContractMeta] = map[string]any{
+		basetypes.MetaRouteHandlers: []string{"GetUsers"},
+	}
+	store := graph_memory.New()
+	require.NoError(t, store.AddNodeContext(ctx, route))
+
+	_, err := Resolve(store, Options{Context: ctx})
+	require.NoError(t, err)
+	require.Empty(t, graph_testutil.AllEdges(t, ctx, store))
+
+	handler := &basetypes.Node{
+		ID: "handler", Kind: basetypes.KindFunction, Name: "GetUsers", FilePath: "handlers.go",
+	}
+	require.NoError(t, store.AddNodeContext(ctx, handler))
+	for i := 0; i < 2; i++ {
+		_, err = Resolve(store, Options{Context: ctx})
+		require.NoError(t, err)
+	}
+
+	var provides int
+	for _, edge := range graph_testutil.AllEdges(t, ctx, store) {
+		if edge != nil && edge.From == handler.ID && edge.To == route.ID && edge.Kind == basetypes.EdgeProvides {
+			provides++
+		}
+	}
+	require.Equal(t, 1, provides)
 }
 
 func TestResolve_PromotesCandidateAfterUniqueHandlerBinding(t *testing.T) {

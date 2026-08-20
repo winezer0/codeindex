@@ -25,7 +25,7 @@ func TestContextReaderMatchesMemoryProvider(t *testing.T) {
 		{ID: "from", Kind: basetypes.KindFunction, Name: "From", FilePath: "a.go", Language: basetypes.LanguageGo},
 		{ID: "to", Kind: basetypes.KindFunction, Name: "To", FilePath: "b.go", Language: basetypes.LanguageGo},
 	}
-	edges := []*basetypes.Edge{{From: "from", To: "to", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, Via: "test"}}
+	edges := []*basetypes.Edge{{From: "from", To: "to", Kind: basetypes.EdgeCalls, SourceFile: "a.go", Line: 7, Vias: "test"}}
 	memoryStore.AddBatchContext(context.Background(), nodes, edges)
 	for _, node := range nodes {
 		sqliteStore.AddNodeContext(context.Background(), node)
@@ -62,37 +62,46 @@ func TestAddEdgeContextRejectsProjectionEdge(t *testing.T) {
 
 // TestMutationContextRejectsProjectionEdgesAcrossWritePaths protects SQLite mutation boundaries.
 func TestMutationContextRejectsProjectionEdgesAcrossWritePaths(t *testing.T) {
-	store, err := Open(filepath.Join(t.TempDir(), "projection-paths.sqlite"))
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	ctx := context.Background()
-	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeDispatchesTo}
-	oldKey := basetypes.EdgeKeyOf(edge)
-	tests := []struct {
-		name string
-		call func() error
-	}{
-		{"add-batch", func() error { return store.AddBatchContext(ctx, nil, []*basetypes.Edge{edge}) }},
-		{"set-provenance", func() error {
-			_, err := store.SetEdgeProvenanceContext(ctx, edge, basetypes.OriginLSPResolved)
-			return err
-		}},
-		{"persist-attributes", func() error { return store.PersistEdgeAttributesContext(ctx, edge) }},
-		{"reindex", func() error { return store.ReindexEdgeByKeyContext(ctx, oldKey, edge) }},
-		{"reindex-batch", func() error {
-			return store.ReindexEdgesContext(ctx, []graph_store.EdgeReindex{{Edge: edge, OldKey: &oldKey}})
-		}},
-		{"provenance-batch", func() error {
-			_, err := store.SetEdgeProvenanceBatchContext(ctx, []graph_store.EdgeProvenanceUpdate{{Edge: edge}})
-			return err
-		}},
+	projectionKinds := []basetypes.EdgeKind{
+		basetypes.EdgeDispatchesTo,
+		basetypes.EdgeRouteDispatches,
+		basetypes.EdgeAccessesField,
+		basetypes.EdgeCoveredBy,
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			err := test.call()
-			require.ErrorIs(t, err, graph_store.ErrProjectionEdgePersistence)
+	for _, kind := range projectionKinds {
+		t.Run(string(kind), func(t *testing.T) {
+			edge := &basetypes.Edge{From: "a", To: "b", Kind: kind}
+			oldKey := basetypes.EdgeKeyOf(edge)
+			for _, test := range []struct {
+				name string
+				call func(*Store) error
+			}{
+				{"add-batch", func(store *Store) error { return store.AddBatchContext(ctx, nil, []*basetypes.Edge{edge}) }},
+				{"set-provenance", func(store *Store) error {
+					_, err := store.SetEdgeProvenanceContext(ctx, edge, basetypes.OriginLSPResolved)
+					return err
+				}},
+				{"persist-attributes", func(store *Store) error { return store.PersistEdgeAttributesContext(ctx, edge) }},
+				{"reindex", func(store *Store) error { return store.ReindexEdgeByKeyContext(ctx, oldKey, edge) }},
+				{"reindex-batch", func(store *Store) error {
+					return store.ReindexEdgesContext(ctx, []graph_store.EdgeReindex{{Edge: edge, OldKey: &oldKey}})
+				}},
+				{"provenance-batch", func(store *Store) error {
+					_, err := store.SetEdgeProvenanceBatchContext(ctx, []graph_store.EdgeProvenanceUpdate{{Edge: edge}})
+					return err
+				}},
+			} {
+				t.Run(test.name, func(t *testing.T) {
+					store, err := Open(filepath.Join(t.TempDir(), "projection-paths.sqlite"))
+					require.NoError(t, err)
+					t.Cleanup(func() { require.NoError(t, store.Close()) })
+					require.ErrorIs(t, test.call(store), graph_store.ErrProjectionEdgePersistence)
+				})
+			}
 		})
 	}
+
 }
 
 func TestProjectionRevisionChangesAfterMutation(t *testing.T) {

@@ -35,7 +35,7 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"})
-	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Via: basetypes.ViaSQLCallsite}
+	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Vias: basetypes.ViaSQLCallsite}
 	graph.AddEdgeContext(context.Background(), edge)
 
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
@@ -48,7 +48,7 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	require.Same(t, edge, result.Paths[0].Edges[0])
 	require.Equal(t, "main.go", result.Paths[0].RelationContexts[0].SourceFile)
 	require.Equal(t, 8, result.Paths[0].RelationContexts[0].Line)
-	require.Equal(t, basetypes.ViaSQLCallsite, result.Paths[0].RelationContexts[0].Via)
+	require.Equal(t, basetypes.ViaSQLCallsite, result.Paths[0].RelationContexts[0].Vias)
 }
 
 func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {

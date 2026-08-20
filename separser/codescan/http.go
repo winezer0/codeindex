@@ -66,9 +66,11 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 		for _, m := range pat.re.FindAllStringSubmatchIndex(text, -1) {
 			framework := pat.framework
 			lineNum := contractmodel.LineAtOffset(lines, m[0])
+			receiver := ""
+			scope := ""
 			if pat.frameworkFor != nil {
-				receiver := matchGroupText(text, m, pat.receiverGrp)
-				scope := goScopeForLine(text, fileNodes, lineNum)
+				receiver = matchGroupText(text, m, pat.receiverGrp)
+				scope = goScopeForLine(text, fileNodes, lineNum)
 				framework = pat.frameworkFor(text, receiver, scope)
 				if framework == "" {
 					continue
@@ -79,6 +81,16 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				method = strings.ToUpper(text[m[pat.methodGrp*2]:m[pat.methodGrp*2+1]])
 			}
 			path := text[m[pat.pathGrp*2]:m[pat.pathGrp*2+1]]
+			handler := ""
+			if pat.handlerGrp > 0 && m[pat.handlerGrp*2] >= 0 {
+				handler = text[m[pat.handlerGrp*2]:m[pat.handlerGrp*2+1]]
+			}
+			if lang == basetypes.LanguageGo && framework == basetypes.FrameworkGin {
+				path = goGinContractPath(path, receiver, scope)
+				if hasParserGinRoute(ctx, store, filePath, lineNum, handler) {
+					continue
+				}
+			}
 			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, path)
 			symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 			hasHandler := pat.handlerGrp > 0 && m[pat.handlerGrp*2] >= 0
@@ -110,8 +122,7 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				Confidence: pat.confidence,
 			})
 
-			if pat.handlerGrp > 0 && m[pat.handlerGrp*2] >= 0 {
-				handler := text[m[pat.handlerGrp*2]:m[pat.handlerGrp*2+1]]
+			if handler != "" {
 				meta[basetypes.MetaRouteHandlers] = []string{handler}
 				if handlerNode := findFunctionNode(fileNodes, handler); handlerNode != nil {
 					out[len(out)-1].SymbolID = handlerNode.ID
@@ -122,6 +133,9 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 
 	if len(h.ClientAliases) > 0 {
 		out = append(out, h.detectClientAliasConsumers(filePath, src, lines, fileNodes)...)
+	}
+	if lang == basetypes.LanguageGo {
+		out = append(out, detectGoHTTPConsumers(filePath, src, lines, fileNodes)...)
 	}
 
 	return out
@@ -159,8 +173,8 @@ func patternMatchesLang(pat httpPattern, lang string) bool {
 var httpPatterns = []httpPattern{
 	// Go 1.22+ stdlib mux
 	{
-		re:         regexp.MustCompile(`([A-Za-z_]\w*)\.(?:Handle|HandleFunc)\s*\(\s*"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"\s*(?:,\s*([\w.]+))?`),
-		role:       contractmodel.RoleProvider,
+		re:           regexp.MustCompile(`([A-Za-z_]\w*)\.(?:Handle|HandleFunc)\s*\(\s*"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s+([^"]+)"\s*(?:,\s*([\w.]+))?`),
+		role:         contractmodel.RoleProvider,
 		receiverGrp:  1,
 		methodGrp:    2,
 		pathGrp:      3,
@@ -258,7 +272,7 @@ var httpPatterns = []httpPattern{
 	},
 	// Go consumers
 	{
-		re:         regexp.MustCompile(`http\.(Get|Post|Head)\s*\(\s*"([^"]+)"`),
+		re:         regexp.MustCompile(`http\.(Get|Post|Head)\s*\(\s*"([^"]+)"\s*(?:,|\))`),
 		role:       contractmodel.RoleConsumer,
 		methodGrp:  1,
 		pathGrp:    2,
@@ -333,7 +347,7 @@ func detectLanguage(filePath string) string {
 }
 
 var prefilterMarkers = map[string][][]byte{
-	"go":         {[]byte("http."), []byte(".Get("), []byte(".Post("), []byte("HandleFunc"), []byte("Handle("), []byte("r.GET"), []byte("r.POST")},
+	"go":         {[]byte("http."), []byte(".Get("), []byte(".Post("), []byte(".GET("), []byte(".POST("), []byte("HandleFunc"), []byte("Handle("), []byte("Group("), []byte("NewRequest"), []byte("Client.")},
 	"typescript": {[]byte("fetch("), []byte("axios"), []byte("@Get("), []byte("app."), []byte("router.")},
 	"javascript": {[]byte("fetch("), []byte("axios"), []byte("@Get("), []byte("app."), []byte("router.")},
 	"python":     {[]byte(".get("), []byte(".post("), []byte("@app."), []byte("@router.")},

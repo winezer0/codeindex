@@ -1,0 +1,19 @@
+package graphquery
+
+import (
+	"testing"
+
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestObserveStatsCountsProjectionByKindOnly(t *testing.T) {
+	stats := QueryStats{}
+	observeStats(&stats, []*basetypes.Edge{
+		{From: "abstract", To: "concrete", Kind: basetypes.EdgeDispatchesTo},
+		{From: "caller", To: "callee", Kind: basetypes.EdgeCalls, Vias: basetypes.ViaGRPCStub},
+	})
+
+	if stats.ProjectionEdges != 1 {
+		t.Fatalf("projection edge count = %d, want 1", stats.ProjectionEdges)
+	}
+}

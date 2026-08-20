@@ -210,7 +210,7 @@ func (p *DerivedProjector) isFieldTarget(ctx context.Context, nodeID string) boo
 
 func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.EdgeKind, via string) *basetypes.Edge {
 	clone := *source
-	clone.From, clone.To, clone.Kind, clone.Via = from, to, kind, via
+	clone.From, clone.To, clone.Kind, clone.Vias = from, to, kind, via
 	clone.Meta = map[string]any{basetypes.MetaDerivedFrom: source.Kind}
 	clone.ConfidenceLabel = basetypes.ConfidenceLabelFor(kind, clone.Confidence)
 	return &clone

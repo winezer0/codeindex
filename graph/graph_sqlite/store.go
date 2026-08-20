@@ -498,8 +498,19 @@ func (s *Store) prepare() error {
 
 	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, via, arg_count, meta`
 
-	prep(&s.stmtInsertEdge,
-		`INSERT OR IGNORE INTO edges (`+edgeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+	edgeInsertSQL := fmt.Sprintf(
+		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+		 ON CONFLICT(from_id, to_id, kind, file_path, line, arg_count) DO UPDATE SET
+		 via = CASE
+			WHEN edges.via = '' THEN excluded.via
+			WHEN excluded.via = '' THEN edges.via
+			WHEN edges.via < excluded.via THEN edges.via
+			ELSE excluded.via
+		 END
+		 RETURNING via`,
+		edgeCols,
+	)
+	prep(&s.stmtInsertEdge, edgeInsertSQL)
 	prep(&s.stmtOutEdges,
 		`SELECT `+edgeCols+` FROM edges WHERE from_id = ?`)
 	prep(&s.stmtInEdges,
@@ -592,7 +603,7 @@ func scanEdge(scanner interface {
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
 		&e.Confidence, &e.ConfidenceLabel, &e.Origin,
-		&crossRepo, &e.Via, &argCount, &metaBlob,
+		&crossRepo, &e.Vias, &argCount, &metaBlob,
 	)
 	if err != nil {
 		return nil, err
@@ -659,7 +670,7 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 
 // AddEdge inserts a single edge, idempotent on the logical key (from,to,kind,file_path,line) —
 // repeated calls do not create duplicate rows. Transient edges to proxy nodes are skipped;
-// the insert runs under the write lock via INSERT OR IGNORE.
+// duplicate Via values are resolved by the same deterministic policy used by the in-memory graph.
 func (s *Store) addEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if e == nil {
 		return contextErr(ctx)
@@ -696,11 +707,15 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, e *basetyp
 	} else {
 		argCount = ""
 	}
-	_, err = stmt.ExecContext(ctx,
+	var storedVia string
+	err = stmt.QueryRowContext(ctx,
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
 		e.Confidence, e.ConfidenceLabel, e.Origin,
-		crossRepo, e.Via, argCount, metaBlob,
-	)
+		crossRepo, e.Vias, argCount, metaBlob,
+	).Scan(&storedVia)
+	if err == nil {
+		e.Vias = storedVia
+	}
 	return err
 }
 
@@ -815,7 +830,7 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 		crossRepo = 1
 	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.Source, e.Confidence, e.ConfidenceLabel, e.Origin, crossRepo, e.Via, metaBlob,
+		e.Source, e.Confidence, e.ConfidenceLabel, e.Origin, crossRepo, e.Vias, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount,
 	); err != nil {
 		return err
@@ -1348,6 +1363,10 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 	insertEdge := s.shadowInsertEdge
 	if insertNode == nil || insertEdge == nil {
 		return fmt.Errorf("shadow load statements are not prepared")
+	}
+	if err := s.validateNodesForWrite(nodes); err != nil {
+		s.shadowErr = err
+		return err
 	}
 	for _, node := range nodes {
 		if node == nil || node.ID == "" {

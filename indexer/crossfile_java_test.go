@@ -53,11 +53,16 @@ func TestIndexCrossFileJavaCommandFixture(t *testing.T) {
 
 func findBuiltin(graph graph_store.Store, packageName, name string) *basetypes.Node {
 	for _, node := range graph_testutil.AllNodesNoT(context.Background(), graph) {
-		if node != nil && node.Kind == basetypes.KindBuiltin && node.PkgName == packageName && node.Name == name {
+		if node != nil && isCallableNodeKind(node.Kind) && node.PkgName == packageName && node.Name == name {
 			return node
 		}
 	}
 	return nil
+}
+
+// isCallableNodeKind accepts legacy and concrete callable node kinds in persisted graphs.
+func isCallableNodeKind(kind basetypes.NodeKind) bool {
+	return kind == basetypes.KindFunction || kind == basetypes.KindMethod
 }
 
 func hasCallPathToNode(graph graph_store.Store, fromID, toID string) bool {

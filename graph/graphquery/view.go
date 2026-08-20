@@ -266,18 +266,12 @@ func uniqueEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 }
 
 func projectionEvidence(edge *basetypes.Edge) bool {
-	if edge == nil {
-		return false
-	}
-	if edge.Meta != nil && edge.Meta[basetypes.MetaDerivedFrom] != nil {
-		return true
-	}
-	return edge.Via == "query-dispatch"
+	return edge != nil && edge.Meta != nil && edge.Meta[basetypes.MetaDerivedFrom] != nil
 }
 
 func edgeEvidenceKey(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""
 	}
-	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" + edge.Origin + "\x00" + edge.ResolutionTier() + "\x00" + edge.Via
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" + edge.Origin + "\x00" + edge.ResolutionTier()
 }

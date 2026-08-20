@@ -25,7 +25,7 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		},
 		{
 			name:    "python builtin",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindBuiltin, Name: "print", PkgName: "builtins", Language: basetypes.LanguagePython, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", PkgName: "builtins", Language: basetypes.LanguagePython, IsResolved: true},
 			matched: true, ruleID: "python-builtins-console-output",
 		},
 		{
@@ -40,12 +40,12 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		},
 		{
 			name:    "java system",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindBuiltin, Name: "println", Method: "println", PkgName: "std", Language: basetypes.LanguageJava, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "println", Method: "println", PkgName: "std", Language: basetypes.LanguageJava, IsResolved: true},
 			matched: true, ruleID: "java-system-console-output",
 		},
 		{
 			name:    "kotlin io",
-			target:  basetypes.ToNode{NodeKind: basetypes.KindBuiltin, Name: "println", PkgName: "std", Language: basetypes.LanguageKotlin, IsResolved: true},
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "println", PkgName: "std", Language: basetypes.LanguageKotlin, IsResolved: true},
 			matched: true, ruleID: "kotlin-system-console-output",
 		},
 		{
@@ -73,6 +73,36 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 	}
 }
 
+func TestIsBuiltinTargetMatchesWildcardMethods(t *testing.T) {
+	tests := []struct {
+		name   string
+		target basetypes.ToNode
+		want   bool
+	}{
+		{
+			name: "Go wildcard method",
+			target: basetypes.ToNode{
+				NodeKind: basetypes.KindMethod, TypeName: "http.Request", Method: "Query", Language: basetypes.LanguageGo,
+			},
+			want: true,
+		},
+		{
+			name: "unknown method",
+			target: basetypes.ToNode{
+				NodeKind: basetypes.KindMethod, TypeName: "custom.Request", Method: "Unknown", Language: basetypes.LanguageGo,
+			},
+			want: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isBuiltinTarget(tt.target); got != tt.want {
+				t.Fatalf("isBuiltinTarget(%#v) = %v, want %v", tt.target, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestMatchCallRejectsNonCallAndNonExternalTargets(t *testing.T) {
 	filter, err := LoadEmbedded()
 	if err != nil {
@@ -92,6 +122,47 @@ func TestMatchCallRejectsNonCallAndNonExternalTargets(t *testing.T) {
 				t.Fatal("unexpected match")
 			}
 		})
+	}
+}
+
+func TestCommandExecutionTargetsAreNotLowValueRules(t *testing.T) {
+	filter, err := LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name   string
+		target basetypes.ToNode
+	}{
+		{name: "c system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: "std", Language: basetypes.LanguageC, IsResolved: true}},
+		{name: "cpp system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: "std", Language: basetypes.LanguageCpp, IsResolved: true}},
+		{name: "csharp process start", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Start", Method: "Start", TypeName: "Process", PkgName: "std", Language: basetypes.LanguageCSharp, IsResolved: true}},
+		{name: "php system", target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "system", PkgName: "builtins", Language: basetypes.LanguagePHP, IsResolved: true}},
+		{name: "rust command spawn", target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "spawn", Method: "spawn", TypeName: "Command", PkgName: "std", Language: basetypes.LanguageRust, IsResolved: true}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, matched := filter.MatchCall(&basetypes.Edge{Kind: basetypes.EdgeCalls, To: test.target.ToNodeID()}); matched {
+				t.Fatal("command execution target was incorrectly classified as low-value")
+			}
+		})
+	}
+}
+
+func TestMatchCallRejectsLocalSameNameTargetAcrossParserStdLanguages(t *testing.T) {
+	filter, err := LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := []basetypes.ToNode{
+		{NodeKind: basetypes.KindFunction, Name: "printf", FilePath: "main.c", Language: basetypes.LanguageC, IsResolved: true},
+		{NodeKind: basetypes.KindFunction, Name: "printf", FilePath: "main.cpp", Language: basetypes.LanguageCpp, IsResolved: true},
+		{NodeKind: basetypes.KindMethod, Name: "WriteLine", Method: "WriteLine", FilePath: "Program.cs", Language: basetypes.LanguageCSharp, IsResolved: true},
+	}
+	for _, target := range local {
+		if _, matched := filter.MatchCall(&basetypes.Edge{Kind: basetypes.EdgeCalls, To: target.ToNodeID()}); matched {
+			t.Fatalf("local target %q was incorrectly classified as low-value", target.Name)
+		}
 	}
 }
 
@@ -210,10 +281,19 @@ func TestEachEmbeddedRuleHasPositiveAndNegativeCases(t *testing.T) {
 		{name: "typescript", language: basetypes.LanguageTypeScript, pkg: "console", symbol: "info", wrongPkg: "logger", wrongSym: "trace", meta: map[string]any{"receiver": "console"}, ruleID: "typescript-console-output"},
 		{name: "java", language: basetypes.LanguageJava, pkg: "std", symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "java-system-console-output"},
 		{name: "kotlin", language: basetypes.LanguageKotlin, pkg: "std", symbol: "println", wrongPkg: "app", wrongSym: "trace", ruleID: "kotlin-system-console-output"},
+		{name: "c", language: basetypes.LanguageC, pkg: "std", symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "c-stdio-console-output"},
+		{name: "cpp", language: basetypes.LanguageCpp, pkg: "std", symbol: "printf", wrongPkg: "app", wrongSym: "scanf", ruleID: "cpp-stdio-console-output"},
+		{name: "csharp", language: basetypes.LanguageCSharp, pkg: "std", symbol: "WriteLine", wrongPkg: "app", wrongSym: "ReadLine", ruleID: "csharp-console-output"},
+		{name: "php", language: basetypes.LanguagePHP, pkg: "builtins", symbol: "var_dump", wrongPkg: "app", wrongSym: "printf", ruleID: "php-builtins-console-output"},
+		{name: "rust", language: basetypes.LanguageRust, pkg: "std", symbol: "println", wrongPkg: "app", wrongSym: "dbg", ruleID: "rust-console-output"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			positive := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: test.symbol, Method: test.symbol, PkgName: test.pkg, Language: test.language, IsResolved: true}
+			nodeKind := basetypes.KindFunction
+			if test.language == basetypes.LanguagePHP {
+				nodeKind = basetypes.KindFunction
+			}
+			positive := basetypes.ToNode{NodeKind: nodeKind, Name: test.symbol, Method: test.symbol, PkgName: test.pkg, Language: test.language, IsResolved: true}
 			if test.language == basetypes.LanguageTypeScript {
 				positive.PkgName = ""
 				positive.TypeName = "*"

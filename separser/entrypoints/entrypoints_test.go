@@ -309,7 +309,7 @@ func requireEntryEdge(t *testing.T, result *basetypes.ExtractionResult, target *
 		if edge == nil || edge.Kind != basetypes.EdgeFrameworkEntry {
 			continue
 		}
-		if edge.To != target.ID || edge.Via != basetypes.ViaFrameworkEntry {
+		if edge.To != target.ID || edge.Vias != basetypes.ViaFrameworkEntry {
 			continue
 		}
 		if got, ok := edge.Meta[MetaEntryKinds].([]string); ok && len(got) == 1 && got[0] == kind {
@@ -332,7 +332,7 @@ func frameworkEntryEdges(result *basetypes.ExtractionResult) []*basetypes.Edge {
 func runtimeNodes(result *basetypes.ExtractionResult) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, n := range result.Nodes {
-		if n != nil && n.Kind == basetypes.KindBuiltin && n.Meta[basetypes.MetaSynthetic] == true {
+		if n != nil && n.Kind == basetypes.KindEvent && n.Meta[basetypes.MetaSynthetic] == true {
 			out = append(out, n)
 		}
 	}

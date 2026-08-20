@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -156,7 +157,26 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		Source:   basetypes.SourceStd,
 		Meta:     syntheticNodeMeta(basetypes.SourceStd, map[string]any{"external_call": true}),
 	}
-	node.ID = node.NodeID()
+	fallback := ctx.nodeByID[edge.From]
+	if fallback != nil {
+		node.ScopeID = fallback.ScopeID
+	}
+	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
+		return false, err
+	}
+	toNode := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       spec.methodName,
+		QualName:   qualName,
+		PkgName:    spec.pkgName,
+		TypeName:   spec.receiverType,
+		Method:     spec.methodName,
+		Language:   basetypes.LanguageGo,
+		ScopeID:    node.ScopeID,
+		IsResolved: true,
+	}
+	node.ID = toNode.ToNodeID()
 	if ctx.nodeByID[node.ID] == nil {
 		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
 			return false, err

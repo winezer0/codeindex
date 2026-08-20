@@ -224,7 +224,7 @@ func newAnalysisStore() *graph_memory.Graph {
 	live := node("main.go::Live", basetypes.KindFunction, "Live", "main.go", 15)
 	unused := node("main.go::Unused", basetypes.KindFunction, "Unused", "main.go", 20)
 	testUnused := node("unused_test.go::TestUnused", basetypes.KindFunction, "TestUnused", "unused_test.go", 3)
-	runtime := node("runtime::http", basetypes.KindBuiltin, "http", "runtime.go", 1)
+	runtime := node("runtime::http", basetypes.KindEvent, "http", "runtime.go", 1)
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{handle, mainFunc, live, unused, testUnused, runtime},
 		[]*basetypes.Edge{
@@ -237,7 +237,7 @@ func newAnalysisStore() *graph_memory.Graph {
 
 func frameworkEntry(from, to string) *basetypes.Edge {
 	entry := edge(from, to, basetypes.EdgeFrameworkEntry, 1)
-	entry.Via = basetypes.ViaFrameworkEntry
+	entry.Vias = basetypes.ViaFrameworkEntry
 	return entry
 }
 

@@ -54,7 +54,7 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 			Origin:          edge.Origin,
 			Tier:            edge.ResolutionTier(),
 			CrossRepo:       edge.CrossRepo,
-			Via:             edge.Via,
+			Vias:             edge.Vias,
 			Alias:           edge.Alias,
 			Meta:            edge.Meta,
 		})

@@ -5,8 +5,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-const viaContracts = "contracts"
-
 // contractNode converts a Contract to a canonical KindContract node.
 func contractNode(c contractmodel.Contract) *basetypes.Node {
 	nodeID := contractmodel.ContractNodeID(c)
@@ -24,8 +22,10 @@ func contractNode(c contractmodel.Contract) *basetypes.Node {
 		ID:          nodeID,
 		Kind:        basetypes.KindContract,
 		Name:        c.ID,
+		QualName:    c.SymbolID,
 		FilePath:    c.FilePath,
 		StartLine:   c.Line,
+		TypeName:    string(c.Role),
 		Language:    c.Language,
 		RepoPrefix:  c.RepoPrefix,
 		WorkspaceID: c.WorkspaceID,
@@ -99,7 +99,7 @@ func newContractEdge(c contractmodel.Contract, to string, kind basetypes.EdgeKin
 		Line:       c.Line,
 		Confidence: confidence,
 		Origin:     basetypes.OriginTierByEdge(kind, confidence, ""),
-		Via:        viaContracts,
+		Vias:        basetypes.ViaContracts,
 		Meta: map[string]any{
 			basetypes.MetaContractID:     c.ID,
 			basetypes.MetaContractNodeID: contractmodel.ContractNodeID(c),

@@ -130,7 +130,7 @@ func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language s
 	t.Helper()
 	for _, edge := range edges {
 		target := basetypes.ParseUnifiedNodeID(edge.To)
-		if target.NodeKind != basetypes.KindBuiltin {
+		if target.NodeKind != basetypes.KindMethod {
 			continue
 		}
 		if target.TypeName == "Runtime" && target.Method == "exec" && target.Language == language {

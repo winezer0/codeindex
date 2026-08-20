@@ -447,12 +447,6 @@ func edgeDescription(kind basetypes.EdgeKind) string {
 		return "function covered by test case"
 	case basetypes.EdgeLicensedAs:
 		return "file declared under license"
-	case basetypes.EdgeSimilarTo:
-		return "functions have highly similar content"
-	case basetypes.EdgeSemanticallyRelated:
-		return "functions are semantically related by diffusion"
-	case basetypes.EdgeCoChange:
-		return "files frequently co-modified in history"
 	default:
 		return "graph relationship evidence"
 	}

@@ -162,7 +162,6 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 		basetypes.EdgeCalls,
 	)
 	edge.Meta = map[string]any{
-		basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
 		basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 	}
 	store.AddBatchContext(context.Background(),
@@ -183,9 +182,6 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	if _, ok := resolved.Meta[basetypes.MetaResolverReason]; ok {
 		t.Fatalf("exact resolved edge retained resolver reason: %v", resolved.Meta)
 	}
-	if _, ok := resolved.Meta[basetypes.MetaResolverScope]; ok {
-		t.Fatalf("exact resolved edge retained resolver scope: %v", resolved.Meta)
-	}
 }
 
 // TestClearResolvedParserMeta_PreservesWeakReason verifies that low-confidence resolution reasons are not cleared.
@@ -193,7 +189,6 @@ func TestClearResolvedParserMeta_PreservesWeakReason(t *testing.T) {
 	edge := &basetypes.Edge{
 		Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{
-			basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		},
 	}
@@ -214,7 +209,6 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 		Kind:   basetypes.EdgeCalls,
 		Origin: basetypes.OriginASTResolved,
 		Meta: map[string]any{
-			basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		},
 	}
@@ -777,7 +771,7 @@ func TestResolveFrom_ArgOfMemberExpressionBase(t *testing.T) {
 		[]*basetypes.Node{
 			makeNode("method_exec", basetypes.KindMethod, "exec", "common/VulnParent.cpp", "common"),
 			makeNode("param_cmd", basetypes.KindParam, "cmd", "common/VulnParent.cpp", "common"),
-			makeNode("builtin_system", basetypes.KindBuiltin, "system", "", ""),
+			makeNode("builtin_system", basetypes.KindFunction, "system", "", ""),
 		},
 		[]*basetypes.Edge{
 			{From: "param_cmd", To: "method_exec", Kind: basetypes.EdgeParamOf, SourceFile: "common/VulnParent.cpp", Line: 5},

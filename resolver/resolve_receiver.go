@@ -1,6 +1,7 @@
 package resolver
 
 import (
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 	"strings"
@@ -278,7 +279,7 @@ func builtinReceiverPkgName(receiverType string, language string) string {
 func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
 	language := edgeLanguage(e)
 	toNode := basetypes.ToNode{
-		NodeKind:   basetypes.KindBuiltin,
+		NodeKind:   basetypes.KindMethod,
 		Name:       spec.name,
 		PkgName:    spec.pkgName,
 		TypeName:   receiverType,
@@ -286,14 +287,25 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		Language:   language,
 		IsResolved: true,
 	}
+	fallback := ctx.nodeByID[e.From]
+	// Builtin methods keep their canonical package identity. Only inherit the
+	// caller scope here; inheriting the caller package would change IDs such as
+	// java.lang.Runtime.exec and defeat the builtin-method split.
+	if toNode.ScopeID == "" && fallback != nil {
+		toNode.ScopeID = fallback.ScopeID
+	}
+	if language == "" && fallback != nil {
+		language = fallback.Language
+		toNode.Language = language
+	}
 	if r.matchBuiltinCall(ctx, e, language, spec.pkgName, methodName, receiverType) {
 		return true, nil
 	}
 	nodeID := toNode.ToNodeID()
 	if ctx.nodeByID[nodeID] == nil {
-		if err := r.graph.AddNodeContext(ctx.context, &basetypes.Node{
+		node := &basetypes.Node{
 			ID:       nodeID,
-			Kind:     basetypes.KindBuiltin,
+			Kind:     basetypes.KindMethod,
 			Name:     spec.name,
 			PkgName:  spec.pkgName,
 			TypeName: receiverType,
@@ -301,14 +313,24 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 			Meta: syntheticNodeMeta(basetypes.SourceStd, map[string]any{
 				basetypes.MetaBuiltin: true,
 			}),
-		}); err != nil {
+		}
+		registry, _ := r.graph.(graph_store.ScopeRegistry)
+		if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
 			return false, err
 		}
+		// Node has no separate Method field. Keep the method identity from the
+		// complete ToNode instead of regenerating an ID from Node fields.
+		toNode.ScopeID = node.ScopeID
+		node.ID = toNode.ToNodeID()
+		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
+			return false, err
+		}
+		nodeID = node.ID
 	}
 	e.To = nodeID
 	e.Confidence = ConfidenceReceiverType
 	e.Origin = basetypes.OriginASTResolved
-	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindBuiltin, Name: spec.name, PkgName: spec.pkgName, TypeName: receiverType, Language: language}
+	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: spec.name, PkgName: spec.pkgName, TypeName: receiverType, Language: language, ScopeID: toNode.ScopeID}
 	return true, nil
 }
 
@@ -338,9 +360,11 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 		ArgCount:   tn.ArgCount,
 		IsResolved: true,
 	}
+	fallback := ctx.nodeByID[e.From]
+	inheritSyntheticNodeContext(&toNode, &language, fallback)
 	nodeID := toNode.ToNodeID()
 	if ctx.nodeByID[nodeID] == nil {
-		if err := r.graph.AddNodeContext(ctx.context, &basetypes.Node{
+		node := &basetypes.Node{
 			ID:       nodeID,
 			Kind:     basetypes.KindMethod,
 			Name:     methodName,
@@ -350,15 +374,23 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 			Meta: syntheticNodeMeta(basetypes.SourceUnknown, map[string]any{
 				basetypes.MetaSynthetic: true,
 			}),
-		}); err != nil {
+		}
+		registry, _ := r.graph.(graph_store.ScopeRegistry)
+		if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
 			return false, err
 		}
+		toNode.ScopeID = node.ScopeID
+		node.ID = toNode.ToNodeID()
+		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
+			return false, err
+		}
+		nodeID = node.ID
 	}
 	e.To = nodeID
 	e.Source = basetypes.SourceUnknown
 	e.Confidence = ConfidenceSpeculative
 	e.Origin = basetypes.OriginASTInferred
-	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: methodName, TypeName: receiverType, PkgName: pkgName, Language: language}
+	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: methodName, TypeName: receiverType, PkgName: pkgName, Language: language, ScopeID: toNode.ScopeID}
 	return true, nil
 }
 

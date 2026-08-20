@@ -61,7 +61,7 @@ EdgeReturnsTo
 | `EdgeRouteDispatches` | 路由型 `EdgeProvides` 的反向投影 | 默认不落盘，查询时生成 route → handler 结果 | P1 |
 | `EdgeCoveredBy` | `EdgeTests` 的反向关系 | 使用反向索引查询 | P1 |
 | `EdgeTests` | 测试识别 + `EdgeCalls` 的启发式关系 | 可选缓存；非安全调用图基础边 | P1 |
-| `EdgeSemanticallyRelated` | `EdgeSimilarTo` 的图扩散 | 移至可选相似度索引 | P2 |
+| 未落地的离线分析关系 | 无生产生成器，已从当前边协议移除 | 未来由独立分析模块重新设计 | P2 |
 
 ## 3. 重点关系的目标语义
 
@@ -196,7 +196,7 @@ QueryTestCoverage
 优先停止生成：
 
 1. `EdgeAccessesField`；
-2. `EdgeCrossRepo*`；
+2. 专用跨仓边；
 4. `EdgeRouteDispatches`。
 
 每一步都必须先保证对应查询仍能得到相同语义结果，再删除生成逻辑。
@@ -270,5 +270,5 @@ function ──Calls──> process API
 
 P0/P1 派生边迁移已经完成：`Overrides`、`AccessesField`、`CrossRepo*`、`RouteDispatches` 和 `CoveredBy` 均改为查询期投影或基础边过滤；进程执行语义统一使用基础 `EdgeCalls`，不再保留额外进程能力关系。parser、resolver、semantic、规则扫描与 WebUI 消费者已经迁移。存储层禁止新增这些投影边。
 
-`EdgeTests` 和 `EdgeMatches` 仍作为独立权威分析结果保留：它们包含测试识别和跨服务契约匹配信息，不能仅由邻接方向无损恢复。跨仓库调用、实现和继承统一使用基础边的 `CrossRepo` 字段，不再维护专用 `EdgeCrossRepo*` 边。契约桥接节点与 `EdgeBridges` 已移除。`EdgeSemanticallyRelated` 当前没有生产生成器，因此无需执行数据迁移。
+`EdgeTests` 和 `EdgeMatches` 仍作为独立权威分析结果保留：它们包含测试识别和跨服务契约匹配信息，不能仅由邻接方向无损恢复。跨仓库调用、实现和继承统一使用基础边的 `CrossRepo` 字段，不再维护专用跨仓边。契约桥接节点及其关系已移除。未落地的离线分析关系没有生产生成器，已从当前边协议移除；未来如需支持，应由独立分析模块重新定义生成和持久化边界。
 > RouteDispatches note: `route_dispatches` is a query-time projection derived from `provides`; it is not persisted by parser or codeindex.

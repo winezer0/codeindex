@@ -125,7 +125,7 @@ func metadataRouteHandlersFromNodes(nodes map[string]*basetypes.Node, contractNo
 	if !ok {
 		return nil
 	}
-	handlers, _ := meta[basetypes.MetaRouteHandlers].([]string)
+	handlers := routeHandlerNames(meta)
 	var result []*basetypes.Node
 	for _, handler := range handlers {
 		if candidate := resolveRouteHandlerCandidate(nodes, handler, repoPrefix); candidate != nil {
@@ -139,6 +139,27 @@ func metadataRouteHandlersFromNodes(nodes map[string]*basetypes.Node, contractNo
 		}
 	}
 	return result
+}
+
+// routeHandlerNames reads route handler metadata from in-memory and JSON-backed nodes.
+func routeHandlerNames(meta map[string]any) []string {
+	if meta == nil {
+		return nil
+	}
+	switch values := meta[basetypes.MetaRouteHandlers].(type) {
+	case []string:
+		return append([]string(nil), values...)
+	case []any:
+		result := make([]string, 0, len(values))
+		for _, value := range values {
+			if name, ok := value.(string); ok && name != "" {
+				result = append(result, name)
+			}
+		}
+		return result
+	default:
+		return nil
+	}
 }
 
 func resolveRouteHandlerCandidate(nodes map[string]*basetypes.Node, value, repoPrefix string) *basetypes.Node {

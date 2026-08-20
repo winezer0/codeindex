@@ -41,7 +41,7 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		Family:        basetypes.EdgeKindFamily(edge.Kind),
 		Origin:        edge.Origin,
 		Confidence:    edge.Confidence,
-		Via:           edge.Via,
+		Vias:           edge.Vias,
 		SourceFile:    edge.SourceFile,
 		Line:          edge.Line,
 		IsUnresolved:  basetypes.IsUnresolvedTarget(edge.To),

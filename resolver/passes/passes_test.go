@@ -222,7 +222,7 @@ func TestResolveBuiltins_RewritesTypedFunctionTarget(t *testing.T) {
 		t.Fatalf("expected 1 builtin rewrite, got %d", count)
 	}
 	parsed := basetypes.ParseToNode(edge.To)
-	if !parsed.IsResolved || parsed.NodeKind != basetypes.KindBuiltin || parsed.Name != "make" {
+	if !parsed.IsResolved || parsed.NodeKind != basetypes.KindFunction || parsed.Name != "make" {
 		t.Fatalf("expected resolved builtin make, got %+v", parsed)
 	}
 }

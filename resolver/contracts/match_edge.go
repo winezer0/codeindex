@@ -5,8 +5,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-const viaContracts = "contracts"
-
 // matchEdge constructs a contract matching relationship edge.
 func matchEdge(provider, consumer contractmodel.Contract, crossRepo bool) *basetypes.Edge {
 	from := contractmodel.ContractNodeID(consumer)
@@ -30,7 +28,7 @@ func matchEdge(provider, consumer contractmodel.Contract, crossRepo bool) *baset
 		Confidence: confidence,
 		Origin:     basetypes.OriginTierByEdge(basetypes.EdgeMatches, confidence, ""),
 		CrossRepo:  crossRepo,
-		Via:        viaContracts,
+		Vias:        basetypes.ViaContracts,
 		Meta: map[string]any{
 			basetypes.MetaContractID:     provider.ID,
 			basetypes.MetaContractNodeID: to,

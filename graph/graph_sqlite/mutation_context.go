@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/graphrelations"
 )
 
 func mutationContext(ctx context.Context) error {
@@ -44,6 +45,7 @@ func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
 		return err
 	}
+	edges = graphrelations.DeduplicatePersistedEdges(edges)
 	if err := s.validateNodesForWrite(nodes); err != nil {
 		return err
 	}
@@ -85,6 +87,9 @@ func (s *Store) validateNodesForWrite(nodes []*basetypes.Node) error {
 		return nil
 	}
 	for i, node := range nodes {
+		if err := graph_store.ValidateNodeIdentity(node); err != nil {
+			return fmt.Errorf("node %d: %w", i, err)
+		}
 		if node != nil && node.ScopeID == "" {
 			return fmt.Errorf("node %d: scope ID is required once scoped graph writes begin", i)
 		}
@@ -99,6 +104,11 @@ func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
 		return err
 	}
+	edges := graphrelations.DeduplicatePersistedEdges([]*basetypes.Edge{e})
+	if len(edges) == 0 {
+		return nil
+	}
+	e = edges[0]
 	return s.projectionMutation("add_edge", s.addEdgeContext(ctx, e))
 }
 

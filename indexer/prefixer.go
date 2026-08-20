@@ -108,6 +108,11 @@ func (idx *Indexer) rewriteScopedNodes(nodes []*basetypes.Node, projectID, scope
 		node.FilePath = scopedFilePath(node.FilePath)
 		idx.applyNodeScope(node, projectID, scopeID)
 		node.InitID()
+		if node.Meta != nil {
+			if _, ok := node.Meta[basetypes.MetaContractNodeID].(string); ok {
+				node.Meta[basetypes.MetaContractNodeID] = node.ID
+			}
+		}
 		if oldID != "" {
 			idMap[oldID] = node.ID
 		}
@@ -137,6 +142,13 @@ func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string
 		edge.SourceFile = scopedFilePath(edge.SourceFile)
 		if id, ok := idMap[edge.From]; ok {
 			edge.From = id
+		}
+		if edge.Meta != nil {
+			if contractNodeID, ok := edge.Meta[basetypes.MetaContractNodeID].(string); ok {
+				if id, exists := idMap[contractNodeID]; exists {
+					edge.Meta[basetypes.MetaContractNodeID] = id
+				}
+			}
 		}
 		repo := idx.prectx.Repo
 		applyScopeMeta(&edge.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID, scopeID)

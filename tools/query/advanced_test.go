@@ -141,8 +141,7 @@ func TestEdgeDescriptionCoversAllCoreKinds(t *testing.T) {
 		basetypes.EdgeComposes, basetypes.EdgeConfigures, basetypes.EdgeMounts,
 		basetypes.EdgeExposes, basetypes.EdgeDependsOn, basetypes.EdgeUsesEnv,
 		basetypes.EdgeOwns, basetypes.EdgeAuthored, basetypes.EdgeCoveredBy,
-		basetypes.EdgeLicensedAs, basetypes.EdgeSimilarTo, basetypes.EdgeSemanticallyRelated,
-		basetypes.EdgeCoChange,
+		basetypes.EdgeLicensedAs,
 	}
 	genericFallback := "graph relationship evidence"
 	for _, kind := range coreKinds {

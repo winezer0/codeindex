@@ -120,8 +120,10 @@ func validateRule(item rule, seenIDs map[string]struct{}) error {
 
 func supportedLanguage(language string) bool {
 	switch language {
-	case basetypes.LanguageGo, basetypes.LanguagePython, basetypes.LanguageJava,
-		basetypes.LanguageTypeScript, basetypes.LanguageJavaScript, basetypes.LanguageKotlin,
+	case basetypes.LanguageC, basetypes.LanguageCpp, basetypes.LanguageCSharp,
+		basetypes.LanguageGo, basetypes.LanguageJava, basetypes.LanguageKotlin,
+		basetypes.LanguagePHP, basetypes.LanguagePython, basetypes.LanguageRust,
+		basetypes.LanguageTypeScript, basetypes.LanguageJavaScript,
 		basetypes.LanguageRuby:
 		return true
 	default:

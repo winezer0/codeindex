@@ -252,7 +252,7 @@ func (t *CallPathTracer) consumeEdge(edge *basetypes.Edge, policy CallPathPolicy
 	if result.Stats.TraversedEdges >= policy.ScanBudget {
 		result.Truncated = true
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "scan_budget")
-		addGap(CallPathGap{Code: "scan_budget", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Via: edge.Via, EvidenceEdges: evidenceEdges(edge, policy), Truncated: true, LowerBound: intPointer(lowerBound)})
+		addGap(CallPathGap{Code: "scan_budget", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: edge.Vias, EvidenceEdges: evidenceEdges(edge, policy), Truncated: true, LowerBound: intPointer(lowerBound)})
 		return false
 	}
 	result.Stats.TraversedEdges++
@@ -289,11 +289,11 @@ func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, 
 	if code == "filtered_edge" && isDispatchEvidence(edge.Kind) {
 		code, reason = "dynamic_dispatch_boundary", dispatchReason(edge.Kind)
 	}
-	return CallPathGap{Code: code, From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Via: edge.Via, DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse)}
+	return CallPathGap{Code: code, From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: edge.Vias, DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse)}
 }
 
 func dynamicGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, reason string, policy CallPathPolicy) CallPathGap {
-	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Via: edge.Via, DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse)}
+	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: edge.Vias, DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse)}
 }
 
 func isDispatchEvidence(kind basetypes.EdgeKind) bool {
@@ -329,7 +329,7 @@ func evidenceEdges(edge *basetypes.Edge, policy CallPathPolicy) []*basetypes.Edg
 }
 
 func gapKey(gap CallPathGap) string {
-	return gap.Code + "\x00" + gap.From + "\x00" + gap.To + "\x00" + string(gap.Kind) + "\x00" + gap.Origin + "\x00" + gap.Tier + "\x00" + gap.Via + "\x00" + gap.DispatchReason
+	return gap.Code + "\x00" + gap.From + "\x00" + gap.To + "\x00" + string(gap.Kind) + "\x00" + gap.Origin + "\x00" + gap.Tier + "\x00" + gap.Vias + "\x00" + gap.DispatchReason
 }
 
 func sortedCallEdges(edges []*basetypes.Edge) []*basetypes.Edge {
@@ -342,5 +342,5 @@ func edgeSortKey(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""
 	}
-	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" + edge.Origin + "\x00" + edge.ResolutionTier() + "\x00" + edge.Via
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" + edge.Origin + "\x00" + edge.ResolutionTier() + "\x00" + edge.Vias
 }

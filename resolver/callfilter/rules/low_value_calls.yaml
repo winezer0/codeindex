@@ -35,3 +35,33 @@ rules:
     package: std
     symbols: [print, println]
     reason: console_output
+
+  - id: c-stdio-console-output
+    language: c
+    package: std
+    symbols: [printf, puts, putchar]
+    reason: console_output
+
+  - id: cpp-stdio-console-output
+    language: cpp
+    package: std
+    symbols: [printf, puts, putchar]
+    reason: console_output
+
+  - id: csharp-console-output
+    language: csharp
+    package: std
+    symbols: [Write, WriteLine]
+    reason: console_output
+
+  - id: php-builtins-console-output
+    language: php
+    package: builtins
+    symbols: [var_dump, print_r]
+    reason: console_output
+
+  - id: rust-console-output
+    language: rust
+    package: std
+    symbols: [print, println, eprint, eprintln]
+    reason: console_output

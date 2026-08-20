@@ -129,7 +129,7 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		Line:       e.Line,
 		Origin:     e.Origin,
 		Tier:       e.ResolutionTier(),
-		Via:        e.Via,
+		Vias:        e.Vias,
 	}
 }
 

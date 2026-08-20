@@ -22,7 +22,6 @@ func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
 		Origin: basetypes.OriginASTResolved,
 		Meta: map[string]any{
-			basetypes.MetaResolverScope:  basetypes.ResolverScopeCodeIndex,
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 		},
 	}
@@ -38,6 +37,35 @@ func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if _, ok := got.Meta[basetypes.MetaResolverReason]; ok {
 		t.Fatalf("persisted edge retained resolver reason: %v", got.Meta)
+	}
+}
+
+func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
+	ctx := context.Background()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "builtin.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	nodeID := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query",
+		TypeName: "Request", Language: basetypes.LanguageGo, IsResolved: true,
+	}.ToNodeID()
+	node := &basetypes.Node{
+		ID: nodeID, Kind: basetypes.KindMethod, Name: "Query",
+		TypeName: "Request", Language: basetypes.LanguageGo,
+		Source: basetypes.SourceStd, Meta: map[string]any{basetypes.MetaBuiltin: true},
+	}
+	if err := store.AddNodeContext(ctx, node); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.GetNodeContext(ctx, nodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.Kind != basetypes.KindMethod || got.Meta[basetypes.MetaBuiltin] != true {
+		t.Fatalf("persisted builtin node = %#v", got)
 	}
 }
 

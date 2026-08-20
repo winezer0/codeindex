@@ -16,6 +16,7 @@ var (
 	goReceiverTypeRe        = regexp.MustCompile(`\b([A-Za-z_]\w*)\s+\*?([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b`)
 	goReceiverDerivedRe     = regexp.MustCompile(`\b([A-Za-z_]\w*)\s*:?=\s*([A-Za-z_]\w*)\.(Group|Route|With)\s*\(`)
 	goFunctionLineRe        = regexp.MustCompile(`^\s*func\b`)
+	goGinGroupAssignmentRe  = regexp.MustCompile(`\b([A-Za-z_]\w*)\s*:?=\s*([A-Za-z_]\w*)\.Group\s*\(\s*"([^"]*)"`)
 )
 
 // matchGroupText returns one optional regular-expression capture without panicking on absent groups.
@@ -138,6 +139,38 @@ func resolveGoStdlibRouterFramework(source, receiver, scope string) string {
 // resolveGoUpperCaseRouterFramework proves a Go upper-case router from imports and local receiver evidence.
 func resolveGoUpperCaseRouterFramework(source, receiver, scope string) string {
 	return resolveGoRouterFramework(source, receiver, scope, []string{"GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"})
+}
+
+// goGinContractPath resolves statically assigned Gin group prefixes for a route contract.
+func goGinContractPath(routePath, receiver, scope string) string {
+	prefixes := make(map[string]string)
+	for _, match := range goGinGroupAssignmentRe.FindAllStringSubmatch(scope, -1) {
+		prefixes[match[1]] = joinGoRoutePath(prefixes[match[2]], match[3])
+	}
+	for i := 0; i < 8; i++ {
+		changed := false
+		for _, match := range goGinGroupAssignmentRe.FindAllStringSubmatch(scope, -1) {
+			prefix := joinGoRoutePath(prefixes[match[2]], match[3])
+			if prefixes[match[1]] != prefix {
+				prefixes[match[1]] = prefix
+				changed = true
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+	return joinGoRoutePath(prefixes[receiver], routePath)
+}
+
+func joinGoRoutePath(prefix, routePath string) string {
+	if prefix == "" {
+		return routePath
+	}
+	if routePath == "" {
+		return prefix
+	}
+	return strings.TrimRight(prefix, "/") + "/" + strings.TrimLeft(routePath, "/")
 }
 
 // resolveGoRouterFramework resolves a router only when the receiver is locally tied to an imported framework.

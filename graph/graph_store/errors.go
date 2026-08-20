@@ -13,6 +13,25 @@ var ErrBackendUnavailable = errors.New("backend unavailable")
 // ErrProjectionEdgePersistence identifies an attempted query projection write.
 var ErrProjectionEdgePersistence = errors.New("query projection edge cannot be persisted")
 
+// ErrNodeIdentityScope identifies a canonical node ID whose scope disagrees with the node record.
+var ErrNodeIdentityScope = errors.New("node ID scope does not match node scope")
+
+// ValidateNodeIdentity checks the scope embedded in canonical IDs when a node is scoped.
+// Opaque legacy IDs remain accepted for unscoped and compatibility-only graph fixtures.
+func ValidateNodeIdentity(node *basetypes.Node) error {
+	if node == nil || node.ScopeID == "" || node.ID == "" {
+		return nil
+	}
+	parsed := basetypes.ParseToNode(node.ID)
+	if parsed.ID == "" {
+		return nil
+	}
+	if parsed.ScopeID != node.ScopeID {
+		return fmt.Errorf("%w: id=%q node=%q", ErrNodeIdentityScope, parsed.ScopeID, node.ScopeID)
+	}
+	return nil
+}
+
 // ValidatePersistedEdges rejects query-only edges at graph mutation boundaries.
 func ValidatePersistedEdges(edges []*basetypes.Edge) error {
 	for _, edge := range edges {

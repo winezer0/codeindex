@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
@@ -24,10 +25,27 @@ func (f *Filter) MatchCall(edge *basetypes.Edge) (Match, bool) {
 	if packageName == "" {
 		return Match{}, false
 	}
-	if !isFilterableExternal(edge, target, packageName) && target.NodeKind != basetypes.KindBuiltin {
+	if !isFilterableExternal(edge, target, packageName) && !isBuiltinTarget(target) {
 		return Match{}, false
 	}
 	return f.MatchTarget(TargetTuple{Language: target.Language, Package: packageName, Symbol: targetSymbol(target)})
+}
+
+func isBuiltinTarget(target basetypes.ToNode) bool {
+	if target.Language == "" {
+		return false
+	}
+	candidates := []string{target.Name}
+	if target.Method != "" {
+		candidates = append(candidates, target.TypeName+"."+target.Method)
+		candidates = append(candidates, "*."+target.Method)
+	}
+	for _, candidate := range candidates {
+		if candidate != "" && builtin.IsBuiltin(target.Language, candidate) {
+			return true
+		}
+	}
+	return false
 }
 
 // MatchBuiltin matches a builtin call using a normalized package hint or a unique rule package.
@@ -107,15 +125,25 @@ func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, package
 		// metadata when the receiver cannot be resolved to a declaration.
 		return true
 	}
-	// Java and Kotlin parsers use the canonical std package for language-owned
-	// calls, while their resolved nodes do not carry a standard-library source.
-	if packageName == "std" && (target.Language == basetypes.LanguageJava || target.Language == basetypes.LanguageKotlin) {
+	// These parsers use the canonical std package for language-owned calls,
+	// while their resolved nodes do not carry a standard-library source.
+	if packageName == "std" && isParserStdLanguage(target.Language) {
 		return true
 	}
 	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, packageName)
 }
 
+func isParserStdLanguage(language string) bool {
+	switch language {
+	case basetypes.LanguageC, basetypes.LanguageCpp, basetypes.LanguageCSharp,
+		basetypes.LanguageJava, basetypes.LanguageKotlin, basetypes.LanguageRust:
+		return true
+	default:
+		return false
+	}
+}
+
 func isParserOwnedStdTarget(target basetypes.ToNode) bool {
 	return target.IsResolved && target.PkgName == "std" &&
-		(target.Language == basetypes.LanguageJava || target.Language == basetypes.LanguageKotlin)
+		isParserStdLanguage(target.Language)
 }
