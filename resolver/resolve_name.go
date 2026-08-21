@@ -42,6 +42,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	if err := r.applyImportBinding(ctx, edge, &target); err != nil {
 		return false, err
 	}
+	applyReceiverImportPath(edge, target.PkgName)
 	methodName := target.Method
 	if methodName == "" {
 		methodName = target.Name

@@ -126,6 +126,39 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 	}
 }
 
+func TestReceiverCandidateScopeMatchesFailsClosedForIncompleteIdentity(t *testing.T) {
+	caller := &basetypes.Node{ID: "caller", PkgName: "demo", ScopeID: "scope-1"}
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{caller.ID: caller}}
+	edge := &basetypes.Edge{From: caller.ID, Meta: map[string]any{basetypes.MetaReceiverType: "Worker"}}
+
+	if receiverCandidateScopeMatches(ctx, edge, &basetypes.Node{ID: "candidate", PkgName: "demo"}, "Worker") {
+		t.Fatal("candidate without scope must not bypass a complete caller scope")
+	}
+
+	caller.ScopeID = ""
+	if !receiverCandidateScopeMatches(ctx, edge, &basetypes.Node{ID: "candidate", PkgName: "demo", ScopeID: "scope-2"}, "Worker") {
+		t.Fatal("matching package should remain usable when caller scope is unavailable")
+	}
+	if receiverCandidateScopeMatches(ctx, edge, &basetypes.Node{ID: "candidate", PkgName: "other", ScopeID: "scope-2"}, "Worker") {
+		t.Fatal("different package must not pass the package fallback")
+	}
+}
+
+func TestReceiverMatchedCandidateAllowsOnlyUniqueIdentitylessCandidate(t *testing.T) {
+	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{
+		"caller": {ID: "caller", Kind: basetypes.KindFunction},
+	}}
+	edge := &basetypes.Edge{From: "caller"}
+	unique := &basetypes.Node{ID: "unique", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Worker"}
+	if got := receiverMatchedCandidate(ctx, []*basetypes.Node{unique}, "Worker", edge); got != unique {
+		t.Fatal("one identity-less candidate should remain resolvable")
+	}
+	other := &basetypes.Node{ID: "other", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Worker"}
+	if got := receiverMatchedCandidate(ctx, []*basetypes.Node{unique, other}, "Worker", edge); got != nil {
+		t.Fatal("multiple identity-less candidates must not be guessed")
+	}
+}
+
 func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language string) {
 	t.Helper()
 	for _, edge := range edges {

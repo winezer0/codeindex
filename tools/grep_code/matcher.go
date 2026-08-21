@@ -129,7 +129,10 @@ func (s *Searcher) searchFile(ctx context.Context, re *regexp.Regexp, root, file
 func (s *Searcher) resolve(requestPath string) (string, error) {
 	root, err := filepath.EvalSymlinks(s.root)
 	if err != nil {
-		return "", err
+		if !os.IsPermission(err) || !pathHasNoSymlink(s.root, s.root) {
+			return "", err
+		}
+		root = s.root
 	}
 	full := s.root
 	if strings.TrimSpace(requestPath) != "" {
@@ -141,13 +144,46 @@ func (s *Searcher) resolve(requestPath string) (string, error) {
 	}
 	resolved, err := filepath.EvalSymlinks(filepath.Clean(full))
 	if err != nil {
-		return "", err
+		if !os.IsPermission(err) || !pathHasNoSymlink(s.root, full) {
+			return "", err
+		}
+		resolved = filepath.Clean(full)
 	}
 	rel, err := filepath.Rel(root, resolved)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", errorsPathTraversal(requestPath)
 	}
 	return resolved, nil
+}
+
+// pathHasNoSymlink verifies every existing component without following links.
+// It is used only for the permission-denied fallback around EvalSymlinks.
+func pathHasNoSymlink(root, candidate string) bool {
+	root = filepath.Clean(root)
+	candidate = filepath.Clean(candidate)
+	relative, err := filepath.Rel(root, candidate)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return false
+	}
+	current := root
+	parts := strings.Split(relative, string(filepath.Separator))
+	if relative == "." {
+		parts = nil
+	}
+	for _, part := range parts {
+		if part == "" || part == "." {
+			continue
+		}
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if err != nil {
+			return false
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func matchesGlob(pattern, root, filePath string) bool {

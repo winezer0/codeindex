@@ -1148,3 +1148,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `Edge.Alias` is now persisted as an identity-bearing import/re-export attribute. SQLite keys and all edge-key mutation paths include `alias`; aliases on other edge kinds are normalized away.
 - `ConfidenceLabel` is no longer stored on graph edges or in SQLite. CLI/report DTOs derive the display label with `basetypes.ConfidenceLabelFor` at the output boundary.
 - Parser nodes keep repository/workspace/project/scope identity only in structured fields. Edge metadata retains scope keys because edges do not have equivalent promoted fields; node scope validation and rewrite no longer depend on duplicate node metadata.
+
+## 2026-08-21 embedded composition method-set resolution
+
+- Go embedded struct and interface composition is marked with `composition_kind=embedded` and `promotes_methods=true`; ordinary composition remains data composition and does not participate in method promotion.
+- Resolver method-set traversal is scope/package aware. It keeps method promotion separate from nominal inheritance and refuses to guess when same-depth promoted candidates are ambiguous.
+- Callsite deduplication merges `Vias`, origin, confidence, and missing metadata before removing duplicate edges, so graph reduction does not discard resolver evidence.
+- Added parser-to-SQLite-to-resolver coverage for a Go embedded method call and repeated-callsite evidence merging. No schema change is required.

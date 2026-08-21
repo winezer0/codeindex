@@ -215,7 +215,10 @@ func (s *Service) resolveDirectory(pathValue string, allowed []string) (string, 
 func (s *Service) resolveAny(pathValue string, allowed []string) (string, string, error) {
 	root, err := filepath.EvalSymlinks(s.root)
 	if err != nil {
-		return "", "", err
+		if !os.IsPermission(err) || !pathHasNoSymlink(s.root, s.root) {
+			return "", "", err
+		}
+		root = s.root
 	}
 	clean := filepath.Clean(pathValue)
 	if !filepath.IsAbs(clean) {
@@ -227,13 +230,47 @@ func (s *Service) resolveAny(pathValue string, allowed []string) (string, string
 	}
 	resolved, err := filepath.EvalSymlinks(clean)
 	if err != nil {
-		return "", "", err
+		if !os.IsPermission(err) || !pathHasNoSymlink(s.root, clean) {
+			return "", "", err
+		}
+		resolved = clean
 	}
 	relative, err := filepath.Rel(root, resolved)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
 		return "", "", fmt.Errorf("%w: %s", ErrPathDenied, pathValue)
 	}
 	return resolved, filepath.ToSlash(relative), nil
+}
+
+// pathHasNoSymlink verifies every existing component without following links.
+// It is used only when Windows denies EvalSymlinks for an otherwise readable
+// path; lexical containment remains enforced by resolveAny before this check.
+func pathHasNoSymlink(root, candidate string) bool {
+	root = filepath.Clean(root)
+	candidate = filepath.Clean(candidate)
+	relative, err := filepath.Rel(root, candidate)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return false
+	}
+	current := root
+	parts := strings.Split(relative, string(filepath.Separator))
+	if relative == "." {
+		parts = nil
+	}
+	for _, part := range parts {
+		if part == "" || part == "." {
+			continue
+		}
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if err != nil {
+			return false
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Service) allowed(relative string, allowed []string, ancestors bool) bool {

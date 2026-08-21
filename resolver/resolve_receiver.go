@@ -21,7 +21,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 		return false, nil
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
-	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType); candidate != nil {
+	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
 		e.To = candidate.ID
 		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
@@ -163,7 +163,7 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 		return false
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
-	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType); candidate != nil {
+	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
 		e.To = candidate.ID
 		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
@@ -220,28 +220,122 @@ func edgeReceiverType(e *basetypes.Edge) string {
 	return simpleTypeName(receiverType)
 }
 
-func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string) *basetypes.Node {
+func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) *basetypes.Node {
+	var best *basetypes.Node
+	bestRank := int(^uint(0) >> 1)
+	ambiguous := false
+	allowUniqueUnscoped := uniqueReceiverCandidate(candidates, receiverType)
 	for _, c := range candidates {
 		if c == nil || c.Kind != basetypes.KindMethod {
 			continue
 		}
-		if receiverTypeMatches(ctx, c.TypeName, receiverType) {
-			return c
+		rank, ok := receiverCandidateRank(ctx, c, receiverType, edge, allowUniqueUnscoped)
+		if ok && rank < bestRank {
+			best = c
+			bestRank = rank
+			ambiguous = false
+		} else if ok && rank == bestRank && best != nil && c.ID != best.ID {
+			ambiguous = true
 		}
 	}
-	return nil
+	if ambiguous {
+		return nil
+	}
+	return best
 }
 
-func receiverTypeMatches(ctx *ResolverContext, candidateType string, receiverType string) bool {
-	candidateType = simpleTypeName(candidateType)
+func receiverCandidateRank(ctx *ResolverContext, candidate *basetypes.Node, receiverType string, edge *basetypes.Edge, allowUniqueUnscoped bool) (int, bool) {
+	if candidate == nil {
+		return 0, false
+	}
+	candidateType := simpleTypeName(candidate.TypeName)
 	receiverType = simpleTypeName(receiverType)
 	if candidateType == "" || receiverType == "" {
-		return false
+		return 0, false
 	}
 	if candidateType == receiverType {
-		return true
+		if !receiverCandidateScopeMatches(ctx, edge, candidate, receiverType) && !allowUniqueUnscoped {
+			return 0, false
+		}
+		return 0, true
 	}
-	return receiverHasAncestor(ctx, receiverType, candidateType, map[string]bool{})
+	if depth, ok := ctx.promotedMethodDepth(edge, receiverType, candidate); ok {
+		if !receiverCandidateScopeMatches(ctx, edge, candidate, receiverType) && !allowUniqueUnscoped {
+			return 0, false
+		}
+		return depth, true
+	}
+	// An explicit inheritance edge is stronger than incomplete package
+	// metadata. The graph already proves this candidate belongs to the
+	// receiver's type hierarchy, so do not discard it merely because the
+	// parent node comes from another package or an older record lacks scope.
+	if receiverHasAncestor(ctx, receiverType, candidateType, map[string]bool{}) {
+		return 1000, true
+	}
+	return 0, false
+}
+
+func uniqueReceiverCandidate(candidates []*basetypes.Node, receiverType string) bool {
+	want := simpleTypeName(receiverType)
+	if want == "" {
+		return false
+	}
+	count := 0
+	for _, candidate := range candidates {
+		if candidate != nil && candidate.Kind == basetypes.KindMethod && simpleTypeName(candidate.TypeName) == want {
+			count++
+		}
+	}
+	return count == 1
+}
+
+func receiverCandidateScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node, receiverType string) bool {
+	if ctx == nil || edge == nil || candidate == nil {
+		return false
+	}
+	rawReceiverType := receiverType
+	if edge.Meta != nil {
+		if raw, ok := edge.Meta[basetypes.MetaReceiverType].(string); ok && raw != "" {
+			rawReceiverType = raw
+		}
+	}
+	caller := ctx.nodeByID[edge.From]
+	if caller == nil {
+		return qualifiedReceiverPackage(rawReceiverType) == pkgName(candidate) ||
+			(candidate.ScopeID == "" && pkgName(candidate) == "")
+	}
+	if qualifier := qualifiedReceiverPackage(rawReceiverType); qualifier != "" {
+		candidatePkg := pkgName(candidate)
+		if candidatePkg != "" {
+			return candidatePkg == qualifier || strings.HasSuffix(candidatePkg, "."+qualifier)
+		}
+	}
+	if caller.ScopeID != "" {
+		// A complete caller scope must match a complete candidate scope. A
+		// candidate without scope identity is not safe to accept as a legacy
+		// fallback because same-named types can exist in another repository.
+		return candidate.ScopeID != "" && caller.ScopeID == candidate.ScopeID
+	}
+	callerPkg := pkgName(caller)
+	candidatePkg := pkgName(candidate)
+	if callerPkg != "" {
+		return candidatePkg != "" && callerPkg == candidatePkg
+	}
+	// With neither scope nor package identity available, only identity-less
+	// candidates may proceed. receiverMatchedCandidate still applies direct
+	// method precedence and rejects same-depth ambiguity, so this is a
+	// conservative compatibility fallback rather than a name-only guess.
+	return candidate.ScopeID == "" && candidatePkg == ""
+}
+
+func qualifiedReceiverPackage(receiverType string) string {
+	if index := strings.LastIndex(receiverType, "::"); index > 0 {
+		return receiverType[:index]
+	}
+	if index := strings.LastIndex(receiverType, "."); index > 0 {
+		return receiverType[:index]
+	}
+	return ""
 }
 
 func receiverHasAncestor(ctx *ResolverContext, receiverType, candidateType string, seen map[string]bool) bool {
@@ -373,6 +467,9 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 		IsResolved: true,
 	}
 	fallback := ctx.nodeByID[e.From]
+	if fallback == nil {
+		fallback = ctx.fileByPath[filepathKey(e.SourceFile)]
+	}
 	inheritSyntheticNodeContext(&toNode, &language, fallback)
 	nodeID := toNode.ToNodeID()
 	if ctx.nodeByID[nodeID] == nil {
