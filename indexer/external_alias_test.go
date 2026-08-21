@@ -2,9 +2,11 @@ package indexer_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/scope"
 
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/parser/basetypes"
@@ -42,13 +44,24 @@ export function main() { runService(); }`,
 				AddFile(tc.mainFile, tc.mainCode).
 				AddFile(tc.localFile, tc.localCode)
 			graph, _, _ := IndexFixture(t, fixture, DefaultConfig())
+			reader := graph
+			var mainFile *basetypes.Node
+			for node := range graph_testutil.NodesByKind(t, context.Background(), graph, basetypes.KindFile) {
+				if node.FilePath == tc.mainFile || strings.HasSuffix(node.FilePath, "/"+tc.mainFile) || strings.HasSuffix(node.FilePath, "\\"+tc.mainFile) {
+					mainFile = node
+					break
+				}
+			}
+			require.NotNil(t, mainFile)
+			bindings, err := reader.ListImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: mainFile.WorkspaceID, RepoPrefix: mainFile.RepoPrefix, ProjectID: mainFile.ProjectID, ScopeID: mainFile.ScopeID}, mainFile.FilePath)
+			require.NoError(t, err)
 			var bindingSeen bool
-			for edge := range graph_testutil.EdgesByKind(t, context.Background(), graph, basetypes.EdgeImports) {
-				if bindings, ok := edge.Meta[basetypes.MetaImportBindings].(map[string]string); ok && bindings["runService"] == "execute" {
+			for _, binding := range bindings {
+				if binding.ImportPath == "external-sdk" && binding.LocalName == "runService" && binding.ImportedName == "execute" {
 					bindingSeen = true
 				}
 			}
-			require.True(t, bindingSeen, "structured import bindings must survive enrichment")
+			require.True(t, bindingSeen, "structured import binding must be persisted: %+v", bindings)
 			mainNode := requireTruthNode(t, graph, truthNode{
 				fileSuffix: tc.mainFile, name: "main", kind: basetypes.KindFunction,
 			})

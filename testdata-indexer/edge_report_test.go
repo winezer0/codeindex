@@ -50,7 +50,7 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 			ConfidenceRaw:   edge.Confidence,
 			OriginScore:     score,
 			OriginScoreSrc:  source,
-			ConfidenceLabel: edge.ConfidenceLabel,
+			ConfidenceLabel: basetypes.ConfidenceLabelFor(edge.Kind, edge.Confidence),
 			Origin:          edge.Origin,
 			Tier:            edge.ResolutionTier(),
 			CrossRepo:       edge.CrossRepo,

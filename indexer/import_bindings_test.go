@@ -10,9 +10,10 @@ func TestParserImportBindingsUsesStructuredAliases(t *testing.T) {
 	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{RepoPrefix: "repo", ProjectID: "project"}}
 	to := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "bs4", Name: "bs4"}
 	mainEdge := basetypes.MakeEdge("file", to, basetypes.EdgeImports, "main.py", 2)
-	mainEdge.Meta = map[string]any{basetypes.MetaImportPath: "bs4", basetypes.MetaImportBindings: map[string]string{"BeautifulSoup": "BeautifulSoup"}}
 	memberTo := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "bs4", Name: "BeautifulSoup"}
 	memberEdge := basetypes.MakeEdge("file", memberTo, basetypes.EdgeImports, "main.py", 2)
+	memberEdge.Alias = "BeautifulSoup"
+	memberEdge.Meta = map[string]any{basetypes.MetaImportPath: "bs4", basetypes.MetaImportedName: "BeautifulSoup"}
 	bindings := parserImportBindings("main.py", basetypes.LanguagePython, pc, []*basetypes.Edge{mainEdge, memberEdge})
 	if len(bindings) != 1 {
 		t.Fatalf("binding count = %d", len(bindings))

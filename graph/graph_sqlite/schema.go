@@ -11,7 +11,7 @@ package graph_sqlite
 //     column, matching the in-memory store's behaviour.
 //
 //   - edges has a synthetic INTEGER PRIMARY KEY plus a UNIQUE
-//     constraint over (from_id, to_id, kind, file_path, line, arg_count) -- the
+//     constraint over (from_id, to_id, kind, file_path, line, arg_count, alias) -- the
 //     logical edge key the in-memory store uses for dedup. INSERT OR
 //     IGNORE on that constraint matches the in-memory "second AddEdge
 //     for the same key is a no-op" semantics.
@@ -89,13 +89,13 @@ CREATE TABLE IF NOT EXISTS edges (
     file_path        TEXT NOT NULL DEFAULT '',
     line             INTEGER NOT NULL DEFAULT 0,
     confidence       REAL NOT NULL DEFAULT 1.0,
-    confidence_label TEXT NOT NULL DEFAULT '',
     origin           TEXT NOT NULL DEFAULT '',
     cross_repo       INTEGER NOT NULL DEFAULT 0,
     vias             TEXT NOT NULL DEFAULT '[]',
+    alias            TEXT NOT NULL DEFAULT '',
     arg_count        TEXT NOT NULL DEFAULT '',
     meta             BLOB,
-    UNIQUE(from_id, to_id, kind, file_path, line, arg_count)
+    UNIQUE(from_id, to_id, kind, file_path, line, arg_count, alias)
 );
 
 CREATE INDEX IF NOT EXISTS edges_by_from ON edges(from_id, kind);
@@ -179,14 +179,16 @@ CREATE TABLE IF NOT EXISTS import_bindings (
     declared_package_name TEXT NOT NULL DEFAULT '',
     start_line            INTEGER NOT NULL DEFAULT 0,
     start_col             INTEGER NOT NULL DEFAULT 0,
+    binding_ordinal       INTEGER NOT NULL DEFAULT 0,
     binding_kind          TEXT NOT NULL DEFAULT '',
     resolution_source     TEXT NOT NULL DEFAULT '',
     confidence            TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (scope_id, project_id, file_path, start_line, start_col)
+    PRIMARY KEY (scope_id, project_id, file_path, start_line, start_col, binding_ordinal)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS import_bindings_by_scope ON import_bindings(scope_id, file_path, local_name);
 CREATE INDEX IF NOT EXISTS import_bindings_by_local ON import_bindings(scope_id, project_id, file_path, local_name);
 CREATE INDEX IF NOT EXISTS import_bindings_by_path ON import_bindings(scope_id, project_id, import_path);
+CREATE INDEX IF NOT EXISTS import_bindings_by_file ON import_bindings(scope_id, project_id, file_path, start_line, start_col, binding_ordinal);
 
 -- ref_facts is the resolved-reference sidecar: one row per reference edge
 -- that resolved to a concrete target, recording the target + its provenance.

@@ -33,7 +33,7 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 		if node == nil {
 			continue
 		}
-		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || node.ScopeID != scopeID || scopeMetaNeedsRepair(node.Meta, repoPrefix, workspaceID, projectID, scopeID) {
+		if node.RepoPrefix != repoPrefix || node.WorkspaceID != workspaceID || node.ProjectID != projectID || node.ScopeID != scopeID {
 			stats.Nodes++
 		}
 		if node.FilePath != scopedFilePath(node.FilePath) {
@@ -126,12 +126,22 @@ func (idx *Indexer) applyNodeScope(node *basetypes.Node, projectID, scopeID stri
 	node.WorkspaceID = repo.WorkspaceID
 	node.ProjectID = projectID
 	node.ScopeID = scopeID
-	applyScopeMeta(&node.Meta, repo.RepoPrefix, repo.WorkspaceID, projectID, scopeID)
+	removeNodeScopeMeta(&node.Meta)
 	if node.TypeName == "" && node.Meta != nil {
 		if receiver, ok := node.Meta[basetypes.MetaReceiver].(string); ok {
 			node.TypeName = receiver
 		}
 	}
+}
+
+func removeNodeScopeMeta(meta *map[string]any) {
+	if meta == nil || *meta == nil {
+		return
+	}
+	delete(*meta, basetypes.MetaRepoPrefix)
+	delete(*meta, basetypes.MetaWorkspaceID)
+	delete(*meta, basetypes.MetaProjectID)
+	delete(*meta, basetypes.MetaScopeID)
 }
 
 func (idx *Indexer) rewriteScopedEdges(edges []*basetypes.Edge, idMap map[string]string, projectID, scopeID string) {

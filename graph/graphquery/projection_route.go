@@ -124,16 +124,15 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 		confidence = 0.9
 	}
 	return &basetypes.Edge{
-		From:            routeID,
-		To:              handlerID,
-		Kind:            basetypes.EdgeRouteDispatches,
-		Source:          source.Source,
-		SourceFile:      source.SourceFile,
-		Line:            source.Line,
-		Confidence:      confidence,
-		ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeRouteDispatches, confidence),
-		Origin:          source.Origin,
-		Meta:            map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
+		From:       routeID,
+		To:         handlerID,
+		Kind:       basetypes.EdgeRouteDispatches,
+		Source:     source.Source,
+		SourceFile: source.SourceFile,
+		Line:       source.Line,
+		Confidence: confidence,
+		Origin:     source.Origin,
+		Meta:       map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
 	}
 }
 
@@ -212,7 +211,6 @@ func derivedFactEdge(source *basetypes.Edge, from, to string, kind basetypes.Edg
 	clone := *source
 	clone.From, clone.To, clone.Kind, clone.Vias = from, to, kind, nil
 	clone.Meta = map[string]any{basetypes.MetaDerivedFrom: source.Kind}
-	clone.ConfidenceLabel = basetypes.ConfidenceLabelFor(kind, clone.Confidence)
 	return &clone
 }
 

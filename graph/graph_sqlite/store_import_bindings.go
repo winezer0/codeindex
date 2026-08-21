@@ -16,7 +16,7 @@ var (
 	_ graph_store.ScopedImportBindingReader  = (*Store)(nil)
 )
 
-const importBindingColumns = `workspace_id, scope_id, repo_prefix, project_id, file_path, language, import_path, local_name, imported_name, declared_package_name, start_line, start_col, binding_kind, resolution_source, confidence`
+const importBindingColumns = `workspace_id, scope_id, repo_prefix, project_id, file_path, language, import_path, local_name, imported_name, declared_package_name, start_line, start_col, binding_ordinal, binding_kind, resolution_source, confidence`
 
 func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
 	if err := contextErr(ctx); err != nil {
@@ -111,7 +111,7 @@ func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 }
 
 func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
-	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if preserveUserConfig {
 		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
 	}
@@ -121,7 +121,7 @@ func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding
 		if err != nil {
 			return err
 		}
-		if _, err := exec.Exec(query, b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
+		if _, err := exec.Exec(query, b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingOrdinal, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
 			return err
 		}
 	}
@@ -131,7 +131,7 @@ func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding
 func insertImportBindingsContext(ctx context.Context, exec interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {
-	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	query := `INSERT INTO import_bindings (` + importBindingColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	if preserveUserConfig {
 		query += ` ON CONFLICT DO UPDATE SET language=excluded.language, import_path=excluded.import_path, local_name=excluded.local_name, imported_name=excluded.imported_name, declared_package_name=excluded.declared_package_name, binding_kind=excluded.binding_kind, resolution_source=excluded.resolution_source, confidence=excluded.confidence WHERE import_bindings.resolution_source <> '` + basetypes.ImportBindingSourceUserConfig + `'`
 	}
@@ -144,7 +144,7 @@ func insertImportBindingsContext(ctx context.Context, exec interface {
 		if err != nil {
 			return err
 		}
-		if _, err := exec.ExecContext(ctx, query, b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
+		if _, err := exec.ExecContext(ctx, query, b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingOrdinal, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
 			return err
 		}
 	}
@@ -175,7 +175,7 @@ func registerImportBindingScopesTxContext(ctx context.Context, tx *sql.Tx, bindi
 	return nil
 }
 
-const importBindingOrder = ` ORDER BY CASE resolution_source WHEN 'user_config' THEN 0 WHEN 'go_packages' THEN 1 ELSE 2 END, start_line, start_col`
+const importBindingOrder = ` ORDER BY CASE resolution_source WHEN 'user_config' THEN 0 WHEN 'go_packages' THEN 1 ELSE 2 END, start_line, start_col, binding_ordinal, local_name, import_path, imported_name`
 
 func (s *Store) FindImportBindingInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath, localName string) (graph_store.ImportBinding, bool, error) {
 	if err := contextErr(ctx); err != nil {
@@ -193,7 +193,7 @@ func (s *Store) FindImportBindingInScopeContext(ctx context.Context, codeScope s
 	}
 	row := s.readQueryer(ctx).QueryRowContext(ctx, `SELECT `+importBindingColumns+` FROM import_bindings WHERE scope_id=? AND project_id=? AND file_path=? AND local_name=?`+importBindingOrder+` LIMIT 1`, codeScope.ScopeID, codeScope.ProjectID, canonicalPath, localName)
 	var b graph_store.ImportBinding
-	err = row.Scan(&b.WorkspaceID, &b.ScopeID, &b.RepoPrefix, &b.ProjectID, &b.FilePath, &b.Language, &b.ImportPath, &b.LocalName, &b.ImportedName, &b.DeclaredPackageName, &b.StartLine, &b.StartCol, &b.BindingKind, &b.ResolutionSource, &b.Confidence)
+	err = row.Scan(&b.WorkspaceID, &b.ScopeID, &b.RepoPrefix, &b.ProjectID, &b.FilePath, &b.Language, &b.ImportPath, &b.LocalName, &b.ImportedName, &b.DeclaredPackageName, &b.StartLine, &b.StartCol, &b.BindingOrdinal, &b.BindingKind, &b.ResolutionSource, &b.Confidence)
 	if err == sql.ErrNoRows {
 		return graph_store.ImportBinding{}, false, nil
 	}
@@ -222,7 +222,7 @@ func (s *Store) ListImportBindingsInScopeContext(ctx context.Context, codeScope 
 	bindings := make([]graph_store.ImportBinding, 0)
 	for rows.Next() {
 		var binding graph_store.ImportBinding
-		if err := rows.Scan(&binding.WorkspaceID, &binding.ScopeID, &binding.RepoPrefix, &binding.ProjectID, &binding.FilePath, &binding.Language, &binding.ImportPath, &binding.LocalName, &binding.ImportedName, &binding.DeclaredPackageName, &binding.StartLine, &binding.StartCol, &binding.BindingKind, &binding.ResolutionSource, &binding.Confidence); err != nil {
+		if err := rows.Scan(&binding.WorkspaceID, &binding.ScopeID, &binding.RepoPrefix, &binding.ProjectID, &binding.FilePath, &binding.Language, &binding.ImportPath, &binding.LocalName, &binding.ImportedName, &binding.DeclaredPackageName, &binding.StartLine, &binding.StartCol, &binding.BindingOrdinal, &binding.BindingKind, &binding.ResolutionSource, &binding.Confidence); err != nil {
 			return nil, backendErr("import_bindings_scope_list_scan", err)
 		}
 		bindings = append(bindings, binding)

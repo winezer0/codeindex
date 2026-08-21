@@ -253,7 +253,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"file_mtimes":         {"scope_id", "repo_prefix", "file_path", "mtime_ns"},
 		"repo_index_state":    {"scope_id", "workspace_id", "repo_prefix", "project_id", "indexed_sha", "extractor_versions"},
 		"constant_values":     {"scope_id", "node_id", "workspace_id", "repo_prefix", "file_path", "value"},
-		"import_bindings":     {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col"},
+		"import_bindings":     {"workspace_id", "scope_id", "repo_prefix", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
 		"ref_facts":           {"workspace_id", "scope_id", "repo_prefix", "from_id", "to_id", "kind", "line", "file_path"},
 		"churn_enrichment":    {"node_id", "scope_id", "repo_prefix"},
 		"coverage_enrichment": {"node_id", "scope_id", "repo_prefix"},
@@ -270,7 +270,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		"file_mtimes":         {"scope_id", "file_path"},
 		"repo_index_state":    {"scope_id"},
 		"constant_values":     {"scope_id", "node_id"},
-		"import_bindings":     {"scope_id", "project_id", "file_path", "start_line", "start_col"},
+		"import_bindings":     {"scope_id", "project_id", "file_path", "start_line", "start_col", "binding_ordinal"},
 		"ref_facts":           {"scope_id", "from_id", "to_id", "kind", "line"},
 		"churn_enrichment":    {"scope_id", "node_id"},
 		"coverage_enrichment": {"scope_id", "node_id"},
@@ -496,11 +496,11 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByLanguage,
 		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
-	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, confidence_label, origin, cross_repo, vias, arg_count, meta`
+	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, origin, cross_repo, vias, alias, arg_count, meta`
 
 	edgeInsertSQL := fmt.Sprintf(
 		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-		 ON CONFLICT(from_id, to_id, kind, file_path, line, arg_count) DO UPDATE SET
+			 ON CONFLICT(from_id, to_id, kind, file_path, line, arg_count, alias) DO UPDATE SET
 			 vias = excluded.vias
 		 RETURNING vias`,
 		edgeCols,
@@ -518,13 +518,13 @@ func (s *Store) prepare() error {
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ?`)
 
 	prep(&s.stmtSelectEdgeOrigin,
-		`SELECT origin FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
+		`SELECT origin FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 	prep(&s.stmtUpdateEdgeOrigin,
-		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
+		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET source = ?, confidence = ?, confidence_label = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
+		`UPDATE edges SET source = ?, confidence = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
-		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`)
+		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 
 	prep(&s.stmtSelectFileNodeIDs,
 		`SELECT id FROM nodes WHERE file_path = ?`)
@@ -598,8 +598,8 @@ func scanEdge(scanner interface {
 	)
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
-		&e.Confidence, &e.ConfidenceLabel, &e.Origin,
-		&crossRepo, &viasBlob, &argCount, &metaBlob,
+		&e.Confidence, &e.Origin,
+		&crossRepo, &viasBlob, &e.Alias, &argCount, &metaBlob,
 	)
 	if err != nil {
 		return nil, err
@@ -715,8 +715,8 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	var storedVias string
 	key := basetypes.EdgeKeyOf(e)
 	err = queryer.QueryRowContext(ctx,
-		`SELECT vias FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`,
-		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount,
+		`SELECT vias FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount, key.Alias,
 	).Scan(&storedVias)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = nil
@@ -738,8 +738,8 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	}
 	err = stmt.QueryRowContext(ctx,
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
-		e.Confidence, e.ConfidenceLabel, e.Origin,
-		crossRepo, viasBlob, argCount, metaBlob,
+		e.Confidence, e.Origin,
+		crossRepo, viasBlob, e.Alias, argCount, metaBlob,
 	).Scan(&storedVias)
 	if err == nil {
 		e.Vias, err = decodeVias(storedVias)
@@ -818,7 +818,8 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	// detached copy whose Origin already matches newOrigin even though
 	// the row still has the old value.
 	var storedOrigin string
-	row := s.stmtSelectEdgeOrigin.QueryRowContext(ctx, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount)
+	key := basetypes.EdgeKeyOf(e)
+	row := s.stmtSelectEdgeOrigin.QueryRowContext(ctx, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount, key.Alias)
 	if err := row.Scan(&storedOrigin); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
@@ -828,7 +829,7 @@ func (s *Store) setEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	if storedOrigin == newOrigin {
 		return false, nil
 	}
-	if _, err := s.stmtUpdateEdgeOrigin.ExecContext(ctx, newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount); err != nil {
+	if _, err := s.stmtUpdateEdgeOrigin.ExecContext(ctx, newOrigin, e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount, key.Alias); err != nil {
 		return false, err
 	}
 	// Reflect the change on the caller's struct, mirroring the
@@ -856,8 +857,8 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	var storedVias string
 	key := basetypes.EdgeKeyOf(e)
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT vias FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`,
-		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount,
+		`SELECT vias FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount, key.Alias,
 	).Scan(&storedVias); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
@@ -878,8 +879,8 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 		crossRepo = 1
 	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.Source, e.Confidence, e.ConfidenceLabel, e.Origin, crossRepo, viasBlob, metaBlob,
-		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, basetypes.EdgeKeyOf(e).ArgCount,
+		e.Source, e.Confidence, e.Origin, crossRepo, viasBlob, metaBlob,
+		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount, key.Alias,
 	); err != nil {
 		return err
 	}
@@ -896,7 +897,7 @@ func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount); err != nil {
+	if _, err := s.stmtDeleteEdgeByKey.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount, oldKey.Alias); err != nil {
 		return err
 	}
 	if err := s.insertEdgeLocked(ctx, s.stmtInsertEdge, s.db, e); err != nil {
@@ -945,7 +946,7 @@ func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 			if oldKey == basetypes.EdgeKeyOf(r.Edge) {
 				continue
 			}
-			if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount); err != nil {
+			if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount, oldKey.Alias); err != nil {
 				_ = tx.Rollback()
 				return err
 			}
@@ -989,7 +990,8 @@ func (s *Store) setEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 				continue
 			}
 			var storedOrigin string
-			row := selStmt.QueryRowContext(ctx, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line, basetypes.EdgeKeyOf(u.Edge).ArgCount)
+			key := basetypes.EdgeKeyOf(u.Edge)
+			row := selStmt.QueryRowContext(ctx, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line, key.ArgCount, key.Alias)
 			if err := row.Scan(&storedOrigin); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					continue
@@ -1000,7 +1002,7 @@ func (s *Store) setEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 			if storedOrigin == u.NewOrigin {
 				continue
 			}
-			if _, err := updStmt.ExecContext(ctx, u.NewOrigin, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line, basetypes.EdgeKeyOf(u.Edge).ArgCount); err != nil {
+			if _, err := updStmt.ExecContext(ctx, u.NewOrigin, u.Edge.From, u.Edge.To, string(u.Edge.Kind), u.Edge.SourceFile, u.Edge.Line, key.ArgCount, key.Alias); err != nil {
 				_ = tx.Rollback()
 				return totalChanged, err
 			}
@@ -1065,7 +1067,7 @@ func (s *Store) removeEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 			continue
 		}
 		seen[key] = struct{}{}
-		result, err := tx.ExecContext(ctx, `DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ?`, key.From, key.To, string(key.Kind), key.FilePath, key.Line, key.ArgCount)
+		result, err := tx.ExecContext(ctx, `DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`, key.From, key.To, string(key.Kind), key.FilePath, key.Line, key.ArgCount, key.Alias)
 		if err != nil {
 			return 0, err
 		}

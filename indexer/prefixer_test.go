@@ -106,9 +106,11 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	parsed := basetypes.ParseUnifiedNodeID(node.ID)
 	require.Equal(t, "services/order", node.ProjectID)
 	require.Equal(t, node.ScopeID, parsed.ScopeID)
-	require.Equal(t, "platform-repo|.", node.Meta[basetypes.MetaRepoPrefix])
-	require.Equal(t, "workspace-a", node.Meta[basetypes.MetaWorkspaceID])
-	require.Equal(t, "services/order", node.Meta[basetypes.MetaProjectID])
+	require.Equal(t, "platform-repo|.", node.RepoPrefix)
+	require.Equal(t, "workspace-a", node.WorkspaceID)
+	require.NotContains(t, node.Meta, basetypes.MetaRepoPrefix)
+	require.NotContains(t, node.Meta, basetypes.MetaWorkspaceID)
+	require.NotContains(t, node.Meta, basetypes.MetaProjectID)
 }
 
 func TestApplyIdentityScopeNormalizesPathSeparators(t *testing.T) {

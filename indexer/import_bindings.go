@@ -22,11 +22,47 @@ func (idx *Indexer) persistParserImportBindings(ctx context.Context, relPath, la
 	if pc.Workspace.ScopeID == "" {
 		return fmt.Errorf("parser workspace scope_id is required for import bindings")
 	}
-	bindings := parserImportBindings(relPath, lang, pc, result.Edges)
+	var bindings []graph_store.ImportBinding
+	if len(result.ImportBindingFacts) > 0 {
+		facts, err := basetypes.BuildImportBindingFacts(result.Edges, result.ImportBindingFacts)
+		if err != nil {
+			return fmt.Errorf("import binding facts for %s: %w", relPath, err)
+		}
+		result.ImportBindingFacts = facts
+		bindings = importBindingFacts(relPath, lang, pc, facts)
+	} else {
+		var err error
+		bindings, err = parserImportBindingsWithError(relPath, lang, pc, result.Edges)
+		if err != nil {
+			return err
+		}
+	}
 	return scopedWriter.ReplaceImportBindingsInScopeContext(ctx, scope.CodeScope{WorkspaceID: pc.Workspace.WorkspaceID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, ScopeID: pc.Workspace.ScopeID}, relPath, bindings)
 }
 
+func importBindingFacts(relPath, lang string, pc *basetypes.ParserContext, facts []basetypes.ImportBindingFact) []graph_store.ImportBinding {
+	bindings := make([]graph_store.ImportBinding, 0, len(facts))
+	for _, fact := range facts {
+		bindings = append(bindings, graph_store.ImportBinding{
+			WorkspaceID: pc.Workspace.WorkspaceID, ScopeID: pc.Workspace.ScopeID,
+			RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID,
+			FilePath: relPath, Language: lang, ImportPath: fact.ImportPath,
+			LocalName: fact.LocalName, ImportedName: fact.ImportedName,
+			DeclaredPackageName: fact.ImportedName, StartLine: fact.StartLine,
+			StartCol: fact.StartCol, BindingOrdinal: fact.BindingOrdinal,
+			BindingKind: fact.BindingKind, ResolutionSource: fact.ResolutionSource,
+			Confidence: fact.Confidence,
+		})
+	}
+	return bindings
+}
+
 func parserImportBindings(relPath, lang string, pc *basetypes.ParserContext, edges []*basetypes.Edge) []graph_store.ImportBinding {
+	bindings, _ := parserImportBindingsWithError(relPath, lang, pc, edges)
+	return bindings
+}
+
+func parserImportBindingsWithError(relPath, lang string, pc *basetypes.ParserContext, edges []*basetypes.Edge) ([]graph_store.ImportBinding, error) {
 	bindings := make([]graph_store.ImportBinding, 0)
 	seen := make(map[string]struct{})
 	ordinals := make(map[int]int)
@@ -39,7 +75,15 @@ func parserImportBindings(relPath, lang string, pc *basetypes.ParserContext, edg
 			}
 		}
 	}
-	return bindings
+	byLocal := make(map[string]graph_store.ImportBinding)
+	for _, binding := range bindings {
+		localKey := fmt.Sprintf("%d:%d:%s", binding.StartLine, binding.StartCol, binding.LocalName)
+		if prior, ok := byLocal[localKey]; ok && (prior.ImportPath != binding.ImportPath || prior.ImportedName != binding.ImportedName) {
+			return nil, fmt.Errorf("import binding conflict: local name %q maps to both %s/%s and %s/%s", binding.LocalName, prior.ImportPath, prior.ImportedName, binding.ImportPath, binding.ImportedName)
+		}
+		byLocal[localKey] = binding
+	}
+	return bindings, nil
 }
 
 func importEdgeGroups(edges []*basetypes.Edge) [][]*basetypes.Edge {
@@ -72,25 +116,11 @@ func importEdgeGroupKey(edge *basetypes.Edge, path string) string {
 }
 
 func bindingsFromImportGroup(relPath, lang string, pc *basetypes.ParserContext, group []*basetypes.Edge, ordinals map[int]int) []graph_store.ImportBinding {
-	if edge := structuredImportEdge(group); edge != nil {
-		path, _ := importEdgeTarget(edge)
-		mapped, _ := importBindingMap(edge)
-		return mappedBindings(relPath, lang, pc, edge, path, mapped, ordinals)
-	}
 	members := importMemberEdges(group)
 	if len(members) > 0 {
 		return bindingsFromImportEdges(relPath, lang, pc, members, ordinals)
 	}
 	return bindingsFromImportEdges(relPath, lang, pc, group[:1], ordinals)
-}
-
-func structuredImportEdge(group []*basetypes.Edge) *basetypes.Edge {
-	for _, edge := range group {
-		if _, ok := importBindingMap(edge); ok {
-			return edge
-		}
-	}
-	return nil
 }
 
 func importMemberEdges(group []*basetypes.Edge) []*basetypes.Edge {
@@ -120,9 +150,6 @@ func bindingsFromImportEdge(relPath, lang string, pc *basetypes.ParserContext, e
 	if path == "" {
 		return nil
 	}
-	if mapped, ok := importBindingMap(edge); ok {
-		return mappedBindings(relPath, lang, pc, edge, path, mapped, ordinals)
-	}
 	local := edge.Alias
 	if local == "" {
 		local = imported
@@ -148,34 +175,12 @@ func importEdgeTarget(edge *basetypes.Edge) (string, string) {
 	return path, imported
 }
 
-func importBindingMap(edge *basetypes.Edge) (map[string]string, bool) {
-	if edge.Meta == nil {
-		return nil, false
-	}
-	bindings, ok := edge.Meta[basetypes.MetaImportBindings].(map[string]string)
-	return bindings, ok && len(bindings) > 0
-}
-
-func mappedBindings(relPath, lang string, pc *basetypes.ParserContext, edge *basetypes.Edge, path string, names map[string]string, ordinals map[int]int) []graph_store.ImportBinding {
-	out := make([]graph_store.ImportBinding, 0, len(names))
-	locals := make([]string, 0, len(names))
-	for local := range names {
-		locals = append(locals, local)
-	}
-	sort.Strings(locals)
-	for _, local := range locals {
-		out = append(out, newParserBinding(relPath, lang, pc, edge, path, local, names[local], ordinals))
-	}
-	return out
-}
-
 func newParserBinding(relPath, lang string, pc *basetypes.ParserContext, edge *basetypes.Edge, path, local, imported string, ordinals map[int]int) graph_store.ImportBinding {
 	col, source, confidence, kind := parserBindingMeta(edge)
-	if col == 0 {
-		ordinals[edge.Line]++
-		col = ordinals[edge.Line]
-	}
-	return graph_store.ImportBinding{WorkspaceID: pc.Workspace.WorkspaceID, ScopeID: pc.Workspace.ScopeID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, FilePath: relPath, Language: lang, ImportPath: path, LocalName: local, ImportedName: imported, DeclaredPackageName: imported, StartLine: edge.Line, StartCol: col, BindingKind: kind, ResolutionSource: source, Confidence: confidence}
+	locationKey := edge.Line*100000 + col
+	ordinal := ordinals[locationKey]
+	ordinals[locationKey] = ordinal + 1
+	return graph_store.ImportBinding{WorkspaceID: pc.Workspace.WorkspaceID, ScopeID: pc.Workspace.ScopeID, RepoPrefix: pc.Workspace.RepoPrefix, ProjectID: pc.Workspace.ProjectID, FilePath: relPath, Language: lang, ImportPath: path, LocalName: local, ImportedName: imported, DeclaredPackageName: imported, StartLine: edge.Line, StartCol: col, BindingOrdinal: ordinal, BindingKind: kind, ResolutionSource: source, Confidence: confidence}
 }
 
 func parserBindingMeta(edge *basetypes.Edge) (int, string, string, string) {
@@ -203,5 +208,10 @@ func importPathLeaf(path string) string {
 }
 
 func bindingKey(binding graph_store.ImportBinding) string {
-	return binding.ImportPath + "\x00" + binding.LocalName + "\x00" + binding.ImportedName
+	return strings.Join([]string{
+		binding.ScopeID, binding.ProjectID, binding.FilePath,
+		binding.ImportPath, binding.LocalName, binding.ImportedName,
+		strconv.Itoa(binding.StartLine), strconv.Itoa(binding.StartCol),
+		strconv.Itoa(binding.BindingOrdinal),
+	}, "\x00")
 }

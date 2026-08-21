@@ -94,9 +94,8 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 		if err := g.AddEdgeContext(ctx, &basetypes.Edge{
 			From: s.from, To: s.to, Kind: basetypes.EdgeCalls,
 			SourceFile: s.file, Line: s.line,
-			Origin:          basetypes.OriginSpeculative,
-			Confidence:      conf,
-			ConfidenceLabel: "",
+			Origin:     basetypes.OriginSpeculative,
+			Confidence: conf,
 			Meta: map[string]any{
 				basetypes.MetaSpeculative:    true,
 				basetypes.MetaSynthesizedBy:  "speculative-dispatch",

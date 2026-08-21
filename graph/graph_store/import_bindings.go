@@ -22,6 +22,7 @@ type ImportBinding struct {
 	DeclaredPackageName string
 	StartLine           int
 	StartCol            int
+	BindingOrdinal      int
 	BindingKind         string
 	ResolutionSource    string
 	Confidence          string

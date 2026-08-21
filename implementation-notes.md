@@ -1142,3 +1142,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - The existing cross-file contract test did not expose the defect because each file has an independent `ExtractionResult`.
 - The dbgen regression `TestGenerateWithCandidatesRebuildsResolverAndContracts` reproduces the issue deterministically. Candidate value-flow upgrade succeeds, while the base and upgraded graphs both contain zero `matches` edges. Disabling SQLite shadow loading does not change the result.
 - The follow-up fix must make the graph node identity instance-specific (for example, distinguish role and source location) while retaining the canonical contract ID in `MetaContractID` for matching. Add a same-file provider/consumer regression test before changing the implementation.
+
+## 2026-08-21 edge schema cleanup
+
+- `Edge.Alias` is now persisted as an identity-bearing import/re-export attribute. SQLite keys and all edge-key mutation paths include `alias`; aliases on other edge kinds are normalized away.
+- `ConfidenceLabel` is no longer stored on graph edges or in SQLite. CLI/report DTOs derive the display label with `basetypes.ConfidenceLabelFor` at the output boundary.
+- Parser nodes keep repository/workspace/project/scope identity only in structured fields. Edge metadata retains scope keys because edges do not have equivalent promoted fields; node scope validation and rewrite no longer depend on duplicate node metadata.
