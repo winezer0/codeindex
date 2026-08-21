@@ -28,6 +28,7 @@ type ResolverContext struct {
 	workspaceRepos       map[string]map[string]struct{}
 	repoWorkspaces       map[string]string
 	typeParents          map[string]map[string]struct{}
+	methodSetParents     map[string][]string
 	callsBySite          map[callsiteKey][]*basetypes.Edge
 	outEdgesByNode       map[string][]*basetypes.Edge
 	inEdgesByNode        map[string][]*basetypes.Edge
@@ -62,6 +63,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		workspaceRepos:       make(map[string]map[string]struct{}),
 		repoWorkspaces:       make(map[string]string),
 		typeParents:          make(map[string]map[string]struct{}),
+		methodSetParents:     make(map[string][]string),
 		outEdgesByNode:       make(map[string][]*basetypes.Edge),
 		inEdgesByNode:        make(map[string][]*basetypes.Edge),
 		filteredKeys:         make(map[basetypes.EdgeKey]struct{}),
@@ -134,6 +136,9 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		return nil, err
 	}
 	if err := ctx.buildTypeRelationIndex(g); err != nil {
+		return nil, err
+	}
+	if err := ctx.buildMethodSetIndex(g); err != nil {
 		return nil, err
 	}
 	return ctx, nil
@@ -243,6 +248,15 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
 		}
 		if e.Kind == basetypes.EdgeCalls && hasReceiverHint(e) {
+			// Receiver resolution must see the import-qualified type before the
+			// unmatched-receiver fallback can materialize a synthetic target.
+			// Otherwise `Service.Run()` is finalized before Alpha/Beta import
+			// identity can constrain the candidates.
+			originalPackage := tn.PkgName
+			if err := r.applyImportBinding(ctx, e, &tn); err != nil {
+				return false, err
+			}
+			applyReceiverImportPath(e, tn.PkgName)
 			resolved, err := r.resolveReceiverCall(ctx, e, targetName)
 			if err != nil {
 				return false, err
@@ -250,7 +264,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			if resolved {
 				return true, nil
 			}
-			if edgeReceiverType(e) != "" {
+			if edgeReceiverType(e) != "" && tn.PkgName == originalPackage {
 				return r.resolveUnmatchedReceiverCall(ctx, e, tn, targetName)
 			}
 		}
@@ -337,10 +351,36 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		return 0, err
 	}
 	edges := ctx.edges
+	activeEdges, duplicateInputKeys := deduplicateUnresolvedCallsites(edges)
+	if len(duplicateInputKeys) > 0 {
+		if _, err := r.graph.RemoveEdgesByKeyContext(runCtx, duplicateInputKeys); err != nil {
+			return 0, err
+		}
+		edges = activeEdges
+		ctx.edges = edges
+		ctx.callsBySite = buildCallsiteIndex(edges)
+	}
 	count := 0
 	var batch []graph_store.EdgeReindex
+	var duplicateKeys []basetypes.EdgeKey
+	resolvedCallsites := make(map[resolvedCallsiteKey]*basetypes.Edge)
+	for _, edge := range edges {
+		if isResolvedCallEdge(ctx, edge) {
+			resolvedCallsites[resolvedCallsiteOf(edge)] = edge
+		}
+	}
 	attributeChanges := make(map[*basetypes.Edge]struct{})
 	recordMutation := func(edge *basetypes.Edge, oldKey basetypes.EdgeKey) {
+		if isResolvedCallEdge(ctx, edge) {
+			callsite := resolvedCallsiteOf(edge)
+			if existing, exists := resolvedCallsites[callsite]; exists && existing != edge {
+				mergeResolverEdgeEvidence(existing, edge)
+				attributeChanges[existing] = struct{}{}
+				duplicateKeys = append(duplicateKeys, oldKey)
+				return
+			}
+			resolvedCallsites[callsite] = edge
+		}
 		if oldKey == basetypes.EdgeKeyOf(edge) {
 			attributeChanges[edge] = struct{}{}
 			return
@@ -467,11 +507,25 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			count++
 		}
 	}
+	for _, e := range edges {
+		if ctx.isFilteredCall(e) {
+			continue
+		}
+		if upgradeWeakOrigin(ctx, e) {
+			attributeChanges[e] = struct{}{}
+			count++
+		}
+	}
 	fromCount, err := r.resolveUnresolvedFromEdges(ctx)
 	if err != nil {
 		return count, err
 	}
 	count += fromCount
+	if len(duplicateKeys) > 0 {
+		if _, err := r.graph.RemoveEdgesByKeyContext(runCtx, duplicateKeys); err != nil {
+			return count, err
+		}
+	}
 	if len(batch) > 0 {
 		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
 			return count, err

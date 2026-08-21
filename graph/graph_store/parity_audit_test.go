@@ -410,11 +410,23 @@ func findRepoRoot() (string, error) {
 // normal checkout uses ../parser; worktree layouts may use a suffixed sibling
 // such as parser-repoprefix.
 func findParserRoot(repoRoot string) (string, error) {
-	parent := filepath.Dir(repoRoot)
-	direct := filepath.Join(parent, "parser")
-	if _, err := os.Stat(filepath.Join(direct, "basetypes")); err == nil {
-		return direct, nil
+	// A linked worktree can place codeindex below codeindex/.worktrees/<name>.
+	// Walk ancestors first so the normal sibling parser module is still found
+	// when the repository itself is nested several levels below the checkout.
+	for dir := filepath.Dir(repoRoot); ; dir = filepath.Dir(dir) {
+		candidate := filepath.Join(dir, "parser")
+		if _, err := os.Stat(filepath.Join(candidate, "basetypes")); err == nil {
+			return candidate, nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
 	}
+
+	// Preserve support for layouts that keep parser in a prefixed sibling
+	// directory (for example parser-repoprefix).
+	parent := filepath.Dir(repoRoot)
 	entries, err := os.ReadDir(parent)
 	if err != nil {
 		return "", err
