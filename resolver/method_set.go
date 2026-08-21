@@ -1,49 +1,20 @@
 package resolver
 
 import (
+	"path"
 	"sort"
+	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
-type methodSetIdentity struct {
-	scopeID string
-	pkg     string
-	name    string
+type methodSetRelation struct {
+	targetID string
+	pointer  bool
 }
 
-func methodSetIdentityKey(identity methodSetIdentity) string {
-	return identity.scopeID + "\x00" + identity.pkg + "\x00" + identity.name
-}
-
-func methodSetIdentityFromNode(node *basetypes.Node) methodSetIdentity {
-	if node == nil {
-		return methodSetIdentity{}
-	}
-	pkg := node.PkgName
-	if pkg == "" {
-		pkg = node.RepoPrefix
-	}
-	return methodSetIdentity{scopeID: node.ScopeID, pkg: pkg, name: typeNameFromNode(node)}
-}
-
-func methodSetIdentityCompatible(left, right methodSetIdentity) bool {
-	if left.name == "" || right.name == "" || left.name != right.name {
-		return false
-	}
-	if left.scopeID != "" && right.scopeID != "" && left.scopeID != right.scopeID {
-		return false
-	}
-	if left.pkg != "" && right.pkg != "" && left.pkg != right.pkg {
-		return false
-	}
-	return true
-}
-
-// buildMethodSetIndex records composition edges that explicitly promote methods.
-// Composition is deliberately kept separate from typeParents: embedding is a
-// method-set lookup rule, not nominal inheritance.
+// buildMethodSetIndex records Go embedding with concrete type-node identities.
 func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) error {
 	edges, err := graph_store.ReadAllEdgesStrict(ctx.context, g)
 	if err != nil {
@@ -53,42 +24,144 @@ func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) err
 		if !promotesMethods(edge) {
 			continue
 		}
-		childNode := ctx.nodeByID[edge.From]
-		child := methodSetIdentityFromNode(childNode)
-		parentName := typeNameFromEdgeTarget(ctx, edge.To)
-		if child.name == "" || parentName == "" || child.name == parentName {
+		child := ctx.nodeByID[edge.From]
+		if !isMethodSetTypeNode(child) {
 			continue
 		}
-		parentIdentities := methodSetParentIdentities(ctx, child, parentName)
-		for _, parent := range parentIdentities {
-			key := methodSetIdentityKey(child)
-			ctx.methodSetParents[key] = appendUniqueString(ctx.methodSetParents[key], methodSetIdentityKey(parent))
+		parent := methodSetEmbeddedTypeNode(ctx, edge)
+		if parent == nil || parent.ID == child.ID {
+			continue
 		}
+		relation := methodSetRelation{targetID: parent.ID, pointer: embeddedPointer(edge)}
+		ctx.methodSetParents[child.ID] = appendUniqueMethodSetRelation(ctx.methodSetParents[child.ID], relation)
 	}
-	for child := range ctx.methodSetParents {
-		sort.Strings(ctx.methodSetParents[child])
+	for childID := range ctx.methodSetParents {
+		sort.SliceStable(ctx.methodSetParents[childID], func(i, j int) bool {
+			left, right := ctx.methodSetParents[childID][i], ctx.methodSetParents[childID][j]
+			if left.targetID != right.targetID {
+				return left.targetID < right.targetID
+			}
+			return !left.pointer && right.pointer
+		})
 	}
 	return nil
 }
 
-func methodSetParentIdentities(ctx *ResolverContext, child methodSetIdentity, parentName string) []methodSetIdentity {
-	var result []methodSetIdentity
-	for _, node := range ctx.nodesByName[parentName] {
-		if node == nil || (node.Kind != basetypes.KindType && node.Kind != basetypes.KindInterface) {
+func methodSetEmbeddedTypeNode(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
+	if ctx == nil || edge == nil {
+		return nil
+	}
+	if target := ctx.nodeByID[edge.To]; isMethodSetTypeNode(target) {
+		return target
+	}
+	target := basetypes.ParseUnifiedNodeID(edge.To)
+	rawName := target.TypeName
+	if rawName == "" {
+		rawName = target.Name
+	}
+	if target.PkgName != "" && qualifiedReceiverPackage(rawName) == "" {
+		rawName = target.PkgName + "." + rawName
+	}
+	return methodSetTypeNode(ctx, edge, rawName, ctx.nodeByID[edge.From])
+}
+
+func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName string, namespace *basetypes.Node) *basetypes.Node {
+	rawName = strings.TrimLeft(strings.TrimSpace(rawName), "*")
+	name := simpleTypeName(rawName)
+	if name == "" {
+		return nil
+	}
+	candidates := typeCandidates(ctx.nodesByName[name])
+	if qualifier := qualifiedReceiverPackage(rawName); qualifier != "" {
+		imported, ok := ctx.importedSymbolForEdge(edge, qualifier)
+		if !ok {
+			return nil
+		}
+		return importedMethodSetTypeNode(ctx, candidates, imported, namespace)
+	}
+	return uniqueMethodSetTypeNode(candidates, func(candidate *basetypes.Node) bool {
+		return sameMethodSetNamespace(namespace, candidate)
+	})
+}
+
+func importedMethodSetTypeNode(ctx *ResolverContext, candidates []*basetypes.Node, imported importedSymbol, namespace *basetypes.Node) *basetypes.Node {
+	targetFile := ctx.nodeByID[imported.targetFileID]
+	if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
+		return candidate
+	}
+	if candidate := uniqueTypeCandidateInDirectory(candidates, targetFile); candidate != nil {
+		return candidate
+	}
+	if imported.importPath == "" {
+		return nil
+	}
+	if candidate := uniqueImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
+		return candidate
+	}
+	packageName := lastPathComp(canonicalGraphPath(imported.importPath))
+	return uniqueMethodSetTypeNode(candidates, func(candidate *basetypes.Node) bool {
+		return candidate.PkgName == packageName && sameMethodSetRepository(namespace, candidate)
+	})
+}
+
+func methodOwnerTypeNode(ctx *ResolverContext, method *basetypes.Node) *basetypes.Node {
+	if ctx == nil || method == nil {
+		return nil
+	}
+	return uniqueMethodSetTypeNode(typeCandidates(ctx.nodesByName[simpleTypeName(method.TypeName)]), func(candidate *basetypes.Node) bool {
+		return sameMethodSetNamespace(method, candidate)
+	})
+}
+
+func uniqueMethodSetTypeNode(candidates []*basetypes.Node, matches func(*basetypes.Node) bool) *basetypes.Node {
+	var result *basetypes.Node
+	for _, candidate := range candidates {
+		if !isMethodSetTypeNode(candidate) || !matches(candidate) {
 			continue
 		}
-		parent := methodSetIdentityFromNode(node)
-		if methodSetIdentityCompatible(child, parent) {
-			result = append(result, parent)
+		if result != nil && result.ID != candidate.ID {
+			return nil
+		}
+		result = candidate
+	}
+	return result
+}
+
+func sameMethodSetNamespace(left, right *basetypes.Node) bool {
+	if left == nil || right == nil {
+		return false
+	}
+	if left.ScopeID != "" || right.ScopeID != "" {
+		if left.ScopeID == "" || right.ScopeID == "" || left.ScopeID != right.ScopeID {
+			return false
 		}
 	}
-	if len(result) == 0 {
-		result = append(result, methodSetIdentity{scopeID: child.scopeID, pkg: child.pkg, name: simpleTypeName(parentName)})
+	if left.RepoPrefix != "" || right.RepoPrefix != "" {
+		if left.RepoPrefix == "" || right.RepoPrefix == "" || left.RepoPrefix != right.RepoPrefix {
+			return false
+		}
 	}
-	sort.SliceStable(result, func(i, j int) bool {
-		return methodSetIdentityKey(result[i]) < methodSetIdentityKey(result[j])
-	})
-	return result
+	if left.PkgName != "" || right.PkgName != "" {
+		return left.PkgName != "" && right.PkgName != "" && left.PkgName == right.PkgName
+	}
+	return path.Dir(canonicalGraphPath(left.FilePath)) == path.Dir(canonicalGraphPath(right.FilePath))
+}
+
+func sameMethodSetRepository(left, right *basetypes.Node) bool {
+	if left == nil || right == nil {
+		return false
+	}
+	if left.ScopeID != "" || right.ScopeID != "" {
+		return left.ScopeID != "" && right.ScopeID != "" && left.ScopeID == right.ScopeID
+	}
+	if left.RepoPrefix != "" || right.RepoPrefix != "" {
+		return left.RepoPrefix != "" && right.RepoPrefix != "" && left.RepoPrefix == right.RepoPrefix
+	}
+	return false
+}
+
+func isMethodSetTypeNode(node *basetypes.Node) bool {
+	return node != nil && (node.Kind == basetypes.KindType || node.Kind == basetypes.KindInterface)
 }
 
 func promotesMethods(edge *basetypes.Edge) bool {
@@ -97,96 +170,86 @@ func promotesMethods(edge *basetypes.Edge) bool {
 	}
 	kind, _ := edge.Meta[basetypes.MetaCompositionKind].(string)
 	promotes, _ := edge.Meta[basetypes.MetaPromotesMethods].(bool)
-	return kind == basetypes.CompositionKindEmbedded && promotes
+	_, hasPointerMetadata := edge.Meta[basetypes.MetaEmbeddedPointer]
+	return kind == basetypes.CompositionKindEmbedded && promotes && hasPointerMetadata
 }
 
-func appendUniqueString(values []string, value string) []string {
-	for _, existing := range values {
-		if existing == value {
-			return values
+func embeddedPointer(edge *basetypes.Edge) bool {
+	if edge == nil || edge.Meta == nil {
+		return false
+	}
+	pointer, _ := edge.Meta[basetypes.MetaEmbeddedPointer].(bool)
+	return pointer
+}
+
+func appendUniqueMethodSetRelation(relations []methodSetRelation, relation methodSetRelation) []methodSetRelation {
+	for _, existing := range relations {
+		if existing == relation {
+			return relations
 		}
 	}
-	return append(values, value)
+	return append(relations, relation)
 }
 
-// promotedMethodDepth returns the shortest embedding path from receiverType
-// to candidateType. A direct method therefore wins over a promoted method,
-// while nested embedding remains resolvable without changing type relations.
+// promotedMethodDepth returns the shortest valid Go embedding path.
 func (ctx *ResolverContext) promotedMethodDepth(edge *basetypes.Edge, receiverType string, candidate *basetypes.Node) (int, bool) {
-	if candidate == nil {
+	owner := methodOwnerTypeNode(ctx, candidate)
+	if owner == nil {
 		return 0, false
 	}
-	candidateIdentity := methodSetIdentityFromNode(candidate)
-	receiverIdentities := methodSetReceiverIdentities(ctx, edge, receiverType)
-	if len(receiverIdentities) == 0 || candidateIdentity.name == "" {
+	rawReceiver := receiverType
+	if edge != nil && edge.Meta != nil {
+		if value, ok := edge.Meta[basetypes.MetaReceiverType].(string); ok && value != "" {
+			rawReceiver = value
+		}
+	}
+	root := methodSetTypeNode(ctx, edge, rawReceiver, ctx.nodeByID[edge.From])
+	if root == nil {
 		return 0, false
 	}
-	type item struct {
-		name  string
-		depth int
+	rootPointer := typeRefIsPointer(rawReceiver)
+	type queueItem struct {
+		typeID  string
+		pointer bool
+		depth   int
 	}
-	queue := make([]item, 0, len(receiverIdentities))
-	seen := make(map[string]bool, len(receiverIdentities))
-	for _, identity := range receiverIdentities {
-		key := methodSetIdentityKey(identity)
-		queue = append(queue, item{name: key})
-		seen[key] = true
-	}
+	queue := []queueItem{{typeID: root.ID, pointer: rootPointer}}
+	seen := map[string]bool{methodSetVisitKey(root.ID, rootPointer): true}
 	for len(queue) > 0 {
 		current := queue[0]
 		queue = queue[1:]
-		for _, parent := range ctx.methodSetParents[current.name] {
-			if methodSetIdentityKey(candidateIdentity) == parent {
-				return current.depth + 1, true
+		for _, relation := range ctx.methodSetParents[current.typeID] {
+			pointer := current.pointer || relation.pointer
+			depth := current.depth + 1
+			if relation.targetID == owner.ID && methodReceiverAllowed(candidate, pointer) {
+				return depth, true
 			}
-			if seen[parent] {
+			key := methodSetVisitKey(relation.targetID, pointer)
+			if seen[key] {
 				continue
 			}
-			seen[parent] = true
-			queue = append(queue, item{name: parent, depth: current.depth + 1})
+			seen[key] = true
+			queue = append(queue, queueItem{typeID: relation.targetID, pointer: pointer, depth: depth})
 		}
 	}
 	return 0, false
 }
 
-func methodSetReceiverIdentities(ctx *ResolverContext, edge *basetypes.Edge, receiverType string) []methodSetIdentity {
-	receiverName := simpleTypeName(receiverType)
-	if receiverName == "" {
-		return nil
+func methodReceiverAllowed(method *basetypes.Node, pointer bool) bool {
+	if method == nil || method.Meta == nil {
+		return true
 	}
-	var result []methodSetIdentity
-	caller := (*basetypes.Node)(nil)
-	if ctx != nil && edge != nil {
-		caller = ctx.nodeByID[edge.From]
-	}
-	if caller != nil {
-		callerIdentity := methodSetIdentityFromNode(caller)
-		callerIdentity.name = receiverName
-		result = append(result, callerIdentity)
-	}
-	for _, node := range ctx.nodesByName[receiverName] {
-		if node == nil || (node.Kind != basetypes.KindType && node.Kind != basetypes.KindInterface) {
-			continue
-		}
-		identity := methodSetIdentityFromNode(node)
-		if caller != nil && !methodSetIdentityCompatible(methodSetIdentityFromNode(caller), identity) {
-			continue
-		}
-		if !containsMethodSetIdentity(result, identity) {
-			result = append(result, identity)
-		}
-	}
-	if !containsMethodSetIdentity(result, methodSetIdentity{name: receiverName}) {
-		result = append(result, methodSetIdentity{name: receiverName})
-	}
-	return result
+	receiverPointer, _ := method.Meta[basetypes.MetaRecvIsPtr].(bool)
+	return !receiverPointer || pointer
 }
 
-func containsMethodSetIdentity(values []methodSetIdentity, target methodSetIdentity) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
+func typeRefIsPointer(typeName string) bool {
+	return strings.HasPrefix(strings.TrimSpace(typeName), "*")
+}
+
+func methodSetVisitKey(typeID string, pointer bool) string {
+	if pointer {
+		return typeID + "\x00pointer"
 	}
-	return false
+	return typeID + "\x00value"
 }

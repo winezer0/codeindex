@@ -3,7 +3,6 @@ package resolver
 import (
 	"path"
 	"sort"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
@@ -15,51 +14,17 @@ func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.ContextReader) 
 		return err
 	}
 	for _, edge := range edges {
-		if edge == nil || (!isTypeRelationEdge(edge.Kind) && !isGoEmbeddedMethodRelation(ctx, edge)) {
+		if edge == nil || !isTypeRelationEdge(edge.Kind) {
 			continue
 		}
 		child := typeNameFromNode(ctx.nodeByID[edge.From])
 		parent := typeNameFromEdgeTarget(ctx, edge.To)
-		if edge.Kind == basetypes.EdgeComposes {
-			parent = embeddedTypeName(ctx, edge.To)
-		}
 		if child == "" || parent == "" {
 			continue
 		}
 		ctx.addTypeParent(child, parent)
 	}
 	return nil
-}
-
-// isGoEmbeddedMethodRelation identifies Go struct embedding edges that participate in method lookup.
-func isGoEmbeddedMethodRelation(ctx *ResolverContext, edge *basetypes.Edge) bool {
-	if ctx == nil || edge == nil || edge.Kind != basetypes.EdgeComposes {
-		return false
-	}
-	owner := ctx.nodeByID[edge.From]
-	if owner == nil || owner.Kind != basetypes.KindType || owner.Language != basetypes.LanguageGo {
-		return false
-	}
-	if target := ctx.nodeByID[edge.To]; target != nil {
-		return target.Kind == basetypes.KindField && target.Language == basetypes.LanguageGo
-	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
-	return target.Language == basetypes.LanguageGo && target.NodeKind == basetypes.KindType
-}
-
-// embeddedTypeName extracts the embedded type from a Go field node or unresolved type target.
-func embeddedTypeName(ctx *ResolverContext, to string) string {
-	if node := ctx.nodeByID[to]; node != nil && node.Kind == basetypes.KindField {
-		if node.Name != "" {
-			return simpleTypeName(node.Name)
-		}
-		if node.Meta != nil {
-			if fieldType, ok := node.Meta[basetypes.MetaFieldType].(string); ok {
-				return simpleTypeName(strings.TrimLeft(strings.TrimSpace(fieldType), "*"))
-			}
-		}
-	}
-	return typeNameFromEdgeTarget(ctx, to)
 }
 
 func (ctx *ResolverContext) addTypeParent(child, parent string) {

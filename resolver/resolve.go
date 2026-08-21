@@ -28,7 +28,7 @@ type ResolverContext struct {
 	workspaceRepos       map[string]map[string]struct{}
 	repoWorkspaces       map[string]string
 	typeParents          map[string]map[string]struct{}
-	methodSetParents     map[string][]string
+	methodSetParents     map[string][]methodSetRelation
 	callsBySite          map[callsiteKey][]*basetypes.Edge
 	outEdgesByNode       map[string][]*basetypes.Edge
 	inEdgesByNode        map[string][]*basetypes.Edge
@@ -63,7 +63,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		workspaceRepos:       make(map[string]map[string]struct{}),
 		repoWorkspaces:       make(map[string]string),
 		typeParents:          make(map[string]map[string]struct{}),
-		methodSetParents:     make(map[string][]string),
+		methodSetParents:     make(map[string][]methodSetRelation),
 		outEdgesByNode:       make(map[string][]*basetypes.Edge),
 		inEdgesByNode:        make(map[string][]*basetypes.Edge),
 		filteredKeys:         make(map[basetypes.EdgeKey]struct{}),

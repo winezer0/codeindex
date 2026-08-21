@@ -260,9 +260,9 @@ func receiverCandidateRank(ctx *ResolverContext, candidate *basetypes.Node, rece
 		return 0, true
 	}
 	if depth, ok := ctx.promotedMethodDepth(edge, receiverType, candidate); ok {
-		if !receiverCandidateScopeMatches(ctx, edge, candidate, receiverType) && !allowUniqueUnscoped {
-			return 0, false
-		}
+		// The concrete embedding path already proves the candidate's package
+		// identity. Reapplying caller-package filtering would reject valid
+		// cross-package promotion.
 		return depth, true
 	}
 	// An explicit inheritance edge is stronger than incomplete package
