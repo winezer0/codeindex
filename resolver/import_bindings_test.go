@@ -18,7 +18,7 @@ func TestApplyImportBinding(t *testing.T) {
 	}
 	caller := &basetypes.Node{ID: "caller", FilePath: "main.go", RepoPrefix: "repo", WorkspaceID: "workspace", ProjectID: "project", ScopeID: scopeID}
 	g.AddNodeContext(context.Background(), caller)
-	err = g.ReplaceImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}, "main.go", []graph_store.ImportBinding{{RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID, FilePath: "main.go", LocalName: "anyignore", ImportPath: "github.com/winezer0/go-gitignore"}})
+	err = g.ReplaceImportBindingsInScopeContext(context.Background(), scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}, "main.go", []graph_store.ImportBinding{{RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID, FilePath: "main.go", LocalName: "anyignore", ImportedName: "anyignore", ImportPath: "github.com/winezer0/go-gitignore"}})
 	if err != nil {
 		t.Fatal(err)
 	}

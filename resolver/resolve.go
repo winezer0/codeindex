@@ -23,8 +23,8 @@ type ResolverContext struct {
 	dirIndex             map[string][]*basetypes.Node
 	depModuleIndex       map[string][]depModuleEntry
 	reachableDirsByFile  map[string]map[string]struct{}
-	importAliasesByFile  map[string]map[string]importedSymbol
-	persistedImportFiles map[string]struct{}
+	importAliasesByFile  map[importBindingFileKey]map[string]importedSymbol
+	persistedImportFiles map[importBindingFileKey]struct{}
 	workspaceRepos       map[string]map[string]struct{}
 	repoWorkspaces       map[string]string
 	typeParents          map[string]map[string]struct{}
@@ -33,6 +33,11 @@ type ResolverContext struct {
 	inEdgesByNode        map[string][]*basetypes.Edge
 	filteredCalls        []passes.FilteredCall
 	filteredKeys         map[basetypes.EdgeKey]struct{}
+}
+
+type importBindingFileKey struct {
+	scopeID  string
+	filePath string
 }
 
 type depModuleEntry struct {
@@ -52,8 +57,8 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		dirIndex:             make(map[string][]*basetypes.Node),
 		depModuleIndex:       make(map[string][]depModuleEntry),
 		reachableDirsByFile:  make(map[string]map[string]struct{}),
-		importAliasesByFile:  make(map[string]map[string]importedSymbol),
-		persistedImportFiles: make(map[string]struct{}),
+		importAliasesByFile:  make(map[importBindingFileKey]map[string]importedSymbol),
+		persistedImportFiles: make(map[importBindingFileKey]struct{}),
 		workspaceRepos:       make(map[string]map[string]struct{}),
 		repoWorkspaces:       make(map[string]string),
 		typeParents:          make(map[string]map[string]struct{}),
@@ -214,7 +219,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	targetName := toNodeSymbolName(tn)
 	if targetName != "" && !tn.IsResolved {
-		if imported, ok := ctx.importedSymbol(e.SourceFile, targetName); ok {
+		if imported, ok := ctx.importedSymbolForEdge(e, targetName); ok {
 			if r.resolveImportedSymbol(ctx, e, imported) {
 				return true, nil
 			}
@@ -250,7 +255,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			}
 		}
 		if tn.PkgName != "" {
-			if imported, ok := ctx.importedSymbol(e.SourceFile, tn.PkgName); ok {
+			if imported, ok := ctx.importedSymbolForEdge(e, tn.PkgName); ok {
 				// Resolve package-qualified references through the import binding
 				// before applying stdlib classification. The local package alias
 				// "unsafe" must not shadow its full project import path.
@@ -390,7 +395,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if shouldPreserveResolvedExternalCall(e, tn) {
 			continue
 		}
-		if imported, ok := ctx.importedSymbol(e.SourceFile, toNodeSymbolName(tn)); ok {
+		if imported, ok := ctx.importedSymbolForEdge(e, toNodeSymbolName(tn)); ok {
 			oldKey := basetypes.EdgeKeyOf(e)
 			if r.resolveImportedSymbol(ctx, e, imported) || r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported) {
 				recordMutation(e, oldKey)

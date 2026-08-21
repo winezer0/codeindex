@@ -23,7 +23,7 @@ func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls, SourceFile: "source.go", Line: 8})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "query.go", Line: 18})
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
 
 	result, err := newContextQueryEngine(graph).QueryBetweenSeeds(context.Background(), []SeedQuery{
@@ -97,7 +97,7 @@ func TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls(t *testing.T)
 	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo}
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{

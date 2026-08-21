@@ -54,9 +54,10 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 			return err
 		}
 		if len(bindings) > 0 {
-			file := canonicalGraphPath(n.FilePath)
-			ctx.persistedImportFiles[file] = struct{}{}
-			ctx.addPersistedImportBindings(file, bindings)
+			for _, binding := range bindings {
+				ctx.persistedImportFiles[importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}] = struct{}{}
+			}
+			ctx.addPersistedImportBindings(bindings)
 		}
 	}
 
@@ -131,7 +132,8 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	if edge == nil || edge.SourceFile == "" {
 		return
 	}
-	if _, persisted := ctx.persistedImportFiles[canonicalGraphPath(edge.SourceFile)]; persisted {
+	key := ctx.importBindingFileKeyForEdge(edge)
+	if _, persisted := ctx.persistedImportFiles[key]; persisted {
 		ctx.attachPersistedImportTarget(edge)
 		return
 	}
@@ -162,10 +164,10 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	if importedName == "" {
 		importedName = alias
 	}
-	aliases := ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)]
+	aliases := ctx.importAliasesByFile[key]
 	if aliases == nil {
 		aliases = make(map[string]importedSymbol)
-		ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)] = aliases
+		ctx.importAliasesByFile[key] = aliases
 	}
 	aliases[alias] = importedSymbol{
 		name:         importedName,
@@ -195,23 +197,26 @@ func (ctx *ResolverContext) attachPersistedImportTarget(edge *basetypes.Edge) {
 	if alias == "" {
 		return
 	}
-	file := canonicalGraphPath(edge.SourceFile)
-	if binding, ok := ctx.importAliasesByFile[file][alias]; ok {
+	key := ctx.importBindingFileKeyForEdge(edge)
+	if binding, ok := ctx.importAliasesByFile[key][alias]; ok {
 		binding.targetFileID = edge.To
-		ctx.importAliasesByFile[file][alias] = binding
+		ctx.importAliasesByFile[key][alias] = binding
 	}
 }
 
 // addPersistedImportBindings records structured bindings materialized by the indexer.
-func (ctx *ResolverContext) addPersistedImportBindings(filePath string, bindings []graph_store.ImportBinding) {
-	filePath = canonicalGraphPath(filePath)
-	aliases := ctx.importAliasesByFile[filePath]
-	if aliases == nil {
-		aliases = make(map[string]importedSymbol)
-		ctx.importAliasesByFile[filePath] = aliases
-	}
+func (ctx *ResolverContext) addPersistedImportBindings(bindings []graph_store.ImportBinding) {
 	for _, binding := range bindings {
 		if binding.LocalName == "" || binding.ImportPath == "" {
+			continue
+		}
+		key := importBindingFileKey{scopeID: binding.ScopeID, filePath: canonicalGraphPath(binding.FilePath)}
+		aliases := ctx.importAliasesByFile[key]
+		if aliases == nil {
+			aliases = make(map[string]importedSymbol)
+			ctx.importAliasesByFile[key] = aliases
+		}
+		if _, exists := aliases[binding.LocalName]; exists {
 			continue
 		}
 		source := basetypes.SourceDep
@@ -224,8 +229,41 @@ func (ctx *ResolverContext) addPersistedImportBindings(filePath string, bindings
 
 // importedSymbol returns the original symbol and target file corresponding to a file-level import alias.
 func (ctx *ResolverContext) importedSymbol(filePath, name string) (importedSymbol, bool) {
-	imported, ok := ctx.importAliasesByFile[canonicalGraphPath(filePath)][name]
+	path := canonicalGraphPath(filePath)
+	var found importedSymbol
+	foundCount := 0
+	for key, aliases := range ctx.importAliasesByFile {
+		if key.filePath != path {
+			continue
+		}
+		if imported, ok := aliases[name]; ok {
+			found = imported
+			foundCount++
+		}
+	}
+	return found, foundCount == 1
+}
+
+func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name string) (importedSymbol, bool) {
+	if edge == nil {
+		return importedSymbol{}, false
+	}
+	imported, ok := ctx.importAliasesByFile[ctx.importBindingFileKeyForEdge(edge)][name]
 	return imported, ok
+}
+
+func (ctx *ResolverContext) importBindingFileKeyForEdge(edge *basetypes.Edge) importBindingFileKey {
+	if edge == nil {
+		return importBindingFileKey{}
+	}
+	key := importBindingFileKey{filePath: canonicalGraphPath(edge.SourceFile)}
+	if node := ctx.nodeByID[edge.From]; node != nil {
+		key.scopeID = node.ScopeID
+		if key.filePath == "" {
+			key.filePath = canonicalGraphPath(node.FilePath)
+		}
+	}
+	return key
 }
 
 // localImportModulePath returns the package path of a local import module.

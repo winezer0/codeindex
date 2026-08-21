@@ -2,6 +2,8 @@ package graph_store
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/winezer0/codeindex/scope"
 )
@@ -26,6 +28,27 @@ type ImportBinding struct {
 	BindingKind         string
 	ResolutionSource    string
 	Confidence          string
+}
+
+// ValidateImportBinding checks the identity fields required by every backend.
+func ValidateImportBinding(binding ImportBinding) error {
+	fields := []struct {
+		name  string
+		value string
+	}{
+		{"scope ID", binding.ScopeID},
+		{"project ID", binding.ProjectID},
+		{"file path", binding.FilePath},
+		{"import path", binding.ImportPath},
+		{"local name", binding.LocalName},
+		{"imported name", binding.ImportedName},
+	}
+	for _, field := range fields {
+		if strings.TrimSpace(field.value) == "" {
+			return fmt.Errorf("import binding: %s is required", field.name)
+		}
+	}
+	return nil
 }
 
 // ScopedImportBindingWriter persists bindings using the complete code scope.

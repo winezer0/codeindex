@@ -14,7 +14,7 @@ import (
 func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
-	parser := graph_store.ImportBinding{FilePath: "main.go", ImportPath: "github.com/acme/lib", LocalName: "lib", StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic}
+	parser := graph_store.ImportBinding{FilePath: "main.go", ImportPath: "github.com/acme/lib", LocalName: "lib", ImportedName: "lib", StartLine: 3, StartCol: 7, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic}
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{parser}))
 	semantic := parser
 	semantic.WorkspaceID = codeScope.WorkspaceID
@@ -42,6 +42,35 @@ func TestImportBindingsReplaceUpsertAndPriority(t *testing.T) {
 	assert.Equal(t, basetypes.ImportBindingSourceUserConfig, got.ResolutionSource)
 }
 
+func TestImportBindingsRejectMissingIdentity(t *testing.T) {
+	s := openConstValStore(t)
+	codeScope := testImportScope("repo", "project")
+	base := graph_store.ImportBinding{FilePath: "main.go", ImportPath: "example/pkg", LocalName: "pkg", ImportedName: "pkg"}
+	cases := map[string]func(*graph_store.ImportBinding){
+		"scope":         func(binding *graph_store.ImportBinding) { binding.ScopeID = "" },
+		"project":       func(binding *graph_store.ImportBinding) { binding.ProjectID = "" },
+		"file":          func(binding *graph_store.ImportBinding) { binding.FilePath = "" },
+		"import path":   func(binding *graph_store.ImportBinding) { binding.ImportPath = "" },
+		"local name":    func(binding *graph_store.ImportBinding) { binding.LocalName = "" },
+		"imported name": func(binding *graph_store.ImportBinding) { binding.ImportedName = "" },
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			binding := base
+			binding.ScopeID = codeScope.ScopeID
+			binding.ProjectID = codeScope.ProjectID
+			mutate(&binding)
+			var err error
+			if name == "scope" || name == "project" {
+				err = s.UpsertImportBindingsInScopeContext(context.Background(), []graph_store.ImportBinding{binding})
+			} else {
+				err = s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{binding})
+			}
+			require.Error(t, err)
+		})
+	}
+}
+
 func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	s := openConstValStore(t)
 	firstID, err := scope.BuildScopeID("ws-a", "same", ".")
@@ -50,7 +79,7 @@ func TestImportBindingsCompleteScopeIsolation(t *testing.T) {
 	require.NoError(t, err)
 	first := scope.CodeScope{WorkspaceID: "ws-a", RepoPrefix: "same", ProjectID: ".", ScopeID: firstID}
 	second := scope.CodeScope{WorkspaceID: "ws-b", RepoPrefix: "same", ProjectID: ".", ScopeID: secondID}
-	row := graph_store.ImportBinding{RepoPrefix: "same", ProjectID: ".", FilePath: "main.go", LocalName: "first"}
+	row := graph_store.ImportBinding{RepoPrefix: "same", ProjectID: ".", FilePath: "main.go", ImportPath: "test/first", LocalName: "first", ImportedName: "first"}
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.go", []graph_store.ImportBinding{row}))
 	row.LocalName = "second"
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), second, "main.go", []graph_store.ImportBinding{row}))
@@ -68,7 +97,7 @@ func TestImportBindingsDeleteIsRepoScoped(t *testing.T) {
 	s := openConstValStore(t)
 	first := testImportScope("repo-a", ".")
 	second := testImportScope("repo-b", ".")
-	rows := []graph_store.ImportBinding{{FilePath: "src/main.go", LocalName: "a", StartLine: 1, StartCol: 1}, {FilePath: "src/main.go", LocalName: "b", StartLine: 1, StartCol: 1}}
+	rows := []graph_store.ImportBinding{{FilePath: "src/main.go", ImportPath: "test/a", LocalName: "a", ImportedName: "a", StartLine: 1, StartCol: 1}, {FilePath: "src/main.go", ImportPath: "test/b", LocalName: "b", ImportedName: "b", StartLine: 1, StartCol: 1}}
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), first, "src/main.go", rows[:1]))
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), second, "src/main.go", rows[1:]))
 	s.EvictFileContext(context.Background(), "src/main.go")
@@ -103,7 +132,7 @@ func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")
 	derived := graph_store.ImportBinding{
-		FilePath: "main.go", LocalName: "derived", StartLine: 1, StartCol: 1,
+		FilePath: "main.go", ImportPath: "test/derived", LocalName: "derived", ImportedName: "derived", StartLine: 1, StartCol: 1,
 	}
 	configured := derived
 	configured.WorkspaceID = codeScope.WorkspaceID

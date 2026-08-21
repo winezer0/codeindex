@@ -132,7 +132,7 @@ func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), seedCallEdge("handler", method.ID, "handler.go", ""))
 	graph.AddEdgeContext(context.Background(), seedCallEdge(method.ID, sink.ID, "db.go", basetypes.OriginASTResolved))
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db",
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
 
 	result, err := newContextQueryEngine(graph).QueryBetweenSeeds(context.Background(),

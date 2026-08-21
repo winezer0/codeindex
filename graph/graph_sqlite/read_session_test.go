@@ -63,7 +63,7 @@ func TestContextReadSessionKeepsImportBindingSnapshot(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	codeScope := readSessionTestScope(t)
 	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{{
-		FilePath: "main.go", LocalName: "before", ImportPath: "example/before",
+		FilePath: "main.go", LocalName: "before", ImportedName: "before", ImportPath: "example/before",
 	}}))
 
 	err = store.WithContextReadSession(context.Background(), func(reader graph_store.ContextReader) error {
@@ -74,7 +74,7 @@ func TestContextReadSessionKeepsImportBindingSnapshot(t *testing.T) {
 		require.Len(t, before, 1)
 		require.Equal(t, "before", before[0].LocalName)
 		require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.go", []graph_store.ImportBinding{{
-			FilePath: "main.go", LocalName: "after", ImportPath: "example/after",
+			FilePath: "main.go", LocalName: "after", ImportedName: "after", ImportPath: "example/after",
 		}}))
 		after, readErr := bindingReader.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.go")
 		require.NoError(t, readErr)

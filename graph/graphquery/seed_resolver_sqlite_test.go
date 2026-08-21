@@ -23,7 +23,7 @@ func TestSeedResolverUsesSQLiteImportBindings(t *testing.T) {
 	store.AddNodeContext(context.Background(), caller)
 	store.AddNodeContext(context.Background(), method)
 	require.NoError(t, store.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
-		RepoPrefix: "repo", ProjectID: "app", FilePath: "pkg/handler.go", ImportPath: "database/sql", LocalName: "db",
+		RepoPrefix: "repo", ProjectID: "app", FilePath: "pkg/handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
 
 	candidates, err := NewSeedResolver(store).Resolve(context.Background(), SeedQuery{

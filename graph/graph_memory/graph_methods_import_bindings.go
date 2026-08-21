@@ -45,6 +45,9 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 		if scopeErr != nil {
 			return scopeErr
 		}
+		if err := graph_store.ValidateImportBinding(stored[i]); err != nil {
+			return err
+		}
 		stored[i].FilePath = canonicalPath
 	}
 	g.importBindings[key] = stored
@@ -117,8 +120,8 @@ func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 		return err
 	}
 	for _, binding := range bindings {
-		if binding.ScopeID == "" || binding.ProjectID == "" {
-			return fmt.Errorf("import binding: scope ID and project ID are required")
+		if err := graph_store.ValidateImportBinding(binding); err != nil {
+			return err
 		}
 		if _, err := g.requireRegisteredScope(binding.ScopeID); err != nil {
 			return err

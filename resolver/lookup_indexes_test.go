@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -126,6 +128,60 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	}, got)
 	_, ok = ctx.importedSymbol("main.ts", "other")
 	assert.False(t, ok)
+}
+
+// TestImportBindingLookupUsesScopeAndFile verifies that identical file paths in different scopes do not share aliases.
+func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
+	store := graph_memory.New()
+	first := testResolverImportScope(t, "workspace-a", "repo-a", "project")
+	second := testResolverImportScope(t, "workspace-b", "repo-b", "project")
+	store.AddBatchContext(context.Background(), []*basetypes.Node{
+		{ID: "file-a", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: first.WorkspaceID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, ScopeID: first.ScopeID},
+		{ID: "file-b", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: second.WorkspaceID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, ScopeID: second.ScopeID},
+	}, nil)
+	bindings := []graph_store.ImportBinding{
+		{WorkspaceID: first.WorkspaceID, ScopeID: first.ScopeID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, FilePath: "main.ts", ImportPath: "pkg/a", LocalName: "shared", ImportedName: "shared"},
+		{WorkspaceID: second.WorkspaceID, ScopeID: second.ScopeID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, FilePath: "main.ts", ImportPath: "pkg/b", LocalName: "shared", ImportedName: "shared"},
+	}
+	if err := store.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.ts", bindings[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ReplaceImportBindingsInScopeContext(context.Background(), second, "main.ts", bindings[1:]); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+	firstEdge := &basetypes.Edge{From: "file-a", SourceFile: "main.ts"}
+	secondEdge := &basetypes.Edge{From: "file-b", SourceFile: "main.ts"}
+	got, ok := ctx.importedSymbolForEdge(firstEdge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/a", got.importPath)
+	got, ok = ctx.importedSymbolForEdge(secondEdge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/b", got.importPath)
+}
+
+// TestPersistedImportBindingsPreferUserConfiguration verifies first-write selection follows storage priority.
+func TestPersistedImportBindingsPreferUserConfiguration(t *testing.T) {
+	ctx := &ResolverContext{importAliasesByFile: make(map[importBindingFileKey]map[string]importedSymbol)}
+	user := graph_store.ImportBinding{ScopeID: "scope", FilePath: "main.ts", ImportPath: "pkg/configured", LocalName: "shared", ImportedName: "shared", ResolutionSource: basetypes.ImportBindingSourceUserConfig}
+	parser := user
+	parser.ImportPath = "pkg/parser"
+	parser.ResolutionSource = basetypes.ImportBindingSourceParserHeuristic
+	ctx.addPersistedImportBindings([]graph_store.ImportBinding{user, parser})
+
+	got, ok := ctx.importAliasesByFile[importBindingFileKey{scopeID: "scope", filePath: "main.ts"}]["shared"]
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/configured", got.importPath)
+}
+
+func testResolverImportScope(t *testing.T, workspaceID, repoPrefix, projectID string) scope.CodeScope {
+	t.Helper()
+	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}
 }
 
 // TestResolverCanonicalizesMixedSeparators verifies that import and type indexes use one logical path key.

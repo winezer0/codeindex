@@ -49,6 +49,10 @@ func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 			_ = tx.Rollback()
 			return backendErr("import_bindings_scope_replace_scope", err)
 		}
+		if err = graph_store.ValidateImportBinding(scopedBindings[i]); err != nil {
+			_ = tx.Rollback()
+			return backendErr("import_bindings_scope_replace_validate", err)
+		}
 	}
 	if err = insertImportBindingsContext(ctx, tx, scopedBindings, false); err != nil {
 		_ = tx.Rollback()
@@ -121,6 +125,9 @@ func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding
 		if err != nil {
 			return err
 		}
+		if err := graph_store.ValidateImportBinding(b); err != nil {
+			return err
+		}
 		if _, err := exec.Exec(query, b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingOrdinal, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
 			return err
 		}
@@ -142,6 +149,9 @@ func insertImportBindingsContext(ctx context.Context, exec interface {
 		var err error
 		b.FilePath, err = canonicalImportPath(b.FilePath)
 		if err != nil {
+			return err
+		}
+		if err := graph_store.ValidateImportBinding(b); err != nil {
 			return err
 		}
 		if _, err := exec.ExecContext(ctx, query, b.WorkspaceID, b.ScopeID, b.RepoPrefix, b.ProjectID, b.FilePath, b.Language, b.ImportPath, b.LocalName, b.ImportedName, b.DeclaredPackageName, b.StartLine, b.StartCol, b.BindingOrdinal, b.BindingKind, b.ResolutionSource, b.Confidence); err != nil {
@@ -258,11 +268,5 @@ func applyImportBindingScope(binding graph_store.ImportBinding, codeScope scope.
 }
 
 func validateImportBinding(binding graph_store.ImportBinding) error {
-	if binding.ScopeID == "" {
-		return fmt.Errorf("import binding: scope ID is required")
-	}
-	if binding.ProjectID == "" {
-		return fmt.Errorf("import binding: project ID is required")
-	}
-	return nil
+	return graph_store.ValidateImportBinding(binding)
 }

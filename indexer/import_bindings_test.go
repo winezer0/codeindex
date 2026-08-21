@@ -59,3 +59,22 @@ func TestParserImportBindingsUsesToNodeFallback(t *testing.T) {
 		t.Fatalf("binding = %+v", bindings[0])
 	}
 }
+
+func TestParserImportBindingsSkipsNonBindingEdges(t *testing.T) {
+	pc := &basetypes.ParserContext{Workspace: &basetypes.WorkspaceContext{RepoPrefix: "repo", ProjectID: "project"}}
+	variants := []string{
+		basetypes.ImportBindingKindSideEffect,
+		basetypes.ImportBindingKindDynamic,
+		basetypes.ImportBindingKindWildcard,
+		basetypes.ImportBindingKindReExport,
+	}
+	for _, bindingKind := range variants {
+		t.Run(bindingKind, func(t *testing.T) {
+			edge := basetypes.MakeEdge("file", basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "sdk", Name: "sdk"}, basetypes.EdgeImports, "main.ts", 2)
+			edge.Meta = map[string]any{basetypes.MetaBindingKind: bindingKind}
+			if got := parserImportBindings("main.ts", basetypes.LanguageTypeScript, pc, []*basetypes.Edge{edge}); len(got) != 0 {
+				t.Fatalf("bindings = %+v, want no local binding", got)
+			}
+		})
+	}
+}

@@ -25,11 +25,11 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "repo:fn", To: "external:fn", Kind: basetypes.EdgeCalls, SourceFile: "file.go"})
 
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "generated.go", []graph_store.ImportBinding{{
-		RepoPrefix: "repo", FilePath: "generated.go", LocalName: "generated", ImportPath: "example/generated",
+		RepoPrefix: "repo", FilePath: "generated.go", LocalName: "generated", ImportedName: "generated", ImportPath: "example/generated",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "user.go", []graph_store.ImportBinding{{
-		RepoPrefix: "repo", FilePath: "user.go", LocalName: "user", ImportPath: "example/user",
+		RepoPrefix: "repo", FilePath: "user.go", LocalName: "user", ImportedName: "user", ImportPath: "example/user",
 		ResolutionSource: basetypes.ImportBindingSourceUserConfig,
 	}}))
 
@@ -127,7 +127,7 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
 	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}}, nil))
 	require.NoError(t, s.AddShadowImportBindingsContext(context.Background(), []graph_store.ImportBinding{{
-		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: "repo", ProjectID: codeScope.ProjectID, FilePath: "new.go", LocalName: "lib", ImportPath: "example/lib",
+		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: "repo", ProjectID: codeScope.ProjectID, FilePath: "new.go", LocalName: "lib", ImportedName: "lib", ImportPath: "example/lib",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
 	}}))
 	require.NoError(t, s.AddShadowMetadataContext(context.Background(), map[string]int64{"new.go": 7}, graph_store.RepoIndexState{

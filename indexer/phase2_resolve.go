@@ -3,6 +3,7 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"go.uber.org/zap"
@@ -168,7 +169,24 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		return nil
 	}
 	bindings := provider.ImportBindings(idx.prectx.Repo.RootPath)
+	sort.SliceStable(bindings, func(i, j int) bool {
+		left, right := bindings[i], bindings[j]
+		if left.FilePath != right.FilePath {
+			return left.FilePath < right.FilePath
+		}
+		if left.StartLine != right.StartLine {
+			return left.StartLine < right.StartLine
+		}
+		if left.StartCol != right.StartCol {
+			return left.StartCol < right.StartCol
+		}
+		if left.LocalName != right.LocalName {
+			return left.LocalName < right.LocalName
+		}
+		return left.ImportPath < right.ImportPath
+	})
 	stored := make([]graph_store.ImportBinding, 0, len(bindings))
+	ordinals := make(map[string]int)
 	for _, binding := range bindings {
 		if idx.importNames.Has(basetypes.LanguageGo, binding.ImportPath) {
 			continue
@@ -178,7 +196,14 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("build Go import binding scope: %w", err)
 		}
-		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: binding.DeclaredPackageName, DeclaredPackageName: binding.DeclaredPackageName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
+		location := fmt.Sprintf("%s:%d:%d", binding.FilePath, binding.StartLine, binding.StartCol)
+		ordinal := ordinals[location]
+		ordinals[location] = ordinal + 1
+		importedName := binding.DeclaredPackageName
+		if importedName == "" {
+			importedName = binding.LocalName
+		}
+		stored = append(stored, graph_store.ImportBinding{WorkspaceID: idx.prectx.Repo.WorkspaceID, ScopeID: scopeID, RepoPrefix: idx.prectx.Repo.RepoPrefix, ProjectID: projectID, FilePath: binding.FilePath, Language: basetypes.LanguageGo, ImportPath: binding.ImportPath, LocalName: binding.LocalName, ImportedName: importedName, DeclaredPackageName: importedName, StartLine: binding.StartLine, StartCol: binding.StartCol, BindingOrdinal: ordinal, BindingKind: basetypes.ImportBindingKindGoDefault, ResolutionSource: basetypes.ImportBindingSourceGoPackages, Confidence: basetypes.ImportBindingConfidenceExact})
 	}
 	return writer.UpsertImportBindingsInScopeContext(ctx, stored)
 }
