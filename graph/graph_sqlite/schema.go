@@ -179,14 +179,16 @@ CREATE TABLE IF NOT EXISTS import_bindings (
     declared_package_name TEXT NOT NULL DEFAULT '',
     start_line            INTEGER NOT NULL DEFAULT 0,
     start_col             INTEGER NOT NULL DEFAULT 0,
+    binding_ordinal       INTEGER NOT NULL DEFAULT 0,
     binding_kind          TEXT NOT NULL DEFAULT '',
     resolution_source     TEXT NOT NULL DEFAULT '',
     confidence            TEXT NOT NULL DEFAULT '',
-    PRIMARY KEY (scope_id, project_id, file_path, start_line, start_col)
+    PRIMARY KEY (scope_id, project_id, file_path, start_line, start_col, binding_ordinal)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS import_bindings_by_scope ON import_bindings(scope_id, file_path, local_name);
 CREATE INDEX IF NOT EXISTS import_bindings_by_local ON import_bindings(scope_id, project_id, file_path, local_name);
 CREATE INDEX IF NOT EXISTS import_bindings_by_path ON import_bindings(scope_id, project_id, import_path);
+CREATE INDEX IF NOT EXISTS import_bindings_by_file ON import_bindings(scope_id, project_id, file_path, start_line, start_col, binding_ordinal);
 
 -- ref_facts is the resolved-reference sidecar: one row per reference edge
 -- that resolved to a concrete target, recording the target + its provenance.

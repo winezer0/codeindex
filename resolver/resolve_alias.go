@@ -89,6 +89,17 @@ func uniqueCandidateInFile(candidates []*basetypes.Node, targetFile *basetypes.N
 
 // uniqueImportPathCandidate prefers directory-exact match, falling back only when the basename candidate is unique.
 func uniqueImportPathCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
+	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
+	fileExact := callableCandidates(candidates, func(candidate *basetypes.Node) bool {
+		candidatePath := canonicalGraphPath(candidate.FilePath)
+		return candidatePath == importPath || strings.HasSuffix(candidatePath, "/"+importPath)
+	})
+	if len(fileExact) == 1 {
+		return fileExact[0]
+	}
+	if len(fileExact) > 1 {
+		return nil
+	}
 	exact := callableCandidates(candidates, func(candidate *basetypes.Node) bool {
 		return dirMatchesImport(path.Dir(canonicalGraphPath(candidate.FilePath)), importPath)
 	})
@@ -134,6 +145,17 @@ func uniqueTypeCandidateInDirectory(candidates []*basetypes.Node, targetFile *ba
 }
 
 func uniqueImportPathTypeCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
+	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
+	fileExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
+		candidatePath := canonicalGraphPath(candidate.FilePath)
+		return candidatePath == importPath || strings.HasSuffix(candidatePath, "/"+importPath)
+	})
+	if len(fileExact) == 1 {
+		return fileExact[0]
+	}
+	if len(fileExact) > 1 {
+		return nil
+	}
 	exact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
 		return dirMatchesImport(path.Dir(canonicalGraphPath(candidate.FilePath)), importPath)
 	})

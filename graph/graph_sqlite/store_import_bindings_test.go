@@ -84,6 +84,21 @@ func TestImportBindingsDeleteIsRepoScoped(t *testing.T) {
 	assert.True(t, found)
 }
 
+func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
+	s := openConstValStore(t)
+	codeScope := testImportScope("repo", ".")
+	rows := []graph_store.ImportBinding{
+		{FilePath: "main.ts", ImportPath: "pkg", LocalName: "a", ImportedName: "a", StartLine: 1, StartCol: 0, BindingOrdinal: 0},
+		{FilePath: "main.ts", ImportPath: "pkg", LocalName: "b", ImportedName: "b", StartLine: 1, StartCol: 0, BindingOrdinal: 1},
+	}
+	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.ts", rows))
+	got, err := s.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.ts")
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, 0, got[0].BindingOrdinal)
+	assert.Equal(t, 1, got[1].BindingOrdinal)
+}
+
 func TestEvictRepoKeepsUserConfigImportBindings(t *testing.T) {
 	s := openConstValStore(t)
 	codeScope := testImportScope("repo", "project")

@@ -109,6 +109,22 @@ func TestImportBindingsListUsesResolutionPriority(t *testing.T) {
 	}
 }
 
+func TestImportBindingsSamePositionUsesBindingOrdinal(t *testing.T) {
+	g := New()
+	codeScope := testImportScope("repo", "project")
+	rows := []graph_store.ImportBinding{
+		{FilePath: "main.ts", ImportPath: "pkg", LocalName: "a", ImportedName: "a", StartLine: 1, StartCol: 0, BindingOrdinal: 0},
+		{FilePath: "main.ts", ImportPath: "pkg", LocalName: "b", ImportedName: "b", StartLine: 1, StartCol: 0, BindingOrdinal: 1},
+	}
+	if err := g.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "main.ts", rows); err != nil {
+		t.Fatal(err)
+	}
+	got, err := g.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.ts")
+	if err != nil || len(got) != 2 || got[0].BindingOrdinal != 0 || got[1].BindingOrdinal != 1 {
+		t.Fatalf("bindings=%+v err=%v", got, err)
+	}
+}
+
 func TestDeleteImportBindingsIsRepoScoped(t *testing.T) {
 	g := New()
 	first := testImportScope("repo-a", "project")

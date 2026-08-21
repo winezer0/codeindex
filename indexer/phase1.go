@@ -201,7 +201,11 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	}
 	timing.graphWrite = time.Since(graphWriteStarted)
 	if err := idx.persistParserImportBindings(ctx, relPath, lang, pc, result); err != nil {
-		idx.updateIndexResult(func() { res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()}) })
+		idx.updateIndexResult(func() {
+			res.FailedFiles = append(res.FailedFiles, relPath)
+			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: fmt.Sprintf("import binding persistence: %v", err)})
+		})
+		return
 	}
 
 	idx.updateIndexResult(func() {

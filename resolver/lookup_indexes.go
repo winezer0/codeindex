@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -40,6 +41,22 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 	for n := range nodes {
 		if n.FilePath != "" {
 			add(n.FilePath, canonicalGraphDir(n.FilePath))
+		}
+		if n == nil || n.FilePath == "" || n.ScopeID == "" {
+			continue
+		}
+		reader, ok := g.(graph_store.ScopedImportBindingReader)
+		if !ok {
+			continue
+		}
+		bindings, err := reader.ListImportBindingsInScopeContext(ctx.context, scope.CodeScope{WorkspaceID: n.WorkspaceID, RepoPrefix: n.RepoPrefix, ProjectID: n.ProjectID, ScopeID: n.ScopeID}, n.FilePath)
+		if err != nil {
+			return err
+		}
+		if len(bindings) > 0 {
+			file := canonicalGraphPath(n.FilePath)
+			ctx.persistedImportFiles[file] = struct{}{}
+			ctx.addPersistedImportBindings(file, bindings)
 		}
 	}
 
@@ -111,11 +128,20 @@ func (ctx *ResolverContext) addReachableImportDir(sourceFile, importPath string,
 
 // addImportAlias records the mapping from file-level import aliases to original symbol names.
 func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
-	if edge == nil || edge.SourceFile == "" || edge.Meta == nil {
+	if edge == nil || edge.SourceFile == "" {
 		return
 	}
-	ctx.addImportBindings(edge)
-	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
+	if _, persisted := ctx.persistedImportFiles[canonicalGraphPath(edge.SourceFile)]; persisted {
+		ctx.attachPersistedImportTarget(edge)
+		return
+	}
+	if edge.Meta == nil && edge.Alias == "" {
+		return
+	}
+	var importPath string
+	if edge.Meta != nil {
+		importPath, _ = edge.Meta[basetypes.MetaImportPath].(string)
+	}
 	if importPath == "" {
 		importPath = basetypes.ParseUnifiedNodeID(edge.To).PkgName
 	}
@@ -129,7 +155,10 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	if alias == "" {
 		return
 	}
-	importedName, _ := edge.Meta[basetypes.MetaImportedName].(string)
+	var importedName string
+	if edge.Meta != nil {
+		importedName, _ = edge.Meta[basetypes.MetaImportedName].(string)
+	}
 	if importedName == "" {
 		importedName = alias
 	}
@@ -146,38 +175,50 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	}
 }
 
-// addImportBindings records multiple binding aliases carried by the primary import edge.
-func (ctx *ResolverContext) addImportBindings(edge *basetypes.Edge) {
-	bindings := importBindingMap(edge.Meta[basetypes.MetaImportBindings])
-	if len(bindings) == 0 {
+// attachPersistedImportTarget enriches a structured binding with the concrete
+// import edge target when the graph already resolved the module/file endpoint.
+// The persisted side table deliberately stores no unstable target node ID.
+func (ctx *ResolverContext) attachPersistedImportTarget(edge *basetypes.Edge) {
+	if edge == nil || edge.SourceFile == "" {
 		return
 	}
-	aliases := ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)]
-	if aliases == nil {
-		aliases = make(map[string]importedSymbol)
-		ctx.importAliasesByFile[canonicalGraphPath(edge.SourceFile)] = aliases
+	importPath := basetypes.ParseUnifiedNodeID(edge.To).PkgName
+	if edge.Meta != nil {
+		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
+			importPath = value
+		}
 	}
-	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
-	for alias, name := range bindings {
-		aliases[alias] = importedSymbol{name: name, importPath: importPath, source: edge.Source, targetFileID: edge.To}
+	alias := edge.Alias
+	if alias == "" {
+		alias = lastPathComp(canonicalGraphPath(importPath))
+	}
+	if alias == "" {
+		return
+	}
+	file := canonicalGraphPath(edge.SourceFile)
+	if binding, ok := ctx.importAliasesByFile[file][alias]; ok {
+		binding.targetFileID = edge.To
+		ctx.importAliasesByFile[file][alias] = binding
 	}
 }
 
-// importBindingMap accommodates both in-memory values and JSON-deserialized binding maps.
-func importBindingMap(value any) map[string]string {
-	switch bindings := value.(type) {
-	case map[string]string:
-		return bindings
-	case map[string]any:
-		out := make(map[string]string, len(bindings))
-		for alias, raw := range bindings {
-			if name, ok := raw.(string); ok {
-				out[alias] = name
-			}
+// addPersistedImportBindings records structured bindings materialized by the indexer.
+func (ctx *ResolverContext) addPersistedImportBindings(filePath string, bindings []graph_store.ImportBinding) {
+	filePath = canonicalGraphPath(filePath)
+	aliases := ctx.importAliasesByFile[filePath]
+	if aliases == nil {
+		aliases = make(map[string]importedSymbol)
+		ctx.importAliasesByFile[filePath] = aliases
+	}
+	for _, binding := range bindings {
+		if binding.LocalName == "" || binding.ImportPath == "" {
+			continue
 		}
-		return out
-	default:
-		return nil
+		source := basetypes.SourceDep
+		if strings.HasPrefix(binding.ImportPath, ".") || strings.HasPrefix(binding.ImportPath, "/") {
+			source = basetypes.SourceLocal
+		}
+		aliases[binding.LocalName] = importedSymbol{name: binding.ImportedName, importPath: binding.ImportPath, source: source}
 	}
 }
 

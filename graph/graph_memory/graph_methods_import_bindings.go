@@ -78,7 +78,16 @@ func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
 		if left.StartCol != right.StartCol {
 			return left.StartCol < right.StartCol
 		}
-		return left.LocalName < right.LocalName
+		if left.BindingOrdinal != right.BindingOrdinal {
+			return left.BindingOrdinal < right.BindingOrdinal
+		}
+		if left.LocalName != right.LocalName {
+			return left.LocalName < right.LocalName
+		}
+		if left.ImportPath != right.ImportPath {
+			return left.ImportPath < right.ImportPath
+		}
+		return left.ImportedName < right.ImportedName
 	})
 	return bindings
 }
@@ -135,7 +144,7 @@ func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 		current := g.importBindings[key]
 		updated := false
 		for i := range current {
-			if current[i].ProjectID == binding.ProjectID && current[i].StartLine == binding.StartLine && current[i].StartCol == binding.StartCol {
+			if current[i].ProjectID == binding.ProjectID && current[i].StartLine == binding.StartLine && current[i].StartCol == binding.StartCol && current[i].BindingOrdinal == binding.BindingOrdinal {
 				if current[i].ResolutionSource != basetypes.ImportBindingSourceUserConfig {
 					current[i] = binding
 				}
@@ -191,7 +200,19 @@ func importBindingLess(left, right graph_store.ImportBinding) bool {
 	if left.StartLine != right.StartLine {
 		return left.StartLine < right.StartLine
 	}
-	return left.StartCol < right.StartCol
+	if left.StartCol != right.StartCol {
+		return left.StartCol < right.StartCol
+	}
+	if left.BindingOrdinal != right.BindingOrdinal {
+		return left.BindingOrdinal < right.BindingOrdinal
+	}
+	if left.LocalName != right.LocalName {
+		return left.LocalName < right.LocalName
+	}
+	if left.ImportPath != right.ImportPath {
+		return left.ImportPath < right.ImportPath
+	}
+	return left.ImportedName < right.ImportedName
 }
 
 func importBindingPriority(source string) int {

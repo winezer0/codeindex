@@ -152,10 +152,3 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 		t.Fatalf("constructor target = %q, want widget", call.To)
 	}
 }
-
-// TestImportBindingMapAcceptsJSONShape verifies that binding maps read from SQLite JSON can be restored.
-func TestImportBindingMapAcceptsJSONShape(t *testing.T) {
-	got := importBindingMap(map[string]any{"runService": "execute", "invalid": 1})
-
-	assert.Equal(t, map[string]string{"runService": "execute"}, got)
-}

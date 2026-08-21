@@ -15,23 +15,24 @@ import (
 const unresolvedPrefix = "UNRS::"
 
 type ResolverContext struct {
-	context             context.Context
-	edges               []*basetypes.Edge
-	nodeByID            map[string]*basetypes.Node
-	nodesByName         map[string][]*basetypes.Node
-	fileByPath          map[string]*basetypes.Node
-	dirIndex            map[string][]*basetypes.Node
-	depModuleIndex      map[string][]depModuleEntry
-	reachableDirsByFile map[string]map[string]struct{}
-	importAliasesByFile map[string]map[string]importedSymbol
-	workspaceRepos      map[string]map[string]struct{}
-	repoWorkspaces      map[string]string
-	typeParents         map[string]map[string]struct{}
-	callsBySite         map[callsiteKey][]*basetypes.Edge
-	outEdgesByNode      map[string][]*basetypes.Edge
-	inEdgesByNode       map[string][]*basetypes.Edge
-	filteredCalls       []passes.FilteredCall
-	filteredKeys        map[basetypes.EdgeKey]struct{}
+	context              context.Context
+	edges                []*basetypes.Edge
+	nodeByID             map[string]*basetypes.Node
+	nodesByName          map[string][]*basetypes.Node
+	fileByPath           map[string]*basetypes.Node
+	dirIndex             map[string][]*basetypes.Node
+	depModuleIndex       map[string][]depModuleEntry
+	reachableDirsByFile  map[string]map[string]struct{}
+	importAliasesByFile  map[string]map[string]importedSymbol
+	persistedImportFiles map[string]struct{}
+	workspaceRepos       map[string]map[string]struct{}
+	repoWorkspaces       map[string]string
+	typeParents          map[string]map[string]struct{}
+	callsBySite          map[callsiteKey][]*basetypes.Edge
+	outEdgesByNode       map[string][]*basetypes.Edge
+	inEdgesByNode        map[string][]*basetypes.Edge
+	filteredCalls        []passes.FilteredCall
+	filteredKeys         map[basetypes.EdgeKey]struct{}
 }
 
 type depModuleEntry struct {
@@ -44,20 +45,21 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		return nil, graph_store.ErrNilContext
 	}
 	ctx := &ResolverContext{
-		context:             runCtx,
-		nodeByID:            make(map[string]*basetypes.Node),
-		nodesByName:         make(map[string][]*basetypes.Node),
-		fileByPath:          make(map[string]*basetypes.Node),
-		dirIndex:            make(map[string][]*basetypes.Node),
-		depModuleIndex:      make(map[string][]depModuleEntry),
-		reachableDirsByFile: make(map[string]map[string]struct{}),
-		importAliasesByFile: make(map[string]map[string]importedSymbol),
-		workspaceRepos:      make(map[string]map[string]struct{}),
-		repoWorkspaces:      make(map[string]string),
-		typeParents:         make(map[string]map[string]struct{}),
-		outEdgesByNode:      make(map[string][]*basetypes.Edge),
-		inEdgesByNode:       make(map[string][]*basetypes.Edge),
-		filteredKeys:        make(map[basetypes.EdgeKey]struct{}),
+		context:              runCtx,
+		nodeByID:             make(map[string]*basetypes.Node),
+		nodesByName:          make(map[string][]*basetypes.Node),
+		fileByPath:           make(map[string]*basetypes.Node),
+		dirIndex:             make(map[string][]*basetypes.Node),
+		depModuleIndex:       make(map[string][]depModuleEntry),
+		reachableDirsByFile:  make(map[string]map[string]struct{}),
+		importAliasesByFile:  make(map[string]map[string]importedSymbol),
+		persistedImportFiles: make(map[string]struct{}),
+		workspaceRepos:       make(map[string]map[string]struct{}),
+		repoWorkspaces:       make(map[string]string),
+		typeParents:          make(map[string]map[string]struct{}),
+		outEdgesByNode:       make(map[string][]*basetypes.Edge),
+		inEdgesByNode:        make(map[string][]*basetypes.Edge),
+		filteredKeys:         make(map[basetypes.EdgeKey]struct{}),
 	}
 	edges, err := resolverEdges(runCtx, g)
 	if err != nil {
