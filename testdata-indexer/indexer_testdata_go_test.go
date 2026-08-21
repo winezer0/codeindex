@@ -135,6 +135,14 @@ func indexerGoCloneNodesWithScope(t *testing.T, nodes []*basetypes.Node) []*base
 			clone.ProjectID = scopeTemplate.ProjectID
 			clone.RepoPrefix = scopeTemplate.RepoPrefix
 		}
+		// Keep the node ID consistent with the injected scope. The production
+		// indexer performs the same rewrite before persisting scoped nodes.
+		clone.InitID()
+		if clone.Meta != nil {
+			if _, ok := clone.Meta[basetypes.MetaContractNodeID].(string); ok {
+				clone.Meta[basetypes.MetaContractNodeID] = clone.ID
+			}
+		}
 		out = append(out, &clone)
 	}
 	return out
