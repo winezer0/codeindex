@@ -25,8 +25,9 @@ type CallPathPolicy struct {
 
 // CallPath is an ordered source-to-target path with per-hop edge evidence.
 type CallPath struct {
-	Nodes []string
-	Edges []*basetypes.Edge
+	Nodes      []string
+	Edges      []*basetypes.Edge
+	Confidence float64
 }
 
 // CallPathGap records incomplete reachability evidence without claiming that
@@ -44,6 +45,7 @@ type CallPathGap struct {
 	DispatchReason   string
 	EvidenceEdges    []*basetypes.Edge
 	CandidateNodeIDs []string
+	Confidence       float64
 	Truncated        bool
 	LowerBound       *int
 }
@@ -130,7 +132,7 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 	result.Stats.VisitedStates = 2
 	if sourceID == targetID {
 		result.Stats.VisitedStates = 1
-		result.Paths = []CallPath{{Nodes: []string{sourceID}}}
+		result.Paths = []CallPath{{Nodes: []string{sourceID}, Confidence: 1}}
 		result.LowerBound = intPointer(0)
 		return result, nil
 	}
@@ -148,6 +150,9 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 	}
 	result.LowerBound = intPointer(best)
 	result.Paths = enumerateShortestPaths(sourceID, targetID, best, forward, reverse, forwardParents, reverseNext, policy.MaxPaths)
+	for i := range result.Paths {
+		result.Paths[i].Confidence = callPathConfidence(result.Paths[i].Edges)
+	}
 	if len(result.Paths) >= policy.MaxPaths {
 		result.Truncated = true
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "result_limit")
@@ -252,7 +257,7 @@ func (t *CallPathTracer) consumeEdge(edge *basetypes.Edge, policy CallPathPolicy
 	if result.Stats.TraversedEdges >= policy.ScanBudget {
 		result.Truncated = true
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "scan_budget")
-		addGap(CallPathGap{Code: "scan_budget", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidenceEdges(edge, policy), Truncated: true, LowerBound: intPointer(lowerBound)})
+		addGap(CallPathGap{Code: "scan_budget", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidenceEdges(edge, policy), Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(lowerBound)})
 		return false
 	}
 	result.Stats.TraversedEdges++
@@ -289,11 +294,15 @@ func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, 
 	if code == "filtered_edge" && isDispatchEvidence(edge.Kind) {
 		code, reason = "dynamic_dispatch_boundary", dispatchReason(edge.Kind)
 	}
-	return CallPathGap{Code: code, From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse)}
+	return CallPathGap{Code: code, From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), Confidence: callPathEdgeConfidence(edge)}
 }
 
 func dynamicGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, reason string, policy CallPathPolicy) CallPathGap {
-	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse)}
+	confidence := callPathEdgeConfidence(edge)
+	if reason == "unresolved_symbol" {
+		confidence = callPathBoundaryConfidence(edge)
+	}
+	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), Confidence: confidence}
 }
 
 func isDispatchEvidence(kind basetypes.EdgeKind) bool {

@@ -452,8 +452,8 @@ func TestResolveMethodCall_WithReceiverTypeDoesNotMatchUnrelatedParent(t *testin
 	requireRuntimeBuiltinEdge(t, graph_testutil.OutEdges(t, context.Background(), store, "fn_caller"), basetypes.LanguageJava)
 }
 
-// TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch verifies that an unknown receiver does not text-match to a local same-name method.
-func TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch(t *testing.T) {
+// TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch verifies that an unknown receiver remains unresolved.
+func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *testing.T) {
 	store := newTestStore()
 	localRun := &basetypes.Node{
 		ID:       "method_local_run",
@@ -485,16 +485,20 @@ func TestResolveMethodCall_WithReceiverTypeSynthesizesExternalInsteadOfTextMatch
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count == 0 {
-		t.Fatal("expected synthetic receiver resolution")
+		t.Fatal("expected unresolved receiver evidence to be recorded")
 	}
 	if findEdge(store, "fn_main", "method_local_run", basetypes.EdgeCalls) != nil {
 		t.Fatal("SpringApplication.run must not text-match to local InterfaceImpl.run")
 	}
-	for _, edge := range graph_testutil.OutEdges(t, context.Background(), store, "fn_main") {
-		target := basetypes.ParseUnifiedNodeID(edge.To)
-		if target.TypeName == "SpringApplication" && target.Method == "run" {
-			return
-		}
+	edges := graph_testutil.OutEdges(t, context.Background(), store, "fn_main")
+	if len(edges) != 1 {
+		t.Fatalf("expected one unresolved call edge, got %d", len(edges))
 	}
-	t.Fatal("expected synthetic SpringApplication.run edge")
+	target := basetypes.ParseUnifiedNodeID(edges[0].To)
+	if target.IsResolved {
+		t.Fatal("unknown receiver must remain a canonical unresolved target")
+	}
+	if !basetypes.IsCanonicalUnresolvedTarget(edges[0].To) {
+		t.Fatalf("target is not canonical unresolved: %s", edges[0].To)
+	}
 }

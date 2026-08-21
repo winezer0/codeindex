@@ -53,8 +53,12 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
+			oldKey := basetypes.EdgeKeyOf(e)
 			if err := ensureExternalCallNode(ctx, g, e, source); err != nil {
 				return synthesized, stats, err
+			}
+			if oldKey != basetypes.EdgeKeyOf(e) {
+				reindexBatch = append(reindexBatch, graph_store.NewEdgeReindex(e, oldKey))
 			}
 			changed := normalizeExternalEdgeProvenance(e)
 			if e.Source != source {
@@ -98,11 +102,13 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
 			return synthesized, stats, err
 		}
-		oldKey := basetypes.EdgeKeyOf(e)
-		e.To = nodeID
+		reindex, changed := graph_store.RetargetEdge(e, nodeID)
+		if !changed {
+			continue
+		}
 		e.Source = source
 		normalizeExternalEdgeProvenance(e)
-		reindexBatch = append(reindexBatch, graph_store.NewEdgeReindex(e, oldKey))
+		reindexBatch = append(reindexBatch, reindex)
 		synthesized++
 	}
 	cleanupStats, err := RemoveFilteredCalls(ctx, g, filtered)
@@ -179,10 +185,11 @@ func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
 	if !target.IsResolved || target.PkgName == "" {
 		return false
 	}
-	if stdlib.IsStdLib(target.Language, target.PkgName) {
-		return true
+	language := target.Language
+	if language == "" {
+		language = basetypes.LanguageGo
 	}
-	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName)
+	return stdlib.IsStdLib(language, target.PkgName) && knownStdlibExternalTarget(edge, target, language)
 }
 
 // isStructuredStdlibReceiverCall checks whether a stdlib receiver method call already has a structured target.
@@ -195,7 +202,11 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 	if !toNode.IsResolved || toNode.PkgName == "" || toNode.TypeName == "" {
 		return false
 	}
-	return toNode.Method != "" || toNode.NodeKind == basetypes.KindMethod
+	language := toNode.Language
+	if language == "" {
+		language = basetypes.LanguageGo
+	}
+	return knownStdlibExternalTarget(e, toNode, language)
 }
 
 // buildExternalCallToNode constructs a placeholder node for an external call.
@@ -206,6 +217,13 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 	}
 
 	oldTo := basetypes.ParseToNode(e.To)
+	language := externalCallLanguage(oldTo)
+	if language == "" {
+		language = basetypes.LanguageGo
+	}
+	if source == basetypes.SourceStd && !knownStdlibExternalTarget(e, oldTo, language) {
+		return basetypes.ToNode{}, false
+	}
 	toNode := basetypes.ToNode{
 		NodeKind:   chooseExternalCallKind(oldTo),
 		Name:       externalCallName(oldTo, importPath),
@@ -218,6 +236,28 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 		IsResolved: true,
 	}
 	return toNode, true
+}
+
+func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, language string) bool {
+	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
+		return true
+	}
+	if target.NodeKind == basetypes.KindMethod && target.TypeName == "" {
+		return true
+	}
+	if target.NodeKind == basetypes.KindMethod {
+		method, ok := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, externalCallName(target, target.PkgName))
+		return ok && stdlib.ArityCompatible(method.ArgCount, edgeCallArgCount(edge, target))
+	}
+	function, ok := stdlib.LookupFunction(language, target.PkgName, externalCallName(target, target.PkgName))
+	return ok && stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
+}
+
+func edgeCallArgCount(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.ArityRange {
+	if edge != nil && edge.ArgCount != nil {
+		return edge.ArgCount
+	}
+	return target.ArgCount
 }
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
@@ -234,7 +274,7 @@ func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWrite
 	if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
 		return err
 	}
-	e.To = toNode.ToNodeID()
+	graph_store.RetargetEdge(e, toNode.ToNodeID())
 	e.Source = source
 	return nil
 }

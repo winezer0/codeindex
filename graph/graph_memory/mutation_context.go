@@ -116,7 +116,7 @@ func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 	if err := g.reindexEdges(batch); err != nil {
 		return err
 	}
-	return mutationContext(ctx)
+	return nil
 }
 
 func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph_store.EdgeProvenanceUpdate) (int, error) {

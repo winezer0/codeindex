@@ -130,6 +130,7 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		Origin:     e.Origin,
 		Tier:       e.ResolutionTier(),
 		Vias:       append([]string(nil), e.Vias...),
+		Confidence: e.Confidence,
 	}
 }
 

@@ -13,7 +13,10 @@ import (
 // per-file mtime persistence capabilities. Lifting this state into the
 // same backend the graph lives in means warm restarts read it through
 // one persistence surface instead of a second snapshot format.
-var _ graph_store.ContextFileMtimeReplacer = (*Store)(nil)
+var (
+	_ graph_store.ContextFileMtimeReplacer    = (*Store)(nil)
+	_ graph_store.ContextFileMtimeInvalidator = (*Store)(nil)
+)
 
 // mtimeChunk bounds how many (scope_id, repo_prefix, file_path, mtime_ns)
 // tuples ride in a single multi-row INSERT. SQLite's default compiled-in
@@ -62,6 +65,47 @@ func (s *Store) ReplaceFileMtimesContext(ctx context.Context, scopeID string, mt
 
 	if err := tx.Commit(); err != nil {
 		return backendErr("file_mtimes_commit", err)
+	}
+	return contextErr(ctx)
+}
+
+// DeleteFileMtimesContext removes only the freshness rows for the supplied
+// files, preserving the rest of the repository ledger.
+func (s *Store) DeleteFileMtimesContext(ctx context.Context, scopeID string, files []string) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if scopeID == "" {
+		return fmt.Errorf("file mtimes: scope ID is required")
+	}
+	if len(files) == 0 {
+		return nil
+	}
+	if _, err := s.requireRegisteredScope(scopeID); err != nil {
+		return err
+	}
+	canonical := make([]string, 0, len(files))
+	for _, file := range files {
+		path, err := scope.NormalizeRepositoryPath(file)
+		if err != nil {
+			return err
+		}
+		canonical = append(canonical, path)
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return backendErr("file_mtimes_invalidate_begin", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // rollback after Commit is a no-op
+	for _, path := range canonical {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM file_mtimes WHERE scope_id = ? AND file_path = ?`, scopeID, path); err != nil {
+			return backendErr("file_mtimes_invalidate_delete", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return backendErr("file_mtimes_invalidate_commit", err)
 	}
 	return contextErr(ctx)
 }

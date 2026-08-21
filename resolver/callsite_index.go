@@ -41,7 +41,13 @@ func isResolvedCallEdge(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return false
 	}
-	return ctx != nil && (ctx.nodeByID[edge.To] != nil || basetypes.IsResolvedTarget(edge.To))
+	if ctx == nil || edge.Meta[basetypes.MetaSpeculative] == true {
+		return false
+	}
+	if node := ctx.nodeByID[edge.To]; node != nil {
+		return node.Meta[basetypes.MetaSpeculative] != true
+	}
+	return basetypes.IsResolvedTarget(edge.To)
 }
 
 func mergeResolverEdgeEvidence(existing, incoming *basetypes.Edge) {

@@ -1,6 +1,7 @@
 package graphquery
 
 import (
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -44,7 +45,7 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		Vias:          append([]string(nil), edge.Vias...),
 		SourceFile:    edge.SourceFile,
 		Line:          edge.Line,
-		IsUnresolved:  basetypes.IsUnresolvedTarget(edge.To),
+		IsUnresolved:  repoutils.IsUnresolvedTarget(edge.To),
 		IsSpeculative: Evaluate(edge, FilterOptions{}).Reason == ReasonSpeculative,
 	}
 	if context.Confidence == 0 {

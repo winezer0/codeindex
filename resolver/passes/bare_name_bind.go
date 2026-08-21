@@ -15,8 +15,8 @@ type scopeNode struct {
 	kind      basetypes.NodeKind
 }
 
-// BindBareNameScopeRefs rebinds UNRS::<bareName> edges to matching
-// KindLocal/KindParam nodes within the enclosing function scope.
+// BindBareNameScopeRefs rebinds canonical unresolved local/parameter references
+// to matching KindLocal/KindParam nodes within the enclosing function scope.
 func BindBareNameScopeRefs(ctx context.Context, g graph_store.ContextGraphWriter) (int, error) {
 	owned := map[string][]scopeNode{}
 	locals, err := graph_store.ReadNodesByKindStrict(ctx, g, basetypes.KindLocal)
@@ -107,7 +107,9 @@ func tryBindBareName(ctx context.Context, e *basetypes.Edge, owned map[string][]
 		return basetypes.EdgeKey{}, false, nil
 	}
 	oldKey := basetypes.EdgeKeyOf(e)
-	e.To = chosen
+	if _, changed := graph_store.RetargetEdge(e, chosen); !changed {
+		return basetypes.EdgeKey{}, false, nil
+	}
 	return oldKey, true, nil
 }
 

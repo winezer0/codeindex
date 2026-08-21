@@ -7,12 +7,12 @@ import (
 )
 
 // annotateCandidateMeta records candidate set metadata for low-confidence cross-repo candidate resolution.
-func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
+func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string, confidence float64) {
 	if e == nil {
 		return
 	}
 	ids := candidateIDs(candidates)
-	if len(ids) < 2 {
+	if len(ids) == 0 {
 		return
 	}
 	if e.Meta == nil {
@@ -22,6 +22,24 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	e.Meta[basetypes.MetaCandidateIDs] = ids
 	e.Meta[basetypes.MetaCandidateSource] = source
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
+	e.Confidence = confidence
+	e.Meta[basetypes.MetaCandidateEvidence] = candidateEvidence(candidates, confidence, source)
+}
+
+func candidateEvidence(candidates []*basetypes.Node, confidence float64, reason string) []basetypes.CandidateEvidence {
+	evidence := make([]basetypes.CandidateEvidence, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate == nil || candidate.ID == "" {
+			continue
+		}
+		evidence = append(evidence, basetypes.CandidateEvidence{
+			CandidateID: candidate.ID,
+			MatchType:   "cross_repo_candidate",
+			Confidence:  confidence,
+			Reason:      reason,
+		})
+	}
+	return evidence
 }
 
 // candidateIDs extracts deduplicated and sorted candidate node IDs.

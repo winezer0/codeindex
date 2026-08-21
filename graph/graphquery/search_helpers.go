@@ -3,6 +3,7 @@ package graphquery
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -170,7 +171,7 @@ func observeStats(stats *QueryStats, edges []*basetypes.Edge) {
 		if edge == nil {
 			continue
 		}
-		if basetypes.IsUnresolvedTarget(edge.To) {
+		if repoutils.IsUnresolvedTarget(edge.To) {
 			stats.UnresolvedEdges++
 		}
 		if basetypes.IsProjectionEdge(edge.Kind) {

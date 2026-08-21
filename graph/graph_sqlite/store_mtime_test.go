@@ -82,3 +82,22 @@ func TestReplaceFileMtimesCanonicalizesPaths(t *testing.T) {
 		t.Fatalf("FileMtimes = %v, want canonical path", got)
 	}
 }
+
+func TestDeleteFileMtimes(t *testing.T) {
+	store := openMtimeTestStore(t)
+	scopeID := registerSQLiteTestScope(t, store, "mtime").ScopeID
+	if err := store.ReplaceFileMtimesContext(context.Background(), scopeID, map[string]int64{"a.go": 1, "b.go": 2}); err != nil {
+		t.Fatal(err)
+	}
+	var invalidator graph_store.ContextFileMtimeInvalidator = store
+	if err := invalidator.DeleteFileMtimesContext(context.Background(), scopeID, []string{"a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.FileMtimesContext(context.Background(), scopeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, map[string]int64{"b.go": 2}) {
+		t.Fatalf("FileMtimes = %v, want only b.go", got)
+	}
+}

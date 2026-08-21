@@ -5,6 +5,8 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -147,7 +149,151 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 			result.Truncated, result.TruncationReason = true, pathResult.TruncationReason
 		}
 	}
+	nodeByID := make(map[string]*basetypes.Node, len(allNodes))
+	for _, node := range allNodes {
+		if node != nil {
+			nodeByID[node.ID] = node
+		}
+	}
+	edges, edgeErr := readAllEdges(ctx, s.store)
+	if edgeErr != nil {
+		return toolscontract.ReachableSinksResult{}, edgeErr
+	}
+	potential, potentialErr := s.findPotentialSinkBoundaries(ctx, root, edges, nodeByID, req.SinkPatterns, filter, budget, tracker)
+	if potentialErr != nil {
+		return toolscontract.ReachableSinksResult{}, potentialErr
+	}
+	result.PotentialFindings = potential
+	result.ScannedNodes = tracker.stats.scannedNodes
+	result.ScannedEdges = tracker.stats.scannedEdges
+	if tracker.stats.truncated {
+		result.Truncated = true
+		result.TruncationReason = tracker.stats.truncationReason
+	}
 	return result, nil
+}
+
+func (s *Service) findPotentialSinkBoundaries(
+	ctx context.Context, root *basetypes.Node, edges []*basetypes.Edge,
+	nodes map[string]*basetypes.Node, patterns []string, filter toolscontract.ScopeFilter,
+	budget queryBudget, tracker *queryBudgetTracker,
+) ([]toolscontract.PotentialSinkFinding, error) {
+	findings := make([]toolscontract.PotentialSinkFinding, 0)
+	for _, edge := range edges {
+		if len(findings) >= budget.limit || tracker.remaining == 0 {
+			return findings, nil
+		}
+		if tracker.remaining <= 0 {
+			tracker.stats.truncate(truncationScanBudget)
+			return findings, nil
+		}
+		tracker.allowEdges(1)
+		if edge == nil || edge.Kind != basetypes.EdgeCalls || !repoutils.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		caller := nodes[edge.From]
+		if caller == nil || !nodeMatchesScopeFilter(caller, filter) || !unresolvedSinkMatches(edge, patterns) {
+			continue
+		}
+		prefix := toolscontract.GraphPath{NodeIDs: []string{root.ID}, Confidence: 1}
+		if edge.From != root.ID {
+			pathResult, err := s.TraceCallPath(ctx, toolscontract.CallPathRequest{
+				Source: root.ID, Target: edge.From, WorkspaceID: filter.WorkspaceID,
+				RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID,
+				Package: filter.Package, Language: filter.Language, MaxDepth: budget.maxDepth,
+				Limit: 1, ScanBudget: tracker.remaining,
+			})
+			if err != nil {
+				return findings, err
+			}
+			tracker.consumeResult(pathResult.ScannedNodes, pathResult.ScannedEdges, pathResult.Truncated, pathResult.TruncationReason)
+			if len(pathResult.Paths) == 0 {
+				continue
+			}
+			prefix = pathResult.Paths[0]
+		}
+		prefix.Edges = append(prefix.Edges, edgeInfo(edge))
+		prefix.Explanations = append(prefix.Explanations, edgeDescription(edge.Kind))
+		prefix.Confidence = minCallPathConfidence(prefix.Confidence, graphquery.CallPathBoundaryConfidence(edge))
+		findings = append(findings, toolscontract.PotentialSinkFinding{
+			Sink: potentialSinkInfo(edge), Path: prefix,
+		})
+	}
+	return findings, nil
+}
+
+func minCallPathConfidence(left, right float64) float64 {
+	if right <= 0 {
+		return left
+	}
+	if left <= 0 || right < left {
+		return right
+	}
+	return left
+}
+
+func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
+	if edge == nil {
+		return false
+	}
+	target := basetypes.ParseToNode(edge.To)
+	importPath, importedName := target.PkgName, target.Name
+	if edge.Meta != nil {
+		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
+			importPath = value
+		}
+		if value, ok := edge.Meta[basetypes.MetaImportedName].(string); ok && value != "" {
+			importedName = value
+		}
+	}
+	values := []string{target.ID, target.Name, target.Method, importedName}
+	if importPath != "" && importedName != "" {
+		values = append(values, importPath+"."+importedName, importPath+"/"+importedName)
+	}
+	for _, pattern := range patterns {
+		for _, value := range values {
+			if value == pattern {
+				return true
+			}
+			if value != "" {
+				if matched, _ := path.Match(pattern, value); matched {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
+	target := basetypes.ParseToNode(edge.To)
+	info := toolscontract.PotentialSinkInfo{
+		Edge:         edgeInfo(edge),
+		ImportPath:   target.PkgName,
+		ImportedName: target.Name,
+		CallName:     target.Name,
+		Confidence:   graphquery.EffectiveCallEdgeConfidence(edge),
+		Reason:       basetypes.ResolverReasonCrossFileOrDynamic,
+	}
+	if edge.Meta != nil {
+		if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
+			info.ImportPath = value
+		}
+		if value, ok := edge.Meta[basetypes.MetaImportedName].(string); ok && value != "" {
+			info.ImportedName = value
+			info.CallName = value
+		}
+		if value, ok := edge.Meta[basetypes.MetaResolverReason].(string); ok && value != "" {
+			info.Reason = value
+		}
+		if evidence, ok := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence); ok {
+			info.Candidates = append([]basetypes.CandidateEvidence(nil), evidence...)
+		}
+	}
+	if info.Confidence == 0 {
+		info.Confidence = 0.4
+	}
+	return info
 }
 
 // FindSourceToSinkCandidates finds static data-flow candidates from caller-specified patterns.

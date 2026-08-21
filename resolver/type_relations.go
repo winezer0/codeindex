@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -76,12 +77,12 @@ func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, 
 	}
 	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 	if candidate := relationCandidateInReachableDir(ctx, e, candidates); candidate != nil {
-		setResolvedTypeRelation(e, candidate, 0.9)
+		setResolvedTypeRelation(ctx, e, candidate, 0.9)
 		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidate))
 		return true
 	}
 	if len(candidates) == 1 {
-		setResolvedTypeRelation(e, candidates[0], 0.75)
+		setResolvedTypeRelation(ctx, e, candidates[0], 0.75)
 		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidates[0]))
 		return true
 	}
@@ -124,14 +125,20 @@ func relationCandidateInReachableDir(ctx *ResolverContext, e *basetypes.Edge, ca
 	return nil
 }
 
-func setResolvedTypeRelation(edge *basetypes.Edge, target *basetypes.Node, confidence float64) {
-	edge.To = target.ID
+func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node, confidence float64) {
+	if ctx == nil || edge == nil || target == nil {
+		return
+	}
+	queueResolverRetarget(ctx, edge, target.ID)
+	if edge.To != target.ID {
+		return
+	}
 	edge.Confidence = confidence
 	edge.Origin = basetypes.OriginASTResolved
 }
 
 func (r *Resolver) removeDuplicateResolvedTypeEdge(ctx *ResolverContext, e *basetypes.Edge) bool {
-	if e == nil || !isTypeRelationEdge(e.Kind) || !basetypes.IsUnresolvedTarget(e.To) {
+	if e == nil || !isTypeRelationEdge(e.Kind) || !repoutils.IsUnresolvedTarget(e.To) {
 		return false
 	}
 	targetName := typeNameFromEdgeTarget(ctx, e.To)
@@ -148,7 +155,7 @@ func (r *Resolver) hasResolvedRelationTarget(ctx *ResolverContext, edge *basetyp
 		return false
 	}
 	for _, other := range edges {
-		if other == nil || other == edge || other.Kind != edge.Kind || basetypes.IsUnresolvedTarget(other.To) {
+		if other == nil || other == edge || other.Kind != edge.Kind || repoutils.IsUnresolvedTarget(other.To) {
 			continue
 		}
 		if typeNameFromEdgeTarget(ctx, other.To) == targetName {

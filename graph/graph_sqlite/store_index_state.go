@@ -9,6 +9,8 @@ import (
 	"github.com/winezer0/codeindex/scope"
 )
 
+var _ graph_store.RepoIndexStateInvalidator = (*Store)(nil)
+
 // SetRepoIndexStateContext upserts freshness metadata for one project scope.
 func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.RepoIndexState) error {
 	if err := contextErr(ctx); err != nil {
@@ -35,6 +37,22 @@ func (s *Store) SetRepoIndexStateContext(ctx context.Context, st graph_store.Rep
 		return err
 	}
 	return backendErr("repo_index_state_commit", tx.Commit())
+}
+
+// InvalidateRepoIndexStateContext removes the freshness record after a
+// partial file mutation. It prevents a stale full-index fingerprint from
+// being mistaken for the current graph.
+func (s *Store) InvalidateRepoIndexStateContext(ctx context.Context, scopeID string) error {
+	if err := contextErr(ctx); err != nil {
+		return err
+	}
+	if scopeID == "" {
+		return fmt.Errorf("repo index state: scope ID is required")
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	_, err := s.db.ExecContext(ctx, `DELETE FROM repo_index_state WHERE scope_id = ?`, scopeID)
+	return backendErr("repo_index_state_invalidate", err)
 }
 
 func setRepoIndexStateTxContext(ctx context.Context, exec interface {

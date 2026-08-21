@@ -14,7 +14,7 @@ func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Confidence: ConfidenceExactTarget, Origin: basetypes.OriginASTResolved})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Confidence: ConfidenceGlobalFallback, Origin: basetypes.OriginTextMatched})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "UNRS::missing", Kind: basetypes.EdgeCalls, Confidence: ConfidenceSpeculative, Origin: basetypes.OriginASTInferred})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Confidence: ConfidenceSpeculative, Origin: basetypes.OriginASTInferred})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Confidence: ConfidenceRepositoryFallback})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, Source: basetypes.SourceDep})
 

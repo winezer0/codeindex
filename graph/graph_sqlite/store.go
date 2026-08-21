@@ -913,53 +913,76 @@ func (s *Store) reindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 // mutations.
 const reindexChunkSize = 5000
 
-// ReindexEdges rebuilds multiple edges in bulk, executing in chunked transactions of
-// reindexChunkSize to substantially reduce the transaction overhead of large edge mutations.
+// ReindexEdges rebuilds multiple edges in one transaction.
 func (s *Store) reindexEdgesContext(ctx context.Context, batch []graph_store.EdgeReindex) error {
 	if len(batch) == 0 {
 		return contextErr(ctx)
 	}
 	if err := contextErr(ctx); err != nil {
+		restoreEdgeIdentities(batch)
 		return err
 	}
 	for _, r := range batch {
 		if r.Edge != nil && r.OldKey == nil {
+			restoreEdgeIdentities(batch)
 			return fmt.Errorf("edge reindex for %q is missing old key", r.Edge.From)
 		}
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	for i := 0; i < len(batch); i += reindexChunkSize {
-		end := minInt(i+reindexChunkSize, len(batch))
-		chunk := batch[i:end]
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		restoreEdgeIdentities(batch)
+		return err
+	}
+	defer tx.Rollback()
+	delStmt := tx.Stmt(s.stmtDeleteEdgeByKey)
+	insStmt := tx.Stmt(s.stmtInsertEdge)
+	for _, r := range batch {
+		if r.Edge == nil || r.OldKey == nil {
+			continue
 		}
-		delStmt := tx.Stmt(s.stmtDeleteEdgeByKey)
-		insStmt := tx.Stmt(s.stmtInsertEdge)
-		for _, r := range chunk {
-			if r.Edge == nil || r.OldKey == nil {
-				continue
-			}
-			oldKey := *r.OldKey
-			if oldKey == basetypes.EdgeKeyOf(r.Edge) {
-				continue
-			}
-			if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount, oldKey.Alias); err != nil {
-				_ = tx.Rollback()
-				return err
-			}
-			if err := s.insertEdgeLocked(ctx, insStmt, tx, r.Edge); err != nil {
-				_ = tx.Rollback()
-				return err
-			}
+		oldKey := *r.OldKey
+		if oldKey == basetypes.EdgeKeyOf(r.Edge) {
+			continue
 		}
-		if err := tx.Commit(); err != nil {
+		if _, err := delStmt.ExecContext(ctx, oldKey.From, oldKey.To, string(oldKey.Kind), oldKey.FilePath, oldKey.Line, oldKey.ArgCount, oldKey.Alias); err != nil {
+			restoreEdgeIdentities(batch)
 			return err
 		}
 	}
-	return contextErr(ctx)
+	for _, r := range batch {
+		if r.Edge == nil || r.OldKey == nil {
+			continue
+		}
+		oldKey := *r.OldKey
+		if oldKey == basetypes.EdgeKeyOf(r.Edge) {
+			continue
+		}
+		if err := s.insertEdgeLocked(ctx, insStmt, tx, r.Edge); err != nil {
+			restoreEdgeIdentities(batch)
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		restoreEdgeIdentities(batch)
+		return err
+	}
+	return nil
+}
+
+func restoreEdgeIdentities(batch []graph_store.EdgeReindex) {
+	for _, r := range batch {
+		if r.Edge == nil || r.OldKey == nil {
+			continue
+		}
+		old := *r.OldKey
+		r.Edge.From = old.From
+		r.Edge.To = old.To
+		r.Edge.Kind = old.Kind
+		r.Edge.SourceFile = old.FilePath
+		r.Edge.Line = old.Line
+	}
 }
 
 // SetEdgeProvenanceBatch updates provenance for multiple edges in bulk, executing in chunked
@@ -1247,6 +1270,16 @@ func (s *Store) evictByScopeLocked(ctx context.Context, selectIDs, deleteNodes *
 		if n, err := res.RowsAffected(); err == nil {
 			edgesRemoved += int(n)
 		} else {
+			return 0, edgesRemoved, err
+		}
+	}
+	for _, id := range ids {
+		for _, table := range []string{"constant_values", "churn_enrichment", "coverage_enrichment", "release_enrichment", "blame_enrichment"} {
+			if _, err := s.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE node_id = ?`, id); err != nil {
+				return 0, edgesRemoved, err
+			}
+		}
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM ref_facts WHERE from_id = ? OR to_id = ?`, id, id); err != nil {
 			return 0, edgesRemoved, err
 		}
 	}

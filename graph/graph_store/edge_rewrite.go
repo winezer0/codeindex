@@ -2,7 +2,6 @@ package graph_store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/winezer0/parser/basetypes"
 )
@@ -24,14 +23,16 @@ func RetargetEdge(edge *basetypes.Edge, newTo string) (EdgeReindex, bool) {
 
 // RewriteEdgeTarget atomically expresses single-edge target modification and storage reindexing.
 func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetypes.Edge, newTo string) (bool, error) {
+	if edge == nil {
+		return false, nil
+	}
+	oldTo := edge.To
 	reindex, changed := RetargetEdge(edge, newTo)
 	if !changed || store == nil {
 		return false, nil
 	}
-	if reindex.OldKey == nil {
-		return false, errors.New("edge reindex missing old key")
-	}
-	if err := store.ReindexEdgeByKeyContext(ctx, *reindex.OldKey, reindex.Edge); err != nil {
+	if err := store.ReindexEdgesContext(ctx, []EdgeReindex{reindex}); err != nil {
+		edge.To = oldTo
 		return false, err
 	}
 	return true, nil

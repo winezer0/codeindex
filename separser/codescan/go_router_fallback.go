@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 var (
@@ -122,7 +123,7 @@ func resolveGoTitleCaseRouterFramework(source, receiver, scope string) string {
 func resolveGoStdlibRouterFramework(source, receiver, scope string) string {
 	imports := goImportBindings(source)
 	for alias, importPath := range imports {
-		if importPath != "net/http" {
+		if _, ok := stdlib.LookupFunction(basetypes.LanguageGo, importPath, "NewServeMux"); !ok {
 			continue
 		}
 		if receiver == alias || goReceiverProven(scope, receiver, alias, []string{"ServeMux"}, 0) {

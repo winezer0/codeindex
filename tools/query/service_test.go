@@ -114,6 +114,71 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 	})
 }
 
+func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	root := &basetypes.Node{ID: "root", Kind: basetypes.KindFunction, Name: "root"}
+	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler"}
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
+	graph.AddBatchContext(ctx, []*basetypes.Node{root, handler}, []*basetypes.Edge{
+		{From: root.ID, To: handler.ID, Kind: basetypes.EdgeCalls, Confidence: 0.9, Origin: basetypes.OriginASTResolved},
+		{From: handler.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport, Confidence: 0.9, Origin: basetypes.OriginASTResolved, Meta: map[string]any{
+			basetypes.MetaImportPath: "os/exec", basetypes.MetaImportedName: "Command",
+		}},
+	})
+	svc, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := svc.FindReachableSinks(ctx, toolscontract.ReachableSinksRequest{Entry: root.ID, SinkPatterns: []string{"os/exec.Command"}, Limit: 5, MaxDepth: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.PotentialFindings) != 1 {
+		t.Fatalf("potential findings = %+v", result.PotentialFindings)
+	}
+	finding := result.PotentialFindings[0]
+	if len(finding.Path.NodeIDs) != 2 || finding.Path.NodeIDs[1] != handler.ID {
+		t.Fatalf("path prefix = %+v", finding.Path)
+	}
+	if finding.Sink.ImportPath != "os/exec" || finding.Sink.ImportedName != "Command" {
+		t.Fatalf("sink = %+v", finding.Sink)
+	}
+	if len(finding.Path.Edges) != 2 || finding.Path.Edges[1].To != target.ToNodeID() {
+		t.Fatalf("boundary edge = %+v", finding.Path.Edges)
+	}
+	if finding.Path.Confidence != basetypes.EdgeTierScore("", basetypes.EdgeCalls) {
+		t.Fatalf("path confidence = %v, want unresolved-boundary ceiling %v", finding.Path.Confidence, basetypes.EdgeTierScore("", basetypes.EdgeCalls))
+	}
+	if finding.Sink.Confidence != 0.9 {
+		t.Fatalf("sink confidence = %v, want edge confidence 0.9", finding.Sink.Confidence)
+	}
+}
+
+func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
+	ctx := context.Background()
+	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
+	graph := graph_memory.New()
+	graph.AddBatchContext(ctx, []*basetypes.Node{{ID: "root", Kind: basetypes.KindFunction, Name: "root"}}, []*basetypes.Edge{{
+		From: "root", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport,
+		Meta: map[string]any{basetypes.MetaImportPath: "os/exec", basetypes.MetaImportedName: "Command"},
+	}})
+	svc, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := svc.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: "root", Depth: 1, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Nodes) != 0 || len(result.Boundaries) != 1 {
+		t.Fatalf("result = %+v, want one unresolved boundary and no concrete callee", result)
+	}
+	if result.Boundaries[0].ImportPath != "os/exec" || result.Boundaries[0].ImportedName != "Command" {
+		t.Fatalf("boundary = %+v", result.Boundaries[0])
+	}
+}
+
 func TestTraceCallPathMissingNodesReturnGaps(t *testing.T) {
 	result, err := newTestService(t).TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "missing-source", Target: "missing-target"})
 	if err != nil {

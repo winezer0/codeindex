@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver/contracts"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
@@ -360,7 +360,7 @@ func (mi *MultiIndexer) countCrossRepoEdges(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	for _, edge := range edges {
-		if edge == nil || edge.To == "" || basetypes.IsUnresolvedTarget(edge.To) {
+		if edge == nil || edge.To == "" || repoutils.IsUnresolvedTarget(edge.To) {
 			continue
 		}
 		from, err := graph_store.ReadNodeStrict(ctx, mi.graph, edge.From)

@@ -12,7 +12,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestGraphQueryFindsIndexedCrossFileGoChain verifies query traversal over indexed Go edges.
+// TestGraphQueryStopsAtUnresolvedGoBoundary verifies that graph queries do not invent external nodes.
 func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()
@@ -22,18 +22,17 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 
 	start := graph_testutil.NodeByQualName(t, context.Background(), graph, "handlers.Handle")
 	middle := graph_testutil.NodeByQualName(t, context.Background(), graph, "services.Execute")
-	target := findNode(graph, basetypes.KindFunction, "Command", "os/exec")
 	require.NotNil(t, start)
 	require.NotNil(t, middle)
-	require.NotNil(t, target)
 	require.NotEqual(t, start.FilePath, middle.FilePath)
-	require.NotEqual(t, middle.FilePath, target.FilePath)
+	target := findNode(graph, basetypes.KindFunction, "Command", "os/exec")
+	require.Nil(t, target)
 
 	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 	require.NoError(t, err)
 	result, err := engine.QueryContext(
 		t.Context(), graphquery.QueryRequest{
-			Starts: []string{start.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionBidirectional,
+			Starts: []string{start.ID}, Targets: []string{middle.ID}, Direction: graphquery.DirectionBidirectional,
 			Policy: graphquery.Policy{
 				AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls},
 				MaxDepth:     4,
@@ -45,8 +44,8 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 
 	require.False(t, result.Truncated)
 	require.Len(t, result.Paths, 1)
-	require.Equal(t, []string{start.ID, middle.ID, target.ID}, result.Paths[0].Nodes)
-	require.Equal(t, []string{start.FilePath, middle.FilePath}, queryEdgeFiles(result.Paths[0].Edges))
+	require.Equal(t, []string{start.ID, middle.ID}, result.Paths[0].Nodes)
+	require.Len(t, result.Paths[0].Edges, 1)
 }
 
 // TestGraphQueryFindsIndexedCrossFileJavaChain verifies the same query contract for Java.

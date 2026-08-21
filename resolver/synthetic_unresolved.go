@@ -1,9 +1,6 @@
 package resolver
 
-import (
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/parser/basetypes"
-)
+import "github.com/winezer0/parser/basetypes"
 
 func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {
 	if !syntheticEligibleEdge(e.Kind) || targetName == "" {
@@ -29,40 +26,14 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		ScopeID:    tn.ScopeID,
 		Language:   language,
 		ArgCount:   tn.ArgCount,
-		IsResolved: true,
+		IsResolved: false,
 	}
 	source := basetypes.SourceUnknown
-	nodeID := toNode.ToNodeID()
-	if ctx.nodeByID[nodeID] == nil {
-		meta := syntheticNodeMeta(source, map[string]any{
-			basetypes.MetaSpeculative:    true,
-			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
-		})
-		node := &basetypes.Node{
-			ID:       nodeID,
-			Kind:     nodeKind,
-			Name:     targetName,
-			TypeName: tn.TypeName,
-			PkgName:  tn.PkgName,
-			ScopeID:  tn.ScopeID,
-			Language: language,
-			Meta:     meta,
-		}
-		fallback := ctx.nodeByID[e.From]
-		if fallback == nil {
-			fallback = ctx.fileByPath[filepathKey(e.SourceFile)]
-		}
-		registry, _ := r.graph.(graph_store.ScopeRegistry)
-		if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
-			return false
-		}
-		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
-			return false
-		}
-		nodeID = node.ID
-		ctx.nodeByID[nodeID] = node
+	newTo := toNode.ToNodeID()
+	queueResolverRetarget(ctx, e, newTo)
+	if e.To != newTo {
+		return false
 	}
-	e.To = nodeID
 	e.Source = source
 	e.Confidence = ConfidenceDynamicFallback
 	e.Origin = basetypes.OriginASTInferred
@@ -162,6 +133,9 @@ func annotateSyntheticCandidates(ctx *ResolverContext, edge *basetypes.Edge, nam
 			continue
 		}
 		candidates = append(candidates, candidate)
+	}
+	if len(candidates) == 0 {
+		return
 	}
 	annotateCandidateMeta(edge, candidates, "synthetic_unresolved_candidates")
 }

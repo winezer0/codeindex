@@ -1,6 +1,9 @@
 package resolver
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/parser/basetypes"
+)
 
 func parseImportTarget(target string) (string, bool) {
 	toNode := basetypes.ParseToNode(target)
@@ -24,11 +27,7 @@ func toNodeSymbolName(toNode basetypes.ToNode) string {
 }
 
 func isCanonicalUnresolvedTarget(target string) bool {
-	toNode := basetypes.ParseToNode(target)
-	if toNodeSymbolName(toNode) != "" && !toNode.IsResolved {
-		return true
-	}
-	return len(target) > len(basetypes.UnresolvedNodePrefix) && target[:len(basetypes.UnresolvedNodePrefix)] == basetypes.UnresolvedNodePrefix
+	return repoutils.IsUnresolvedTarget(target)
 }
 
 func parseModulePath(target string) string {

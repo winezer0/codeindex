@@ -93,6 +93,18 @@ type ContextFileMtimeReplacer interface {
 	ReplaceFileMtimesContext(context.Context, string, map[string]int64) error
 }
 
+// ContextFileMtimeInvalidator removes freshness entries for files that are no
+// longer represented by the current graph snapshot.
+type ContextFileMtimeInvalidator interface {
+	DeleteFileMtimesContext(context.Context, string, []string) error
+}
+
+// RepoIndexStateInvalidator removes the repository freshness record after a
+// partial graph mutation. A later completed index must publish a new record.
+type RepoIndexStateInvalidator interface {
+	InvalidateRepoIndexStateContext(context.Context, string) error
+}
+
 // ContextFileSubGraphReader 一次读取文件节点、文件内符号及相关边。
 type ContextFileSubGraphReader interface {
 	GetFileSubGraphContext(context.Context, string) (nodes []*basetypes.Node, edges []*basetypes.Edge, err error)

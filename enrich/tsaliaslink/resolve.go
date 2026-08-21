@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/parser/basetypes"
 	"go.uber.org/zap"
@@ -94,7 +95,7 @@ func Resolve(input Input) (int, error) {
 					continue
 				}
 				target := e.To
-				if basetypes.IsUnresolvedTarget(target) {
+				if repoutils.IsUnresolvedTarget(target) {
 					var ok bool
 					target, ok = importlink.ParseImportTarget(target)
 					if !ok {

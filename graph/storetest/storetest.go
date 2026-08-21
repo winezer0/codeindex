@@ -33,6 +33,7 @@ type ConformanceStore interface {
 	RepoMemoryEstimate(string) estimate.RepoMemoryEstimate
 	AllRepoMemoryEstimates() map[string]estimate.RepoMemoryEstimate
 }
+
 var conformanceContext = context.Background()
 
 type conformanceStore struct{ ConformanceStore }
@@ -367,6 +368,10 @@ func mkEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 		Confidence: 1.0,
 		Origin:     basetypes.OriginASTResolved,
 	}
+}
+
+func canonicalUnresolved(name string) string {
+	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.ToNodeID()
 }
 
 func sortNodeIDs(nodes []*basetypes.Node) []string {
@@ -744,7 +749,7 @@ func testQueryEdgesByRepoPrefix(t *testing.T, factory Factory) {
 	s.AddEdgeContext(conformanceContext, mkEdge("r1/a.go::Foo", "r2/x.go::Baz", basetypes.EdgeCalls))
 	// r1 �?unresolved (Bar �?UNRS::Missing) �?counts because
 	// source is in r1.
-	s.AddEdgeContext(conformanceContext, mkEdge("r1/b.go::Bar", "UNRS::Missing", basetypes.EdgeCalls))
+	s.AddEdgeContext(conformanceContext, mkEdge("r1/b.go::Bar", canonicalUnresolved("Missing"), basetypes.EdgeCalls))
 	// r2-intra (Qux �?Baz) �?MUST NOT appear in r1's slice.
 	s.AddEdgeContext(conformanceContext, mkEdge("r2/y.go::Qux", "r2/x.go::Baz", basetypes.EdgeCalls))
 	// r2 �?r1 cross-repo (Qux �?Foo) �?MUST NOT appear in r1's slice
@@ -755,7 +760,7 @@ func testQueryEdgesByRepoPrefix(t *testing.T, factory Factory) {
 	wantR1 := sortEdgeKeys([]*basetypes.Edge{
 		mkEdge("r1/a.go::Foo", "r1/b.go::Bar", basetypes.EdgeCalls),
 		mkEdge("r1/a.go::Foo", "r2/x.go::Baz", basetypes.EdgeCalls),
-		mkEdge("r1/b.go::Bar", "UNRS::Missing", basetypes.EdgeCalls),
+		mkEdge("r1/b.go::Bar", canonicalUnresolved("Missing"), basetypes.EdgeCalls),
 	})
 	if fmt.Sprint(gotR1) != fmt.Sprint(wantR1) {
 		t.Fatalf("QueryEdgesByRepoPrefix(r1) =\n  %v\nwant\n  %v", gotR1, wantR1)
@@ -1214,20 +1219,19 @@ func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 
 	e1 := mkEdge("a", "b", basetypes.EdgeCalls)
 	e1.Line = 1
-	e2 := mkEdge("a", "UNRS::Foo", basetypes.EdgeCalls)
+	e2 := mkEdge("a", canonicalUnresolved("Foo"), basetypes.EdgeCalls)
 	e2.Line = 2
-	e3 := mkEdge("a", "UNRS::Bar", basetypes.EdgeCalls)
+	e3 := mkEdge("a", canonicalUnresolved("Bar"), basetypes.EdgeCalls)
 	e3.Line = 3
 	e4 := mkEdge("a", "resolved", basetypes.EdgeCalls)
 	e4.Line = 4
-	// Multi-repo COPY rewrite form: copyBulkLocked rewrites a bare
-	// `UNRS::<name>` stub to `<repoPrefix>::UNRS::<name>`
-	// so per-repo stubs can't collide on the COPY primary key. The
+	// Multi-repo COPY form prefixes the canonical unresolved ID with the
+	// repository identity so per-repo stubs cannot collide on the COPY primary key. The
 	// pending-edge scan MUST yield this form too, or the Go resolver
 	// never gets a second pass at multi-repo stubs (the whole-repo
 	// "every function looks dead" bug). graph_store.IsUnresolvedTarget is
 	// the canonical matcher for both encodings.
-	e5 := mkEdge("a", "gortex::UNRS::Baz", basetypes.EdgeCalls)
+	e5 := mkEdge("a", "gortex::"+canonicalUnresolved("Baz"), basetypes.EdgeCalls)
 	e5.Line = 5
 	s.AddEdgeContext(conformanceContext, e1)
 	s.AddEdgeContext(conformanceContext, e2)
@@ -1240,19 +1244,19 @@ func testEdgesWithUnresolvedTarget(t *testing.T, factory Factory) {
 		unres = append(unres, e)
 	}
 	if len(unres) != 3 {
-		t.Fatalf("EdgesWithUnresolvedTarget yielded %d, want 3 (UNRS::Foo, UNRS::Bar, gortex::UNRS::Baz)", len(unres))
+		t.Fatalf("EdgesWithUnresolvedTarget yielded %d, want 3", len(unres))
 	}
 	gotPrefixed := false
 	for _, e := range unres {
 		if !repoutils.IsUnresolvedTarget(e.To) {
 			t.Fatalf("yielded edge has non-unresolved To: %s", e.To)
 		}
-		if e.To == "gortex::UNRS::Baz" {
+		if e.To == "gortex::"+canonicalUnresolved("Baz") {
 			gotPrefixed = true
 		}
 	}
 	if !gotPrefixed {
-		t.Fatalf("EdgesWithUnresolvedTarget did not yield the multi-repo prefixed stub gortex::UNRS::Baz")
+		t.Fatalf("EdgesWithUnresolvedTarget did not yield the multi-repo canonical unresolved target")
 	}
 }
 
@@ -2052,4 +2056,3 @@ func testBlameEnrichmentSidecar(t *testing.T, factory Factory) {
 		t.Fatalf("delete must not touch repoB: %d", len(got))
 	}
 }
-

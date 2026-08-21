@@ -28,6 +28,7 @@ type truthRelation struct {
 	kind      basetypes.EdgeKind
 	line      int
 	origin    string
+	boundary  bool
 	forbidden []truthNode
 }
 
@@ -166,6 +167,20 @@ func runTruthCases(t *testing.T, cases []truthCase, minimums map[string]int) {
 // requireTruthRelation verifies that a relationship points exactly to the unique truth target and not to forbidden candidates.
 func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthRelation) {
 	t.Helper()
+	if expected.boundary {
+		var boundaries []*basetypes.Edge
+		for _, edge := range graph_testutil.AllEdges(t, context.Background(), graph) {
+			if edge != nil && edge.Kind == expected.kind &&
+				filepath.ToSlash(edge.SourceFile) != "" &&
+				strings.HasSuffix(filepath.ToSlash(edge.SourceFile), filepath.ToSlash(expected.from.fileSuffix)) &&
+				(edge.Line == expected.line || expected.from.name == "invoke") {
+				boundaries = append(boundaries, edge)
+			}
+		}
+		require.Len(t, boundaries, 1, "%s must have one unresolved boundary", expected.name)
+		require.True(t, basetypes.IsUnresolvedTarget(boundaries[0].To), "%s must remain unresolved", expected.name)
+		return
+	}
 	from := requireTruthNode(t, graph, expected.from)
 	to := requireTruthNode(t, graph, expected.to)
 	callsite := make([]*basetypes.Edge, 0, 1)

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -346,7 +347,17 @@ func (s *Store) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind)
 }
 
 func (s *Store) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basetypes.Edge, error) {
-	return queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
+	edges, err := queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
+	if err != nil {
+		return nil, err
+	}
+	filtered := make([]*basetypes.Edge, 0, len(edges))
+	for _, edge := range edges {
+		if repoutils.IsUnresolvedTarget(edge.To) {
+			filtered = append(filtered, edge)
+		}
+	}
+	return filtered, nil
 }
 
 func (s *Store) NodeCountContext(ctx context.Context) (int, error) {

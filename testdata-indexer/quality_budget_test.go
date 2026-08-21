@@ -23,7 +23,7 @@ var weakOriginBudgets = map[string]map[string]int{
 	},
 }
 
-// requireResolvedQualityBudget verifies that resolved edges contain no unresolved endpoints and weak origin counts are within budget.
+// requireResolvedQualityBudget verifies confirmed edges and validates unresolved boundaries separately.
 func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.Edge) {
 	t.Helper()
 	counts := map[string]int{}
@@ -52,8 +52,12 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 func requireNoUnresolvedEndpoint(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
 	require.NotContains(t, edge.From, "UNRS::", "resolved edge from must not contain UNRS for %s: %s", lang, weakOriginSample(edge))
-	require.NotContains(t, edge.To, "UNRS::", "resolved edge to must not contain UNRS for %s: %s", lang, weakOriginSample(edge))
 	require.False(t, basetypes.IsUnresolvedTarget(edge.From), "resolved edge from must be concrete for %s: %s", lang, weakOriginSample(edge))
+	if basetypes.IsUnresolvedTarget(edge.To) {
+		target := basetypes.ParseToNode(edge.To)
+		require.False(t, target.IsResolved, "unresolved boundary target must remain unresolved for %s: %s", lang, weakOriginSample(edge))
+		return
+	}
 	require.False(t, basetypes.IsUnresolvedTarget(edge.To), "resolved edge to must be concrete for %s: %s", lang, weakOriginSample(edge))
 }
 

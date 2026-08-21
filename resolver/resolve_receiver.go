@@ -22,16 +22,16 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
-		e.To = candidate.ID
+		queueResolverRetarget(ctx, e, candidate.ID)
 		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
 		return true, nil
 	}
+	if spec, ok := lookupStdlibReceiverMethod(e, receiverType, methodName); ok {
+		return r.resolveExternalMethod(ctx, e, spec)
+	}
 	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
 		return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
-	}
-	if spec, ok := externalMethod(receiverType, methodName, e); ok {
-		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	return false, nil
 }
@@ -56,12 +56,15 @@ func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.
 	}
 	local := r.receiverLocalNode(ctx, e, receiver)
 	if local == nil {
-		return ""
+		return r.inferFactoryReceiverType(ctx, e, methodName)
 	}
 	if typeName := r.localTypedAsType(ctx, local.ID); typeName != "" {
 		return typeName
 	}
-	return r.localConstructorType(ctx, e, local)
+	if typeName := r.localConstructorType(ctx, e, local); typeName != "" {
+		return typeName
+	}
+	return r.inferFactoryReceiverType(ctx, e, methodName)
 }
 
 // edgeReceiverName reads the receiver variable name from a member call.
@@ -164,7 +167,7 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
-		e.To = candidate.ID
+		queueResolverRetarget(ctx, e, candidate.ID)
 		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
 		return true
@@ -433,73 +436,26 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		}
 		nodeID = node.ID
 	}
-	e.To = nodeID
+	queueResolverRetarget(ctx, e, nodeID)
 	e.Confidence = ConfidenceReceiverType
 	e.Origin = basetypes.OriginASTResolved
 	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: spec.name, PkgName: spec.pkgName, TypeName: receiverType, Language: language, ScopeID: toNode.ScopeID}
 	return true, nil
 }
 
-// resolveUnmatchedReceiverCall generates a weak synthetic target for receiver calls that cannot be bound to a local type or builtin.
+// resolveUnmatchedReceiverCall records receiver evidence without materializing an unconfirmed target.
 func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, methodName string) (bool, error) {
 	receiverType := edgeReceiverType(e)
 	if receiverType == "" || methodName == "" {
 		return false, nil
 	}
-	pkgName := tn.PkgName
-	if pkgName == "" || pkgName == "*" {
-		pkgName = receiverType
+	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
+	annotateCandidateEvidence(e, candidates, "receiver_type", ConfidenceDynamicFallback,
+		basetypes.ResolverReasonCrossFileOrDynamic, tn.PkgName, methodName)
+	if e.Meta == nil {
+		e.Meta = make(map[string]any)
 	}
-	language := tn.Language
-	if language == "" {
-		if caller := ctx.nodeByID[e.From]; caller != nil {
-			language = caller.Language
-		}
-	}
-	toNode := basetypes.ToNode{
-		NodeKind:   basetypes.KindMethod,
-		Name:       methodName,
-		TypeName:   receiverType,
-		Method:     methodName,
-		PkgName:    pkgName,
-		Language:   language,
-		ArgCount:   tn.ArgCount,
-		IsResolved: true,
-	}
-	fallback := ctx.nodeByID[e.From]
-	if fallback == nil {
-		fallback = ctx.fileByPath[filepathKey(e.SourceFile)]
-	}
-	inheritSyntheticNodeContext(&toNode, &language, fallback)
-	nodeID := toNode.ToNodeID()
-	if ctx.nodeByID[nodeID] == nil {
-		node := &basetypes.Node{
-			ID:       nodeID,
-			Kind:     basetypes.KindMethod,
-			Name:     methodName,
-			TypeName: receiverType,
-			PkgName:  pkgName,
-			Language: language,
-			Meta: syntheticNodeMeta(basetypes.SourceUnknown, map[string]any{
-				basetypes.MetaSynthetic: true,
-			}),
-		}
-		registry, _ := r.graph.(graph_store.ScopeRegistry)
-		if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
-			return false, err
-		}
-		toNode.ScopeID = node.ScopeID
-		node.ID = toNode.ToNodeID()
-		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
-			return false, err
-		}
-		nodeID = node.ID
-	}
-	e.To = nodeID
-	e.Source = basetypes.SourceUnknown
-	e.Confidence = ConfidenceSpeculative
-	e.Origin = basetypes.OriginASTInferred
-	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: methodName, TypeName: receiverType, PkgName: pkgName, Language: language, ScopeID: toNode.ScopeID}
+	e.Meta[basetypes.MetaReceiverType] = receiverType
 	return true, nil
 }
 

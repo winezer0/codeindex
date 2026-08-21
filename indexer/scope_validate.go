@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -77,10 +78,14 @@ func validateScopedNode(node *basetypes.Node, scope parserScopeExpectation) erro
 }
 
 func validateCanonicalNodeID(id string, scope parserScopeExpectation) error {
-	if !strings.HasPrefix(id, basetypes.ResolvedNodePrefix) && !strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) {
+	var toNode basetypes.ToNode
+	if unresolved, ok := repoutils.ParseUnresolvedTarget(id); ok {
+		toNode = unresolved
+	} else if strings.HasPrefix(id, basetypes.ResolvedNodePrefix) {
+		toNode = basetypes.ParseToNode(id)
+	} else {
 		return nil
 	}
-	toNode := basetypes.ParseToNode(id)
 	if toNode.ID == "" {
 		return nil
 	}
@@ -94,10 +99,13 @@ func validateScopedEdge(edge *basetypes.Edge, scope parserScopeExpectation) erro
 	if err := validateContextMeta(edge.Meta, scope); err != nil {
 		return err
 	}
-	if basetypes.IsExternalSource(edge.Source) || !basetypes.IsCanonicalUnresolvedTarget(edge.To) {
+	if basetypes.IsExternalSource(edge.Source) || !repoutils.IsUnresolvedTarget(edge.To) {
 		return nil
 	}
-	toNode := basetypes.ParseToNode(edge.To)
+	toNode, ok := repoutils.ParseUnresolvedTarget(edge.To)
+	if !ok {
+		return nil
+	}
 	if toNode.ID == "" || toNode.IsResolved {
 		return nil
 	}

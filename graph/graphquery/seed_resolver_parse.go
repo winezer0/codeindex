@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -30,7 +31,11 @@ func parseSeedParts(query SeedQuery) seedParts {
 	if canonicalID == "" {
 		canonicalID = query.Text
 	}
-	if target := basetypes.ParseUnifiedNodeID(canonicalID); target.ID != "" {
+	target, unresolved := repoutils.ParseUnresolvedTarget(canonicalID)
+	if !unresolved {
+		target = basetypes.ParseUnifiedNodeID(canonicalID)
+	}
+	if target.ID != "" {
 		if target.PkgName != "" {
 			parts.packagePath = target.PkgName
 		}
@@ -97,22 +102,17 @@ func parseSeedParts(query SeedQuery) seedParts {
 
 func normalizeSeedText(text string) string {
 	text = strings.TrimSpace(text)
-	if strings.HasPrefix(text, basetypes.UnresolvedNodePrefix) {
-		if target := basetypes.ParseUnifiedNodeID(text); target.ID != "" {
-			if target.QualName != "" {
-				return target.QualName
-			}
-			if target.Method != "" {
-				return target.Method
-			}
-			return target.Name
+	if target, ok := repoutils.ParseUnresolvedTarget(text); ok {
+		if target.QualName != "" {
+			return target.QualName
 		}
-		text = strings.TrimPrefix(text, basetypes.UnresolvedNodePrefix)
-		parts := strings.Split(text, "::")
-		if len(parts) > 1 && (parts[0] == string(basetypes.KindFunction) || parts[0] == string(basetypes.KindMethod)) {
-			parts = parts[1:]
+		if target.Method != "" {
+			return target.Method
 		}
-		text = strings.Join(parts, ".")
+		return target.Name
+	}
+	if strings.HasPrefix(text, basetypes.UnresolvedNodePrefix) || strings.Contains(text, "::"+basetypes.UnresolvedNodePrefix) {
+		return ""
 	}
 	return strings.ReplaceAll(text, "::", ".")
 }
@@ -141,7 +141,10 @@ func seedTargetNameMatches(id, method string) bool {
 	if method == "" {
 		return false
 	}
-	target := basetypes.ParseUnifiedNodeID(id)
+	target, unresolved := repoutils.ParseUnresolvedTarget(id)
+	if !unresolved {
+		target = basetypes.ParseUnifiedNodeID(id)
+	}
 	if target.Method != "" {
 		return target.Method == method
 	}
@@ -149,7 +152,7 @@ func seedTargetNameMatches(id, method string) bool {
 }
 
 func looksLikeExpression(text string) bool {
-	return strings.Contains(text, ".") || strings.Contains(text, "::") || strings.HasPrefix(text, basetypes.UnresolvedNodePrefix)
+	return strings.Contains(text, ".") || strings.Contains(text, "::") || repoutils.IsUnresolvedTarget(text)
 }
 
 func seedImportBinding(bindings []graph_store.ImportBinding, localName string) (graph_store.ImportBinding, bool) {

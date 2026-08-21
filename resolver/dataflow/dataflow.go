@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -13,7 +14,7 @@ import (
 // promoting placeholder targets carried by EdgeArgOf and EdgeReturnsTo edges to concrete graph IDs.
 //
 // The Go dataflow extractor (see internal/parser/languages/go_dataflow.go) emits these edges with
-// the callee side carrying `UNRS::` text — identical to the promotion form known to the call resolver.
+// the callee side carrying a canonical unresolved target, identical to the promotion form known to the call resolver.
 // After Resolver.ResolveAll runs, each placeholder side is rewritten to a real function/method node ID;
 // this pass then:
 //
@@ -80,7 +81,7 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 	if strings.Contains(to, "#param:") {
 		return nil
 	}
-	if basetypes.IsUnresolvedTarget(to) || basetypes.IsExternalSource(e.Source) {
+	if repoutils.IsUnresolvedTarget(to) || basetypes.IsExternalSource(e.Source) {
 		return nil
 	}
 	calleeID := to
@@ -144,7 +145,7 @@ func findCallTarget(ctx context.Context, g graph_store.ContextReader, callerID s
 		if line != 0 && e.Line != line {
 			continue
 		}
-		if basetypes.IsUnresolvedTarget(e.To) {
+		if repoutils.IsUnresolvedTarget(e.To) {
 			continue
 		}
 		if calleeText != "" && callTargetMatches(e, calleeText) {
@@ -168,7 +169,7 @@ func callTargetMatches(call *basetypes.Edge, calleeText string) bool {
 	// Extract symbol name from calleeText (unified format preferred)
 	bare := basetypes.ParseUnifiedNodeID(calleeText).Name
 	if bare == "" {
-		bare = strings.TrimPrefix(calleeText, "UNRS::")
+		return false
 	}
 	bare = strings.TrimPrefix(bare, "*.")
 	if bare == "" {

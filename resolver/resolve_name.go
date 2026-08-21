@@ -3,9 +3,9 @@ package resolver
 import (
 	"path"
 	"sort"
+	"strings"
 
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 // resolveByName resolves names by repository, reachable directory, and workspace tier.
@@ -21,20 +21,23 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 	if candidate := firstCallable(candidates, func(node *basetypes.Node) bool {
 		return callerRepo != "" && pkgName(node) == callerRepo
 	}); candidate != nil {
-		return rewriteResolvedTarget(edge, candidate, ConfidenceExactTarget)
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", ConfidenceRepositoryFallback, "resolve_by_name_repository", "", target)
 	}
 	callerFile := canonicalGraphPath(callerFilePath(caller, edge))
 	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[callerFile]); candidate != nil {
-		return rewriteResolvedTarget(edge, candidate, ConfidenceReachableImport)
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", ConfidenceReachableImport, "resolve_by_name_reachable_path", "", target)
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, true); scoped {
 		if candidate == nil {
 			return false
 		}
-		return rewriteTextTarget(edge, candidate, candidates, ConfidenceWorkspaceMatch, "resolve_by_name_workspace")
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", ConfidenceWorkspaceMatch, "resolve_by_name_workspace", "", target)
 	}
 	candidate := firstCallable(candidates, func(*basetypes.Node) bool { return true })
-	return rewriteTextTarget(edge, candidate, candidates, ConfidenceGlobalFallback, "resolve_by_name_fallback")
+	if candidate == nil {
+		return false
+	}
+	return annotateCandidateEvidence(edge, candidates, "name", ConfidenceGlobalFallback, "resolve_by_name_fallback", "", target)
 }
 
 // resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
@@ -49,10 +52,6 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	}
 	if methodName == "" {
 		return false, nil
-	}
-	if stdlib.IsStdLib(target.Language, target.PkgName) ||
-		(target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName)) {
-		return resolveStructuredExternalCall(edge, target), nil
 	}
 	if edge.Kind == basetypes.EdgeCalls && edgeReceiverType(edge) != "" {
 		resolved, err := r.resolveReceiverCall(ctx, edge, methodName)
@@ -70,52 +69,30 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 		candidates = filterCandidatesByTargetKind(candidates, target.NodeKind)
 	}
 	if len(candidates) == 0 {
-		if resolveStructuredExternalCall(edge, target) {
-			return true, nil
-		}
-		return false, nil
+		return r.resolveUnmatchedImportedSymbol(ctx, edge, target, importedSymbol{
+			name: methodName, importPath: target.PkgName, source: edge.Source,
+		}), nil
 	}
 	callerRepo := callerPkgName(caller)
-	if candidate := importedPathCandidate(candidates, callerRepo, target.PkgName); candidate != nil {
-		return rewriteResolvedTarget(edge, candidate, ConfidenceImportPath), nil
+	if candidate := importedPathCandidate(candidates, caller, target.PkgName); candidate != nil {
+		return rewriteResolvedTarget(ctx, edge, candidate, ConfidenceImportPath), nil
 	}
 	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[canonicalGraphPath(callerFilePath(caller, edge))]); candidate != nil {
-		return rewriteResolvedTarget(edge, candidate, ConfidenceReachableImport), nil
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", ConfidenceReachableImport, "resolve_imported_call_reachable_path", target.PkgName, methodName), nil
 	}
 	if candidate := repositoryCandidate(candidates, callerRepo); candidate != nil {
-		return rewriteTextTarget(edge, candidate, candidates, ConfidenceRepositoryFallback, "resolve_imported_call_repo_fallback"), nil
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", ConfidenceRepositoryFallback, "resolve_imported_call_repo_fallback", target.PkgName, methodName), nil
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, true); scoped && candidate != nil {
-		return rewriteTextTarget(edge, candidate, candidates, ConfidenceWorkspaceMatch, "resolve_imported_call_workspace"), nil
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", ConfidenceWorkspaceMatch, "resolve_imported_call_workspace", target.PkgName, methodName), nil
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, false); scoped {
-		return rewriteTextTarget(edge, candidate, candidates, ConfidenceGlobalFallback, "resolve_imported_call_workspace_fallback"), nil
+		if candidate == nil {
+			return false, nil
+		}
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", ConfidenceGlobalFallback, "resolve_imported_call_workspace_fallback", target.PkgName, methodName), nil
 	}
-	return rewriteTextTarget(edge, candidates[0], candidates, ConfidenceGlobalFallback, "resolve_imported_call_fallback"), nil
-}
-
-// resolveStructuredExternalCall materializes an imported external call when no
-// indexed provider exists, preserving import-path evidence over name fallback.
-func resolveStructuredExternalCall(edge *basetypes.Edge, target basetypes.ToNode) bool {
-	if edge == nil || target.PkgName == "" {
-		return false
-	}
-	isExternal := basetypes.IsExternalSource(edge.Source) ||
-		stdlib.IsStdLib(target.Language, target.PkgName)
-	if !isExternal {
-		return false
-	}
-	target.IsResolved = true
-	target.ID = ""
-	edge.To = target.ToNodeID()
-	if stdlib.IsStdLib(target.Language, target.PkgName) {
-		edge.Source = basetypes.SourceStd
-	} else if edge.Source == "" || basetypes.IsTransientSource(edge.Source) {
-		edge.Source = basetypes.SourceDep
-	}
-	edge.Confidence = ConfidenceRepositoryFallback
-	edge.Origin = basetypes.OriginASTInferred
-	return true
+	return annotateCandidateEvidence(edge, candidates, "name_or_path", ConfidenceGlobalFallback, "resolve_imported_call_fallback", target.PkgName, methodName), nil
 }
 
 // filterCandidatesByTargetKind preserves the parser's function-versus-method distinction for imported calls.
@@ -132,14 +109,64 @@ func filterCandidatesByTargetKind(candidates []*basetypes.Node, targetKind baset
 	return filtered
 }
 
-// importedPathCandidate returns candidates in the same repository whose directory matches the import path.
-func importedPathCandidate(candidates []*basetypes.Node, callerRepo, importPath string) *basetypes.Node {
-	return firstCandidate(candidates, func(node *basetypes.Node) bool {
-		if callerRepo == "" || (pkgName(node) != callerRepo && node.RepoPrefix != callerRepo) || node.FilePath == "" {
-			return false
+// importedPathCandidate returns the unique candidate whose physical module path matches the import path.
+func importedPathCandidate(candidates []*basetypes.Node, caller *basetypes.Node, importPath string) *basetypes.Node {
+	matched := make([]*basetypes.Node, 0, len(candidates))
+	for _, node := range candidates {
+		if node == nil || node.FilePath == "" || !sameImportScope(caller, node) {
+			continue
 		}
-		return dirMatchesImport(path.Dir(canonicalGraphPath(node.FilePath)), importPath)
-	})
+		candidatePath := canonicalGraphPath(node.FilePath)
+		if candidateMatchesImportPath(candidatePath, node.RepoPrefix, importPath) {
+			matched = append(matched, node)
+		}
+	}
+	if len(matched) == 1 {
+		return matched[0]
+	}
+	return nil
+}
+
+func sameImportScope(caller, candidate *basetypes.Node) bool {
+	if caller == nil || candidate == nil {
+		return true
+	}
+	if caller.WorkspaceID != "" && candidate.WorkspaceID != "" && caller.WorkspaceID != candidate.WorkspaceID {
+		return false
+	}
+	if caller.ProjectID != "" && candidate.ProjectID != "" && caller.ProjectID != candidate.ProjectID {
+		return false
+	}
+	return caller.RepoPrefix == "" || candidate.RepoPrefix == "" || caller.RepoPrefix == candidate.RepoPrefix
+}
+
+func moduleFileMatchesImport(candidatePath, importPath string) bool {
+	candidatePath = strings.TrimPrefix(canonicalGraphPath(candidatePath), "./")
+	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
+	if candidatePath == "" || importPath == "" {
+		return false
+	}
+	withoutExt := strings.TrimSuffix(candidatePath, path.Ext(candidatePath))
+	return withoutExt == importPath
+}
+
+func candidateMatchesImportPath(candidatePath, repoPrefix, importPath string) bool {
+	if dirMatchesImport(path.Dir(candidatePath), importPath) || moduleFileMatchesImport(candidatePath, importPath) {
+		return true
+	}
+	modulePath := repoModulePath(repoPrefix)
+	if modulePath == "" || !strings.HasPrefix(importPath, modulePath+"/") {
+		return false
+	}
+	relative := strings.TrimPrefix(importPath, modulePath+"/")
+	return dirMatchesImport(path.Dir(candidatePath), relative) || moduleFileMatchesImport(candidatePath, relative)
+}
+
+func repoModulePath(repoPrefix string) string {
+	if index := strings.IndexByte(repoPrefix, '|'); index >= 0 {
+		repoPrefix = repoPrefix[:index]
+	}
+	return strings.TrimSuffix(strings.TrimSpace(repoPrefix), "/")
 }
 
 // reachableCandidate returns the first candidate located in the caller's reachable directories.
@@ -200,24 +227,15 @@ func firstCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) 
 }
 
 // rewriteResolvedTarget writes the structured resolution result.
-func rewriteResolvedTarget(edge *basetypes.Edge, candidate *basetypes.Node, confidence float64) bool {
-	if candidate == nil {
+func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node, confidence float64) bool {
+	if ctx == nil || edge == nil || candidate == nil {
 		return false
 	}
-	edge.To = candidate.ID
+	queueResolverRetarget(ctx, edge, candidate.ID)
+	if edge.To != candidate.ID {
+		return false
+	}
 	edge.Confidence = confidence
 	edge.Origin = basetypes.OriginASTResolved
-	return true
-}
-
-// rewriteTextTarget writes the fallback name match result and preserves candidate diagnostics.
-func rewriteTextTarget(edge *basetypes.Edge, candidate *basetypes.Node, candidates []*basetypes.Node, confidence float64, reason string) bool {
-	if candidate == nil {
-		return false
-	}
-	edge.To = candidate.ID
-	edge.Confidence = confidence
-	edge.Origin = basetypes.OriginTextMatched
-	annotateCandidateMeta(edge, candidates, reason)
 	return true
 }

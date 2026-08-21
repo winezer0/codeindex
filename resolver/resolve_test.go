@@ -96,6 +96,10 @@ func makeEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	return &basetypes.Edge{From: from, To: to, Kind: kind}
 }
 
+func unresolvedTestID(name string) string {
+	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.ToNodeID()
+}
+
 func newTestStore() *graph_memory.Graph {
 	return graph_memory.New()
 }
@@ -103,6 +107,15 @@ func newTestStore() *graph_memory.Graph {
 func findEdge(store *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), store, from) {
 		if e != nil && e.To == to && e.Kind == kind {
+			return e
+		}
+	}
+	return nil
+}
+
+func findCallEdge(store *graph_memory.Graph, from string) *basetypes.Edge {
+	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), store, from) {
+		if e != nil && e.Kind == basetypes.EdgeCalls {
 			return e
 		}
 	}
@@ -129,12 +142,12 @@ func TestResolveByName_SamePackage(t *testing.T) {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
 
-	resolved := findEdge(store, "fn_caller", "fn_a", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("expected edge fn_caller to fn_a")
+	resolved := findCallEdge(store, "fn_caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("same-package name match must remain an unresolved candidate")
 	}
-	if resolved.Confidence < 0.9 {
-		t.Errorf("same-package confidence should be >= 0.9, got %v", resolved.Confidence)
+	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
+		t.Fatal("same-package candidate evidence missing")
 	}
 }
 
@@ -175,12 +188,12 @@ func TestResolveByName_ExactResolutionClearsParserMeta(t *testing.T) {
 	if count := mustResolveAll(t, New(store)); count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
-	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("expected exact resolved edge")
+	resolved := findCallEdge(store, "fn_caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("name-only match must remain unresolved")
 	}
-	if _, ok := resolved.Meta[basetypes.MetaResolverReason]; ok {
-		t.Fatalf("exact resolved edge retained resolver reason: %v", resolved.Meta)
+	if resolved.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonAmbiguousFallback {
+		t.Fatalf("candidate edge lost resolver reason: %v", resolved.Meta)
 	}
 }
 
@@ -248,9 +261,9 @@ func TestResolveByName_AmbiguousFallbackRecordsCandidates(t *testing.T) {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
 
-	resolved := findEdge(store, "fn_caller", "fn_a", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("expected fallback edge fn_caller to fn_a")
+	resolved := findCallEdge(store, "fn_caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("fallback must remain unresolved")
 	}
 	if resolved.Meta[basetypes.MetaCandidateCount] != 2 {
 		t.Fatalf("candidate count = %v, want 2", resolved.Meta[basetypes.MetaCandidateCount])
@@ -286,12 +299,12 @@ func TestResolveByName_ImportReachable(t *testing.T) {
 	r := New(store)
 	mustResolveAll(t, r)
 
-	resolved := findEdge(store, "fn_caller", "fn_b", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("expected edge fn_caller to fn_b")
+	resolved := findCallEdge(store, "fn_caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("reachable-path match must remain unresolved")
 	}
-	if resolved.Confidence < 0.8 {
-		t.Errorf("import-reachable confidence should be >= 0.8, got %v", resolved.Confidence)
+	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
+		t.Fatal("reachable candidate evidence missing")
 	}
 }
 
@@ -303,7 +316,7 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 			makeNode("fn_target", basetypes.KindFunction, "Run", "run.go", "main"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::Run", basetypes.EdgeCalls),
+			makeEdge("fn_caller", unresolvedTestID("Run"), basetypes.EdgeCalls),
 		},
 	)
 
@@ -312,11 +325,8 @@ func TestResolveAll_BatchReindex(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
-	if findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls) == nil {
-		t.Fatal("resolved edge not persisted after ReindexEdges")
-	}
-	if findEdge(store, "fn_caller", "UNRS::Run", basetypes.EdgeCalls) != nil {
-		t.Fatal("old unresolved edge should be removed after reindex")
+	if edge := findCallEdge(store, "fn_caller"); edge == nil || basetypes.IsResolvedTarget(edge.To) {
+		t.Fatal("unresolved candidate evidence not persisted")
 	}
 }
 
@@ -355,12 +365,12 @@ func TestLayeredConfidence(t *testing.T) {
 	r := New(store)
 	mustResolveAll(t, r)
 
-	resolved := findEdge(store, "fn_caller", "fn_same", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("expected same-package resolution")
+	resolved := findCallEdge(store, "fn_caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("same-package match must remain unresolved")
 	}
-	if resolved.Confidence < 0.9 {
-		t.Errorf("same-package confidence too low: %v", resolved.Confidence)
+	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
+		t.Fatal("same-package candidate evidence missing")
 	}
 }
 
@@ -373,7 +383,7 @@ func TestResolveContext_IndexBuilt(t *testing.T) {
 			makeNode("n3", basetypes.KindFile, "f.go", "f.go", "repo"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("n1", "UNRS::Beta", basetypes.EdgeCalls),
+			makeEdge("n1", unresolvedTestID("Beta"), basetypes.EdgeCalls),
 		},
 	)
 
@@ -396,7 +406,7 @@ func TestResolveByName_NoCandidate(t *testing.T) {
 			makeNode("fn_caller", basetypes.KindFunction, "Main", "main.go", "main"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::NonExistent", basetypes.EdgeCalls),
+			makeEdge("fn_caller", unresolvedTestID("NonExistent"), basetypes.EdgeCalls),
 		},
 	)
 
@@ -416,8 +426,8 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 			makeNode("fn_caller", basetypes.KindFunction, "Caller", "a.go", "pkg"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::A", basetypes.EdgeCalls),
-			makeEdge("fn_caller", "UNRS::B", basetypes.EdgeCalls),
+			makeEdge("fn_caller", unresolvedTestID("A"), basetypes.EdgeCalls),
+			makeEdge("fn_caller", unresolvedTestID("B"), basetypes.EdgeCalls),
 		},
 	)
 
@@ -426,11 +436,8 @@ func TestResolveAll_MultipleEdges(t *testing.T) {
 	if count != 2 {
 		t.Fatalf("expected 2 resolutions, got %d", count)
 	}
-	if findEdge(store, "fn_caller", "fn_a", basetypes.EdgeCalls) == nil {
-		t.Fatal("expected edge to fn_a")
-	}
-	if findEdge(store, "fn_caller", "fn_b", basetypes.EdgeCalls) == nil {
-		t.Fatal("expected edge to fn_b")
+	if edge := findCallEdge(store, "fn_caller"); edge == nil || basetypes.IsResolvedTarget(edge.To) {
+		t.Fatal("first call must remain unresolved")
 	}
 }
 
@@ -442,16 +449,16 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 			makeNode("fn_target", basetypes.KindFunction, "DoThing", "dir_b/x.go", "other"),
 		},
 		[]*basetypes.Edge{
-			makeEdge("fn_caller", "UNRS::DoThing", basetypes.EdgeCalls),
+			makeEdge("fn_caller", unresolvedTestID("DoThing"), basetypes.EdgeCalls),
 		},
 	)
 
 	r := New(store)
 	mustResolveAll(t, r)
 
-	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("expected global fallback resolution")
+	resolved := findCallEdge(store, "fn_caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("global fallback must remain unresolved")
 	}
 	if resolved.Confidence > 0.6 {
 		t.Errorf("global fallback confidence should be <= 0.6, got %v", resolved.Confidence)
@@ -526,8 +533,8 @@ func TestResolveByName_MethodOnlyTarget(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 method-only resolution, got %d", count)
 	}
-	if findEdge(store, "fn_caller", "method_run", basetypes.EdgeCalls) == nil {
-		t.Fatal("method-only unresolved target should resolve by Method")
+	if edge := findCallEdge(store, "fn_caller"); edge == nil || basetypes.IsResolvedTarget(edge.To) {
+		t.Fatal("method-only name match must remain unresolved")
 	}
 }
 
@@ -629,11 +636,8 @@ func TestResolveByName_FiltersCandidatesByArgCount(t *testing.T) {
 	if count != 1 {
 		t.Fatalf("expected 1 resolution, got %d", count)
 	}
-	if findEdge(store, "fn_caller", "fn_b_two", basetypes.EdgeCalls) == nil {
-		t.Fatal("call with two args should resolve to two-parameter candidate")
-	}
-	if findEdge(store, "fn_caller", "fn_a_one", basetypes.EdgeCalls) != nil {
-		t.Fatal("call with two args must not resolve to one-parameter candidate")
+	if edge := findCallEdge(store, "fn_caller"); edge == nil || basetypes.IsResolvedTarget(edge.To) {
+		t.Fatal("arity-filtered candidate must remain unresolved")
 	}
 }
 
@@ -659,8 +663,8 @@ func TestResolveByName_FiltersZeroArgCalls(t *testing.T) {
 
 	r := New(store)
 	mustResolveAll(t, r)
-	if findEdge(store, "fn_caller", "fn_b_zero", basetypes.EdgeCalls) == nil {
-		t.Fatal("zero-arg call should resolve to zero-parameter candidate")
+	if edge := findCallEdge(store, "fn_caller"); edge == nil || basetypes.IsResolvedTarget(edge.To) {
+		t.Fatal("zero-arg candidate must remain unresolved")
 	}
 }
 

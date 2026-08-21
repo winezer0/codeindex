@@ -24,8 +24,18 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 			source: basetypes.SourceStd, matched: true, ruleID: "go-fmt-console-output",
 		},
 		{
+			name:   "scoped unresolved go fmt import candidate",
+			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Printf", PkgName: "fmt", FilePath: "main.go", ScopeID: "scope", Language: basetypes.LanguageGo},
+			source: basetypes.SourceImport, matched: true, ruleID: "go-fmt-console-output",
+		},
+		{
 			name:    "python builtin",
 			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", PkgName: "builtins", Language: basetypes.LanguagePython, IsResolved: true},
+			matched: true, ruleID: "python-builtins-console-output",
+		},
+		{
+			name:    "parser-owned python builtin without package",
+			target:  basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", Language: basetypes.LanguagePython, IsResolved: true},
 			matched: true, ruleID: "python-builtins-console-output",
 		},
 		{
@@ -61,7 +71,14 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, Source: test.source, To: test.target.ToNodeID()}
+			meta := map[string]any(nil)
+			if test.target.FilePath != "" {
+				meta = map[string]any{
+					basetypes.MetaImportPath:   test.target.PkgName,
+					basetypes.MetaImportedName: test.target.Name,
+				}
+			}
+			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, Source: test.source, To: test.target.ToNodeID(), Meta: meta}
 			match, matched := filter.MatchCall(edge)
 			if matched != test.matched {
 				t.Fatalf("matched = %v, want %v", matched, test.matched)
@@ -73,18 +90,18 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 	}
 }
 
-func TestIsBuiltinTargetMatchesWildcardMethods(t *testing.T) {
+func TestIsBuiltinTargetMatchesRegisteredMethods(t *testing.T) {
 	tests := []struct {
 		name   string
 		target basetypes.ToNode
 		want   bool
 	}{
 		{
-			name: "Go wildcard method",
+			name: "Go external method is not builtin",
 			target: basetypes.ToNode{
 				NodeKind: basetypes.KindMethod, TypeName: "http.Request", Method: "Query", Language: basetypes.LanguageGo,
 			},
-			want: true,
+			want: false,
 		},
 		{
 			name: "unknown method",
@@ -181,7 +198,7 @@ func TestMatchBuiltinRequiresLocalPackageEvidence(t *testing.T) {
 	if _, matched := filter.MatchBuiltin(local, basetypes.LanguagePython, "app", "print"); matched {
 		t.Fatal("local file-backed builtin candidate was filtered")
 	}
-	if _, matched := filter.MatchBuiltin(&basetypes.Edge{Kind: basetypes.EdgeCalls, To: "UNRS::print"}, basetypes.LanguagePython, "app", "print"); matched {
+	if _, matched := filter.MatchBuiltin(&basetypes.Edge{Kind: basetypes.EdgeCalls, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "print", IsResolved: false}.ToNodeID()}, basetypes.LanguagePython, "app", "print"); matched {
 		t.Fatal("mismatched non-empty package hint was inferred as builtins")
 	}
 }

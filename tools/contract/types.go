@@ -44,6 +44,7 @@ type EdgeInfo struct {
 	Origin     string             `json:"origin,omitempty"`
 	Tier       string             `json:"tier,omitempty"`
 	Vias       []string           `json:"vias,omitempty"`
+	Confidence float64            `json:"confidence,omitempty"`
 }
 
 // StatusResult describes the currently loaded graph database product.
@@ -251,13 +252,14 @@ type CallQueryRequest struct {
 
 // CallQueryResult contains reachable call nodes and edges.
 type CallQueryResult struct {
-	Root             NodeInfo   `json:"root"`
-	Nodes            []NodeInfo `json:"nodes,omitempty"`
-	Edges            []EdgeInfo `json:"edges,omitempty"`
-	ScannedNodes     int        `json:"scanned_nodes"`
-	ScannedEdges     int        `json:"scanned_edges"`
-	Truncated        bool       `json:"truncated"`
-	TruncationReason string     `json:"truncation_reason,omitempty"`
+	Root             NodeInfo            `json:"root"`
+	Nodes            []NodeInfo          `json:"nodes,omitempty"`
+	Edges            []EdgeInfo          `json:"edges,omitempty"`
+	Boundaries       []PotentialSinkInfo `json:"boundaries,omitempty"`
+	ScannedNodes     int                 `json:"scanned_nodes"`
+	ScannedEdges     int                 `json:"scanned_edges"`
+	Truncated        bool                `json:"truncated"`
+	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
 
 // CallPathRequest asks for bounded call paths between two symbols.
@@ -306,6 +308,7 @@ type Gap struct {
 	DispatchReason   string             `json:"dispatch_reason,omitempty"`
 	EvidenceEdges    []EdgeInfo         `json:"evidence_edges,omitempty"`
 	CandidateNodeIDs []string           `json:"candidate_node_ids,omitempty"`
+	Confidence       float64            `json:"confidence,omitempty"`
 	Truncated        bool               `json:"truncated,omitempty"`
 	LowerBound       *int               `json:"lower_bound"`
 }
@@ -315,6 +318,7 @@ type GraphPath struct {
 	NodeIDs      []string   `json:"node_ids"`
 	Edges        []EdgeInfo `json:"edges,omitempty"`
 	Explanations []string   `json:"explanations,omitempty"`
+	Confidence   float64    `json:"confidence,omitempty"`
 	Truncated    bool       `json:"truncated,omitempty"`
 	LowerBound   *int       `json:"lower_bound"`
 }
@@ -366,14 +370,15 @@ type ReachableSinksRequest struct {
 
 // ReachableSinksResult contains reachable sink symbols and call paths.
 type ReachableSinksResult struct {
-	Root             NodeInfo    `json:"root"`
-	Sinks            []NodeInfo  `json:"sinks,omitempty"`
-	Paths            []GraphPath `json:"paths,omitempty"`
-	Gaps             []Gap       `json:"gaps,omitempty"`
-	ScannedNodes     int         `json:"scanned_nodes"`
-	ScannedEdges     int         `json:"scanned_edges"`
-	Truncated        bool        `json:"truncated"`
-	TruncationReason string      `json:"truncation_reason,omitempty"`
+	Root              NodeInfo               `json:"root"`
+	Sinks             []NodeInfo             `json:"sinks,omitempty"`
+	Paths             []GraphPath            `json:"paths,omitempty"`
+	PotentialFindings []PotentialSinkFinding `json:"potential_findings,omitempty"`
+	Gaps              []Gap                  `json:"gaps,omitempty"`
+	ScannedNodes      int                    `json:"scanned_nodes"`
+	ScannedEdges      int                    `json:"scanned_edges"`
+	Truncated         bool                   `json:"truncated"`
+	TruncationReason  string                 `json:"truncation_reason,omitempty"`
 }
 
 // SourceSinkCandidatesRequest finds paths for caller-specified source and sink patterns.

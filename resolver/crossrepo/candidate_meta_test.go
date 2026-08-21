@@ -22,7 +22,7 @@ func TestCrossRepoCallAmbiguousFallbackRecordsCandidates(t *testing.T) {
 	cr.SetWorkspaceMembership(func(repoPrefix string) string { return "myapp" })
 	mustResolveAll(t, cr)
 
-	assert.Contains(t, []string{"repo_a/pkg.Process", "repo_c/pkg.Process"}, edge.To)
+	assert.True(t, basetypes.IsUnresolvedTarget(edge.To))
 	assert.Equal(t, 2, edge.Meta[basetypes.MetaCandidateCount])
 	assert.Equal(t, []string{"repo_a/pkg.Process", "repo_c/pkg.Process"}, edge.Meta[basetypes.MetaCandidateIDs])
 	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edge.Meta[basetypes.MetaResolverReason])
@@ -55,10 +55,10 @@ func TestCrossRepoCallFiltersCandidatesByArity(t *testing.T) {
 	if count := mustResolveAll(t, cr); count != 1 {
 		t.Fatalf("resolved count = %d, want 1", count)
 	}
-	if edge.To != "repo_c/pkg.Process" {
-		t.Fatalf("target = %q, want repo_c/pkg.Process", edge.To)
+	if !basetypes.IsUnresolvedTarget(edge.To) {
+		t.Fatalf("target = %q, want unresolved candidate", edge.To)
 	}
-	if edge.Meta != nil && edge.Meta[basetypes.MetaCandidateCount] != nil {
-		t.Fatalf("incompatible candidate was retained in metadata: %#v", edge.Meta)
+	if edge.Meta == nil || edge.Meta[basetypes.MetaCandidateCount] != 1 {
+		t.Fatalf("candidate metadata = %#v, want one arity-compatible candidate", edge.Meta)
 	}
 }

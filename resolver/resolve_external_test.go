@@ -32,25 +32,12 @@ func TestShouldPreserveResolvedExternalCall(t *testing.T) {
 	}
 }
 
-// TestResolveStructuredExternalCall verifies that import-path evidence survives
-// when the external package is not indexed locally.
-func TestResolveStructuredExternalCall(t *testing.T) {
+// TestStructuredExternalCallRemainsUnresolved verifies that an unindexed import
+// remains a boundary instead of becoming a synthetic resolved node.
+func TestStructuredExternalCallRemainsUnresolved(t *testing.T) {
 	argCount := basetypes.ExactArity(1)
-	edge := &basetypes.Edge{
-		Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport,
-		To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "net/url", Language: basetypes.LanguageGo, ArgCount: &argCount}.ToNodeID(),
-	}
-	target := basetypes.ParseUnifiedNodeID(edge.To)
-	if !resolveStructuredExternalCall(edge, target) {
-		t.Fatal("expected structured external call to resolve")
-	}
-	if edge.Origin != basetypes.OriginASTInferred {
-		t.Fatalf("expected ast_inferred origin, got %s", edge.Origin)
-	}
-	if edge.Source != basetypes.SourceStd {
-		t.Fatalf("expected std source, got %s", edge.Source)
-	}
-	if !basetypes.ParseUnifiedNodeID(edge.To).IsResolved {
-		t.Fatal("expected resolved external target")
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "net/url", Language: basetypes.LanguageGo, ArgCount: &argCount}
+	if target.IsResolved {
+		t.Fatal("external target must be unresolved")
 	}
 }

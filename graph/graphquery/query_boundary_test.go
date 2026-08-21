@@ -31,7 +31,7 @@ func TestQueryRejectsEmptyRelationFamilyWithoutBroadening(t *testing.T) {
 func TestQueryPreservesUnresolvedEdgeAndReportsIt(t *testing.T) {
 	graph := graph_memory.New()
 	edge := &basetypes.Edge{
-		From: "source", To: basetypes.UnresolvedNodePrefix + "external", Kind: basetypes.EdgeCalls,
+		From: "source", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "external", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		Origin: basetypes.OriginASTInferred, SourceFile: "main.go", Line: 12,
 	}
 	graph.AddEdgeContext(context.Background(), edge)

@@ -8,36 +8,40 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// IsUnresolvedTarget reports whether the given node ID is an unresolved placeholder.
-// It supports the unified format `UNRS::[kind]::...`, the bare format `UNRS::<name>`,
-// and the multi-repo composite format `<repoPrefix>::UNRS::...`.
+// ParseUnresolvedTarget parses a canonical unresolved ID with an optional repository prefix.
+func ParseUnresolvedTarget(id string) (basetypes.ToNode, bool) {
+	canonical := id
+	if !basetypes.IsCanonicalUnresolvedTarget(canonical) {
+		idx := strings.Index(id, "::"+basetypes.UnresolvedNodePrefix)
+		if idx <= 0 {
+			return basetypes.ToNode{}, false
+		}
+		canonical = id[idx+2:]
+	}
+	if !basetypes.IsCanonicalUnresolvedTarget(canonical) {
+		return basetypes.ToNode{}, false
+	}
+	return basetypes.ParseUnifiedNodeID(canonical), true
+}
+
+// IsUnresolvedTarget reports whether the given node ID is a canonical unresolved placeholder.
 func IsUnresolvedTarget(id string) bool {
-	return strings.HasPrefix(id, basetypes.UnresolvedNodePrefix) ||
-		strings.Contains(id, "::"+string(basetypes.UnresolvedNodePrefix))
+	_, ok := ParseUnresolvedTarget(id)
+	return ok
 }
 
 // UnresolvedName extracts the original symbol name from an unresolved target ID.
 // Unified-format IDs are parsed via ParseUnifiedNodeID and converted to a downstream
-// routing string; bare UNRS::<name> returns <name> directly.
+// routing string.
 func UnresolvedName(id string) string {
-	if idx := strings.Index(id, "::"+string(basetypes.UnresolvedNodePrefix)); idx >= 0 {
-		return effectiveUnresolvedName(id[idx+len("::"+string(basetypes.UnresolvedNodePrefix)):])
-	}
-	if strings.HasPrefix(id, string(basetypes.UnresolvedNodePrefix)) {
-		return effectiveUnresolvedName(id)
+	if target, ok := ParseUnresolvedTarget(id); ok {
+		return effectiveUnresolvedName(target)
 	}
 	return ""
 }
 
-// effectiveUnresolvedName converts a unified-format unresolved target ID into a
-// downstream routing string, or extracts the name from a bare UNRS::<name>
-// (for backward compatibility with existing data).
-func effectiveUnresolvedName(id string) string {
-	tn := basetypes.ParseUnifiedNodeID(id)
-	if tn.NodeKind == "" && tn.Name == "" {
-		// Non-unified format (e.g. UNRS::key1 in existing data); strip the prefix directly
-		return strings.TrimPrefix(id, "UNRS::")
-	}
+// effectiveUnresolvedName converts a unified-format unresolved target ID into a downstream routing string.
+func effectiveUnresolvedName(tn basetypes.ToNode) string {
 
 	// Field access: return the field name directly
 	if tn.NodeKind == basetypes.KindField {

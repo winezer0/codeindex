@@ -6,6 +6,7 @@ import (
 
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 var (
@@ -47,12 +48,13 @@ func detectGoHTTPConsumers(filePath string, src []byte, lines []string, nodes []
 }
 
 func isNetHTTPAlias(imports map[string]string, alias string) bool {
-	return imports[alias] == "net/http"
+	_, ok := stdlib.LookupFunction(basetypes.LanguageGo, imports[alias], "Get")
+	return ok
 }
 
 func hasNetHTTPImport(imports map[string]string) bool {
 	for _, importPath := range imports {
-		if importPath == "net/http" {
+		if _, ok := stdlib.LookupFunction(basetypes.LanguageGo, importPath, "NewRequest"); ok {
 			return true
 		}
 	}
@@ -64,7 +66,7 @@ func goHTTPClientReceiver(source, receiver string) bool {
 		return false
 	}
 	for alias, importPath := range goImportBindings(source) {
-		if importPath != "net/http" {
+		if _, ok := stdlib.LookupReceiverMethod(basetypes.LanguageGo, importPath, "Client", "Do"); !ok {
 			continue
 		}
 		if goReceiverProven(source, receiver, alias, []string{"Client"}, 0) {

@@ -12,8 +12,6 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-const unresolvedPrefix = "UNRS::"
-
 type ResolverContext struct {
 	context              context.Context
 	edges                []*basetypes.Edge
@@ -34,6 +32,8 @@ type ResolverContext struct {
 	inEdgesByNode        map[string][]*basetypes.Edge
 	filteredCalls        []passes.FilteredCall
 	filteredKeys         map[basetypes.EdgeKey]struct{}
+	pendingReindexes     []graph_store.EdgeReindex
+	retargetedEdges      map[*basetypes.Edge]struct{}
 }
 
 type importBindingFileKey struct {
@@ -67,6 +67,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		outEdgesByNode:       make(map[string][]*basetypes.Edge),
 		inEdgesByNode:        make(map[string][]*basetypes.Edge),
 		filteredKeys:         make(map[basetypes.EdgeKey]struct{}),
+		retargetedEdges:      make(map[*basetypes.Edge]struct{}),
 	}
 	edges, err := resolverEdges(runCtx, g)
 	if err != nil {
@@ -93,6 +94,11 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		ctx.nodeByID[n.ID] = n
 		if n.Name != "" {
 			ctx.nodesByName[n.Name] = append(ctx.nodesByName[n.Name], n)
+		}
+	}
+	for _, edge := range edges {
+		if edge != nil && edge.Kind == basetypes.EdgeImports {
+			ctx.addImportAlias(edge)
 		}
 	}
 
@@ -225,7 +231,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	targetName := toNodeSymbolName(tn)
 	if e.Kind == basetypes.EdgeComposes && !tn.IsResolved {
 		if target := resolveCompositionTargetNode(ctx, e); target != nil {
-			setResolvedTypeRelation(e, target, ConfidenceExactTarget)
+			setResolvedTypeRelation(ctx, e, target, ConfidenceExactTarget)
 			return true, nil
 		}
 		annotateCompositionTargetFailure(e, compositionTargetFailureReason(ctx, e), compositionTargetCandidates(ctx, e))
@@ -237,11 +243,15 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		// also preserves the stronger receiver evidence for unqualified Go calls.
 		if e.Kind == basetypes.EdgeCalls && hasReceiverHint(e) {
 			originalPackage := tn.PkgName
+			receiverMethod := tn.Method
+			if receiverMethod == "" {
+				receiverMethod = targetName
+			}
 			if err := r.applyImportBinding(ctx, e, &tn); err != nil {
 				return false, err
 			}
 			applyReceiverImportPath(e, tn.PkgName)
-			resolved, err := r.resolveReceiverCall(ctx, e, targetName)
+			resolved, err := r.resolveReceiverCall(ctx, e, receiverMethod)
 			if err != nil {
 				return false, err
 			}
@@ -249,8 +259,11 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 				return true, nil
 			}
 			if edgeReceiverType(e) != "" && tn.PkgName == originalPackage {
-				return r.resolveUnmatchedReceiverCall(ctx, e, tn, targetName)
+				return r.resolveUnmatchedReceiverCall(ctx, e, tn, receiverMethod)
 			}
+		}
+		if e.Kind == basetypes.EdgeCalls && r.resolveImportedFileCall(ctx, e, targetName) {
+			return true, nil
 		}
 		if imported, ok := ctx.importedSymbolForEdge(e, targetName); ok {
 			if r.resolveImportedSymbol(ctx, e, imported) {
@@ -305,11 +318,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
 	}
 
-	target := strings.TrimPrefix(e.To, unresolvedPrefix)
-	if target == "" {
-		return false, nil
-	}
-	return r.resolveByName(ctx, e, target), nil
+	return false, nil
 }
 
 func (r *Resolver) callerNode(ctx *ResolverContext, e *basetypes.Edge) *basetypes.Node {
@@ -392,6 +401,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			attributeChanges[edge] = struct{}{}
 			return
 		}
+		if _, queued := ctx.retargetedEdges[edge]; queued {
+			return
+		}
 		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
 	}
 	for _, e := range edges {
@@ -404,7 +416,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if e.Kind == basetypes.EdgeImports {
 			continue
 		}
-		if !strings.HasPrefix(e.To, unresolvedPrefix) && !isCanonicalUnresolvedTarget(e.To) {
+		if !isCanonicalUnresolvedTarget(e.To) {
 			continue
 		}
 		if r.removeDuplicateResolvedTypeEdge(ctx, e) {
@@ -474,6 +486,10 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		targetName := resolvedEdgeTargetName(ctx, e)
+		target := basetypes.ParseUnifiedNodeID(e.To)
+		if target.Method != "" {
+			targetName = target.Method
+		}
 		oldKey := basetypes.EdgeKeyOf(e)
 		resolved, err := r.resolveReceiverCall(ctx, e, targetName)
 		if err != nil {
@@ -533,6 +549,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			return count, err
 		}
 	}
+	batch = append(batch, ctx.pendingReindexes...)
 	if len(batch) > 0 {
 		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
 			return count, err
@@ -554,6 +571,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		r.filterStats.Merge(cleanupStats)
 	}
 	if _, err := passes.NormalizeExternalCallProvenance(runCtx, r.graph); err != nil {
+		return count, err
+	}
+	if _, err := r.cleanupOrphanSyntheticNodes(runCtx); err != nil {
 		return count, err
 	}
 	return count, nil

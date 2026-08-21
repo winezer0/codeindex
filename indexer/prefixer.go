@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -50,7 +51,7 @@ func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspace
 				stats.Paths++
 			}
 		}
-		if edge.To != "" && !basetypes.IsExternalSource(edge.Source) && basetypes.IsCanonicalUnresolvedTarget(edge.To) {
+		if edge.To != "" && !basetypes.IsExternalSource(edge.Source) && repoutils.IsUnresolvedTarget(edge.To) {
 			toNode := basetypes.ParseToNode(edge.To)
 			if toNode.ID != "" && toNode.ScopeID != scopeID {
 				stats.Targets++

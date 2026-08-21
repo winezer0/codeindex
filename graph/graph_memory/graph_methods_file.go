@@ -41,5 +41,6 @@ func (g *Graph) evictFile(filePath string) (nodesRemoved, edgesRemoved int) {
 			removeNodeFromBucket(shard.byRepo, shard.byRepoIdx, node.RepoPrefix, node.ID)
 		}
 	}
+	g.deleteSidecarsForNodes(nil, nodes)
 	return len(nodes), g.evictEdgesLocked(evictedIDs)
 }

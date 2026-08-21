@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver"
 	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
@@ -160,10 +161,7 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	}
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
-			if err := cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.ReachableImport, basetypes.OriginTextMatched); err != nil {
-				return false, err
-			}
-			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback")
+			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback", resolverconfidence.RepositoryFallback)
 			if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
 				return false, err
 			}
@@ -177,11 +175,7 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 				return false, err
 			}
 			if same {
-				if err := cr.rewriteEdge(ctx, e, c.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched); err != nil {
-					return false, err
-				}
-				e.CrossRepo = true
-				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
+				annotateCandidateMeta(e, cands, "crossrepo_call_workspace", resolverconfidence.WorkspaceMatch)
 				if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
 					return false, err
 				}
@@ -191,11 +185,7 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 		return false, nil
 	}
 	if crs := cands[0]; crs != nil {
-		if err := cr.rewriteEdge(ctx, e, crs.ID, resolverconfidence.WorkspaceMatch, basetypes.OriginTextMatched); err != nil {
-			return false, err
-		}
-		e.CrossRepo = true
-		annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
+		annotateCandidateMeta(e, cands, "crossrepo_call_fallback", resolverconfidence.GlobalFallback)
 		if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
 			return false, err
 		}
@@ -218,11 +208,7 @@ func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newT
 }
 
 func isResolved(to string) bool {
-	if strings.Contains(to, basetypes.UnresolvedNodePrefix) {
-		return false
-	}
-	return !strings.HasPrefix(to, "UNRS::") &&
-		!isCanonicalUnresolvedTarget(to)
+	return !isCanonicalUnresolvedTarget(to)
 }
 
 func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
@@ -240,10 +226,10 @@ func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID stri
 }
 
 func extractCrossRepoName(nodeID string) string {
-	toNode := basetypes.ParseToNode(nodeID)
-	if idx := strings.Index(nodeID, basetypes.UnresolvedNodePrefix); idx > 0 {
-		return extractCrossRepoName(nodeID[idx:])
+	if target, ok := repoutils.ParseUnresolvedTarget(nodeID); ok {
+		return toNodeSymbolName(target)
 	}
+	toNode := basetypes.ParseToNode(nodeID)
 	if !toNode.IsResolved {
 		return toNodeSymbolName(toNode)
 	}

@@ -2,9 +2,9 @@ package resolver
 
 import (
 	"context"
-	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -100,7 +100,7 @@ func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 
 // isUnresolvedRelation checks whether the relation target is still a resolver placeholder.
 func isUnresolvedRelation(edge *basetypes.Edge) bool {
-	return strings.HasPrefix(edge.To, unresolvedPrefix) || isCanonicalUnresolvedTarget(edge.To)
+	return repoutils.IsUnresolvedTarget(edge.To)
 }
 
 // confidenceBand maps confidence to a unified tier.

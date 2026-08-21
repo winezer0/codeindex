@@ -249,20 +249,10 @@ func TestSeedResolverKeepsContextFieldsIndependentFromExactLocation(t *testing.T
 	require.Equal(t, method.ID, candidates[0].Node.ID)
 }
 
-func TestSeedResolverParsesLegacyAndCanonicalUnresolvedNames(t *testing.T) {
-	tests := []struct {
-		name string
-		text string
-		want string
-	}{
-		{name: "legacy", text: "UNRS::method::QueryContext", want: "QueryContext"},
-		{name: "canonical", text: basetypes.UnresolvedNodePrefix + "[method]::[QueryContext]::[]::[-1]::[-1]", want: "QueryContext"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			require.Equal(t, test.want, normalizeSeedText(test.text))
-		})
-	}
+func TestSeedResolverParsesCanonicalUnresolvedName(t *testing.T) {
+	text := basetypes.UnresolvedNodePrefix + "[method]::[QueryContext]::[]::[-1]::[-1]"
+	require.Equal(t, "QueryContext", normalizeSeedText(text))
+	require.Empty(t, normalizeSeedText("UNRS::method::QueryContext"))
 }
 
 func newSeedContextGraph() *graph_memory.Graph {

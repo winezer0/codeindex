@@ -46,7 +46,7 @@ func boundaryGraph() *graph_memory.Graph {
 	// A implements an interface method → caller-side dispatch boundary.
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "A", To: "iface::I.M", Kind: basetypes.EdgeImplements, Origin: basetypes.OriginASTResolved})
 	// B calls an unresolved (dynamic-dispatch) target → callee-side floor.
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "B", To: "UNRS::handler", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "B", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "handler", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
 	// C calls a stdlib stub → listed but not floor-making.
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Origin: basetypes.OriginASTResolved})
 	return g
@@ -119,7 +119,7 @@ func TestClassifyDroppedTarget(t *testing.T) {
 		reason BoundaryReason
 		ok     bool
 	}{
-		{"UNRS::Foo", "", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
+		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", IsResolved: false}.ToNodeID(), "", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
 		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), basetypes.SourceStd, basetypes.EdgeCalls, BoundaryStub, true},
 		{"pkg/x.go::Real", "", basetypes.EdgeCalls, "", false},
 	}

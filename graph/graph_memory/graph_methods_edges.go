@@ -8,9 +8,9 @@ import (
 )
 
 // EdgesWithUnresolvedTarget iterates over all edges whose target is unresolved.
-// Filters edges whose target address carries the UNRS:: prefix; this is the core method
-// the resolver uses to select pending edges. Supports both the bare form UNRS::<name>
-// and the multi-repo composite form <repo>::UNRS::<name>.
+// Filters edges whose target is a canonical unresolved ID; this is the core method
+// the resolver uses to select pending edges. It also accepts the repository-prefixed
+// canonical form used by multi-repository graph storage.
 // In-memory implementation: scans all edges and matches by prefix; the on-disk backend
 // uses a target index for range-scan performance.
 func (g *Graph) edgesWithUnresolvedTarget() iter.Seq[*basetypes.Edge] {

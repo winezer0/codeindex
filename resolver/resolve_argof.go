@@ -1,6 +1,9 @@
 package resolver
 
-import "github.com/winezer0/parser/basetypes"
+import (
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/parser/basetypes"
+)
 
 // resolveArgOfByCallsite aligns argument ownership edges to the resolved calls target at the same callsite.
 func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) bool {
@@ -14,7 +17,9 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 		if e.To == call.To {
 			return promoteEdgeResolutionFromCall(e, call)
 		}
-		e.To = call.To
+		if !queueResolverRetarget(ctx, e, call.To) {
+			return false
+		}
 		e.Source = call.Source
 		e.Confidence = call.Confidence
 		e.Origin = call.Origin
@@ -33,7 +38,7 @@ func sameCallsite(left, right *basetypes.Edge) bool {
 
 // resolvedCallTargetMatches checks whether the call target is resolved and matches the specified symbol name.
 func resolvedCallTargetMatches(call *basetypes.Edge, targetName string) bool {
-	if call == nil || basetypes.IsUnresolvedTarget(call.To) {
+	if call == nil || repoutils.IsUnresolvedTarget(call.To) {
 		return false
 	}
 	tn := basetypes.ParseUnifiedNodeID(call.To)

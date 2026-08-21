@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestResolveExternalImportAliasDoesNotBindLocalName verifies that external aliases do not mistakenly bind to local same-name functions.
+// TestResolveExternalImportAliasRemainsBoundary verifies that external aliases do not bind to local same-name functions.
 func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	store := graph_memory.New()
 	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: "main.ts"}
@@ -49,7 +49,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.NotEqual(t, local.ID, resolvedCall.To)
 	require.Equal(t, basetypes.SourceDep, resolvedCall.Source)
 	target := basetypes.ParseUnifiedNodeID(resolvedCall.To)
-	require.True(t, target.IsResolved, "target=%s parsed=%+v", resolvedCall.To, target)
+	require.False(t, target.IsResolved, "target=%s parsed=%+v", resolvedCall.To, target)
 	require.Equal(t, "external-sdk", target.PkgName)
 	require.Equal(t, "execute", target.Name)
 }
@@ -86,7 +86,7 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	require.Equal(t, basetypes.OriginASTResolved, call.Origin)
 }
 
-// TestUniqueImportPathCandidate verifies directory priority, unique basename fallback, and ambiguity rejection rules.
+// TestUniqueImportPathCandidate verifies exact directory matching and ambiguity rejection rules.
 func TestUniqueImportPathCandidate(t *testing.T) {
 	exact := &basetypes.Node{ID: "exact", Kind: basetypes.KindFunction, FilePath: "src/alpha/Worker.kt"}
 	baseAlpha := &basetypes.Node{ID: "base-alpha", Kind: basetypes.KindFunction, FilePath: "alpha/Service.kt"}
@@ -99,7 +99,8 @@ func TestUniqueImportPathCandidate(t *testing.T) {
 		wantID     string
 	}{
 		{name: "exact directory", candidates: []*basetypes.Node{partial, exact}, importPath: "alpha", wantID: exact.ID},
-		{name: "unique basename fallback", candidates: []*basetypes.Node{baseAlpha}, importPath: "Service", wantID: baseAlpha.ID},
+		{name: "exact module file", candidates: []*basetypes.Node{baseAlpha}, importPath: "alpha/Service", wantID: baseAlpha.ID},
+		{name: "basename fallback rejected", candidates: []*basetypes.Node{baseAlpha}, importPath: "Service"},
 		{name: "ambiguous basename", candidates: []*basetypes.Node{baseAlpha, baseBeta}, importPath: "Service"},
 		{name: "partial directory rejected", candidates: []*basetypes.Node{partial}, importPath: "alpha"},
 	}

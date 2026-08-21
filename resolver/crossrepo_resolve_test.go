@@ -10,7 +10,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestCrossRepoResolution_SameWorkspace verifies cross-repository symbol resolution within the same workspace.
+// TestCrossRepoResolution_SameWorkspace verifies same-workspace candidates remain non-authoritative.
 func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 	g := graph_memory.New()
 
@@ -32,7 +32,7 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From:       "repo_b/pkg.Caller",
-		To:         "UNRS::Process",
+		To:         unresolvedTestID("Process"),
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "repo_b/pkg/main.go",
 		Line:       10,
@@ -52,12 +52,12 @@ func TestCrossRepoResolution_SameWorkspace(t *testing.T) {
 		t.Fatalf("expected at least 1 resolution, got %d", count)
 	}
 
-	resolved := findEdgeInGraph(g, "repo_b/pkg.Caller", "repo_a/pkg.Process", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("expected cross-repo resolution to repo_a/pkg.Process")
+	resolved := findUnresolvedEdgeInGraph(g, "repo_b/pkg.Caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("expected unresolved same-workspace candidate")
 	}
-	if resolved.Confidence < 0.5 || resolved.Confidence > 0.7 {
-		t.Errorf("cross-repo confidence should be ~0.6, got %v", resolved.Confidence)
+	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
+		t.Fatal("same-workspace candidate evidence missing")
 	}
 }
 
@@ -81,7 +81,7 @@ func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From:       "repo_b/pkg.Caller",
-		To:         "UNRS::Process",
+		To:         unresolvedTestID("Process"),
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "repo_b/pkg/main.go",
 		Line:       10,
@@ -107,7 +107,7 @@ func TestCrossRepoResolution_DifferentWorkspace(t *testing.T) {
 	}
 }
 
-// TestCrossRepoResolution_SameRepoPriority verifies that same-repository takes priority over cross-repository.
+// TestCrossRepoResolution_SameRepoPriority verifies that same-repository evidence is not authoritative alone.
 func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 	g := graph_memory.New()
 
@@ -134,7 +134,7 @@ func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From:       "repo_b/pkg/Caller",
-		To:         "UNRS::Helper",
+		To:         unresolvedTestID("Helper"),
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "repo_b/pkg/main.go",
 		Line:       5,
@@ -152,16 +152,16 @@ func TestCrossRepoResolution_SameRepoPriority(t *testing.T) {
 
 	mustResolveAll(t, r)
 
-	resolved := findEdgeInGraph(g, "repo_b/pkg/Caller", "repo_b/pkg.Helper", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("same-repo resolution should take priority")
+	resolved := findUnresolvedEdgeInGraph(g, "repo_b/pkg/Caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("same-repo candidate must remain unresolved")
 	}
-	if resolved.Confidence < 0.9 {
-		t.Errorf("same-repo confidence should be >= 0.9, got %v", resolved.Confidence)
+	if resolved.Meta[basetypes.MetaCandidateEvidence] == nil {
+		t.Fatal("same-repo candidate evidence missing")
 	}
 }
 
-// TestCrossRepoResolution_NoWorkspaceCallback verifies that without a callback, it falls back to global matching.
+// TestCrossRepoResolution_NoWorkspaceCallback verifies that global matching remains non-authoritative.
 func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 	g := graph_memory.New()
 
@@ -181,7 +181,7 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From:       "repo_b/pkg.Caller",
-		To:         "UNRS::Process",
+		To:         unresolvedTestID("Process"),
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "repo_b/pkg/main.go",
 		Line:       10,
@@ -195,9 +195,9 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 	// Do not set workspace membership
 	mustResolveAll(t, r)
 
-	resolved := findEdgeInGraph(g, "repo_b/pkg.Caller", "repo_a/pkg.Process", basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("without workspace callback, should fall back to global match")
+	resolved := findUnresolvedEdgeInGraph(g, "repo_b/pkg.Caller")
+	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
+		t.Fatal("without workspace callback, global match must remain unresolved")
 	}
 	if resolved.Confidence > 0.6 {
 		t.Errorf("global fallback confidence should be �?.5, got %v", resolved.Confidence)
@@ -208,6 +208,15 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 func findEdgeInGraph(g *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), g, from) {
 		if e != nil && e.To == to && e.Kind == kind {
+			return e
+		}
+	}
+	return nil
+}
+
+func findUnresolvedEdgeInGraph(g *graph_memory.Graph, from string) *basetypes.Edge {
+	for _, e := range graph_testutil.OutEdgesNoT(context.Background(), g, from) {
+		if e != nil && e.Kind == basetypes.EdgeCalls {
 			return e
 		}
 	}

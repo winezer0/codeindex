@@ -35,7 +35,7 @@ func TestResolveAllPersistsCrossRepoAttributes(t *testing.T) {
 		t.Fatalf("ResolveAll = %d, %v", count, err)
 	}
 	got := graph_testutil.OutEdges(t, ctx, store, caller.ID)[0]
-	if (got.To != provider.ID && got.To != provider2.ID) || !got.CrossRepo || got.Confidence == 0 || got.Origin != basetypes.OriginTextMatched {
+	if !basetypes.IsUnresolvedTarget(got.To) || got.CrossRepo || got.Confidence == 0 || got.Meta[basetypes.MetaCandidateEvidence] == nil {
 		t.Fatalf("persisted cross-repo edge = %#v", got)
 	}
 	if got.Meta[basetypes.MetaCandidateCount] != float64(2) && got.Meta[basetypes.MetaCandidateCount] != 2 {

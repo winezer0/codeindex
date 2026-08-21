@@ -64,4 +64,10 @@ func TestRepoIndexState_RoundTrip(t *testing.T) {
 	_, ok, err = s.GetRepoIndexStateContext(context.Background(), "other-scope")
 	require.NoError(t, err)
 	require.False(t, ok)
+
+	var invalidator graph_store.RepoIndexStateInvalidator = s
+	require.NoError(t, invalidator.InvalidateRepoIndexStateContext(context.Background(), scopeID))
+	_, ok, err = s.GetRepoIndexStateContext(context.Background(), scopeID)
+	require.NoError(t, err)
+	require.False(t, ok)
 }

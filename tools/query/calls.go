@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -23,6 +24,7 @@ type callSearch struct {
 	stats      queryStats
 	seen       map[string]bool
 	depthBound bool
+	boundaries []toolscontract.PotentialSinkInfo
 	err        error
 }
 
@@ -63,6 +65,7 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	}
 	return toolscontract.CallQueryResult{
 		Root: nodeInfo(root), Nodes: nodes, Edges: edges,
+		Boundaries:   search.boundaries,
 		ScannedNodes: search.stats.scannedNodes, ScannedEdges: search.stats.scannedEdges,
 		Truncated: search.stats.truncated, TruncationReason: search.stats.truncationReason,
 	}, nil
@@ -105,6 +108,9 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 				break
 			}
 			if node == nil {
+				if !reverse && repoutils.IsUnresolvedTarget(edge.To) {
+					s.boundaries = append(s.boundaries, potentialSinkInfo(edge))
+				}
 				continue
 			}
 			if !nodeMatchesScopeFilter(node, s.filter) {
@@ -242,7 +248,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		if !matched {
 			continue
 		}
-		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), LowerBound: traced.LowerBound}
+		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, LowerBound: traced.LowerBound}
 		for _, edge := range path.Edges {
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
@@ -267,7 +273,8 @@ func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
 		Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID,
 		TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier,
 		Vias: append([]string(nil), gap.Vias...), DispatchReason: gap.DispatchReason, CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...),
-		Truncated: gap.Truncated, LowerBound: cloneIntPointer(gap.LowerBound),
+		Confidence: gap.Confidence,
+		Truncated:  gap.Truncated, LowerBound: cloneIntPointer(gap.LowerBound),
 	}
 	for _, edge := range gap.EvidenceEdges {
 		result.EvidenceEdges = append(result.EvidenceEdges, edgeInfo(edge))

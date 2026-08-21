@@ -13,19 +13,27 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 	if r == nil || edge == nil || target == nil {
 		return nil
 	}
-	localName := strings.TrimSpace(target.PkgName)
-	if localName == "" || localName == "*" {
-		if receiverType, _ := edge.Meta[basetypes.MetaReceiverType].(string); receiverType != "" {
-			localName = simpleTypeName(receiverType)
+	aliases := importBindingAliases(edge, target)
+	if len(aliases) == 0 {
+		return nil
+	}
+	for _, alias := range aliases {
+		if imported, ok := ctx.importedSymbolForEdge(edge, alias); ok && imported.importPath != "" {
+			target.PkgName = imported.importPath
+			markResolvedImportPath(edge, imported.importPath)
+			applyReceiverImportBinding(edge, alias, imported.importPath)
+			return nil
 		}
-	}
-	if localName == "" || localName == "*" || strings.Contains(localName, "/") {
-		return nil
-	}
-	if imported, ok := ctx.importedSymbolForEdge(edge, localName); ok && imported.importPath != "" {
-		target.PkgName = imported.importPath
-		applyReceiverImportBinding(edge, localName, imported.importPath)
-		return nil
+		imported, ok, err := r.importedSymbolFromGraph(ctx, edge, alias)
+		if err != nil {
+			return err
+		}
+		if ok {
+			target.PkgName = imported.importPath
+			markResolvedImportPath(edge, imported.importPath)
+			applyReceiverImportBinding(edge, alias, imported.importPath)
+			return nil
+		}
 	}
 	scopedReader, ok := r.graph.(graph_store.ScopedImportBindingReader)
 	if !ok {
@@ -46,13 +54,97 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 		return err
 	}
 	for _, binding := range bindings {
-		if binding.LocalName == localName && binding.ImportPath != "" {
+		if containsString(aliases, binding.LocalName) && binding.ImportPath != "" {
 			target.PkgName = binding.ImportPath
-			applyReceiverImportBinding(edge, localName, binding.ImportPath)
+			markResolvedImportPath(edge, binding.ImportPath)
+			applyReceiverImportBinding(edge, binding.LocalName, binding.ImportPath)
 			return nil
 		}
 	}
 	return nil
+}
+
+// markResolvedImportPath carries an exact resolver import binding to later enrichment stages.
+func markResolvedImportPath(edge *basetypes.Edge, importPath string) {
+	if edge == nil || importPath == "" {
+		return
+	}
+	if edge.Meta == nil {
+		edge.Meta = make(map[string]any)
+	}
+	edge.Meta[basetypes.MetaImportPath] = importPath
+}
+
+// importedSymbolFromGraph reads exact import-edge metadata when the resolver context lacks a binding row.
+func (r *Resolver) importedSymbolFromGraph(ctx *ResolverContext, edge *basetypes.Edge, alias string) (importedSymbol, bool, error) {
+	if r == nil || r.graph == nil || ctx == nil || edge == nil || alias == "" {
+		return importedSymbol{}, false, nil
+	}
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx.context, r.graph, basetypes.EdgeImports)
+	if err != nil {
+		return importedSymbol{}, false, err
+	}
+	caller := ctx.nodeByID[edge.From]
+	for candidate := range edges {
+		if candidate == nil || canonicalGraphPath(candidate.SourceFile) != canonicalGraphPath(edge.SourceFile) {
+			continue
+		}
+		if caller != nil {
+			importer := ctx.nodeByID[candidate.From]
+			if importer != nil && importer.ScopeID != caller.ScopeID {
+				continue
+			}
+		}
+		importPath := ""
+		if candidate.Meta != nil {
+			importPath, _ = candidate.Meta[basetypes.MetaImportPath].(string)
+		}
+		if importPath == "" {
+			importPath = basetypes.ParseUnifiedNodeID(candidate.To).PkgName
+		}
+		candidateAlias := candidate.Alias
+		if candidateAlias == "" {
+			candidateAlias = lastPathComp(canonicalGraphPath(importPath))
+		}
+		if candidateAlias != alias || importPath == "" {
+			continue
+		}
+		return importedSymbol{importPath: importPath, source: candidate.Source, targetFileID: candidate.To}, true, nil
+	}
+	return importedSymbol{}, false, nil
+}
+
+// importBindingAliases returns only parser-proven local aliases for a target or qualified receiver.
+func importBindingAliases(edge *basetypes.Edge, target *basetypes.ToNode) []string {
+	if edge == nil || target == nil {
+		return nil
+	}
+	var aliases []string
+	add := func(value string) {
+		value = strings.TrimSpace(value)
+		if value == "" || value == "*" || strings.Contains(value, "/") || containsString(aliases, value) {
+			return
+		}
+		aliases = append(aliases, value)
+	}
+	add(target.PkgName)
+	if edge.Meta != nil {
+		if receiverType, ok := edge.Meta[basetypes.MetaReceiverType].(string); ok {
+			add(qualifiedReceiverPackage(receiverType))
+			add(simpleTypeName(receiverType))
+		}
+	}
+	return aliases
+}
+
+// containsString reports whether a string is already present in a small alias list.
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func applyReceiverImportBinding(edge *basetypes.Edge, localName, importPath string) {

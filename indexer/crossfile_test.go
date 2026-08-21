@@ -36,13 +36,15 @@ func TestIndexCrossFileGoFixture(t *testing.T) {
 	}{
 		{name: "cross file function", from: "handlers.Handle", to: "services.Execute"},
 		{name: "cross file receiver method", from: "handlers.Handle", to: "services.Service.run"},
-		{name: "external command API", from: "handlers.Handle", to: "os/exec.Command"},
-		{name: "external database API", from: "handlers.Handle", to: "database/sql.DB.QueryContext"},
+		{name: "stdlib factory receiver method", from: "handlers.Handle", to: "database/sql.DB.QueryContext"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.True(t, hasCallPath(graph, entry.QualName, tc.to), "expected call path %s -> %s", tc.from, tc.to)
 		})
+	}
+	for _, test := range []struct{ importPath, symbol string }{{importPath: "os/exec", symbol: "Command"}} {
+		assert.True(t, hasPotentialCallBoundary(graph, entry.ID, test.importPath, test.symbol), "expected unresolved boundary %s.%s", test.importPath, test.symbol)
 	}
 
 	t.Run("returns_to", func(t *testing.T) {
@@ -56,6 +58,33 @@ func TestIndexCrossFileGoFixture(t *testing.T) {
 			t.Log("interface dispatch remains unresolved in the current Go resolver")
 		}
 	})
+}
+
+func hasPotentialCallBoundary(graph graph_store.Store, fromID, importPath, symbol string) bool {
+	queue := []string{fromID}
+	visited := map[string]bool{fromID: true}
+	for len(queue) > 0 {
+		current := queue[0]
+		queue = queue[1:]
+		for _, edge := range graph_testutil.OutEdgesNoT(context.Background(), graph, current) {
+			if edge == nil || edge.Kind != basetypes.EdgeCalls {
+				continue
+			}
+			target := basetypes.ParseToNode(edge.To)
+			name := target.Name
+			if target.Method != "" {
+				name = target.Method
+			}
+			if basetypes.IsUnresolvedTarget(edge.To) && target.PkgName == importPath && name == symbol {
+				return true
+			}
+			if !basetypes.IsUnresolvedTarget(edge.To) && !visited[edge.To] {
+				visited[edge.To] = true
+				queue = append(queue, edge.To)
+			}
+		}
+	}
+	return false
 }
 
 func crossFileFixturePath(t *testing.T) string {

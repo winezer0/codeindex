@@ -32,15 +32,18 @@ func TestRunResolvesUnresolvedCall(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "doStuff", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls})
 
 	result := mustRun(t, Input{Context: context.Background(), Graph: g})
 	if result.Resolver == nil {
 		t.Fatal("resolver was not returned")
 	}
 	edges := graph_testutil.OutEdges(t, context.Background(), g, "caller")
-	if len(edges) == 0 || edges[0].To != "target" {
-		t.Fatalf("call edge = %+v, want target", edges)
+	if len(edges) == 0 || !basetypes.IsUnresolvedTarget(edges[0].To) {
+		t.Fatalf("call edge = %+v, want unresolved boundary", edges)
+	}
+	if edges[0].Meta[basetypes.MetaCandidateEvidence] == nil {
+		t.Fatalf("call edge lacks candidate evidence: %#v", edges[0].Meta)
 	}
 }
 
@@ -76,7 +79,7 @@ func TestRunRebindsSyntheticFactoryReceiver(t *testing.T) {
 	open := &basetypes.Node{ID: "open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd}
 	query := &basetypes.Node{Kind: basetypes.KindMethod, Name: "QueryContext", PkgName: "unsafe", Language: basetypes.LanguageGo, Meta: map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaSpeculative: true}}
 	query.ID = query.NodeID()
-	call := &basetypes.Edge{From: caller.ID, To: query.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 22, Origin: basetypes.OriginASTInferred}
+	call := &basetypes.Edge{From: caller.ID, To: query.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 22, Origin: basetypes.OriginASTInferred, Meta: map[string]any{basetypes.MetaReceiver: "db"}}
 	g.AddBatchContext(context.Background(),
 		[]*basetypes.Node{caller, db, open, query},
 		[]*basetypes.Edge{
@@ -108,18 +111,18 @@ func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 	if result.Resolver != nil {
 		t.Fatal("global finalize must not create local resolver")
 	}
-	if edge.To != "repo_a/pkg.Process" {
-		t.Fatalf("cross-repo edge target = %q, want repo_a/pkg.Process", edge.To)
+	if !basetypes.IsUnresolvedTarget(edge.To) {
+		t.Fatalf("cross-repo edge target = %q, want unresolved boundary", edge.To)
 	}
-	if !edge.CrossRepo {
-		t.Fatal("cross-repo edge was not marked")
+	if edge.Meta[basetypes.MetaCandidateEvidence] == nil {
+		t.Fatalf("cross-repo edge lacks candidate evidence: %#v", edge.Meta)
 	}
 }
 
 func TestRunCrossRepoFinalizeDoesNotRunLocalResolverPasses(t *testing.T) {
 	g := graph_memory.New()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "a.go"})
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "UNRS::Missing", Kind: basetypes.EdgeCalls})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls})
 
 	result := mustRunCrossRepoFinalize(t, Input{Context: context.Background(), Graph: g})
 	if result.Resolver != nil {

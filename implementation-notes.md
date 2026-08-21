@@ -2,6 +2,56 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-21 P0 validation and atomic retargeting
+
+- SQLite batch edge reindexing now deletes all old identities and inserts all new identities in one transaction, allowing target swaps and restoring in-memory edge identity on failure.
+- Resolver retarget entry points use `RetargetEdge`; speculative unresolved relations remain canonical `UNRS` targets and are not materialized as global graph nodes.
+- Added regression coverage for repository-prefixed unresolved IDs, bare-ID rejection, atomic target swaps, failed retarget rollback, and synthetic unresolved boundaries.
+- Core graph, resolver, query, and targeted indexer tests pass. The complete indexer suite still needs an isolated long-running test/build investigation.
+
+## 2026-08-22 P1 unresolved call-chain propagation
+
+- `graphquery.CallPath` and query `GraphPath` now expose effective path confidence as the minimum confidence of all traversed edges.
+- Unresolved targets remain boundary gaps; they are never expanded as real nodes. Boundary confidence is capped by the existing neutral call-edge score only in query results, without mutating persisted edges.
+- Potential sink findings retain the `Source -> Caller -> unresolved target` edge sequence, expose boundary confidence, and keep the unresolved target out of `NodeIDs`.
+- Added regression checks for boundary confidence degradation and preservation of the unresolved edge in audit paths.
+
+## 2026-08-22 P2 standard-library catalog completion
+
+- Extended the shared `parser/langmeta/stdlib` Go catalog for SQL factories and common `database/sql`, `os/exec`, and `net/http` functions/methods used by source-to-system-call auditing.
+- Added exact or lower-bounded `ArityRange` entries for every new callable; resolver materialization continues to require exact package, receiver, symbol, and compatible argument count.
+- Kept the resolver generic: no package/method-specific dispatch was added to resolver code. The catalog remains the only authority for these standard-library API identities.
+- Parser stdlib tests and all resolver package tests pass.
+
+## 2026-08-22 P2 cross-language import semantics, phase 1
+
+- JavaScript and TypeScript imported calls now carry exact `ImportPath`, local binding, imported symbol, source, and binding-confidence metadata on call edges.
+- Named imports, default imports, namespace/member calls, `require` bindings, and imported constructors are represented through unresolved `ToNode` targets; ambiguous or missing bindings remain unresolved without guessed package paths.
+- Existing Go and Python import-call evidence was retained. Phase-1 parser tests for Go, Python, JavaScript, and TypeScript pass, as do graph-query and audit-query regressions.
+
+## 2026-08-22 P1 file-level incremental invalidation
+
+- Added `Indexer.InvalidateFilesContext`, which canonicalizes relative and absolute paths, removes file-owned nodes and touching edges, and deletes parser import bindings.
+- Memory and SQLite file eviction now also removes node-keyed enrichment sidecars and reference facts; SQLite exposes file-mtime and repository-freshness invalidation capabilities.
+- Projection revisions continue to advance through graph mutation, so revision-keyed query caches cannot reuse results from the invalidated graph.
+- This phase provides the invalidation boundary. Automatic changed-file discovery, dependent-file closure, and reparse publication remain separate from this API.
+
+## 2026-08-21 Canonical unresolved targets and resolver precision
+
+- Unresolved target readers now accept only canonical `ToNode` IDs, including repository-prefixed canonical suffixes. Bare `UNRS::<name>` parsing was removed without migration support.
+- PHP receiver type inference is scope-aware and source-ordered. Factory receiver inference can use same-scope `returns_to` evidence without a local node, and resolver ImportPath metadata is written only after unique factory/method and arity validation.
+- Standard-library callable metadata now includes `ArityRange`; resolver external materialization validates catalogued functions and methods instead of trusting package membership alone.
+
+## 2026-08-21 Standard-library factory receiver resolution
+
+- Receiver-variable inference now falls through from explicit receiver names
+  to factory-return evidence. Unresolved callsite targets are read as
+  structured `ToNode` evidence only for exact entries in
+  `parser/langmeta/stdlib`; no external node is created during this lookup.
+- This enables `database/sql.Open` followed by `db.QueryContext` to materialize
+  the exact `database/sql.DB.QueryContext` node, while `os/exec.Command` remains
+  an unresolved boundary when no receiver method can be confirmed.
+
 ## 2026-08-21 EdgeComposes method-set resolution
 
 - The strict composition metadata schema now requires concrete type-node targets.
@@ -1166,3 +1216,19 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Resolver method-set traversal is scope/package aware. It keeps method promotion separate from nominal inheritance and refuses to guess when same-depth promoted candidates are ambiguous.
 - Callsite deduplication merges `Vias`, origin, confidence, and missing metadata before removing duplicate edges, so graph reduction does not discard resolver evidence.
 - Added parser-to-SQLite-to-resolver coverage for a Go embedded method call and repeated-callsite evidence merging. No schema change is required.
+
+## 2026-08-21 Go standard-library receiver materialization
+
+- Replaced the removed parser-side receiver normalization with resolver-side materialization constrained by an explicit Go standard-library receiver catalog.
+- Exact import paths are recovered from parser import metadata or same-file import edges; receiver package/type/method name matching alone never creates a standard-library target.
+- `net/http.ResponseWriter.Write` now materializes a `ToNode`-derived method node with `PkgName`, `TypeName`, `Method`, `QualName`, `ArgCount`, and `SourceStd` provenance.
+- Receiver retargeting uses `RetargetEdge`; resolver batches the resulting `EdgeReindex` values into one `ReindexEdgesContext` call and avoids duplicate reindexing.
+- Added resolver and full indexer regression coverage for the `ResponseWriter.Write` path.
+## 2026-08-21 shared standard-library API metadata
+
+- Resolver and graphquery now use the exact standard-library symbol directory in `parser/langmeta/stdlib`; package-path classification alone is no longer used to materialize a receiver method.
+- `database/sql.Open` factory inference and `net/http.ResponseWriter` receiver materialization query the shared directory, then generate IDs through `basetypes.ToNode`.
+- The resolver retains atomic `RetargetEdge + ReindexEdgesContext` updates for materialized targets.
+- Go wildcard builtin entries such as `*.Write` and the pseudo-builtin `ResponseWriter` were removed; they are external API metadata, not language builtins.
+- Standard-library metadata is split into `Function`, `Factory`, and `Method` records with immutable exact-match indexes; duplicate keys fail during package initialization.
+- Import-alias resolution now preserves the parser's `Function` versus `Method` target kind in every alias/file/path branch, preventing a package-qualified function from binding to a same-name receiver method.

@@ -2,14 +2,18 @@ package resolver
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
 func (r *Resolver) removeDuplicateConstructorCall(ctx *ResolverContext, e *basetypes.Edge) bool {
-	if e == nil || e.Kind != basetypes.EdgeCalls || !basetypes.IsUnresolvedTarget(e.To) {
+	if e == nil || e.Kind != basetypes.EdgeCalls || !repoutils.IsUnresolvedTarget(e.To) {
 		return false
 	}
-	target := basetypes.ParseUnifiedNodeID(e.To)
+	target, ok := repoutils.ParseUnresolvedTarget(e.To)
+	if !ok {
+		return false
+	}
 	if target.Name == "" && target.Method != "" {
 		target.Name = target.Method
 	}
@@ -70,7 +74,7 @@ func (r *Resolver) hasResolvedInstantiationTarget(ctx *ResolverContext, edge *ba
 		if other == nil || other.Kind != basetypes.EdgeInstantiates || other.Line != edge.Line {
 			continue
 		}
-		if typeNameFromEdgeTarget(ctx, other.To) == targetName && !basetypes.IsUnresolvedTarget(other.To) {
+		if typeNameFromEdgeTarget(ctx, other.To) == targetName && !repoutils.IsUnresolvedTarget(other.To) {
 			return true
 		}
 	}

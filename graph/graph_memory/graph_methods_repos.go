@@ -85,7 +85,7 @@ func (g *Graph) deleteSidecarsForNodes(scopeIDs map[string]struct{}, nodes []*ba
 	}
 	g.constValuesMu.Lock()
 	for key, entry := range g.constValues {
-		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, entry.scopeID) {
+		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, entry.scopeID) {
 			delete(g.constValues, key)
 		}
 	}
@@ -93,28 +93,28 @@ func (g *Graph) deleteSidecarsForNodes(scopeIDs map[string]struct{}, nodes []*ba
 
 	g.churnEnrichMu.Lock()
 	for key, row := range g.churnEnrich {
-		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
 			delete(g.churnEnrich, key)
 		}
 	}
 	g.churnEnrichMu.Unlock()
 	g.coverageEnrichMu.Lock()
 	for key, row := range g.coverageEnrich {
-		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
 			delete(g.coverageEnrich, key)
 		}
 	}
 	g.coverageEnrichMu.Unlock()
 	g.releaseEnrichMu.Lock()
 	for key, row := range g.releaseEnrich {
-		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
 			delete(g.releaseEnrich, key)
 		}
 	}
 	g.releaseEnrichMu.Unlock()
 	g.blameEnrichMu.Lock()
 	for key, row := range g.blameEnrich {
-		if nodeInSet(ids, key.nodeID) && hasScope(scopeIDs, key.scopeID) || hasScope(scopeIDs, row.ScopeID) {
+		if nodeInSet(ids, key.nodeID) || hasScope(scopeIDs, row.ScopeID) {
 			delete(g.blameEnrich, key)
 		}
 	}

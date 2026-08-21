@@ -16,12 +16,15 @@ func (f *Filter) MatchCall(edge *basetypes.Edge) (Match, bool) {
 	target, ok := ParseTarget(edge)
 	if !ok {
 		target = basetypes.ParseUnifiedNodeID(edge.To)
-		ok = isParserOwnedStdTarget(target)
+		ok = isParserOwnedStdTarget(target) || isScopedImportCandidate(edge, target)
 	}
 	if !ok || target.Language == "" {
 		return Match{}, false
 	}
 	packageName := targetPackage(edge, target)
+	if packageName == "" && isBuiltinTarget(target) {
+		packageName = f.uniquePackage(target.Language, targetSymbol(target))
+	}
 	if packageName == "" {
 		return Match{}, false
 	}
@@ -32,7 +35,7 @@ func (f *Filter) MatchCall(edge *basetypes.Edge) (Match, bool) {
 }
 
 func isBuiltinTarget(target basetypes.ToNode) bool {
-	if target.Language == "" {
+	if target.Language == "" || target.FilePath != "" {
 		return false
 	}
 	candidates := []string{target.Name}
@@ -46,6 +49,18 @@ func isBuiltinTarget(target basetypes.ToNode) bool {
 		}
 	}
 	return false
+}
+
+func isScopedImportCandidate(edge *basetypes.Edge, target basetypes.ToNode) bool {
+	if edge == nil || target.IsResolved || target.FilePath == "" || edge.Meta == nil {
+		return false
+	}
+	importPath, _ := edge.Meta[basetypes.MetaImportPath].(string)
+	importedName, _ := edge.Meta[basetypes.MetaImportedName].(string)
+	if strings.TrimSpace(importPath) == "" || strings.TrimSpace(importedName) == "" {
+		return false
+	}
+	return target.PkgName == "" || target.PkgName == importPath
 }
 
 // MatchBuiltin matches a builtin call using a normalized package hint or a unique rule package.

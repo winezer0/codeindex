@@ -2,6 +2,7 @@ package crossrepo
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -108,8 +109,9 @@ func TestCrossRepoCall_SameWorkspace(t *testing.T) {
 
 	mustResolveAll(t, cr)
 
-	assert.Equal(t, "repo_a/pkg.Process", edge.To)
-	assert.True(t, edge.CrossRepo, "cross-repo edge should be marked")
+	assert.True(t, strings.Contains(edge.To, basetypes.UnresolvedNodePrefix))
+	assert.False(t, edge.CrossRepo, "unconfirmed cross-repo edge must not be marked")
+	assert.NotNil(t, edge.Meta[basetypes.MetaCandidateEvidence])
 }
 
 // TestCrossRepoCall_DifferentWorkspace verifies that cross-workspace references are not resolved.
@@ -182,8 +184,8 @@ func TestCrossRepoCall_CanonicalUnresolvedTarget(t *testing.T) {
 	cr.SetWorkspaceMembership(func(repoPrefix string) string { return "myapp" })
 	mustResolveAll(t, cr)
 
-	assert.Equal(t, "repo_a/pkg.Process", edge.To)
-	assert.True(t, edge.CrossRepo)
+	assert.True(t, strings.Contains(edge.To, basetypes.UnresolvedNodePrefix))
+	assert.NotNil(t, edge.Meta[basetypes.MetaCandidateEvidence])
 }
 
 func TestCrossRepoCall_RepoPrefixedCanonicalUnresolvedTarget(t *testing.T) {
@@ -200,8 +202,8 @@ func TestCrossRepoCall_RepoPrefixedCanonicalUnresolvedTarget(t *testing.T) {
 	cr.SetWorkspaceMembership(func(repoPrefix string) string { return "myapp" })
 	mustResolveAll(t, cr)
 
-	assert.Equal(t, "repo_a/pkg.Process", edge.To)
-	assert.True(t, edge.CrossRepo)
+	assert.True(t, strings.Contains(edge.To, basetypes.UnresolvedNodePrefix))
+	assert.NotNil(t, edge.Meta[basetypes.MetaCandidateEvidence])
 }
 
 func TestCrossRepoImport_CanonicalImportTarget(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 const (
@@ -142,7 +143,7 @@ func scoreSeedNode(node *basetypes.Node, query SeedQuery, parts seedParts, calle
 			}
 			return seedScoreImport, "import alias and method match", true
 		}
-		if node.Source == basetypes.SourceStd || node.PkgName == "database/sql" {
+		if node.Source == basetypes.SourceStd || stdlib.IsStdLib(node.Language, node.PkgName) {
 			return 0, "", false
 		}
 		if !allowFuzzy || caller == nil {
@@ -252,8 +253,8 @@ func (r *SeedResolver) typeFromEdges(ctx context.Context, local *basetypes.Node)
 		if callee == nil {
 			continue
 		}
-		if callee.PkgName == "database/sql" && callee.Name == "Open" {
-			return receiverInfo{typeName: "DB", pkgName: "database/sql", reason: "database/sql.Open return type"}, nil
+		if symbol, ok := stdlib.LookupFactoryReturn(callee.Language, callee.PkgName, callee.Name); ok {
+			return receiverInfo{typeName: symbol.ReturnType, pkgName: symbol.PackagePath, reason: "standard-library factory return type"}, nil
 		}
 	}
 	return receiverInfo{}, nil

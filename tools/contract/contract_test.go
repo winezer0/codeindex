@@ -113,3 +113,31 @@ func TestCallPathDispatchOptionIsTriState(t *testing.T) {
 		t.Fatalf("decoded IncludeDispatch = %v, want explicit false", decoded.IncludeDispatch)
 	}
 }
+
+func TestPotentialSinkFindingJSONKeepsBoundaryAndPathTogether(t *testing.T) {
+	value := ReachableSinksResult{
+		PotentialFindings: []PotentialSinkFinding{{
+			Sink: PotentialSinkInfo{
+				Edge:         EdgeInfo{From: "handler", To: "unresolved-command", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7},
+				ImportPath:   "os/exec",
+				ImportedName: "Command",
+				CallName:     "Command",
+				Confidence:   0.72,
+				Reason:       "import_candidate",
+				Candidates: []basetypes.CandidateEvidence{{
+					CandidateID: "stdlib-command", MatchType: "import_path", Confidence: 0.72,
+					Reason: "stdlib catalog candidate", ImportPath: "os/exec", ImportedName: "Command",
+				}},
+			},
+			Path: GraphPath{NodeIDs: []string{"source", "handler"}, Edges: []EdgeInfo{{From: "source", To: "handler", Kind: basetypes.EdgeCalls}}},
+		}},
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	want := `{"root":{"id":"","kind":"","name":""},"potential_findings":[{"sink":{"edge":{"from":"handler","to":"unresolved-command","kind":"calls","source_file":"main.go","line":7},"import_path":"os/exec","imported_name":"Command","call_name":"Command","confidence":0.72,"reason":"import_candidate","candidates":[{"candidate_id":"stdlib-command","match_type":"import_path","confidence":0.72,"reason":"stdlib catalog candidate","import_path":"os/exec","imported_name":"Command"}]},"path":{"node_ids":["source","handler"],"edges":[{"from":"source","to":"handler","kind":"calls"}],"lower_bound":null}}],"scanned_nodes":0,"scanned_edges":0,"truncated":false}`
+	if string(encoded) != want {
+		t.Fatalf("JSON = %s, want %s", encoded, want)
+	}
+}

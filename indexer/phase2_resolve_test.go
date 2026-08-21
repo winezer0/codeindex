@@ -11,7 +11,7 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestPhase3ResolveGraph_BasicResolution verifies UNRS edge resolution.
+// TestPhase3ResolveGraph_BasicResolution verifies unresolved candidate preservation.
 func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	idx := newTestIndexer(t)
 	useMinimalPrecontext(t, idx)
@@ -19,15 +19,16 @@ func TestPhase3ResolveGraph_BasicResolution(t *testing.T) {
 	// Manually add UNRS edge and target node
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "a.go"})
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target1", Kind: basetypes.KindFunction, Name: "doStuff", FilePath: "b.go"})
-	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn1", To: "UNRS::doStuff", Kind: basetypes.EdgeCalls})
+	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "fn1", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "doStuff", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls})
 
 	idx.Phase3ResolveGraph(context.Background())
 
-	// Verify edge is resolved
+	// Verify the weak name candidate remains an unresolved boundary.
 	allEdges := graph_testutil.AllEdges(t, context.Background(), idx.graph)
 	for _, e := range allEdges {
 		if e.From == "fn1" {
-			assert.NotEqual(t, "UNRS::doStuff", e.To, "UNRS edge should be resolved")
+			assert.True(t, basetypes.IsUnresolvedTarget(e.To), "weak name candidate must remain unresolved")
+			assert.NotNil(t, e.Meta[basetypes.MetaCandidateEvidence], "candidate evidence should be retained")
 		}
 	}
 }
@@ -78,7 +79,7 @@ func TestPhase3ResolveGraph_SpeculativeDispatch(t *testing.T) {
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main"})
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "target", Kind: basetypes.KindFunction, Name: "handler"})
 	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{
-		From: "caller", To: "UNRS::handler", Kind: basetypes.EdgeCalls,
+		From: "caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "handler", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
 		Meta: map[string]any{basetypes.MetaDynShape: "computed_member", basetypes.MetaDynKey: "handler"},
 	})
 

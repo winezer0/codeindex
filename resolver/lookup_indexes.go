@@ -135,7 +135,6 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	key := ctx.importBindingFileKeyForEdge(edge)
 	if _, persisted := ctx.persistedImportFiles[key]; persisted {
 		ctx.attachPersistedImportTarget(edge)
-		return
 	}
 	if edge.Meta == nil && edge.Alias == "" {
 		return
@@ -143,6 +142,9 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	var importPath string
 	if edge.Meta != nil {
 		importPath, _ = edge.Meta[basetypes.MetaImportPath].(string)
+		if importPath == "" {
+			importPath, _ = edge.Meta[basetypes.MetaPath].(string)
+		}
 	}
 	if importPath == "" {
 		importPath = basetypes.ParseUnifiedNodeID(edge.To).PkgName
@@ -248,8 +250,59 @@ func (ctx *ResolverContext) importedSymbolForEdge(edge *basetypes.Edge, name str
 	if edge == nil {
 		return importedSymbol{}, false
 	}
-	imported, ok := ctx.importAliasesByFile[ctx.importBindingFileKeyForEdge(edge)][name]
-	return imported, ok
+	if imported, ok := ctx.importAliasesByFile[ctx.importBindingFileKeyForEdge(edge)][name]; ok {
+		return imported, true
+	}
+	return ctx.importedSymbolFromImportEdges(edge, name)
+}
+
+// importedSymbolFromImportEdges recovers exact alias metadata when a backend has not persisted its binding side table.
+func (ctx *ResolverContext) importedSymbolFromImportEdges(edge *basetypes.Edge, alias string) (importedSymbol, bool) {
+	if ctx == nil || edge == nil || alias == "" {
+		return importedSymbol{}, false
+	}
+	wantKey := ctx.importBindingFileKeyForEdge(edge)
+	for _, candidate := range ctx.edges {
+		if candidate == nil || candidate.Kind != basetypes.EdgeImports ||
+			canonicalGraphPath(candidate.SourceFile) != wantKey.filePath ||
+			ctx.importBindingFileKeyForEdge(candidate).scopeID != wantKey.scopeID {
+			continue
+		}
+		importPath := ""
+		if candidate.Meta != nil {
+			importPath, _ = candidate.Meta[basetypes.MetaImportPath].(string)
+			if importPath == "" {
+				importPath, _ = candidate.Meta[basetypes.MetaPath].(string)
+			}
+		}
+		if importPath == "" {
+			importPath = basetypes.ParseUnifiedNodeID(candidate.To).PkgName
+		}
+		candidateAlias := candidate.Alias
+		if candidateAlias == "" {
+			candidateAlias = lastPathComp(canonicalGraphPath(importPath))
+		}
+		if candidateAlias != alias || importPath == "" {
+			continue
+		}
+		return importedSymbol{
+			name:         importName(candidate, candidateAlias),
+			importPath:   importPath,
+			source:       candidate.Source,
+			targetFileID: candidate.To,
+		}, true
+	}
+	return importedSymbol{}, false
+}
+
+// importName returns the imported symbol name recorded on an import edge.
+func importName(edge *basetypes.Edge, fallback string) string {
+	if edge != nil && edge.Meta != nil {
+		if name, ok := edge.Meta[basetypes.MetaImportedName].(string); ok && name != "" {
+			return name
+		}
+	}
+	return fallback
 }
 
 func (ctx *ResolverContext) importBindingFileKeyForEdge(edge *basetypes.Edge) importBindingFileKey {

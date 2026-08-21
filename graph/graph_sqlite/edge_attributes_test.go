@@ -206,6 +206,43 @@ func TestReindexEdgesUsesStoredViaConflictPolicy(t *testing.T) {
 	}
 }
 
+func TestReindexEdgesAllowsAtomicTargetSwap(t *testing.T) {
+	ctx := context.Background()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "reindex-swap.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	first := &basetypes.Edge{From: "caller", To: "first", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 1}
+	second := &basetypes.Edge{From: "caller", To: "second", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 1}
+	if err := store.AddBatchContext(ctx, nil, []*basetypes.Edge{first, second}); err != nil {
+		t.Fatal(err)
+	}
+	firstUpdate, changed := graph_store.RetargetEdge(first, "second")
+	if !changed {
+		t.Fatal("first target did not change")
+	}
+	secondUpdate, changed := graph_store.RetargetEdge(second, "first")
+	if !changed {
+		t.Fatal("second target did not change")
+	}
+	if err := store.ReindexEdgesContext(ctx, []graph_store.EdgeReindex{firstUpdate, secondUpdate}); err != nil {
+		t.Fatal(err)
+	}
+	got := graph_testutil.OutEdges(t, ctx, store, "caller")
+	if len(got) != 2 {
+		t.Fatalf("swapped edges = %#v", got)
+	}
+	seen := map[string]bool{}
+	for _, edge := range got {
+		seen[edge.To] = true
+	}
+	if !seen["second"] || !seen["first"] {
+		t.Fatalf("swapped targets = %#v", seen)
+	}
+}
+
 func TestShadowBatchUsesDeterministicViaConflictPolicy(t *testing.T) {
 	ctx := context.Background()
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "shadow-via.sqlite"))

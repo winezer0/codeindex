@@ -17,9 +17,45 @@ func shouldPreserveResolvedExternalCall(edge *basetypes.Edge, target basetypes.T
 		return true
 	}
 	if stdlib.IsStdLib(target.Language, target.PkgName) {
-		return true
+		return knownStdlibTarget(edge, target)
 	}
 	// Some parser-produced import targets omit Language; Go import paths are
 	// still unambiguous enough to preserve as structured standard-library calls.
-	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName)
+	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName) && knownStdlibTarget(edge, target)
+}
+
+func knownStdlibTarget(edge *basetypes.Edge, target basetypes.ToNode) bool {
+	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
+		return true
+	}
+	if target.Name == "" && target.Method == "" {
+		return true
+	}
+	language := target.Language
+	if language == "" {
+		language = basetypes.LanguageGo
+	}
+	if target.NodeKind == basetypes.KindMethod && target.TypeName == "" {
+		return true
+	}
+	if target.NodeKind == basetypes.KindMethod {
+		method, ok := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, externalTargetName(target))
+		return ok && stdlib.ArityCompatible(method.ArgCount, edgeCallArgCount(edge, target))
+	}
+	function, ok := stdlib.LookupFunction(language, target.PkgName, externalTargetName(target))
+	return ok && stdlib.ArityCompatible(function.ArgCount, edgeCallArgCount(edge, target))
+}
+
+func edgeCallArgCount(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.ArityRange {
+	if edge != nil && edge.ArgCount != nil {
+		return edge.ArgCount
+	}
+	return target.ArgCount
+}
+
+func externalTargetName(target basetypes.ToNode) string {
+	if target.Method != "" {
+		return target.Method
+	}
+	return target.Name
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -247,14 +248,15 @@ func needsFromResolution(e *basetypes.Edge) bool {
 
 // isUnresolvedEndpoint checks whether an arbitrary endpoint ID is in unresolved form.
 func isUnresolvedEndpoint(id string) bool {
-	return strings.HasPrefix(id, unresolvedPrefix) ||
-		basetypes.IsUnresolvedTarget(id) ||
-		isCanonicalUnresolvedTarget(id)
+	return repoutils.IsUnresolvedTarget(id)
 }
 
 // unresolvedFromName extracts the symbol name from the From endpoint placeholder.
 func unresolvedFromName(from string) string {
-	tn := basetypes.ParseUnifiedNodeID(from)
+	tn, ok := repoutils.ParseUnresolvedTarget(from)
+	if !ok {
+		return ""
+	}
 	if tn.TypeName != "" {
 		return simpleTypeName(tn.TypeName)
 	}
@@ -264,7 +266,7 @@ func unresolvedFromName(from string) string {
 	if tn.Method != "" {
 		return unresolvedSymbolName(tn.Method)
 	}
-	return unresolvedSymbolName(strings.TrimPrefix(from, unresolvedPrefix))
+	return ""
 }
 
 // unresolvedSymbolName preserves member expressions; otherwise returns the simple name.

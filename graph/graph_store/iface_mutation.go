@@ -21,6 +21,7 @@ type MutationWriter interface {
 	SetEdgeProvenanceBatchContext(context.Context, []EdgeProvenanceUpdate) (int, error)
 	RemoveEdgeContext(context.Context, string, string, basetypes.EdgeKind) (bool, error)
 	RemoveEdgesByKeyContext(context.Context, []basetypes.EdgeKey) (int, error)
+	RemoveNodesByIDContext(context.Context, []string) (nodesRemoved, edgesRemoved int, err error)
 	EvictFileContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
 	EvictRepoContext(context.Context, scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error)
 }

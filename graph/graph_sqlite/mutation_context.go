@@ -197,6 +197,19 @@ func (s *Store) RemoveEdgesByKeyContext(ctx context.Context, keys []basetypes.Ed
 	return removed, err
 }
 
+func (s *Store) RemoveNodesByIDContext(ctx context.Context, ids []string) (int, int, error) {
+	if err := mutationContext(ctx); err != nil {
+		return 0, 0, err
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	nodes, edges, err := s.removeNodesByIDContext(ctx, ids)
+	if err = backendErr("remove_nodes_by_id", err); err == nil && nodes+edges > 0 {
+		s.projectionRev.Add(1)
+	}
+	return nodes, edges, err
+}
+
 func (s *Store) EvictFileContext(ctx context.Context, filePath string) (int, int, error) {
 	if err := mutationContext(ctx); err != nil {
 		return 0, 0, err

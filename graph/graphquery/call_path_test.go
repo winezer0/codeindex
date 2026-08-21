@@ -133,6 +133,13 @@ func TestCallPathTracerGapMatrix(t *testing.T) {
 		if gap == nil || len(gap.EvidenceEdges) != 1 {
 			t.Fatalf("result = %+v, want external boundary evidence", result)
 		}
+		wantConfidence := EffectiveCallEdgeConfidence(gap.EvidenceEdges[0])
+		if neutral := basetypes.EdgeTierScore("", basetypes.EdgeCalls); wantConfidence > neutral {
+			wantConfidence = neutral
+		}
+		if gap.Confidence != wantConfidence {
+			t.Fatalf("gap confidence = %v, want unresolved-boundary score %v", gap.Confidence, wantConfidence)
+		}
 	})
 
 	t.Run("depth limit reports a lower bound", func(t *testing.T) {

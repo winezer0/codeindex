@@ -69,16 +69,17 @@ func helper() {}
 	helperNodes := FindNodesByName(g, "helper")
 	require.Len(t, helperNodes, 1)
 
-	var resolvedCall *basetypes.Edge
+	var call *basetypes.Edge
 	for _, e := range graph_testutil.OutEdges(t, context.Background(), g, mainNodes[0].ID) {
-		if e.Kind == basetypes.EdgeCalls && e.To == helperNodes[0].ID {
-			resolvedCall = e
+		if e.Kind == basetypes.EdgeCalls {
+			call = e
 			break
 		}
 	}
-	require.NotNil(t, resolvedCall, "main call must target the exact helper node ID")
-	assert.Equal(t, basetypes.OriginASTResolved, resolvedCall.Origin)
-	assert.False(t, basetypes.IsExternalSource(resolvedCall.Source))
+	require.NotNil(t, call, "main call edge must be retained")
+	assert.True(t, basetypes.IsUnresolvedTarget(call.To), "name-only cross-file call must remain unresolved")
+	assert.NotNil(t, call.Meta[basetypes.MetaCandidateEvidence])
+	assert.False(t, basetypes.IsExternalSource(call.Source))
 }
 
 // TestIndexCtx_PackageIndex verifies package name index construction and import resolution.

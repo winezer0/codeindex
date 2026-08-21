@@ -42,10 +42,10 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSynthetic])
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])
 			assert.Equal(t, basetypes.ResolverReasonCrossFileOrDynamic, edge.Meta[basetypes.MetaResolverReason])
-			node := requireSyntheticNode(t, store, edge.To)
-			assert.Equal(t, test.nodeKind, node.Kind)
-			assert.Equal(t, true, node.Meta[basetypes.MetaSpeculative])
-			assert.Equal(t, basetypes.ResolverReasonCrossFileOrDynamic, node.Meta[basetypes.MetaResolverReason])
+			target := basetypes.ParseUnifiedNodeID(edge.To)
+			assert.False(t, target.IsResolved)
+			assert.Equal(t, test.nodeKind, target.NodeKind)
+			assert.Nil(t, graph_testutil.Node(t, context.Background(), store, edge.To))
 		})
 	}
 }
@@ -71,8 +71,7 @@ func TestResolveSyntheticUnresolvedInheritsCallerPkgName(t *testing.T) {
 	target := basetypes.ParseUnifiedNodeID(resolved.To)
 	assert.Equal(t, "example/pkg", target.PkgName)
 	assert.Equal(t, basetypes.KindField, target.NodeKind)
-	node := requireSyntheticNode(t, store, resolved.To)
-	assert.Equal(t, "example/pkg", node.PkgName)
+	assert.Nil(t, graph_testutil.Node(t, context.Background(), store, resolved.To))
 }
 
 // TestResolveSyntheticUnresolvedInheritsScopeWhenPkgNameMissing verifies scope propagation for hollow callers.
@@ -180,18 +179,10 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 			target := basetypes.ParseUnifiedNodeID(resolved.To)
 			assert.Equal(t, "pkg", target.PkgName)
 			assert.Equal(t, test.wantKind, target.NodeKind)
-			node := requireSyntheticNode(t, store, resolved.To)
-			assert.Equal(t, test.wantKind, node.Kind)
-			assert.Equal(t, "pkg", node.PkgName)
+			assert.False(t, target.IsResolved)
+			assert.Nil(t, graph_testutil.Node(t, context.Background(), store, resolved.To))
 		})
 	}
-}
-
-func requireSyntheticNode(t *testing.T, store *graph_memory.Graph, id string) *basetypes.Node {
-	t.Helper()
-	node := graph_testutil.Node(t, context.Background(), store, id)
-	require.NotNil(t, node)
-	return node
 }
 
 func requireSingleOutEdge(t *testing.T, store *graph_memory.Graph, from string, kind basetypes.EdgeKind) *basetypes.Edge {
