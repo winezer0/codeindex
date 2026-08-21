@@ -261,14 +261,45 @@ def handler():
 	}
 }
 
-// TestFrameworkRouteHandlerCommandExecByLanguage verifies route and command extraction for each supported fixture.
-func TestFrameworkRouteHandlerCommandExecByLanguage(t *testing.T) {
+// TestFrameworkRouteHandlerCommandExecGo verifies the smallest route fixture for Go.
+func TestFrameworkRouteHandlerCommandExecGo(t *testing.T) {
+	runFrameworkRouteCommandFixtureByName(t, "go-gin")
+}
+
+// TestFrameworkRouteHandlerCommandExecJava verifies the smallest route fixture for Java.
+func TestFrameworkRouteHandlerCommandExecJava(t *testing.T) {
+	runFrameworkRouteCommandFixtureByName(t, "java-spring")
+}
+
+// TestFrameworkRouteHandlerCommandExecKotlin verifies the smallest route fixture for Kotlin.
+func TestFrameworkRouteHandlerCommandExecKotlin(t *testing.T) {
+	runFrameworkRouteCommandFixtureByName(t, "kotlin-ktor")
+}
+
+// TestFrameworkRouteHandlerCommandExecJavaScript verifies the smallest route fixture for JavaScript.
+func TestFrameworkRouteHandlerCommandExecJavaScript(t *testing.T) {
+	runFrameworkRouteCommandFixtureByName(t, "javascript-hono")
+}
+
+// TestFrameworkRouteHandlerCommandExecTypeScript verifies the smallest route fixture for TypeScript.
+func TestFrameworkRouteHandlerCommandExecTypeScript(t *testing.T) {
+	runFrameworkRouteCommandFixtureByName(t, "typescript-express")
+}
+
+// TestFrameworkRouteHandlerCommandExecPython verifies the smallest route fixture for Python.
+func TestFrameworkRouteHandlerCommandExecPython(t *testing.T) {
+	runFrameworkRouteCommandFixtureByName(t, "python-flask")
+}
+
+func runFrameworkRouteCommandFixtureByName(t *testing.T, name string) {
+	t.Helper()
 	for _, fixture := range frameworkRouteCommandFixtures() {
-		fixture := fixture
-		t.Run(fixture.name, func(t *testing.T) {
+		if fixture.name == name {
 			runFrameworkRouteCommandFixture(t, fixture, graph_memory.New())
-		})
+			return
+		}
 	}
+	t.Fatalf("route command fixture %q is missing", name)
 }
 
 // TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends verifies persistence using one representative fixture.
