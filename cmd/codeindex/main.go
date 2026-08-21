@@ -166,6 +166,7 @@ func runIndex(ctx context.Context, args cliArgs) error {
 	// Create language extractor registry.
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAllWithOptions(parserExtractOptions(args))
+	defer reg.Close()
 
 	repos := layout.Repos
 
