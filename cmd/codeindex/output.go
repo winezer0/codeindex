@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/zaplogs"
 )
 
@@ -130,7 +131,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Kind:            string(e.Kind),
 			SourceFile:      e.SourceFile,
 			Line:            e.Line,
-			ConfidenceLabel: e.ConfidenceLabel,
+			ConfidenceLabel: basetypes.ConfidenceLabelFor(e.Kind, e.Confidence),
 			Origin:          e.Origin,
 			Tier:            e.ResolutionTier(),
 			CrossRepo:       e.CrossRepo,

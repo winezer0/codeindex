@@ -96,9 +96,9 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string, m
 	for _, to := range targets {
 		out = append(out, &basetypes.Edge{
 			From: from, To: to, Kind: basetypes.EdgeDispatchesTo,
-			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeDispatchesTo, 0.75),
-			Origin: basetypes.OriginASTInferred,
-			Meta:   map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
+			Confidence: 0.75,
+			Origin:     basetypes.OriginASTInferred,
+			Meta:       map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
 		})
 	}
 	return out
@@ -111,9 +111,9 @@ func (p *DispatchProjector) reverseEdgesFor(nodeID string, maxFanout int) []*bas
 	for _, parent := range targets {
 		out = append(out, &basetypes.Edge{
 			From: parent, To: nodeID, Kind: basetypes.EdgeDispatchesTo,
-			Confidence: 0.75, ConfidenceLabel: basetypes.ConfidenceLabelFor(basetypes.EdgeDispatchesTo, 0.75),
-			Origin: basetypes.OriginASTInferred,
-			Meta:   map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
+			Confidence: 0.75,
+			Origin:     basetypes.OriginASTInferred,
+			Meta:       map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
 		})
 	}
 	return out

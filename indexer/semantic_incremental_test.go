@@ -166,7 +166,7 @@ main();
 		// After semantic enrichment, at least some edges should have EXTRACTED confidence
 		confirmedCount := 0
 		for _, e := range graph_testutil.AllEdges(t, context.Background(), idx.Graph()) {
-			if e.Confidence >= 1.0 && e.ConfidenceLabel == "EXTRACTED" {
+			if e.Confidence >= 1.0 && basetypes.ConfidenceLabelFor(e.Kind, e.Confidence) == "EXTRACTED" {
 				confirmedCount++
 			}
 		}

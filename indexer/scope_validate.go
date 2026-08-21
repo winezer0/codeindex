@@ -73,7 +73,7 @@ func validateScopedNode(node *basetypes.Node, scope parserScopeExpectation) erro
 	if err := validateCanonicalNodeID(node.ID, scope); err != nil {
 		return err
 	}
-	return validateContextMeta(node.Meta, scope)
+	return nil
 }
 
 func validateCanonicalNodeID(id string, scope parserScopeExpectation) error {

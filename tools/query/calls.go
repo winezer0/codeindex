@@ -266,7 +266,7 @@ func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
 	result := toolscontract.Gap{
 		Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID,
 		TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier,
-		Via: gap.Via, DispatchReason: gap.DispatchReason, CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...),
+		Vias: append([]string(nil), gap.Vias...), DispatchReason: gap.DispatchReason, CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...),
 		Truncated: gap.Truncated, LowerBound: cloneIntPointer(gap.LowerBound),
 	}
 	for _, edge := range gap.EvidenceEdges {

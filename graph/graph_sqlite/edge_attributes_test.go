@@ -26,7 +26,6 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	stored := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	stored.Source = basetypes.SourceStd
 	stored.Confidence = 0.9
-	stored.ConfidenceLabel = "high"
 	stored.Origin = basetypes.OriginASTResolved
 	stored.CrossRepo = true
 	stored.Vias = []string{"resolver.test"}
@@ -44,7 +43,7 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Source != basetypes.SourceStd || got.Confidence != 0.9 || got.ConfidenceLabel != "high" ||
+	if got.Source != basetypes.SourceStd || got.Confidence != 0.9 ||
 		got.Origin != basetypes.OriginASTResolved || !got.CrossRepo || len(got.Vias) != 1 || got.Vias[0] != "resolver.test" ||
 		got.Meta["reason"] != "exact" {
 		t.Fatalf("reopened edge attributes = %#v", got)
@@ -70,6 +69,32 @@ func TestAddEdgePromotesViaFromDuplicate(t *testing.T) {
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if len(got.Vias) != 1 || got.Vias[0] != basetypes.ViaGRPCStub {
 		t.Fatalf("duplicate edge Vias = %#v, want %q", got.Vias, basetypes.ViaGRPCStub)
+	}
+}
+
+func TestImportAliasIsPersistedAndPartOfIdentity(t *testing.T) {
+	ctx := context.Background()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "alias.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	first := &basetypes.Edge{From: "file", To: "pkg", Kind: basetypes.EdgeImports, SourceFile: "main.go", Line: 1, Alias: "alpha"}
+	second := &basetypes.Edge{From: "file", To: "pkg", Kind: basetypes.EdgeImports, SourceFile: "main.go", Line: 1, Alias: "beta"}
+	if err := store.AddBatchContext(ctx, nil, []*basetypes.Edge{first, second}); err != nil {
+		t.Fatal(err)
+	}
+	got := graph_testutil.OutEdges(t, ctx, store, "file")
+	if len(got) != 2 {
+		t.Fatalf("import alias edges = %d, want 2", len(got))
+	}
+	seen := map[string]bool{}
+	for _, edge := range got {
+		seen[edge.Alias] = true
+	}
+	if !seen["alpha"] || !seen["beta"] {
+		t.Fatalf("persisted aliases = %#v", seen)
 	}
 }
 
