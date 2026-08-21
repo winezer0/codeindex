@@ -28,7 +28,7 @@ func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) err
 		if !isMethodSetTypeNode(child) {
 			continue
 		}
-		parent := methodSetEmbeddedTypeNode(ctx, edge)
+		parent := resolveCompositionTargetNode(ctx, edge)
 		if parent == nil || parent.ID == child.ID {
 			continue
 		}
@@ -47,7 +47,8 @@ func (ctx *ResolverContext) buildMethodSetIndex(g graph_store.ContextReader) err
 	return nil
 }
 
-func methodSetEmbeddedTypeNode(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
+// resolveCompositionTargetNode resolves the new EdgeComposes target schema for all consumers.
+func resolveCompositionTargetNode(ctx *ResolverContext, edge *basetypes.Edge) *basetypes.Node {
 	if ctx == nil || edge == nil {
 		return nil
 	}
@@ -65,6 +66,68 @@ func methodSetEmbeddedTypeNode(ctx *ResolverContext, edge *basetypes.Edge) *base
 	return methodSetTypeNode(ctx, edge, rawName, ctx.nodeByID[edge.From])
 }
 
+func compositionTargetFailureReason(ctx *ResolverContext, edge *basetypes.Edge) string {
+	if ctx == nil || edge == nil {
+		return basetypes.ResolverReasonCompositionTargetUnresolved
+	}
+	target := basetypes.ParseUnifiedNodeID(edge.To)
+	rawName := target.TypeName
+	if rawName == "" {
+		rawName = target.Name
+	}
+	rawName = strings.TrimLeft(strings.TrimSpace(rawName), "*")
+	name := simpleTypeName(rawName)
+	if name == "" {
+		return basetypes.ResolverReasonCompositionTargetUnresolved
+	}
+	if target.PkgName != "" && qualifiedReceiverPackage(rawName) == "" {
+		rawName = target.PkgName + "." + rawName
+	}
+	if qualifier := qualifiedReceiverPackage(rawName); qualifier != "" {
+		if _, ok := ctx.importedSymbolForEdge(edge, qualifier); !ok {
+			return basetypes.ResolverReasonCompositionTargetUnresolved
+		}
+	}
+	if len(typeCandidates(ctx.nodesByName[name])) > 1 {
+		return basetypes.ResolverReasonCompositionTargetAmbiguous
+	}
+	return basetypes.ResolverReasonCompositionTargetUnresolved
+}
+
+func compositionTargetCandidates(ctx *ResolverContext, edge *basetypes.Edge) []*basetypes.Node {
+	if ctx == nil || edge == nil {
+		return nil
+	}
+	target := basetypes.ParseUnifiedNodeID(edge.To)
+	name := target.TypeName
+	if name == "" {
+		name = target.Name
+	}
+	return typeCandidates(ctx.nodesByName[simpleTypeName(strings.TrimLeft(strings.TrimSpace(name), "*"))])
+}
+
+func annotateCompositionTargetFailure(edge *basetypes.Edge, reason string, candidates []*basetypes.Node) {
+	if edge == nil {
+		return
+	}
+	if edge.Meta == nil {
+		edge.Meta = map[string]any{}
+	}
+	edge.Meta[basetypes.MetaResolverReason] = reason
+	if len(candidates) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate != nil && candidate.ID != "" {
+			ids = append(ids, candidate.ID)
+		}
+	}
+	sort.Strings(ids)
+	edge.Meta[basetypes.MetaCandidateCount] = len(ids)
+	edge.Meta[basetypes.MetaCandidateIDs] = ids
+}
+
 func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName string, namespace *basetypes.Node) *basetypes.Node {
 	rawName = strings.TrimLeft(strings.TrimSpace(rawName), "*")
 	name := simpleTypeName(rawName)
@@ -77,14 +140,14 @@ func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName strin
 		if !ok {
 			return nil
 		}
-		return importedMethodSetTypeNode(ctx, candidates, imported, namespace)
+		return importedMethodSetTypeNode(ctx, candidates, imported)
 	}
 	return uniqueMethodSetTypeNode(candidates, func(candidate *basetypes.Node) bool {
 		return sameMethodSetNamespace(namespace, candidate)
 	})
 }
 
-func importedMethodSetTypeNode(ctx *ResolverContext, candidates []*basetypes.Node, imported importedSymbol, namespace *basetypes.Node) *basetypes.Node {
+func importedMethodSetTypeNode(ctx *ResolverContext, candidates []*basetypes.Node, imported importedSymbol) *basetypes.Node {
 	targetFile := ctx.nodeByID[imported.targetFileID]
 	if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
 		return candidate
@@ -95,13 +158,31 @@ func importedMethodSetTypeNode(ctx *ResolverContext, candidates []*basetypes.Nod
 	if imported.importPath == "" {
 		return nil
 	}
-	if candidate := uniqueImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
+	if candidate := uniqueStrictImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
 		return candidate
 	}
-	packageName := lastPathComp(canonicalGraphPath(imported.importPath))
-	return uniqueMethodSetTypeNode(candidates, func(candidate *basetypes.Node) bool {
-		return candidate.PkgName == packageName && sameMethodSetRepository(namespace, candidate)
+	return nil
+}
+
+func uniqueStrictImportPathTypeCandidate(candidates []*basetypes.Node, importPath string) *basetypes.Node {
+	importPath = strings.TrimPrefix(canonicalGraphPath(importPath), "./")
+	fileExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
+		candidatePath := canonicalGraphPath(candidate.FilePath)
+		return candidatePath == importPath || strings.HasSuffix(candidatePath, "/"+importPath)
 	})
+	if len(fileExact) == 1 {
+		return fileExact[0]
+	}
+	if len(fileExact) > 1 {
+		return nil
+	}
+	directoryExact := typeCandidatesMatching(candidates, func(candidate *basetypes.Node) bool {
+		return dirMatchesImport(path.Dir(canonicalGraphPath(candidate.FilePath)), importPath)
+	})
+	if len(directoryExact) == 1 {
+		return directoryExact[0]
+	}
+	return nil
 }
 
 func methodOwnerTypeNode(ctx *ResolverContext, method *basetypes.Node) *basetypes.Node {
@@ -145,19 +226,6 @@ func sameMethodSetNamespace(left, right *basetypes.Node) bool {
 		return left.PkgName != "" && right.PkgName != "" && left.PkgName == right.PkgName
 	}
 	return path.Dir(canonicalGraphPath(left.FilePath)) == path.Dir(canonicalGraphPath(right.FilePath))
-}
-
-func sameMethodSetRepository(left, right *basetypes.Node) bool {
-	if left == nil || right == nil {
-		return false
-	}
-	if left.ScopeID != "" || right.ScopeID != "" {
-		return left.ScopeID != "" && right.ScopeID != "" && left.ScopeID == right.ScopeID
-	}
-	if left.RepoPrefix != "" || right.RepoPrefix != "" {
-		return left.RepoPrefix != "" && right.RepoPrefix != "" && left.RepoPrefix == right.RepoPrefix
-	}
-	return false
 }
 
 func isMethodSetTypeNode(node *basetypes.Node) bool {

@@ -223,6 +223,14 @@ func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*base
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	targetName := toNodeSymbolName(tn)
+	if e.Kind == basetypes.EdgeComposes && !tn.IsResolved {
+		if target := resolveCompositionTargetNode(ctx, e); target != nil {
+			setResolvedTypeRelation(e, target, ConfidenceExactTarget)
+			return true, nil
+		}
+		annotateCompositionTargetFailure(e, compositionTargetFailureReason(ctx, e), compositionTargetCandidates(ctx, e))
+		return false, nil
+	}
 	if targetName != "" && !tn.IsResolved {
 		// Receiver resolution must see the import-qualified type before the
 		// unmatched-receiver fallback can materialize a synthetic target. This

@@ -2,6 +2,17 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-21 EdgeComposes method-set resolution
+
+- The strict composition metadata schema now requires concrete type-node targets.
+  Parser and resolver no longer retain field-target or missing-metadata
+  compatibility paths.
+- Composition targets share one resolver entry point. Unresolved targets remain
+  as facts with resolver diagnostics instead of being silently converted into
+  synthetic same-package parents.
+- Cross-package method-set binding accepts only exact import-file or import-directory
+  matches; basename and package-name fallbacks are intentionally rejected.
+
 ## 2026-08-21 Builtin node-kind cleanup
 
 - Removed the broad `KindBuiltin` node kind and resolver-scope metadata.

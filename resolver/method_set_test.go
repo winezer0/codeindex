@@ -222,6 +222,33 @@ func TestResolveMethodCall_ResolvesCrossPackageEmbeddingByImportTarget(t *testin
 	require.NotNil(t, findEdge(store, caller.ID, remoteMethod.ID, basetypes.EdgeCalls))
 }
 
+func TestResolveMethodCall_DoesNotUseImportBasenameFallback(t *testing.T) {
+	ctx := context.Background()
+	store := newTestStore()
+	caller := makeNode("caller", basetypes.KindFunction, "Caller", "src/main.go", "app")
+	wrapper := makeNode("wrapper", basetypes.KindType, "Wrapper", "src/main.go", "app")
+	wrongClient := makeNode("wrong-client", basetypes.KindType, "Client", "other/client.go", "client")
+	wrongMethod := &basetypes.Node{ID: "wrong-client.ping", Kind: basetypes.KindMethod, Name: "Ping", TypeName: "Client", FilePath: "other/client.go", PkgName: "client", Language: basetypes.LanguageGo}
+	call := &basetypes.Edge{
+		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Ping", Method: "Ping", Language: basetypes.LanguageGo}.ToNodeID(),
+		Kind: basetypes.EdgeCalls, SourceFile: "src/main.go", Meta: map[string]any{basetypes.MetaReceiverType: "Wrapper"},
+	}
+	compose := &basetypes.Edge{
+		From: wrapper.ID, To: basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Client", PkgName: "client", Language: basetypes.LanguageGo}.ToNodeID(),
+		Kind: basetypes.EdgeComposes, SourceFile: "src/main.go", Meta: embeddedCompositionMetaForTest(false),
+	}
+	imports := &basetypes.Edge{
+		From: caller.ID,
+		To:   basetypes.ToNode{NodeKind: basetypes.KindFile, Name: "pkg/client", Language: basetypes.LanguageGo}.ToNodeID(),
+		Kind: basetypes.EdgeImports, SourceFile: "src/main.go", Alias: "client", Source: basetypes.SourceLocal,
+		Meta: map[string]any{basetypes.MetaImportPath: "pkg/client"},
+	}
+	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{caller, wrapper, wrongClient, wrongMethod}, []*basetypes.Edge{imports, compose, call}))
+
+	mustResolveAll(t, New(store))
+	require.Nil(t, findEdge(store, caller.ID, wrongMethod.ID, basetypes.EdgeCalls))
+}
+
 func TestResolveMethodCall_DoesNotGuessQualifiedEmbeddingWithoutImportBinding(t *testing.T) {
 	ctx := context.Background()
 	store := newTestStore()
@@ -241,6 +268,25 @@ func TestResolveMethodCall_DoesNotGuessQualifiedEmbeddingWithoutImportBinding(t 
 
 	mustResolveAll(t, New(store))
 	require.Nil(t, findEdge(store, caller.ID, localMethod.ID, basetypes.EdgeCalls))
+}
+
+func TestResolveComposition_AnnotatesUnresolvedTarget(t *testing.T) {
+	ctx := context.Background()
+	store := newTestStore()
+	wrapper := makeNode("wrapper", basetypes.KindType, "Wrapper", "main.go", "demo")
+	compose := &basetypes.Edge{
+		From:       wrapper.ID,
+		To:         basetypes.ToNode{NodeKind: basetypes.KindType, Name: "Missing", Language: basetypes.LanguageGo}.ToNodeID(),
+		Kind:       basetypes.EdgeComposes,
+		SourceFile: "main.go",
+		Meta:       map[string]any{basetypes.MetaCompositionKind: basetypes.CompositionKindEmbedded, basetypes.MetaPromotesMethods: true, basetypes.MetaEmbeddedPointer: false},
+	}
+	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{wrapper}, []*basetypes.Edge{compose}))
+	mustResolveAll(t, New(store))
+
+	resolvedCompose := findEdge(store, wrapper.ID, compose.To, basetypes.EdgeComposes)
+	require.NotNil(t, resolvedCompose)
+	require.Equal(t, basetypes.ResolverReasonCompositionTargetUnresolved, resolvedCompose.Meta[basetypes.MetaResolverReason])
 }
 
 func TestResolveMethodCall_RespectsEmbeddedPointerMethodSets(t *testing.T) {
