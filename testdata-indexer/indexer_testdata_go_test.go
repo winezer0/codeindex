@@ -104,7 +104,12 @@ func indexerGoCloneEdges(edges []*basetypes.Edge) []*basetypes.Edge {
 			continue
 		}
 		copyEdge := *e
-		copyEdge.Meta = nil
+		if e.Meta != nil {
+			copyEdge.Meta = make(map[string]any, len(e.Meta))
+			for key, value := range e.Meta {
+				copyEdge.Meta[key] = value
+			}
+		}
 		out = append(out, &copyEdge)
 	}
 	return out

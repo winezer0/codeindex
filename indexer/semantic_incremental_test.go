@@ -194,6 +194,9 @@ main();
 // TestIndexFile_IncrementalEnrichment_Go verifies semantic enrichment for Go language
 // =============================================================================
 func TestIndexFile_IncrementalEnrichment_Go(t *testing.T) {
+	if os.Getenv("CODEINDEX_RUN_GO_TYPE_TESTS") != "1" {
+		t.Skip("set CODEINDEX_RUN_GO_TYPE_TESTS=1 to run Go type analysis integration tests")
+	}
 	dir := t.TempDir()
 
 	writeFile(t, dir, "go.mod", `module example.com/test

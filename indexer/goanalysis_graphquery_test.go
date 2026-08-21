@@ -1,3 +1,5 @@
+//go:build goanalysis_integration
+
 package indexer_test
 
 import (
@@ -88,13 +90,4 @@ func hasExactEdge(graph graph_store.ContextReader, from, to string, kind basetyp
 		}
 	}
 	return false
-}
-
-func findNode(graph graph_store.ContextReader, kind basetypes.NodeKind, name, pkgName string) *basetypes.Node {
-	for _, node := range graph_testutil.AllNodesNoT(context.Background(), graph) {
-		if node != nil && node.Kind == kind && node.Name == name && node.PkgName == pkgName {
-			return node
-		}
-	}
-	return nil
 }

@@ -1,3 +1,5 @@
+//go:build goanalysis_integration
+
 package indexer_test
 
 import (

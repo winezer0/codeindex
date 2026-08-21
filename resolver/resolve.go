@@ -219,6 +219,22 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	targetName := toNodeSymbolName(tn)
 	if targetName != "" && !tn.IsResolved {
+		// A receiver hint is stronger than a same-name import binding for an
+		// unqualified selector call. Import fallback can otherwise turn local
+		// Go calls such as child.Run into text-matched edges before the receiver
+		// type and embedding relations are considered.
+		if e.Kind == basetypes.EdgeCalls && tn.PkgName == "" && hasReceiverHint(e) {
+			resolved, err := r.resolveReceiverCall(ctx, e, targetName)
+			if err != nil {
+				return false, err
+			}
+			if resolved {
+				return true, nil
+			}
+			if edgeReceiverType(e) != "" {
+				return r.resolveUnmatchedReceiverCall(ctx, e, tn, targetName)
+			}
+		}
 		if imported, ok := ctx.importedSymbolForEdge(e, targetName); ok {
 			if r.resolveImportedSymbol(ctx, e, imported) {
 				return true, nil
@@ -241,18 +257,6 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 				return true, nil
 			}
 			return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
-		}
-		if e.Kind == basetypes.EdgeCalls && hasReceiverHint(e) {
-			resolved, err := r.resolveReceiverCall(ctx, e, targetName)
-			if err != nil {
-				return false, err
-			}
-			if resolved {
-				return true, nil
-			}
-			if edgeReceiverType(e) != "" {
-				return r.resolveUnmatchedReceiverCall(ctx, e, tn, targetName)
-			}
 		}
 		if tn.PkgName != "" {
 			if imported, ok := ctx.importedSymbolForEdge(e, tn.PkgName); ok {

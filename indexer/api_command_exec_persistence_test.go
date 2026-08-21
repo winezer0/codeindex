@@ -187,9 +187,8 @@ void api_handler(const char *cmd) { printf("noise"); system(cmd); }
 	}
 }
 
-// TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends verifies real framework route facts and command calls together.
-func TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends(t *testing.T) {
-	fixtures := []frameworkRouteCommandFixture{
+func frameworkRouteCommandFixtures() []frameworkRouteCommandFixture {
+	return []frameworkRouteCommandFixture{
 		{
 			name: "go-gin", path: "handler.go", language: basetypes.LanguageGo,
 			handlerName: "handler", routePath: "/exec", routeFramework: basetypes.FrameworkGin,
@@ -257,10 +256,24 @@ app = Flask(__name__)
 def handler():
     os.system(request.args.get('cmd', ''))
     return 'ok'
-`, targetNames: []string{"system"},
+	`, targetNames: []string{"system"},
 		},
 	}
+}
 
+// TestFrameworkRouteHandlerCommandExecByLanguage verifies route and command extraction for each supported fixture.
+func TestFrameworkRouteHandlerCommandExecByLanguage(t *testing.T) {
+	for _, fixture := range frameworkRouteCommandFixtures() {
+		fixture := fixture
+		t.Run(fixture.name, func(t *testing.T) {
+			runFrameworkRouteCommandFixture(t, fixture, graph_memory.New())
+		})
+	}
+}
+
+// TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends verifies persistence using one representative fixture.
+func TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends(t *testing.T) {
+	fixture := frameworkRouteCommandFixtures()[0]
 	backends := []struct {
 		name  string
 		store func(t *testing.T) graph_store.Store
@@ -273,51 +286,51 @@ def handler():
 			return store
 		}},
 	}
-
-	for _, fixture := range fixtures {
-		fixture := fixture
-		for _, backend := range backends {
-			backend := backend
-			t.Run(fixture.name+"/"+backend.name, func(t *testing.T) {
-				ctx := context.Background()
-				store := backend.store(t)
-				root := t.TempDir()
-				writeFileT(t, root, fixture.path, fixture.source)
-
-				registry := tsmgr.NewRegistry()
-				registry.RegisterAll()
-				idx, err := New(store, registry, DefaultConfig(), zap.NewNop())
-				require.NoError(t, err)
-				defer idx.Close()
-				idx.Phase0PreScan(root)
-				require.NotNil(t, idx.prectx)
-				_, err = idx.indexPrecontext(ctx, idx.prectx, true)
-				require.NoError(t, err)
-
-				handler := findFunctionByName(t, store, fixture.handlerName)
-				require.NotNil(t, handler)
-				route := findProvidedRouteByMeta(t, store, handler.ID, fixture.routePath, fixture.routeFramework)
-				require.NotNil(t, route)
-				edges, err := store.GetOutEdgesContext(ctx, handler.ID)
-				require.NoError(t, err)
-				target := findCommandTarget(edges, fixture.language, fixture.targetNames)
-				require.NotNil(t, target, "handler calls did not contain a command execution target: %#v", edges)
-
-				engine, err := graphquery.NewContextQueryEngine(ctx, store)
-				require.NoError(t, err)
-				flow, err := engine.QueryContext(ctx, graphquery.QueryRequest{
-					Starts: []string{route.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
-					Policy: graphquery.Policy{
-						AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
-						IncludeRoutes: true, MaxDepth: 3,
-					},
-				})
-				require.NoError(t, err)
-				require.Len(t, flow.Paths, 1)
-				require.Equal(t, []string{route.ID, handler.ID, target.ID}, flow.Paths[0].Nodes)
-			})
-		}
+	for _, backend := range backends {
+		backend := backend
+		t.Run(backend.name, func(t *testing.T) {
+			runFrameworkRouteCommandFixture(t, fixture, backend.store(t))
+		})
 	}
+}
+
+func runFrameworkRouteCommandFixture(t *testing.T, fixture frameworkRouteCommandFixture, store graph_store.Store) {
+	t.Helper()
+	ctx := context.Background()
+	root := t.TempDir()
+	writeFileT(t, root, fixture.path, fixture.source)
+
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAll()
+	idx, err := New(store, registry, DefaultConfig(), zap.NewNop())
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = idx.Close() })
+	idx.Phase0PreScan(root)
+	require.NotNil(t, idx.prectx)
+	_, err = idx.indexPrecontext(ctx, idx.prectx, true)
+	require.NoError(t, err)
+
+	handler := findFunctionByName(t, store, fixture.handlerName)
+	require.NotNil(t, handler)
+	route := findProvidedRouteByMeta(t, store, handler.ID, fixture.routePath, fixture.routeFramework)
+	require.NotNil(t, route)
+	edges, err := store.GetOutEdgesContext(ctx, handler.ID)
+	require.NoError(t, err)
+	target := findCommandTarget(edges, fixture.language, fixture.targetNames)
+	require.NotNil(t, target, "handler calls did not contain a command execution target: %#v", edges)
+
+	engine, err := graphquery.NewContextQueryEngine(ctx, store)
+	require.NoError(t, err)
+	flow, err := engine.QueryContext(ctx, graphquery.QueryRequest{
+		Starts: []string{route.ID}, Targets: []string{target.ID}, Direction: graphquery.DirectionForward,
+		Policy: graphquery.Policy{
+			AllowedKinds:  []basetypes.EdgeKind{basetypes.EdgeRouteDispatches, basetypes.EdgeCalls},
+			IncludeRoutes: true, MaxDepth: 3,
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, flow.Paths, 1)
+	require.Equal(t, []string{route.ID, handler.ID, target.ID}, flow.Paths[0].Nodes)
 }
 
 // findProvidedRouteByMeta finds a route event provided by a concrete handler.

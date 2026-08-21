@@ -87,6 +87,9 @@ func IndexFixture(t *testing.T, fixture *RepoFixture, cfg indexer.IndexConfig) (
 	t.Helper()
 	dir := fixture.Write(t)
 	idx, g := NewIndexerForTest(t, cfg)
+	t.Cleanup(func() {
+		_ = idx.Close()
+	})
 
 	res, err := idx.IndexCtx(t.Context(), dir)
 	if err != nil {
