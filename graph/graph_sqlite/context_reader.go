@@ -347,7 +347,11 @@ func (s *Store) EdgesByKindContext(ctx context.Context, kind basetypes.EdgeKind)
 }
 
 func (s *Store) EdgesWithUnresolvedTargetContext(ctx context.Context) ([]*basetypes.Edge, error) {
-	edges, err := queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE (to_id >= 'UNRS::' AND to_id < 'UNRS:;') OR to_id LIKE '%::UNRS::%'`)
+	// Unresolved IDs are structured values, not a storage-level prefix contract.
+	// Select only targets without a materialized node and let the shared parser
+	// classify the endpoint. This also covers repository-scoped unresolved IDs
+	// without duplicating their encoding in SQL.
+	edges, err := queryEdgesRowsContext(ctx, s.readQueryer(ctx), `SELECT `+lookupEdgeCols+` FROM edges WHERE NOT EXISTS (SELECT 1 FROM nodes WHERE nodes.id = edges.to_id)`)
 	if err != nil {
 		return nil, err
 	}

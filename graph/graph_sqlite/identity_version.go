@@ -15,7 +15,7 @@ func ensureIdentityVersion(db *sql.DB, fresh bool) error {
 	if err == nil {
 		var version int
 		if err := db.QueryRow(`SELECT identity_version FROM scope_identity_meta LIMIT 1`).Scan(&version); err != nil {
-			return fmt.Errorf("sqlite scope identity metadata: %w", err)
+			return fmt.Errorf("sqlite scope identity metadata; rebuild required: %w", err)
 		}
 		if version != scope.IdentityVersion {
 			return fmt.Errorf("sqlite schema: unsupported scope identity version %d, want %d; rebuild required", version, scope.IdentityVersion)

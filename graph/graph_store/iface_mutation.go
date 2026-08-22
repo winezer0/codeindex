@@ -25,3 +25,9 @@ type MutationWriter interface {
 	EvictFileContext(context.Context, string) (nodesRemoved, edgesRemoved int, err error)
 	EvictRepoContext(context.Context, scope.RepositoryScope) (nodesRemoved, edgesRemoved int, err error)
 }
+
+// FileInvalidationWriter atomically removes all generated data owned by a set
+// of repository files while preserving user-configured import bindings.
+type FileInvalidationWriter interface {
+	InvalidateFilesContext(context.Context, scope.CodeScope, []string) (nodesRemoved, edgesRemoved int, err error)
+}

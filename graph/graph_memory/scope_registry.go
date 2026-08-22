@@ -19,6 +19,8 @@ func (g *Graph) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if value.ScopeID == "" {
 		return errors.New("scope ID is required")
 	}

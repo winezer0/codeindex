@@ -8,6 +8,8 @@ import (
 
 // BulkSetBlame in-memory implementation: batch write interface for code blame information
 func (g *Graph) BulkSetBlame(scopeID string, rows []graphsidecar.Blame) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(rows) == 0 {
 		return nil
 	}
@@ -33,6 +35,8 @@ func (g *Graph) BulkSetBlame(scopeID string, rows []graphsidecar.Blame) error {
 
 // DeleteBlame in-memory implementation: batch delete interface for code blame information
 func (g *Graph) DeleteBlame(scopeID string, nodeIDs []string) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(nodeIDs) == 0 {
 		return nil
 	}

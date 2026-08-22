@@ -268,10 +268,10 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		Method:     spec.Name,
 		Language:   spec.Language,
 		ScopeID:    node.ScopeID,
-		ArgCount:   receiverCallArgCount(edge),
+		ArgCount:   spec.ArgCount,
 		IsResolved: true,
 	}
-	node.ArgCount = toNode.ArgCount
+	node.ArgCount = spec.ArgCount
 	node.ID = toNode.ToNodeID()
 	if ctx.nodeByID[node.ID] == nil {
 		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {

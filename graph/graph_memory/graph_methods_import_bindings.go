@@ -18,6 +18,8 @@ var (
 
 // ReplaceImportBindingsInScopeContext replaces bindings within one complete code scope.
 func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string, bindings []graph_store.ImportBinding) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -56,6 +58,8 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 
 // DrainImportBindings returns all import bindings and releases their in-memory storage.
 func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
 
@@ -96,6 +100,8 @@ func (g *Graph) DrainImportBindings() []graph_store.ImportBinding {
 }
 
 func (g *Graph) DeleteImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -116,6 +122,8 @@ func (g *Graph) DeleteImportBindingsInScopeContext(ctx context.Context, codeScop
 }
 
 func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

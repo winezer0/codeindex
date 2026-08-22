@@ -4,12 +4,16 @@ package graph_memory
 // When both IDs map to the same shard only one lock is acquired; returns an unlock
 // closure the caller can defer.
 func (g *Graph) lockTwoWrite(idA, idB string) func() {
+	g.snapshotMu.RLock()
 	a := shardIdx(idA)
 	b := shardIdx(idB)
 	if a == b {
 		s := g.shards[a]
 		s.mu.Lock()
-		return s.mu.Unlock
+		return func() {
+			s.mu.Unlock()
+			g.snapshotMu.RUnlock()
+		}
 	}
 	lo, hi := a, b
 	if lo > hi {
@@ -22,6 +26,7 @@ func (g *Graph) lockTwoWrite(idA, idB string) func() {
 	return func() {
 		sHi.mu.Unlock()
 		sLo.mu.Unlock()
+		g.snapshotMu.RUnlock()
 	}
 }
 
@@ -30,6 +35,7 @@ func (g *Graph) lockTwoWrite(idA, idB string) func() {
 // shard's out-edge index and both in-edge containers. Omitting any shard would race with
 // a concurrent AddEdge and trigger a concurrent map-read/write panic inside addEdgeToBucket.
 func (g *Graph) lockThreeWrite(idA, idB, idC string) func() {
+	g.snapshotMu.RLock()
 	a, b, c := shardIdx(idA), shardIdx(idB), shardIdx(idC)
 	// Sort (a, b, c) ascending without allocating a slice.
 	if a > b {
@@ -59,6 +65,7 @@ func (g *Graph) lockThreeWrite(idA, idB, idC string) func() {
 		for i := n - 1; i >= 0; i-- {
 			g.shards[idxs[i]].mu.Unlock()
 		}
+		g.snapshotMu.RUnlock()
 	}
 }
 
@@ -67,6 +74,7 @@ func (g *Graph) lockThreeWrite(idA, idB, idC string) func() {
 // statistics, repo eviction, etc. The caller must pair the call with unlockAllWrite /
 // unlockAllRead to release the locks.
 func (g *Graph) lockAllWrite() {
+	g.snapshotMu.Lock()
 	for _, s := range g.shards {
 		s.mu.Lock()
 	}
@@ -78,12 +86,14 @@ func (g *Graph) unlockAllWrite() {
 	for i := len(g.shards) - 1; i >= 0; i-- {
 		g.shards[i].mu.Unlock()
 	}
+	g.snapshotMu.Unlock()
 }
 
 // lockAllRead acquires read-shared locks on all shards in order.
 // Used for whole-graph read-only operations; read locks are mutually concurrent but
 // block all writes.
 func (g *Graph) lockAllRead() {
+	g.snapshotMu.RLock()
 	for _, s := range g.shards {
 		s.mu.RLock()
 	}
@@ -95,4 +105,5 @@ func (g *Graph) unlockAllRead() {
 	for i := len(g.shards) - 1; i >= 0; i-- {
 		g.shards[i].mu.RUnlock()
 	}
+	g.snapshotMu.RUnlock()
 }

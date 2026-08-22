@@ -30,7 +30,7 @@ func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 	}
 	edge := &basetypes.Edge{
 		From: "caller",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "net/url", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
 		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Origin: basetypes.OriginTextMatched, Confidence: resolverconfidence.GlobalFallback,
 	}
 	if err := store.AddEdgeContext(ctx, edge); err != nil {

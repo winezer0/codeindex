@@ -28,23 +28,23 @@ func (idx *Indexer) shouldRunSemanticEnrichment() bool {
 }
 
 // Phase2EnrichGraph performs deterministic graph enhancement without resolving UNRS semantic placeholders.
-func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) {
+func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	if idx == nil || idx.graph == nil {
-		return
+		return nil
 	}
 	if ctx == nil {
-		return
+		return graph_store.ErrNilContext
 	}
 	if err := ctx.Err(); err != nil {
-		return
+		return err
 	}
 	coordinator, ok := idx.graph.(graph_store.ContextResolutionCoordinator)
 	if !ok {
-		return
+		return nil
 	}
 	release, err := coordinator.AcquireResolution(ctx)
 	if err != nil {
-		return
+		return fmt.Errorf("acquire enrichment lock: %w", err)
 	}
 	defer release()
 	graph := idx.scopedGraph()
@@ -60,8 +60,9 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) {
 		RootPath:     idx.prectx.Repo.RootPath,
 		Logger:       idx.logger,
 	}); err != nil {
-		idx.logger.Warn("graph enrichment failed", zap.Error(err))
+		return fmt.Errorf("graph enrichment: %w", err)
 	}
+	return nil
 }
 
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
@@ -103,7 +104,9 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", pass.Name), zap.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), zap.Int("resolved", pass.Resolved))
 	}
 
-	idx.runSemanticEnrichment(ctx, repo)
+	if err := idx.runSemanticEnrichment(ctx, repo); err != nil {
+		return Phase3Report{}, fmt.Errorf("semantic enrichment: %w", err)
+	}
 
 	contractsStarted := time.Now()
 	contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
@@ -124,28 +127,28 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 }
 
 // runSemanticEnrichment applies optional compiler-grade enrichment for one repository.
-func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.RepoContext) {
+func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.RepoContext) error {
 	if !idx.shouldRunSemanticEnrichment() {
-		return
+		return nil
 	}
 	semanticStarted := time.Now()
 	roots := map[string]string{repo.RepoPrefix: repo.RootPath}
 	semanticGraph, err := newSemanticStore(idx.scopedGraph())
 	if err != nil {
-		idx.logger.Warn("semantic enrichment unavailable", zap.Error(err))
-		return
+		return fmt.Errorf("semantic store unavailable: %w", err)
 	}
 	if results, err := idx.semanticMgr.EnrichAll(ctx, semanticGraph, roots); err != nil {
-		idx.logger.Warn("semantic enrichment failed", zap.Error(err))
+		return fmt.Errorf("run semantic providers: %w", err)
 	} else if len(results) > 0 {
 		idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
 	}
 	importBindingStarted := time.Now()
 	if err := idx.persistGoPackageImportBindings(ctx); err != nil {
-		idx.logger.Warn("go import binding enrichment failed", zap.Error(err))
+		return fmt.Errorf("persist Go import bindings: %w", err)
 	} else {
 		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "persist_go_import_bindings"), zap.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
 	}
+	return nil
 }
 
 // countCrossRepoContracts counts matches crossing repository boundaries.

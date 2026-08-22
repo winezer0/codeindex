@@ -125,5 +125,7 @@ func TestPromotedColumnsRejectsOldSchema(t *testing.T) {
 
 	if _, err := Open(path); err == nil {
 		t.Fatal("Open accepted an old-schema database")
+	} else if !strings.Contains(err.Error(), "rebuild required") {
+		t.Fatalf("Open old-schema error = %v, want rebuild guidance", err)
 	}
 }

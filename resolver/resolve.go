@@ -22,6 +22,7 @@ type ResolverContext struct {
 	depModuleIndex       map[string][]depModuleEntry
 	reachableDirsByFile  map[string]map[string]struct{}
 	importAliasesByFile  map[importBindingFileKey]map[string]importedSymbol
+	reexportsByFile      map[string][]*basetypes.Edge
 	persistedImportFiles map[importBindingFileKey]struct{}
 	workspaceRepos       map[string]map[string]struct{}
 	repoWorkspaces       map[string]string
@@ -59,6 +60,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		depModuleIndex:       make(map[string][]depModuleEntry),
 		reachableDirsByFile:  make(map[string]map[string]struct{}),
 		importAliasesByFile:  make(map[importBindingFileKey]map[string]importedSymbol),
+		reexportsByFile:      make(map[string][]*basetypes.Edge),
 		persistedImportFiles: make(map[importBindingFileKey]struct{}),
 		workspaceRepos:       make(map[string]map[string]struct{}),
 		repoWorkspaces:       make(map[string]string),
@@ -81,6 +83,9 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		}
 		ctx.outEdgesByNode[edge.From] = append(ctx.outEdgesByNode[edge.From], edge)
 		ctx.inEdgesByNode[edge.To] = append(ctx.inEdgesByNode[edge.To], edge)
+		if edge.Kind == basetypes.EdgeReExports {
+			ctx.reexportsByFile[edge.From] = append(ctx.reexportsByFile[edge.From], edge)
+		}
 	}
 
 	nodes, err := graph_store.ReadAllNodesStrict(runCtx, g)
@@ -265,17 +270,17 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		if e.Kind == basetypes.EdgeCalls && r.resolveImportedFileCall(ctx, e, targetName) {
 			return true, nil
 		}
-		if imported, ok := ctx.importedSymbolForEdge(e, targetName); ok {
-			if r.resolveImportedSymbol(ctx, e, imported) {
-				return true, nil
-			}
-			return r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported), nil
-		}
 		if isTypeRelationEdge(e.Kind) {
 			if r.resolveTypeRelation(ctx, e, targetName) {
 				return true, nil
 			}
 			return r.resolveSyntheticTypeRelation(ctx, e, tn, targetName), nil
+		}
+		if imported, ok := ctx.importedSymbolForEdge(e, targetName); ok {
+			if r.resolveImportedSymbol(ctx, e, imported) {
+				return true, nil
+			}
+			return r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported), nil
 		}
 		if resolved, err := r.resolveBuiltinSymbol(ctx, e, tn, targetName); err != nil {
 			return false, err

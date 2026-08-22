@@ -10,6 +10,8 @@ import (
 // Churn data is a plain value type; storing the reference directly is sufficient — no
 // deep copy is needed.
 func (g *Graph) BulkSetChurn(scopeID string, rows []graphsidecar.Churn) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	// No data to write; return immediately
 	if len(rows) == 0 {
 		return nil
@@ -44,6 +46,8 @@ func (g *Graph) BulkSetChurn(scopeID string, rows []graphsidecar.Churn) error {
 // DeleteChurn is the in-memory implementation of the code-churn delete interface.
 // Batch-deletes churn statistics by node ID list.
 func (g *Graph) DeleteChurn(scopeID string, nodeIDs []string) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(nodeIDs) == 0 {
 		return nil
 	}

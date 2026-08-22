@@ -13,7 +13,16 @@ func shouldPreserveResolvedExternalCall(edge *basetypes.Edge, target basetypes.T
 	if !target.IsResolved || target.PkgName == "" {
 		return false
 	}
-	if basetypes.IsExternalSource(edge.Source) || basetypes.IsExternalSource(target.Ecosys) {
+	if basetypes.IsExternalSource(edge.Source) {
+		if edge.Source == basetypes.SourceStd && isCallableTarget(target) {
+			return knownStdlibTarget(edge, target)
+		}
+		return true
+	}
+	if basetypes.IsExternalSource(target.Ecosys) {
+		if target.Ecosys == basetypes.SourceStd && isCallableTarget(target) {
+			return knownStdlibTarget(edge, target)
+		}
 		return true
 	}
 	if stdlib.IsStdLib(target.Language, target.PkgName) {
@@ -24,19 +33,23 @@ func shouldPreserveResolvedExternalCall(edge *basetypes.Edge, target basetypes.T
 	return target.Language == "" && stdlib.IsStdLib(basetypes.LanguageGo, target.PkgName) && knownStdlibTarget(edge, target)
 }
 
+func isCallableTarget(target basetypes.ToNode) bool {
+	return target.NodeKind == basetypes.KindFunction || target.NodeKind == basetypes.KindMethod
+}
+
 func knownStdlibTarget(edge *basetypes.Edge, target basetypes.ToNode) bool {
 	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
 		return true
 	}
 	if target.Name == "" && target.Method == "" {
-		return true
+		return false
 	}
 	language := target.Language
 	if language == "" {
 		language = basetypes.LanguageGo
 	}
 	if target.NodeKind == basetypes.KindMethod && target.TypeName == "" {
-		return true
+		return false
 	}
 	if target.NodeKind == basetypes.KindMethod {
 		method, ok := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, externalTargetName(target))

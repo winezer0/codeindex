@@ -9,6 +9,8 @@ import (
 // BulkSetCoverage memory implementation: batch-write interface for code coverage data.
 // Batch-writes coverage statistics for the specified repo; identical node IDs directly overwrite existing records.
 func (g *Graph) BulkSetCoverage(scopeID string, rows []graphsidecar.Coverage) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(rows) == 0 {
 		return nil
 	}
@@ -35,6 +37,8 @@ func (g *Graph) BulkSetCoverage(scopeID string, rows []graphsidecar.Coverage) er
 // DeleteCoverage memory implementation: batch-delete interface for code coverage data.
 // Batch-deletes coverage statistics by node ID list.
 func (g *Graph) DeleteCoverage(scopeID string, nodeIDs []string) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(nodeIDs) == 0 {
 		return nil
 	}

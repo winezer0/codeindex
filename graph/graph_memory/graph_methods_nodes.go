@@ -32,6 +32,8 @@ import (
 // to DrainEdges; both methods are destructive and idempotent (repeated calls yield no data).
 func (g *Graph) DrainNodes() iter.Seq[*basetypes.Node] {
 	return func(yield func(*basetypes.Node) bool) {
+		g.snapshotMu.Lock()
+		defer g.snapshotMu.Unlock()
 		for _, s := range g.shards {
 			s.mu.Lock()
 			nodes := s.nodes
@@ -65,6 +67,8 @@ func (g *Graph) DrainNodes() iter.Seq[*basetypes.Node] {
 // per query. This interface primarily exists to align with the storage-layer contract; the
 // on-disk backend can coalesce multiple single lookups into one batch retrieval for efficiency.
 func (g *Graph) getNodesByQualNames(qualNames []string) map[string]*basetypes.Node {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	out := make(map[string]*basetypes.Node, len(qualNames))
 	for _, q := range qualNames {
 		if q == "" {
@@ -95,6 +99,8 @@ func (g *Graph) getNodesByQualNames(qualNames []string) map[string]*basetypes.No
 // analysis showed cumulatively allocated 5.22 GB — 14% of total. The benefit is especially
 // pronounced for names with many shared nodes such as Visit, init, and create.
 func (g *Graph) findNodesByName(name string) []*basetypes.Node {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	total := 0
 	for _, s := range g.shards {
 		s.mu.RLock()
@@ -125,6 +131,8 @@ func (g *Graph) findNodesByName(name string) []*basetypes.Node {
 // cross-shard order is not guaranteed stable. Callers requiring a stable order must sort
 // the results themselves.
 func (g *Graph) findNodesByNameContaining(substr string, limit int) []*basetypes.Node {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if substr == "" {
 		return nil
 	}

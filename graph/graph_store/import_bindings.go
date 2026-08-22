@@ -67,3 +67,9 @@ type ScopedImportBindingReader interface {
 	FindImportBindingInScopeContext(context.Context, scope.CodeScope, string, string) (ImportBinding, bool, error)
 	ListImportBindingsInScopeContext(context.Context, scope.CodeScope, string) ([]ImportBinding, error)
 }
+
+// ScopedImportBindingSnapshotReader reads every binding in one project scope
+// for reverse-dependency and incremental invalidation analysis.
+type ScopedImportBindingSnapshotReader interface {
+	ListAllImportBindingsInScopeContext(context.Context, scope.CodeScope) ([]ImportBinding, error)
+}

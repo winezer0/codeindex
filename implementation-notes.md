@@ -4,6 +4,17 @@
 
 ## 2026-08-21 P0 validation and atomic retargeting
 
+## 2026-08-22 Incremental consistency and standard-library exactness hardening
+
+- Memory `CloneContext` now publishes a deep-cloned snapshot under the graph write boundary; scope registration participates in the same boundary. Repository eviction is also one atomic write operation.
+- Incremental dependent closure includes exact same-package files. Sidecar merging distinguishes directly changed files from reparsed dependents, removes resolved reference facts whose targets disappeared, and preserves valid unchanged evidence.
+- SQLite incremental staging reads nodes and edges through one projection transaction, while shadow sidecars use bounded multi-row batch inserts.
+- Resolver standard-library callable checks require an exact catalog entry and compatible argument count. Canonical catalog arity is retained on materialized target-node IDs, while edge arity remains the callsite arity. Cross-language process APIs were added to the shared parser catalog.
+
+- 2026-08-22: Incremental staging now keeps the live resolver unchanged until publication succeeds; reference-fact and file-stat errors propagate instead of being treated as empty/deleted data. Memory snapshot publication uses one non-recursive graph gate, and sidecar snapshots/writes respect that gate. SQLite sidecar reads use one read transaction. Shared node/edge/meta cloning now lives in `graph/graph_store`.
+
+- 2026-08-22: Completed atomic incremental publication. Phase2 enrichment now returns errors to the full, multi-repository, and incremental pipelines; staging failures cannot publish a partial graph. SQLite shadow replacement now snapshots and writes constants, reference facts, churn, coverage, release, and blame sidecars inside the same repository transaction, preserving unaffected files and removing changed-file rows through staged node invalidation. Repository projections filter both WorkspaceID and RepoPrefix, and the Rust import-binding expectation now uses the module path (`serde`) with `Deserialize` as the imported symbol.
+
 - SQLite batch edge reindexing now deletes all old identities and inserts all new identities in one transaction, allowing target swaps and restoring in-memory edge identity on failure.
 - Resolver retarget entry points use `RetargetEdge`; speculative unresolved relations remain canonical `UNRS` targets and are not materialized as global graph nodes.
 - Added regression coverage for repository-prefixed unresolved IDs, bare-ID rejection, atomic target swaps, failed retarget rollback, and synthetic unresolved boundaries.
@@ -35,6 +46,13 @@
 - Memory and SQLite file eviction now also removes node-keyed enrichment sidecars and reference facts; SQLite exposes file-mtime and repository-freshness invalidation capabilities.
 - Projection revisions continue to advance through graph mutation, so revision-keyed query caches cannot reuse results from the invalidated graph.
 - This phase provides the invalidation boundary. Automatic changed-file discovery, dependent-file closure, and reparse publication remain separate from this API.
+
+## 2026-08-22 P0 batch invalidation and exact dependent closure
+
+- Added `FileInvalidationWriter`; Memory and SQLite now remove a set of files in one backend operation, including graph rows, node sidecars, reference facts, parser-generated import bindings, file mtimes, and repository freshness.
+- User-configured import bindings are retained during generated-binding invalidation. Projection revision advances once per backend batch, including binding-only invalidations.
+- Added a scope-wide import-binding snapshot reader and `Indexer.ExpandIncrementalDependentsContext`. Relative module paths and project module paths are matched exactly; basename, package-name similarity, and fuzzy path matching are not used.
+- The dependency closure is now available for an incremental workflow. Atomic parse-result publication is intentionally not claimed until parsing can be staged without mutating the live graph.
 
 ## 2026-08-21 Canonical unresolved targets and resolver precision
 
@@ -1232,3 +1250,29 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Go wildcard builtin entries such as `*.Write` and the pseudo-builtin `ResponseWriter` were removed; they are external API metadata, not language builtins.
 - Standard-library metadata is split into `Function`, `Factory`, and `Method` records with immutable exact-match indexes; duplicate keys fail during package initialization.
 - Import-alias resolution now preserves the parser's `Function` versus `Method` target kind in every alias/file/path branch, preventing a package-qualified function from binding to a same-name receiver method.
+
+## 2026-08-22 exact incremental invalidation and cross-language bindings
+
+- Memory and SQLite now provide one batch file-invalidation transaction that removes nodes, touching edges, generated import bindings, sidecars, ref facts, file mtimes, and repository freshness together; `user_config` bindings are retained and the projection revision advances once.
+- `ExpandIncrementalDependentsContext` computes transitive reverse dependencies from exact relative/module imports only. Basename and similarity matching are not used.
+- SQLite unresolved-edge enumeration now selects non-materialized targets and delegates unresolved classification to `repoutils`, so storage no longer embeds the `UNRS::` ID format.
+- Java, Kotlin, Rust, and PHP parsers now emit structured `ImportBindingFact` records. Their import edges and facts use the same exact path/name metadata, preventing resolver fallback from reconstructing bindings from display text.
+- `Indexer.ReindexFilesContext` now clones the published graph, invalidates and reparses the exact dependent closure in staging, runs Phase 2/3 there, then publishes only the completed snapshot. Memory replaces the existing graph object state atomically; SQLite uses the rollbackable scoped shadow transaction and preserves user-configured bindings.
+- Deleted files are removed from staging without being treated as parse failures. Any hard parse, resolver, staging, or publication error returns before the published graph is changed.
+- The SQLite shadow path republishes the repository graph and generated bindings plus the complete current file-mtime ledger. A future sidecar-specific incremental policy may narrow the replacement scope further; it is not silently assumed here.
+
+## 2026-08-22 resolver re-exports, catalog expansion, and boundary audit
+
+- JavaScript/TypeScript named re-exports now preserve both exported alias and imported symbol in structured edge metadata. Resolver traversal follows only exact relative module files, supported extensions, and unique directory indexes; extension ambiguity and re-export cycles remain unresolved.
+- The shared standard-library catalog now covers additional process, shell, network, runtime, and command-builder APIs across Go, Python, Java/Kotlin, JavaScript/TypeScript, PHP, and Rust, with explicit argument-count ranges.
+- Incremental reverse-dependency expansion now pushes workspace/repository scope into node queries instead of cloning unrelated package nodes for dependency discovery.
+- Call-path queries retain unresolved calls as potential boundaries and cap boundary confidence; they do not materialize a fake unknown node or infer callee internals. Reachable-sink queries continue to return the boundary edge as a potential sink with its import metadata.
+- SQLite opening now reports `rebuild required` for missing contract tables, in addition to existing column, identity-version, and search-index contract checks. Old database formats are rejected rather than migrated.
+
+## 2026-08-22 re-export ambiguity and incremental publication hardening
+
+- Re-export resolution now collects all exact candidates and confirms a target only when exactly one node remains. Multiple source modules, extension ambiguity, and cycles stay unresolved.
+- Local re-export traversal accepts only relative module paths; bare package names are not treated as local files by path similarity.
+- TypeScript/JavaScript namespace re-exports retain the exported namespace alias and `*` imported marker, but are not falsely materialized as an ordinary callable symbol.
+- Incremental resolution reports are built from the completed staging graph before publication, so report errors cannot be returned after the graph has already been published.
+- Sidecar merge semantics intentionally distinguish graph dependency closure from user-changed files: dependent files are re-parsed for graph correctness, while unchanged dependent-file sidecars remain preserved.

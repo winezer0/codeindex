@@ -36,3 +36,75 @@ func TestInvalidateFilesContextRemovesGraphAndImportState(t *testing.T) {
 	require.Empty(t, graph_testutil.FileNodes(t, context.Background(), graph, "main.go"))
 	require.Empty(t, graph_testutil.FileNodes(t, context.Background(), graph, "lib.go"))
 }
+
+func TestExpandIncrementalDependentsUsesExactRelativeImports(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "src"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "lib.ts"), []byte("export function Run() {}\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "middle.ts"), []byte("import { Run } from './lib'; export function Middle() { Run(); }\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "main.ts"), []byte("import { Middle } from './middle'; export function Main() { Middle(); }\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tsconfig.json"), []byte(`{"compilerOptions":{"target":"ES2020"},"include":["src"]}`), 0644))
+
+	idx, _ := NewIndexerForTest(t, indexer.DefaultConfig())
+	defer idx.Close()
+	_, err := idx.IndexCtx(t.Context(), dir)
+	require.NoError(t, err)
+	got, err := idx.ExpandIncrementalDependentsContext(t.Context(), dir, []string{"src/lib.ts"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"src/lib.ts", "src/main.ts", "src/middle.ts"}, got)
+}
+
+func TestExpandIncrementalDependentsIncludesSamePackageFiles(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/incremental\ngo 1.21\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc Run() {}\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package sample\nfunc Main() { Run() }\n"), 0644))
+
+	idx, _ := NewIndexerForTest(t, indexer.DefaultConfig())
+	defer idx.Close()
+	_, err := idx.IndexCtx(t.Context(), dir)
+	require.NoError(t, err)
+	got, err := idx.ExpandIncrementalDependentsContext(t.Context(), dir, []string{"lib.go"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"lib.go", "main.go"}, got)
+}
+
+func TestReindexFilesContextPublishesOnlyAfterStagingCompletes(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/incremental\ngo 1.21\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc Run() {}\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package sample\nfunc Main() { Run() }\n"), 0644))
+
+	idx, graph := NewIndexerForTest(t, indexer.DefaultConfig())
+	defer idx.Close()
+	_, err := idx.IndexCtx(t.Context(), dir)
+	require.NoError(t, err)
+	require.NotEmpty(t, graph_testutil.FileNodes(t, context.Background(), graph, "lib.go"))
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc RunV2() {}\n"), 0644))
+	result, err := idx.ReindexFilesContext(t.Context(), dir, []string{"lib.go"})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	libNodes := graph_testutil.FileNodes(t, context.Background(), graph, "lib.go")
+	var names []string
+	for _, node := range libNodes {
+		names = append(names, node.Name)
+	}
+	require.Contains(t, names, "RunV2")
+	require.NotContains(t, names, "Run")
+}
+
+func TestReindexFilesContextRemovesDeletedFiles(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/incremental\ngo 1.21\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc Run() {}\n"), 0644))
+	idx, graph := NewIndexerForTest(t, indexer.DefaultConfig())
+	defer idx.Close()
+	_, err := idx.IndexCtx(t.Context(), dir)
+	require.NoError(t, err)
+	require.NotEmpty(t, graph_testutil.FileNodes(t, t.Context(), graph, "lib.go"))
+	require.NoError(t, os.Remove(filepath.Join(dir, "lib.go")))
+	_, err = idx.ReindexFilesContext(t.Context(), dir, []string{"lib.go"})
+	require.NoError(t, err)
+	require.Empty(t, graph_testutil.FileNodes(t, t.Context(), graph, "lib.go"))
+}

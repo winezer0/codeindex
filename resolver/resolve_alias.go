@@ -24,6 +24,9 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 		if candidate := uniqueImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
 			return resolveAliasCandidate(ctx, edge, candidate, ConfidenceImportPath)
 		}
+		if r.resolveReExportedSymbol(ctx, edge, imported) {
+			return true
+		}
 		return false
 	}
 	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
@@ -39,6 +42,9 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	}
 	if candidate := uniqueImportPathCandidate(candidates, imported.importPath); candidate != nil {
 		return resolveAliasCandidate(ctx, edge, candidate, ConfidenceImportPath)
+	}
+	if r.resolveReExportedSymbol(ctx, edge, imported) {
+		return true
 	}
 	annotateCandidateEvidence(edge, candidates, "import_path_or_basename", ConfidenceGlobalFallback, "resolve_import_alias_weak_path", imported.importPath, imported.name)
 	return false

@@ -41,6 +41,8 @@ func (g *Graph) DrainEdges() iter.Seq[*basetypes.Edge] {
 	g.allEdgesCacheGen = 0
 	g.allEdgesCacheMu.Unlock()
 	return func(yield func(*basetypes.Edge) bool) {
+		g.snapshotMu.Lock()
+		defer g.snapshotMu.Unlock()
 		for _, s := range g.shards {
 			s.mu.Lock()
 			outEdges := s.outEdges
@@ -64,6 +66,8 @@ func (g *Graph) DrainEdges() iter.Seq[*basetypes.Edge] {
 
 // GetOutEdges returns the out-edges of a node.
 func (g *Graph) getOutEdges(nodeID string) []*basetypes.Edge {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	s := g.shardFor(nodeID)
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -75,6 +79,8 @@ func (g *Graph) getOutEdges(nodeID string) []*basetypes.Edge {
 
 // GetInEdges returns the in-edges of a node.
 func (g *Graph) getInEdges(nodeID string) []*basetypes.Edge {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	s := g.shardFor(nodeID)
 	s.mu.RLock()
 	defer s.mu.RUnlock()

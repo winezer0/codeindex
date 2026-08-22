@@ -16,6 +16,7 @@ import (
 type Graph struct {
 	// Data shard array; the number of shards is controlled by numShards.
 	shards         [numShards]*shard
+	snapshotMu     sync.RWMutex
 	resolutionGate chan struct{}
 
 	// edgeIdentityRevisions: edge identity revision counter.

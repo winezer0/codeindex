@@ -45,6 +45,7 @@ type shadowSwapResult struct {
 	scopedLoader graph_store.ScopedShadowLoadCapable
 	// metadataWriter keeps file mtimes and freshness state in the replacement transaction.
 	metadataWriter    graph_store.ScopedShadowMetadataWriter
+	sidecars          *graph_store.SidecarSnapshot
 	metadataCommitted bool
 }
 
@@ -162,6 +163,14 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 	)
 	var shadowMtimes map[string]int64
 	var shadowState graph_store.RepoIndexState
+	sidecars := res.sidecars
+	if sidecars == nil {
+		snapshot, err := res.shadow.SidecarSnapshotContext(ctx)
+		if err != nil {
+			return fmt.Errorf("read shadow sidecars: %w", err)
+		}
+		sidecars = &snapshot
+	}
 	if res.metadataWriter != nil && len(metadataFiles) > 0 {
 		var err error
 		shadowMtimes, shadowState, err = idx.buildIndexMetadata(ctx, metadataFiles[0], res.shadow)
@@ -257,6 +266,15 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 	if res.metadataWriter != nil && len(metadataFiles) > 0 {
 		if err := res.metadataWriter.AddShadowMetadataContext(ctx, shadowMtimes, shadowState); err != nil {
 			return fmt.Errorf("indexer: stage shadow metadata: %w", err)
+		}
+	}
+	if sidecars != nil {
+		writer, ok := res.disk.(graph_store.ScopedShadowSidecarWriter)
+		if !ok {
+			return fmt.Errorf("indexer: disk store does not support atomic sidecar publication")
+		}
+		if err := writer.AddShadowSidecarsContext(ctx, *sidecars); err != nil {
+			return fmt.Errorf("indexer: stage shadow sidecars: %w", err)
 		}
 	}
 

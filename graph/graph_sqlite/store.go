@@ -243,7 +243,7 @@ func requireCodeindexSchema(db *sql.DB) error {
 		var name string
 		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=? LIMIT 1", table).Scan(&name)
 		if err != nil || name != table {
-			return fmt.Errorf("sqlite schema: required table %s not found", table)
+			return fmt.Errorf("sqlite schema: required table %s not found; rebuild required", table)
 		}
 	}
 	for table, contract := range map[string][]string{
@@ -283,14 +283,14 @@ func requireCodeindexSchema(db *sql.DB) error {
 	}
 	var version int
 	if err := db.QueryRow(`SELECT version FROM search_index_meta LIMIT 1`).Scan(&version); err != nil {
-		return fmt.Errorf("sqlite schema: search index version is unavailable: %w", err)
+		return fmt.Errorf("sqlite schema: search index version is unavailable; rebuild required: %w", err)
 	}
 	if version != searchIndexVersion {
 		return fmt.Errorf("sqlite schema: unsupported search index version %d, want %d", version, searchIndexVersion)
 	}
 	var identityVersion int
 	if err := db.QueryRow(`SELECT identity_version FROM scope_identity_meta LIMIT 1`).Scan(&identityVersion); err != nil {
-		return fmt.Errorf("sqlite schema: scope identity version is unavailable: %w", err)
+		return fmt.Errorf("sqlite schema: scope identity version is unavailable; rebuild required: %w", err)
 	}
 	if identityVersion != scope.IdentityVersion {
 		return fmt.Errorf("sqlite schema: unsupported scope identity version %d, want %d; rebuild required", identityVersion, scope.IdentityVersion)

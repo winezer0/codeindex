@@ -402,10 +402,9 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 	g := newPassStore()
 	g.AddNodeContext(context.Background(), makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
 	target := basetypes.ToNode{
-		NodeKind:   basetypes.KindMethod,
-		Name:       "Query",
-		Method:     "Query",
-		PkgName:    "net/url",
+		NodeKind:   basetypes.KindFunction,
+		Name:       "Command",
+		PkgName:    "os/exec",
 		Language:   basetypes.LanguageGo,
 		IsResolved: true,
 	}
@@ -432,7 +431,7 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 	g.AddNodeContext(context.Background(), makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
 	edge := &basetypes.Edge{
 		From: "fn",
-		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", PkgName: "net/url", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
 		Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched, Confidence: resolverconfidence.GlobalFallback,
 	}
 	g.AddEdgeContext(context.Background(), edge)

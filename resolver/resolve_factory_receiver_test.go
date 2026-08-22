@@ -67,6 +67,37 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 	}
 }
 
+func TestResolveMethodCall_UsesCatalogArityForReceiverNodeID(t *testing.T) {
+	store := newTestStore()
+	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := &basetypes.Node{ID: "fn_query", Kind: basetypes.KindFunction, Name: "Query", FilePath: "pkg/query.go", PkgName: "pkg", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"}
+	callArgs := basetypes.ArityPtr(basetypes.ExactArity(3))
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", Language: basetypes.LanguageGo, ArgCount: callArgs}
+	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
+	call.SourceFile, call.Line, call.ArgCount = caller.FilePath, 12, callArgs
+	call.Meta = map[string]any{basetypes.MetaImportPath: "database/sql", basetypes.MetaReceiverType: "DB"}
+	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller}, []*basetypes.Edge{call}); err != nil {
+		t.Fatal(err)
+	}
+	if count := mustResolveAll(t, New(store)); count == 0 {
+		t.Fatal("expected stdlib receiver resolution")
+	}
+	resolved := findCallEdge(store, caller.ID)
+	if resolved == nil {
+		t.Fatal("resolved call edge missing")
+	}
+	node := graph_testutil.Node(t, context.Background(), store, resolved.To)
+	if node == nil || node.ArgCount == nil || node.ArgCount.String() != "1..*" {
+		t.Fatalf("receiver node must use catalog arity, got %#v", node)
+	}
+	if resolved.ArgCount == nil || resolved.ArgCount.String() != "3" {
+		t.Fatalf("call edge must retain actual arity, got %#v", resolved.ArgCount)
+	}
+}
+
 // TestResolveMethodCall_FromFactoryReturnBindsSQLDB verifies receiver inference from an unresolved method target.
 func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	store := newTestStore()

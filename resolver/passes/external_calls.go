@@ -243,7 +243,10 @@ func knownStdlibExternalTarget(edge *basetypes.Edge, target basetypes.ToNode, la
 		return true
 	}
 	if target.NodeKind == basetypes.KindMethod && target.TypeName == "" {
-		return true
+		return false
+	}
+	if externalCallName(target, target.PkgName) == "" {
+		return false
 	}
 	if target.NodeKind == basetypes.KindMethod {
 		method, ok := stdlib.LookupReceiverMethod(language, target.PkgName, target.TypeName, externalCallName(target, target.PkgName))
@@ -415,21 +418,38 @@ func externalTargetSource(e *basetypes.Edge) (string, bool) {
 	if e == nil {
 		return "", false
 	}
+	toNode := basetypes.ParseToNode(e.To)
+	language := externalCallLanguage(toNode)
+	if language == "" {
+		language = basetypes.LanguageGo
+	}
 	source := basetypes.NormalizeImportSource(e.Source)
 	if basetypes.IsExternalSource(source) {
+		if source == basetypes.SourceStd && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language) {
+			return "", false
+		}
 		return source, true
 	}
-	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
 		return "", false
 	}
 	if basetypes.IsExternalSource(toNode.Ecosys) {
+		if toNode.Ecosys == basetypes.SourceStd && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language) {
+			return "", false
+		}
 		return basetypes.NormalizeImportSource(toNode.Ecosys), true
 	}
-	if stdlib.IsStdLib(toNode.Language, toNode.PkgName) {
+	if stdlib.IsStdLib(language, toNode.PkgName) && (!isCallableStdlibTarget(toNode) || knownStdlibExternalTarget(e, toNode, language)) {
 		return basetypes.SourceStd, true
 	}
 	return "", false
+}
+
+func isCallableStdlibTarget(target basetypes.ToNode) bool {
+	if target.NodeKind != basetypes.KindFunction && target.NodeKind != basetypes.KindMethod {
+		return false
+	}
+	return true
 }
 
 // isResolvedImportTarget checks whether the ToNode is a structured import target without a local file.

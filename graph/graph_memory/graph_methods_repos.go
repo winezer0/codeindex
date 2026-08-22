@@ -12,18 +12,18 @@ import (
 func (g *Graph) getRepositoryNodes(repository scope.RepositoryScope) []*basetypes.Node {
 	var out []*basetypes.Node
 	for _, s := range g.shards {
-		s.mu.RLock()
 		for _, node := range s.nodes {
 			if node != nil && node.WorkspaceID == repository.WorkspaceID && node.RepoPrefix == repository.RepoPrefix {
 				out = append(out, node)
 			}
 		}
-		s.mu.RUnlock()
 	}
 	return out
 }
 
 func (g *Graph) evictRepo(repository scope.RepositoryScope) (nodesRemoved, edgesRemoved int) {
+	g.lockAllWrite()
+	defer g.unlockAllWrite()
 	nodes := g.getRepositoryNodes(repository)
 	scopeIDs := g.scopeIDsForRepo(repository)
 	for _, node := range nodes {
@@ -34,8 +34,6 @@ func (g *Graph) evictRepo(repository scope.RepositoryScope) (nodesRemoved, edges
 	g.deleteImportBindingsForScopes(scopeIDs)
 	g.deleteSidecarsForNodes(scopeIDs, nodes)
 	g.deleteScopes(scopeIDs)
-	g.lockAllWrite()
-	defer g.unlockAllWrite()
 
 	if len(nodes) == 0 {
 		return 0, 0

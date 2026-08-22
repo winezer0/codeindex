@@ -39,6 +39,8 @@ func (g *Graph) AcquireResolution(ctx context.Context) (func(), error) {
 // producing no duplicates. When the node's file path / name / repo identifier changes,
 // index data is migrated atomically under the shard lock.
 func (g *Graph) addNode(n *basetypes.Node) {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	s := g.shardFor(n.ID)
 	s.mu.Lock()
 	g.addNodeLocked(s, n)
@@ -117,6 +119,8 @@ func (g *Graph) addNodeLocked(s *shard, n *basetypes.Node) {
 // slightly later. The warmup phase holds a global resolution lock, so business logic does
 // not depend on cross-shard edge strong atomic consistency.
 func (g *Graph) addBatch(nodes []*basetypes.Node, edges []*basetypes.Edge) {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(nodes) == 0 && len(edges) == 0 {
 		return
 	}
@@ -229,6 +233,8 @@ func (g *Graph) shardFor(id string) *shard {
 
 // GetNode retrieves a node by ID; returns nil if it does not exist.
 func (g *Graph) getNode(id string) *basetypes.Node {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	s := g.shardFor(id)
 	s.mu.RLock()
 	defer s.mu.RUnlock()

@@ -115,6 +115,8 @@ func countFanEdges(edges []*basetypes.Edge, kinds map[basetypes.EdgeKind]struct{
 
 // GetNodeByQualName 按完全限定名读取节点。
 func (g *Graph) getNodeByQualName(qualName string) *basetypes.Node {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	for _, shard := range g.shards {
 		shard.mu.RLock()
 		node := shard.byQual[qualName]

@@ -12,6 +12,8 @@ import (
 // interface. Bulk-stores constant data (node ID -> literal value) for the specified scope;
 // duplicate nodes overwrite existing data in place. An empty input performs no operation.
 func (g *Graph) BulkSetConstantValuesContext(ctx context.Context, scopeID string, rows []graph_store.ConstantValueRow) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if err := contextErr(ctx); err != nil {
 		return err
 	}
@@ -47,6 +49,8 @@ func (g *Graph) BulkSetConstantValuesContext(ctx context.Context, scopeID string
 // under the given scope. Used during file reindexing to ensure old constant data is
 // fully cleaned up.
 func (g *Graph) DeleteConstantValuesByFilesContext(ctx context.Context, scopeID string, files []string) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if err := contextErr(ctx); err != nil {
 		return err
 	}

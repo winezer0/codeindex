@@ -4,6 +4,8 @@ import "github.com/winezer0/parser/basetypes"
 
 // GetFileNodes 返回指定文件中定义的全部节点。
 func (g *Graph) getFileNodes(filePath string) []*basetypes.Node {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	var out []*basetypes.Node
 	for _, shard := range g.shards {
 		shard.mu.RLock()

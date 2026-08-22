@@ -57,53 +57,78 @@ func (idx *Indexer) InvalidateFilesContext(ctx context.Context, absRoot string, 
 		return InvalidationResult{}, nil
 	}
 
-	codeScope, err := scopeForIndexer(idx)
-	if err != nil {
-		return InvalidationResult{}, err
-	}
 	result := InvalidationResult{Files: append([]string(nil), paths...)}
-	cleaner, _ := idx.graph.(graph_store.ScopedImportBindingCleaner)
-	for _, file := range paths {
-		if err := ctx.Err(); err != nil {
-			return result, err
-		}
-		nodes, edges, err := idx.graph.EvictFileContext(ctx, file)
+	scopes, err := invalidationScopesForPaths(idx, paths)
+	if err != nil {
+		return result, err
+	}
+	writer, ok := idx.graph.(graph_store.FileInvalidationWriter)
+	if !ok {
+		return result, fmt.Errorf("incremental invalidation requires atomic file invalidation support")
+	}
+	for _, group := range scopes {
+		nodes, edges, err := writer.InvalidateFilesContext(ctx, group.scope, group.files)
 		if err != nil {
-			return result, fmt.Errorf("invalidate %s: %w", file, err)
+			return result, fmt.Errorf("invalidate files in project %s: %w", group.scope.ProjectID, err)
 		}
 		result.NodesRemoved += nodes
 		result.EdgesRemoved += edges
-		if cleaner != nil {
-			if err := cleaner.DeleteImportBindingsInScopeContext(ctx, codeScope, file); err != nil {
-				return result, fmt.Errorf("invalidate import bindings %s: %w", file, err)
-			}
-		}
-	}
-
-	if invalidator, ok := idx.graph.(graph_store.ContextFileMtimeInvalidator); ok {
-		if err := invalidator.DeleteFileMtimesContext(ctx, codeScope.ScopeID, paths); err != nil {
-			return result, fmt.Errorf("invalidate file freshness: %w", err)
-		}
-	}
-	if invalidator, ok := idx.graph.(graph_store.RepoIndexStateInvalidator); ok {
-		if err := invalidator.InvalidateRepoIndexStateContext(ctx, codeScope.ScopeID); err != nil {
-			return result, fmt.Errorf("invalidate repository freshness: %w", err)
-		}
 	}
 	return result, nil
 }
 
-func scopeForIndexer(idx *Indexer) (scope.CodeScope, error) {
+type invalidationScopeGroup struct {
+	scope scope.CodeScope
+	files []string
+}
+
+func invalidationScopesForPaths(idx *Indexer, paths []string) ([]invalidationScopeGroup, error) {
+	groups := make(map[string]*invalidationScopeGroup)
+	for _, file := range paths {
+		value, err := scopeForIndexerPath(idx, file)
+		if err != nil {
+			return nil, err
+		}
+		group := groups[value.ScopeID]
+		if group == nil {
+			group = &invalidationScopeGroup{scope: value}
+			groups[value.ScopeID] = group
+		}
+		group.files = append(group.files, file)
+	}
+	keys := make([]string, 0, len(groups))
+	for key := range groups {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	result := make([]invalidationScopeGroup, 0, len(keys))
+	for _, key := range keys {
+		result = append(result, *groups[key])
+	}
+	return result, nil
+}
+
+func scopeForIndexerPath(idx *Indexer, file string) (scope.CodeScope, error) {
+	projectID := "."
+	if idx != nil && idx.prectx != nil && idx.prectx.ProjectIndex != nil {
+		if project, ok := idx.prectx.ProjectIndex.LookupRelPath(file); ok {
+			projectID = project.ID
+		}
+	}
+	return scopeForIndexerProject(idx, projectID)
+}
+
+func scopeForIndexerProject(idx *Indexer, projectID string) (scope.CodeScope, error) {
 	if idx == nil || idx.prectx == nil {
 		return scope.CodeScope{}, fmt.Errorf("incremental invalidation precontext is unavailable")
 	}
 	workspaceID := idx.prectx.Repo.WorkspaceID
 	repoPrefix := idx.prectx.Repo.RepoPrefix
-	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, ".")
+	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)
 	if err != nil {
 		return scope.CodeScope{}, fmt.Errorf("build incremental scope: %w", err)
 	}
-	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: ".", ScopeID: scopeID}, nil
+	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}, nil
 }
 
 func normalizeInvalidationPaths(root string, files []string) ([]string, error) {

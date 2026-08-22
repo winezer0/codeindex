@@ -43,6 +43,17 @@ type ScopedShadowMetadataWriter interface {
 	AddShadowMetadataContext(context.Context, map[string]int64, RepoIndexState) error
 }
 
+// ContextSidecarSnapshotReader reads all auxiliary facts for snapshot staging.
+type ContextSidecarSnapshotReader interface {
+	SidecarSnapshotContext(context.Context) (SidecarSnapshot, error)
+}
+
+// ScopedShadowSidecarWriter stages auxiliary facts in the replacement transaction.
+type ScopedShadowSidecarWriter interface {
+	ScopedShadowBatchWriter
+	AddShadowSidecarsContext(context.Context, SidecarSnapshot) error
+}
+
 // SymbolHit 表示后端符号搜索结果。
 type SymbolHit struct {
 	NodeID string

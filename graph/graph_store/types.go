@@ -1,6 +1,7 @@
 package graph_store
 
 import (
+	"github.com/winezer0/codeindex/graphsidecar"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -46,6 +47,16 @@ type RefFact struct {
 	Candidates  []string // Candidate node ID list for ambiguous scenarios
 	FilePath    string   // Source file path the entry belongs to (redundant field for fast per-file lookup)
 	Lang        string   // Programming language of the code
+}
+
+// SidecarSnapshot contains the auxiliary facts that must move with a graph snapshot.
+type SidecarSnapshot struct {
+	ConstantValues []ConstantValueRow
+	RefFacts       []RefFact
+	Churn          []graphsidecar.Churn
+	Coverage       []graphsidecar.Coverage
+	Releases       []graphsidecar.Release
+	Blame          []graphsidecar.Blame
 }
 
 // EdgeReindex is the edge-relationship reindex data carrier, used for ReindexEdges operations.

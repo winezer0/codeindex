@@ -10,6 +10,8 @@ import (
 // Batch-stores code version release statistics for the specified repository;
 // duplicate node IDs overwrite existing records.
 func (g *Graph) BulkSetReleases(scopeID string, rows []graphsidecar.Release) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(rows) == 0 {
 		return nil
 	}
@@ -36,6 +38,8 @@ func (g *Graph) BulkSetReleases(scopeID string, rows []graphsidecar.Release) err
 // DeleteReleases in-memory implementation: batch delete interface for version release information.
 // Batch-deletes corresponding code version release data based on a list of node IDs.
 func (g *Graph) DeleteReleases(scopeID string, nodeIDs []string) error {
+	g.snapshotMu.RLock()
+	defer g.snapshotMu.RUnlock()
 	if len(nodeIDs) == 0 {
 		return nil
 	}

@@ -287,7 +287,9 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		phaseStart = time.Now()
 		// Phase 2: enrich — deterministic import/module/alias graph enhancement
 		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Total: 1})
-		idx.Phase2EnrichGraph(ctx)
+		if err := idx.Phase2EnrichGraph(ctx); err != nil {
+			return nil, fmt.Errorf("phase2 enrich: %w", err)
+		}
 		idx.logPhase("index.phase2_enrich", phaseStart)
 		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 
