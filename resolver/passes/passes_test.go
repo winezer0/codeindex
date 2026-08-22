@@ -396,6 +396,35 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 	}
 }
 
+func TestSynthesizeExternalCalls_MaterializesUnresolvedStdlibImportTarget(t *testing.T) {
+	g := newPassStore()
+	g.AddNodeContext(context.Background(), makeTestNode("fn", basetypes.KindFunction, "Caller", "main.go"))
+	target := basetypes.ToNode{
+		NodeKind:  basetypes.KindFunction,
+		Name:      "Command",
+		FilePath:  "main.go",
+		StartLine: 10,
+		PkgName:   "os/exec",
+		Language:  basetypes.LanguageGo,
+	}
+	edge := &basetypes.Edge{
+		From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls,
+		Source: basetypes.SourceImport, SourceFile: "main.go",
+	}
+	g.AddEdgeContext(context.Background(), edge)
+
+	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
+		t.Fatalf("expected one synthesized edge, got %d", got)
+	}
+	parsed := basetypes.ParseToNode(edge.To)
+	if !parsed.IsResolved || parsed.PkgName != "os/exec" || parsed.Name != "Command" {
+		t.Fatalf("unexpected materialized target: %#v", parsed)
+	}
+	if edge.Source != basetypes.SourceStd || edge.Origin != basetypes.OriginASTInferred {
+		t.Fatalf("unexpected materialized provenance: source=%s origin=%s", edge.Source, edge.Origin)
+	}
+}
+
 // TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred verifies that
 // an external import target without a local provider is not treated as text-only.
 func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing.T) {
@@ -564,6 +593,73 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	}
 	if node.Source != basetypes.SourceStd {
 		t.Fatalf("expected node source std, got %q", node.Source)
+	}
+}
+
+func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testing.T) {
+	ctx := context.Background()
+	g := newPassStore()
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	callerTarget := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "Handler", FilePath: "main.go",
+		Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true,
+	}
+	caller := makeTestNode(callerTarget.ToNodeID(), basetypes.KindFunction, "Handler", "main.go")
+	caller.ScopeID = scopeID
+	caller.WorkspaceID = "workspace"
+	caller.RepoPrefix = "repo"
+	caller.ProjectID = "."
+	if err := g.AddNodeContext(ctx, caller); err != nil {
+		t.Fatal(err)
+	}
+	withoutScope := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "Write",
+		Method:     "Write",
+		PkgName:    "net/http",
+		TypeName:   "ResponseWriter",
+		Language:   basetypes.LanguageGo,
+		IsResolved: true,
+	}.ToNodeID()
+	edge := &basetypes.Edge{
+		From:       caller.ID,
+		To:         withoutScope,
+		Kind:       basetypes.EdgeCalls,
+		Source:     basetypes.SourceStd,
+		SourceFile: "main.go",
+		Origin:     basetypes.OriginASTResolved,
+	}
+	if err := g.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SynthesizeExternalCalls(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	want := basetypes.ToNode{
+		NodeKind:   basetypes.KindMethod,
+		Name:       "Write",
+		Method:     "Write",
+		PkgName:    "net/http",
+		TypeName:   "ResponseWriter",
+		Language:   basetypes.LanguageGo,
+		ScopeID:    caller.ScopeID,
+		IsResolved: true,
+	}.ToNodeID()
+	if edge.To != want {
+		t.Fatalf("structured stdlib receiver target = %s, want %s", edge.To, want)
+	}
+	if graph_testutil.Node(t, ctx, g, want) == nil {
+		t.Fatal("expected canonical structured stdlib receiver node")
+	}
+	incoming, err := g.GetInEdgesContext(ctx, want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(incoming) != 1 || incoming[0].From != caller.ID {
+		t.Fatalf("canonical receiver incoming edges = %#v, want one edge from %s", incoming, caller.ID)
 	}
 }
 

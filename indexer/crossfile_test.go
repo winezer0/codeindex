@@ -44,7 +44,7 @@ func TestIndexCrossFileGoFixture(t *testing.T) {
 		})
 	}
 	for _, test := range []struct{ importPath, symbol string }{{importPath: "os/exec", symbol: "Command"}} {
-		assert.True(t, hasPotentialCallBoundary(graph, entry.ID, test.importPath, test.symbol), "expected unresolved boundary %s.%s", test.importPath, test.symbol)
+		assert.True(t, hasCallBoundary(graph, entry.ID, test.importPath, test.symbol), "expected standard-library call boundary %s.%s", test.importPath, test.symbol)
 	}
 
 	t.Run("returns_to", func(t *testing.T) {
@@ -60,7 +60,7 @@ func TestIndexCrossFileGoFixture(t *testing.T) {
 	})
 }
 
-func hasPotentialCallBoundary(graph graph_store.Store, fromID, importPath, symbol string) bool {
+func hasCallBoundary(graph graph_store.Store, fromID, importPath, symbol string) bool {
 	queue := []string{fromID}
 	visited := map[string]bool{fromID: true}
 	for len(queue) > 0 {
@@ -75,7 +75,7 @@ func hasPotentialCallBoundary(graph graph_store.Store, fromID, importPath, symbo
 			if target.Method != "" {
 				name = target.Method
 			}
-			if basetypes.IsUnresolvedTarget(edge.To) && target.PkgName == importPath && name == symbol {
+			if target.PkgName == importPath && name == symbol && target.IsResolved {
 				return true
 			}
 			if !basetypes.IsUnresolvedTarget(edge.To) && !visited[edge.To] {

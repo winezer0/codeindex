@@ -2,6 +2,7 @@ package passes
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strconv"
 
@@ -53,19 +54,18 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
-			oldKey := basetypes.EdgeKeyOf(e)
-			if err := ensureExternalCallNode(ctx, g, e, source); err != nil {
+			reindex, retargeted, err := ensureExternalCallNode(ctx, g, e, source)
+			if err != nil {
 				return synthesized, stats, err
-			}
-			if oldKey != basetypes.EdgeKeyOf(e) {
-				reindexBatch = append(reindexBatch, graph_store.NewEdgeReindex(e, oldKey))
 			}
 			changed := normalizeExternalEdgeProvenance(e)
 			if e.Source != source {
 				e.Source = source
 				changed = true
 			}
-			if changed {
+			if retargeted {
+				reindexBatch = append(reindexBatch, reindex)
+			} else if changed {
 				if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
 					return synthesized, stats, err
 				}
@@ -76,7 +76,11 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		if err != nil {
 			return synthesized, stats, err
 		}
-		if canonical {
+		fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
+		if err != nil {
+			return synthesized, stats, err
+		}
+		if canonical && externalTargetScopeMatches(e.To, fallback) {
 			changed := normalizeExternalEdgeProvenance(e)
 			if e.Source == "" || basetypes.IsTransientSource(e.Source) {
 				e.Source = source
@@ -92,10 +96,6 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		toNode, ok := buildExternalCallToNode(e, source)
 		if !ok {
 			continue
-		}
-		fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
-		if err != nil {
-			return synthesized, stats, err
 		}
 		inheritExternalScope(&toNode, fallback)
 		nodeID := toNode.ToNodeID()
@@ -122,6 +122,16 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		}
 	}
 	return synthesized, stats, nil
+}
+
+// externalTargetScopeMatches reports whether a persisted external target is
+// already canonical for the caller's graph scope. Scoped graphs must not keep
+// a shared unscoped synthetic target, even when that target already exists.
+func externalTargetScopeMatches(target string, fallback *basetypes.Node) bool {
+	if fallback == nil || fallback.ScopeID == "" {
+		return true
+	}
+	return basetypes.ParseToNode(target).ScopeID == fallback.ScopeID
 }
 
 // NormalizeExternalCallProvenance upgrades structured standard-library calls
@@ -264,22 +274,25 @@ func edgeCallArgCount(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.
 }
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
-func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, source string) error {
+// It returns the reindex description when the edge target is normalized.
+func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, source string) (graph_store.EdgeReindex, bool, error) {
 	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
-		return nil
+		return graph_store.EdgeReindex{}, false, nil
 	}
 	fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 	if err != nil {
-		return err
+		return graph_store.EdgeReindex{}, false, err
 	}
 	inheritExternalScope(&toNode, fallback)
+	// ParseToNode preserves the original canonical ID. Clear it after adding
+	// inherited identity fields so ToNodeID regenerates the canonical target.
+	toNode.ID = ""
 	if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
-		return err
+		return graph_store.EdgeReindex{}, false, err
 	}
-	graph_store.RetargetEdge(e, toNode.ToNodeID())
-	e.Source = source
-	return nil
+	reindex, changed := graph_store.RetargetEdge(e, toNode.ToNodeID())
+	return reindex, changed, nil
 }
 
 // addExternalCallNode writes the external-call placeholder node.
@@ -313,9 +326,16 @@ func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, 
 	node.UpdateQualName(node.Name, node.Kind)
 	registry, _ := g.(graph_store.ScopeRegistry)
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
-		return err
+		return fmt.Errorf("populate external node scope node=%q fallback=%q: %w", node.ScopeID, nodeScopeID(fallback), err)
 	}
 	return g.AddNodeContext(ctx, node)
+}
+
+func nodeScopeID(node *basetypes.Node) string {
+	if node == nil {
+		return ""
+	}
+	return node.ScopeID
 }
 
 func inheritExternalScope(toNode *basetypes.ToNode, fallback *basetypes.Node) {
@@ -431,7 +451,13 @@ func externalTargetSource(e *basetypes.Edge) (string, bool) {
 		return source, true
 	}
 	if !isResolvedImportTarget(toNode) {
-		return "", false
+		if toNode.IsResolved || toNode.PkgName == "" ||
+			!isImportTargetSource(source) ||
+			!stdlib.IsStdLib(language, toNode.PkgName) ||
+			!knownStdlibExternalTarget(e, toNode, language) {
+			return "", false
+		}
+		return basetypes.SourceStd, true
 	}
 	if basetypes.IsExternalSource(toNode.Ecosys) {
 		if toNode.Ecosys == basetypes.SourceStd && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language) {
@@ -443,6 +469,10 @@ func externalTargetSource(e *basetypes.Edge) (string, bool) {
 		return basetypes.SourceStd, true
 	}
 	return "", false
+}
+
+func isImportTargetSource(source string) bool {
+	return basetypes.NormalizeImportSource(source) == basetypes.SourceImport
 }
 
 func isCallableStdlibTarget(target basetypes.ToNode) bool {

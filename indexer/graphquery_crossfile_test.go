@@ -12,7 +12,8 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
-// TestGraphQueryStopsAtUnresolvedGoBoundary verifies that graph queries do not invent external nodes.
+// TestGraphQueryFindsIndexedCrossFileGoChain verifies that external targets are
+// materialized without affecting the indexed cross-file chain query.
 func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()
@@ -26,7 +27,8 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	require.NotNil(t, middle)
 	require.NotEqual(t, start.FilePath, middle.FilePath)
 	target := findNode(graph, basetypes.KindFunction, "Command", "os/exec")
-	require.Nil(t, target)
+	require.NotNil(t, target)
+	require.Equal(t, basetypes.SourceStd, target.Source)
 
 	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 	require.NoError(t, err)

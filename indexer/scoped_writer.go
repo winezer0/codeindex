@@ -161,6 +161,10 @@ func normalizeScopedEdge(edge *basetypes.Edge, repoPrefix, workspaceID string) e
 	if err != nil {
 		return err
 	}
+	if target := basetypes.ParseToNode(edge.To); target.ID != "" && target.ScopeID != scopeID {
+		target.ScopeID = scopeID
+		edge.To = target.InitID()
+	}
 	applyScopeMeta(&edge.Meta, repoPrefix, workspaceID, ".", scopeID)
 	return nil
 }
