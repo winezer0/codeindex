@@ -17,14 +17,23 @@ import (
 //go:embed rules/*.yaml
 var ruleFiles embed.FS
 
+var embeddedFingerprint struct {
+	once  sync.Once
+	value string
+}
+
 // EmbeddedFingerprint identifies the exact embedded resolver rule content.
 func EmbeddedFingerprint() string {
-	data, err := ruleFiles.ReadFile("rules/low_value_calls.yaml")
-	if err != nil {
-		return "unavailable"
-	}
-	digest := sha256.Sum256(data)
-	return hex.EncodeToString(digest[:])
+	embeddedFingerprint.once.Do(func() {
+		data, err := ruleFiles.ReadFile("rules/low_value_calls.yaml")
+		if err != nil {
+			embeddedFingerprint.value = "unavailable"
+			return
+		}
+		digest := sha256.Sum256(data)
+		embeddedFingerprint.value = hex.EncodeToString(digest[:])
+	})
+	return embeddedFingerprint.value
 }
 
 type ruleDocument struct {

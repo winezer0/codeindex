@@ -74,7 +74,7 @@ func Current(projection uint64) Revision {
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
-		ExternalAPICatalogFingerprint: combinedFingerprint(stdlibFingerprint, resolverFingerprint),
+		ExternalAPICatalogFingerprint: combinedFingerprint("external-api-catalog/v1", stdlibFingerprint),
 	}
 }
 
@@ -130,7 +130,7 @@ func currentMetadata() ContractMetadata {
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
-		ExternalAPICatalogFingerprint: combinedFingerprint(stdlibFingerprint, resolverFingerprint),
+		ExternalAPICatalogFingerprint: combinedFingerprint("external-api-catalog/v1", stdlibFingerprint),
 	}
 }
 

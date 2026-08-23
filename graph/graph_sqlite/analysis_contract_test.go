@@ -55,3 +55,39 @@ func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	}
 	_ = reader.Close()
 }
+
+func TestReadOnlyRejectsStaleAnalysisContractInAnyScope(t *testing.T) {
+	firstScope, err := scope.BuildScopeID("workspace", "repo-a", ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondScope, err := scope.BuildScopeID("workspace", "repo-b", ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "multi-scope.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
+		ScopeID: firstScope, WorkspaceID: "workspace", RepoPrefix: "repo-a", ProjectID: ".",
+		ExtractorVersions: analysiscontract.ContractSnapshot(),
+	}); err != nil {
+		_ = store.Close()
+		t.Fatal(err)
+	}
+	if err := store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
+		ScopeID: secondScope, WorkspaceID: "workspace", RepoPrefix: "repo-b", ProjectID: ".",
+		ExtractorVersions: `{"__codeindex_context_contract":1}`,
+	}); err != nil {
+		_ = store.Close()
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenReadOnly(filepath.ToSlash(path)); err == nil {
+		t.Fatal("stale analysis contract in a secondary scope was accepted")
+	}
+}

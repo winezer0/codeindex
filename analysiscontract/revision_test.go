@@ -15,6 +15,9 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 		revision.ExternalAPICatalogFingerprint == "" {
 		t.Fatalf("catalog revisions = %#v", revision)
 	}
+	if revision.ExternalAPICatalogFingerprint == revision.StdlibCatalogFingerprint {
+		t.Fatal("external API catalog fingerprint must use its own identity namespace")
+	}
 	for _, language := range []string{"go", "javascript", "typescript"} {
 		if revision.ExtractorRevisions[language] == 0 {
 			t.Fatalf("missing extractor revision for %s", language)
