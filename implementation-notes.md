@@ -1299,7 +1299,8 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - C and C++ include extractors now emit explicit `ImportBindingFact` records with `side_effect` binding kind, so header dependencies do not depend on the edge-to-fact fallback.
 - C# using directives, aliases, and static/global forms now emit explicit import path, local name, and imported symbol facts. Alias resolution remains exact and does not infer from similar names or paths.
 - The Import edges remain unresolved until a concrete file/symbol target is established; structured facts provide dependency and resolver evidence without upgrading uncertain relations.
-- Parser language tests passed 1,262 cases; the codeindex cross-language/import/resolver/incremental focus passed 164 cases.
+- All currently supported ordinary imports now emit explicit parser facts, including Go package imports. The old edge-metadata/ToNode fallback was removed; missing facts are no longer reconstructed from display text.
+- Parser language/pipeline tests passed 1,617 cases; the codeindex cross-language/import/resolver/incremental focus passed 157 cases.
 
 ## 2026-08-22 resolver re-exports, catalog expansion, and boundary audit
 
