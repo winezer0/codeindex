@@ -97,7 +97,7 @@ source -> ... <- sink
 
 必须检查 `QueryResult.Truncated`。它为 `true` 时表示搜索触及了深度、状态、分支或结果数量限制，结果不能被当作完整闭包。
 
-路径置信度取路径上边置信度的最小值。边未设置显式置信度时，会使用 `basetypes.EdgeTierScore` 推导。使用 Seed 查询时，还会将 source/sink 候选置信度纳入路径置信度。
+路径置信度取路径上各边 `OriginScore(edge.Origin)` 的最小值。图边不保存显式置信度；使用 Seed 查询时，还会将 source/sink 候选证据纳入路径置信度。
 
 ## 二、按节点 ID 查询
 

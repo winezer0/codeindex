@@ -128,7 +128,6 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		SourceFile: e.SourceFile,
 		Line:       e.Line,
 		Origin:     e.Origin,
-		Tier:       e.ResolutionTier(),
 		Vias:       append([]string(nil), e.Vias...),
 		Confidence: graphquery.EffectiveCallEdgeConfidence(e),
 	}

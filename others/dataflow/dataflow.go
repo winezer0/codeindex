@@ -45,7 +45,6 @@ type EdgeStep struct {
 	To      string   `json:"to"`
 	Kind    string   `json:"kind"`
 	Origin  string   `json:"origin,omitempty"`
-	Tier    string   `json:"tier,omitempty"`
 	Vias    []string `json:"vias,omitempty"`
 	Refined string   `json:"refined,omitempty"`
 }
@@ -144,7 +143,7 @@ func hasPrunedHop(p Path) bool {
 	return false
 }
 
-// confidenceFromEdges 由路径所有边分层计算整体归一化置信分（几何平均）
+// confidenceFromEdges computes path confidence from the single OriginScore mapping.
 // 单条弱可信度边会大幅拉低整条链路得分，贴合直觉：整条链路可信度由最弱一环决定
 func confidenceFromEdges(edges []EdgeStep) float64 {
 	if len(edges) == 0 {

@@ -310,7 +310,7 @@ func callPathIncludeDispatch(value *bool) bool {
 func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
 	result := toolscontract.Gap{
 		Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID,
-		TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier,
+		TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin,
 		Vias: append([]string(nil), gap.Vias...), DispatchReason: gap.DispatchReason, CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...),
 		CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...),
 		Confidence:        gap.Confidence,

@@ -12,7 +12,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
-	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/zaplogs"
 )
 
@@ -57,19 +56,17 @@ type nodeOutput struct {
 
 // edgeOutput represents the edge JSON output structure.
 type edgeOutput struct {
-	From            string         `json:"from"`
-	To              string         `json:"to"`
-	Kind            string         `json:"kind"`
-	SourceFile      string         `json:"source_file"`
-	Line            int            `json:"line"`
-	ConfidenceLabel string         `json:"confidence_label,omitempty"`
-	Origin          string         `json:"origin,omitempty"`
-	Tier            string         `json:"tier,omitempty"`
-	CrossRepo       bool           `json:"cross_repo,omitempty"`
-	Vias            []string       `json:"vias,omitempty"`
-	ReturnUsage     string         `json:"return_usage,omitempty"`
-	Alias           string         `json:"alias,omitempty"`
-	Meta            map[string]any `json:"meta,omitempty"`
+	From        string         `json:"from"`
+	To          string         `json:"to"`
+	Kind        string         `json:"kind"`
+	SourceFile  string         `json:"source_file"`
+	Line        int            `json:"line"`
+	Origin      string         `json:"origin,omitempty"`
+	CrossRepo   bool           `json:"cross_repo,omitempty"`
+	Vias        []string       `json:"vias,omitempty"`
+	ReturnUsage string         `json:"return_usage,omitempty"`
+	Alias       string         `json:"alias,omitempty"`
+	Meta        map[string]any `json:"meta,omitempty"`
 }
 
 // outputJSON serializes the indexing results as JSON.
@@ -126,19 +123,17 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			continue
 		}
 		out.Edges = append(out.Edges, edgeOutput{
-			From:            e.From,
-			To:              e.To,
-			Kind:            string(e.Kind),
-			SourceFile:      e.SourceFile,
-			Line:            e.Line,
-			ConfidenceLabel: basetypes.OriginConfidenceLabel(e.Origin),
-			Origin:          e.Origin,
-			Tier:            e.ResolutionTier(),
-			CrossRepo:       e.CrossRepo,
-			Vias:            append([]string(nil), e.Vias...),
-			ReturnUsage:     e.MetaReturnUsage(),
-			Alias:           e.Alias,
-			Meta:            e.Meta,
+			From:        e.From,
+			To:          e.To,
+			Kind:        string(e.Kind),
+			SourceFile:  e.SourceFile,
+			Line:        e.Line,
+			Origin:      e.Origin,
+			CrossRepo:   e.CrossRepo,
+			Vias:        append([]string(nil), e.Vias...),
+			ReturnUsage: e.MetaReturnUsage(),
+			Alias:       e.Alias,
+			Meta:        e.Meta,
 		})
 	}
 

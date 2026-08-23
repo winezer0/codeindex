@@ -1264,6 +1264,14 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Deleted files are removed from staging without being treated as parse failures. Any hard parse, resolver, staging, or publication error returns before the published graph is changed.
 - The SQLite shadow path republishes the repository graph and generated bindings plus the complete current file-mtime ledger. A future sidecar-specific incremental policy may narrow the replacement scope further; it is not silently assumed here.
 
+## 2026-08-23 unified OriginScore and removed graph Tier compatibility
+
+- Parser removed `ResolutionTier`, `OriginToTier`, `MeetsMinTier`, and the legacy confidence-label API. `OriginScore(origin)` is now the only graph-origin-to-score mapping.
+- Codeindex query, dataflow, CLI output, Memory, SQLite, and test reports no longer expose or consume graph `Tier`/`ConfidenceLabel`; query-time edge confidence is derived directly from `Origin`.
+- Mgsast graph paths now retain `MinOrigin` instead of `MinTier`. Graph projection confidence is derived from `OriginScore`; audit finding confidence remains a separate vulnerability-domain score.
+- Mgsast path aggregation now uses the minimum `OriginScore` across non-nil edges. The former edge-confidence read path, geometric mean, length penalty, and configurable weighting were removed.
+- No historical graph migration or compatibility parser was added. Existing old outputs/databases must be regenerated under the current graph contract.
+
 ## 2026-08-23 removal of receiver and ID compatibility fallbacks
 
 - Canonical `NODE::` and `UNRS::` IDs are validated at scoped graph write boundaries; malformed canonical IDs are rejected. Non-ToNode application/test IDs remain opaque identifiers, not historical ToNode formats, and no database migration or ID backfill is performed.

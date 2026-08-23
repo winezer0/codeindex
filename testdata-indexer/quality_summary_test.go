@@ -5,10 +5,8 @@ import "github.com/winezer0/parser/basetypes"
 type edgeQualitySummary struct {
 	Language           string                  `json:"language"`
 	Total              int                     `json:"total"`
-	OriginScoreSources map[string]int          `json:"origin_score_sources"`
 	OriginScoreBuckets map[string]int          `json:"origin_score_buckets"`
 	Origins            map[string]int          `json:"origins"`
-	Tiers              map[string]int          `json:"tiers"`
 	OriginScoreZero    int                     `json:"origin_score_zero"`
 	WeakSamples        []edgeQualityWeakSample `json:"weak_samples,omitempty"`
 }
@@ -18,11 +16,9 @@ type edgeQualityWeakSample struct {
 	SourceFile        string             `json:"source_file"`
 	Line              int                `json:"line"`
 	Origin            string             `json:"origin"`
-	Tier              string             `json:"tier,omitempty"`
 	From              string             `json:"from"`
 	To                string             `json:"to"`
 	OriginScore       float64            `json:"origin_score"`
-	OriginScoreSource string             `json:"origin_score_source"`
 	OriginScoreBucket string             `json:"origin_score_bucket"`
 }
 
@@ -30,26 +26,22 @@ type edgeQualityWeakSample struct {
 func buildEdgeQualitySummary(lang string, edges []*basetypes.Edge) edgeQualitySummary {
 	summary := edgeQualitySummary{
 		Language:           lang,
-		OriginScoreSources: map[string]int{},
 		OriginScoreBuckets: map[string]int{},
 		Origins:            map[string]int{},
-		Tiers:              map[string]int{},
 	}
 	for _, edge := range edges {
 		if edge == nil {
 			continue
 		}
-		score, source := originDisplayScore(edge)
+		score := originScore(edge)
 		summary.Total++
-		summary.OriginScoreSources[source]++
 		summary.OriginScoreBuckets[originScoreBucket(score)]++
 		summary.Origins[edge.Origin]++
-		summary.Tiers[edge.ResolutionTier()]++
 		if score == 0 {
 			summary.OriginScoreZero++
 		}
 		if isWeakOrigin(edge.Origin) && len(summary.WeakSamples) < 20 {
-			summary.WeakSamples = append(summary.WeakSamples, buildWeakSample(edge, score, source))
+			summary.WeakSamples = append(summary.WeakSamples, buildWeakSample(edge, score))
 		}
 	}
 	return summary
@@ -72,17 +64,15 @@ func originScoreBucket(score float64) string {
 }
 
 // buildWeakSample builds a weak-origin edge sample.
-func buildWeakSample(edge *basetypes.Edge, score float64, source string) edgeQualityWeakSample {
+func buildWeakSample(edge *basetypes.Edge, score float64) edgeQualityWeakSample {
 	return edgeQualityWeakSample{
 		Kind:              edge.Kind,
 		SourceFile:        edge.SourceFile,
 		Line:              edge.Line,
 		Origin:            edge.Origin,
-		Tier:              edge.ResolutionTier(),
 		From:              compactNodeID(edge.From),
 		To:                compactNodeID(edge.To),
 		OriginScore:       score,
-		OriginScoreSource: source,
 		OriginScoreBucket: originScoreBucket(score),
 	}
 }

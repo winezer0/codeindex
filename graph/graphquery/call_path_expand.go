@@ -28,7 +28,7 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 				continue
 			}
 			if depth >= policy.MaxDepth {
-				addGap(CallPathGap{Code: "max_depth", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(policy.MaxDepth + 1)})
+				addGap(CallPathGap{Code: "max_depth", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), Confidence: callPathEdgeConfidence(edge), Truncated: true, LowerBound: intPointer(policy.MaxDepth + 1)})
 				result.Truncated = true
 				result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_depth")
 				continue
@@ -41,7 +41,7 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 				}
 				if candidateTruncated {
 					result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "candidate_budget")
-					addGap(CallPathGap{Code: "candidate_budget", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), CandidateNodeIDs: CandidateNodeIDsFromEdge(edge), CandidateEvidence: CandidateEvidenceFromEdge(edge), BoundaryEdge: edge, Confidence: callPathBoundaryConfidence(edge), Truncated: true, LowerBound: intPointer(depth + 1)})
+					addGap(CallPathGap{Code: "candidate_budget", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), CandidateNodeIDs: CandidateNodeIDsFromEdge(edge), CandidateEvidence: CandidateEvidenceFromEdge(edge), BoundaryEdge: edge, Confidence: callPathBoundaryConfidence(edge), Truncated: true, LowerBound: intPointer(depth + 1)})
 				}
 				result.Stats.CandidateBranches += len(candidates)
 				for _, candidate := range candidates {
@@ -77,7 +77,7 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 			nextID := candidate.nextID
 			if nodes[nextID] == nil {
 				edge := candidate.edge
-				addGap(CallPathGap{Code: "external_boundary", From: edge.From, To: edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidenceEdges(edge, policy), Confidence: callPathBoundaryConfidence(edge)})
+				addGap(CallPathGap{Code: "external_boundary", From: edge.From, To: edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...), EvidenceEdges: evidenceEdges(edge, policy), Confidence: callPathBoundaryConfidence(edge)})
 				continue
 			}
 			if _, seen := distances[nextID]; seen {
@@ -89,7 +89,7 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 			if result.Stats.VisitedStates >= policy.MaxStates {
 				result.Truncated = true
 				result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "max_states")
-				addGap(CallPathGap{Code: "max_states", From: candidate.edge.From, To: candidate.edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: candidate.edge.Kind, Origin: candidate.edge.Origin, Tier: candidate.edge.ResolutionTier(), Vias: append([]string(nil), candidate.edge.Vias...), EvidenceEdges: evidenceEdges(candidate.edge, policy), Confidence: callPathEdgeConfidence(candidate.edge), Truncated: true, LowerBound: intPointer(depth + 1)})
+				addGap(CallPathGap{Code: "max_states", From: candidate.edge.From, To: candidate.edge.To, BreakpointNodeID: candidate.breakpoint, TargetNodeID: targetID, Kind: candidate.edge.Kind, Origin: candidate.edge.Origin, Vias: append([]string(nil), candidate.edge.Vias...), EvidenceEdges: evidenceEdges(candidate.edge, policy), Confidence: callPathEdgeConfidence(candidate.edge), Truncated: true, LowerBound: intPointer(depth + 1)})
 				continue
 			}
 			distances[nextID] = depth + 1

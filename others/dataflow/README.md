@@ -42,7 +42,7 @@ Engine
 └── ResolveCandidates()      // 模式 → 节点候选集解析
 
 Query / QueryResult (paths.go)
-├── Query: SourceIDs, TargetIDs, MaxDepth, Limit, ScanBudget, MinTier
+├── Query: SourceIDs, TargetIDs, MaxDepth, Limit, ScanBudget, MinConfidence, AllowedOrigins, States
 └── QueryResult: Paths, ScannedNodes, ScannedEdges, Truncated, TruncationReason
 
 pathSearch (paths.go)
@@ -95,7 +95,7 @@ FindPaths(Query)
 │       ├── scanEdge(): ScanBudget 耗尽 → 停止
 │       ├── IsDataflowKind() 过滤非数据流边
 │       ├── visited 防环（回溯时 delete）
-│       ├── MinTier 来源层级过滤
+│       ├── MinConfidence/AllowedOrigins/States 可信度与状态过滤
 │       ├── 构造 EdgeStep（含 Origin/Tier/Via）
 │       ├── 到达 target → addPath() + 置信度计算
 │       └── 未到达 → 递归 walk(depth+1)
@@ -117,7 +117,7 @@ FindPaths(Query)
 confidenceFromEdges(edges) = ∏ confidenceFromOrigin(edge_i)
 ```
 
-每条边的置信度由 `basetypes.EdgeTierScore(origin, kind)` 计算，基于边的 Origin 来源分层（如 `ast_resolved` > `ast_inferred` > `heuristic`）。整条路径的置信度是各边置信度的**乘积**——任何一条弱边都会大幅拉低整体分数。
+每条边的置信度由 `basetypes.OriginScore(origin)` 计算，整条路径取各边分数的最小值；边和路径不再维护 Tier 或独立评分字段。
 
 ### 3.5 路径排序 (`dataflow.go: rankPaths`)
 
@@ -272,7 +272,7 @@ Package batch query: TaintPaths(source_pattern, sink_pattern)
 | 到达定值分析精细化 | ✅ CFG + GEN/KILL 不动点 |
 | 路径排序 (pruned 状态 > 长度 > 置信度) | ✅ |
 | Sink 参数展开 | ✅ 函数 sink 自动包含参数 |
-| 边来源层级过滤 (MinTier) | ✅ |
+| 可信度与来源过滤 (MinConfidence/AllowedOrigins) | ✅ |
 | 路径去重 (seenPaths) | ✅ 基于完整路径键 |
 | 三重预算截断 (MaxDepth/Limit/ScanBudget) | ✅ |
 | CFG 缓存 (FIFO) | ✅ 容量 80 |
@@ -448,7 +448,7 @@ FlowBetweenWithTier(sourceID, sinkID, maxDepth, maxPaths, minTier)
 confidenceFromEdges(edges) = ∏ confidenceFromOrigin(edge_i)
 ```
 
-每条边的置信度由 `graph.EdgeTierScore(origin, kind)` 计算，基于边的 Origin 层级（如 `ast_resolved` > `ast_inferred` > `heuristic`）。整条路径的置信度是各边置信度的**几何平均**——任何一条弱边都会拉低整体分数。
+每条边的置信度由 `basetypes.OriginScore(origin)` 计算，整条路径取各边分数的最小值。
 
 ### 3.5 模式解析 (`dataflow.go:316-358`)
 

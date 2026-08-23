@@ -147,8 +147,8 @@ func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 
 func assertDataflowStep(t *testing.T, step dataflow.EdgeStep, from, to string, kind basetypes.EdgeKind) {
 	t.Helper()
-	if step.From != from || step.To != to || step.Kind != string(kind) || step.Origin == "" || step.Tier == "" {
-		t.Fatalf("step = %+v, want %s --%s--> %s with origin and tier", step, from, kind, to)
+	if step.From != from || step.To != to || step.Kind != string(kind) || step.Origin == "" {
+		t.Fatalf("step = %+v, want %s --%s--> %s with origin", step, from, kind, to)
 	}
 }
 

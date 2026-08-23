@@ -42,7 +42,6 @@ type EdgeInfo struct {
 	SourceFile string             `json:"source_file,omitempty"`
 	Line       int                `json:"line,omitempty"`
 	Origin     string             `json:"origin,omitempty"`
-	Tier       string             `json:"tier,omitempty"`
 	Vias       []string           `json:"vias,omitempty"`
 	Confidence float64            `json:"confidence,omitempty"`
 }
@@ -340,7 +339,6 @@ type Gap struct {
 	TargetNodeID      string                        `json:"target_node_id,omitempty"`
 	Kind              basetypes.EdgeKind            `json:"kind,omitempty"`
 	Origin            string                        `json:"origin,omitempty"`
-	Tier              string                        `json:"tier,omitempty"`
 	Vias              []string                      `json:"vias,omitempty"`
 	DispatchReason    string                        `json:"dispatch_reason,omitempty"`
 	EvidenceEdges     []EdgeInfo                    `json:"evidence_edges,omitempty"`

@@ -557,13 +557,11 @@ func TestSetEdgeProvenance_NoOpWhenOriginUnchanged(t *testing.T) {
 	assert.Equal(t, 0, g.EdgeIdentityRevisions(), "a no-op must not bump the counter")
 }
 
-// TestSetEdgeProvenance_RederivesTierWhenSet confirms Tier — the only Origin-derived
-// tag on an edge — is re-derived when already populated, and stays empty (the memory
-// default) when not set.
-func TestSetEdgeProvenance_RederivesTierWhenSet(t *testing.T) {
+// TestSetEdgeProvenanceUpdatesOrigin confirms provenance updates only the Origin.
+func TestSetEdgeProvenanceUpdatesOrigin(t *testing.T) {
 	g, e := edgeIdentityGraph(t, basetypes.OriginTextMatched)
 	g.SetEdgeProvenanceContext(context.Background(), e, basetypes.OriginLSPResolved)
-	assert.Equal(t, basetypes.TierLSP, e.ResolutionTier())
+	assert.Equal(t, basetypes.OriginLSPResolved, e.Origin)
 }
 
 // TestAddEdge_ReaddWithUpgradedOriginCounts proves the second mutation path: re-adding

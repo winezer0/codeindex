@@ -159,7 +159,7 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 		}
 		step := EdgeStep{
 			From: edge.From, To: edge.To, Kind: string(edge.Kind), Origin: origin,
-			Tier: basetypes.OriginToTier(origin), Vias: append([]string(nil), edge.Vias...),
+			Vias: append([]string(nil), edge.Vias...),
 		}
 		nextIDs := appendCopy(ids, edge.To)
 		nextSteps := appendStep(steps, step)

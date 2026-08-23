@@ -65,7 +65,6 @@ type cliArgs struct {
 	onlyPrecise        bool
 	includeTestFiles   bool
 	origins            string
-	tiers              string
 	logFile            string
 	logLevel           string
 	logFormat          string
@@ -89,7 +88,6 @@ type cliOptions struct {
 	OnlyPrecise        bool    `short:"q" long:"only-precise" description:"Only include precise JSON edges"`
 	IncludeTestFiles   bool    `long:"include-test-files" description:"Include test source files in the index"`
 	Origins            string  `short:"g" long:"origin" description:"Comma-separated JSON edge origin allowlist"`
-	Tiers              string  `short:"k" long:"tier" description:"Comma-separated JSON edge tier allowlist"`
 	LogFile            string  `long:"log-file" description:"JSON log file path; empty disables file output"`
 	LogLevel           string  `long:"log-level" default:"info" choice:"debug" choice:"info" choice:"warn" choice:"error" description:"Minimum log level"`
 	LogFormat          string  `long:"log-format" default:"LM" description:"Console fields: T,L,C,M or off"`
@@ -118,7 +116,7 @@ func parseFlags(values []string) (cliArgs, error) {
 	if _, err := flags.ParseArgs(&options, values); err != nil {
 		return cliArgs{}, err
 	}
-	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, tiers: options.Tiers, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
+	args := cliArgs{repoPath: options.RepoPath, format: outputFormat(options.Format), outFile: options.OutFile, repoPrefix: options.RepoPrefix, workspace: options.Workspace, workers: options.Workers, enableTSTypes: options.EnableTSTypes, enableLSP: options.EnableLSP, enableSCIP: options.EnableSCIP, enableCrash: options.EnableCrash, disableValueFlow: options.DisableValueFlow, minConfidence: options.MinConfidence, includeSpeculative: options.IncludeSpeculative, onlyPrecise: options.OnlyPrecise, includeTestFiles: options.IncludeTestFiles, origins: options.Origins, logFile: options.LogFile, logLevel: options.LogLevel, logFormat: options.LogFormat, progress: progressMode(options.Progress)}
 	switch args.format {
 	case formatJSON, formatSQLite:
 	default:
