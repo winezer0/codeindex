@@ -27,15 +27,15 @@ func TestValidateNodeIdentity(t *testing.T) {
 	}{
 		{name: "matching scope", node: &basetypes.Node{ID: canonical("scope-a"), ScopeID: "scope-a"}},
 		{name: "mismatched scope", node: &basetypes.Node{ID: canonical("scope-a"), ScopeID: "scope-b"}, wantErr: true},
-		{name: "opaque legacy ID", node: &basetypes.Node{ID: "main.go::Run", ScopeID: "scope-a"}},
+		{name: "malformed canonical ID", node: &basetypes.Node{ID: "NODE::legacy", ScopeID: "scope-a"}, wantErr: true},
 		{name: "unscoped node", node: &basetypes.Node{ID: canonical("scope-a")}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			err := ValidateNodeIdentity(test.node)
 			if test.wantErr {
-				if !errors.Is(err, ErrNodeIdentityScope) {
-					t.Fatalf("error = %v, want ErrNodeIdentityScope", err)
+				if !errors.Is(err, ErrNodeIdentityScope) && !errors.Is(err, ErrNodeIdentityInvalid) {
+					t.Fatalf("error = %v, want node identity validation error", err)
 				}
 				return
 			}

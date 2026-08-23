@@ -198,6 +198,7 @@ func mergeQueryStats(left, right QueryStats) QueryStats {
 	left.ExpandedEdgeKinds += right.ExpandedEdgeKinds
 	left.UnresolvedEdges += right.UnresolvedEdges
 	left.ProjectionEdges += right.ProjectionEdges
+	left.CandidateBranches += right.CandidateBranches
 	if right.MaxFanout > left.MaxFanout {
 		left.MaxFanout = right.MaxFanout
 	}

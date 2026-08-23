@@ -144,14 +144,14 @@ func TestReceiverCandidateScopeMatchesFailsClosedForIncompleteIdentity(t *testin
 	}
 }
 
-func TestReceiverMatchedCandidateAllowsOnlyUniqueIdentitylessCandidate(t *testing.T) {
+func TestReceiverMatchedCandidateRejectsIdentitylessCandidates(t *testing.T) {
 	ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{
 		"caller": {ID: "caller", Kind: basetypes.KindFunction},
 	}}
 	edge := &basetypes.Edge{From: "caller"}
 	unique := &basetypes.Node{ID: "unique", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Worker"}
-	if got := receiverMatchedCandidate(ctx, []*basetypes.Node{unique}, "Worker", edge); got != unique {
-		t.Fatal("one identity-less candidate should remain resolvable")
+	if got := receiverMatchedCandidate(ctx, []*basetypes.Node{unique}, "Worker", edge); got != nil {
+		t.Fatal("identity-less candidate must not be confirmed")
 	}
 	other := &basetypes.Node{ID: "other", Kind: basetypes.KindMethod, Name: "Run", TypeName: "Worker"}
 	if got := receiverMatchedCandidate(ctx, []*basetypes.Node{unique, other}, "Worker", edge); got != nil {
@@ -384,8 +384,8 @@ func TestResolveMethodCall_ReceiverVariableInstantiationMatchesInheritedMethod(t
 	}
 }
 
-// TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge verifies that a variable receiver can promote a bound weak call edge.
-func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T) {
+// TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence verifies that incomplete identity does not confirm a weak call edge.
+func TestResolveMethodCall_ReceiverVariableKeepsCandidateEvidence(t *testing.T) {
 	store := newTestStore()
 	caller := &basetypes.Node{ID: "method_run_iface", Kind: basetypes.KindMethod, Name: "runByInterface", FilePath: "FuncCall.js", TypeName: "FuncCall"}
 	local := &basetypes.Node{ID: "local_runner", Kind: basetypes.KindLocal, Name: "runner", FilePath: "FuncCall.js", StartLine: 11}
@@ -412,14 +412,14 @@ func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T)
 
 	count := mustResolveAll(t, New(store))
 	if count != 1 {
-		t.Fatalf("expected receiver variable promotion, got %d", count)
+		t.Fatalf("unique weak receiver evidence should materialize an inferred edge, got %d", count)
 	}
 	resolved := findEdge(store, caller.ID, target.ID, basetypes.EdgeCalls)
-	if resolved == nil {
-		t.Fatal("promoted receiver variable edge should keep target")
+	if resolved == nil || resolved.To != target.ID {
+		t.Fatal("candidate receiver edge should keep its target boundary")
 	}
-	if resolved.Origin != basetypes.OriginASTResolved {
-		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
+	if resolved.Origin != basetypes.OriginASTInferred {
+		t.Fatalf("expected ast_inferred origin, got %s", resolved.Origin)
 	}
 }
 

@@ -148,6 +148,7 @@ type QueryStats struct {
 	UnresolvedEdges   int
 	ProjectionEdges   int
 	ProjectionInputs  int
+	CandidateBranches int
 	TruncationReasons []string
 }
 

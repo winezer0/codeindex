@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
@@ -252,10 +253,28 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		Meta:     syntheticNodeMeta(basetypes.SourceStd, map[string]any{"external_call": true}),
 	}
 	fallback := ctx.nodeByID[edge.From]
+	if fallback == nil {
+		var err error
+		fallback, err = graph_store.ReadNodeStrict(ctx.context, r.graph, edge.From)
+		if err != nil {
+			return false, err
+		}
+	}
 	if fallback != nil {
 		node.ScopeID = fallback.ScopeID
 	}
 	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if node.ScopeID == "" && registry != nil {
+		scopes, err := registry.ListScopesContext(ctx.context, scope.ScopeFilter{})
+		if err != nil {
+			return false, err
+		}
+		if len(scopes) > 0 {
+			// A scoped graph cannot publish an external node without caller scope.
+			// Keep the unresolved edge and its candidate evidence instead.
+			return false, nil
+		}
+	}
 	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
 		return false, err
 	}

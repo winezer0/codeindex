@@ -3,6 +3,7 @@ package graph_store
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/winezer0/parser/basetypes"
 )
@@ -16,14 +17,23 @@ var ErrProjectionEdgePersistence = errors.New("query projection edge cannot be p
 // ErrNodeIdentityScope identifies a canonical node ID whose scope disagrees with the node record.
 var ErrNodeIdentityScope = errors.New("node ID scope does not match node scope")
 
-// ValidateNodeIdentity checks the scope embedded in canonical IDs when a node is scoped.
-// Opaque legacy IDs remain accepted for unscoped and compatibility-only graph fixtures.
+// ErrNodeIdentityInvalid identifies a node ID that is not in the canonical ToNode format.
+var ErrNodeIdentityInvalid = errors.New("node ID is not canonical")
+
+// ValidateNodeIdentity checks canonical IDs with matching scope when an ID uses the ToNode namespace.
 func ValidateNodeIdentity(node *basetypes.Node) error {
 	if node == nil || node.ScopeID == "" || node.ID == "" {
 		return nil
 	}
+	if !strings.HasPrefix(node.ID, basetypes.ResolvedNodePrefix) &&
+		!strings.HasPrefix(node.ID, basetypes.UnresolvedNodePrefix) {
+		return nil
+	}
 	parsed := basetypes.ParseToNode(node.ID)
 	if parsed.ID == "" {
+		return fmt.Errorf("%w: id=%q", ErrNodeIdentityInvalid, node.ID)
+	}
+	if node.ScopeID == "" {
 		return nil
 	}
 	if parsed.ScopeID != node.ScopeID {

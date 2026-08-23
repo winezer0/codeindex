@@ -21,9 +21,9 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 		return false, nil
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
-	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
+	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		e.Origin = basetypes.OriginASTResolved
+		e.Origin = origin
 		return true, nil
 	}
 	if spec, ok := lookupStdlibReceiverMethod(e, receiverType, methodName); ok {
@@ -165,9 +165,9 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 		return false
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
-	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
+	if candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		e.Origin = basetypes.OriginASTResolved
+		e.Origin = origin
 		return true
 	}
 	return false
@@ -222,68 +222,85 @@ func edgeReceiverType(e *basetypes.Edge) string {
 }
 
 func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) *basetypes.Node {
+	candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, edge)
+	if origin != basetypes.OriginASTResolved {
+		return nil
+	}
+	return candidate
+}
+
+func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) (*basetypes.Node, string) {
 	var best *basetypes.Node
 	bestRank := int(^uint(0) >> 1)
+	bestOrigin := ""
 	ambiguous := false
-	allowUniqueUnscoped := uniqueReceiverCandidate(candidates, receiverType)
+	allowWeak := uniqueWeakReceiverCandidate(ctx, candidates, receiverType, edge)
 	for _, c := range candidates {
 		if c == nil || c.Kind != basetypes.KindMethod {
 			continue
 		}
-		rank, ok := receiverCandidateRank(ctx, c, receiverType, edge, allowUniqueUnscoped)
+		rank, origin, ok := receiverCandidateRank(ctx, c, receiverType, edge, allowWeak)
 		if ok && rank < bestRank {
 			best = c
 			bestRank = rank
+			bestOrigin = origin
 			ambiguous = false
 		} else if ok && rank == bestRank && best != nil && c.ID != best.ID {
 			ambiguous = true
 		}
 	}
 	if ambiguous {
-		return nil
+		return nil, ""
 	}
-	return best
+	return best, bestOrigin
 }
 
-func receiverCandidateRank(ctx *ResolverContext, candidate *basetypes.Node, receiverType string, edge *basetypes.Edge, allowUniqueUnscoped bool) (int, bool) {
+func receiverCandidateRank(ctx *ResolverContext, candidate *basetypes.Node, receiverType string, edge *basetypes.Edge, allowWeak bool) (int, string, bool) {
 	if candidate == nil {
-		return 0, false
+		return 0, "", false
 	}
 	candidateType := simpleTypeName(candidate.TypeName)
 	receiverType = simpleTypeName(receiverType)
 	if candidateType == "" || receiverType == "" {
-		return 0, false
+		return 0, "", false
 	}
 	if candidateType == receiverType {
-		if !receiverCandidateScopeMatches(ctx, edge, candidate, receiverType) && !allowUniqueUnscoped {
-			return 0, false
+		if receiverCandidateScopeMatches(ctx, edge, candidate, receiverType) {
+			return 0, basetypes.OriginASTResolved, true
 		}
-		return 0, true
+		if allowWeak {
+			return 1000, basetypes.OriginASTInferred, true
+		}
+		return 0, "", false
 	}
 	if depth, ok := ctx.promotedMethodDepth(edge, receiverType, candidate); ok {
 		// The concrete embedding path already proves the candidate's package
 		// identity. Reapplying caller-package filtering would reject valid
 		// cross-package promotion.
-		return depth, true
+		return depth, basetypes.OriginASTResolved, true
 	}
 	// An explicit inheritance edge is stronger than incomplete package
 	// metadata. The graph already proves this candidate belongs to the
 	// receiver's type hierarchy, so do not discard it merely because the
 	// parent node comes from another package or an older record lacks scope.
 	if receiverHasAncestor(ctx, receiverType, candidateType, map[string]bool{}) {
-		return 1000, true
+		return 1000, basetypes.OriginASTResolved, true
 	}
-	return 0, false
+	return 0, "", false
 }
 
-func uniqueReceiverCandidate(candidates []*basetypes.Node, receiverType string) bool {
-	want := simpleTypeName(receiverType)
-	if want == "" {
+func uniqueWeakReceiverCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) bool {
+	if ctx == nil || edge == nil || receiverType == "" || qualifiedReceiverPackage(receiverType) != "" {
+		return false
+	}
+	caller := ctx.nodeByID[edge.From]
+	if caller == nil || caller.ScopeID != "" || pkgName(caller) != "" {
 		return false
 	}
 	count := 0
 	for _, candidate := range candidates {
-		if candidate != nil && candidate.Kind == basetypes.KindMethod && simpleTypeName(candidate.TypeName) == want {
+		if candidate != nil && candidate.Kind == basetypes.KindMethod &&
+			simpleTypeName(candidate.TypeName) == simpleTypeName(receiverType) {
 			count++
 		}
 	}
@@ -302,8 +319,10 @@ func receiverCandidateScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, c
 	}
 	caller := ctx.nodeByID[edge.From]
 	if caller == nil {
-		return qualifiedReceiverPackage(rawReceiverType) == pkgName(candidate) ||
-			(candidate.ScopeID == "" && pkgName(candidate) == "")
+		qualifier := qualifiedReceiverPackage(rawReceiverType)
+		candidatePkg := pkgName(candidate)
+		return qualifier != "" && candidatePkg != "" &&
+			(candidatePkg == qualifier || strings.HasSuffix(candidatePkg, "."+qualifier))
 	}
 	if qualifier := qualifiedReceiverPackage(rawReceiverType); qualifier != "" {
 		candidatePkg := pkgName(candidate)
@@ -312,21 +331,17 @@ func receiverCandidateScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, c
 		}
 	}
 	if caller.ScopeID != "" {
-		// A complete caller scope must match a complete candidate scope. A
-		// candidate without scope identity is not safe to accept as a legacy
-		// fallback because same-named types can exist in another repository.
+		// A complete caller scope must match a complete candidate scope.
 		return candidate.ScopeID != "" && caller.ScopeID == candidate.ScopeID
 	}
 	callerPkg := pkgName(caller)
-	candidatePkg := pkgName(candidate)
 	if callerPkg != "" {
+		candidatePkg := pkgName(candidate)
 		return candidatePkg != "" && callerPkg == candidatePkg
 	}
-	// With neither scope nor package identity available, only identity-less
-	// candidates may proceed. receiverMatchedCandidate still applies direct
-	// method precedence and rejects same-depth ambiguity, so this is a
-	// conservative compatibility fallback rather than a name-only guess.
-	return candidate.ScopeID == "" && candidatePkg == ""
+	// Without scope or package identity, the receiver type alone is not enough
+	// to confirm a method target. The caller keeps candidate evidence instead.
+	return false
 }
 
 func qualifiedReceiverPackage(receiverType string) string {

@@ -1264,6 +1264,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Deleted files are removed from staging without being treated as parse failures. Any hard parse, resolver, staging, or publication error returns before the published graph is changed.
 - The SQLite shadow path republishes the repository graph and generated bindings plus the complete current file-mtime ledger. A future sidecar-specific incremental policy may narrow the replacement scope further; it is not silently assumed here.
 
+## 2026-08-23 removal of receiver and ID compatibility fallbacks
+
+- Canonical `NODE::` and `UNRS::` IDs are validated at scoped graph write boundaries; malformed canonical IDs are rejected. Non-ToNode application/test IDs remain opaque identifiers, not historical ToNode formats, and no database migration or ID backfill is performed.
+- Receiver matching no longer upgrades an identity-less unique candidate to `OriginASTResolved`. A unique structured weak candidate may be materialized with `OriginASTInferred`; ambiguous or identity-free evidence remains a candidate boundary.
+- Standard-library receiver materialization now loads the caller node when the resolver snapshot does not contain it. A scoped graph without caller scope no longer receives a scope-less synthetic external node; the edge remains unresolved/candidate evidence.
+- Audit call-path expansion records a `candidate_budget` gap and `QueryStats.CandidateBranches` when candidate IDs are capped, while continuing the materialized branches. Persisted unresolved targets and edge indexes are unchanged.
+
 ## 2026-08-22 resolver re-exports, catalog expansion, and boundary audit
 
 - JavaScript/TypeScript named re-exports now preserve both exported alias and imported symbol in structured edge metadata. Resolver traversal follows only exact relative module files, supported extensions, and unique directory indexes; extension ambiguity and re-export cycles remain unresolved.

@@ -35,10 +35,15 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 			}
 			if repoutils.IsUnresolvedTarget(edge.To) {
 				addGap(dynamicGap(edge, id, targetID, reverseDirection, "unresolved_symbol", policy))
-				candidates, candidateErr := t.candidateCallPathEdges(ctx, edge, reverseDirection, policy)
+				candidates, candidateTruncated, candidateErr := t.candidateCallPathEdges(ctx, edge, reverseDirection, policy)
 				if candidateErr != nil {
 					return nil, depth, work, candidateErr
 				}
+				if candidateTruncated {
+					result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "candidate_budget")
+					addGap(CallPathGap{Code: "candidate_budget", From: edge.From, To: edge.To, BreakpointNodeID: id, TargetNodeID: targetID, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), CandidateNodeIDs: CandidateNodeIDsFromEdge(edge), CandidateEvidence: CandidateEvidenceFromEdge(edge), BoundaryEdge: edge, Confidence: callPathBoundaryConfidence(edge), Truncated: true, LowerBound: intPointer(depth + 1)})
+				}
+				result.Stats.CandidateBranches += len(candidates)
 				for _, candidate := range candidates {
 					if !t.consumeEdge(candidate, policy, result, id, targetID, depth+oppositeDepth, addGap) {
 						return nil, depth, work, nil
@@ -106,23 +111,24 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 	return next, depth + 1, work, nil
 }
 
-func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *basetypes.Edge, reverse bool, policy CallPathPolicy) ([]*basetypes.Edge, error) {
+func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *basetypes.Edge, reverse bool, policy CallPathPolicy) ([]*basetypes.Edge, bool, error) {
 	// Reverse traversal cannot safely materialize predecessors from a forward
 	// unresolved target. It keeps the boundary as evidence and only forward
 	// audit traversal follows structured candidate IDs.
 	if reverse || edge == nil || !containsResolutionState(policy.Confidence.States, StatePotential) {
-		return nil, nil
+		return nil, false, nil
 	}
 	ids := CandidateNodeIDsFromEdge(edge)
 	if len(ids) == 0 {
-		return nil, nil
+		return nil, false, nil
 	}
+	truncated := len(ids) > policy.MaxCandidateBranches
 	if len(ids) > policy.MaxCandidateBranches {
 		ids = ids[:policy.MaxCandidateBranches]
 	}
 	nodes, err := t.nodesByIDs(ctx, ids)
 	if err != nil {
-		return nil, err
+		return nil, truncated, err
 	}
 	result := make([]*basetypes.Edge, 0, len(ids))
 	for _, id := range ids {
@@ -135,7 +141,7 @@ func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *baset
 		clone.Meta[QueryCandidateBranchMeta] = true
 		result = append(result, &clone)
 	}
-	return result, nil
+	return result, truncated, nil
 }
 
 type callPathCandidate struct {

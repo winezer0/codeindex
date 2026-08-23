@@ -243,6 +243,12 @@ func TestCallPathTracerCandidateBranchLimitPreservesBoundary(t *testing.T) {
 	if gap == nil || len(gap.CandidateNodeIDs) != 2 {
 		t.Fatalf("result = %+v, want unresolved evidence for both candidates", result)
 	}
+	if budgetGap := findCallPathGap(result, "candidate_budget"); budgetGap == nil || !budgetGap.Truncated {
+		t.Fatalf("result = %+v, want candidate-budget diagnostic", result)
+	}
+	if result.Stats.CandidateBranches != 1 {
+		t.Fatalf("candidate branches = %d, want one materialized branch", result.Stats.CandidateBranches)
+	}
 }
 
 func TestCallPathTracerGapMatrix(t *testing.T) {
