@@ -40,6 +40,11 @@ func TestContextContractSnapshotIncludesExtractorVersions(t *testing.T) {
 	if got := contextContractSnapshot(); !strings.Contains(got, `"extractors"`) {
 		t.Fatalf("snapshot missing extractor versions: %s", got)
 	}
+	for _, key := range []string{`"import_semantics"`, `"resolver_rules"`, `"standard_library"`, `"external_api_catalog"`} {
+		if !strings.Contains(contextContractSnapshot(), key) {
+			t.Fatalf("snapshot missing cache identity component %s", key)
+		}
+	}
 }
 
 func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {

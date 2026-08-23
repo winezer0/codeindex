@@ -7,13 +7,17 @@ import (
 	"reflect"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/parser/langmeta/stdlib"
 	"go.uber.org/zap"
 )
 
 const (
 	// ContextContractVersion changes when parser/indexer identity semantics change.
-	ContextContractVersion = 2
+	ContextContractVersion = 3
 	contextContractKey     = "__codeindex_context_contract"
+	importSemanticsVersion = 1
+	resolverRulesVersion   = 1
+	externalAPICatalogVersion = 1
 )
 
 // extractorVersions is bumped when a language extractor changes the shape or
@@ -26,8 +30,12 @@ var extractorVersions = map[string]int{
 }
 
 type contextContractMetadata struct {
-	Contract   int            `json:"__codeindex_context_contract"`
-	Extractors map[string]int `json:"extractors"`
+	Contract            int            `json:"__codeindex_context_contract"`
+	Extractors          map[string]int `json:"extractors"`
+	ImportSemantics     int            `json:"import_semantics"`
+	ResolverRules       int            `json:"resolver_rules"`
+	StandardLibrary     int            `json:"standard_library"`
+	ExternalAPICatalog  int            `json:"external_api_catalog"`
 }
 
 // ContextContractStale reports whether persisted metadata requires a full rebuild.
@@ -36,13 +44,22 @@ func ContextContractStale(stored string) bool {
 	if stored == "" || json.Unmarshal([]byte(stored), &versions) != nil {
 		return true
 	}
-	return versions.Contract != ContextContractVersion || !reflect.DeepEqual(versions.Extractors, extractorVersions)
+	return versions.Contract != ContextContractVersion ||
+		!reflect.DeepEqual(versions.Extractors, extractorVersions) ||
+		versions.ImportSemantics != importSemanticsVersion ||
+		versions.ResolverRules != resolverRulesVersion ||
+		versions.StandardLibrary != stdlib.CatalogVersion ||
+		versions.ExternalAPICatalog != externalAPICatalogVersion
 }
 
 func contextContractSnapshot() string {
 	data, err := json.Marshal(contextContractMetadata{
-		Contract:   ContextContractVersion,
-		Extractors: extractorVersions,
+		Contract:           ContextContractVersion,
+		Extractors:         extractorVersions,
+		ImportSemantics:    importSemanticsVersion,
+		ResolverRules:      resolverRulesVersion,
+		StandardLibrary:    stdlib.CatalogVersion,
+		ExternalAPICatalog: externalAPICatalogVersion,
 	})
 	if err != nil {
 		return "{}"
