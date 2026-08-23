@@ -90,6 +90,13 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 	}
 }
 
+func TestEmbeddedFingerprintIsStableAndNonEmpty(t *testing.T) {
+	first := EmbeddedFingerprint()
+	if first == "" || first == "unavailable" || first != EmbeddedFingerprint() {
+		t.Fatalf("embedded fingerprint = %q", first)
+	}
+}
+
 func TestIsBuiltinTargetMatchesRegisteredMethods(t *testing.T) {
 	tests := []struct {
 		name   string

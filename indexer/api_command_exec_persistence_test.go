@@ -333,7 +333,9 @@ func runFrameworkRouteCommandFixture(t *testing.T, fixture frameworkRouteCommand
 
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
-	idx, err := New(store, registry, DefaultConfig(), zap.NewNop())
+	cfg := DefaultConfig()
+	cfg.DisableSemanticEnrichment = true
+	idx, err := New(store, registry, cfg, zap.NewNop())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = idx.Close() })
 	idx.Phase0PreScan(root)

@@ -10,7 +10,9 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 	if revision.ProjectionRevision != 17 || revision.ParserContractRevision != ParserContractRevision {
 		t.Fatalf("revision = %#v", revision)
 	}
-	if revision.StdlibCatalogRevision == 0 || revision.ExternalAPICatalogRevision == 0 {
+	if revision.StdlibCatalogRevision == 0 || revision.ExternalAPICatalogRevision == 0 ||
+		revision.ResolverRuleFingerprint == "" || revision.StdlibCatalogFingerprint == "" ||
+		revision.ExternalAPICatalogFingerprint == "" {
 		t.Fatalf("catalog revisions = %#v", revision)
 	}
 	for _, language := range []string{"go", "javascript", "typescript"} {
@@ -29,6 +31,9 @@ func TestCacheKeyChangesWithAnyRevisionInput(t *testing.T) {
 		func() Revision { value := base; value.ResolverRuleRevision++; return value }(),
 		func() Revision { value := base; value.StdlibCatalogRevision++; return value }(),
 		func() Revision { value := base; value.ExternalAPICatalogRevision++; return value }(),
+		func() Revision { value := base; value.ResolverRuleFingerprint += "x"; return value }(),
+		func() Revision { value := base; value.StdlibCatalogFingerprint += "x"; return value }(),
+		func() Revision { value := base; value.ExternalAPICatalogFingerprint += "x"; return value }(),
 	}
 	for i, candidate := range cases {
 		if base.Equal(candidate) {
@@ -48,5 +53,12 @@ func TestContractSnapshotRoundTrip(t *testing.T) {
 	}
 	if metadata.ParserContractRevision != ParserContractRevision {
 		t.Fatalf("contract = %#v", metadata)
+	}
+}
+
+func TestContractStaleRejectsUnknownFields(t *testing.T) {
+	snapshot := ContractSnapshot()
+	if ContractStale(snapshot[:len(snapshot)-1]+`,"future":1}`) == false {
+		t.Fatal("contract with an unknown field was accepted")
 	}
 }

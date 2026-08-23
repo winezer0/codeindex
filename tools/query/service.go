@@ -84,7 +84,7 @@ func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTr
 	defer s.callPathMu.Unlock()
 	revision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
 	if err != nil {
-		return nil, wrapBackendError("projection_revision", err)
+		return nil, wrapBackendError("analysis_revision", err)
 	}
 	if !s.queryReady || !s.queryRevision.Equal(revision) {
 		engine, buildErr := graphquery.NewContextQueryEngine(ctx, s.store)

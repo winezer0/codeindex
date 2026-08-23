@@ -3,6 +3,7 @@ package graphquery
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -130,6 +131,16 @@ func expandedKinds(policy Policy) []basetypes.EdgeKind {
 type QueryEngine struct {
 	view             *GraphView
 	projectionInputs int
+	analysisRevision analysiscontract.Revision
+}
+
+// AnalysisRevision returns the complete cache identity bound to this query
+// engine and its projection inputs.
+func (e *QueryEngine) AnalysisRevision() analysiscontract.Revision {
+	if e == nil {
+		return analysiscontract.Revision{}
+	}
+	return e.analysisRevision
 }
 
 // CallPathTracer reuses the engine's canonical graph view for call-path traces.
@@ -142,10 +153,16 @@ func (e *QueryEngine) CallPathTracer() *CallPathTracer {
 
 func newContextQueryEngine(reader graph_store.ContextQueryReader, projectors ...ContextProjector) *QueryEngine {
 	inputs := 0
+	revision := analysiscontract.Current(0)
 	for _, projector := range projectors {
 		if dispatch, ok := projector.(*DispatchProjector); ok {
 			inputs += dispatch.InputCount()
+			revision = dispatch.AnalysisRevision()
 		}
 	}
-	return &QueryEngine{view: newContextGraphView(reader, projectors...), projectionInputs: inputs}
+	return &QueryEngine{
+		view:             newContextGraphView(reader, projectors...),
+		projectionInputs: inputs,
+		analysisRevision: revision,
+	}
 }

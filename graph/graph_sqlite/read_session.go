@@ -288,6 +288,13 @@ func (r *readSessionReader) ProjectionRevisionContext(ctx context.Context) (uint
 	}
 	return r.revision, nil
 }
+func (r *readSessionReader) ValidateAnalysisContractContext(ctx context.Context) error {
+	ctx, err := r.bind(ctx)
+	if err != nil {
+		return err
+	}
+	return r.store.ValidateAnalysisContractContext(ctx)
+}
 func (r *readSessionReader) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	ctx, err := r.bind(ctx)
 	if err != nil {
@@ -305,4 +312,5 @@ func (r *readSessionReader) ProjectionInputsContext(ctx context.Context) ([]*bas
 
 var _ graph_store.ContextReader = (*readSessionReader)(nil)
 var _ graph_store.ContextProjectionSnapshotReader = (*readSessionReader)(nil)
+var _ graph_store.ContextAnalysisContractValidator = (*readSessionReader)(nil)
 var _ graph_store.ScopedImportBindingReader = (*readSessionReader)(nil)

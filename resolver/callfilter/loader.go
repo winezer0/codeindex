@@ -2,7 +2,9 @@ package callfilter
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"strings"
@@ -14,6 +16,16 @@ import (
 
 //go:embed rules/*.yaml
 var ruleFiles embed.FS
+
+// EmbeddedFingerprint identifies the exact embedded resolver rule content.
+func EmbeddedFingerprint() string {
+	data, err := ruleFiles.ReadFile("rules/low_value_calls.yaml")
+	if err != nil {
+		return "unavailable"
+	}
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:])
+}
 
 type ruleDocument struct {
 	Version int    `yaml:"version"`

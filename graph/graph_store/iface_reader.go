@@ -102,6 +102,12 @@ type ContextProjectionRevisionReader interface {
 	ProjectionRevisionContext(context.Context) (uint64, error)
 }
 
+// ContextAnalysisContractValidator rejects persisted graph data produced by a
+// different parser/resolver contract before a query projection is built.
+type ContextAnalysisContractValidator interface {
+	ValidateAnalysisContractContext(context.Context) error
+}
+
 // ErrContextReaderUnavailable identifies a backend that cannot honor
 // cancellation or return backend read errors through the context contract.
 var ErrContextReaderUnavailable = errors.New("graph store: context reader unavailable")

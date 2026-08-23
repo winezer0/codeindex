@@ -222,6 +222,12 @@ func open(path string, readOnly bool) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("sqlite prepare: %w", err)
 	}
+	if readOnly {
+		if err := s.ValidateAnalysisContractContext(context.Background()); err != nil {
+			_ = db.Close()
+			return nil, err
+		}
+	}
 	// In-memory databases have no WAL file to drain, so the periodic
 	// checkpoint is pointless there (and would leak a goroutine per
 	// short-lived test store). Only run it for on-disk stores.
