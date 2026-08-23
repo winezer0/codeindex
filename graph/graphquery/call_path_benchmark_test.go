@@ -83,6 +83,28 @@ func BenchmarkCallPathShapes(b *testing.B) {
 	}
 }
 
+func BenchmarkCandidateCallPath(b *testing.B) {
+	graph, unresolved := benchmarkCandidateCallPathGraph()
+	tracer := newCallPathTracer(newContextGraphView(graph))
+	policy := CallPathPolicy{
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}},
+		MaxDepth:   4, MaxPaths: 4, ScanBudget: 100, MaxStates: 100, MaxCandidateBranches: 8,
+	}
+	var result CallPathResult
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		var err error
+		result, err = tracer.Trace(context.Background(), "source", "sink", policy)
+		if err != nil || len(result.PotentialPaths) == 0 {
+			b.Fatalf("Trace(%s) = %+v, %v", unresolved, result, err)
+		}
+	}
+	b.ReportMetric(float64(result.Stats.VisitedStates), "states/op")
+	b.ReportMetric(float64(result.Stats.TraversedEdges), "edges/op")
+	b.ReportMetric(float64(result.Stats.CandidateBranches), "candidates/op")
+}
+
 func TestCallPathScanBaselines(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -110,6 +132,46 @@ func TestCallPathScanBaselines(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCandidateCallPathBaseline(t *testing.T) {
+	graph, _ := benchmarkCandidateCallPathGraph()
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "sink", CallPathPolicy{
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}},
+		MaxDepth:   4, MaxPaths: 4, ScanBudget: 100, MaxStates: 100, MaxCandidateBranches: 8,
+	})
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	confirmed := 0
+	for _, path := range result.Paths {
+		if path.State == StateConfirmed {
+			confirmed++
+		}
+	}
+	if confirmed != 0 || len(result.PotentialPaths) != 1 {
+		t.Fatalf("confirmed=%d potential=%d, want 0/1", confirmed, len(result.PotentialPaths))
+	}
+	if result.Stats.CandidateBranches != 1 || result.Stats.VisitedStates != 3 || result.Stats.TraversedEdges != 3 {
+		t.Fatalf("stats = %+v, want one candidate branch, three states, and three traversed edges", result.Stats)
+	}
+}
+
+func benchmarkCandidateCallPathGraph() (*graph_memory.Graph, string) {
+	graph := graph_memory.New()
+	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "candidate", ScopeID: "source"}).ToNodeID()
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{
+		{ID: "source", Kind: basetypes.KindFunction},
+		{ID: "candidate", Kind: basetypes.KindFunction},
+		{ID: "sink", Kind: basetypes.KindFunction},
+	}, []*basetypes.Edge{
+		{
+			From: "source", To: unresolved, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched,
+			Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: "import_path", Reason: "baseline"}}},
+		},
+		{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+	})
+	return graph, unresolved
 }
 
 func benchmarkHighFanoutGraph() *graph_memory.Graph {
