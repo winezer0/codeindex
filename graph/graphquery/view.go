@@ -9,6 +9,10 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// QueryCandidateBranchMeta marks a transient candidate edge materialized only
+// for one query; it is never persisted.
+const QueryCandidateBranchMeta = "query_candidate_branch"
+
 // GraphView merges persisted graph edges with optional query-time projections.
 type GraphView struct {
 	contextReader graph_store.ContextQueryReader
@@ -43,7 +47,66 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 			edges = append(edges, filterEdges(projected, policy)...)
 		}
 	}
+	edges = expandPotentialEdges(ctx, v.contextReader, edges, policy)
 	return uniqueEdges(edges), nil
+}
+
+// expandPotentialEdges materializes candidate targets only in the query view.
+// The persisted unresolved edge remains untouched; each clone is explicitly
+// marked so path results remain potential rather than confirmed.
+func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryReader, edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {
+	if reader == nil || !containsResolutionState(policy.Confidence.States, StatePotential) {
+		return edges
+	}
+	const maxCandidates = 8
+	out := append([]*basetypes.Edge(nil), edges...)
+	for _, edge := range edges {
+		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		ids := CandidateNodeIDsFromEdge(edge)
+		if len(ids) == 0 {
+			continue
+		}
+		if len(ids) > maxCandidates {
+			ids = ids[:maxCandidates]
+		}
+		nodes, err := reader.GetNodesByIDsContext(ctx, ids)
+		if err != nil {
+			continue
+		}
+		for _, id := range ids {
+			if id == "" || nodes[id] == nil {
+				continue
+			}
+			clone := *edge
+			clone.To = id
+			clone.Meta = cloneQueryMeta(edge.Meta)
+			clone.Meta[QueryCandidateBranchMeta] = true
+			out = append(out, &clone)
+		}
+	}
+	return out
+}
+
+func containsResolutionState(states []ResolutionState, wanted ResolutionState) bool {
+	for _, state := range states {
+		if state == wanted {
+			return true
+		}
+	}
+	return false
+}
+
+func cloneQueryMeta(meta map[string]any) map[string]any {
+	if len(meta) == 0 {
+		return make(map[string]any)
+	}
+	clone := make(map[string]any, len(meta)+1)
+	for key, value := range meta {
+		clone[key] = value
+	}
+	return clone
 }
 
 // IncomingContext returns incoming edges and preserves backend query errors.

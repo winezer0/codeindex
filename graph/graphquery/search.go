@@ -43,6 +43,14 @@ func (e *QueryEngine) executeQuery(ctx context.Context, request QueryRequest) Qu
 	result.Stats.ExpandedEdgeKinds = len(expandedKinds(policy))
 	result.Stats.ProjectionInputs = e.projectionInputs
 	result.Stats.VisitedStates = result.Visited
+	for index := range result.Paths {
+		if result.Paths[index].Confidence <= 0 {
+			result.Paths[index].Confidence = pathConfidence(result.Paths[index])
+		}
+		if result.Paths[index].State == "" {
+			result.Paths[index].State = derivePathState(result.Paths[index])
+		}
+	}
 	if result.Truncated {
 		code := "truncated"
 		message := "query traversal was bounded"
@@ -69,6 +77,20 @@ func (e *QueryEngine) executeQuery(ctx context.Context, request QueryRequest) Qu
 		})
 	}
 	return result
+}
+
+func derivePathState(path Path) ResolutionState {
+	state := StateConfirmed
+	for _, edge := range path.Edges {
+		edgeState := ResolutionStateOf(edge)
+		if edgeState == StatePotential {
+			return StatePotential
+		}
+		if edgeState == StateUnresolved {
+			state = StateUnresolved
+		}
+	}
+	return state
 }
 
 func firstQueryID(ids []string) string {

@@ -275,11 +275,19 @@ type CallPathRequest struct {
 	EdgeKinds            []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
 	IncludeRoutes        bool                 `json:"include_routes,omitempty"`
 	IncludeDispatch      *bool                `json:"include_dispatch,omitempty"`
-	MinTier              string               `json:"min_tier,omitempty"`
+	Confidence           ConfidenceFilter     `json:"confidence,omitempty"`
 	IncludeEvidenceEdges bool                 `json:"include_evidence_edges,omitempty"`
 	MaxDepth             int                  `json:"max_depth,omitempty"`
 	Limit                int                  `json:"limit,omitempty"`
 	ScanBudget           int                  `json:"scan_budget,omitempty"`
+}
+
+// ConfidenceFilter is the public query policy. Scores are derived from edge
+// Origin values by the graph query backend.
+type ConfidenceFilter struct {
+	MinConfidence  float64  `json:"min_confidence,omitempty"`
+	AllowedOrigins []string `json:"allowed_origins,omitempty"`
+	States         []string `json:"states,omitempty"`
 }
 
 // CallPathResult contains ordered node paths and call edges.
@@ -348,6 +356,7 @@ type GraphPath struct {
 	Edges        []EdgeInfo `json:"edges,omitempty"`
 	Explanations []string   `json:"explanations,omitempty"`
 	Confidence   float64    `json:"confidence,omitempty"`
+	State        string     `json:"state,omitempty"`
 	Truncated    bool       `json:"truncated,omitempty"`
 	LowerBound   *int       `json:"lower_bound"`
 }

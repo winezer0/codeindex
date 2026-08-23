@@ -31,6 +31,23 @@ const (
 	ReturnTopPaths ReturnMode = "top_paths"
 )
 
+// ResolutionState describes the query-time certainty of a relation.
+type ResolutionState string
+
+const (
+	StateConfirmed  ResolutionState = "confirmed"
+	StatePotential  ResolutionState = "potential"
+	StateUnresolved ResolutionState = "unresolved"
+)
+
+// ConfidenceFilter is the single query-time confidence policy. Confidence is
+// always derived from OriginScore; it is never persisted on graph edges.
+type ConfidenceFilter struct {
+	MinConfidence  float64
+	AllowedOrigins []string
+	States         []ResolutionState
+}
+
 // Policy controls edge filtering, projections, and traversal budgets.
 type Policy struct {
 	Profile            basetypes.FlowProfile
@@ -39,8 +56,7 @@ type Policy struct {
 	IncludeRoutes      bool
 	IncludeDispatch    bool
 	IncludeSpeculative bool
-	MinConfidence      float64
-	MinTier            string
+	Confidence         ConfidenceFilter
 	MaxDepth           int
 	MaxPaths           int
 	MaxFanout          int
@@ -65,6 +81,9 @@ type QueryRequest struct {
 type Path struct {
 	Nodes []string
 	Edges []*basetypes.Edge
+	// State is derived from the path edges and marks candidate propagation as
+	// potential without changing persisted edge identity.
+	State ResolutionState
 	// RelationContexts preserves query-time provenance for every path edge.
 	RelationContexts []RelationContext
 	// Confidence is the effective path confidence when seed candidates are involved.

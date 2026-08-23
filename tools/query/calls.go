@@ -16,6 +16,19 @@ type callStep struct {
 	depth int
 }
 
+func originsForMinTier(tier string) []string {
+	switch tier {
+	case basetypes.TierLSP:
+		return []string{basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch}
+	case basetypes.TierAST:
+		return []string{basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch, basetypes.OriginASTResolved}
+	case basetypes.TierHeuristic:
+		return []string{basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch, basetypes.OriginASTResolved, basetypes.OriginASTInferred, basetypes.OriginTextMatched, basetypes.OriginSpeculative}
+	default:
+		return nil
+	}
+}
+
 type callSearch struct {
 	service    *Service
 	ctx        context.Context
@@ -220,7 +233,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	}
 	policy := graphquery.CallPathPolicy{
 		AllowedKinds: req.EdgeKinds, IncludeRoutes: req.IncludeRoutes, IncludeDispatch: callPathIncludeDispatch(req.IncludeDispatch),
-		MinTier: req.MinTier, IncludeEvidenceEdges: req.IncludeEvidenceEdges,
+		Confidence: toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
 	}
 	tracer, err := s.newCallPathTracer(ctx)
@@ -248,7 +261,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		if !matched {
 			continue
 		}
-		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, LowerBound: traced.LowerBound}
+		converted := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State), LowerBound: traced.LowerBound}
 		for _, edge := range path.Edges {
 			converted.Edges = append(converted.Edges, edgeInfo(edge))
 			converted.Explanations = append(converted.Explanations, edgeDescription(edge.Kind))
@@ -279,6 +292,17 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		result.Gaps = append(result.Gaps, callPathGapInfo(gap))
 	}
 	return result, nil
+}
+
+func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
+	result := graphquery.ConfidenceFilter{MinConfidence: filter.MinConfidence, AllowedOrigins: append([]string(nil), filter.AllowedOrigins...)}
+	for _, state := range filter.States {
+		switch graphquery.ResolutionState(state) {
+		case graphquery.StateConfirmed, graphquery.StatePotential, graphquery.StateUnresolved:
+			result.States = append(result.States, graphquery.ResolutionState(state))
+		}
+	}
+	return result
 }
 
 func callPathIncludeDispatch(value *bool) bool {

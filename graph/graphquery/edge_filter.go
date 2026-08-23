@@ -16,8 +16,7 @@ func filterOptions(policy Policy) FilterOptions {
 		AllowedKinds:       policy.AllowedKinds,
 		AllowedFamilies:    policy.AllowedFamilies,
 		IncludeSpeculative: policy.IncludeSpeculative,
-		MinConfidence:      policy.MinConfidence,
-		MinTier:            policy.MinTier,
+		Confidence:         policy.Confidence,
 	}
 }
 

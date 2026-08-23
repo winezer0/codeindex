@@ -49,12 +49,8 @@ func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, n
 type FilterOptions struct {
 	AllowedKinds       []basetypes.EdgeKind
 	AllowedFamilies    []basetypes.RelationFamily
-	MinConfidence      float64
+	Confidence         ConfidenceFilter
 	IncludeSpeculative bool
-	OnlyPrecise        bool
-	MinTier            string
-	Origins            []string
-	Tiers              []string
 }
 
 // Decision is the result of evaluating one edge against query filters.
@@ -107,19 +103,7 @@ func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 	if !opts.IncludeSpeculative && isSpeculative(edge) {
 		return Decision{Reason: ReasonSpeculative}
 	}
-	if opts.MinTier != "" && !meetsMinTier(edge.Origin, opts.MinTier) {
-		return Decision{Reason: ReasonConfidence}
-	}
-	if opts.OnlyPrecise && !isPrecise(edge) {
-		return Decision{Reason: ReasonConfidence}
-	}
-	if len(opts.Origins) > 0 && !containsFilterString(opts.Origins, edge.Origin) {
-		return Decision{Reason: ReasonConfidence}
-	}
-	if len(opts.Tiers) > 0 && !containsFilterString(opts.Tiers, edge.ResolutionTier()) {
-		return Decision{Reason: ReasonConfidence}
-	}
-	if opts.MinConfidence > 0 && edgeConfidence(edge) < opts.MinConfidence {
+	if !ConfidenceAllows(edge, opts.Confidence) {
 		return Decision{Reason: ReasonConfidence}
 	}
 	allowed, configured := allowedKinds(opts)
@@ -129,19 +113,6 @@ func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 		}
 	}
 	return Decision{Allowed: true}
-}
-
-func meetsMinTier(origin, minimum string) bool {
-	ranks := map[string]int{
-		basetypes.TierHeuristic: 1,
-		basetypes.TierAST:       2,
-		basetypes.TierLSP:       3,
-	}
-	required, ok := ranks[minimum]
-	if !ok {
-		return false
-	}
-	return ranks[basetypes.OriginToTier(origin)] >= required
 }
 
 // ExpandedKinds returns the deterministic union of exact and family selectors.
@@ -197,13 +168,59 @@ func isSpeculative(edge *basetypes.Edge) bool {
 	return ok && value
 }
 
-func isPrecise(edge *basetypes.Edge) bool {
-	tier := edge.ResolutionTier()
-	return tier == basetypes.TierLSP || tier == basetypes.TierAST
-}
-
 func edgeConfidence(edge *basetypes.Edge) float64 {
 	return basetypes.OriginScore(edge.Origin, edge.Kind)
+}
+
+// ResolutionStateOf derives the query state without storing state on an edge.
+func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
+	if edge == nil {
+		return StateUnresolved
+	}
+	if edge.Meta != nil {
+		if candidate, ok := edge.Meta[QueryCandidateBranchMeta].(bool); ok && candidate {
+			return StatePotential
+		}
+	}
+	if basetypes.IsUnresolvedTarget(edge.To) {
+		if len(CandidateNodeIDsFromEdge(edge)) > 0 {
+			return StatePotential
+		}
+		return StateUnresolved
+	}
+	if edge.Origin != basetypes.OriginLSPResolved &&
+		edge.Origin != basetypes.OriginLSPDispatch &&
+		edge.Origin != basetypes.OriginASTResolved {
+		return StatePotential
+	}
+	return StateConfirmed
+}
+
+// ConfidenceAllows applies the unified origin, score, and state policy.
+func ConfidenceAllows(edge *basetypes.Edge, filter ConfidenceFilter) bool {
+	if edge == nil {
+		return false
+	}
+	if len(filter.AllowedOrigins) > 0 && !containsFilterString(filter.AllowedOrigins, edge.Origin) {
+		return false
+	}
+	if filter.MinConfidence > 0 && edgeConfidence(edge) < filter.MinConfidence {
+		return false
+	}
+	if len(filter.States) > 0 {
+		state := ResolutionStateOf(edge)
+		allowed := false
+		for _, candidate := range filter.States {
+			if candidate == state {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return false
+		}
+	}
+	return true
 }
 
 func allowedKinds(opts FilterOptions) (map[basetypes.EdgeKind]struct{}, bool) {

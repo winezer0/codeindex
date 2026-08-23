@@ -16,7 +16,7 @@ type CallPathPolicy struct {
 	AllowedKinds         []basetypes.EdgeKind
 	IncludeRoutes        bool
 	IncludeDispatch      bool
-	MinTier              string
+	Confidence           ConfidenceFilter
 	IncludeEvidenceEdges bool
 	MaxDepth             int
 	MaxPaths             int
@@ -28,6 +28,7 @@ type CallPath struct {
 	Nodes      []string
 	Edges      []*basetypes.Edge
 	Confidence float64
+	State      ResolutionState
 }
 
 // CallPathGap records incomplete reachability evidence without claiming that
@@ -182,6 +183,7 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 	result.Paths = enumerateShortestPaths(sourceID, targetID, best, forward, reverse, forwardParents, reverseNext, policy.MaxPaths)
 	for i := range result.Paths {
 		result.Paths[i].Confidence = callPathConfidence(result.Paths[i].Edges)
+		result.Paths[i].State = callPathState(result.Paths[i].Edges)
 	}
 	if len(result.Paths) >= policy.MaxPaths {
 		result.Truncated = true
@@ -190,6 +192,20 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 	}
 	result.PotentialPaths = potentialPathsFromGaps(sourceID, result.Gaps, forwardParents, forward)
 	return result, nil
+}
+
+func callPathState(edges []*basetypes.Edge) ResolutionState {
+	state := StateConfirmed
+	for _, edge := range edges {
+		edgeState := ResolutionStateOf(edge)
+		if edgeState == StatePotential {
+			return StatePotential
+		}
+		if edgeState == StateUnresolved {
+			state = StateUnresolved
+		}
+	}
+	return state
 }
 
 func distinctVisitedStates(forward, reverse map[string]int) int {
@@ -299,7 +315,7 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	if edge == nil {
 		return false
 	}
-	if policy.MinTier != "" && !meetsMinTier(edge.Origin, policy.MinTier) {
+	if !ConfidenceAllows(edge, policy.Confidence) {
 		return false
 	}
 	if len(policy.AllowedKinds) > 0 {
@@ -319,7 +335,7 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 
 func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, policy CallPathPolicy) CallPathGap {
 	code, reason := "filtered_edge", ""
-	if policy.MinTier != "" && !meetsMinTier(edge.Origin, policy.MinTier) {
+	if !ConfidenceAllows(edge, policy.Confidence) {
 		code = "low_confidence_filtered"
 	}
 	if code == "filtered_edge" && isDispatchEvidence(edge.Kind) {

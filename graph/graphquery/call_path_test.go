@@ -144,13 +144,70 @@ func TestCallPathTracerReportsTierAndCandidateEvidence(t *testing.T) {
 		{From: "source", To: "target", Kind: basetypes.EdgeReferences, Origin: basetypes.OriginTextMatched},
 	})
 	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{
-		MinTier: basetypes.TierLSP, IncludeEvidenceEdges: true, MaxDepth: 2, MaxPaths: 2, ScanBudget: 10,
+		Confidence: ConfidenceFilter{AllowedOrigins: []string{basetypes.OriginLSPResolved}}, IncludeEvidenceEdges: true, MaxDepth: 2, MaxPaths: 2, ScanBudget: 10,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
 	if len(result.Gaps) == 0 || result.Gaps[0].Code != "low_confidence_filtered" || len(result.Gaps[0].EvidenceEdges) != 1 {
 		t.Fatalf("result = %+v, want low-confidence evidence gap", result)
+	}
+}
+
+func TestQueryContextPropagatesCandidateBranchWithoutPersistedRetarget(t *testing.T) {
+	graph := graph_memory.New()
+	ctx := context.Background()
+	graph.AddBatchContext(ctx,
+		[]*basetypes.Node{callPathNode("source"), callPathNode("candidate"), callPathNode("sink")},
+		[]*basetypes.Edge{
+			{From: "source", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
+				Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: "import_path", Reason: "test"}}}},
+			{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+		})
+	engine, err := NewContextQueryEngine(ctx, graph)
+	if err != nil {
+		t.Fatalf("NewContextQueryEngine: %v", err)
+	}
+	result, err := engine.QueryContext(ctx, QueryRequest{
+		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
+		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths,
+			Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, MaxStates: 20},
+	})
+	if err != nil {
+		t.Fatalf("QueryContext: %v", err)
+	}
+	if len(result.Paths) != 1 {
+		t.Fatalf("paths = %+v, want one candidate path", result.Paths)
+	}
+	path := result.Paths[0]
+	if path.State != StatePotential || len(path.Edges) != 2 || path.Edges[0].To != "candidate" {
+		t.Fatalf("path = %+v, want potential candidate path", path)
+	}
+	stored, _ := graph.GetOutEdgesContext(ctx, "source")
+	if len(stored) != 1 || stored[0].To == "candidate" {
+		t.Fatalf("persisted edge was retargeted: %+v", stored)
+	}
+}
+
+func TestCallPathTracerPropagatesCandidateBranch(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false}.ToNodeID()
+	graph.AddBatchContext(ctx,
+		[]*basetypes.Node{callPathNode("source"), callPathNode("candidate"), callPathNode("sink")},
+		[]*basetypes.Edge{
+			{From: "source", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
+				Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: "import_path", Reason: "test"}}}},
+			{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+		})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20,
+	})
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(result.Paths) != 1 || result.Paths[0].State != StatePotential || result.Paths[0].Edges[0].To != "candidate" {
+		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
 	}
 }
 

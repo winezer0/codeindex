@@ -122,7 +122,16 @@ func extendPath(path Path, edge *basetypes.Edge, node string) Path {
 	nodes := append(append([]string(nil), path.Nodes...), node)
 	edges := append(append([]*basetypes.Edge(nil), path.Edges...), edge)
 	contexts := append(append([]RelationContext(nil), path.RelationContexts...), relationContext(edge))
-	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence}
+	state := path.State
+	if state == "" {
+		state = StateConfirmed
+	}
+	if edgeState := ResolutionStateOf(edge); edgeState == StatePotential {
+		state = StatePotential
+	} else if edgeState == StateUnresolved && state != StatePotential {
+		state = StateUnresolved
+	}
+	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence, State: state}
 }
 
 func reversePath(path Path) Path {
@@ -138,7 +147,7 @@ func reversePath(path Path) Path {
 	for i := range path.RelationContexts {
 		contexts[len(path.RelationContexts)-1-i] = path.RelationContexts[i]
 	}
-	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence}
+	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: path.Confidence, State: path.State}
 }
 
 func combinePaths(left, right Path) Path {
@@ -146,7 +155,13 @@ func combinePaths(left, right Path) Path {
 	nodes := append(append([]string(nil), left.Nodes...), right.Nodes[1:]...)
 	edges := append(append([]*basetypes.Edge(nil), left.Edges...), right.Edges...)
 	contexts := append(append([]RelationContext(nil), left.RelationContexts...), right.RelationContexts...)
-	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: minConfidence(pathConfidence(left), pathConfidence(right))}
+	state := left.State
+	if right.State == StatePotential || state == StatePotential {
+		state = StatePotential
+	} else if right.State == StateUnresolved || state == StateUnresolved {
+		state = StateUnresolved
+	}
+	return Path{Nodes: nodes, Edges: edges, RelationContexts: contexts, Confidence: minConfidence(pathConfidence(left), pathConfidence(right)), State: state}
 }
 
 func observeEdges(result *QueryResult, edges []*basetypes.Edge) {

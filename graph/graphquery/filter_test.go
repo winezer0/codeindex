@@ -32,7 +32,7 @@ func TestFilterEdgesOnlyPrecise(t *testing.T) {
 		{From: "a", To: "c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		{From: "a", To: "d", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred},
 	}
-	assert.Equal(t, edges[:2], FilterEdges(edges, FilterOptions{OnlyPrecise: true}))
+	assert.Equal(t, edges[:2], FilterEdges(edges, FilterOptions{Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed}}}))
 }
 
 func TestFilterEdgesOriginTierAndMinConfidence(t *testing.T) {
@@ -41,16 +41,16 @@ func TestFilterEdgesOriginTierAndMinConfidence(t *testing.T) {
 		{From: "a", To: "c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched},
 		{From: "a", To: "d", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPDispatch},
 	}
-	assert.Equal(t, []*basetypes.Edge{edges[1]}, FilterEdges(edges, FilterOptions{Origins: []string{basetypes.OriginTextMatched}}))
-	assert.Equal(t, []*basetypes.Edge{edges[0]}, FilterEdges(edges, FilterOptions{Tiers: []string{basetypes.TierAST}}))
-	assert.Equal(t, []*basetypes.Edge{edges[0], edges[2]}, FilterEdges(edges, FilterOptions{MinConfidence: 0.9}))
+	assert.Equal(t, []*basetypes.Edge{edges[1]}, FilterEdges(edges, FilterOptions{Confidence: ConfidenceFilter{AllowedOrigins: []string{basetypes.OriginTextMatched}}}))
+	assert.Equal(t, []*basetypes.Edge{edges[0]}, FilterEdges(edges, FilterOptions{Confidence: ConfidenceFilter{AllowedOrigins: []string{basetypes.OriginASTResolved}}}))
+	assert.Equal(t, []*basetypes.Edge{edges[0], edges[2]}, FilterEdges(edges, FilterOptions{Confidence: ConfidenceFilter{MinConfidence: 0.9}}))
 }
 
 func TestOutEdgesUsesReader(t *testing.T) {
 	store := graph_memory.New()
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched})
-	got, err := OutEdgesContext(context.Background(), store, "a", FilterOptions{OnlyPrecise: true})
+	got, err := OutEdgesContext(context.Background(), store, "a", FilterOptions{Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed}}})
 	assert.NoError(t, err)
 	assert.Len(t, got, 1)
 	assert.Equal(t, "b", got[0].To)
@@ -76,6 +76,6 @@ func TestValidateOptionsReportsUnknownFamilyWithoutBroadeningFilter(t *testing.T
 
 func TestEvaluateUsesOriginScore(t *testing.T) {
 	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred}
-	assert.True(t, Evaluate(edge, FilterOptions{MinConfidence: 0.65}).Allowed)
-	assert.False(t, Evaluate(edge, FilterOptions{MinConfidence: 0.75}).Allowed)
+	assert.True(t, Evaluate(edge, FilterOptions{Confidence: ConfidenceFilter{MinConfidence: 0.65}}).Allowed)
+	assert.False(t, Evaluate(edge, FilterOptions{Confidence: ConfidenceFilter{MinConfidence: 0.75}}).Allowed)
 }

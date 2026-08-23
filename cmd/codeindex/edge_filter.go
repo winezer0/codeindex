@@ -8,13 +8,11 @@ import (
 
 // edgeFilterOptions builds edge filter parameters for JSON output.
 func edgeFilterOptions(args cliArgs) graphquery.FilterOptions {
-	return graphquery.FilterOptions{
-		MinConfidence:      args.minConfidence,
-		IncludeSpeculative: args.includeSpeculative,
-		OnlyPrecise:        args.onlyPrecise,
-		Origins:            splitCSV(args.origins),
-		Tiers:              splitCSV(args.tiers),
+	confidence := graphquery.ConfidenceFilter{MinConfidence: args.minConfidence, AllowedOrigins: splitCSV(args.origins)}
+	if args.onlyPrecise {
+		confidence.States = []graphquery.ResolutionState{graphquery.StateConfirmed}
 	}
+	return graphquery.FilterOptions{Confidence: confidence, IncludeSpeculative: args.includeSpeculative}
 }
 
 // splitCSV splits comma-separated command-line arguments.

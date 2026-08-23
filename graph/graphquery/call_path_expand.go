@@ -35,6 +35,9 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 			}
 			if repoutils.IsUnresolvedTarget(edge.To) {
 				addGap(dynamicGap(edge, id, targetID, reverseDirection, "unresolved_symbol", policy))
+				for _, candidate := range t.candidateCallPathEdges(ctx, edge, reverseDirection, policy) {
+					pending = append(pending, callPathCandidate{edge: candidate, nextID: candidate.To, breakpoint: id})
+				}
 				continue
 			}
 			nextID := edge.To
@@ -88,6 +91,36 @@ func (t *CallPathTracer) expandLayer(ctx context.Context, frontier []string, dep
 	}
 	sort.Strings(next)
 	return next, depth + 1, work, nil
+}
+
+func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *basetypes.Edge, reverse bool, policy CallPathPolicy) []*basetypes.Edge {
+	if reverse || edge == nil || !containsResolutionState(policy.Confidence.States, StatePotential) {
+		return nil
+	}
+	ids := CandidateNodeIDsFromEdge(edge)
+	if len(ids) == 0 {
+		return nil
+	}
+	const maxCandidates = 8
+	if len(ids) > maxCandidates {
+		ids = ids[:maxCandidates]
+	}
+	nodes, err := t.nodesByIDs(ctx, ids)
+	if err != nil {
+		return nil
+	}
+	result := make([]*basetypes.Edge, 0, len(ids))
+	for _, id := range ids {
+		if id == "" || nodes[id] == nil {
+			continue
+		}
+		clone := *edge
+		clone.To = id
+		clone.Meta = cloneQueryMeta(edge.Meta)
+		clone.Meta[QueryCandidateBranchMeta] = true
+		result = append(result, &clone)
+	}
+	return result
 }
 
 type callPathCandidate struct {
