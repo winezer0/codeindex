@@ -5,7 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/winezer0/codeindex/analysiscontract"
+	graph_store "github.com/winezer0/codeindex/graph/graph_store"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+	"github.com/winezer0/codeindex/scope"
 
 	"github.com/winezer0/parser/basetypes"
 )
@@ -16,7 +19,25 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writer.AddNodeContext(context.Background(), &basetypes.Node{ID: "n1", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go"})
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	if err != nil {
+		_ = writer.Close()
+		t.Fatal(err)
+	}
+	if err := writer.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
+		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
+		ExtractorVersions: analysiscontract.ContractSnapshot(),
+	}); err != nil {
+		_ = writer.Close()
+		t.Fatal(err)
+	}
+	if err := writer.AddNodeContext(context.Background(), &basetypes.Node{
+		ID: "n1", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
+		Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go",
+	}); err != nil {
+		_ = writer.Close()
+		t.Fatal(err)
+	}
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}

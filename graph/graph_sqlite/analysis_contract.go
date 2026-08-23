@@ -7,9 +7,10 @@ import (
 	"github.com/winezer0/codeindex/analysiscontract"
 )
 
-// ValidateAnalysisContractContext rejects stale persisted index contracts.
-// Databases without repository freshness rows are allowed for manually-built
-// graph fixtures; indexed repositories always write this state at finalize.
+// ValidateAnalysisContractContext rejects missing or stale persisted index
+// contracts. A readable graph must always identify the analysis contract that
+// produced it; fixture databases must persist an explicit current snapshot as
+// well.
 func (s *Store) ValidateAnalysisContractContext(ctx context.Context) error {
 	if err := contextErr(ctx); err != nil {
 		return err
@@ -22,7 +23,9 @@ func (s *Store) ValidateAnalysisContractContext(ctx context.Context) error {
 		return backendErr("analysis_contract_query", err)
 	}
 	defer rows.Close()
+	var scopes int
 	for rows.Next() {
+		scopes++
 		var scopeID, stored string
 		if err := rows.Scan(&scopeID, &stored); err != nil {
 			return backendErr("analysis_contract_scan", err)
@@ -33,6 +36,9 @@ func (s *Store) ValidateAnalysisContractContext(ctx context.Context) error {
 	}
 	if err := rows.Err(); err != nil {
 		return backendErr("analysis_contract_rows", err)
+	}
+	if scopes == 0 {
+		return fmt.Errorf("sqlite analysis contract is missing; rebuild required")
 	}
 	return nil
 }

@@ -56,6 +56,20 @@ func TestReadOnlyRejectsStaleAnalysisContract(t *testing.T) {
 	_ = reader.Close()
 }
 
+func TestReadOnlyRejectsMissingAnalysisContract(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing-contract.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenReadOnly(filepath.ToSlash(path)); err == nil {
+		t.Fatal("missing analysis contract was accepted")
+	}
+}
+
 func TestReadOnlyRejectsStaleAnalysisContractInAnyScope(t *testing.T) {
 	firstScope, err := scope.BuildScopeID("workspace", "repo-a", ".")
 	if err != nil {

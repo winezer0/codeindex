@@ -9,8 +9,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/analysiscontract"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/resolver/contracts"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -101,13 +104,19 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 	store, err := Open(filepath.Join(t.TempDir(), "projection-persistence.sqlite"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	require.NoError(t, err)
+	require.NoError(t, store.SetRepoIndexStateContext(ctx, graph_store.RepoIndexState{
+		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
+		ExtractorVersions: analysiscontract.ContractSnapshot(),
+	}))
 	require.NoError(t, store.AddBatchContext(ctx,
 		[]*basetypes.Node{
-			{ID: "route", Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}},
-			{ID: "handler", Kind: basetypes.KindFunction},
-			{ID: "fn", Kind: basetypes.KindFunction},
-			{ID: "field", Kind: basetypes.KindField},
-			{ID: "test", Kind: basetypes.KindFunction},
+			{ID: "route", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}},
+			{ID: "handler", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction},
+			{ID: "fn", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction},
+			{ID: "field", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindField},
+			{ID: "test", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction},
 		},
 		[]*basetypes.Edge{
 			{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
