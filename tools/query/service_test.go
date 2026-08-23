@@ -114,6 +114,20 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 	})
 }
 
+func TestCallQueryUsesOriginConfidenceFilter(t *testing.T) {
+	svc := newTestService(t)
+	result, err := svc.FindCallees(context.Background(), toolscontract.CallQueryRequest{
+		Symbol: "main.go::Handle", Depth: 2, Limit: 5,
+		Confidence: toolscontract.ConfidenceFilter{MinConfidence: 0.95},
+	})
+	if err != nil {
+		t.Fatalf("FindCallees: %v", err)
+	}
+	if len(result.Nodes) != 0 || len(result.Edges) != 0 {
+		t.Fatalf("filtered callees = %+v, want no AST edges below threshold", result)
+	}
+}
+
 func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()

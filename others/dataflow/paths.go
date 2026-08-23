@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -18,7 +19,7 @@ type Query struct {
 	MaxDepth   int
 	Limit      int
 	ScanBudget int
-	MinTier    string
+	Confidence graphquery.ConfidenceFilter
 }
 
 // QueryResult 返回路径证据、扫描量和截断状态。
@@ -153,7 +154,7 @@ func (s *pathSearch) walk(nodeID string, depth int, ids []string, steps []EdgeSt
 			continue
 		}
 		origin := edgeOrigin(edge)
-		if s.query.MinTier != "" && !basetypes.MeetsMinTier(origin, s.query.MinTier) {
+		if !dataflowConfidenceAllows(edge, origin, s.query.Confidence) {
 			continue
 		}
 		step := EdgeStep{
@@ -192,11 +193,25 @@ func (s *pathSearch) checkDepthBoundary(nodeID string, visited map[string]bool) 
 			continue
 		}
 		origin := edgeOrigin(edge)
-		if s.query.MinTier == "" || basetypes.MeetsMinTier(origin, s.query.MinTier) {
+		if dataflowConfidenceAllows(edge, origin, s.query.Confidence) {
 			s.depthBound = true
 			return
 		}
 	}
+}
+
+// dataflowConfidenceAllows applies the same Origin/score/state policy as call
+// graph queries. Legacy edges without Origin are classified before filtering.
+func dataflowConfidenceAllows(edge *basetypes.Edge, origin string, filter graphquery.ConfidenceFilter) bool {
+	if edge == nil {
+		return false
+	}
+	if edge.Origin == origin {
+		return graphquery.ConfidenceAllows(edge, filter)
+	}
+	copy := *edge
+	copy.Origin = origin
+	return graphquery.ConfidenceAllows(&copy, filter)
 }
 
 func (s *pathSearch) scanEdge(edge *basetypes.Edge) bool {

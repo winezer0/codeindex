@@ -16,24 +16,12 @@ type callStep struct {
 	depth int
 }
 
-func originsForMinTier(tier string) []string {
-	switch tier {
-	case basetypes.TierLSP:
-		return []string{basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch}
-	case basetypes.TierAST:
-		return []string{basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch, basetypes.OriginASTResolved}
-	case basetypes.TierHeuristic:
-		return []string{basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch, basetypes.OriginASTResolved, basetypes.OriginASTInferred, basetypes.OriginTextMatched, basetypes.OriginSpeculative}
-	default:
-		return nil
-	}
-}
-
 type callSearch struct {
 	service    *Service
 	ctx        context.Context
 	budget     queryBudget
 	filter     toolscontract.ScopeFilter
+	confidence graphquery.ConfidenceFilter
 	stats      queryStats
 	seen       map[string]bool
 	depthBound bool
@@ -71,7 +59,7 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
-	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID, filter)
+	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID, filter, toGraphQueryConfidence(req.Confidence))
 	nodes, edges := search.walk(root.ID, reverse)
 	if search.err != nil {
 		return toolscontract.CallQueryResult{}, search.err
@@ -84,9 +72,9 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	}, nil
 }
 
-func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter) *callSearch {
+func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter, confidence graphquery.ConfidenceFilter) *callSearch {
 	return &callSearch{
-		service: service, ctx: ctx, budget: budget, filter: filter,
+		service: service, ctx: ctx, budget: budget, filter: filter, confidence: confidence,
 		seen:  map[string]bool{rootID: true},
 		stats: queryStats{scannedNodes: 1},
 	}
@@ -106,6 +94,9 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 		for _, edge := range s.adjacent(cur.id, reverse) {
 			if !s.scan(edge) {
 				break
+			}
+			if !graphquery.ConfidenceAllows(edge, s.confidence) {
+				continue
 			}
 			nextID, ok := nextCallNode(edge, reverse)
 			if !ok || s.seen[nextID] {
@@ -145,6 +136,9 @@ func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 	for _, edge := range s.adjacent(id, reverse) {
 		if !s.scan(edge) {
 			return
+		}
+		if !graphquery.ConfidenceAllows(edge, s.confidence) {
+			continue
 		}
 		nextID, ok := nextCallNode(edge, reverse)
 		if ok && !s.seen[nextID] {

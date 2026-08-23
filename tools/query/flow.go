@@ -27,7 +27,7 @@ func (s *Service) FlowBetween(ctx context.Context, req toolscontract.FlowBetween
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	result, err := s.flow.FindPathsContext(ctx, dataflow.Query{
 		SourceIDs: []string{req.SourceID}, TargetIDs: []string{req.SinkID},
-		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, MinTier: req.MinTier,
+		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, Confidence: toGraphQueryConfidence(req.Confidence),
 	})
 	if err != nil {
 		return toolscontract.FlowBetweenResult{}, wrapBackendError("dataflow", err)
@@ -61,7 +61,7 @@ func (s *Service) FindDataflowPaths(ctx context.Context, req toolscontract.Dataf
 	budget := normalizeBudget(req.Limit, req.MaxDepth, req.ScanBudget)
 	result, err := s.flow.FindPathsContext(ctx, dataflow.Query{
 		SourceIDs: req.SourceIDs, TargetIDs: req.TargetIDs,
-		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, MinTier: req.MinTier,
+		MaxDepth: budget.maxDepth, Limit: budget.limit, ScanBudget: budget.scanBudget, Confidence: toGraphQueryConfidence(req.Confidence),
 	})
 	if err != nil {
 		return toolscontract.DataflowPathsResult{}, wrapBackendError("dataflow", err)

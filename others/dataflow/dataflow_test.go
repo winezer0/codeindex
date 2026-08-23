@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -44,6 +45,27 @@ func TestEngine_FlowBetween_Direct(t *testing.T) {
 	}
 	if paths[0].Confidence <= 0 || paths[0].Confidence > 1 {
 		t.Errorf("confidence out of range: %v", paths[0].Confidence)
+	}
+}
+
+func TestEngine_FlowBetween_UsesSharedConfidencePolicy(t *testing.T) {
+	g := newGraphWithNodes("A", "B", "C")
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "A", To: "B", Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginTextMatched})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "B", To: "C", Kind: basetypes.EdgeValueFlow, Origin: basetypes.OriginASTResolved})
+	e := New(g)
+	strict, err := e.FlowBetweenWithConfidenceContext(context.Background(), "A", "C", 3, 5, graphquery.ConfidenceFilter{MinConfidence: 0.9})
+	if err != nil {
+		t.Fatalf("strict flow: %v", err)
+	}
+	if len(strict) != 0 {
+		t.Fatalf("strict flow = %+v, want no path below OriginScore threshold", strict)
+	}
+	allowed, err := e.FlowBetweenWithConfidenceContext(context.Background(), "A", "C", 3, 5, graphquery.ConfidenceFilter{AllowedOrigins: []string{basetypes.OriginTextMatched, basetypes.OriginASTResolved}})
+	if err != nil {
+		t.Fatalf("origin-filtered flow: %v", err)
+	}
+	if len(allowed) != 1 || allowed[0].Confidence != basetypes.OriginScore(basetypes.OriginTextMatched)*basetypes.OriginScore(basetypes.OriginASTResolved) {
+		t.Fatalf("origin-filtered flow = %+v, want one derived path", allowed)
 	}
 }
 

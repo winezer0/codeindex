@@ -238,16 +238,17 @@ type FileSummaryResult struct {
 
 // CallQueryRequest configures caller or callee lookup.
 type CallQueryRequest struct {
-	Symbol      string `json:"symbol"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	RepoPrefix  string `json:"repo_prefix,omitempty"`
-	ProjectID   string `json:"project_id,omitempty"`
-	ScopeID     string `json:"scope_id,omitempty"`
-	Package     string `json:"package,omitempty"`
-	Language    string `json:"language,omitempty"`
-	Depth       int    `json:"depth,omitempty"`
-	Limit       int    `json:"limit,omitempty"`
-	ScanBudget  int    `json:"scan_budget,omitempty"`
+	Symbol      string           `json:"symbol"`
+	WorkspaceID string           `json:"workspace_id,omitempty"`
+	RepoPrefix  string           `json:"repo_prefix,omitempty"`
+	ProjectID   string           `json:"project_id,omitempty"`
+	ScopeID     string           `json:"scope_id,omitempty"`
+	Package     string           `json:"package,omitempty"`
+	Language    string           `json:"language,omitempty"`
+	Depth       int              `json:"depth,omitempty"`
+	Limit       int              `json:"limit,omitempty"`
+	ScanBudget  int              `json:"scan_budget,omitempty"`
+	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
 }
 
 // CallQueryResult contains reachable call nodes and edges.
@@ -393,17 +394,18 @@ type AuditContextResult struct {
 
 // ReachableSinksRequest finds caller-specified sink patterns reachable by calls.
 type ReachableSinksRequest struct {
-	Entry        string   `json:"entry"`
-	SinkPatterns []string `json:"sink_patterns"`
-	WorkspaceID  string   `json:"workspace_id,omitempty"`
-	RepoPrefix   string   `json:"repo_prefix,omitempty"`
-	ProjectID    string   `json:"project_id,omitempty"`
-	ScopeID      string   `json:"scope_id,omitempty"`
-	Package      string   `json:"package,omitempty"`
-	Language     string   `json:"language,omitempty"`
-	MaxDepth     int      `json:"max_depth,omitempty"`
-	Limit        int      `json:"limit,omitempty"`
-	ScanBudget   int      `json:"scan_budget,omitempty"`
+	Entry        string           `json:"entry"`
+	SinkPatterns []string         `json:"sink_patterns"`
+	WorkspaceID  string           `json:"workspace_id,omitempty"`
+	RepoPrefix   string           `json:"repo_prefix,omitempty"`
+	ProjectID    string           `json:"project_id,omitempty"`
+	ScopeID      string           `json:"scope_id,omitempty"`
+	Package      string           `json:"package,omitempty"`
+	Language     string           `json:"language,omitempty"`
+	MaxDepth     int              `json:"max_depth,omitempty"`
+	Limit        int              `json:"limit,omitempty"`
+	ScanBudget   int              `json:"scan_budget,omitempty"`
+	Confidence   ConfidenceFilter `json:"confidence,omitempty"`
 }
 
 // ReachableSinksResult contains reachable sink symbols and call paths.
@@ -421,19 +423,19 @@ type ReachableSinksResult struct {
 
 // SourceSinkCandidatesRequest finds paths for caller-specified source and sink patterns.
 type SourceSinkCandidatesRequest struct {
-	SourcePatterns []string `json:"source_patterns"`
-	SinkPatterns   []string `json:"sink_patterns"`
-	WorkspaceID    string   `json:"workspace_id,omitempty"`
-	RepoPrefix     string   `json:"repo_prefix,omitempty"`
-	ProjectID      string   `json:"project_id,omitempty"`
-	ScopeID        string   `json:"scope_id,omitempty"`
-	Package        string   `json:"package,omitempty"`
-	Language       string   `json:"language,omitempty"`
-	MaxDepth       int      `json:"max_depth,omitempty"`
-	Limit          int      `json:"limit,omitempty"`
-	ScanBudget     int      `json:"scan_budget,omitempty"`
-	MinTier        string   `json:"min_tier,omitempty"`
-	CandidateLimit int      `json:"candidate_limit,omitempty"`
+	SourcePatterns []string         `json:"source_patterns"`
+	SinkPatterns   []string         `json:"sink_patterns"`
+	WorkspaceID    string           `json:"workspace_id,omitempty"`
+	RepoPrefix     string           `json:"repo_prefix,omitempty"`
+	ProjectID      string           `json:"project_id,omitempty"`
+	ScopeID        string           `json:"scope_id,omitempty"`
+	Package        string           `json:"package,omitempty"`
+	Language       string           `json:"language,omitempty"`
+	MaxDepth       int              `json:"max_depth,omitempty"`
+	Limit          int              `json:"limit,omitempty"`
+	ScanBudget     int              `json:"scan_budget,omitempty"`
+	Confidence     ConfidenceFilter `json:"confidence,omitempty"`
+	CandidateLimit int              `json:"candidate_limit,omitempty"`
 }
 
 // SourceSinkCandidate is one source/sink pair with static data-flow evidence.
@@ -454,18 +456,18 @@ type SourceSinkCandidatesResult struct {
 
 // FlowBetweenRequest configures data-flow path lookup.
 type FlowBetweenRequest struct {
-	SourceID    string `json:"source_id"`
-	SinkID      string `json:"sink_id"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	RepoPrefix  string `json:"repo_prefix,omitempty"`
-	ProjectID   string `json:"project_id,omitempty"`
-	ScopeID     string `json:"scope_id,omitempty"`
-	Package     string `json:"package,omitempty"`
-	Language    string `json:"language,omitempty"`
-	MaxDepth    int    `json:"max_depth,omitempty"`
-	Limit       int    `json:"limit,omitempty"`
-	ScanBudget  int    `json:"scan_budget,omitempty"`
-	MinTier     string `json:"min_tier,omitempty"`
+	SourceID    string           `json:"source_id"`
+	SinkID      string           `json:"sink_id"`
+	WorkspaceID string           `json:"workspace_id,omitempty"`
+	RepoPrefix  string           `json:"repo_prefix,omitempty"`
+	ProjectID   string           `json:"project_id,omitempty"`
+	ScopeID     string           `json:"scope_id,omitempty"`
+	Package     string           `json:"package,omitempty"`
+	Language    string           `json:"language,omitempty"`
+	MaxDepth    int              `json:"max_depth,omitempty"`
+	Limit       int              `json:"limit,omitempty"`
+	ScanBudget  int              `json:"scan_budget,omitempty"`
+	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
 }
 
 // FlowBetweenResult contains data-flow paths.
@@ -479,18 +481,18 @@ type FlowBetweenResult struct {
 
 // DataflowPathsRequest configures a multi-source to multi-target data-flow query.
 type DataflowPathsRequest struct {
-	SourceIDs   []string `json:"source_ids"`
-	TargetIDs   []string `json:"target_ids"`
-	WorkspaceID string   `json:"workspace_id,omitempty"`
-	RepoPrefix  string   `json:"repo_prefix,omitempty"`
-	ProjectID   string   `json:"project_id,omitempty"`
-	ScopeID     string   `json:"scope_id,omitempty"`
-	Package     string   `json:"package,omitempty"`
-	Language    string   `json:"language,omitempty"`
-	MaxDepth    int      `json:"max_depth,omitempty"`
-	Limit       int      `json:"limit,omitempty"`
-	ScanBudget  int      `json:"scan_budget,omitempty"`
-	MinTier     string   `json:"min_tier,omitempty"`
+	SourceIDs   []string         `json:"source_ids"`
+	TargetIDs   []string         `json:"target_ids"`
+	WorkspaceID string           `json:"workspace_id,omitempty"`
+	RepoPrefix  string           `json:"repo_prefix,omitempty"`
+	ProjectID   string           `json:"project_id,omitempty"`
+	ScopeID     string           `json:"scope_id,omitempty"`
+	Package     string           `json:"package,omitempty"`
+	Language    string           `json:"language,omitempty"`
+	MaxDepth    int              `json:"max_depth,omitempty"`
+	Limit       int              `json:"limit,omitempty"`
+	ScanBudget  int              `json:"scan_budget,omitempty"`
+	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
 }
 
 // DataflowPathsResult contains paths, scan counters, and truncation state.

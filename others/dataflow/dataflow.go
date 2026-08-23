@@ -23,6 +23,7 @@ import (
 	"sort"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -92,17 +93,14 @@ func IsDataflowKind(k basetypes.EdgeKind) bool {
 // maxDepth/maxPaths传0自动填充默认安全阈值
 // FlowBetweenContext is the context-aware, error-returning flow query API.
 func (e *Engine) FlowBetweenContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int) ([]Path, error) {
-	return e.FlowBetweenWithTierContext(ctx, sourceID, sinkID, maxDepth, maxPaths, "")
+	return e.FlowBetweenWithConfidenceContext(ctx, sourceID, sinkID, maxDepth, maxPaths, graphquery.ConfidenceFilter{})
 }
 
-// FlowBetweenWithTier 带来源分层过滤的flow_between扩展接口
-// 遍历阶段跳过Origin分层低于minTier的边，提前剪枝不可能生成完整高可信度链路的分支；
-// minTier传空等价原生FlowBetween，不启用分层过滤；每条保留边会携带分层标签供上层直接读取
-// FlowBetweenWithTierContext is the context-aware tier-filtered flow query API.
-func (e *Engine) FlowBetweenWithTierContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int, minTier string) ([]Path, error) {
+// FlowBetweenWithConfidenceContext applies the shared Origin-based query policy.
+func (e *Engine) FlowBetweenWithConfidenceContext(ctx context.Context, sourceID, sinkID string, maxDepth, maxPaths int, confidence graphquery.ConfidenceFilter) ([]Path, error) {
 	result, err := e.FindPathsContext(ctx, Query{
 		SourceIDs: []string{sourceID}, TargetIDs: []string{sinkID},
-		MaxDepth: maxDepth, Limit: maxPaths, MinTier: minTier,
+		MaxDepth: maxDepth, Limit: maxPaths, Confidence: confidence,
 	})
 	return result.Paths, err
 }
@@ -224,12 +222,11 @@ type TaintFinding struct {
 // 返回最多limit组结果，按最优路径长度、置信度排序
 // TaintPathsContext is the context-aware, error-returning taint query API.
 func (e *Engine) TaintPathsContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int) ([]TaintFinding, error) {
-	return e.TaintPathsWithTierContext(ctx, sourcePattern, sinkPattern, maxDepth, limit, "")
+	return e.TaintPathsWithConfidenceContext(ctx, sourcePattern, sinkPattern, maxDepth, limit, graphquery.ConfidenceFilter{})
 }
 
-// TaintPathsWithTier 带分层过滤的批量污点查询，minTier传空等价原生TaintPaths
-// TaintPathsWithTierContext is the context-aware tier-filtered taint query API.
-func (e *Engine) TaintPathsWithTierContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int, minTier string) ([]TaintFinding, error) {
+// TaintPathsWithConfidenceContext applies the shared Origin-based query policy.
+func (e *Engine) TaintPathsWithConfidenceContext(ctx context.Context, sourcePattern, sinkPattern TaintPattern, maxDepth, limit int, confidence graphquery.ConfidenceFilter) ([]TaintFinding, error) {
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
 	}
@@ -263,7 +260,7 @@ func (e *Engine) TaintPathsWithTierContext(ctx context.Context, sourcePattern, s
 			if src.ID == sink.ID {
 				continue
 			}
-			paths, err := e.FlowBetweenWithTierContext(ctx, src.ID, sink.ID, maxDepth, DefaultMaxPaths, minTier)
+			paths, err := e.FlowBetweenWithConfidenceContext(ctx, src.ID, sink.ID, maxDepth, DefaultMaxPaths, confidence)
 			if err != nil {
 				return nil, err
 			}
