@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -116,6 +118,12 @@ func newSQLiteTestStore(t *testing.T) graph_store.Store {
 	t.Helper()
 	store, err := graph_sqlite.Open(":memory:")
 	require.NoError(t, err)
+	scopeID, err := scope.BuildScopeID("workspace-query", "repo-query", ".")
+	require.NoError(t, err)
+	require.NoError(t, store.SetRepoIndexStateContext(context.Background(), graph_store.RepoIndexState{
+		ScopeID: scopeID, WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: ".",
+		ExtractorVersions: analysiscontract.ContractSnapshot(),
+	}))
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	return store
 }
@@ -147,18 +155,21 @@ func addCrossFileDispatchChain(store graph_store.Store) {
 
 // crossFileNode creates a node whose path proves that the chain crosses files.
 func crossFileNode(id string, kind basetypes.NodeKind, qualName, filePath string) *basetypes.Node {
+	scopeID, _ := scope.BuildScopeID("workspace-query", "repo-query", ".")
 	return &basetypes.Node{
 		ID: id, Kind: kind, Name: qualName[strings.LastIndex(qualName, ".")+1:], QualName: qualName,
-		FilePath: filePath, StartLine: 1, EndLine: 20, Language: basetypes.LanguageGo, RepoPrefix: "fixture",
+		FilePath: filePath, StartLine: 1, EndLine: 20, Language: basetypes.LanguageGo,
+		WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: ".", ScopeID: scopeID,
 	}
 }
 
 // crossFileMethod creates a method node owned by a type in a separate file.
 func crossFileMethod(id, typeName, filePath string) *basetypes.Node {
+	scopeID, _ := scope.BuildScopeID("workspace-query", "repo-query", ".")
 	return &basetypes.Node{
 		ID: id, Kind: basetypes.KindMethod, Name: "Run", TypeName: typeName,
 		QualName: "services." + typeName + ".Run", FilePath: filePath, StartLine: 5, EndLine: 15,
-		Language: basetypes.LanguageGo, RepoPrefix: "fixture",
+		Language: basetypes.LanguageGo, WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: ".", ScopeID: scopeID,
 	}
 }
 

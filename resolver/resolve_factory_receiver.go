@@ -4,7 +4,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 // shouldResolveReceiverCall includes synthetic calls that were materialized before receiver resolution.
@@ -75,23 +74,23 @@ func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetype
 		if callee == nil || callee.Language == "" || callee.PkgName == "" || callee.Name == "" {
 			continue
 		}
-		factory, ok := stdlib.LookupFactoryReturn(callee.Language, callee.PkgName, callee.Name)
-		if !ok || !stdlibArityCompatible(factory.ArgCount, callee.ArgCount) {
+		factory, ok := lookupFactoryAPI(callee.Language, callee.PkgName, callee.Name)
+		if !ok || !apiArityCompatible(factory.argCount, callee.ArgCount) {
 			continue
 		}
-		method, ok := stdlib.LookupReceiverMethod(factory.Language, factory.PackagePath, factory.ReturnType, methodName)
-		if !ok || !stdlibArityCompatible(method.ArgCount, receiverCallArgCount(call)) {
+		method, ok := lookupReceiverAPIByPath(factory.language, factory.packagePath, factory.returnType, methodName)
+		if !ok || !apiArityCompatible(method.argCount, receiverCallArgCount(call)) {
 			continue
 		}
-		key := factory.PackagePath + "\x00" + factory.ReturnType + "\x00" + method.Name
+		key := factory.packagePath + "\x00" + factory.returnType + "\x00" + method.name
 		candidates[key] = factoryReceiverCandidate{factory: factory, method: method}
 	}
 	if len(candidates) != 1 {
 		return ""
 	}
 	for _, candidate := range candidates {
-		markResolvedImportPath(call, candidate.factory.PackagePath)
-		return candidate.factory.ReturnType
+		markResolvedImportPath(call, candidate.factory.packagePath)
+		return candidate.factory.returnType
 	}
 	return ""
 }
@@ -133,8 +132,8 @@ func uniqueFactoryBindings(ctx *ResolverContext, call *basetypes.Edge, bindings 
 }
 
 type factoryReceiverCandidate struct {
-	factory stdlib.Factory
-	method  stdlib.Method
+	factory resolverFactorySpec
+	method  resolverMethodSpec
 }
 
 func isFactoryBindingForReceiver(ctx *ResolverContext, binding, call *basetypes.Edge, receiver string) bool {
@@ -234,23 +233,23 @@ func (r *Resolver) returnsToCallee(ctx *ResolverContext, binding *basetypes.Edge
 }
 
 // resolveExternalMethod creates a canonical external method node for a typed receiver.
-func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.Edge, spec stdlib.Method) (bool, error) {
-	if r == nil || r.graph == nil || edge == nil || spec.PackagePath == "" || spec.Name == "" {
+func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.Edge, spec resolverMethodSpec) (bool, error) {
+	if r == nil || r.graph == nil || edge == nil || spec.packagePath == "" || spec.name == "" {
 		return false, nil
 	}
-	if !stdlibArityCompatible(spec.ArgCount, receiverCallArgCount(edge)) {
+	if !apiArityCompatible(spec.argCount, receiverCallArgCount(edge)) {
 		return false, nil
 	}
-	qualName := spec.PackagePath + "." + spec.ReceiverType + "." + spec.Name
+	qualName := spec.packagePath + "." + spec.receiverType + "." + spec.name
 	node := &basetypes.Node{
 		Kind:     basetypes.KindMethod,
-		Name:     spec.Name,
+		Name:     spec.name,
 		QualName: qualName,
-		PkgName:  spec.PackagePath,
-		TypeName: spec.ReceiverType,
-		Language: spec.Language,
-		Source:   basetypes.SourceStd,
-		Meta:     syntheticNodeMeta(basetypes.SourceStd, map[string]any{"external_call": true}),
+		PkgName:  spec.packagePath,
+		TypeName: spec.receiverType,
+		Language: spec.language,
+		Source:   spec.source,
+		Meta:     syntheticNodeMeta(spec.source, map[string]any{"external_call": true}),
 	}
 	fallback := ctx.nodeByID[edge.From]
 	if fallback == nil {
@@ -280,17 +279,17 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	}
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
-		Name:       spec.Name,
+		Name:       spec.name,
 		QualName:   qualName,
-		PkgName:    spec.PackagePath,
-		TypeName:   spec.ReceiverType,
-		Method:     spec.Name,
-		Language:   spec.Language,
+		PkgName:    spec.packagePath,
+		TypeName:   spec.receiverType,
+		Method:     spec.name,
+		Language:   spec.language,
 		ScopeID:    node.ScopeID,
-		ArgCount:   spec.ArgCount,
+		ArgCount:   spec.argCount,
 		IsResolved: true,
 	}
-	node.ArgCount = spec.ArgCount
+	node.ArgCount = spec.argCount
 	node.ID = toNode.ToNodeID()
 	if ctx.nodeByID[node.ID] == nil {
 		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
@@ -301,8 +300,8 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	if !queueResolverRetarget(ctx, edge, node.ID) {
 		return false, nil
 	}
-	edge.Source = basetypes.SourceStd
-	edge.Origin = basetypes.OriginASTResolved
+	edge.Source = spec.source
+	edge.Origin = spec.origin
 	return true, nil
 }
 
@@ -316,8 +315,4 @@ func receiverCallArgCount(edge *basetypes.Edge) *basetypes.ArityRange {
 	}
 	target := basetypes.ParseUnifiedNodeID(edge.To)
 	return target.ArgCount
-}
-
-func stdlibArityCompatible(expected, actual *basetypes.ArityRange) bool {
-	return stdlib.ArityCompatible(expected, actual)
 }

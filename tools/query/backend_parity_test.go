@@ -110,6 +110,8 @@ func newParityServices(t *testing.T) parityServices {
 		t.Fatalf("Open SQLite: %v", err)
 	}
 	t.Cleanup(func() { _ = sqliteStore.Close() })
+	registerQuerySQLiteContract(t, sqliteStore)
+	applyQuerySQLiteScope(t, nodes)
 	sqliteStore.AddBatchContext(context.Background(), nodes, edges)
 	memoryService, err := NewService(memoryStore)
 	if err != nil {

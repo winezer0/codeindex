@@ -129,6 +129,8 @@ func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node
 		b.Fatalf("Open SQLite: %v", err)
 	}
 	b.Cleanup(func() { _ = store.Close() })
+	registerQuerySQLiteContract(b, store)
+	applyQuerySQLiteScope(b, nodes)
 	store.AddBatchContext(context.Background(), nodes, edges)
 	return store
 }

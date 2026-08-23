@@ -155,6 +155,43 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	t.Fatal("expected database/sql.DB.QueryContext target")
 }
 
+func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T) {
+	store := newTestStore()
+	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller := &basetypes.Node{ID: "fn_gin", Kind: basetypes.KindFunction, Name: "Register", FilePath: "pkg/routes.go", PkgName: "routes", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
+	factory := &basetypes.Node{ID: "gin_default", Kind: basetypes.KindFunction, Name: "Default", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, Source: basetypes.SourceDep, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
+	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: false}.ToNodeID()
+	argCount := basetypes.ArityPtr(basetypes.ExactArity(2))
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "GET", Method: "GET", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: argCount}
+	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
+	call.SourceFile, call.Line, call.ArgCount = caller.FilePath, 20, argCount
+	call.Meta = map[string]any{basetypes.MetaReceiver: "engine"}
+	returnsTo := makeEdge(factory.ID, localID, basetypes.EdgeReturnsTo)
+	returnsTo.SourceFile, returnsTo.Line = caller.FilePath, 10
+	memberOf := makeEdge(localID, caller.ID, basetypes.EdgeMemberOf)
+	memberOf.SourceFile, memberOf.Line = caller.FilePath, 10
+	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller, factory}, []*basetypes.Edge{returnsTo, memberOf, call}); err != nil {
+		t.Fatal(err)
+	}
+	if count := mustResolveAll(t, New(store)); count == 0 {
+		t.Fatal("expected third-party factory receiver resolution")
+	}
+	resolved := findCallEdge(store, caller.ID)
+	if resolved == nil {
+		t.Fatal("resolved call edge missing")
+	}
+	node := graph_testutil.Node(t, context.Background(), store, resolved.To)
+	if node == nil || node.QualName != "github.com/gin-gonic/gin.Engine.GET" {
+		t.Fatalf("unexpected third-party receiver target: %#v", node)
+	}
+	if node.Source != basetypes.SourceDep || resolved.Source != basetypes.SourceDep || resolved.Origin != basetypes.OriginASTInferred {
+		t.Fatalf("unexpected third-party provenance: node=%#v edge=%#v", node, resolved)
+	}
+}
+
 func TestResolveMethodCall_FromFactoryReturnWithoutLocalNode(t *testing.T) {
 	store := newTestStore()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")

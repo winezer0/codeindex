@@ -26,7 +26,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 		e.Origin = origin
 		return true, nil
 	}
-	if spec, ok := lookupStdlibReceiverMethod(e, receiverType, methodName); ok {
+	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok {
 		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	if spec, ok := builtinMethod(receiverType, methodName, e); ok {

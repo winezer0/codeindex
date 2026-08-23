@@ -3,6 +3,8 @@ package analysiscontract
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/winezer0/parser/langmeta/externalapi"
 )
 
 func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
@@ -17,6 +19,9 @@ func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
 	}
 	if revision.ExternalAPICatalogFingerprint == revision.StdlibCatalogFingerprint {
 		t.Fatal("external API catalog fingerprint must use its own identity namespace")
+	}
+	if revision.ExternalAPICatalogFingerprint != externalapi.CatalogFingerprint() {
+		t.Fatal("analysis contract must use the independent external API catalog fingerprint")
 	}
 	for _, language := range []string{"go", "javascript", "typescript"} {
 		if revision.ExtractorRevisions[language] == 0 {

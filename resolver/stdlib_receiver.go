@@ -5,20 +5,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/parser/langmeta/stdlib"
 )
-
-// lookupStdlibReceiverMethod resolves a receiver method through shared language metadata.
-func lookupStdlibReceiverMethod(edge *basetypes.Edge, receiverType, methodName string) (stdlib.Method, bool) {
-	if edge == nil || edgeLanguage(edge) == "" {
-		return stdlib.Method{}, false
-	}
-	importPath := exactImportPath(edge)
-	if importPath == "" {
-		return stdlib.Method{}, false
-	}
-	return stdlib.LookupReceiverMethod(edgeLanguage(edge), importPath, receiverType, methodName)
-}
 
 // exactImportPath extracts the exact package path carried by parser/import binding metadata.
 func exactImportPath(edge *basetypes.Edge) string {

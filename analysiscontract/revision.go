@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/resolver/callfilter"
+	"github.com/winezer0/parser/langmeta/externalapi"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
@@ -22,7 +23,7 @@ const (
 	// ResolverRuleRevision changes when resolver candidate decisions change.
 	ResolverRuleRevision = 1
 	// ExternalAPICatalogRevision changes when the external API catalog changes.
-	ExternalAPICatalogRevision = 1
+	ExternalAPICatalogRevision = externalapi.CatalogVersion
 )
 
 var extractorRevisions = map[string]int{
@@ -64,6 +65,7 @@ type ContractMetadata struct {
 func Current(projection uint64) Revision {
 	resolverFingerprint := callfilter.EmbeddedFingerprint()
 	stdlibFingerprint := stdlib.CatalogFingerprint()
+	externalAPIFingerprint := externalapi.CatalogFingerprint()
 	return Revision{
 		ProjectionRevision:            projection,
 		ParserContractRevision:        ParserContractRevision,
@@ -74,7 +76,7 @@ func Current(projection uint64) Revision {
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
-		ExternalAPICatalogFingerprint: combinedFingerprint("external-api-catalog/v1", stdlibFingerprint),
+		ExternalAPICatalogFingerprint: externalAPIFingerprint,
 	}
 }
 
@@ -121,6 +123,7 @@ func (r Revision) Equal(other Revision) bool {
 func currentMetadata() ContractMetadata {
 	resolverFingerprint := callfilter.EmbeddedFingerprint()
 	stdlibFingerprint := stdlib.CatalogFingerprint()
+	externalAPIFingerprint := externalapi.CatalogFingerprint()
 	return ContractMetadata{
 		ParserContractRevision:        ParserContractRevision,
 		ExtractorRevisions:            cloneExtractorRevisions(),
@@ -130,13 +133,8 @@ func currentMetadata() ContractMetadata {
 		ExternalAPICatalogRevision:    ExternalAPICatalogRevision,
 		ResolverRuleFingerprint:       resolverFingerprint,
 		StdlibCatalogFingerprint:      stdlibFingerprint,
-		ExternalAPICatalogFingerprint: combinedFingerprint("external-api-catalog/v1", stdlibFingerprint),
+		ExternalAPICatalogFingerprint: externalAPIFingerprint,
 	}
-}
-
-func combinedFingerprint(values ...string) string {
-	digest := sha256.Sum256([]byte(strings.Join(values, "\x00")))
-	return hex.EncodeToString(digest[:])
 }
 
 func cloneExtractorRevisions() map[string]int {
