@@ -434,9 +434,6 @@ func decodeCandidateEvidence(value any) (basetypes.CandidateEvidence, bool) {
 	if value, ok := mapValue["match_type"].(string); ok {
 		result.MatchType = value
 	}
-	if value, ok := mapValue["confidence"].(float64); ok {
-		result.Confidence = value
-	}
 	if value, ok := mapValue["reason"].(string); ok {
 		result.Reason = value
 	}

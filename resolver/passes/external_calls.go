@@ -8,7 +8,6 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
-	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
@@ -163,7 +162,6 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 				if call != nil && call.To == edge.From && call.Origin != basetypes.OriginTextMatched {
 					edge.Source = call.Source
 					edge.Origin = call.Origin
-					edge.Confidence = call.Confidence
 					changed = true
 					break
 				}
@@ -172,7 +170,6 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 		if isStructuredStandardLibraryCall(edge) && edge.Origin == basetypes.OriginTextMatched {
 			edge.Source = basetypes.SourceStd
 			edge.Origin = basetypes.OriginASTInferred
-			edge.Confidence = resolverconfidence.RepositoryFallback
 			changed = true
 		}
 		if changed {
@@ -348,16 +345,12 @@ func inheritExternalScope(toNode *basetypes.ToNode, fallback *basetypes.Node) {
 // normalizeExternalEdgeProvenance fills in provenance information for synthetic external node edges.
 func normalizeExternalEdgeProvenance(e *basetypes.Edge) bool {
 	oldOrigin := e.Origin
-	oldConfidence := e.Confidence
 	if e.Origin == "" || e.Origin == basetypes.OriginTextMatched {
 		// The parser supplied a structured external import target; this is weaker
 		// than a local symbol match but is not name-only text matching.
 		e.Origin = basetypes.OriginASTInferred
 	}
-	if e.Confidence == 0 || e.Confidence <= resolverconfidence.GlobalFallback {
-		e.Confidence = resolverconfidence.RepositoryFallback
-	}
-	return e.Origin != oldOrigin || e.Confidence != oldConfidence
+	return e.Origin != oldOrigin
 }
 
 func syntheticExternalCallMeta(source string, extra map[string]any) map[string]any {

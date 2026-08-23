@@ -253,7 +253,7 @@ func edgesToRecords(edges []*basetypes.Edge) []edgeRecord {
 			Line:       e.Line,
 			Resolved:   edgeTargetResolved(e),
 			Origin:     string(e.Origin),
-			Confidence: e.Confidence,
+			Confidence: basetypes.OriginScore(e.Origin, e.Kind),
 			Meta:       e.Meta,
 		})
 	}

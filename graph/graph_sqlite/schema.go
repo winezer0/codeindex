@@ -88,7 +88,6 @@ CREATE TABLE IF NOT EXISTS edges (
     source           TEXT NOT NULL DEFAULT 'unknown',
     file_path        TEXT NOT NULL DEFAULT '',
     line             INTEGER NOT NULL DEFAULT 0,
-    confidence       REAL NOT NULL DEFAULT 1.0,
     origin           TEXT NOT NULL DEFAULT '',
     cross_repo       INTEGER NOT NULL DEFAULT 0,
     vias             TEXT NOT NULL DEFAULT '[]',

@@ -79,19 +79,19 @@ func TestResolveAllPersistsSameTargetDataflowPromotion(t *testing.T) {
 	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", PkgName: "common", TypeName: "Parent", IsResolved: true}.ToNodeID()
 	argCall := &basetypes.Edge{
 		From: "caller", To: targetID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10,
-		Source: basetypes.SourceDep, Confidence: 0.95, Origin: basetypes.OriginASTResolved,
+		Source: basetypes.SourceDep, Origin: basetypes.OriginASTResolved,
 	}
 	arg := &basetypes.Edge{
 		From: "argument", To: targetID, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10,
-		Confidence: 0.2, Origin: basetypes.OriginTextMatched,
+		Origin: basetypes.OriginTextMatched,
 	}
 	returnCall := &basetypes.Edge{
 		From: "caller", To: "return-target", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 20,
-		Source: basetypes.SourceDep, Confidence: 0.95, Origin: basetypes.OriginASTResolved,
+		Source: basetypes.SourceDep, Origin: basetypes.OriginASTResolved,
 	}
 	result := &basetypes.Edge{
 		From: "return-target", To: "result", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 20,
-		Confidence: 0.2, Origin: basetypes.OriginTextMatched,
+		Origin: basetypes.OriginTextMatched,
 	}
 	if err := store.AddBatchContext(ctx, []*basetypes.Node{
 		makeNode("caller", basetypes.KindFunction, "Caller", "main.go", "pkg"),
@@ -107,7 +107,7 @@ func TestResolveAllPersistsSameTargetDataflowPromotion(t *testing.T) {
 	}
 	for _, from := range []string{"argument", "return-target"} {
 		got := graph_testutil.OutEdges(t, ctx, store, from)[0]
-		if got.Source != basetypes.SourceDep || got.Confidence != 0.95 || got.Origin != basetypes.OriginASTResolved {
+		if got.Source != basetypes.SourceDep || got.Origin != basetypes.OriginASTResolved {
 			t.Fatalf("persisted dataflow promotion for %s = %#v", from, got)
 		}
 	}

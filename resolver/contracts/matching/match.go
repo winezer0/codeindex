@@ -328,8 +328,8 @@ func ContractFromNode(n *basetypes.Node) contractmodel.Contract {
 	} else if v, ok := n.Meta[basetypes.MetaLine].(int64); ok {
 		c.Line = int(v)
 	}
-	if v, ok := n.Meta[basetypes.MetaConfidence].(float64); ok {
-		c.Confidence = v
+	if origin, ok := n.Meta[basetypes.MetaContractOrigin].(string); ok {
+		c.Confidence = basetypes.OriginScore(origin, basetypes.EdgeProvides)
 	}
 	if v, ok := n.Meta[basetypes.MetaContractMeta].(map[string]any); ok {
 		c.Meta = v

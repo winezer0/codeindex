@@ -9,7 +9,6 @@ type edgeQualitySummary struct {
 	OriginScoreBuckets map[string]int          `json:"origin_score_buckets"`
 	Origins            map[string]int          `json:"origins"`
 	Tiers              map[string]int          `json:"tiers"`
-	RawZero            int                     `json:"raw_zero"`
 	OriginScoreZero    int                     `json:"origin_score_zero"`
 	WeakSamples        []edgeQualityWeakSample `json:"weak_samples,omitempty"`
 }
@@ -22,7 +21,6 @@ type edgeQualityWeakSample struct {
 	Tier              string             `json:"tier,omitempty"`
 	From              string             `json:"from"`
 	To                string             `json:"to"`
-	ConfidenceRaw     float64            `json:"confidence_raw"`
 	OriginScore       float64            `json:"origin_score"`
 	OriginScoreSource string             `json:"origin_score_source"`
 	OriginScoreBucket string             `json:"origin_score_bucket"`
@@ -47,9 +45,6 @@ func buildEdgeQualitySummary(lang string, edges []*basetypes.Edge) edgeQualitySu
 		summary.OriginScoreBuckets[originScoreBucket(score)]++
 		summary.Origins[edge.Origin]++
 		summary.Tiers[edge.ResolutionTier()]++
-		if edge.Confidence == 0 {
-			summary.RawZero++
-		}
 		if score == 0 {
 			summary.OriginScoreZero++
 		}
@@ -86,7 +81,6 @@ func buildWeakSample(edge *basetypes.Edge, score float64, source string) edgeQua
 		Tier:              edge.ResolutionTier(),
 		From:              compactNodeID(edge.From),
 		To:                compactNodeID(edge.To),
-		ConfidenceRaw:     edge.Confidence,
 		OriginScore:       score,
 		OriginScoreSource: source,
 		OriginScoreBucket: originScoreBucket(score),

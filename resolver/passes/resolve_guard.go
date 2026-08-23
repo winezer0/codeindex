@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -25,7 +24,7 @@ func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWrite
 		return 0, err
 	}
 	for e := range edges {
-		if e == nil || e.Confidence >= resolverconfidence.StrongEvidence || e.Confidence == 0 {
+		if e == nil || basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginASTResolved) || e.Origin == "" {
 			continue
 		}
 		if !isBareNameTarget(e.To) {
@@ -45,8 +44,7 @@ func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWrite
 		if targetImportReachable(callerFile, target, closure) {
 			continue
 		}
-		e.Confidence = 0
-		e.Origin = ""
+		e.Origin = basetypes.OriginSpeculative
 		if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
 			return rolledBack, err
 		}

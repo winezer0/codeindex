@@ -22,7 +22,9 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	e.Meta[basetypes.MetaCandidateIDs] = ids
 	e.Meta[basetypes.MetaCandidateSource] = source
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
-	e.Confidence = confidence
+	if e.Origin == "" {
+		e.Origin = basetypes.OriginTextMatched
+	}
 	e.Meta[basetypes.MetaCandidateEvidence] = candidateEvidence(candidates, confidence, source)
 }
 
@@ -35,7 +37,6 @@ func candidateEvidence(candidates []*basetypes.Node, confidence float64, reason 
 		evidence = append(evidence, basetypes.CandidateEvidence{
 			CandidateID: candidate.ID,
 			MatchType:   "cross_repo_candidate",
-			Confidence:  confidence,
 			Reason:      reason,
 		})
 	}

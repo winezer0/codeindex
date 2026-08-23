@@ -109,7 +109,7 @@ func TestResolveTsAlias_EdgeRewrite(t *testing.T) {
 		target := graph_testutil.Node(t, context.Background(), g, e.To)
 		if target != nil && target.FilePath == prefix+"/src/lib/helper.ts" {
 			resolved = true
-			assert.Equal(t, 0.9, e.Confidence, "alias resolution confidence should be 0.9")
+			assert.Equal(t, basetypes.OriginASTResolved, e.Origin, "alias resolution should be AST-resolved")
 			break
 		}
 	}

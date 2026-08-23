@@ -35,7 +35,6 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		return false
 	}
 	e.Source = source
-	e.Confidence = ConfidenceDynamicFallback
 	e.Origin = basetypes.OriginASTInferred
 	markSyntheticEdge(e, basetypes.ResolverReasonCrossFileOrDynamic)
 	annotateSyntheticCandidates(ctx, e, targetName, nodeKind)

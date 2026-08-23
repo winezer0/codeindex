@@ -133,7 +133,6 @@ func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target 
 	if edge.To != target.ID {
 		return
 	}
-	edge.Confidence = confidence
 	edge.Origin = basetypes.OriginASTResolved
 }
 

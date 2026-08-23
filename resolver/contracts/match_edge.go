@@ -25,7 +25,6 @@ func matchEdge(provider, consumer contractmodel.Contract, crossRepo bool) *baset
 		Kind:       basetypes.EdgeMatches,
 		SourceFile: provider.FilePath,
 		Line:       provider.Line,
-		Confidence: confidence,
 		Origin:     basetypes.OriginTierByEdge(basetypes.EdgeMatches, confidence, ""),
 		CrossRepo:  crossRepo,
 		Vias:       []string{basetypes.ViaContracts},

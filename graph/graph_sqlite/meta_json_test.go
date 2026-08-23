@@ -43,7 +43,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 		"parse_errors":           0,
 		"position":               3,
 		"line":                   42,
-		"confidence":             1.0, // integral float — must stay float64
 		"coverage_pct":           83.5,
 		"shape":                  shape,
 		"response_envelope":      []map[string]any{{"name": "data", "type": "User"}},
@@ -63,7 +62,6 @@ func TestMetaRoundTripExactTypes(t *testing.T) {
 	assertType[int](t, got, "parse_errors", 0)
 	assertType[int](t, got, "position", 3)
 	assertType[int](t, got, "line", 42)
-	assertType[float64](t, got, "confidence", 1.0)
 	assertType[float64](t, got, "coverage_pct", 83.5)
 	assertType[string](t, got, basetypes.MetaSignature, "func F(x int) error")
 	assertType[string](t, got, basetypes.MetaVisibility, basetypes.VisibilityPublic)

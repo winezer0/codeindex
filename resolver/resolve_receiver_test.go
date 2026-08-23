@@ -292,7 +292,6 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 	target := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.cpp", PkgName: "common", TypeName: "VulnParent"}
 	callEdge := makeEdge(caller.ID, target.ID, basetypes.EdgeCalls)
 	callEdge.Origin = basetypes.OriginTextMatched
-	callEdge.Confidence = 0.5
 
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{parent, child, caller, target},
@@ -312,9 +311,6 @@ func TestResolveMethodCall_ImplicitReceiverPromotesTextMatchedEdge(t *testing.T)
 	}
 	if resolved.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("expected ast_resolved origin, got %s", resolved.Origin)
-	}
-	if resolved.Confidence < 0.9 {
-		t.Fatalf("expected promoted confidence, got %v", resolved.Confidence)
 	}
 }
 
@@ -399,7 +395,6 @@ func TestResolveMethodCall_ReceiverVariablePromotesTextMatchedEdge(t *testing.T)
 	callEdge.SourceFile = "FuncCall.js"
 	callEdge.Line = 12
 	callEdge.Origin = basetypes.OriginTextMatched
-	callEdge.Confidence = 0.5
 	callEdge.Meta = map[string]any{basetypes.MetaReceiver: "runner"}
 	ctorEdge := makeEdge(caller.ID, implType.ID, basetypes.EdgeCalls)
 	ctorEdge.SourceFile = "FuncCall.js"

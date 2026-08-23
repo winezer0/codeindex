@@ -235,7 +235,6 @@ func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if edge.To != candidate.ID {
 		return false
 	}
-	edge.Confidence = confidence
 	edge.Origin = basetypes.OriginASTResolved
 	return true
 }

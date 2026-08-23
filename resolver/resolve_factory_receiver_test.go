@@ -61,8 +61,7 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 	if node.ArgCount == nil || node.ArgCount.String() != "1" {
 		t.Fatalf("expected argument count 1, got %#v", node.ArgCount)
 	}
-	if resolved.Source != basetypes.SourceStd || resolved.Origin != basetypes.OriginASTResolved ||
-		resolved.Confidence != ConfidenceReceiverType {
+	if resolved.Source != basetypes.SourceStd || resolved.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("unexpected edge provenance: %#v", resolved)
 	}
 }
@@ -126,7 +125,6 @@ func TestResolveMethodCall_FromFactoryReturnBindsSQLDB(t *testing.T) {
 	call.SourceFile = "pkg/handler.go"
 	call.Line = 22
 	call.Origin = basetypes.OriginASTInferred
-	call.Confidence = 0.85
 	call.Meta = map[string]any{basetypes.MetaReceiver: "db"}
 	returnsTo := makeEdge(open.ID, db.ID, basetypes.EdgeReturnsTo)
 	returnsTo.SourceFile = "pkg/handler.go"

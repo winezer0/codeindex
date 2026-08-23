@@ -41,15 +41,12 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		AtomicKind:    edge.Kind,
 		Family:        basetypes.EdgeKindFamily(edge.Kind),
 		Origin:        edge.Origin,
-		Confidence:    edge.Confidence,
+		Confidence:    basetypes.OriginScore(edge.Origin, edge.Kind),
 		Vias:          append([]string(nil), edge.Vias...),
 		SourceFile:    edge.SourceFile,
 		Line:          edge.Line,
 		IsUnresolved:  repoutils.IsUnresolvedTarget(edge.To),
 		IsSpeculative: Evaluate(edge, FilterOptions{}).Reason == ReasonSpeculative,
-	}
-	if context.Confidence == 0 {
-		context.Confidence = basetypes.EdgeTierScore(edge.Origin, edge.Kind)
 	}
 	if value, ok := edge.Meta[basetypes.MetaDerivedFrom].(basetypes.EdgeKind); ok {
 		context.ProjectionSource = value

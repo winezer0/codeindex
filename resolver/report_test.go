@@ -12,10 +12,10 @@ import (
 // TestBuildResolutionReport verifies resolution status, structured external, and confidence tier statistics.
 func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Confidence: ConfidenceExactTarget, Origin: basetypes.OriginASTResolved})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Confidence: ConfidenceGlobalFallback, Origin: basetypes.OriginTextMatched})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Confidence: ConfidenceSpeculative, Origin: basetypes.OriginASTInferred})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Confidence: ConfidenceRepositoryFallback})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Origin: basetypes.OriginTextMatched})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, Source: basetypes.SourceDep})
 
 	report := mustBuildResolutionReport(t, graph)
@@ -25,9 +25,9 @@ func TestBuildResolutionReport(t *testing.T) {
 	require.Equal(t, 1, report.ExternalRelations)
 	require.Equal(t, 1, report.LowConfidenceResolved)
 	require.Equal(t, 0.75, report.ResolutionRate())
-	require.Equal(t, 1, report.ByConfidenceBand[confidenceBandHigh])
-	require.Equal(t, 1, report.ByConfidenceBand[confidenceBandMedium])
-	require.Equal(t, 2, report.ByConfidenceBand[confidenceBandLow])
+	require.Equal(t, 2, report.ByConfidenceBand[confidenceBandHigh])
+	require.Equal(t, 0, report.ByConfidenceBand[confidenceBandMedium])
+	require.Equal(t, 3, report.ByConfidenceBand[confidenceBandLow])
 	require.Equal(t, 1, report.ByOrigin[basetypes.OriginASTResolved])
 	require.Equal(t, 1, report.ByOrigin[basetypes.OriginTextMatched])
 }

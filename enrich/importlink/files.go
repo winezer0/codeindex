@@ -32,7 +32,6 @@ func ResolveFileImports(ctx context.Context, g graph_store.ContextGraphWriter) (
 		if file := findImportFile(files, e, importPath); file != nil {
 			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 			e.To = file.ID
-			e.Confidence = 0.92
 			e.Origin = basetypes.OriginASTResolved
 			resolved++
 			continue
@@ -93,7 +92,7 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 				markLocalMiss(edge)
 			} else {
 				edge.Source = externalImportSource(edge, importPath)
-				edge.Confidence = 0.7
+				edge.Origin = basetypes.OriginASTInferred
 			}
 			node := externalModuleNode(edge, importPath)
 			if existing[node.ID] == nil {
@@ -281,7 +280,7 @@ func isLocalLookingImport(e *basetypes.Edge, importPath string) bool {
 
 func markLocalMiss(e *basetypes.Edge) {
 	e.Source = basetypes.SourceMiss
-	e.Confidence = 0.4
+	e.Origin = basetypes.OriginSpeculative
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}

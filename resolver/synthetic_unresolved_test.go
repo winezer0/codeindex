@@ -37,7 +37,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 			}, edge, basetypes.ToNode{}, "dynamicTarget")
 
 			require.True(t, resolved)
-			assert.Equal(t, ConfidenceDynamicFallback, edge.Confidence)
+			assert.Equal(t, basetypes.OriginASTInferred, edge.Origin)
 			assert.Equal(t, basetypes.OriginASTInferred, edge.Origin)
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSynthetic])
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])

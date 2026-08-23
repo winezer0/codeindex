@@ -10,7 +10,6 @@ import (
 	"github.com/winezer0/codeindex/enrich/importlink"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/resolver/callfilter"
-	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -367,7 +366,6 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 		Kind:       basetypes.EdgeCalls,
 		SourceFile: "main.go",
 		Origin:     basetypes.OriginASTResolved,
-		Confidence: 0.95,
 	}
 	g.AddEdgeContext(context.Background(), edge)
 
@@ -380,9 +378,6 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 	}
 	if edge.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("expected ast_resolved origin to be preserved, got %s", edge.Origin)
-	}
-	if edge.Confidence != 0.95 {
-		t.Fatalf("expected confidence to be preserved, got %f", edge.Confidence)
 	}
 	node := graph_testutil.Node(t, context.Background(), g, edge.To)
 	if node == nil {
@@ -449,9 +444,6 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 	if edge.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("expected ast_inferred origin, got %s", edge.Origin)
 	}
-	if edge.Confidence != resolverconfidence.RepositoryFallback {
-		t.Fatalf("expected repository fallback confidence, got %f", edge.Confidence)
-	}
 }
 
 // TestNormalizeExternalCallProvenance upgrades an already materialized stdlib call.
@@ -461,7 +453,7 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "fn",
 		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
-		Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched, Confidence: resolverconfidence.GlobalFallback,
+		Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched,
 	}
 	g.AddEdgeContext(context.Background(), edge)
 	if got := mustNormalizeExternalCallProvenance(t, context.Background(), g); got != 1 {

@@ -195,7 +195,6 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 }
 
 func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newTo string, conf float64, origin string) error {
-	e.Confidence = conf
 	e.Origin = origin
 	changed, err := graph_store.RewriteEdgeTarget(ctx, cr.g, e, newTo)
 	if err != nil {

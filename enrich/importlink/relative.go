@@ -41,7 +41,6 @@ func ResolveRelativeImports(ctx context.Context, g graph_store.ContextGraphWrite
 		if n != nil {
 			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 			e.To = n.ID
-			e.Confidence = 0.95
 			e.Origin = basetypes.OriginASTResolved
 			resolved++
 		}
@@ -79,7 +78,6 @@ func ResolveNPMImports(ctx context.Context, g graph_store.ContextGraphWriter) (i
 		if mod != nil {
 			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 			e.To = mod.ID
-			e.Confidence = 0.9
 			e.Origin = basetypes.OriginASTResolved
 			resolved++
 		}
@@ -115,7 +113,6 @@ func ResolveWorkspaceImports(ctx context.Context, g graph_store.ContextGraphWrit
 			if n != nil && n.Name == name {
 				batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 				e.To = n.ID
-				e.Confidence = 0.9
 				e.Origin = basetypes.OriginASTResolved
 				resolved++
 				break
@@ -161,7 +158,6 @@ func ResolveProjectInternalImports(ctx context.Context, g graph_store.ContextGra
 			if n != nil {
 				batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 				e.To = n.ID
-				e.Confidence = 0.85
 				e.Origin = basetypes.OriginASTResolved
 				resolved++
 			}
@@ -200,7 +196,6 @@ func ResolveGoModuleImports(ctx context.Context, g graph_store.ContextGraphWrite
 		if mod != nil {
 			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 			e.To = mod.ID
-			e.Confidence = 0.85
 			e.Origin = basetypes.OriginASTResolved
 			resolved++
 		}

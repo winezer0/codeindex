@@ -283,7 +283,6 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		return false, nil
 	}
 	edge.Source = basetypes.SourceStd
-	edge.Confidence = ConfidenceReceiverType
 	edge.Origin = basetypes.OriginASTResolved
 	return true, nil
 }

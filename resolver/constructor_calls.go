@@ -47,7 +47,6 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 		Line:       e.Line,
 		Source:     e.Source,
 		Origin:     basetypes.OriginASTResolved,
-		Confidence: ConfidenceReceiverType,
 	}); err != nil {
 		return false
 	}

@@ -100,7 +100,7 @@ func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	idx.graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "fn2", Kind: basetypes.KindFunction, Name: "b", FilePath: "pkg2/b.go", PkgName: "pkg2"})
 	idx.graph.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "fn1", To: "fn2", Kind: basetypes.EdgeCalls,
-		Confidence: 0.3, Origin: basetypes.OriginTextMatched, SourceFile: "pkg1/a.go",
+		Origin: basetypes.OriginTextMatched, SourceFile: "pkg1/a.go",
 	})
 
 	idx.Phase3ResolveGraph(context.Background())
@@ -110,7 +110,7 @@ func TestPhase3ResolveGraph_GuardRollback(t *testing.T) {
 	for _, e := range edges {
 		if e.To == "fn2" {
 			// May be rolled back or retained, depending on import reachability
-			assert.True(t, e.Confidence >= 0, "confidence should be valid")
+			assert.NotEmpty(t, e.Origin, "origin should be retained")
 		}
 	}
 }

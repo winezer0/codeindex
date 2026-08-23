@@ -129,7 +129,6 @@ func Resolve(input Input) (int, error) {
 		if item.edge.To == item.target {
 			continue
 		}
-		item.edge.Confidence = 0.9
 		item.edge.Origin = basetypes.OriginASTResolved
 		changed, err := graph_store.RewriteEdgeTarget(ctx, input.Graph, item.edge, item.target)
 		if err != nil {

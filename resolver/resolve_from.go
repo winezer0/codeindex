@@ -295,7 +295,6 @@ func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *baset
 	oldFrom := e.From
 	clone := *e
 	clone.From = newFrom
-	clone.Confidence = confidence
 	if origin != "" {
 		clone.Origin = origin
 	}

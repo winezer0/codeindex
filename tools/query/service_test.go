@@ -121,8 +121,8 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	handler := &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "handler"}
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
 	graph.AddBatchContext(ctx, []*basetypes.Node{root, handler}, []*basetypes.Edge{
-		{From: root.ID, To: handler.ID, Kind: basetypes.EdgeCalls, Confidence: 0.9, Origin: basetypes.OriginASTResolved},
-		{From: handler.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport, Confidence: 0.9, Origin: basetypes.OriginASTResolved, Meta: map[string]any{
+		{From: root.ID, To: handler.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+		{From: handler.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport, Origin: basetypes.OriginASTResolved, Meta: map[string]any{
 			basetypes.MetaImportPath: "os/exec", basetypes.MetaImportedName: "Command",
 		}},
 	})
@@ -147,8 +147,8 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	if len(finding.Path.Edges) != 2 || finding.Path.Edges[1].To != target.ToNodeID() {
 		t.Fatalf("boundary edge = %+v", finding.Path.Edges)
 	}
-	if finding.Path.Confidence != basetypes.EdgeTierScore("", basetypes.EdgeCalls) {
-		t.Fatalf("path confidence = %v, want unresolved-boundary ceiling %v", finding.Path.Confidence, basetypes.EdgeTierScore("", basetypes.EdgeCalls))
+	if finding.Path.Confidence != basetypes.OriginScore("", basetypes.EdgeCalls) {
+		t.Fatalf("path confidence = %v, want unresolved-boundary ceiling %v", finding.Path.Confidence, basetypes.OriginScore("", basetypes.EdgeCalls))
 	}
 	if finding.Sink.Confidence != 0.9 {
 		t.Fatalf("sink confidence = %v, want edge confidence 0.9", finding.Sink.Confidence)

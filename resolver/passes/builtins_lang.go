@@ -6,7 +6,6 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/callfilter"
-	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/builtin"
 )
@@ -70,7 +69,6 @@ func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.Contex
 		if e.To == canonID {
 			continue
 		}
-		e.Confidence = resolverconfidence.ExactTarget
 		e.Origin = basetypes.OriginASTResolved
 		changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
 		if err != nil {

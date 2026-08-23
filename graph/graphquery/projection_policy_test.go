@@ -59,7 +59,7 @@ func TestRouteProjectionRecognizesParserEventAndSynthesizedContract(t *testing.T
 func TestRouteProjectionDeduplicatesRepeatedProvides(t *testing.T) {
 	edges := []*basetypes.Edge{
 		{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
-		{From: "handler", To: "route", Kind: basetypes.EdgeProvides, Confidence: 0.8},
+		{From: "handler", To: "route", Kind: basetypes.EdgeProvides, Origin: basetypes.OriginASTInferred},
 	}
 	projected := projectRouteEdges(edges, "route")
 	if len(projected) != 1 || projected[0].Kind != basetypes.EdgeRouteDispatches {

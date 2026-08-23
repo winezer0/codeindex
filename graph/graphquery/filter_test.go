@@ -74,8 +74,8 @@ func TestValidateOptionsReportsUnknownFamilyWithoutBroadeningFilter(t *testing.T
 	assert.Empty(t, FilterEdges([]*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}}, opts))
 }
 
-func TestEvaluateUsesExplicitConfidenceBeforeOriginFallback(t *testing.T) {
-	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Confidence: 0.8, Origin: basetypes.OriginTextMatched}
-	assert.True(t, Evaluate(edge, FilterOptions{MinConfidence: 0.75}).Allowed)
-	assert.False(t, Evaluate(edge, FilterOptions{MinConfidence: 0.85}).Allowed)
+func TestEvaluateUsesOriginScore(t *testing.T) {
+	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred}
+	assert.True(t, Evaluate(edge, FilterOptions{MinConfidence: 0.65}).Allowed)
+	assert.False(t, Evaluate(edge, FilterOptions{MinConfidence: 0.75}).Allowed)
 }

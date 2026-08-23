@@ -68,7 +68,7 @@ func TestCrossRepoImport_DirectoryMatch(t *testing.T) {
 
 	// Verify the edge is rewritten to repo_a's file node
 	assert.Equal(t, "repo_a/vendor/lib/api.go", edge.To)
-	assert.Greater(t, edge.Confidence, 0.0)
+	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 }
 
 // TestCrossRepoImport_MixedSeparators verifies that cross-repository directory indexes use slash-normalized paths.

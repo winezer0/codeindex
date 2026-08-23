@@ -21,7 +21,6 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 			return false
 		}
 		e.Source = call.Source
-		e.Confidence = call.Confidence
 		e.Origin = call.Origin
 		return true
 	}
@@ -55,7 +54,6 @@ func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
 		return false
 	}
 	edge.Source = call.Source
-	edge.Confidence = call.Confidence
 	edge.Origin = call.Origin
 	return true
 }

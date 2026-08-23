@@ -25,7 +25,6 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	}
 	stored := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	stored.Source = basetypes.SourceStd
-	stored.Confidence = 0.9
 	stored.Origin = basetypes.OriginASTResolved
 	stored.CrossRepo = true
 	stored.Vias = []string{"resolver.test"}
@@ -43,7 +42,7 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Source != basetypes.SourceStd || got.Confidence != 0.9 ||
+	if got.Source != basetypes.SourceStd ||
 		got.Origin != basetypes.OriginASTResolved || !got.CrossRepo || len(got.Vias) != 1 || got.Vias[0] != "resolver.test" ||
 		got.Meta["reason"] != "exact" {
 		t.Fatalf("reopened edge attributes = %#v", got)

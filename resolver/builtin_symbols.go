@@ -64,7 +64,6 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 		return false, err
 	}
 	queueResolverRetarget(ctx, e, nodeID)
-	e.Confidence = ConfidenceExactTarget
 	e.Origin = basetypes.OriginASTResolved
 	return true, nil
 }

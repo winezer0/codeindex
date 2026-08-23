@@ -58,9 +58,6 @@ func mergeResolverEdgeEvidence(existing, incoming *basetypes.Edge) {
 	if basetypes.OriginRank(incoming.Origin) > basetypes.OriginRank(existing.Origin) {
 		existing.Origin = incoming.Origin
 	}
-	if incoming.Confidence > existing.Confidence {
-		existing.Confidence = incoming.Confidence
-	}
 	if len(incoming.Meta) == 0 {
 		return
 	}

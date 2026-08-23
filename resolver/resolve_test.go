@@ -460,8 +460,8 @@ func TestResolveByName_GlobalFallback(t *testing.T) {
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
 		t.Fatal("global fallback must remain unresolved")
 	}
-	if resolved.Confidence > 0.6 {
-		t.Errorf("global fallback confidence should be <= 0.6, got %v", resolved.Confidence)
+	if resolved.Origin != basetypes.OriginTextMatched {
+		t.Errorf("global fallback should retain text-matched origin, got %q", resolved.Origin)
 	}
 }
 

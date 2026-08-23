@@ -24,9 +24,6 @@ func upgradeWeakOrigin(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	}
 	if edge.Kind == basetypes.EdgeCalls && concreteCallHasStructuralEvidence(ctx, edge, target) {
 		edge.Origin = basetypes.OriginASTResolved
-		if edge.Confidence < ConfidenceReceiverType {
-			edge.Confidence = ConfidenceReceiverType
-		}
 		setResolverReason(edge, "structural_target")
 		return true
 	}
@@ -54,9 +51,6 @@ func setInferredOrigin(edge *basetypes.Edge, reason string) {
 		return
 	}
 	edge.Origin = basetypes.OriginASTInferred
-	if edge.Confidence < ConfidenceRepositoryFallback {
-		edge.Confidence = ConfidenceRepositoryFallback
-	}
 	setResolverReason(edge, reason)
 }
 

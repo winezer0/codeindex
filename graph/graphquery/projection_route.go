@@ -119,10 +119,6 @@ func isDispatchableRouteContract(contractType string) bool {
 }
 
 func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basetypes.Edge {
-	confidence := source.Confidence
-	if confidence == 0 {
-		confidence = 0.9
-	}
 	return &basetypes.Edge{
 		From:       routeID,
 		To:         handlerID,
@@ -130,7 +126,6 @@ func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basety
 		Source:     source.Source,
 		SourceFile: source.SourceFile,
 		Line:       source.Line,
-		Confidence: confidence,
 		Origin:     source.Origin,
 		Meta:       map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
 	}

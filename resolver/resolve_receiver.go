@@ -23,7 +23,6 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
 		return true, nil
 	}
@@ -168,7 +167,6 @@ func (r *Resolver) resolveImplicitReceiverCall(ctx *ResolverContext, e *basetype
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
 	if candidate := receiverMatchedCandidate(ctx, candidates, receiverType, e); candidate != nil {
 		queueResolverRetarget(ctx, e, candidate.ID)
-		e.Confidence = ConfidenceImportPath
 		e.Origin = basetypes.OriginASTResolved
 		return true
 	}
@@ -437,7 +435,6 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 		nodeID = node.ID
 	}
 	queueResolverRetarget(ctx, e, nodeID)
-	e.Confidence = ConfidenceReceiverType
 	e.Origin = basetypes.OriginASTResolved
 	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: spec.name, PkgName: spec.pkgName, TypeName: receiverType, Language: language, ScopeID: toNode.ScopeID}
 	return true, nil

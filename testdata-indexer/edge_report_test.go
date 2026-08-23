@@ -3,7 +3,6 @@ package testdata_indexer_test
 import "github.com/winezer0/parser/basetypes"
 
 const (
-	scoreSourceRaw         = "raw"
 	scoreSourceOrigin      = "origin_derived"
 	scoreSourceKindDefault = "kind_default"
 )
@@ -18,7 +17,6 @@ type edgeReport struct {
 	Line            int                   `json:"line"`
 	ArgCount        *basetypes.ArityRange `json:"arg_count,omitempty"`
 	Confidence      float64               `json:"confidence"`
-	ConfidenceRaw   float64               `json:"confidence_raw"`
 	OriginScore     float64               `json:"origin_score"`
 	OriginScoreSrc  string                `json:"origin_score_source"`
 	ConfidenceLabel string                `json:"confidence_label,omitempty"`
@@ -30,7 +28,7 @@ type edgeReport struct {
 	Meta            map[string]any        `json:"meta,omitempty"`
 }
 
-// edgeReports converts internal Edge to report DTO, preserving confidence fields hidden in the official JSON.
+// edgeReports converts internal Edge to a report DTO with query-time derived confidence.
 func edgeReports(edges []*basetypes.Edge) []edgeReport {
 	out := make([]edgeReport, 0, len(edges))
 	for _, edge := range edges {
@@ -46,11 +44,10 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 			SourceFile:      edge.SourceFile,
 			Line:            edge.Line,
 			ArgCount:        edge.ArgCount,
-			Confidence:      edge.Confidence,
-			ConfidenceRaw:   edge.Confidence,
+			Confidence:      score,
 			OriginScore:     score,
 			OriginScoreSrc:  source,
-			ConfidenceLabel: basetypes.ConfidenceLabelFor(edge.Kind, edge.Confidence),
+			ConfidenceLabel: basetypes.ConfidenceLabelFor(edge.Kind, score),
 			Origin:          edge.Origin,
 			Tier:            edge.ResolutionTier(),
 			CrossRepo:       edge.CrossRepo,
@@ -67,11 +64,8 @@ func originDisplayScore(edge *basetypes.Edge) (float64, string) {
 	if edge == nil {
 		return 0, scoreSourceKindDefault
 	}
-	if edge.Confidence > 0 {
-		return edge.Confidence, scoreSourceRaw
-	}
 	if edge.Origin != "" {
-		return basetypes.EdgeTierScore(edge.Origin, edge.Kind), scoreSourceOrigin
+		return basetypes.OriginScore(edge.Origin, edge.Kind), scoreSourceOrigin
 	}
-	return basetypes.EdgeTierScore("", edge.Kind), scoreSourceKindDefault
+	return basetypes.OriginScore("", edge.Kind), scoreSourceKindDefault
 }

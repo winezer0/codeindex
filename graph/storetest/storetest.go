@@ -365,7 +365,6 @@ func mkEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	return &basetypes.Edge{
 		From: from, To: to, Kind: kind,
 		SourceFile: "test.go", Line: 1,
-		Confidence: 1.0,
 		Origin:     basetypes.OriginASTResolved,
 	}
 }

@@ -8,7 +8,6 @@ import (
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
-	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -31,7 +30,7 @@ func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "caller",
 		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", TypeName: "DB", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID(),
-		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Origin: basetypes.OriginTextMatched, Confidence: resolverconfidence.GlobalFallback,
+		Kind: basetypes.EdgeCalls, SourceFile: "main.go", Origin: basetypes.OriginTextMatched,
 	}
 	if err := store.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
@@ -40,7 +39,7 @@ func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 		t.Fatalf("NormalizeExternalCallProvenance = %d, %v", count, err)
 	}
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Source != basetypes.SourceStd || got.Origin != basetypes.OriginASTInferred || got.Confidence != resolverconfidence.RepositoryFallback {
+	if got.Source != basetypes.SourceStd || got.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("persisted provenance = %#v", got)
 	}
 }
@@ -59,7 +58,7 @@ func TestGuardCrossPackageCallsPersistsRollback(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	edge := &basetypes.Edge{From: "caller", To: targetID, Kind: basetypes.EdgeCalls, SourceFile: "a/caller.go", Confidence: 0.5, Origin: basetypes.OriginASTInferred}
+	edge := &basetypes.Edge{From: "caller", To: targetID, Kind: basetypes.EdgeCalls, SourceFile: "a/caller.go", Origin: basetypes.OriginASTInferred}
 	if err := store.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +66,7 @@ func TestGuardCrossPackageCallsPersistsRollback(t *testing.T) {
 		t.Fatalf("GuardCrossPackageCalls = %d, %v", count, err)
 	}
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Confidence != 0 || got.Origin != "" {
+	if got.Origin != basetypes.OriginSpeculative {
 		t.Fatalf("persisted rollback = %#v", got)
 	}
 }
@@ -118,7 +117,7 @@ func TestSynthesizeExternalCallsPersistsCanonicalAttributes(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Confidence != resolverconfidence.RepositoryFallback || got.Origin != basetypes.OriginASTInferred {
+	if got.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("persisted canonical external edge = %#v", got)
 	}
 }

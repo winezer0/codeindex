@@ -203,10 +203,7 @@ func isPrecise(edge *basetypes.Edge) bool {
 }
 
 func edgeConfidence(edge *basetypes.Edge) float64 {
-	if edge.Confidence > 0 {
-		return edge.Confidence
-	}
-	return basetypes.EdgeTierScore(edge.Origin, edge.Kind)
+	return basetypes.OriginScore(edge.Origin, edge.Kind)
 }
 
 func allowedKinds(opts FilterOptions) (map[basetypes.EdgeKind]struct{}, bool) {

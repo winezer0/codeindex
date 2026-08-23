@@ -41,7 +41,6 @@ type metaWire struct {
 	ParseErrors *int     `json:"parse_errors,omitempty"`
 	Position    *int     `json:"position,omitempty"`
 	Line        *int     `json:"line,omitempty"`
-	Confidence  *float64 `json:"confidence,omitempty"`
 	CoveragePct *float64 `json:"coverage_pct,omitempty"`
 
 	// Contract structural keys (node).
@@ -76,7 +75,7 @@ type metaWire struct {
 var metaWireKnownKeys = []string{
 	basetypes.MetaSignature, basetypes.MetaVisibility, basetypes.MetaDoc,
 	basetypes.MetaComplexity, basetypes.MetaLoopDepth, basetypes.MetaParseErrors, basetypes.MetaPosition, basetypes.MetaLine,
-	basetypes.MetaConfidence, basetypes.MetaCoveragePct,
+	basetypes.MetaCoveragePct,
 	basetypes.MetaShape, basetypes.MetaResponseEnvelope, basetypes.MetaPathParamNames, basetypes.MetaQueryParams, basetypes.MetaStatusCodes,
 	basetypes.MetaCandidateCount, basetypes.MetaSimilarity, basetypes.MetaScore, basetypes.MetaCount, basetypes.MetaCloneTokens,
 	basetypes.MetaChurn, basetypes.MetaCoverage, basetypes.MetaLastAuthored, basetypes.MetaContractMeta,
@@ -86,7 +85,7 @@ var metaWireKnownKeys = []string{
 // happens to be integral (e.g. confidence 1.0 marshals as "1"); without
 // this they would normalise to int and break a .(float64) reader.
 var metaFloatKeys = map[string]bool{
-	basetypes.MetaConfidence: true, basetypes.MetaCoveragePct: true, basetypes.MetaScore: true,
+	basetypes.MetaCoveragePct: true, basetypes.MetaScore: true,
 	basetypes.MetaSimilarity: true, basetypes.MetaChurnRate: true, basetypes.MetaRate: true,
 }
 
@@ -144,7 +143,6 @@ func (w *metaWire) toMap() map[string]any {
 	putInt(m, basetypes.MetaParseErrors, w.ParseErrors)
 	putInt(m, basetypes.MetaPosition, w.Position)
 	putInt(m, basetypes.MetaLine, w.Line)
-	putFloat(m, basetypes.MetaConfidence, w.Confidence)
 	putFloat(m, basetypes.MetaCoveragePct, w.CoveragePct)
 	if w.ResponseEnvelope != nil {
 		m[basetypes.MetaResponseEnvelope] = w.ResponseEnvelope

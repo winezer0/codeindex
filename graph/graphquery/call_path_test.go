@@ -63,7 +63,7 @@ func TestCallPathTracerPreservesUnresolvedCandidateAsPotentialPath(t *testing.T)
 		Meta: map[string]any{
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
 			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
-				CandidateID: "target", MatchType: "import_path", Confidence: 0.55,
+				CandidateID: "target", MatchType: "import_path",
 				Reason: "import binding identifies one possible target",
 			}},
 		},
@@ -94,13 +94,12 @@ func TestCandidateEvidenceFromEdgeDecodesPersistedMetadata(t *testing.T) {
 		basetypes.MetaCandidateEvidence: []any{map[string]any{
 			"candidate_id": "target",
 			"match_type":   "import_path",
-			"confidence":   float64(0.55),
 			"reason":       "decoded from JSON",
 		}},
 		basetypes.MetaCandidateIDs: []any{"target"},
 	}}
 	evidence := CandidateEvidenceFromEdge(edge)
-	if len(evidence) != 1 || evidence[0].CandidateID != "target" || evidence[0].Confidence != 0.55 {
+	if len(evidence) != 1 || evidence[0].CandidateID != "target" {
 		t.Fatalf("evidence = %+v, want decoded candidate", evidence)
 	}
 	ids := CandidateNodeIDsFromEdge(edge)
@@ -195,7 +194,7 @@ func TestCallPathTracerGapMatrix(t *testing.T) {
 			t.Fatalf("result = %+v, want external boundary evidence", result)
 		}
 		wantConfidence := EffectiveCallEdgeConfidence(gap.EvidenceEdges[0])
-		if neutral := basetypes.EdgeTierScore("", basetypes.EdgeCalls); wantConfidence > neutral {
+		if neutral := basetypes.OriginScore("", basetypes.EdgeCalls); wantConfidence > neutral {
 			wantConfidence = neutral
 		}
 		if gap.Confidence != wantConfidence {

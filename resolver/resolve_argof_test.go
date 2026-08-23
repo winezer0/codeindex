@@ -65,7 +65,6 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 	argEdge.SourceFile = "cmd_exec/InterfaceImpl.cpp"
 	argEdge.Line = 5
 	argEdge.Origin = basetypes.OriginTextMatched
-	argEdge.Confidence = 0.5
 
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
@@ -74,7 +73,7 @@ func TestResolveArgOfByCallsitePromotesSameTarget(t *testing.T) {
 			makeNode("param_cmd", basetypes.KindParam, "cmd", "cmd_exec/InterfaceImpl.cpp", "cmd_exec"),
 		},
 		[]*basetypes.Edge{
-			{From: "method_run", To: target, Kind: basetypes.EdgeCalls, SourceFile: "cmd_exec/InterfaceImpl.cpp", Line: 5, Origin: basetypes.OriginASTResolved, Confidence: 0.91},
+			{From: "method_run", To: target, Kind: basetypes.EdgeCalls, SourceFile: "cmd_exec/InterfaceImpl.cpp", Line: 5, Origin: basetypes.OriginASTResolved},
 			argEdge,
 		},
 	)
@@ -99,7 +98,6 @@ func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 	returnsEdge.SourceFile = "cmd_exec/InterfaceImpl.java"
 	returnsEdge.Line = 9
 	returnsEdge.Origin = basetypes.OriginTextMatched
-	returnsEdge.Confidence = 0.5
 
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
@@ -108,7 +106,7 @@ func TestResolveReturnsToByCallsitePromotesSameSource(t *testing.T) {
 			makeNode("local_result", basetypes.KindLocal, "result", "cmd_exec/InterfaceImpl.java", "cmd_exec"),
 		},
 		[]*basetypes.Edge{
-			{From: "method_run", To: "method_parent_exec", Kind: basetypes.EdgeCalls, SourceFile: "cmd_exec/InterfaceImpl.java", Line: 9, Origin: basetypes.OriginASTResolved, Confidence: 0.91},
+			{From: "method_run", To: "method_parent_exec", Kind: basetypes.EdgeCalls, SourceFile: "cmd_exec/InterfaceImpl.java", Line: 9, Origin: basetypes.OriginASTResolved},
 			returnsEdge,
 		},
 	)

@@ -272,7 +272,6 @@ func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate
 	if edge.To != candidate.ID {
 		return false
 	}
-	edge.Confidence = confidence
 	edge.Origin = basetypes.OriginASTResolved
 	return true
 }
@@ -291,7 +290,6 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *ba
 		target.ID = ""
 		queueResolverRetarget(ctx, edge, target.ToNodeID())
 		edge.Source = basetypes.NormalizeImportSource(imported.source)
-		edge.Confidence = ConfidenceDynamicFallback
 		edge.Origin = basetypes.OriginASTInferred
 		candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
 		annotateCandidateEvidence(edge, candidates, "import_path", ConfidenceDynamicFallback, "resolve_imported_external_unresolved", imported.importPath, imported.name)

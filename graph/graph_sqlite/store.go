@@ -496,10 +496,10 @@ func (s *Store) prepare() error {
 	prep(&s.stmtStatsByLanguage,
 		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
-	const edgeCols = `from_id, to_id, kind, source, file_path, line, confidence, origin, cross_repo, vias, alias, arg_count, meta`
+	const edgeCols = `from_id, to_id, kind, source, file_path, line, origin, cross_repo, vias, alias, arg_count, meta`
 
 	edgeInsertSQL := fmt.Sprintf(
-		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
 			 ON CONFLICT(from_id, to_id, kind, file_path, line, arg_count, alias) DO UPDATE SET
 			 vias = excluded.vias
 		 RETURNING vias`,
@@ -522,7 +522,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtUpdateEdgeOrigin,
 		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET source = ?, confidence = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
+		`UPDATE edges SET source = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 
@@ -598,7 +598,7 @@ func scanEdge(scanner interface {
 	)
 	err := scanner.Scan(
 		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
-		&e.Confidence, &e.Origin,
+		&e.Origin,
 		&crossRepo, &viasBlob, &e.Alias, &argCount, &metaBlob,
 	)
 	if err != nil {
@@ -738,7 +738,7 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 	}
 	err = stmt.QueryRowContext(ctx,
 		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
-		e.Confidence, e.Origin,
+		e.Origin,
 		crossRepo, viasBlob, e.Alias, argCount, metaBlob,
 	).Scan(&storedVias)
 	if err == nil {
@@ -879,7 +879,7 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 		crossRepo = 1
 	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.Source, e.Confidence, e.Origin, crossRepo, viasBlob, metaBlob,
+		e.Source, e.Origin, crossRepo, viasBlob, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount, key.Alias,
 	); err != nil {
 		return err

@@ -23,7 +23,7 @@ func TestProjectionRevisionTracksEvidenceChanges(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, afterProvenance, before)
 
-	edge.Confidence = 0.9
+	edge.Meta = map[string]any{"reason": "updated"}
 	require.NoError(t, store.PersistEdgeAttributesContext(ctx, edge))
 	afterEvidence, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)

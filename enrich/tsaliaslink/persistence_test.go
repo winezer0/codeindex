@@ -37,7 +37,7 @@ func TestResolvePersistsAliasAttributesWithTargetRewrite(t *testing.T) {
 		t.Fatalf("Resolve = %d, %v", count, err)
 	}
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.To != "src/lib/helper.ts" || got.Confidence != 0.9 || got.Origin != basetypes.OriginASTResolved {
+	if got.To != "src/lib/helper.ts" || got.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("persisted alias edge = %#v", got)
 	}
 }

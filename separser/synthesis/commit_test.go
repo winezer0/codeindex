@@ -180,7 +180,7 @@ func TestAppend_WritesConsumerEdge(t *testing.T) {
 	require.Equal(t, basetypes.EdgeConsumes, result.Edges[0].Kind)
 	require.Equal(t, "client", result.Edges[0].From)
 	require.Equal(t, result.Nodes[0].ID, result.Edges[0].To)
-	require.Equal(t, 0.8, result.Edges[0].Confidence)
+	require.Equal(t, basetypes.OriginASTResolved, result.Edges[0].Origin)
 }
 
 func findEdge(edges []*basetypes.Edge, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
