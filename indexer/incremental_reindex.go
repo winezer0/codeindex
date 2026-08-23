@@ -36,6 +36,11 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	if len(paths) == 0 {
 		return &IndexResult{RepoPrefix: idx.repoPrefix}, nil
 	}
+	if validator, ok := idx.graph.(graph_store.ContextAnalysisContractValidator); ok {
+		if err := validator.ValidateAnalysisContractContext(ctx); err != nil {
+			return nil, fmt.Errorf("incremental reindex requires a full rebuild because the analysis contract is unavailable or stale: %w", err)
+		}
+	}
 	affected, err := idx.ExpandIncrementalDependentsContext(ctx, absRoot, paths)
 	if err != nil {
 		return nil, fmt.Errorf("expand incremental dependents: %w", err)

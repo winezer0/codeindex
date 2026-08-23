@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -34,6 +35,10 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 		WorkspaceIDs: []string{idx.prectx.Repo.WorkspaceID},
 		RepoPrefixes: []string{idx.prectx.Repo.RepoPrefix},
 	})
+	if err != nil {
+		return nil, err
+	}
+	candidateDependents, err := incrementalCandidateDependents(ctx, idx.graph, paths)
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +83,13 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 			all[dependent] = struct{}{}
 			queue = append(queue, dependent)
 		}
+		for _, dependent := range candidateDependents[target] {
+			if _, exists := all[dependent]; exists {
+				continue
+			}
+			all[dependent] = struct{}{}
+			queue = append(queue, dependent)
+		}
 		for _, binding := range bindings {
 			if _, exists := all[binding.FilePath]; exists || binding.FilePath == "" {
 				continue
@@ -101,6 +113,71 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 		result = append(result, file)
 	}
 	sort.Strings(result)
+	return result, nil
+}
+
+// incrementalCandidateDependents maps a changed target file to source files
+// whose unresolved edges retain that target as structured candidate evidence.
+// Candidate evidence is a real dependency: deleting or changing the target
+// must invalidate the source edge so the resolver can rebuild the evidence.
+func incrementalCandidateDependents(ctx context.Context, reader graph_store.ContextReader, paths []string) (map[string][]string, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
+	targetIDs := make(map[string]string)
+	for _, path := range paths {
+		nodes, err := reader.GetFileNodesContext(ctx, path)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range nodes {
+			if node == nil || node.ID == "" || node.FilePath == "" {
+				continue
+			}
+			file, err := scope.NormalizeRepositoryPath(node.FilePath)
+			if err != nil {
+				return nil, err
+			}
+			if _, ok := targetIDs[node.ID]; !ok {
+				targetIDs[node.ID] = file
+			}
+		}
+	}
+	result := make(map[string][]string)
+	if len(targetIDs) == 0 {
+		return result, nil
+	}
+	edges, err := reader.EdgesWithUnresolvedTargetContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]map[string]struct{})
+	for _, edge := range edges {
+		if edge == nil || edge.SourceFile == "" {
+			continue
+		}
+		source, err := scope.NormalizeRepositoryPath(edge.SourceFile)
+		if err != nil {
+			return nil, err
+		}
+		for _, candidateID := range graphquery.CandidateNodeIDsFromEdge(edge) {
+			targetFile, ok := targetIDs[candidateID]
+			if !ok || source == targetFile {
+				continue
+			}
+			if seen[targetFile] == nil {
+				seen[targetFile] = make(map[string]struct{})
+			}
+			if _, exists := seen[targetFile][source]; exists {
+				continue
+			}
+			seen[targetFile][source] = struct{}{}
+			result[targetFile] = append(result[targetFile], source)
+		}
+	}
+	for target := range result {
+		sort.Strings(result[target])
+	}
 	return result, nil
 }
 
