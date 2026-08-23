@@ -266,7 +266,7 @@ func newGoRelationshipSample(e *basetypes.Edge) goRelationshipSample {
 		ToEcosys:   tn.Ecosys,
 		Resolved:   edgeTargetResolved(e),
 		Origin:     e.Origin,
-		Confidence: basetypes.OriginScore(e.Origin, e.Kind),
+		Confidence: basetypes.OriginScore(e.Origin),
 	}
 }
 
@@ -307,7 +307,7 @@ func isGoSyntheticExternalEdge(e *basetypes.Edge) bool {
 }
 
 func isGoLowConfidenceEdge(e *basetypes.Edge) bool {
-	return e != nil && basetypes.OriginScore(e.Origin, e.Kind) > 0 && basetypes.OriginScore(e.Origin, e.Kind) < 0.8
+	return e != nil && basetypes.OriginScore(e.Origin) > 0 && basetypes.OriginScore(e.Origin) < 0.8
 }
 
 func sortedGoKeys(values map[string][]*basetypes.Edge) []string {

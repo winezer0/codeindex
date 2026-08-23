@@ -82,7 +82,7 @@ func runtimeExecCallDump(edges []*basetypes.Edge, sourceFile string, line int) s
 		if !sameEdgeLocation(edge, sourceFile, line) || edge.Kind != basetypes.EdgeCalls {
 			continue
 		}
-		out = append(out, fmt.Sprintf("%s origin=%s conf=%.2f source=%s meta=%v", edge.To, edge.Origin, basetypes.OriginScore(edge.Origin, edge.Kind), edge.Source, edge.Meta))
+		out = append(out, fmt.Sprintf("%s origin=%s conf=%.2f source=%s meta=%v", edge.To, edge.Origin, basetypes.OriginScore(edge.Origin), edge.Source, edge.Meta))
 	}
 	return strings.Join(out, " | ")
 }

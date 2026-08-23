@@ -47,7 +47,7 @@ func edgeReports(edges []*basetypes.Edge) []edgeReport {
 			Confidence:      score,
 			OriginScore:     score,
 			OriginScoreSrc:  source,
-			ConfidenceLabel: basetypes.ConfidenceLabelFor(edge.Kind, score),
+			ConfidenceLabel: basetypes.OriginConfidenceLabel(edge.Origin),
 			Origin:          edge.Origin,
 			Tier:            edge.ResolutionTier(),
 			CrossRepo:       edge.CrossRepo,
@@ -65,7 +65,7 @@ func originDisplayScore(edge *basetypes.Edge) (float64, string) {
 		return 0, scoreSourceKindDefault
 	}
 	if edge.Origin != "" {
-		return basetypes.OriginScore(edge.Origin, edge.Kind), scoreSourceOrigin
+		return basetypes.OriginScore(edge.Origin), scoreSourceOrigin
 	}
-	return basetypes.OriginScore("", edge.Kind), scoreSourceKindDefault
+	return basetypes.OriginScore(""), scoreSourceKindDefault
 }

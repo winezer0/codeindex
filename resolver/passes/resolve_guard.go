@@ -24,7 +24,7 @@ func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWrite
 		return 0, err
 	}
 	for e := range edges {
-		if e == nil || basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginASTResolved) || e.Origin == "" {
+		if e == nil || basetypes.OriginScore(e.Origin) >= basetypes.OriginScore(basetypes.OriginASTResolved) || e.Origin == "" {
 			continue
 		}
 		if !isBareNameTarget(e.To) {

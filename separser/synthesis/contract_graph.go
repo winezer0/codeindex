@@ -13,7 +13,7 @@ func contractNode(c contractmodel.Contract) *basetypes.Node {
 		basetypes.MetaRole:           string(c.Role),
 		basetypes.MetaSymbolID:       c.SymbolID,
 		basetypes.MetaLine:           c.Line,
-		basetypes.MetaContractOrigin: basetypes.OriginTierByEdge(basetypes.EdgeProvides, c.Confidence, ""),
+		basetypes.MetaContractOrigin: basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, c.Confidence, ""),
 		basetypes.MetaContractID:     c.ID,
 		basetypes.MetaContractMeta:   c.Meta,
 		basetypes.MetaContractNodeID: nodeID,
@@ -97,7 +97,7 @@ func newContractEdge(c contractmodel.Contract, to string, kind basetypes.EdgeKin
 		Kind:       kind,
 		SourceFile: c.FilePath,
 		Line:       c.Line,
-		Origin:     basetypes.OriginTierByEdge(kind, confidence, ""),
+		Origin:     basetypes.OriginForEdgeEvidence(kind, confidence, ""),
 		Vias:       []string{basetypes.ViaContracts},
 		Meta: map[string]any{
 			basetypes.MetaContractID:     c.ID,

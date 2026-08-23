@@ -40,7 +40,7 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		AtomicKind:    edge.Kind,
 		Family:        basetypes.EdgeKindFamily(edge.Kind),
 		Origin:        edge.Origin,
-		Confidence:    basetypes.OriginScore(edge.Origin, edge.Kind),
+		Confidence:    basetypes.OriginScore(edge.Origin),
 		Vias:          append([]string(nil), edge.Vias...),
 		SourceFile:    edge.SourceFile,
 		Line:          edge.Line,

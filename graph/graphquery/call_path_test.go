@@ -251,7 +251,7 @@ func TestCallPathTracerGapMatrix(t *testing.T) {
 			t.Fatalf("result = %+v, want external boundary evidence", result)
 		}
 		wantConfidence := EffectiveCallEdgeConfidence(gap.EvidenceEdges[0])
-		if neutral := basetypes.OriginScore("", basetypes.EdgeCalls); wantConfidence > neutral {
+		if neutral := basetypes.OriginScore(""); wantConfidence > neutral {
 			wantConfidence = neutral
 		}
 		if gap.Confidence != wantConfidence {

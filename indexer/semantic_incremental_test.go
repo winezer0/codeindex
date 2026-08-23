@@ -166,7 +166,7 @@ main();
 		// After semantic enrichment, at least some edges should have EXTRACTED confidence
 		confirmedCount := 0
 		for _, e := range graph_testutil.AllEdges(t, context.Background(), idx.Graph()) {
-			if basetypes.OriginRank(e.Origin) >= basetypes.OriginRank(basetypes.OriginLSPResolved) {
+			if basetypes.OriginScore(e.Origin) >= basetypes.OriginScore(basetypes.OriginLSPResolved) {
 				confirmedCount++
 			}
 		}

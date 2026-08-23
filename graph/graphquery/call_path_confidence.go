@@ -7,7 +7,7 @@ func EffectiveCallEdgeConfidence(edge *basetypes.Edge) float64 {
 	if edge == nil {
 		return 0
 	}
-	return basetypes.OriginScore(edge.Origin, edge.Kind)
+	return basetypes.OriginScore(edge.Origin)
 }
 
 // CallPathBoundaryConfidence applies the existing neutral edge score as a
@@ -15,7 +15,7 @@ func EffectiveCallEdgeConfidence(edge *basetypes.Edge) float64 {
 // changed; this is only query-result confidence degradation.
 func CallPathBoundaryConfidence(edge *basetypes.Edge) float64 {
 	confidence := EffectiveCallEdgeConfidence(edge)
-	neutral := basetypes.OriginScore("", basetypes.EdgeCalls)
+	neutral := basetypes.OriginScore("")
 	if confidence > neutral {
 		return neutral
 	}

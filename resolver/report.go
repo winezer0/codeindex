@@ -84,7 +84,7 @@ func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader)
 func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 	report.TotalRelations++
 	report.ByOrigin[edge.Origin]++
-	report.ByConfidenceBand[confidenceBand(basetypes.OriginScore(edge.Origin, edge.Kind))]++
+	report.ByConfidenceBand[confidenceBand(basetypes.OriginScore(edge.Origin))]++
 	if basetypes.IsExternalSource(edge.Source) {
 		report.ExternalRelations++
 	}
@@ -93,7 +93,7 @@ func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 		return
 	}
 	report.ResolvedRelations++
-	if score := basetypes.OriginScore(edge.Origin, edge.Kind); score > 0 && score <= ConfidenceGlobalFallback {
+	if score := basetypes.OriginScore(edge.Origin); score > 0 && score <= ConfidenceGlobalFallback {
 		report.LowConfidenceResolved++
 	}
 }

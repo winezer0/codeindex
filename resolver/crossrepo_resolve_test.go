@@ -199,8 +199,8 @@ func TestCrossRepoResolution_NoWorkspaceCallback(t *testing.T) {
 	if resolved == nil || basetypes.IsResolvedTarget(resolved.To) {
 		t.Fatal("without workspace callback, global match must remain unresolved")
 	}
-	if basetypes.OriginScore(resolved.Origin, resolved.Kind) > 0.6 {
-		t.Errorf("global fallback score should be <= 0.6, got %v", basetypes.OriginScore(resolved.Origin, resolved.Kind))
+	if basetypes.OriginScore(resolved.Origin) > 0.6 {
+		t.Errorf("global fallback score should be <= 0.6, got %v", basetypes.OriginScore(resolved.Origin))
 	}
 }
 

@@ -169,7 +169,7 @@ func isSpeculative(edge *basetypes.Edge) bool {
 }
 
 func edgeConfidence(edge *basetypes.Edge) float64 {
-	return basetypes.OriginScore(edge.Origin, edge.Kind)
+	return basetypes.OriginScore(edge.Origin)
 }
 
 // ResolutionStateOf derives the query state without storing state on an edge.

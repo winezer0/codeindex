@@ -130,7 +130,7 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 		Kind:       basetypes.EdgeProvides,
 		SourceFile: contractNode.FilePath,
 		Line:       contractNode.StartLine,
-		Origin:     basetypes.OriginTierByEdge(basetypes.EdgeProvides, confidence, ""),
+		Origin:     basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, confidence, ""),
 		Vias:       []string{basetypes.ViaContracts},
 		Meta: map[string]any{
 			basetypes.MetaContractID:     contractNode.Meta[basetypes.MetaContractID],
@@ -161,7 +161,7 @@ func contractConfidence(n *basetypes.Node) float64 {
 		return 0.85
 	}
 	if origin, ok := n.Meta[basetypes.MetaContractOrigin].(string); ok && origin != "" {
-		return basetypes.OriginScore(origin, basetypes.EdgeProvides)
+		return basetypes.OriginScore(origin)
 	}
 	return 0.85
 }

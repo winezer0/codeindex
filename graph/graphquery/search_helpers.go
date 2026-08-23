@@ -99,7 +99,7 @@ func pathConfidence(path Path) float64 {
 		if edge == nil {
 			return 0
 		}
-		score := basetypes.OriginScore(edge.Origin, edge.Kind)
+		score := basetypes.OriginScore(edge.Origin)
 		if score < confidence {
 			confidence = score
 		}

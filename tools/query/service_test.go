@@ -147,8 +147,9 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	if len(finding.Path.Edges) != 2 || finding.Path.Edges[1].To != target.ToNodeID() {
 		t.Fatalf("boundary edge = %+v", finding.Path.Edges)
 	}
-	if finding.Path.Confidence != basetypes.OriginScore("", basetypes.EdgeCalls) {
-		t.Fatalf("path confidence = %v, want unresolved-boundary ceiling %v", finding.Path.Confidence, basetypes.OriginScore("", basetypes.EdgeCalls))
+	wantBoundaryConfidence := basetypes.OriginScore(basetypes.OriginASTResolved)
+	if finding.Path.Confidence != wantBoundaryConfidence {
+		t.Fatalf("path confidence = %v, want boundary origin score %v", finding.Path.Confidence, wantBoundaryConfidence)
 	}
 	if finding.Sink.Confidence != 0.9 {
 		t.Fatalf("sink confidence = %v, want edge confidence 0.9", finding.Sink.Confidence)

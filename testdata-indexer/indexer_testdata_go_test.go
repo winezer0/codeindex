@@ -509,12 +509,12 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 		t.Logf("SUMMARY: kind=%s added=%d removed=%d upgraded=%d", s.Kind, s.Added, s.Removed, s.Updated)
 	}
 	for _, e := range diff.Added {
-		t.Logf("ADDED: %s --%s--> %s (%s:%d) origin=%s conf=%.2f", e.From, e.Kind, e.To, e.SourceFile, e.Line, e.Origin, basetypes.OriginScore(e.Origin, e.Kind))
+		t.Logf("ADDED: %s --%s--> %s (%s:%d) origin=%s conf=%.2f", e.From, e.Kind, e.To, e.SourceFile, e.Line, e.Origin, basetypes.OriginScore(e.Origin))
 	}
 	for _, u := range diff.Updated {
 		t.Logf("UPGRADED: %s --%s--> %s (%s:%d) from=%s to=%s origin=%s conf=%.2f",
 			u.After.From, u.After.Kind, u.After.To, u.After.SourceFile, u.After.Line,
-			u.Before.To, u.After.To, u.After.Origin, basetypes.OriginScore(u.After.Origin, u.After.Kind),
+			u.Before.To, u.After.To, u.After.Origin, basetypes.OriginScore(u.After.Origin),
 		)
 	}
 

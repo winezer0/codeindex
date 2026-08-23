@@ -113,7 +113,7 @@ func edgeOrigin(e *basetypes.Edge) string {
 		return e.Origin
 	}
 	src, _ := e.Meta[basetypes.MetaSemanticSource].(string)
-	return basetypes.OriginTierByEdge(e.Kind, 0, src)
+	return basetypes.OriginForEdgeEvidence(e.Kind, 0, src)
 }
 
 // rankPaths 原地排序路径，优先级规则：
@@ -163,7 +163,7 @@ func confidenceFromEdges(edges []EdgeStep) float64 {
 func confidenceFromOrigin(origin, kind string) float64 {
 	// Delegates to the shared basetypes.OriginScore so dataflow and callpath
 	// compute path confidence from one provenance→weight mapping.
-	return basetypes.OriginScore(origin, basetypes.EdgeKind(kind))
+	return basetypes.OriginScore(origin)
 }
 
 // ResolveCandidates 遍历图，返回最多limit个匹配表达式的符号节点，直接携带节点完整信息避免二次查询

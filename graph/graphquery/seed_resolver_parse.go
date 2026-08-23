@@ -125,7 +125,7 @@ func isResolvedCallEvidence(edge *basetypes.Edge) bool {
 	case basetypes.OriginLSPResolved, basetypes.OriginLSPDispatch, basetypes.OriginASTResolved:
 		return true
 	default:
-		return basetypes.OriginScore(edge.Origin, edge.Kind) >= 0.9
+		return basetypes.OriginScore(edge.Origin) >= 0.9
 	}
 }
 

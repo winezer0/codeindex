@@ -131,7 +131,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Kind:            string(e.Kind),
 			SourceFile:      e.SourceFile,
 			Line:            e.Line,
-			ConfidenceLabel: basetypes.ConfidenceLabelFor(e.Kind, basetypes.OriginScore(e.Origin, e.Kind)),
+			ConfidenceLabel: basetypes.OriginConfidenceLabel(e.Origin),
 			Origin:          e.Origin,
 			Tier:            e.ResolutionTier(),
 			CrossRepo:       e.CrossRepo,
