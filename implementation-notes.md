@@ -1294,6 +1294,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - File invalidation still removes generated bindings while retaining `user_config` rows; candidate evidence is edge-owned, so removing the affected edge also removes its candidate evidence in both backends.
 - Added backend parity tests for replace, upsert, and delete revision changes. The focused Memory/SQLite/Indexer suite passed; the two known JavaScript/TypeScript SCIP fixture tests remain external-environment failures.
 
+## 2026-08-23 C-family structured import facts
+
+- C and C++ include extractors now emit explicit `ImportBindingFact` records with `side_effect` binding kind, so header dependencies do not depend on the edge-to-fact fallback.
+- C# using directives, aliases, and static/global forms now emit explicit import path, local name, and imported symbol facts. Alias resolution remains exact and does not infer from similar names or paths.
+- The Import edges remain unresolved until a concrete file/symbol target is established; structured facts provide dependency and resolver evidence without upgrading uncertain relations.
+- Parser language tests passed 1,262 cases; the codeindex cross-language/import/resolver/incremental focus passed 164 cases.
+
 ## 2026-08-22 resolver re-exports, catalog expansion, and boundary audit
 
 - JavaScript/TypeScript named re-exports now preserve both exported alias and imported symbol in structured edge metadata. Resolver traversal follows only exact relative module files, supported extensions, and unique directory indexes; extension ambiguity and re-export cycles remain unresolved.
