@@ -213,7 +213,7 @@ func potentialFindingsFromPaths(
 }
 
 func graphPathFromCallPath(path graphquery.CallPath) toolscontract.GraphPath {
-	result := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State)}
+	result := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy, State: string(path.State)}
 	for _, edge := range path.Edges {
 		result.Edges = append(result.Edges, edgeInfo(edge))
 		result.Explanations = append(result.Explanations, edgeDescription(edge.Kind))

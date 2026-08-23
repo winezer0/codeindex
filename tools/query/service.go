@@ -123,14 +123,15 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		return toolscontract.EdgeInfo{}
 	}
 	return toolscontract.EdgeInfo{
-		From:       e.From,
-		To:         e.To,
-		Kind:       e.Kind,
-		SourceFile: e.SourceFile,
-		Line:       e.Line,
-		Origin:     e.Origin,
-		Vias:       append([]string(nil), e.Vias...),
-		Confidence: graphquery.EffectiveCallEdgeConfidence(e),
+		From:             e.From,
+		To:               e.To,
+		Kind:             e.Kind,
+		SourceFile:       e.SourceFile,
+		Line:             e.Line,
+		Origin:           e.Origin,
+		Vias:             append([]string(nil), e.Vias...),
+		Confidence:       graphquery.EffectiveCallEdgeConfidence(e),
+		ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
 	}
 }
 

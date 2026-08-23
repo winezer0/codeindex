@@ -36,14 +36,15 @@ type NodeInfo struct {
 
 // EdgeInfo is the compact edge shape returned by query tools.
 type EdgeInfo struct {
-	From       string             `json:"from"`
-	To         string             `json:"to"`
-	Kind       basetypes.EdgeKind `json:"kind"`
-	SourceFile string             `json:"source_file,omitempty"`
-	Line       int                `json:"line,omitempty"`
-	Origin     string             `json:"origin,omitempty"`
-	Vias       []string           `json:"vias,omitempty"`
-	Confidence float64            `json:"confidence,omitempty"`
+	From             string             `json:"from"`
+	To               string             `json:"to"`
+	Kind             basetypes.EdgeKind `json:"kind"`
+	SourceFile       string             `json:"source_file,omitempty"`
+	Line             int                `json:"line,omitempty"`
+	Origin           string             `json:"origin,omitempty"`
+	Vias             []string           `json:"vias,omitempty"`
+	Confidence       float64            `json:"confidence,omitempty"`
+	ConfidenceSource string             `json:"confidence_source,omitempty"`
 }
 
 // StatusResult describes the currently loaded graph database product.
@@ -352,13 +353,14 @@ type Gap struct {
 
 // GraphPath is an ordered graph traversal path.
 type GraphPath struct {
-	NodeIDs      []string   `json:"node_ids"`
-	Edges        []EdgeInfo `json:"edges,omitempty"`
-	Explanations []string   `json:"explanations,omitempty"`
-	Confidence   float64    `json:"confidence,omitempty"`
-	State        string     `json:"state,omitempty"`
-	Truncated    bool       `json:"truncated,omitempty"`
-	LowerBound   *int       `json:"lower_bound"`
+	NodeIDs          []string   `json:"node_ids"`
+	Edges            []EdgeInfo `json:"edges,omitempty"`
+	Explanations     []string   `json:"explanations,omitempty"`
+	Confidence       float64    `json:"confidence,omitempty"`
+	ConfidenceSource string     `json:"confidence_source,omitempty"`
+	State            string     `json:"state,omitempty"`
+	Truncated        bool       `json:"truncated,omitempty"`
+	LowerBound       *int       `json:"lower_bound"`
 }
 
 // AuditContextRequest configures a bounded audit-navigation context query.

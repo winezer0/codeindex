@@ -8,6 +8,7 @@ import (
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	grepcode "github.com/winezer0/codeindex/tools/grep_code"
 	searchcode "github.com/winezer0/codeindex/tools/search_code"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // SearchCode performs graph-aware hybrid code search.
@@ -104,17 +105,17 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		}
 		return toolscontract.GraphQueryResult{QueryType: "resolve_node", Node: &result.Node}, nil
 	case "find_callers":
-		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth})
+		result, err := s.FindCallers(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		return toolscontract.GraphQueryResult{QueryType: "find_callers", Node: &result.Root, Nodes: result.Nodes}, nil
+		return toolscontract.GraphQueryResult{QueryType: "find_callers", Node: &result.Root, Nodes: result.Nodes, Edges: result.Edges}, nil
 	case "find_callees":
-		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth})
+		result, err := s.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: req.Symbol, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, Depth: req.Depth, Confidence: req.Confidence})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		return toolscontract.GraphQueryResult{QueryType: "find_callees", Node: &result.Root, Nodes: result.Nodes}, nil
+		return toolscontract.GraphQueryResult{QueryType: "find_callees", Node: &result.Root, Nodes: result.Nodes, Edges: result.Edges}, nil
 	case "find_taint_paths":
 		if strings.TrimSpace(req.Target) == "" {
 			return toolscontract.GraphQueryResult{}, toolscontract.ErrEmptyQuery
@@ -128,13 +129,20 @@ func (s *Service) GraphQuery(ctx context.Context, req toolscontract.GraphQueryRe
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
-		flow, err := s.FlowBetween(ctx, toolscontract.FlowBetweenRequest{SourceID: source.ID, SinkID: target.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth})
+		flow, err := s.FlowBetween(ctx, toolscontract.FlowBetweenRequest{SourceID: source.ID, SinkID: target.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: req.Depth, Confidence: req.Confidence})
 		if err != nil {
 			return toolscontract.GraphQueryResult{}, err
 		}
 		paths := make([]toolscontract.GraphPath, 0, len(flow.Paths))
 		for _, path := range flow.Paths {
-			paths = append(paths, toolscontract.GraphPath{NodeIDs: path.IDs})
+			graphPath := toolscontract.GraphPath{NodeIDs: path.IDs, Confidence: path.Confidence, ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy}
+			for _, edge := range path.Edges {
+				graphPath.Edges = append(graphPath.Edges, toolscontract.EdgeInfo{
+					From: edge.From, To: edge.To, Kind: basetypes.EdgeKind(edge.Kind), Origin: edge.Origin, Vias: append([]string(nil), edge.Vias...),
+					Confidence: basetypes.OriginScore(edge.Origin), ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
+				})
+			}
+			paths = append(paths, graphPath)
 		}
 		return toolscontract.GraphQueryResult{QueryType: "find_taint_paths", Paths: paths}, nil
 	default:
