@@ -47,18 +47,24 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 			edges = append(edges, filterEdges(projected, policy)...)
 		}
 	}
-	edges = expandPotentialEdges(ctx, v.contextReader, edges, policy)
+	edges, err = expandPotentialEdges(ctx, v.contextReader, edges, policy)
+	if err != nil {
+		return nil, err
+	}
 	return uniqueEdges(edges), nil
 }
 
 // expandPotentialEdges materializes candidate targets only in the query view.
 // The persisted unresolved edge remains untouched; each clone is explicitly
 // marked so path results remain potential rather than confirmed.
-func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryReader, edges []*basetypes.Edge, policy Policy) []*basetypes.Edge {
+func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryReader, edges []*basetypes.Edge, policy Policy) ([]*basetypes.Edge, error) {
 	if reader == nil || !containsResolutionState(policy.Confidence.States, StatePotential) {
-		return edges
+		return edges, nil
 	}
-	const maxCandidates = 8
+	maxCandidates := policy.MaxCandidateBranches
+	if maxCandidates <= 0 {
+		maxCandidates = 8
+	}
 	out := append([]*basetypes.Edge(nil), edges...)
 	for _, edge := range edges {
 		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
@@ -73,7 +79,7 @@ func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryRe
 		}
 		nodes, err := reader.GetNodesByIDsContext(ctx, ids)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		for _, id := range ids {
 			if id == "" || nodes[id] == nil {
@@ -86,7 +92,7 @@ func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryRe
 			out = append(out, &clone)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func containsResolutionState(states []ResolutionState, wanted ResolutionState) bool {

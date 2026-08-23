@@ -50,21 +50,22 @@ type ConfidenceFilter struct {
 
 // Policy controls edge filtering, projections, and traversal budgets.
 type Policy struct {
-	Profile            basetypes.FlowProfile
-	AllowedKinds       []basetypes.EdgeKind
-	AllowedFamilies    []basetypes.RelationFamily
-	IncludeRoutes      bool
-	IncludeDispatch    bool
-	IncludeSpeculative bool
-	Confidence         ConfidenceFilter
-	MaxDepth           int
-	MaxPaths           int
-	MaxFanout          int
-	MaxStates          int
-	ReturnMode         ReturnMode
-	AllowFuzzySeeds    bool
-	MinSeedConfidence  float64
-	MaxSeedCandidates  int
+	Profile              basetypes.FlowProfile
+	AllowedKinds         []basetypes.EdgeKind
+	AllowedFamilies      []basetypes.RelationFamily
+	IncludeRoutes        bool
+	IncludeDispatch      bool
+	IncludeSpeculative   bool
+	Confidence           ConfidenceFilter
+	MaxDepth             int
+	MaxPaths             int
+	MaxFanout            int
+	MaxStates            int
+	MaxCandidateBranches int
+	ReturnMode           ReturnMode
+	AllowFuzzySeeds      bool
+	MinSeedConfidence    float64
+	MaxSeedCandidates    int
 	// SeedRelations controls strict relation-site matching. Empty means calls.
 	SeedRelations []basetypes.EdgeKind
 }

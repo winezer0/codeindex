@@ -21,6 +21,8 @@ type CallPathPolicy struct {
 	MaxDepth             int
 	MaxPaths             int
 	ScanBudget           int
+	MaxStates            int
+	MaxCandidateBranches int
 }
 
 // CallPath is an ordered source-to-target path with per-hop edge evidence.
@@ -235,6 +237,12 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 	}
 	if policy.ScanBudget <= 0 {
 		policy.ScanBudget = 10000
+	}
+	if policy.MaxStates <= 0 {
+		policy.MaxStates = 10000
+	}
+	if policy.MaxCandidateBranches <= 0 {
+		policy.MaxCandidateBranches = 8
 	}
 	return policy
 }

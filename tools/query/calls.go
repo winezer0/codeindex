@@ -229,6 +229,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		AllowedKinds: req.EdgeKinds, IncludeRoutes: req.IncludeRoutes, IncludeDispatch: callPathIncludeDispatch(req.IncludeDispatch),
 		Confidence: toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
+		MaxCandidateBranches: req.MaxCandidateBranches,
 	}
 	tracer, err := s.newCallPathTracer(ctx)
 	if err != nil {

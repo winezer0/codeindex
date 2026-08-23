@@ -32,6 +32,9 @@ func normalizePolicy(policy Policy) Policy {
 	if policy.MaxStates <= 0 {
 		policy.MaxStates = 10000
 	}
+	if policy.MaxCandidateBranches <= 0 {
+		policy.MaxCandidateBranches = 8
+	}
 	if policy.ReturnMode == "" {
 		policy.ReturnMode = ReturnBestPairs
 	}

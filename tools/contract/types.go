@@ -281,6 +281,7 @@ type CallPathRequest struct {
 	MaxDepth             int                  `json:"max_depth,omitempty"`
 	Limit                int                  `json:"limit,omitempty"`
 	ScanBudget           int                  `json:"scan_budget,omitempty"`
+	MaxCandidateBranches int                  `json:"max_candidate_branches,omitempty"`
 }
 
 // ConfidenceFilter is the public query policy. Scores are derived from edge

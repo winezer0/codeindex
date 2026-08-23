@@ -2,6 +2,7 @@ package graphquery
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -194,20 +195,53 @@ func TestCallPathTracerPropagatesCandidateBranch(t *testing.T) {
 	graph := graph_memory.New()
 	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false}.ToNodeID()
 	graph.AddBatchContext(ctx,
-		[]*basetypes.Node{callPathNode("source"), callPathNode("candidate"), callPathNode("sink")},
+		[]*basetypes.Node{callPathNode("source"), callPathNode("candidate"), callPathNode("middle"), callPathNode("sink")},
 		[]*basetypes.Edge{
 			{From: "source", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
 				Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: "import_path", Reason: "test"}}}},
-			{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+			{From: "candidate", To: "middle", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+			{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		})
 	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{
-		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20,
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
-	if len(result.Paths) != 1 || result.Paths[0].State != StatePotential || result.Paths[0].Edges[0].To != "candidate" {
+	if len(result.Paths) != 1 || result.Paths[0].State != StatePotential || !reflect.DeepEqual(result.Paths[0].Nodes, []string{"source", "candidate", "middle", "sink"}) {
 		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
+	}
+	if got, want := result.Paths[0].Confidence, basetypes.OriginScore(basetypes.OriginASTInferred); got != want {
+		t.Fatalf("path confidence = %v, want weakest candidate score %v", got, want)
+	}
+}
+
+func TestCallPathTracerCandidateBranchLimitPreservesBoundary(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false}.ToNodeID()
+	graph.AddBatchContext(ctx,
+		[]*basetypes.Node{callPathNode("source"), callPathNode("candidate-a"), callPathNode("candidate-b"), callPathNode("sink")},
+		[]*basetypes.Edge{
+			{From: "source", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
+				Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{
+					{CandidateID: "candidate-a", MatchType: "import_path", Reason: "first"},
+					{CandidateID: "candidate-b", MatchType: "import_path", Reason: "second"},
+				}}},
+			{From: "candidate-b", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+		})
+	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
+	})
+	if err != nil {
+		t.Fatalf("Trace: %v", err)
+	}
+	if len(result.Paths) != 0 {
+		t.Fatalf("paths = %+v, want candidate limit to retain boundary instead of selecting the second candidate", result.Paths)
+	}
+	gap := findCallPathGap(result, "dynamic_dispatch_boundary")
+	if gap == nil || len(gap.CandidateNodeIDs) != 2 {
+		t.Fatalf("result = %+v, want unresolved evidence for both candidates", result)
 	}
 }
 

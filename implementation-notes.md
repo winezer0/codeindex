@@ -26,6 +26,9 @@
 - Unresolved targets remain boundary gaps; they are never expanded as real nodes. Boundary confidence is capped by the existing neutral call-edge score only in query results, without mutating persisted edges.
 - Potential sink findings retain the `Source -> Caller -> unresolved target` edge sequence, expose boundary confidence, and keep the unresolved target out of `NodeIDs`.
 - Added regression checks for boundary confidence degradation and preservation of the unresolved edge in audit paths.
+- P1-1 now materializes structured candidate IDs only in audit mode, follows confirmed edges from each existing candidate node for multiple hops, and marks the resulting path `potential` with the weakest `OriginScore`.
+- `CallPathPolicy` and the generic graph `Policy` expose `MaxCandidateBranches` and `MaxStates`; candidate work is bounded by these values plus `ScanBudget`. Candidate node lookup errors are returned instead of silently dropping evidence.
+- The public `tools/contract.CallPathRequest` exposes the same candidate-branch bound. Persisted unresolved `Edge.To` and backend indexes remain unchanged; precise mode does not expand candidate branches.
 
 ## 2026-08-22 P2 standard-library catalog completion
 
