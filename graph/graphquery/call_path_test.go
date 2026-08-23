@@ -216,6 +216,43 @@ func TestCallPathTracerPropagatesCandidateBranch(t *testing.T) {
 	}
 }
 
+func TestCallPathTracerTraceToTargetsSharesTraversalAndKeepsBoundaries(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false}.ToNodeID()
+	graph.AddBatchContext(ctx,
+		[]*basetypes.Node{
+			callPathNode("source"), callPathNode("middle"), callPathNode("sink-a"), callPathNode("sink-b"), callPathNode("candidate"), callPathNode("sink-c"),
+		}, []*basetypes.Edge{
+			{From: "source", To: "middle", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+			{From: "middle", To: "sink-a", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+			{From: "middle", To: "sink-b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+			{From: "source", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
+				Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: "import_path", Reason: "test"}}}},
+			{From: "candidate", To: "sink-c", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+		})
+	tracer := newCallPathTracer(newContextGraphView(graph))
+	result, err := tracer.TraceToTargets(ctx, "source", []string{"sink-a", "sink-b", "sink-c"}, CallPathPolicy{
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential, StateUnresolved}},
+		MaxDepth:   4, MaxPaths: 1, ScanBudget: 20, MaxCandidateBranches: 1,
+	})
+	if err != nil {
+		t.Fatalf("TraceToTargets: %v", err)
+	}
+	if len(result.Paths["sink-a"]) != 1 || len(result.Paths["sink-b"]) != 1 || len(result.Paths["sink-c"]) != 1 {
+		t.Fatalf("paths = %+v, want all three targets", result.Paths)
+	}
+	if result.Paths["sink-c"][0].State != StatePotential {
+		t.Fatalf("candidate path = %+v, want potential state", result.Paths["sink-c"][0])
+	}
+	if len(result.PotentialPaths) != 1 || result.PotentialPaths[0].BoundaryEdge == nil {
+		t.Fatalf("potential paths = %+v, want one unresolved boundary", result.PotentialPaths)
+	}
+	if result.Stats.VisitedStates == 0 || result.Stats.TraversedEdges == 0 {
+		t.Fatalf("stats = %+v, want one bounded traversal", result.Stats)
+	}
+}
+
 func TestCallPathTracerCandidateBranchLimitPreservesBoundary(t *testing.T) {
 	ctx := context.Background()
 	graph := graph_memory.New()

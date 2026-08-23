@@ -170,6 +170,32 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	}
 }
 
+func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Unknown", IsResolved: false}.ToNodeID()
+	graph.AddBatchContext(ctx, []*basetypes.Node{
+		{ID: "root", Kind: basetypes.KindFunction, Name: "root"},
+		{ID: "candidate", Kind: basetypes.KindFunction, Name: "candidate"},
+		{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"},
+	}, []*basetypes.Edge{
+		{From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred,
+			Meta: map[string]any{basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{CandidateID: "candidate", MatchType: "import_path", Reason: "test"}}}},
+		{From: "candidate", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
+	})
+	svc, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := svc.FindReachableSinks(ctx, toolscontract.ReachableSinksRequest{Entry: "root", SinkPatterns: []string{"sink"}, Limit: 5, MaxDepth: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Paths) != 1 || result.Paths[0].State != "potential" || len(result.Paths[0].NodeIDs) != 3 {
+		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
+	}
+}
+
 func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 	ctx := context.Background()
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}

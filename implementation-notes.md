@@ -1279,6 +1279,14 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Standard-library receiver materialization now loads the caller node when the resolver snapshot does not contain it. A scoped graph without caller scope no longer receives a scope-less synthetic external node; the edge remains unresolved/candidate evidence.
 - Audit call-path expansion records a `candidate_budget` gap and `QueryStats.CandidateBranches` when candidate IDs are capped, while continuing the materialized branches. Persisted unresolved targets and edge indexes are unchanged.
 
+## 2026-08-23 single-pass reachable-sink traversal
+
+- Added `graphquery.CallPathTracer.TraceToTargets`, which performs one bounded forward traversal from an entry for a set of sink IDs and shares `MaxDepth`, `MaxStates`, `MaxCandidateBranches`, and `ScanBudget` across all targets.
+- The traversal records confirmed paths, candidate-propagated potential paths, and unresolved boundary evidence in one result. It continues through an already matched intermediate sink so downstream sinks remain discoverable.
+- `tools/query.FindReachableSinks` now consumes that result instead of tracing every sink separately and tracing every unresolved boundary prefix again. Persisted unresolved `Edge.To` values remain unchanged.
+- Audit sink queries default to the three query states (`confirmed`, `potential`, `unresolved`); an explicit state filter still narrows traversal. Candidate paths are query-time projections and never become confirmed graph edges.
+- Added Memory-backed graphquery/query regression coverage and ran the SQLite-related codeindex query tests. Full codeindex validation remains subject to the previously known external SCIP TypeScript fixture dependency.
+
 ## 2026-08-22 resolver re-exports, catalog expansion, and boundary audit
 
 - JavaScript/TypeScript named re-exports now preserve both exported alias and imported symbol in structured edge metadata. Resolver traversal follows only exact relative module files, supported extensions, and unique directory indexes; extension ambiguity and re-export cycles remain unresolved.

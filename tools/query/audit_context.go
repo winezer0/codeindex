@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
-	"github.com/winezer0/codeindex/graph/repoutils"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -124,46 +123,49 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 	}
 	sinks := matchingNodes(allNodes, req.SinkPatterns, filter, budget.limit, tracker)
 	result := toolscontract.ReachableSinksResult{Root: nodeInfo(root)}
-	for _, sink := range sinks {
-		if len(result.Sinks) >= budget.limit {
-			result.Truncated, result.TruncationReason = true, truncationLimit
-			break
-		}
-		if tracker.remaining == 0 {
-			result.Truncated, result.TruncationReason = true, truncationScanBudget
-			break
-		}
-		pathResult, pathErr := s.TraceCallPath(ctx, toolscontract.CallPathRequest{Source: root.ID, Target: sink.ID, WorkspaceID: req.WorkspaceID, RepoPrefix: req.RepoPrefix, ProjectID: req.ProjectID, ScopeID: req.ScopeID, Package: req.Package, Language: req.Language, MaxDepth: budget.maxDepth, Limit: 1, ScanBudget: tracker.remaining, Confidence: req.Confidence})
-		result.ScannedNodes += pathResult.ScannedNodes
-		result.ScannedEdges += pathResult.ScannedEdges
-		tracker.consumeResult(pathResult.ScannedNodes, pathResult.ScannedEdges, pathResult.Truncated, pathResult.TruncationReason)
-		for _, gap := range pathResult.Gaps {
-			result.Gaps = append(result.Gaps, gap)
-		}
-		if pathErr != nil || len(pathResult.Paths) == 0 {
-			continue
-		}
-		result.Sinks = append(result.Sinks, nodeInfo(sink))
-		result.Paths = append(result.Paths, pathResult.Paths[0])
-		if pathResult.Truncated {
-			result.Truncated, result.TruncationReason = true, pathResult.TruncationReason
-		}
-	}
 	nodeByID := make(map[string]*basetypes.Node, len(allNodes))
 	for _, node := range allNodes {
 		if node != nil {
 			nodeByID[node.ID] = node
 		}
 	}
-	edges, edgeErr := readAllEdges(ctx, s.store)
-	if edgeErr != nil {
-		return toolscontract.ReachableSinksResult{}, edgeErr
+	var traced graphquery.MultiTargetCallPathResult
+	if tracker.remaining > 0 {
+		tracer, tracerErr := s.newCallPathTracer(ctx)
+		if tracerErr != nil {
+			return toolscontract.ReachableSinksResult{}, tracerErr
+		}
+		targetIDs := make([]string, 0, len(sinks))
+		for _, sink := range sinks {
+			targetIDs = append(targetIDs, sink.ID)
+		}
+		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, graphquery.CallPathPolicy{
+			IncludeDispatch: true, Confidence: auditGraphConfidence(req.Confidence),
+			MaxDepth: budget.maxDepth, MaxPaths: 1, ScanBudget: tracker.remaining,
+		})
+		if err != nil {
+			return toolscontract.ReachableSinksResult{}, err
+		}
+		tracker.consumeResult(traced.Stats.VisitedStates, traced.Stats.TraversedEdges, traced.Truncated, lastTruncationReason(traced.Stats.TruncationReasons))
+		for _, gap := range traced.Gaps {
+			result.Gaps = append(result.Gaps, callPathGapInfo(gap))
+		}
+		for _, sink := range sinks {
+			paths := traced.Paths[sink.ID]
+			if len(paths) == 0 {
+				continue
+			}
+			matched, matchErr := nodeIDsMatchScope(ctx, s.store, paths[0].Nodes, filter)
+			if matchErr != nil {
+				return toolscontract.ReachableSinksResult{}, matchErr
+			}
+			if matched {
+				result.Sinks = append(result.Sinks, nodeInfo(sink))
+				result.Paths = append(result.Paths, graphPathFromCallPath(paths[0]))
+			}
+		}
 	}
-	potential, potentialErr := s.findPotentialSinkBoundaries(ctx, root, edges, nodeByID, req.SinkPatterns, filter, budget, tracker, toGraphQueryConfidence(req.Confidence))
-	if potentialErr != nil {
-		return toolscontract.ReachableSinksResult{}, potentialErr
-	}
-	result.PotentialFindings = potential
+	result.PotentialFindings = potentialFindingsFromPaths(traced.PotentialPaths, nodeByID, req.SinkPatterns, filter, budget.limit)
 	result.ScannedNodes = tracker.stats.scannedNodes
 	result.ScannedEdges = tracker.stats.scannedEdges
 	if tracker.stats.truncated {
@@ -173,53 +175,57 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 	return result, nil
 }
 
-func (s *Service) findPotentialSinkBoundaries(
-	ctx context.Context, root *basetypes.Node, edges []*basetypes.Edge,
-	nodes map[string]*basetypes.Node, patterns []string, filter toolscontract.ScopeFilter,
-	budget queryBudget, tracker *queryBudgetTracker, confidence graphquery.ConfidenceFilter,
-) ([]toolscontract.PotentialSinkFinding, error) {
+func auditGraphConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
+	result := toGraphQueryConfidence(filter)
+	if len(result.States) == 0 {
+		result.States = []graphquery.ResolutionState{graphquery.StateConfirmed, graphquery.StatePotential, graphquery.StateUnresolved}
+	}
+	return result
+}
+
+func potentialFindingsFromPaths(
+	paths []graphquery.PotentialPath, nodes map[string]*basetypes.Node,
+	patterns []string, filter toolscontract.ScopeFilter, limit int,
+) []toolscontract.PotentialSinkFinding {
 	findings := make([]toolscontract.PotentialSinkFinding, 0)
-	for _, edge := range edges {
-		if len(findings) >= budget.limit || tracker.remaining == 0 {
-			return findings, nil
-		}
-		if tracker.remaining <= 0 {
-			tracker.stats.truncate(truncationScanBudget)
-			return findings, nil
-		}
-		tracker.allowEdges(1)
-		if edge == nil || edge.Kind != basetypes.EdgeCalls || !repoutils.IsUnresolvedTarget(edge.To) || !graphquery.ConfidenceAllows(edge, confidence) {
+	for _, potential := range paths {
+		edge := potential.BoundaryEdge
+		if len(findings) >= limit || edge == nil || edge.Kind != basetypes.EdgeCalls || !unresolvedSinkMatches(edge, patterns) {
 			continue
 		}
 		caller := nodes[edge.From]
-		if caller == nil || !nodeMatchesScopeFilter(caller, filter) || !unresolvedSinkMatches(edge, patterns) {
+		if caller == nil || !nodeMatchesScopeFilter(caller, filter) {
 			continue
 		}
-		prefix := toolscontract.GraphPath{NodeIDs: []string{root.ID}, Confidence: 1}
-		if edge.From != root.ID {
-			pathResult, err := s.TraceCallPath(ctx, toolscontract.CallPathRequest{
-				Source: root.ID, Target: edge.From, WorkspaceID: filter.WorkspaceID,
-				RepoPrefix: filter.RepoPrefix, ProjectID: filter.ProjectID, ScopeID: filter.ScopeID,
-				Package: filter.Package, Language: filter.Language, MaxDepth: budget.maxDepth,
-				Limit: 1, ScanBudget: tracker.remaining,
-			})
-			if err != nil {
-				return findings, err
-			}
-			tracker.consumeResult(pathResult.ScannedNodes, pathResult.ScannedEdges, pathResult.Truncated, pathResult.TruncationReason)
-			if len(pathResult.Paths) == 0 {
-				continue
-			}
-			prefix = pathResult.Paths[0]
+		prefix := toolscontract.GraphPath{NodeIDs: append([]string(nil), potential.PrefixNodes...), Confidence: potential.Confidence, State: potential.Status}
+		for _, prefixEdge := range potential.PrefixEdges {
+			prefix.Edges = append(prefix.Edges, edgeInfo(prefixEdge))
+			prefix.Explanations = append(prefix.Explanations, edgeDescription(prefixEdge.Kind))
 		}
 		prefix.Edges = append(prefix.Edges, edgeInfo(edge))
 		prefix.Explanations = append(prefix.Explanations, edgeDescription(edge.Kind))
-		prefix.Confidence = minCallPathConfidence(prefix.Confidence, graphquery.CallPathBoundaryConfidence(edge))
+		prefix.Confidence = minCallPathConfidence(prefix.Confidence, graphquery.EffectiveCallEdgeConfidence(edge))
 		findings = append(findings, toolscontract.PotentialSinkFinding{
 			Sink: potentialSinkInfo(edge), Path: prefix,
 		})
 	}
-	return findings, nil
+	return findings
+}
+
+func graphPathFromCallPath(path graphquery.CallPath) toolscontract.GraphPath {
+	result := toolscontract.GraphPath{NodeIDs: append([]string(nil), path.Nodes...), Confidence: path.Confidence, State: string(path.State)}
+	for _, edge := range path.Edges {
+		result.Edges = append(result.Edges, edgeInfo(edge))
+		result.Explanations = append(result.Explanations, edgeDescription(edge.Kind))
+	}
+	return result
+}
+
+func lastTruncationReason(reasons []string) string {
+	if len(reasons) == 0 {
+		return ""
+	}
+	return reasons[len(reasons)-1]
 }
 
 func minCallPathConfidence(left, right float64) float64 {
