@@ -38,21 +38,28 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 		return nil, err
 	}
 	reader, ok := idx.graph.(graph_store.ScopedImportBindingSnapshotReader)
-	if !ok {
-		return paths, nil
-	}
 	bindings := make([]graph_store.ImportBinding, 0)
-	scopes, err := incrementalScopes(ctx, idx)
-	if err != nil {
-		return nil, err
-	}
-	for _, codeScope := range scopes {
-		rows, err := reader.ListAllImportBindingsInScopeContext(ctx, codeScope)
+	if ok {
+		scopes, err := incrementalScopes(ctx, idx)
 		if err != nil {
 			return nil, err
 		}
-		bindings = append(bindings, rows...)
+		for _, codeScope := range scopes {
+			rows, err := reader.ListAllImportBindingsInScopeContext(ctx, codeScope)
+			if err != nil {
+				return nil, err
+			}
+			bindings = append(bindings, rows...)
+		}
 	}
+	// ImportBindingFacts intentionally omit side-effect and re-export edges.
+	// Read those edges as a second dependency source so changing a re-exported
+	// module invalidates the barrel and all of its transitive dependents too.
+	edges, err := incrementalImportEdges(ctx, idx.graph)
+	if err != nil {
+		return nil, err
+	}
+	bindings = append(bindings, edges...)
 	all := make(map[string]struct{}, len(paths))
 	queue := append([]string(nil), paths...)
 	for _, file := range paths {
@@ -94,6 +101,38 @@ func (idx *Indexer) ExpandIncrementalDependentsContext(ctx context.Context, absR
 		result = append(result, file)
 	}
 	sort.Strings(result)
+	return result, nil
+}
+
+func incrementalImportEdges(ctx context.Context, reader graph_store.ContextReader) ([]graph_store.ImportBinding, error) {
+	if ctx == nil {
+		return nil, graph_store.ErrNilContext
+	}
+	result := make([]graph_store.ImportBinding, 0)
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeImports, basetypes.EdgeReExports} {
+		edges, err := reader.EdgesByKindContext(ctx, kind)
+		if err != nil {
+			return nil, err
+		}
+		for _, edge := range edges {
+			if edge == nil || edge.SourceFile == "" {
+				continue
+			}
+			to := basetypes.ParseToNode(edge.To)
+			importPath := to.PkgName
+			if edge.Meta != nil {
+				if value, ok := edge.Meta[basetypes.MetaImportPath].(string); ok && value != "" {
+					importPath = value
+				}
+			}
+			if importPath == "" {
+				continue
+			}
+			result = append(result, graph_store.ImportBinding{
+				FilePath: edge.SourceFile, Language: to.Language, ImportPath: importPath,
+			})
+		}
+	}
 	return result, nil
 }
 

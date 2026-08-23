@@ -54,6 +54,23 @@ func TestExpandIncrementalDependentsUsesExactRelativeImports(t *testing.T) {
 	require.Equal(t, []string{"src/lib.ts", "src/main.ts", "src/middle.ts"}, got)
 }
 
+func TestExpandIncrementalDependentsIncludesReExportBarrels(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "src"), 0755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "lib.ts"), []byte("export function Run() {}\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "barrel.ts"), []byte("export { Run } from './lib';\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "src", "main.ts"), []byte("import { Run } from './barrel'; function Main() { Run(); }\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tsconfig.json"), []byte(`{"compilerOptions":{"target":"ES2020"},"include":["src"]}`), 0644))
+
+	idx, _ := NewIndexerForTest(t, indexer.DefaultConfig())
+	defer idx.Close()
+	_, err := idx.IndexCtx(t.Context(), dir)
+	require.NoError(t, err)
+	got, err := idx.ExpandIncrementalDependentsContext(t.Context(), dir, []string{"src/lib.ts"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"src/barrel.ts", "src/lib.ts", "src/main.ts"}, got)
+}
+
 func TestExpandIncrementalDependentsIncludesSamePackageFiles(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/incremental\ngo 1.21\n"), 0644))
