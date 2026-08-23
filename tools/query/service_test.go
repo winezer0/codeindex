@@ -114,6 +114,29 @@ func TestCallsAndTraceCallPath(t *testing.T) {
 	})
 }
 
+func TestGraphQueryReturnsStructuredConfidenceEvidence(t *testing.T) {
+	svc := newTestService(t)
+	result, err := svc.GraphQuery(context.Background(), toolscontract.GraphQueryRequest{
+		QueryType: "find_callees", Symbol: "main.go::Handle", Depth: 2,
+		Confidence: toolscontract.ConfidenceFilter{MinConfidence: 0.95},
+	})
+	if err != nil {
+		t.Fatalf("GraphQuery: %v", err)
+	}
+	if len(result.Edges) != 0 {
+		t.Fatalf("filtered graph edges = %+v, want none", result.Edges)
+	}
+	result, err = svc.GraphQuery(context.Background(), toolscontract.GraphQueryRequest{
+		QueryType: "find_callees", Symbol: "main.go::Handle", Depth: 2,
+	})
+	if err != nil {
+		t.Fatalf("GraphQuery without filter: %v", err)
+	}
+	if len(result.Edges) == 0 || result.Edges[0].ConfidenceSource != toolscontract.ConfidenceSourceOriginPolicy {
+		t.Fatalf("graph edge confidence evidence = %+v", result.Edges)
+	}
+}
+
 func TestCallQueryUsesOriginConfidenceFilter(t *testing.T) {
 	svc := newTestService(t)
 	result, err := svc.FindCallees(context.Background(), toolscontract.CallQueryRequest{
