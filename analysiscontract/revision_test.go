@@ -1,0 +1,52 @@
+package analysiscontract
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestCurrentIncludesAllAnalysisInputs(t *testing.T) {
+	revision := Current(17)
+	if revision.ProjectionRevision != 17 || revision.ParserContractRevision != ParserContractRevision {
+		t.Fatalf("revision = %#v", revision)
+	}
+	if revision.StdlibCatalogRevision == 0 || revision.ExternalAPICatalogRevision == 0 {
+		t.Fatalf("catalog revisions = %#v", revision)
+	}
+	for _, language := range []string{"go", "javascript", "typescript"} {
+		if revision.ExtractorRevisions[language] == 0 {
+			t.Fatalf("missing extractor revision for %s", language)
+		}
+	}
+}
+
+func TestCacheKeyChangesWithAnyRevisionInput(t *testing.T) {
+	base := Current(1)
+	cases := []Revision{
+		func() Revision { value := base; value.ProjectionRevision++; return value }(),
+		func() Revision { value := base; value.ParserContractRevision++; return value }(),
+		func() Revision { value := base; value.ImportSemanticsRevision++; return value }(),
+		func() Revision { value := base; value.ResolverRuleRevision++; return value }(),
+		func() Revision { value := base; value.StdlibCatalogRevision++; return value }(),
+		func() Revision { value := base; value.ExternalAPICatalogRevision++; return value }(),
+	}
+	for i, candidate := range cases {
+		if base.Equal(candidate) {
+			t.Fatalf("case %d did not change cache identity", i)
+		}
+	}
+}
+
+func TestContractSnapshotRoundTrip(t *testing.T) {
+	snapshot := ContractSnapshot()
+	if ContractStale(snapshot) {
+		t.Fatalf("current contract is stale: %s", snapshot)
+	}
+	var metadata ContractMetadata
+	if err := json.Unmarshal([]byte(snapshot), &metadata); err != nil {
+		t.Fatal(err)
+	}
+	if metadata.ParserContractRevision != ParserContractRevision {
+		t.Fatalf("contract = %#v", metadata)
+	}
+}

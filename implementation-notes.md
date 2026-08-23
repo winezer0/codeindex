@@ -1317,3 +1317,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - TypeScript/JavaScript namespace re-exports retain the exported namespace alias and `*` imported marker, but are not falsely materialized as an ordinary callable symbol.
 - Incremental resolution reports are built from the completed staging graph before publication, so report errors cannot be returned after the graph has already been published.
 - Sidecar merge semantics intentionally distinguish graph dependency closure from user-changed files: dependent files are re-parsed for graph correctness, while unchanged dependent-file sidecars remain preserved.
+## 2026-08-23 unified analysis contract revision
+
+- Added `analysiscontract.Revision` as the single cache identity for graph analysis. It combines graph `ProjectionRevision` with parser contract, extractor, import semantics, resolver rule, standard-library catalog, and external API catalog revisions.
+- Moved the persisted index contract snapshot and stale check to the same version source. This removes duplicated indexer-only version constants while preserving the current snapshot field names and rejecting stale contracts rather than migrating them.
+- `tools/query.Service` and `graphquery.DispatchProjector` now compare the complete revision before reusing a query/projection engine. `DispatchProjector.Revision()` remains only a projection diagnostic accessor; it is not the cache decision.
+- mgsast's CodeIndex adapter creates a query session per context read session and does not retain a cross-session projection cache. No redundant mgsast cache layer was added; the adapter inherits codeindex's unified revision boundary.
+- Added unit coverage for revision input sensitivity and contract snapshot round trips. The focused codeindex test run passed except for the pre-existing JavaScript/TypeScript SCIP fixture failures in indexer tests.

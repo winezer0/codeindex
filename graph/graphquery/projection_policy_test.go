@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -323,6 +324,9 @@ func TestDispatchIndexBindsProjectionRevision(t *testing.T) {
 	}
 	if projector.Revision() != want {
 		t.Fatalf("revision = %d, want %d", projector.Revision(), want)
+	}
+	if !projector.AnalysisRevision().Equal(analysiscontract.Current(want)) {
+		t.Fatalf("analysis revision = %#v, want current contract at projection %d", projector.AnalysisRevision(), want)
 	}
 }
 

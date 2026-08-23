@@ -5,6 +5,7 @@ import (
 	"sort"
 	"sync"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/others/dataflow"
@@ -32,7 +33,7 @@ type Service struct {
 	fileService   *fileops.Service
 	callPathMu    sync.Mutex
 	queryEngine   *graphquery.QueryEngine
-	queryRevision uint64
+	queryRevision analysiscontract.Revision
 	queryReady    bool
 }
 
@@ -81,11 +82,11 @@ func NewServiceWithRoot(store graph_store.ContextReader, root string) (*Service,
 func (s *Service) newCallPathTracer(ctx context.Context) (*graphquery.CallPathTracer, error) {
 	s.callPathMu.Lock()
 	defer s.callPathMu.Unlock()
-	revision, err := s.store.ProjectionRevisionContext(ctx)
+	revision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
 	if err != nil {
 		return nil, wrapBackendError("projection_revision", err)
 	}
-	if !s.queryReady || s.queryRevision != revision {
+	if !s.queryReady || !s.queryRevision.Equal(revision) {
 		engine, buildErr := graphquery.NewContextQueryEngine(ctx, s.store)
 		if buildErr != nil {
 			return nil, buildErr

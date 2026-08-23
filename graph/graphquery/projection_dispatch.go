@@ -3,19 +3,20 @@ package graphquery
 import (
 	"context"
 
+	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // DispatchProjector derives interface or parent method dispatch candidates.
 type DispatchProjector struct {
-	forward       map[string][]string
-	backward      map[string][]string
-	forwardSeen   map[string]map[string]struct{}
-	backwardSeen  map[string]map[string]struct{}
-	revision      uint64
-	inputCount    int
-	contextReader graph_store.ContextProjectionReader
+	forward          map[string][]string
+	backward         map[string][]string
+	forwardSeen      map[string]map[string]struct{}
+	backwardSeen     map[string]map[string]struct{}
+	analysisRevision analysiscontract.Revision
+	inputCount       int
+	contextReader    graph_store.ContextProjectionReader
 }
 
 type dispatchTypeTarget struct {
@@ -28,21 +29,22 @@ type dispatchTypeTarget struct {
 // context-aware reader contract.
 func newContextDispatchProjector(ctx context.Context, reader graph_store.ContextProjectionReader) (*DispatchProjector, error) {
 	p := &DispatchProjector{
-		contextReader: reader,
-		forward:       make(map[string][]string),
-		backward:      make(map[string][]string),
-		forwardSeen:   make(map[string]map[string]struct{}),
-		backwardSeen:  make(map[string]map[string]struct{}),
+		contextReader:    reader,
+		forward:          make(map[string][]string),
+		backward:         make(map[string][]string),
+		forwardSeen:      make(map[string]map[string]struct{}),
+		backwardSeen:     make(map[string]map[string]struct{}),
+		analysisRevision: analysiscontract.Current(0),
 	}
 	if reader == nil {
 		return p, nil
 	}
 	if revisions, ok := reader.(graph_store.ContextProjectionRevisionReader); ok {
-		revision, err := revisions.ProjectionRevisionContext(ctx)
+		revision, err := graph_store.CurrentAnalysisRevision(ctx, revisions)
 		if err != nil {
 			return nil, err
 		}
-		p.revision = revision
+		p.analysisRevision = revision
 	}
 	if err := buildDispatchIndexContext(ctx, p, reader); err != nil {
 		return nil, err
@@ -55,7 +57,15 @@ func (p *DispatchProjector) Revision() uint64 {
 	if p == nil {
 		return 0
 	}
-	return p.revision
+	return p.analysisRevision.ProjectionRevision
+}
+
+// AnalysisRevision returns the complete cache identity bound to this index.
+func (p *DispatchProjector) AnalysisRevision() analysiscontract.Revision {
+	if p == nil {
+		return analysiscontract.Revision{}
+	}
+	return p.analysisRevision
 }
 
 // InputCount returns the snapshot facts inspected to build the index.
@@ -96,8 +106,8 @@ func (p *DispatchProjector) edgesFor(nodeID string, index map[string][]string, m
 	for _, to := range targets {
 		out = append(out, &basetypes.Edge{
 			From: from, To: to, Kind: basetypes.EdgeDispatchesTo,
-			Origin:     basetypes.OriginASTInferred,
-			Meta:       map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
+			Origin: basetypes.OriginASTInferred,
+			Meta:   map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
 		})
 	}
 	return out
@@ -110,8 +120,8 @@ func (p *DispatchProjector) reverseEdgesFor(nodeID string, maxFanout int) []*bas
 	for _, parent := range targets {
 		out = append(out, &basetypes.Edge{
 			From: parent, To: nodeID, Kind: basetypes.EdgeDispatchesTo,
-			Origin:     basetypes.OriginASTInferred,
-			Meta:       map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
+			Origin: basetypes.OriginASTInferred,
+			Meta:   map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeImplements},
 		})
 	}
 	return out
