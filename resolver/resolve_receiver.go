@@ -462,7 +462,7 @@ func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetyp
 		return false, nil
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
-	annotateCandidateEvidence(e, candidates, "receiver_type", ConfidenceDynamicFallback,
+	annotateCandidateEvidence(e, candidates, "receiver_type",
 		basetypes.ResolverReasonCrossFileOrDynamic, tn.PkgName, methodName)
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)

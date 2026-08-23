@@ -8,8 +8,7 @@ import (
 )
 
 type reexportCandidate struct {
-	node       *basetypes.Node
-	confidence float64
+	node *basetypes.Node
 }
 
 func (r *Resolver) resolveReExportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) bool {
@@ -17,7 +16,7 @@ func (r *Resolver) resolveReExportedSymbol(ctx *ResolverContext, edge *basetypes
 	if candidate.node == nil {
 		return false
 	}
-	return resolveAliasCandidate(ctx, edge, candidate.node, candidate.confidence)
+	return resolveAliasCandidate(ctx, edge, candidate.node)
 }
 
 func findReExportedCandidate(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol, visited map[string]struct{}) reexportCandidate {
@@ -70,14 +69,14 @@ func directImportedCandidate(ctx *ResolverContext, edge *basetypes.Edge, targetF
 	if isTypeReferenceEdge(edge.Kind) {
 		candidates = typeCandidates(candidates)
 		if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
-			return reexportCandidate{node: candidate, confidence: ConfidenceExactTarget}
+			return reexportCandidate{node: candidate}
 		}
 		return reexportCandidate{}
 	}
 	candidates = filterCallCandidates(ctx, edge, candidates, languageHint(edge, rCallerNode(ctx, edge)))
 	candidates = filterCandidatesByEdgeTargetKind(edge, candidates)
 	if candidate := uniqueCandidateInFile(candidates, targetFile); candidate != nil {
-		return reexportCandidate{node: candidate, confidence: ConfidenceExactTarget}
+		return reexportCandidate{node: candidate}
 	}
 	return reexportCandidate{}
 }

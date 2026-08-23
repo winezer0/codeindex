@@ -236,7 +236,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	targetName := toNodeSymbolName(tn)
 	if e.Kind == basetypes.EdgeComposes && !tn.IsResolved {
 		if target := resolveCompositionTargetNode(ctx, e); target != nil {
-			setResolvedTypeRelation(ctx, e, target, ConfidenceExactTarget)
+			setResolvedTypeRelation(ctx, e, target)
 			return true, nil
 		}
 		annotateCompositionTargetFailure(e, compositionTargetFailureReason(ctx, e), compositionTargetCandidates(ctx, e))

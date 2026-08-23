@@ -93,7 +93,7 @@ func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 		return
 	}
 	report.ResolvedRelations++
-	if score := basetypes.OriginScore(edge.Origin); score > 0 && score <= ConfidenceGlobalFallback {
+	if score := basetypes.OriginScore(edge.Origin); score > 0 && score <= basetypes.OriginScore(basetypes.OriginTextMatched) {
 		report.LowConfidenceResolved++
 	}
 }
@@ -106,9 +106,9 @@ func isUnresolvedRelation(edge *basetypes.Edge) bool {
 // confidenceBand maps confidence to a unified tier.
 func confidenceBand(confidence float64) string {
 	switch {
-	case confidence >= ConfidenceReachableImport:
+	case confidence >= basetypes.OriginScore(basetypes.OriginASTResolved):
 		return confidenceBandHigh
-	case confidence >= ConfidenceWorkspaceMatch:
+	case confidence >= basetypes.OriginScore(basetypes.OriginASTInferred):
 		return confidenceBandMedium
 	case confidence > 0:
 		return confidenceBandLow

@@ -21,23 +21,23 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 	if candidate := firstCallable(candidates, func(node *basetypes.Node) bool {
 		return callerRepo != "" && pkgName(node) == callerRepo
 	}); candidate != nil {
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", ConfidenceRepositoryFallback, "resolve_by_name_repository", "", target)
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", "resolve_by_name_repository", "", target)
 	}
 	callerFile := canonicalGraphPath(callerFilePath(caller, edge))
 	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[callerFile]); candidate != nil {
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", ConfidenceReachableImport, "resolve_by_name_reachable_path", "", target)
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", "resolve_by_name_reachable_path", "", target)
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, true); scoped {
 		if candidate == nil {
 			return false
 		}
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", ConfidenceWorkspaceMatch, "resolve_by_name_workspace", "", target)
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", "resolve_by_name_workspace", "", target)
 	}
 	candidate := firstCallable(candidates, func(*basetypes.Node) bool { return true })
 	if candidate == nil {
 		return false
 	}
-	return annotateCandidateEvidence(edge, candidates, "name", ConfidenceGlobalFallback, "resolve_by_name_fallback", "", target)
+	return annotateCandidateEvidence(edge, candidates, "name", "resolve_by_name_fallback", "", target)
 }
 
 // resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
@@ -75,24 +75,24 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	}
 	callerRepo := callerPkgName(caller)
 	if candidate := importedPathCandidate(candidates, caller, target.PkgName); candidate != nil {
-		return rewriteResolvedTarget(ctx, edge, candidate, ConfidenceImportPath), nil
+		return rewriteResolvedTarget(ctx, edge, candidate), nil
 	}
 	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[canonicalGraphPath(callerFilePath(caller, edge))]); candidate != nil {
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", ConfidenceReachableImport, "resolve_imported_call_reachable_path", target.PkgName, methodName), nil
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", "resolve_imported_call_reachable_path", target.PkgName, methodName), nil
 	}
 	if candidate := repositoryCandidate(candidates, callerRepo); candidate != nil {
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", ConfidenceRepositoryFallback, "resolve_imported_call_repo_fallback", target.PkgName, methodName), nil
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", "resolve_imported_call_repo_fallback", target.PkgName, methodName), nil
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, true); scoped && candidate != nil {
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", ConfidenceWorkspaceMatch, "resolve_imported_call_workspace", target.PkgName, methodName), nil
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", "resolve_imported_call_workspace", target.PkgName, methodName), nil
 	}
 	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, false); scoped {
 		if candidate == nil {
 			return false, nil
 		}
-		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", ConfidenceGlobalFallback, "resolve_imported_call_workspace_fallback", target.PkgName, methodName), nil
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", "resolve_imported_call_workspace_fallback", target.PkgName, methodName), nil
 	}
-	return annotateCandidateEvidence(edge, candidates, "name_or_path", ConfidenceGlobalFallback, "resolve_imported_call_fallback", target.PkgName, methodName), nil
+	return annotateCandidateEvidence(edge, candidates, "name_or_path", "resolve_imported_call_fallback", target.PkgName, methodName), nil
 }
 
 // filterCandidatesByTargetKind preserves the parser's function-versus-method distinction for imported calls.
@@ -227,7 +227,7 @@ func firstCandidate(candidates []*basetypes.Node, matches func(*basetypes.Node) 
 }
 
 // rewriteResolvedTarget writes the structured resolution result.
-func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node, confidence float64) bool {
+func rewriteResolvedTarget(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) bool {
 	if ctx == nil || edge == nil || candidate == nil {
 		return false
 	}

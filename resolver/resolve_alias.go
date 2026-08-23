@@ -13,16 +13,16 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	if isTypeReferenceEdge(edge.Kind) {
 		candidates := typeCandidates(ctx.nodesByName[imported.name])
 		if candidate := uniqueTypeCandidateInFile(candidates, targetFile); candidate != nil {
-			return resolveAliasCandidate(ctx, edge, candidate, ConfidenceExactTarget)
+			return resolveAliasCandidate(ctx, edge, candidate)
 		}
 		if candidate := uniqueTypeCandidateInDirectory(candidates, targetFile); candidate != nil {
-			return resolveAliasCandidate(ctx, edge, candidate, ConfidenceImportPath)
+			return resolveAliasCandidate(ctx, edge, candidate)
 		}
 		if basetypes.IsExternalSource(imported.source) || imported.importPath == "" {
 			return false
 		}
 		if candidate := uniqueImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
-			return resolveAliasCandidate(ctx, edge, candidate, ConfidenceImportPath)
+			return resolveAliasCandidate(ctx, edge, candidate)
 		}
 		if r.resolveReExportedSymbol(ctx, edge, imported) {
 			return true
@@ -32,21 +32,21 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
 	candidates = filterCandidatesByEdgeTargetKind(edge, candidates)
 	if candidate := uniqueCandidateInFile(candidates, targetFile); candidate != nil {
-		return resolveAliasCandidate(ctx, edge, candidate, ConfidenceExactTarget)
+		return resolveAliasCandidate(ctx, edge, candidate)
 	}
 	if candidate := uniqueCandidateInDirectory(candidates, targetFile); candidate != nil {
-		return resolveAliasCandidate(ctx, edge, candidate, ConfidenceImportPath)
+		return resolveAliasCandidate(ctx, edge, candidate)
 	}
 	if basetypes.IsExternalSource(imported.source) || imported.importPath == "" {
 		return false
 	}
 	if candidate := uniqueImportPathCandidate(candidates, imported.importPath); candidate != nil {
-		return resolveAliasCandidate(ctx, edge, candidate, ConfidenceImportPath)
+		return resolveAliasCandidate(ctx, edge, candidate)
 	}
 	if r.resolveReExportedSymbol(ctx, edge, imported) {
 		return true
 	}
-	annotateCandidateEvidence(edge, candidates, "import_path_or_basename", ConfidenceGlobalFallback, "resolve_import_alias_weak_path", imported.importPath, imported.name)
+	annotateCandidateEvidence(edge, candidates, "import_path_or_basename", "resolve_import_alias_weak_path", imported.importPath, imported.name)
 	return false
 }
 
@@ -101,7 +101,7 @@ func (r *Resolver) resolveImportedFileCall(ctx *ResolverContext, edge *basetypes
 	if matched == nil {
 		return false
 	}
-	return resolveAliasCandidate(ctx, edge, matched, ConfidenceExactTarget)
+	return resolveAliasCandidate(ctx, edge, matched)
 }
 
 // isTypeReferenceEdge identifies edges whose imported target must be a type,
@@ -264,7 +264,7 @@ func isCallableNode(candidate *basetypes.Node) bool {
 }
 
 // resolveAliasCandidate writes the unique alias candidate into the call edge.
-func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node, confidence float64) bool {
+func resolveAliasCandidate(ctx *ResolverContext, edge *basetypes.Edge, candidate *basetypes.Node) bool {
 	if ctx == nil || edge == nil || candidate == nil {
 		return false
 	}
@@ -292,7 +292,7 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *ba
 		edge.Source = basetypes.NormalizeImportSource(imported.source)
 		edge.Origin = basetypes.OriginASTInferred
 		candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
-		annotateCandidateEvidence(edge, candidates, "import_path", ConfidenceDynamicFallback, "resolve_imported_external_unresolved", imported.importPath, imported.name)
+		annotateCandidateEvidence(edge, candidates, "import_path", "resolve_imported_external_unresolved", imported.importPath, imported.name)
 		return true
 	}
 	return r.resolveSyntheticUnresolved(ctx, edge, target, imported.name)

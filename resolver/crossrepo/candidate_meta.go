@@ -7,7 +7,7 @@ import (
 )
 
 // annotateCandidateMeta records candidate set metadata for low-confidence cross-repo candidate resolution.
-func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string, confidence float64) {
+func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
 	if e == nil {
 		return
 	}
@@ -25,10 +25,10 @@ func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, sour
 	if e.Origin == "" {
 		e.Origin = basetypes.OriginTextMatched
 	}
-	e.Meta[basetypes.MetaCandidateEvidence] = candidateEvidence(candidates, confidence, source)
+	e.Meta[basetypes.MetaCandidateEvidence] = candidateEvidence(candidates, source)
 }
 
-func candidateEvidence(candidates []*basetypes.Node, confidence float64, reason string) []basetypes.CandidateEvidence {
+func candidateEvidence(candidates []*basetypes.Node, reason string) []basetypes.CandidateEvidence {
 	evidence := make([]basetypes.CandidateEvidence, 0, len(candidates))
 	for _, candidate := range candidates {
 		if candidate == nil || candidate.ID == "" {

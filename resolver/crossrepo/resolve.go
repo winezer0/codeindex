@@ -7,7 +7,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver"
-	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -112,7 +111,7 @@ func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (b
 		return false, nil
 	}
 	if files := cr.dirIdx.matchByDir(importPath); len(files) > 0 {
-		if err := cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.ReceiverType, basetypes.OriginASTResolved); err != nil {
+		if err := cr.rewriteEdge(ctx, e, files[0].ID, basetypes.OriginASTResolved); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -122,13 +121,13 @@ func (cr *crossRepoRun) resolveImport(ctx context.Context, e *basetypes.Edge) (b
 		return false, err
 	}
 	if mod := cr.depIdx.Lookup(callerRepo, importPath); mod != nil {
-		if err := cr.rewriteEdge(ctx, e, mod.ID, resolverconfidence.ReachableImport, basetypes.OriginASTResolved); err != nil {
+		if err := cr.rewriteEdge(ctx, e, mod.ID, basetypes.OriginASTResolved); err != nil {
 			return false, err
 		}
 		return true, nil
 	}
 	if files := cr.dirIdx.matchByFilePrefix(importPath); len(files) > 0 {
-		if err := cr.rewriteEdge(ctx, e, files[0].ID, resolverconfidence.RepositoryFallback, basetypes.OriginASTResolved); err != nil {
+		if err := cr.rewriteEdge(ctx, e, files[0].ID, basetypes.OriginASTResolved); err != nil {
 			return false, err
 		}
 		return true, nil
@@ -161,7 +160,7 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	}
 	for _, c := range cands {
 		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
-			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback", resolverconfidence.RepositoryFallback)
+			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback")
 			if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
 				return false, err
 			}
@@ -175,7 +174,7 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 				return false, err
 			}
 			if same {
-				annotateCandidateMeta(e, cands, "crossrepo_call_workspace", resolverconfidence.WorkspaceMatch)
+				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
 				if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
 					return false, err
 				}
@@ -185,7 +184,7 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 		return false, nil
 	}
 	if crs := cands[0]; crs != nil {
-		annotateCandidateMeta(e, cands, "crossrepo_call_fallback", resolverconfidence.GlobalFallback)
+		annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
 		if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
 			return false, err
 		}
@@ -194,7 +193,7 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	return false, nil
 }
 
-func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newTo string, conf float64, origin string) error {
+func (cr *crossRepoRun) rewriteEdge(ctx context.Context, e *basetypes.Edge, newTo, origin string) error {
 	e.Origin = origin
 	changed, err := graph_store.RewriteEdgeTarget(ctx, cr.g, e, newTo)
 	if err != nil {

@@ -77,12 +77,12 @@ func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, 
 	}
 	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
 	if candidate := relationCandidateInReachableDir(ctx, e, candidates); candidate != nil {
-		setResolvedTypeRelation(ctx, e, candidate, 0.9)
+		setResolvedTypeRelation(ctx, e, candidate)
 		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidate))
 		return true
 	}
 	if len(candidates) == 1 {
-		setResolvedTypeRelation(ctx, e, candidates[0], 0.75)
+		setResolvedTypeRelation(ctx, e, candidates[0])
 		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidates[0]))
 		return true
 	}
@@ -125,7 +125,7 @@ func relationCandidateInReachableDir(ctx *ResolverContext, e *basetypes.Edge, ca
 	return nil
 }
 
-func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node, confidence float64) {
+func setResolvedTypeRelation(ctx *ResolverContext, edge *basetypes.Edge, target *basetypes.Node) {
 	if ctx == nil || edge == nil || target == nil {
 		return
 	}

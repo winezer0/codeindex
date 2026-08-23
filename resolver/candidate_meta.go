@@ -8,11 +8,11 @@ import (
 
 // annotateCandidateMeta records candidate set metadata for low-confidence candidate resolution.
 func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
-	annotateCandidateEvidence(e, candidates, "name_or_path", ConfidenceGlobalFallback, source, "", "")
+	annotateCandidateEvidence(e, candidates, "name_or_path", source, "", "")
 }
 
 // annotateCandidateEvidence records weak candidates without changing the edge target.
-func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, matchType string, confidence float64, reason, importPath, importedName string) bool {
+func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, matchType, reason, importPath, importedName string) bool {
 	if e == nil {
 		return false
 	}

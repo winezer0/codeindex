@@ -81,7 +81,7 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate.ID, ConfidenceReceiverType, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate.ID, basetypes.OriginASTResolved)
 }
 
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
@@ -94,7 +94,7 @@ func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge
 		if !matches {
 			continue
 		}
-		return rewriteEdgeFrom(ctx.context, r.graph, e, call.To, 0.9, call.Origin), nil
+		return rewriteEdgeFrom(ctx.context, r.graph, e, call.To, call.Origin), nil
 	}
 	return false, nil
 }
@@ -131,7 +131,7 @@ func (r *Resolver) resolveValueFlowFromType(ctx *ResolverContext, e *basetypes.E
 	if candidate == nil {
 		return false
 	}
-	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate.ID, ConfidenceReachableImport, basetypes.OriginASTResolved)
+	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate.ID, basetypes.OriginASTResolved)
 }
 
 // valueFlowTypeCandidate returns the unique safe candidate for the dataflow source type.
@@ -288,7 +288,7 @@ func memberExpressionBase(name string) string {
 }
 
 // rewriteEdgeFrom safely rewrites the From endpoint of an edge by deleting and re-adding.
-func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *basetypes.Edge, newFrom string, confidence float64, origin string) bool {
+func rewriteEdgeFrom(ctx context.Context, g graph_store.MutationWriter, e *basetypes.Edge, newFrom, origin string) bool {
 	if e == nil || newFrom == "" || e.From == newFrom {
 		return false
 	}
