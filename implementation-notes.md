@@ -1287,6 +1287,13 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Audit sink queries default to the three query states (`confirmed`, `potential`, `unresolved`); an explicit state filter still narrows traversal. Candidate paths are query-time projections and never become confirmed graph edges.
 - Added Memory-backed graphquery/query regression coverage and ran the SQLite-related codeindex query tests. Full codeindex validation remains subject to the previously known external SCIP TypeScript fixture dependency.
 
+## 2026-08-23 ImportBinding projection invalidation
+
+- ImportBinding writes are part of the graph query projection even when they do not create or delete an edge immediately. Memory and SQLite now advance `ProjectionRevisionContext` after replace, delete, and upsert operations.
+- This closes the stale-cache window where an import alias or re-export binding changed while the query service retained an engine built from the previous projection revision.
+- File invalidation still removes generated bindings while retaining `user_config` rows; candidate evidence is edge-owned, so removing the affected edge also removes its candidate evidence in both backends.
+- Added backend parity tests for replace, upsert, and delete revision changes. The focused Memory/SQLite/Indexer suite passed; the two known JavaScript/TypeScript SCIP fixture tests remain external-environment failures.
+
 ## 2026-08-22 resolver re-exports, catalog expansion, and boundary audit
 
 - JavaScript/TypeScript named re-exports now preserve both exported alias and imported symbol in structured edge metadata. Resolver traversal follows only exact relative module files, supported extensions, and unique directory indexes; extension ambiguity and re-export cycles remain unresolved.

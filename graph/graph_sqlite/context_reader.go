@@ -383,7 +383,7 @@ func (s *Store) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
 	return int(s.edgeIdentityRevs.Load()), nil
 }
 
-// ProjectionRevisionContext returns the process-lifetime graph mutation revision.
+// ProjectionRevisionContext returns the process-lifetime graph projection revision.
 func (s *Store) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	if err := contextErr(ctx); err != nil {
 		return 0, err

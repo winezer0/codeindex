@@ -38,6 +38,7 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 	key := scopedImportBindingFileKey(codeScope.ScopeID, canonicalPath)
 	if len(bindings) == 0 {
 		delete(g.importBindings, key)
+		g.edgeMutGen.Add(1)
 		return nil
 	}
 	stored := make([]graph_store.ImportBinding, len(bindings))
@@ -53,6 +54,7 @@ func (g *Graph) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 		stored[i].FilePath = canonicalPath
 	}
 	g.importBindings[key] = stored
+	g.edgeMutGen.Add(1)
 	return ctx.Err()
 }
 
@@ -118,6 +120,7 @@ func (g *Graph) DeleteImportBindingsInScopeContext(ctx context.Context, codeScop
 	g.importBindingsMu.Lock()
 	defer g.importBindingsMu.Unlock()
 	delete(g.importBindings, scopedImportBindingFileKey(codeScope.ScopeID, canonicalPath))
+	g.edgeMutGen.Add(1)
 	return ctx.Err()
 }
 
@@ -166,6 +169,9 @@ func (g *Graph) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 		if !updated {
 			g.importBindings[key] = append(current, binding)
 		}
+	}
+	if len(bindings) > 0 {
+		g.edgeMutGen.Add(1)
 	}
 	return ctx.Err()
 }

@@ -58,7 +58,11 @@ func (s *Store) ReplaceImportBindingsInScopeContext(ctx context.Context, codeSco
 		_ = tx.Rollback()
 		return backendErr("import_bindings_scope_replace_insert", err)
 	}
-	return backendErr("import_bindings_scope_replace_commit", tx.Commit())
+	if err := tx.Commit(); err != nil {
+		return backendErr("import_bindings_scope_replace_commit", err)
+	}
+	s.projectionRev.Add(1)
+	return nil
 }
 
 func (s *Store) DeleteImportBindingsInScopeContext(ctx context.Context, codeScope scope.CodeScope, filePath string) error {
@@ -78,7 +82,11 @@ func (s *Store) DeleteImportBindingsInScopeContext(ctx context.Context, codeScop
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	_, err = s.db.ExecContext(ctx, `DELETE FROM import_bindings WHERE scope_id=? AND project_id=? AND file_path=?`, codeScope.ScopeID, codeScope.ProjectID, canonicalPath)
-	return backendErr("import_bindings_scope_delete", err)
+	if err != nil {
+		return backendErr("import_bindings_scope_delete", err)
+	}
+	s.projectionRev.Add(1)
+	return nil
 }
 
 func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings []graph_store.ImportBinding) error {
@@ -111,7 +119,13 @@ func (s *Store) UpsertImportBindingsInScopeContext(ctx context.Context, bindings
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	return backendErr("import_bindings_scope_upsert", insertImportBindingsContext(ctx, s.db, canonicalBindings, true))
+	if err := insertImportBindingsContext(ctx, s.db, canonicalBindings, true); err != nil {
+		return backendErr("import_bindings_scope_upsert", err)
+	}
+	if len(canonicalBindings) > 0 {
+		s.projectionRev.Add(1)
+	}
+	return nil
 }
 
 func insertImportBindings(exec sqlExecutor, bindings []graph_store.ImportBinding, preserveUserConfig bool) error {

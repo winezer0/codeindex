@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -28,4 +29,31 @@ func TestProjectionRevisionTracksEvidenceChanges(t *testing.T) {
 	afterEvidence, err := store.ProjectionRevisionContext(ctx)
 	require.NoError(t, err)
 	require.Greater(t, afterEvidence, afterProvenance)
+}
+
+func TestProjectionRevisionTracksImportBindingChanges(t *testing.T) {
+	ctx := context.Background()
+	store := New()
+	codeScope := testImportScope("revision", ".")
+
+	before, err := store.ProjectionRevisionContext(ctx)
+	require.NoError(t, err)
+	binding := graph_store.ImportBinding{
+		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: codeScope.RepoPrefix,
+		ProjectID: codeScope.ProjectID, FilePath: "main.go", ImportPath: "example/pkg", LocalName: "pkg", ImportedName: "Run",
+	}
+	require.NoError(t, store.ReplaceImportBindingsInScopeContext(ctx, codeScope, "main.go", []graph_store.ImportBinding{binding}))
+	afterReplace, err := store.ProjectionRevisionContext(ctx)
+	require.NoError(t, err)
+	require.Greater(t, afterReplace, before)
+
+	require.NoError(t, store.UpsertImportBindingsInScopeContext(ctx, []graph_store.ImportBinding{binding}))
+	afterUpsert, err := store.ProjectionRevisionContext(ctx)
+	require.NoError(t, err)
+	require.Greater(t, afterUpsert, afterReplace)
+
+	require.NoError(t, store.DeleteImportBindingsInScopeContext(ctx, codeScope, "main.go"))
+	afterDelete, err := store.ProjectionRevisionContext(ctx)
+	require.NoError(t, err)
+	require.Greater(t, afterDelete, afterUpsert)
 }

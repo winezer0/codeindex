@@ -267,7 +267,7 @@ func (g *Graph) EdgeIdentityRevisionsContext(ctx context.Context) (int, error) {
 	return g.EdgeIdentityRevisions(), contextErr(ctx)
 }
 
-// ProjectionRevisionContext returns the authoritative edge mutation revision.
+// ProjectionRevisionContext returns the authoritative graph projection revision.
 func (g *Graph) ProjectionRevisionContext(ctx context.Context) (uint64, error) {
 	if err := contextErr(ctx); err != nil {
 		return 0, err
