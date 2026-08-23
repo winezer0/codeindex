@@ -48,6 +48,67 @@ func TestCallPathTracerReportsBoundaryGaps(t *testing.T) {
 	}
 }
 
+func TestCallPathTracerPreservesUnresolvedCandidateAsPotentialPath(t *testing.T) {
+	graph := graph_memory.New()
+	unknownID := (basetypes.ToNode{
+		NodeKind: basetypes.KindFunction,
+		Name:     "Ping",
+		ScopeID:  "source",
+	}).ToNodeID()
+	graph.AddBatchContext(context.Background(), []*basetypes.Node{
+		callPathNode("source"), callPathNode("target"),
+	}, []*basetypes.Edge{{
+		From: "source", To: unknownID, Kind: basetypes.EdgeCalls,
+		Origin: basetypes.OriginASTInferred,
+		Meta: map[string]any{
+			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
+				CandidateID: "target", MatchType: "import_path", Confidence: 0.55,
+				Reason: "import binding identifies one possible target",
+			}},
+		},
+	}})
+
+	result := mustTraceCallPath(t, graph, "source", "target", CallPathPolicy{MaxDepth: 2, MaxPaths: 2, ScanBudget: 10})
+	if len(result.Paths) != 0 {
+		t.Fatalf("result = %+v, unresolved target must not become a confirmed path", result)
+	}
+	gap := findCallPathGap(result, "dynamic_dispatch_boundary")
+	if gap == nil || gap.DispatchReason != "unresolved_symbol" || len(gap.CandidateNodeIDs) != 1 || gap.CandidateNodeIDs[0] != "target" {
+		t.Fatalf("result = %+v, want structured unresolved candidate evidence", result)
+	}
+	if len(gap.CandidateEvidence) != 1 || gap.BoundaryEdge == nil {
+		t.Fatalf("gap = %+v, want candidate evidence and boundary edge", gap)
+	}
+	if len(result.PotentialPaths) != 1 {
+		t.Fatalf("potential paths = %+v, want one unresolved boundary", result.PotentialPaths)
+	}
+	potential := result.PotentialPaths[0]
+	if potential.Status != "potential" || len(potential.PrefixNodes) != 1 || potential.PrefixNodes[0] != "source" || potential.BoundaryEdge.To != unknownID {
+		t.Fatalf("potential path = %+v, want source prefix and unresolved boundary", potential)
+	}
+}
+
+func TestCandidateEvidenceFromEdgeDecodesPersistedMetadata(t *testing.T) {
+	edge := &basetypes.Edge{Meta: map[string]any{
+		basetypes.MetaCandidateEvidence: []any{map[string]any{
+			"candidate_id": "target",
+			"match_type":   "import_path",
+			"confidence":   float64(0.55),
+			"reason":       "decoded from JSON",
+		}},
+		basetypes.MetaCandidateIDs: []any{"target"},
+	}}
+	evidence := CandidateEvidenceFromEdge(edge)
+	if len(evidence) != 1 || evidence[0].CandidateID != "target" || evidence[0].Confidence != 0.55 {
+		t.Fatalf("evidence = %+v, want decoded candidate", evidence)
+	}
+	ids := CandidateNodeIDsFromEdge(edge)
+	if len(ids) != 1 || ids[0] != "target" {
+		t.Fatalf("candidate IDs = %v, want target", ids)
+	}
+}
+
 func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
 	graph := graph_memory.New()
 	for _, node := range []*basetypes.Node{

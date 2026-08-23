@@ -33,30 +33,59 @@ type CallPath struct {
 // CallPathGap records incomplete reachability evidence without claiming that
 // the target is unreachable or that a finding is safe.
 type CallPathGap struct {
-	Code             string
-	From             string
-	To               string
-	BreakpointNodeID string
-	TargetNodeID     string
-	Kind             basetypes.EdgeKind
-	Origin           string
-	Tier             string
-	Vias             []string
-	DispatchReason   string
-	EvidenceEdges    []*basetypes.Edge
-	CandidateNodeIDs []string
-	Confidence       float64
-	Truncated        bool
-	LowerBound       *int
+	Code              string
+	From              string
+	To                string
+	BreakpointNodeID  string
+	TargetNodeID      string
+	Kind              basetypes.EdgeKind
+	Origin            string
+	Tier              string
+	Vias              []string
+	DispatchReason    string
+	EvidenceEdges     []*basetypes.Edge
+	CandidateNodeIDs  []string
+	CandidateEvidence []basetypes.CandidateEvidence
+	BoundaryEdge      *basetypes.Edge
+	Confidence        float64
+	Truncated         bool
+	LowerBound        *int
+}
+
+// EdgeRef identifies a persisted edge without treating its target as a node.
+// It is especially important for unresolved boundaries, whose target is not
+// allowed to enter the confirmed node sequence.
+type EdgeRef struct {
+	From     string
+	To       string
+	Kind     basetypes.EdgeKind
+	FilePath string
+	Line     int
+	ArgCount string
+	Alias    string
+}
+
+// PotentialPath preserves a confirmed prefix and an unresolved call boundary.
+// The boundary is evidence, not a confirmed path hop.
+type PotentialPath struct {
+	PrefixNodes       []string
+	PrefixEdges       []*basetypes.Edge
+	BoundaryEdge      *basetypes.Edge
+	BoundaryRef       EdgeRef
+	Status            string
+	Confidence        float64
+	ResolverReason    string
+	CandidateEvidence []basetypes.CandidateEvidence
 }
 
 // CallPathResult is the backend-neutral result of a bounded call-path query.
 type CallPathResult struct {
-	Paths      []CallPath
-	Gaps       []CallPathGap
-	Stats      QueryStats
-	Truncated  bool
-	LowerBound *int
+	Paths          []CallPath
+	PotentialPaths []PotentialPath
+	Gaps           []CallPathGap
+	Stats          QueryStats
+	Truncated      bool
+	LowerBound     *int
 }
 
 // CallPathTracer performs bounded bidirectional traversal over one GraphView.
@@ -143,6 +172,7 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 	}
 	result.Stats.VisitedStates = distinctVisitedStates(forward, reverse)
 	if best < 0 {
+		result.PotentialPaths = potentialPathsFromGaps(sourceID, result.Gaps, forwardParents, forward)
 		if !result.Truncated {
 			addGap(CallPathGap{Code: "no_path_within_bounds", From: sourceID, To: targetID, BreakpointNodeID: sourceID})
 		}
@@ -158,6 +188,7 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 		result.Stats.TruncationReasons = appendCallPathUnique(result.Stats.TruncationReasons, "result_limit")
 		addGap(CallPathGap{Code: "result_limit", From: sourceID, To: targetID, BreakpointNodeID: sourceID, Truncated: true, LowerBound: intPointer(best)})
 	}
+	result.PotentialPaths = potentialPathsFromGaps(sourceID, result.Gaps, forwardParents, forward)
 	return result, nil
 }
 
@@ -302,7 +333,7 @@ func dynamicGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, r
 	if reason == "unresolved_symbol" {
 		confidence = callPathBoundaryConfidence(edge)
 	}
-	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), Confidence: confidence}
+	return CallPathGap{Code: "dynamic_dispatch_boundary", From: edge.From, To: edge.To, BreakpointNodeID: breakpoint, TargetNodeID: target, Kind: edge.Kind, Origin: edge.Origin, Tier: edge.ResolutionTier(), Vias: append([]string(nil), edge.Vias...), DispatchReason: reason, EvidenceEdges: evidenceEdges(edge, policy), CandidateNodeIDs: candidateNodeIDs(edge, reverse), CandidateEvidence: candidateEvidence(edge), BoundaryEdge: edge, Confidence: confidence}
 }
 
 func isDispatchEvidence(kind basetypes.EdgeKind) bool {
@@ -324,10 +355,197 @@ func candidateNodeIDs(edge *basetypes.Edge, reverse bool) []string {
 	if edge == nil {
 		return nil
 	}
+	if evidence := candidateEvidence(edge); len(evidence) > 0 {
+		ids := make([]string, 0, len(evidence))
+		seen := make(map[string]struct{}, len(evidence))
+		for _, item := range evidence {
+			if item.CandidateID == "" {
+				continue
+			}
+			if _, ok := seen[item.CandidateID]; ok {
+				continue
+			}
+			seen[item.CandidateID] = struct{}{}
+			ids = append(ids, item.CandidateID)
+		}
+		if len(ids) > 0 {
+			return ids
+		}
+	}
+	if ids := candidateIDsFromMeta(edge); len(ids) > 0 {
+		return ids
+	}
 	if reverse {
 		return []string{edge.From}
 	}
 	return []string{edge.To}
+}
+
+func candidateEvidence(edge *basetypes.Edge) []basetypes.CandidateEvidence {
+	if edge == nil || edge.Meta == nil {
+		return nil
+	}
+	value := edge.Meta[basetypes.MetaCandidateEvidence]
+	switch typed := value.(type) {
+	case []basetypes.CandidateEvidence:
+		return append([]basetypes.CandidateEvidence(nil), typed...)
+	case []any:
+		out := make([]basetypes.CandidateEvidence, 0, len(typed))
+		for _, item := range typed {
+			if evidence, ok := decodeCandidateEvidence(item); ok {
+				out = append(out, evidence)
+			}
+		}
+		return out
+	case []map[string]any:
+		out := make([]basetypes.CandidateEvidence, 0, len(typed))
+		for _, item := range typed {
+			if evidence, ok := decodeCandidateEvidence(item); ok {
+				out = append(out, evidence)
+			}
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+// CandidateEvidenceFromEdge reads structured resolver candidates from an edge
+// in both in-memory and JSON-decoded metadata representations.
+func CandidateEvidenceFromEdge(edge *basetypes.Edge) []basetypes.CandidateEvidence {
+	return candidateEvidence(edge)
+}
+
+// CandidateNodeIDsFromEdge returns stable candidate node IDs from structured
+// evidence or its persisted ID projection, falling back to the edge endpoint.
+func CandidateNodeIDsFromEdge(edge *basetypes.Edge) []string {
+	return candidateNodeIDs(edge, false)
+}
+
+func decodeCandidateEvidence(value any) (basetypes.CandidateEvidence, bool) {
+	mapValue, ok := value.(map[string]any)
+	if !ok {
+		return basetypes.CandidateEvidence{}, false
+	}
+	result := basetypes.CandidateEvidence{}
+	if value, ok := mapValue["candidate_id"].(string); ok {
+		result.CandidateID = value
+	}
+	if value, ok := mapValue["match_type"].(string); ok {
+		result.MatchType = value
+	}
+	if value, ok := mapValue["confidence"].(float64); ok {
+		result.Confidence = value
+	}
+	if value, ok := mapValue["reason"].(string); ok {
+		result.Reason = value
+	}
+	if value, ok := mapValue["import_path"].(string); ok {
+		result.ImportPath = value
+	}
+	if value, ok := mapValue["imported_name"].(string); ok {
+		result.ImportedName = value
+	}
+	return result, result.CandidateID != ""
+}
+
+func candidateIDsFromMeta(edge *basetypes.Edge) []string {
+	if edge == nil || edge.Meta == nil {
+		return nil
+	}
+	switch typed := edge.Meta[basetypes.MetaCandidateIDs].(type) {
+	case []string:
+		return append([]string(nil), typed...)
+	case []any:
+		ids := make([]string, 0, len(typed))
+		for _, item := range typed {
+			if id, ok := item.(string); ok && id != "" {
+				ids = append(ids, id)
+			}
+		}
+		return ids
+	default:
+		return nil
+	}
+}
+
+func potentialPathsFromGaps(sourceID string, gaps []CallPathGap, parents map[string][]*basetypes.Edge, distances map[string]int) []PotentialPath {
+	paths := make([]PotentialPath, 0)
+	for _, gap := range gaps {
+		if gap.BoundaryEdge == nil || gap.Code != "dynamic_dispatch_boundary" || gap.DispatchReason != "unresolved_symbol" {
+			continue
+		}
+		nodes, edges, ok := prefixFromParents(sourceID, gap.BreakpointNodeID, parents, distances)
+		if !ok {
+			continue
+		}
+		status := "unresolved"
+		if len(gap.CandidateEvidence) > 0 {
+			status = "potential"
+		}
+		paths = append(paths, PotentialPath{
+			PrefixNodes: nodes, PrefixEdges: edges, BoundaryEdge: gap.BoundaryEdge,
+			BoundaryRef: edgeRefOf(gap.BoundaryEdge), Status: status,
+			Confidence:     potentialPathConfidence(edges, gap.BoundaryEdge),
+			ResolverReason: resolverReason(gap.BoundaryEdge), CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...),
+		})
+	}
+	return paths
+}
+
+func prefixFromParents(sourceID, breakpoint string, parents map[string][]*basetypes.Edge, distances map[string]int) ([]string, []*basetypes.Edge, bool) {
+	if breakpoint == sourceID {
+		return []string{sourceID}, nil, true
+	}
+	if _, ok := distances[breakpoint]; !ok {
+		return nil, nil, false
+	}
+	nodes := []string{breakpoint}
+	edges := make([]*basetypes.Edge, 0, distances[breakpoint])
+	current := breakpoint
+	for current != sourceID {
+		candidates := parents[current]
+		if len(candidates) == 0 {
+			return nil, nil, false
+		}
+		edge := candidates[0]
+		edges = append([]*basetypes.Edge{edge}, edges...)
+		nodes = append([]string{edge.From}, nodes...)
+		current = edge.From
+	}
+	return nodes, edges, true
+}
+
+func potentialPathConfidence(prefix []*basetypes.Edge, boundary *basetypes.Edge) float64 {
+	confidence := callPathConfidence(prefix)
+	boundaryConfidence := CallPathBoundaryConfidence(boundary)
+	if confidence <= 0 || boundaryConfidence < confidence {
+		return boundaryConfidence
+	}
+	return confidence
+}
+
+func resolverReason(edge *basetypes.Edge) string {
+	if edge != nil && edge.Meta != nil {
+		if reason, ok := edge.Meta[basetypes.MetaResolverReason].(string); ok {
+			return reason
+		}
+	}
+	return "unresolved_symbol"
+}
+
+func edgeRefOf(edge *basetypes.Edge) EdgeRef {
+	if edge == nil {
+		return EdgeRef{}
+	}
+	return EdgeRef{From: edge.From, To: edge.To, Kind: edge.Kind, FilePath: edge.SourceFile, Line: edge.Line, ArgCount: edgeArgCount(edge), Alias: edge.Alias}
+}
+
+func edgeArgCount(edge *basetypes.Edge) string {
+	if edge == nil || edge.ArgCount == nil {
+		return ""
+	}
+	return edge.ArgCount.String()
 }
 
 func evidenceEdges(edge *basetypes.Edge, policy CallPathPolicy) []*basetypes.Edge {

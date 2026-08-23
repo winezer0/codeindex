@@ -247,6 +247,12 @@ func unresolvedSinkMatches(edge *basetypes.Edge, patterns []string) bool {
 		}
 	}
 	values := []string{target.ID, target.Name, target.Method, importedName}
+	for _, candidate := range graphquery.CandidateEvidenceFromEdge(edge) {
+		values = append(values, candidate.CandidateID, candidate.ImportPath, candidate.ImportedName)
+		if candidate.ImportPath != "" && candidate.ImportedName != "" {
+			values = append(values, candidate.ImportPath+"."+candidate.ImportedName, candidate.ImportPath+"/"+candidate.ImportedName)
+		}
+	}
 	if importPath != "" && importedName != "" {
 		values = append(values, importPath+"."+importedName, importPath+"/"+importedName)
 	}
@@ -286,9 +292,7 @@ func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 		if value, ok := edge.Meta[basetypes.MetaResolverReason].(string); ok && value != "" {
 			info.Reason = value
 		}
-		if evidence, ok := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence); ok {
-			info.Candidates = append([]basetypes.CandidateEvidence(nil), evidence...)
-		}
+		info.Candidates = append(info.Candidates, graphquery.CandidateEvidenceFromEdge(edge)...)
 	}
 	if info.Confidence == 0 {
 		info.Confidence = 0.4

@@ -284,33 +284,62 @@ type CallPathRequest struct {
 
 // CallPathResult contains ordered node paths and call edges.
 type CallPathResult struct {
-	Paths            []GraphPath `json:"paths,omitempty"`
-	Gaps             []Gap       `json:"gaps,omitempty"`
-	ScannedNodes     int         `json:"scanned_nodes"`
-	ScannedEdges     int         `json:"scanned_edges"`
-	Truncated        bool        `json:"truncated"`
-	LowerBound       *int        `json:"lower_bound"`
-	TruncationReason string      `json:"truncation_reason,omitempty"`
+	Paths            []GraphPath     `json:"paths,omitempty"`
+	PotentialPaths   []PotentialPath `json:"potential_paths,omitempty"`
+	Gaps             []Gap           `json:"gaps,omitempty"`
+	ScannedNodes     int             `json:"scanned_nodes"`
+	ScannedEdges     int             `json:"scanned_edges"`
+	Truncated        bool            `json:"truncated"`
+	LowerBound       *int            `json:"lower_bound"`
+	TruncationReason string          `json:"truncation_reason,omitempty"`
+}
+
+// EdgeRef identifies one persisted edge without turning its target into a
+// confirmed node in a path result.
+type EdgeRef struct {
+	From     string             `json:"from"`
+	To       string             `json:"to"`
+	Kind     basetypes.EdgeKind `json:"kind"`
+	FilePath string             `json:"file_path,omitempty"`
+	Line     int                `json:"line,omitempty"`
+	ArgCount string             `json:"arg_count,omitempty"`
+	Alias    string             `json:"alias,omitempty"`
+}
+
+// PotentialPath preserves the confirmed prefix and unresolved boundary of a
+// possible call chain. BoundaryEdge is always retained; evidence_edges remain
+// optional query explanation data on Gap.
+type PotentialPath struct {
+	PrefixNodes       []string                      `json:"prefix_nodes,omitempty"`
+	PrefixEdges       []EdgeInfo                    `json:"prefix_edges,omitempty"`
+	BoundaryEdge      *EdgeInfo                     `json:"boundary_edge,omitempty"`
+	BoundaryRef       EdgeRef                       `json:"boundary_ref"`
+	Status            string                        `json:"status"`
+	Confidence        float64                       `json:"confidence"`
+	ResolverReason    string                        `json:"resolver_reason,omitempty"`
+	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
 }
 
 // Gap explains incomplete call-path evidence. It must not be interpreted as
 // proof that a target is unreachable or that a finding is safe.
 type Gap struct {
-	Code             string             `json:"code"`
-	From             string             `json:"from,omitempty"`
-	To               string             `json:"to,omitempty"`
-	BreakpointNodeID string             `json:"breakpoint_node_id,omitempty"`
-	TargetNodeID     string             `json:"target_node_id,omitempty"`
-	Kind             basetypes.EdgeKind `json:"kind,omitempty"`
-	Origin           string             `json:"origin,omitempty"`
-	Tier             string             `json:"tier,omitempty"`
-	Vias             []string           `json:"vias,omitempty"`
-	DispatchReason   string             `json:"dispatch_reason,omitempty"`
-	EvidenceEdges    []EdgeInfo         `json:"evidence_edges,omitempty"`
-	CandidateNodeIDs []string           `json:"candidate_node_ids,omitempty"`
-	Confidence       float64            `json:"confidence,omitempty"`
-	Truncated        bool               `json:"truncated,omitempty"`
-	LowerBound       *int               `json:"lower_bound"`
+	Code              string                        `json:"code"`
+	From              string                        `json:"from,omitempty"`
+	To                string                        `json:"to,omitempty"`
+	BreakpointNodeID  string                        `json:"breakpoint_node_id,omitempty"`
+	TargetNodeID      string                        `json:"target_node_id,omitempty"`
+	Kind              basetypes.EdgeKind            `json:"kind,omitempty"`
+	Origin            string                        `json:"origin,omitempty"`
+	Tier              string                        `json:"tier,omitempty"`
+	Vias              []string                      `json:"vias,omitempty"`
+	DispatchReason    string                        `json:"dispatch_reason,omitempty"`
+	EvidenceEdges     []EdgeInfo                    `json:"evidence_edges,omitempty"`
+	CandidateNodeIDs  []string                      `json:"candidate_node_ids,omitempty"`
+	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
+	BoundaryEdge      *EdgeInfo                     `json:"boundary_edge,omitempty"`
+	Confidence        float64                       `json:"confidence,omitempty"`
+	Truncated         bool                          `json:"truncated,omitempty"`
+	LowerBound        *int                          `json:"lower_bound"`
 }
 
 // GraphPath is an ordered graph traversal path.

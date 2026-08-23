@@ -255,6 +255,26 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 		}
 		result.Paths = append(result.Paths, converted)
 	}
+	for _, path := range traced.PotentialPaths {
+		converted := toolscontract.PotentialPath{
+			PrefixNodes: append([]string(nil), path.PrefixNodes...),
+			Status:      path.Status, Confidence: path.Confidence, ResolverReason: path.ResolverReason,
+			CandidateEvidence: append([]basetypes.CandidateEvidence(nil), path.CandidateEvidence...),
+			BoundaryRef: toolscontract.EdgeRef{
+				From: path.BoundaryRef.From, To: path.BoundaryRef.To, Kind: path.BoundaryRef.Kind,
+				FilePath: path.BoundaryRef.FilePath, Line: path.BoundaryRef.Line,
+				ArgCount: path.BoundaryRef.ArgCount, Alias: path.BoundaryRef.Alias,
+			},
+		}
+		for _, edge := range path.PrefixEdges {
+			converted.PrefixEdges = append(converted.PrefixEdges, edgeInfo(edge))
+		}
+		if path.BoundaryEdge != nil {
+			boundary := edgeInfo(path.BoundaryEdge)
+			converted.BoundaryEdge = &boundary
+		}
+		result.PotentialPaths = append(result.PotentialPaths, converted)
+	}
 	for _, gap := range traced.Gaps {
 		result.Gaps = append(result.Gaps, callPathGapInfo(gap))
 	}
@@ -273,11 +293,16 @@ func callPathGapInfo(gap graphquery.CallPathGap) toolscontract.Gap {
 		Code: gap.Code, From: gap.From, To: gap.To, BreakpointNodeID: gap.BreakpointNodeID,
 		TargetNodeID: gap.TargetNodeID, Kind: gap.Kind, Origin: gap.Origin, Tier: gap.Tier,
 		Vias: append([]string(nil), gap.Vias...), DispatchReason: gap.DispatchReason, CandidateNodeIDs: append([]string(nil), gap.CandidateNodeIDs...),
-		Confidence: gap.Confidence,
-		Truncated:  gap.Truncated, LowerBound: cloneIntPointer(gap.LowerBound),
+		CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...),
+		Confidence:        gap.Confidence,
+		Truncated:         gap.Truncated, LowerBound: cloneIntPointer(gap.LowerBound),
 	}
 	for _, edge := range gap.EvidenceEdges {
 		result.EvidenceEdges = append(result.EvidenceEdges, edgeInfo(edge))
+	}
+	if gap.BoundaryEdge != nil {
+		boundary := edgeInfo(gap.BoundaryEdge)
+		result.BoundaryEdge = &boundary
 	}
 	return result
 }
