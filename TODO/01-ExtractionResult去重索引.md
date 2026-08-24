@@ -4,6 +4,12 @@
 
 将 `ExtractionResult.AddNode`、`AddEdge` 的线性去重改为哈希索引，避免大文件解析时出现 O(N²) 增长。
 
+## 当前实现状态（2026-08-24）
+
+核心方案尚未实施。当前 `AddNode` 和 `AddEdge` 仍对已有 slice 线性扫描；`DeduplicateEdges` 虽然使用一次性局部 Map，但每次调用都会重建，不能降低增量添加阶段的成本。现有重复边合并和 `StableEdgeSignature` 测试可复用。
+
+本方案仍有必要，优先级为 P0。完成前不得宣称大文件去重已解决。
+
 ## 设计
 
 在 `ExtractionResult` 内部增加惰性初始化的索引：
@@ -23,6 +29,8 @@ edgeIndex map[string]*Edge
 2. 修改 `AddNode`、`AddEdge` 和 `DeduplicateEdges`。
 3. 增加重复边合并、空结果、属性冲突和索引重建测试。
 4. 增加 100、1,000、10,000 条边的 benchmark。
+
+实现时需额外保证：直接修改 `Nodes`、`Edges` 后索引能够失效或重建；索引只作为内部缓存，不改变公开 slice 和重复边合并顺序。
 
 ## 验收标准
 
