@@ -1351,3 +1351,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - CLI JSON now includes resolution aggregates and per-edge Origin score, semantic source, resolver reason, and speculative marker.
 - Unified data-flow and call-path confidence aggregation to the minimum `OriginScore` on the path. Algorithmic pruning penalties remain separate from Origin quality.
 - The quality gate now validates low-confidence metadata before counting unresolved boundaries; multi-language delta, resolver, pipeline, graphquery, dataflow, parser basetypes, and semantic focused tests passed.
+
+## 2026-08-24 labelled Origin baseline
+
+- Added the versioned `qualitybaseline/origin_labels.json` dataset with 11 reviewed, deterministic relation labels from Go, Java, Python, and Kotlin cross-file fixtures.
+- Each sample records language, edge kind, resolver reason, Origin, expected relation presence, and observed relation presence. Negative candidates and unresolved target misses are retained instead of being discarded.
+- Added strict dataset loading and validation, embedded baseline loading, and grouped evaluation by Origin, language, edge kind, and resolver reason.
+- Added `cmd/origin-calibration`; running `go run ./cmd/origin-calibration` emits the machine-readable TP/FP/FN, precision, recall, and calibration report.
+- Current baseline result is 11 samples, 7 expected relations, 5 observed relations, precision 1.0, recall 0.7143, with two unresolved-target false negatives. This is evidence for follow-up investigation, not a score change.

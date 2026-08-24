@@ -92,7 +92,7 @@ func TestSummarizeCandidates(t *testing.T) {
 
 func TestEvaluateOriginCalibration(t *testing.T) {
 	labels := []OriginLabel{
-		{Origin: basetypes.OriginLSPResolved, Expected: true, Observed: true},
+		{Language: "lsp", EdgeKind: "calls", Origin: basetypes.OriginLSPResolved, Expected: true, Observed: true},
 		{Origin: basetypes.OriginTextMatched, Expected: true, Observed: false},
 		{Origin: basetypes.OriginSpeculative, Expected: false, Observed: true},
 	}
@@ -107,8 +107,72 @@ func TestEvaluateOriginCalibration(t *testing.T) {
 	if got.ByOrigin[basetypes.OriginSpeculative].CalibrationError != -0.2 {
 		t.Fatalf("speculative calibration error = %v, want -0.2", got.ByOrigin[basetypes.OriginSpeculative].CalibrationError)
 	}
+	if got.ByLanguage["lsp"] != (CalibrationStats{Samples: 1, Expected: 1, Observed: 1, TruePositive: 1, Precision: 1, Recall: 1}) {
+		t.Fatalf("language calibration = %#v", got.ByLanguage)
+	}
 	if err := ValidateOriginCalibration(got); err != nil {
 		t.Fatalf("ValidateOriginCalibration: %v", err)
+	}
+}
+
+func TestLoadAndEvaluateOriginLabelDataset(t *testing.T) {
+	data := []byte(`{
+  "version": 1,
+  "name": "unit",
+  "description": "unit dataset",
+  "samples": [{
+    "id": "go-call",
+    "language": "go",
+    "edge_kind": "calls",
+    "origin": "ast_resolved",
+    "expected": true,
+    "observed": true
+  }]
+}`)
+	dataset, err := LoadOriginLabelDataset(data)
+	if err != nil {
+		t.Fatalf("LoadOriginLabelDataset: %v", err)
+	}
+	calibration, err := EvaluateOriginLabelDataset(dataset)
+	if err != nil {
+		t.Fatalf("EvaluateOriginLabelDataset: %v", err)
+	}
+	if calibration.ByEdgeKind["calls"].Recall != 1 || calibration.ByResolverReason["unspecified"].Precision != 1 {
+		t.Fatalf("dimension calibration = %#v", calibration)
+	}
+}
+
+func TestLoadOriginLabelDatasetRejectsDuplicates(t *testing.T) {
+	data := []byte(`{
+  "version": 1,
+  "name": "unit",
+  "samples": [
+    {"id":"same","language":"go","edge_kind":"calls","origin":"unknown","expected":false,"observed":false},
+    {"id":"same","language":"go","edge_kind":"calls","origin":"unknown","expected":false,"observed":false}
+  ]
+}`)
+	if _, err := LoadOriginLabelDataset(data); err == nil {
+		t.Fatal("duplicate sample IDs must fail validation")
+	}
+}
+
+func TestEmbeddedOriginLabelDataset(t *testing.T) {
+	dataset, err := LoadEmbeddedOriginLabelDataset()
+	if err != nil {
+		t.Fatalf("LoadEmbeddedOriginLabelDataset: %v", err)
+	}
+	calibration, err := EvaluateOriginLabelDataset(dataset)
+	if err != nil {
+		t.Fatalf("EvaluateOriginLabelDataset: %v", err)
+	}
+	if len(dataset.Samples) != 11 || calibration.Expected != 7 || calibration.Observed != 5 {
+		t.Fatalf("embedded baseline = samples:%d calibration:%#v", len(dataset.Samples), calibration)
+	}
+	if calibration.ByLanguage[basetypes.LanguageGo].Recall != 1 {
+		t.Fatalf("Go baseline recall = %v, want 1", calibration.ByLanguage[basetypes.LanguageGo].Recall)
+	}
+	if calibration.ByLanguage[basetypes.LanguageKotlin].Recall != 0 {
+		t.Fatalf("Kotlin baseline recall = %v, want 0", calibration.ByLanguage[basetypes.LanguageKotlin].Recall)
 	}
 }
 

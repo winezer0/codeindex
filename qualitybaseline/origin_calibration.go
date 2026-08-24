@@ -9,9 +9,25 @@ import (
 
 // OriginLabel records whether an observed relation is supported by a labelled truth set.
 type OriginLabel struct {
-	Origin   string
-	Expected bool
-	Observed bool
+	ID             string `json:"id"`
+	Language       string `json:"language"`
+	EdgeKind       string `json:"edge_kind"`
+	ResolverReason string `json:"resolver_reason,omitempty"`
+	Origin         string `json:"origin"`
+	Expected       bool   `json:"expected"`
+	Observed       bool   `json:"observed"`
+}
+
+// CalibrationStats summarizes relation quality for one grouping dimension.
+type CalibrationStats struct {
+	Samples       int     `json:"samples"`
+	Expected      int     `json:"expected"`
+	Observed      int     `json:"observed"`
+	TruePositive  int     `json:"true_positive"`
+	FalsePositive int     `json:"false_positive"`
+	FalseNegative int     `json:"false_negative"`
+	Precision     float64 `json:"precision"`
+	Recall        float64 `json:"recall"`
 }
 
 // OriginCalibrationBand summarizes labelled quality for one Origin.
@@ -30,34 +46,31 @@ type OriginCalibrationBand struct {
 
 // OriginCalibration summarizes Origin quality without changing persisted scores.
 type OriginCalibration struct {
-	Samples       int                              `json:"samples"`
-	Expected      int                              `json:"expected"`
-	Observed      int                              `json:"observed"`
-	TruePositive  int                              `json:"true_positive"`
-	FalsePositive int                              `json:"false_positive"`
-	FalseNegative int                              `json:"false_negative"`
-	Precision     float64                          `json:"precision"`
-	Recall        float64                          `json:"recall"`
-	ByOrigin      map[string]OriginCalibrationBand `json:"by_origin"`
+	Samples          int                              `json:"samples"`
+	Expected         int                              `json:"expected"`
+	Observed         int                              `json:"observed"`
+	TruePositive     int                              `json:"true_positive"`
+	FalsePositive    int                              `json:"false_positive"`
+	FalseNegative    int                              `json:"false_negative"`
+	Precision        float64                          `json:"precision"`
+	Recall           float64                          `json:"recall"`
+	ByOrigin         map[string]OriginCalibrationBand `json:"by_origin"`
+	ByLanguage       map[string]CalibrationStats      `json:"by_language,omitempty"`
+	ByEdgeKind       map[string]CalibrationStats      `json:"by_edge_kind,omitempty"`
+	ByResolverReason map[string]CalibrationStats      `json:"by_resolver_reason,omitempty"`
 }
 
 // EvaluateOriginCalibration computes precision and recall from labelled relations.
 func EvaluateOriginCalibration(labels []OriginLabel) OriginCalibration {
-	result := OriginCalibration{Samples: len(labels), ByOrigin: make(map[string]OriginCalibrationBand)}
+	result := OriginCalibration{
+		Samples:          len(labels),
+		ByOrigin:         make(map[string]OriginCalibrationBand),
+		ByLanguage:       make(map[string]CalibrationStats),
+		ByEdgeKind:       make(map[string]CalibrationStats),
+		ByResolverReason: make(map[string]CalibrationStats),
+	}
 	for _, label := range labels {
-		if label.Expected {
-			result.Expected++
-		}
-		if label.Observed {
-			result.Observed++
-		}
-		if label.Expected && label.Observed {
-			result.TruePositive++
-		} else if !label.Expected && label.Observed {
-			result.FalsePositive++
-		} else if label.Expected && !label.Observed {
-			result.FalseNegative++
-		}
+		updateStats(&result.Expected, &result.Observed, &result.TruePositive, &result.FalsePositive, &result.FalseNegative, label.Expected, label.Observed)
 		band := result.ByOrigin[label.Origin]
 		band.Origin = label.Origin
 		band.Score = basetypes.OriginScore(label.Origin)
@@ -80,10 +93,46 @@ func EvaluateOriginCalibration(labels []OriginLabel) OriginCalibration {
 			band.CalibrationError = band.Precision - band.Score
 		}
 		result.ByOrigin[label.Origin] = band
+		updateDimension(result.ByLanguage, label.Language, label.Expected, label.Observed)
+		updateDimension(result.ByEdgeKind, label.EdgeKind, label.Expected, label.Observed)
+		updateDimension(result.ByResolverReason, resolverReasonKey(label.ResolverReason), label.Expected, label.Observed)
 	}
 	result.Precision = ratio(result.TruePositive, result.Observed)
 	result.Recall = ratio(result.TruePositive, result.Expected)
 	return result
+}
+
+func updateStats(expected, observed, truePositive, falsePositive, falseNegative *int, want, got bool) {
+	if want {
+		(*expected)++
+	}
+	if got {
+		(*observed)++
+	}
+	switch {
+	case want && got:
+		(*truePositive)++
+	case !want && got:
+		(*falsePositive)++
+	case want && !got:
+		(*falseNegative)++
+	}
+}
+
+func updateDimension(dimensions map[string]CalibrationStats, key string, expected, observed bool) {
+	stats := dimensions[key]
+	stats.Samples++
+	updateStats(&stats.Expected, &stats.Observed, &stats.TruePositive, &stats.FalsePositive, &stats.FalseNegative, expected, observed)
+	stats.Precision = ratio(stats.TruePositive, stats.Observed)
+	stats.Recall = ratio(stats.TruePositive, stats.Expected)
+	dimensions[key] = stats
+}
+
+func resolverReasonKey(reason string) string {
+	if reason == "" {
+		return "unspecified"
+	}
+	return reason
 }
 
 // ValidateOriginCalibration checks that labelled data references known origins and preserves score ordering.

@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "name": "cross-language-origin-baseline-v1",
+  "description": "Reviewed relation labels derived from deterministic Go, Java, Python, and Kotlin cross-file fixtures.",
+  "samples": [
+    {
+      "id": "go.same-name.alpha-run",
+      "language": "go",
+      "edge_kind": "calls",
+      "origin": "ast_resolved",
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "go.same-name.beta-run-negative",
+      "language": "go",
+      "edge_kind": "calls",
+      "origin": "unknown",
+      "expected": false,
+      "observed": false
+    },
+    {
+      "id": "go.receiver.alpha-run",
+      "language": "go",
+      "edge_kind": "calls",
+      "origin": "ast_resolved",
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "go.alias.service-execute",
+      "language": "go",
+      "edge_kind": "calls",
+      "origin": "ast_resolved",
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "java.import.alpha-execute",
+      "language": "java",
+      "edge_kind": "calls",
+      "origin": "ast_resolved",
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "java.receiver.alpha-run-miss",
+      "language": "java",
+      "edge_kind": "calls",
+      "resolver_reason": "unresolved_target",
+      "origin": "ast_inferred_fallback",
+      "expected": true,
+      "observed": false
+    },
+    {
+      "id": "java.import.beta-execute-negative",
+      "language": "java",
+      "edge_kind": "calls",
+      "origin": "unknown",
+      "expected": false,
+      "observed": false
+    },
+    {
+      "id": "python.import.alpha-run",
+      "language": "python",
+      "edge_kind": "calls",
+      "origin": "ast_resolved",
+      "expected": true,
+      "observed": true
+    },
+    {
+      "id": "python.import.beta-run-negative",
+      "language": "python",
+      "edge_kind": "calls",
+      "origin": "unknown",
+      "expected": false,
+      "observed": false
+    },
+    {
+      "id": "kotlin.receiver.alpha-run-miss",
+      "language": "kotlin",
+      "edge_kind": "calls",
+      "resolver_reason": "unresolved_target",
+      "origin": "ast_inferred_fallback",
+      "expected": true,
+      "observed": false
+    },
+    {
+      "id": "kotlin.receiver.beta-run-negative",
+      "language": "kotlin",
+      "edge_kind": "calls",
+      "origin": "unknown",
+      "expected": false,
+      "observed": false
+    }
+  ]
+}
