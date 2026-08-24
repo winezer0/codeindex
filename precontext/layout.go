@@ -45,14 +45,17 @@ func ScanLayout(input ScanInput) *Layout {
 		}
 
 		ctx := Scan(ScanInput{
-			RootPath:      repoInfo.RootPath,
-			WorkspaceRoot: root,
-			RepoPrefix:    repoInfo.RepoPrefix,
-			WorkspaceID:   repoInfo.WorkspaceID,
-			PackageIndex:  input.PackageIndex,
-			ProjectIndex:  input.ProjectIndex,
-			ModuleIndex:   input.ModuleIndex,
-			TSAliasCache:  input.TSAliasCache,
+			RootPath:         repoInfo.RootPath,
+			WorkspaceRoot:    root,
+			RepoPrefix:       repoInfo.RepoPrefix,
+			WorkspaceID:      repoInfo.WorkspaceID,
+			ExcludePatterns:  input.ExcludePatterns,
+			ExcludeTests:     input.ExcludeTests,
+			ExcludedRelRoots: nestedRelRootsForRepo(repoInfo.RootPath, detected.Repos),
+			PackageIndex:     input.PackageIndex,
+			ProjectIndex:     input.ProjectIndex,
+			ModuleIndex:      input.ModuleIndex,
+			TSAliasCache:     input.TSAliasCache,
 		})
 		layout.Errors = append(layout.Errors, ctx.Errors...)
 		layout.Repos = append(layout.Repos, ctx)
@@ -82,11 +85,30 @@ func nestedRelRoots(parent *Context, repos []*Context) []string {
 	return out
 }
 
+func nestedRelRootsForRepo(parentRoot string, repos []repoindex.RepoInfo) []string {
+	if parentRoot == "" {
+		return nil
+	}
+	out := make([]string, 0)
+	for _, child := range repos {
+		rel, ok := nestedRelRootPath(parentRoot, child.RootPath)
+		if ok {
+			out = append(out, rel)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func nestedRelRoot(parentRoot string, child *Context) (string, bool) {
 	if child == nil || child.Repo.RootPath == "" {
 		return "", false
 	}
-	rel, err := filepath.Rel(parentRoot, child.Repo.RootPath)
+	return nestedRelRootPath(parentRoot, child.Repo.RootPath)
+}
+
+func nestedRelRootPath(parentRoot, childRoot string) (string, bool) {
+	rel, err := filepath.Rel(parentRoot, childRoot)
 	upPrefix := ".." + string(filepath.Separator)
 	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, upPrefix) || filepath.IsAbs(rel) {
 		return "", false

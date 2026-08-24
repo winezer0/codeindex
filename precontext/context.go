@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/moduleindex"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
@@ -28,6 +29,7 @@ type Context struct {
 	Workspace        *workspace.WorkspaceManifest
 	Members          []workspace.WorkspaceMember
 	ExcludedRelRoots []string
+	ExclusionPolicy  *excludes.Policy
 	PackageIndex     *pkgindex.PackageIndex
 	ProjectIndex     *projectindex.Index
 	ModuleIndex      *moduleindex.Index
@@ -40,13 +42,16 @@ type ScanInput struct {
 	RootPath string
 	// WorkspaceRoot is the root used to make RepoPrefix path components relative.
 	// An empty value means RootPath, which is correct for single-repository scans.
-	WorkspaceRoot string
-	RepoPrefix    string
-	WorkspaceID   string
-	PackageIndex  *pkgindex.PackageIndex
-	ProjectIndex  *projectindex.Index
-	ModuleIndex   *moduleindex.Index
-	TSAliasCache  *tsalias.Cache
+	WorkspaceRoot    string
+	RepoPrefix       string
+	WorkspaceID      string
+	ExcludePatterns  []string
+	ExcludeTests     bool
+	ExcludedRelRoots []string
+	PackageIndex     *pkgindex.PackageIndex
+	ProjectIndex     *projectindex.Index
+	ModuleIndex      *moduleindex.Index
+	TSAliasCache     *tsalias.Cache
 }
 
 // Scan scans the repository root and returns the complete Phase0 pre-context.
@@ -82,21 +87,36 @@ func Scan(input ScanInput) *Context {
 			RepoPrefix:  repoPrefix,
 			WorkspaceID: workspaceID,
 		},
-		Errors:       scanErrors,
-		PackageIndex: input.PackageIndex,
-		ProjectIndex: input.ProjectIndex,
-		TSAliasCache: input.TSAliasCache,
+		ExcludedRelRoots: append([]string(nil), input.ExcludedRelRoots...),
+		Errors:           scanErrors,
+		PackageIndex:     input.PackageIndex,
+		ProjectIndex:     input.ProjectIndex,
+		TSAliasCache:     input.TSAliasCache,
 	}
 	if root == "" {
 		return ctx
 	}
+	policy, err := excludes.NewPolicy(excludes.PolicyOptions{
+		Root:             root,
+		Patterns:         input.ExcludePatterns,
+		ExcludedRelRoots: input.ExcludedRelRoots,
+		ExcludeTests:     input.ExcludeTests,
+		UseBuiltinDirs:   true,
+		UseBuiltinFiles:  true,
+		RespectGitignore: true,
+	})
+	if err != nil {
+		ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", err))
+		return ctx
+	}
+	ctx.ExclusionPolicy = policy
 
 	ctx.Manifests = manifest.ScanRoot(root)
 	ctx.Workspace = workspace.Detect(root)
 	ctx.Members = workspace.ResolveMembers(root, ctx.Workspace)
 	ctx.loadTSAlias(root)
-	ctx.scanPackageIndex(root)
-	ctx.scanProjectIndex(root)
+	ctx.scanPackageIndex(root, policy)
+	ctx.scanProjectIndex(root, policy)
 	ctx.scanModuleIndex()
 	return ctx
 }
@@ -118,20 +138,20 @@ func (ctx *Context) loadTSAlias(root string) {
 	ctx.TSAliasCache.LoadCollection(ctx.Repo.RepoPrefix, root)
 }
 
-func (ctx *Context) scanPackageIndex(root string) {
+func (ctx *Context) scanPackageIndex(root string, policy *excludes.Policy) {
 	if ctx.PackageIndex == nil {
 		ctx.PackageIndex = pkgindex.NewPackageIndex()
 	}
-	if err := ctx.PackageIndex.ScanRepo(root); err != nil {
+	if err := ctx.PackageIndex.ScanRepoWithPolicy(root, policy); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 	}
 }
 
-func (ctx *Context) scanProjectIndex(root string) {
+func (ctx *Context) scanProjectIndex(root string, policy *excludes.Policy) {
 	if ctx.ProjectIndex == nil {
 		ctx.ProjectIndex = projectindex.New()
 	}
-	if err := ctx.ProjectIndex.ScanRepo(root); err != nil {
+	if err := ctx.ProjectIndex.ScanRepoWithPolicy(root, policy); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 	}
 }

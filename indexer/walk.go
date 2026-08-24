@@ -34,24 +34,32 @@ type walkResult struct {
 func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 	maxSize := idx.config.MaxFileSize
 
-	excludedRoots := []string(nil)
+	var excludePolicy *excludes.Policy
 	if idx.prectx != nil {
-		excludedRoots = idx.prectx.ExcludedRelRoots
+		excludePolicy = idx.prectx.ExclusionPolicy
 	}
-	excludePolicy, err := excludes.NewPolicy(excludes.PolicyOptions{
-		Root:             absRoot,
-		Patterns:         idx.config.ExcludePatterns,
-		ExcludedRelRoots: excludedRoots,
-		ExcludeTests:     idx.config.ExcludeTests,
-		UseBuiltinDirs:   true,
-		UseBuiltinFiles:  true,
-		RespectGitignore: true,
-	})
-	if err != nil {
-		return walkResult{}, err
+	if excludePolicy == nil {
+		excludedRoots := []string(nil)
+		if idx.prectx != nil {
+			excludedRoots = idx.prectx.ExcludedRelRoots
+		}
+		var err error
+		excludePolicy, err = excludes.NewPolicy(excludes.PolicyOptions{
+			Root:             absRoot,
+			Patterns:         idx.config.ExcludePatterns,
+			ExcludedRelRoots: excludedRoots,
+			ExcludeTests:     idx.config.ExcludeTests,
+			UseBuiltinDirs:   true,
+			UseBuiltinFiles:  true,
+			RespectGitignore: true,
+		})
+		if err != nil {
+			return walkResult{}, err
+		}
 	}
 
 	var res walkResult
+	var err error
 
 	err = filepath.WalkDir(absRoot, func(path string, d os.DirEntry, err error) error {
 		if err != nil {

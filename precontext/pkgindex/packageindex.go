@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -47,6 +48,20 @@ func NewPackageIndex() *PackageIndex {
 // ScanRepo scans the repository root directory and builds the package name index.
 // Supports Go/Java/Python/TypeScript/JavaScript.
 func (idx *PackageIndex) ScanRepo(repoRoot string) error {
+	policy, err := excludes.NewPolicy(excludes.PolicyOptions{
+		Root:             repoRoot,
+		UseBuiltinDirs:   true,
+		UseBuiltinFiles:  true,
+		RespectGitignore: true,
+	})
+	if err != nil {
+		return err
+	}
+	return idx.ScanRepoWithPolicy(repoRoot, policy)
+}
+
+// ScanRepoWithPolicy scans a repository using the caller-owned exclusion policy.
+func (idx *PackageIndex) ScanRepoWithPolicy(repoRoot string, policy *excludes.Policy) error {
 	idx.repoRoot = repoRoot
 	idx.byPackage = make(map[string][]string)
 	idx.byDir = make(map[string]string)
@@ -67,28 +82,33 @@ func (idx *PackageIndex) ScanRepo(repoRoot string) error {
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
-		// Skip hidden directories and common non-source directories
-		base := filepath.Base(rel)
-		if strings.HasPrefix(base, ".") && rel != "." {
+		excluded, matchErr := policy.Match(path, true)
+		if matchErr != nil {
+			return matchErr
+		}
+		if excluded {
 			return filepath.SkipDir
 		}
-		switch base {
-		case "vendor", "node_modules", "dist", "build", ".git", ".idea":
-			return filepath.SkipDir
-		}
-		idx.scanDir(path, rel)
-		return nil
+		return idx.scanDir(path, rel, policy)
 	})
 }
 
 // scanDir scans a single directory and extracts package names.
-func (idx *PackageIndex) scanDir(absDir, relDir string) {
+func (idx *PackageIndex) scanDir(absDir, relDir string, policy *excludes.Policy) error {
 	entries, err := os.ReadDir(absDir)
 	if err != nil {
-		return
+		return nil
 	}
 	for _, entry := range entries {
 		if entry.IsDir() {
+			continue
+		}
+		path := filepath.Join(absDir, entry.Name())
+		excluded, matchErr := policy.Match(path, false)
+		if matchErr != nil {
+			return matchErr
+		}
+		if excluded {
 			continue
 		}
 		name := entry.Name()
@@ -100,10 +120,10 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 			if strings.HasSuffix(name, "_test.go") {
 				continue
 			}
-			pkgName = idx.scanGoFile(filepath.Join(absDir, name))
+			pkgName = idx.scanGoFile(path)
 			lang = "go"
 		case ".java":
-			pkgName = idx.scanJavaFile(filepath.Join(absDir, name))
+			pkgName = idx.scanJavaFile(path)
 			lang = "java"
 		case ".py":
 			pkgName = idx.dirToPkg(relDir)
@@ -112,13 +132,13 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 			pkgName = idx.rustPackageName(relDir, name)
 			lang = "rust"
 		case ".kt", ".kts":
-			pkgName = scanPackageDeclFile(filepath.Join(absDir, name), "package ", "")
+			pkgName = scanPackageDeclFile(path, "package ", "")
 			lang = "kotlin"
 		case ".php":
-			pkgName = scanPackageDeclFile(filepath.Join(absDir, name), "namespace ", ";")
+			pkgName = scanPackageDeclFile(path, "namespace ", ";")
 			lang = "php"
 		case ".cs":
-			pkgName = scanCSharpNamespaceFile(filepath.Join(absDir, name))
+			pkgName = scanCSharpNamespaceFile(path)
 			lang = "csharp"
 		case ".c", ".h", ".cc", ".hh", ".cpp", ".hpp", ".cxx", ".hxx":
 			pkgName = idx.cIncludePackageName(relDir, name)
@@ -132,53 +152,7 @@ func (idx *PackageIndex) scanDir(absDir, relDir string) {
 		}
 		idx.addMapping(pkgName, relDir, lang)
 	}
-}
-
-// scanGoFile extracts the package name from a Go source file.
-func (idx *PackageIndex) scanGoFile(path string) string {
-	src, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	lines := strings.Split(string(src), "\n")
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "//") {
-			continue
-		}
-		if strings.HasPrefix(line, "package ") {
-			return strings.TrimSpace(strings.TrimPrefix(line, "package "))
-		}
-		// Stop at non-package declarations (package must be the first meaningful statement)
-		if line != "" {
-			break
-		}
-	}
-	return ""
-}
-
-// scanJavaFile extracts the package name from a Java source file.
-func (idx *PackageIndex) scanJavaFile(path string) string {
-	src, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	lines := strings.Split(string(src), "\n")
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, "import ") {
-			continue
-		}
-		if strings.HasPrefix(line, "package ") {
-			pkg := strings.TrimSpace(strings.TrimPrefix(line, "package "))
-			return strings.TrimSuffix(pkg, ";")
-		}
-		// Stop at non-package/import declarations
-		if line != "" {
-			break
-		}
-	}
-	return ""
+	return nil
 }
 
 // rustPackageName derives a module name from the Rust file path.
@@ -191,53 +165,6 @@ func (idx *PackageIndex) rustPackageName(relDir, fileName string) string {
 		pkg := idx.dirToPkg(filepath.ToSlash(filepath.Join(relDir, base)))
 		return strings.TrimPrefix(pkg, "src.")
 	}
-}
-
-// scanPackageDeclFile extracts the package name from a file with package/namespace declarations.
-func scanPackageDeclFile(path, prefix, suffix string) string {
-	src, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	for _, line := range strings.Split(string(src), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, "#") || line == "<?php" {
-			continue
-		}
-		if !strings.HasPrefix(line, prefix) {
-			continue
-		}
-		pkg := strings.TrimSpace(strings.TrimPrefix(line, prefix))
-		if suffix != "" {
-			pkg = strings.TrimSuffix(pkg, suffix)
-		}
-		pkg = strings.TrimSuffix(pkg, ";")
-		pkg = strings.TrimSpace(pkg)
-		return strings.ReplaceAll(pkg, "\\", ".")
-	}
-	return ""
-}
-
-// scanCSharpNamespaceFile extracts the namespace declaration from a C# source file.
-func scanCSharpNamespaceFile(path string) string {
-	src, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	for _, line := range strings.Split(string(src), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, "using ") {
-			continue
-		}
-		if !strings.HasPrefix(line, "namespace ") {
-			continue
-		}
-		ns := strings.TrimSpace(strings.TrimPrefix(line, "namespace "))
-		ns = strings.TrimSuffix(ns, "{")
-		ns = strings.TrimSuffix(ns, ";")
-		return strings.TrimSpace(ns)
-	}
-	return ""
 }
 
 // scanGoMod extracts the module path from go.mod.

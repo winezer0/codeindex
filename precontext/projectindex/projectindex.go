@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/scope"
 )
 
@@ -35,6 +36,20 @@ func New() *Index {
 
 // ScanRepo scans the repository directory, collecting directories containing project markers.
 func (idx *Index) ScanRepo(root string) error {
+	policy, err := excludes.NewPolicy(excludes.PolicyOptions{
+		Root:             root,
+		UseBuiltinDirs:   true,
+		UseBuiltinFiles:  true,
+		RespectGitignore: true,
+	})
+	if err != nil {
+		return err
+	}
+	return idx.ScanRepoWithPolicy(root, policy)
+}
+
+// ScanRepoWithPolicy scans the repository using the supplied exclusion policy.
+func (idx *Index) ScanRepoWithPolicy(root string, policy *excludes.Policy) error {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 
@@ -52,7 +67,16 @@ func (idx *Index) ScanRepo(root string) error {
 		if !d.IsDir() {
 			return nil
 		}
-		if shouldSkipDir(root, path) {
+		if policy != nil {
+			excluded, matchErr := policy.Match(path, true)
+			if matchErr != nil {
+				return matchErr
+			}
+			if excluded {
+				return filepath.SkipDir
+			}
+		}
+		if policy == nil && shouldSkipDir(root, path) {
 			return filepath.SkipDir
 		}
 		if hasProjectMarker(path) {

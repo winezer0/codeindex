@@ -47,6 +47,20 @@ func TestLookupRelPathFallsBackToRootProject(t *testing.T) {
 	require.Equal(t, ".", project.ID)
 }
 
+func TestScanRepoRespectsGitignore(t *testing.T) {
+	root := t.TempDir()
+	writeProjectIndexFile(t, root, ".gitignore", "ignored/\n")
+	writeProjectIndexFile(t, root, "go.mod", "module root\n")
+	writeProjectIndexFile(t, root, "ignored/go.mod", "module ignored\n")
+
+	idx := New()
+	require.NoError(t, idx.ScanRepo(root))
+
+	projects := idx.Projects()
+	require.Len(t, projects, 1)
+	require.Equal(t, ".", projects[0].ID)
+}
+
 func TestLookupRelPathDistinguishesSameNamedProjects(t *testing.T) {
 	root := t.TempDir()
 	writeProjectIndexFile(t, root, "services/api/go.mod", "module services/api\n")

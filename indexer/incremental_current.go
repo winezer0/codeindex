@@ -18,9 +18,11 @@ func (idx *Indexer) PrepareIncrementalContext(absRoot string) error {
 		return fmt.Errorf("incremental indexer is not initialized")
 	}
 	layout := precontext.ScanLayout(precontext.ScanInput{
-		RootPath:    absRoot,
-		RepoPrefix:  idx.repoPrefix,
-		WorkspaceID: idx.workspaceID,
+		RootPath:        absRoot,
+		RepoPrefix:      idx.repoPrefix,
+		WorkspaceID:     idx.workspaceID,
+		ExcludePatterns: append([]string(nil), idx.config.ExcludePatterns...),
+		ExcludeTests:    idx.config.ExcludeTests,
 	})
 	if len(layout.Errors) > 0 {
 		return fmt.Errorf("scan incremental precontext: %v", layout.Errors)

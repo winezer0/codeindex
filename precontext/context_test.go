@@ -83,6 +83,7 @@ func TestScanLayoutDiscoversNestedGitRepo(t *testing.T) {
 	writeContextTestFile(t, root, "go.mod", "module example.com/parent\n")
 	writeContextTestFile(t, root, "service/.git/HEAD", "ref: refs/heads/main\n")
 	writeContextTestFile(t, root, "service/go.mod", "module example.com/service\n")
+	writeContextTestFile(t, root, "service/nested.go", "package nested\n")
 
 	layout := ScanLayout(ScanInput{RootPath: root})
 
@@ -98,6 +99,25 @@ func TestScanLayoutDiscoversNestedGitRepo(t *testing.T) {
 	require.NotNil(t, byPrefix["example.com/service|service"])
 	require.Equal(t, []string{"service"}, byPrefix["example.com/parent|."].ExcludedRelRoots)
 	require.Empty(t, byPrefix["example.com/service|service"].ExcludedRelRoots)
+	require.Empty(t, byPrefix["example.com/parent|."].PackageIndex.PackageToDirs("nested"))
+	require.Contains(t, byPrefix["example.com/service|service"].PackageIndex.PackageToDirs("nested"), ".")
+}
+
+func TestScanUsesUnifiedExclusionPolicy(t *testing.T) {
+	root := t.TempDir()
+	writeContextTestFile(t, root, "go.mod", "module example.com/app\n")
+	writeContextTestFile(t, root, "generated/output.go", "package generated\n")
+	writeContextTestFile(t, root, "generated/go.mod", "module generated\n")
+
+	ctx := Scan(ScanInput{
+		RootPath:        root,
+		ExcludePatterns: []string{"generated/"},
+	})
+
+	require.Empty(t, ctx.Errors)
+	require.NotNil(t, ctx.ExclusionPolicy)
+	require.Empty(t, ctx.PackageIndex.PackageToDirs("generated"))
+	require.Len(t, ctx.ProjectIndex.Projects(), 1)
 }
 
 func TestScanLayoutTreatsLocalGoReplaceAsProjectOnly(t *testing.T) {

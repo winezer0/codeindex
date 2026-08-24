@@ -155,9 +155,11 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 
 	phaseStart := time.Now()
 	layout := precontext.ScanLayout(precontext.ScanInput{
-		RootPath:    absRoot,
-		RepoPrefix:  idx.repoPrefix,
-		WorkspaceID: idx.workspaceID,
+		RootPath:        absRoot,
+		RepoPrefix:      idx.repoPrefix,
+		WorkspaceID:     idx.workspaceID,
+		ExcludePatterns: append([]string(nil), idx.config.ExcludePatterns...),
+		ExcludeTests:    idx.config.ExcludeTests,
 	})
 	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	for _, err := range layout.Errors {

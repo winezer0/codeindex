@@ -3,10 +3,12 @@ package pkgindex
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/pkg/excludes"
 )
 
 // TestPackageIndex_GoProject verifies package name indexing for Go projects.
@@ -43,6 +45,50 @@ func TestPackageIndex_GoProject(t *testing.T) {
 	pkg, ok := idx.DirToPackage("internal/auth")
 	assert.True(t, ok)
 	assert.Equal(t, "auth", pkg)
+}
+
+func TestPackageIndexRespectsGitignore(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, ".gitignore", "ignored.go\nignored/\n")
+	writeFile(t, dir, "keep/keep.go", "package keep\n")
+	writeFile(t, dir, "ignored.go", "package ignored\n")
+	writeFile(t, dir, "ignored/cache.go", "package cache\n")
+
+	idx := NewPackageIndex()
+	require.NoError(t, idx.ScanRepo(dir))
+	assert.Contains(t, idx.PackageToDirs("keep"), "keep")
+	assert.Empty(t, idx.PackageToDirs("ignored"))
+	assert.Empty(t, idx.PackageToDirs("cache"))
+}
+
+func TestPackageIndexWithPolicyRespectsCustomPatterns(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "generated/output.go", "package generated\n")
+	writeFile(t, dir, "src/main.go", "package main\n")
+
+	policy, err := excludes.NewPolicy(excludes.PolicyOptions{
+		Root:             dir,
+		Patterns:         []string{"generated/"},
+		UseBuiltinDirs:   true,
+		UseBuiltinFiles:  true,
+		RespectGitignore: true,
+	})
+	require.NoError(t, err)
+
+	idx := NewPackageIndex()
+	require.NoError(t, idx.ScanRepoWithPolicy(dir, policy))
+	assert.Empty(t, idx.PackageToDirs("generated"))
+	assert.Contains(t, idx.PackageToDirs("main"), "src")
+}
+
+func TestPackageIndexBoundsDeclarationScan(t *testing.T) {
+	dir := t.TempDir()
+	content := strings.Repeat("// filler\n", maxPackageScanBytes/len("// filler\n")) + "package late\n"
+	writeFile(t, dir, "late.go", content)
+
+	idx := NewPackageIndex()
+	require.NoError(t, idx.ScanRepo(dir))
+	assert.Empty(t, idx.PackageToDirs("late"))
 }
 
 // TestPackageIndex_ResolveGoImport verifies Go import path resolution.
