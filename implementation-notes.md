@@ -1,5 +1,7 @@
 ﻿- 2026-08-24: Origin calibration now reports `score_gap=precision-OriginScore` and `absolute_calibration_error=abs(score_gap)`; the signed `calibration_error` field remains a derived alias for report compatibility. Real-project labels require repository, commit, source location, and exact targets, and `cmd/origin-calibration --observed` evaluates normalized edges from an index run without changing OriginScore.
 
+- 2026-08-24: Large-scale real-project labelling, real index batch evaluation, CI gates, and long-term monitoring are explicitly deferred. This round freezes the label schema and local evaluation APIs only; those follow-up tasks must not block the current Origin contract and receiver regression acceptance.
+
 - 2026-08-24: Added `EvaluateObservedChainCalibration` to evaluate real `graphquery.CallPath` results by reviewed chain ID. The adapter is report-only and does not introduce CI gates.
 
 - 2026-07-18: codeindex/indexer/phase2_resolve.go now skips semantic enrichment entirely when both EnableLSP and EnableSCIP are false. This preserves the enabled semantic path while preventing EnrichAll calls and the semantic enrichment completed log on the fully disabled path.
