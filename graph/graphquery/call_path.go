@@ -27,10 +27,11 @@ type CallPathPolicy struct {
 
 // CallPath is an ordered source-to-target path with per-hop edge evidence.
 type CallPath struct {
-	Nodes      []string
-	Edges      []*basetypes.Edge
-	Confidence float64
-	State      ResolutionState
+	Nodes            []string
+	Edges            []*basetypes.Edge
+	RelationContexts []RelationContext
+	Confidence       float64
+	State            ResolutionState
 }
 
 // CallPathGap records incomplete reachability evidence without claiming that

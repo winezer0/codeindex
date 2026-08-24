@@ -13,9 +13,9 @@ import (
 func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Origin: basetypes.OriginTextMatched})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "text_match"}})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaSpeculative: true, basetypes.MetaResolverReason: "speculative_dispatch"}})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "external_text_match"}})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, Source: basetypes.SourceDep})
 
 	report := mustBuildResolutionReport(t, graph)
@@ -24,6 +24,10 @@ func TestBuildResolutionReport(t *testing.T) {
 	require.Equal(t, 1, report.UnresolvedRelations)
 	require.Equal(t, 1, report.ExternalRelations)
 	require.Equal(t, 2, report.LowConfidenceResolved)
+	require.Equal(t, 1, report.SpeculativeRelations)
+	require.Zero(t, report.MetadataViolations)
+	require.Equal(t, 1, report.ByResolverReason["text_match"])
+	require.Equal(t, 1, report.ByResolverReason["speculative_dispatch"])
 	require.Equal(t, 0.75, report.ResolutionRate())
 	require.Equal(t, 1, report.ByConfidenceBand[confidenceBandHigh])
 	require.Equal(t, 0, report.ByConfidenceBand[confidenceBandMedium])
@@ -39,15 +43,26 @@ func TestResolutionReportEmpty(t *testing.T) {
 	require.Equal(t, 1.0, report.ResolutionRate())
 	require.Empty(t, report.ByOrigin)
 	require.Empty(t, report.ByConfidenceBand)
+	require.Empty(t, report.ByResolverReason)
 }
 
 // TestResolutionReportMerge verifies that multi-repository reports merge stably by field and group.
 func TestResolutionReportMerge(t *testing.T) {
-	report := ResolutionReport{TotalRelations: 1, ResolvedRelations: 1, ByOrigin: map[string]int{"a": 1}}
-	report.Merge(ResolutionReport{TotalRelations: 2, UnresolvedRelations: 2, ByOrigin: map[string]int{"b": 2}, ByConfidenceBand: map[string]int{confidenceBandLow: 2}})
+	report := ResolutionReport{TotalRelations: 1, ResolvedRelations: 1, SpeculativeRelations: 1, MetadataViolations: 1, ByOrigin: map[string]int{"a": 1}}
+	report.Merge(ResolutionReport{TotalRelations: 2, UnresolvedRelations: 2, SpeculativeRelations: 2, MetadataViolations: 3, ByOrigin: map[string]int{"b": 2}, ByConfidenceBand: map[string]int{confidenceBandLow: 2}, ByResolverReason: map[string]int{"reason": 2}})
 	require.Equal(t, 3, report.TotalRelations)
 	require.Equal(t, 1, report.ResolvedRelations)
 	require.Equal(t, 2, report.UnresolvedRelations)
+	require.Equal(t, 3, report.SpeculativeRelations)
+	require.Equal(t, 4, report.MetadataViolations)
 	require.Equal(t, map[string]int{"a": 1, "b": 2}, report.ByOrigin)
 	require.Equal(t, map[string]int{confidenceBandLow: 2}, report.ByConfidenceBand)
+	require.Equal(t, map[string]int{"reason": 2}, report.ByResolverReason)
+}
+
+func TestResolutionReportFlagsUnexplainedLowConfidenceEdge(t *testing.T) {
+	report := ResolutionReport{ByOrigin: make(map[string]int), ByConfidenceBand: make(map[string]int), ByResolverReason: make(map[string]int)}
+	report.addEdge(&basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
+	require.Equal(t, 1, report.MetadataViolations)
+	require.Zero(t, report.SpeculativeRelations)
 }

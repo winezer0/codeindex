@@ -119,10 +119,14 @@ type QueryGap struct {
 
 // RelationContext describes the atomic relation selected during traversal.
 type RelationContext struct {
-	AtomicKind       basetypes.EdgeKind
-	Family           basetypes.RelationFamily
-	Origin           string
-	Confidence       float64
+	AtomicKind basetypes.EdgeKind
+	Family     basetypes.RelationFamily
+	Origin     string
+	Confidence float64
+	// SemanticSource identifies the provider that supplied semantic evidence.
+	SemanticSource string
+	// ResolverReason explains why a resolver classified or retained this edge.
+	ResolverReason   string
 	Vias             []string
 	SourceFile       string
 	Line             int

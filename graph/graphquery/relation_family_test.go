@@ -35,7 +35,7 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "source"})
 	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindFunction, Name: "sink"})
-	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Vias: []string{basetypes.ViaSQLCallsite}}
+	edge := &basetypes.Edge{From: "source", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved, SourceFile: "main.go", Line: 8, Vias: []string{basetypes.ViaSQLCallsite}, Meta: map[string]any{basetypes.MetaSemanticSource: "java-lsp", basetypes.MetaResolverReason: "semantic_confirmed"}}
 	graph.AddEdgeContext(context.Background(), edge)
 
 	result := mustQueryContext(t, newContextQueryEngine(graph), context.Background(), QueryRequest{
@@ -49,6 +49,8 @@ func TestQueryReversePreservesEdgesAndRelationContext(t *testing.T) {
 	require.Equal(t, "main.go", result.Paths[0].RelationContexts[0].SourceFile)
 	require.Equal(t, 8, result.Paths[0].RelationContexts[0].Line)
 	require.Equal(t, []string{basetypes.ViaSQLCallsite}, result.Paths[0].RelationContexts[0].Vias)
+	require.Equal(t, "java-lsp", result.Paths[0].RelationContexts[0].SemanticSource)
+	require.Equal(t, "semantic_confirmed", result.Paths[0].RelationContexts[0].ResolverReason)
 }
 
 func TestTopPathsKeepsDifferentAtomicEdgeSequences(t *testing.T) {

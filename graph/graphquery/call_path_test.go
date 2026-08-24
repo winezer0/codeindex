@@ -120,7 +120,7 @@ func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
 	} {
 		graph.AddNodeContext(context.Background(), node)
 	}
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "iface-method", Kind: basetypes.EdgeCalls})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "iface-method", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved, Meta: map[string]any{basetypes.MetaSemanticSource: "java-lsp", basetypes.MetaResolverReason: "semantic_confirmed"}})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-type", To: "iface-type", Kind: basetypes.EdgeImplements})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "impl-type", Kind: basetypes.EdgeMemberOf})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "iface-method", To: "iface-type", Kind: basetypes.EdgeMemberOf})
@@ -136,6 +136,9 @@ func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {
 	}
 	if len(result.Paths) != 1 || len(result.Paths[0].Edges) != 2 || result.Paths[0].Edges[1].Kind != basetypes.EdgeDispatchesTo {
 		t.Fatalf("result = %+v, want call plus projected dispatch path", result)
+	}
+	if len(result.Paths[0].RelationContexts) != 2 || result.Paths[0].RelationContexts[0].SemanticSource != "java-lsp" || result.Paths[0].RelationContexts[0].ResolverReason != "semantic_confirmed" {
+		t.Fatalf("relation contexts = %+v, want semantic provenance", result.Paths[0].RelationContexts)
 	}
 }
 
@@ -183,6 +186,9 @@ func TestQueryContextPropagatesCandidateBranchWithoutPersistedRetarget(t *testin
 	path := result.Paths[0]
 	if path.State != StatePotential || len(path.Edges) != 2 || path.Edges[0].To != "candidate" {
 		t.Fatalf("path = %+v, want potential candidate path", path)
+	}
+	if path.Edges[0].Meta[QueryCandidateBranchMeta] != true || ResolutionStateOf(path.Edges[0]) != StatePotential {
+		t.Fatalf("candidate edge = %+v, want non-confirmed query branch", path.Edges[0])
 	}
 	stored, _ := graph.GetOutEdgesContext(ctx, "source")
 	if len(stored) != 1 || stored[0].To == "candidate" {

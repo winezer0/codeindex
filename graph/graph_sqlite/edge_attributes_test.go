@@ -28,7 +28,12 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	stored.Origin = basetypes.OriginASTResolved
 	stored.CrossRepo = true
 	stored.Vias = []string{"resolver.test"}
-	stored.Meta = map[string]any{"reason": "exact"}
+	stored.Meta = map[string]any{
+		"reason":                     "exact",
+		basetypes.MetaSpeculative:    true,
+		basetypes.MetaResolverReason: "speculative_dispatch",
+		basetypes.MetaSemanticSource: "java-lsp",
+	}
 	if err := store.PersistEdgeAttributesContext(ctx, stored); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +49,8 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
 	if got.Source != basetypes.SourceStd ||
 		got.Origin != basetypes.OriginASTResolved || !got.CrossRepo || len(got.Vias) != 1 || got.Vias[0] != "resolver.test" ||
-		got.Meta["reason"] != "exact" {
+		got.Meta["reason"] != "exact" || got.Meta[basetypes.MetaSpeculative] != true ||
+		got.Meta[basetypes.MetaResolverReason] != "speculative_dispatch" || got.Meta[basetypes.MetaSemanticSource] != "java-lsp" {
 		t.Fatalf("reopened edge attributes = %#v", got)
 	}
 }

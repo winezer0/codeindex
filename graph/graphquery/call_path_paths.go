@@ -31,7 +31,7 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 			reversedEdges := append([]*basetypes.Edge(nil), edges...)
 			reverseStrings(reversedNodes)
 			reverseEdges(reversedEdges)
-			left = append(left, CallPath{Nodes: reversedNodes, Edges: reversedEdges})
+			left = append(left, CallPath{Nodes: reversedNodes, Edges: reversedEdges, RelationContexts: relationContexts(reversedEdges)})
 			return
 		}
 		parents := append([]*basetypes.Edge(nil), forwardParents[id]...)
@@ -58,7 +58,8 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 				return
 			}
 			if id == targetID {
-				paths = append(paths, CallPath{Nodes: append([]string(nil), nodes...), Edges: append([]*basetypes.Edge(nil), edges...)})
+				copiedEdges := append([]*basetypes.Edge(nil), edges...)
+				paths = append(paths, CallPath{Nodes: append([]string(nil), nodes...), Edges: copiedEdges, RelationContexts: relationContexts(copiedEdges)})
 				return
 			}
 			nextEdges := append([]*basetypes.Edge(nil), reverseNext[id]...)
@@ -73,6 +74,17 @@ func enumerateShortestPaths(sourceID, targetID string, best int, forward, revers
 		buildRight(base.Nodes[len(base.Nodes)-1], base.Nodes, base.Edges)
 	}
 	return paths
+}
+
+func relationContexts(edges []*basetypes.Edge) []RelationContext {
+	if len(edges) == 0 {
+		return nil
+	}
+	contexts := make([]RelationContext, len(edges))
+	for index, edge := range edges {
+		contexts[index] = relationContext(edge)
+	}
+	return contexts
 }
 
 func shortestPrefix(forward, reverse map[string]int, id string, best int) bool {

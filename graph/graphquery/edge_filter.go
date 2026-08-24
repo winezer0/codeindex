@@ -37,15 +37,17 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		return RelationContext{}
 	}
 	context := RelationContext{
-		AtomicKind:    edge.Kind,
-		Family:        basetypes.EdgeKindFamily(edge.Kind),
-		Origin:        edge.Origin,
-		Confidence:    basetypes.OriginScore(edge.Origin),
-		Vias:          append([]string(nil), edge.Vias...),
-		SourceFile:    edge.SourceFile,
-		Line:          edge.Line,
-		IsUnresolved:  repoutils.IsUnresolvedTarget(edge.To),
-		IsSpeculative: Evaluate(edge, FilterOptions{}).Reason == ReasonSpeculative,
+		AtomicKind:     edge.Kind,
+		Family:         basetypes.EdgeKindFamily(edge.Kind),
+		Origin:         edge.Origin,
+		Confidence:     basetypes.OriginScore(edge.Origin),
+		SemanticSource: metadataString(edge, basetypes.MetaSemanticSource),
+		ResolverReason: metadataString(edge, basetypes.MetaResolverReason),
+		Vias:           append([]string(nil), edge.Vias...),
+		SourceFile:     edge.SourceFile,
+		Line:           edge.Line,
+		IsUnresolved:   repoutils.IsUnresolvedTarget(edge.To),
+		IsSpeculative:  Evaluate(edge, FilterOptions{}).Reason == ReasonSpeculative,
 	}
 	if value, ok := edge.Meta[basetypes.MetaDerivedFrom].(basetypes.EdgeKind); ok {
 		context.ProjectionSource = value
@@ -53,4 +55,16 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		context.ProjectionSource = basetypes.EdgeKind(value)
 	}
 	return context
+}
+
+// metadataString returns a string metadata value without exposing malformed metadata.
+func metadataString(edge *basetypes.Edge, key string) string {
+	if edge == nil || edge.Meta == nil {
+		return ""
+	}
+	value, ok := edge.Meta[key].(string)
+	if !ok {
+		return ""
+	}
+	return value
 }

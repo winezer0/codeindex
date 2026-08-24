@@ -22,8 +22,11 @@ type ResolutionReport struct {
 	UnresolvedRelations   int
 	ExternalRelations     int
 	LowConfidenceResolved int
+	SpeculativeRelations  int
+	MetadataViolations    int
 	ByOrigin              map[string]int
 	ByConfidenceBand      map[string]int
+	ByResolverReason      map[string]int
 }
 
 // ResolutionRate returns the proportion of non-unresolved relations.
@@ -42,13 +45,19 @@ func (report *ResolutionReport) Merge(other ResolutionReport) {
 	if report.ByConfidenceBand == nil {
 		report.ByConfidenceBand = make(map[string]int)
 	}
+	if report.ByResolverReason == nil {
+		report.ByResolverReason = make(map[string]int)
+	}
 	report.TotalRelations += other.TotalRelations
 	report.ResolvedRelations += other.ResolvedRelations
 	report.UnresolvedRelations += other.UnresolvedRelations
 	report.ExternalRelations += other.ExternalRelations
 	report.LowConfidenceResolved += other.LowConfidenceResolved
+	report.SpeculativeRelations += other.SpeculativeRelations
+	report.MetadataViolations += other.MetadataViolations
 	mergeCounts(report.ByOrigin, other.ByOrigin)
 	mergeCounts(report.ByConfidenceBand, other.ByConfidenceBand)
+	mergeCounts(report.ByResolverReason, other.ByResolverReason)
 }
 
 // mergeCounts merges string count maps.
@@ -63,6 +72,7 @@ func BuildResolutionReport(ctx context.Context, graph graph_store.ContextReader)
 	report := ResolutionReport{
 		ByOrigin:         make(map[string]int),
 		ByConfidenceBand: make(map[string]int),
+		ByResolverReason: make(map[string]int),
 	}
 	if graph == nil {
 		return report, nil
@@ -85,6 +95,15 @@ func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 	report.TotalRelations++
 	report.ByOrigin[edge.Origin]++
 	report.ByConfidenceBand[confidenceBand(basetypes.OriginScore(edge.Origin))]++
+	if reason := metadataString(edge, basetypes.MetaResolverReason); reason != "" {
+		report.ByResolverReason[reason]++
+	}
+	if isSpeculativeEdge(edge) {
+		report.SpeculativeRelations++
+	}
+	if isLowConfidenceMetadataViolation(edge) {
+		report.MetadataViolations++
+	}
 	if basetypes.IsExternalSource(edge.Source) {
 		report.ExternalRelations++
 	}
@@ -96,6 +115,36 @@ func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 	if score := basetypes.OriginScore(edge.Origin); score > 0 && score <= basetypes.OriginScore(basetypes.OriginTextMatched) {
 		report.LowConfidenceResolved++
 	}
+}
+
+func metadataString(edge *basetypes.Edge, key string) string {
+	if edge == nil || edge.Meta == nil {
+		return ""
+	}
+	value, ok := edge.Meta[key].(string)
+	if !ok {
+		return ""
+	}
+	return value
+}
+
+func isSpeculativeEdge(edge *basetypes.Edge) bool {
+	if edge == nil || edge.Meta == nil {
+		return false
+	}
+	value, ok := edge.Meta[basetypes.MetaSpeculative].(bool)
+	return ok && value
+}
+
+func isLowConfidenceMetadataViolation(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	score := basetypes.OriginScore(edge.Origin)
+	if score <= 0 || score > basetypes.OriginScore(basetypes.OriginTextMatched) {
+		return false
+	}
+	return !isSpeculativeEdge(edge) && metadataString(edge, basetypes.MetaResolverReason) == ""
 }
 
 // isUnresolvedRelation checks whether the relation target is still a resolver placeholder.

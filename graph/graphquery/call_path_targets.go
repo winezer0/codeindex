@@ -174,9 +174,16 @@ func (t *CallPathTracer) enqueueMultiTargetState(ctx context.Context, queue *[]m
 }
 
 func extendMultiTargetPath(path CallPath, edge *basetypes.Edge) CallPath {
-	next := CallPath{Nodes: append([]string(nil), path.Nodes...), Edges: append([]*basetypes.Edge(nil), path.Edges...), Confidence: path.Confidence, State: path.State}
+	next := CallPath{
+		Nodes:            append([]string(nil), path.Nodes...),
+		Edges:            append([]*basetypes.Edge(nil), path.Edges...),
+		RelationContexts: append([]RelationContext(nil), path.RelationContexts...),
+		Confidence:       path.Confidence,
+		State:            path.State,
+	}
 	next.Nodes = append(next.Nodes, edge.To)
 	next.Edges = append(next.Edges, edge)
+	next.RelationContexts = append(next.RelationContexts, relationContext(edge))
 	next.Confidence = minCallPathConfidenceValue(path.Confidence, callPathEdgeConfidence(edge))
 	next.State = callPathState(next.Edges)
 	return next
