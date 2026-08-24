@@ -46,6 +46,22 @@ func TestResolutionReportRatesHandleEmptyReport(t *testing.T) {
 	require.Zero(t, report.LowConfidenceResolvedRate())
 }
 
+func TestResolutionReportValidateQuality(t *testing.T) {
+	report := ResolutionReport{TotalRelations: 4, ResolvedRelations: 3, SpeculativeRelations: 1}
+	if err := report.ValidateQuality(QualityThresholds{Enabled: true, MinResolutionRate: 0.7, MaxSpeculativeRate: 0.3, MaxMetadataViolationRate: 0}); err != nil {
+		t.Fatalf("ValidateQuality: %v", err)
+	}
+	if err := report.ValidateQuality(QualityThresholds{Enabled: true, MinResolutionRate: 0.9}); err == nil {
+		t.Fatal("low resolution rate must fail the quality gate")
+	}
+	if err := report.ValidateQuality(QualityThresholds{Enabled: true, MaxSpeculativeRate: 0.1}); err == nil {
+		t.Fatal("high speculative rate must fail the quality gate")
+	}
+	if err := report.ValidateQuality(QualityThresholds{Enabled: true, MaxSpeculativeRate: 2}); err == nil {
+		t.Fatal("invalid threshold must fail validation")
+	}
+}
+
 // TestResolutionReportEmpty verifies that an empty graph report has stable zero values and resolution rate.
 func TestResolutionReportEmpty(t *testing.T) {
 	report := mustBuildResolutionReport(t, graph_memory.New())

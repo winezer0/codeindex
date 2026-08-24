@@ -2,6 +2,7 @@ package resolver
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
@@ -29,6 +30,14 @@ type ResolutionReport struct {
 	ByResolverReason      map[string]int
 }
 
+// QualityThresholds defines optional quality gates for one resolution report.
+type QualityThresholds struct {
+	Enabled                  bool
+	MinResolutionRate        float64
+	MaxSpeculativeRate       float64
+	MaxMetadataViolationRate float64
+}
+
 // ResolutionRate returns the proportion of non-unresolved relations.
 func (report ResolutionReport) ResolutionRate() float64 {
 	if report.TotalRelations == 0 {
@@ -50,6 +59,26 @@ func (report ResolutionReport) MetadataViolationRate() float64 {
 // LowConfidenceResolvedRate returns the share of resolved relations below the low-confidence threshold.
 func (report ResolutionReport) LowConfidenceResolvedRate() float64 {
 	return report.rate(report.LowConfidenceResolved, report.ResolvedRelations)
+}
+
+// ValidateQuality checks report rates against configured monitoring thresholds.
+func (report ResolutionReport) ValidateQuality(thresholds QualityThresholds) error {
+	if !thresholds.Enabled {
+		return nil
+	}
+	if thresholds.MinResolutionRate < 0 || thresholds.MinResolutionRate > 1 || thresholds.MaxSpeculativeRate < 0 || thresholds.MaxSpeculativeRate > 1 || thresholds.MaxMetadataViolationRate < 0 || thresholds.MaxMetadataViolationRate > 1 {
+		return fmt.Errorf("quality thresholds must be between 0 and 1")
+	}
+	if report.ResolutionRate() < thresholds.MinResolutionRate {
+		return fmt.Errorf("resolution rate %.3f is below minimum %.3f", report.ResolutionRate(), thresholds.MinResolutionRate)
+	}
+	if report.SpeculativeRate() > thresholds.MaxSpeculativeRate {
+		return fmt.Errorf("speculative rate %.3f exceeds maximum %.3f", report.SpeculativeRate(), thresholds.MaxSpeculativeRate)
+	}
+	if report.MetadataViolationRate() > thresholds.MaxMetadataViolationRate {
+		return fmt.Errorf("metadata violation rate %.3f exceeds maximum %.3f", report.MetadataViolationRate(), thresholds.MaxMetadataViolationRate)
+	}
+	return nil
 }
 
 func (report ResolutionReport) rate(numerator, denominator int) float64 {
