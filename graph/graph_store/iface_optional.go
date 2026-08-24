@@ -104,6 +104,11 @@ type ContextFileMtimeReplacer interface {
 	ReplaceFileMtimesContext(context.Context, string, map[string]int64) error
 }
 
+// ContextFileMtimeReader reads the persisted repository file-time snapshot.
+type ContextFileMtimeReader interface {
+	FileMtimesContext(context.Context, string) (map[string]int64, error)
+}
+
 // ContextFileMtimeInvalidator removes freshness entries for files that are no
 // longer represented by the current graph snapshot.
 type ContextFileMtimeInvalidator interface {

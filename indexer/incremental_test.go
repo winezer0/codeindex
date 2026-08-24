@@ -7,8 +7,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 	"github.com/winezer0/codeindex/indexer"
+	"go.uber.org/zap"
 )
 
 func TestInvalidateFilesContextRemovesGraphAndImportState(t *testing.T) {
@@ -124,4 +126,38 @@ func TestReindexFilesContextRemovesDeletedFiles(t *testing.T) {
 	_, err = idx.ReindexFilesContext(t.Context(), dir, []string{"lib.go"})
 	require.NoError(t, err)
 	require.Empty(t, graph_testutil.FileNodes(t, t.Context(), graph, "lib.go"))
+}
+
+func TestReindexCurrentFilesContextUsesPersistedMtimes(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/incremental\ngo 1.21\n"), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc Run() {}\n"), 0644))
+
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
+	require.NoError(t, err)
+	defer store.Close()
+	cfg := indexer.DefaultConfig()
+	cfg.DisableSemanticEnrichment = true
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.CrashIsolation = false
+	idx, err := indexer.New(store, indexer.NewRegistry(), cfg, zap.NewNop())
+	require.NoError(t, err)
+	defer idx.Close()
+	_, err = idx.IndexCtx(t.Context(), dir)
+	require.NoError(t, err)
+	result, err := idx.ReindexCurrentFilesContext(t.Context(), dir)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "lib.go"), []byte("package sample\nfunc RunV2() {}\n"), 0644))
+	_, err = idx.ReindexCurrentFilesContext(t.Context(), dir)
+	require.NoError(t, err)
+	nodes := graph_testutil.FileNodes(t, t.Context(), store, "lib.go")
+	var names []string
+	for _, node := range nodes {
+		names = append(names, node.Name)
+	}
+	require.Contains(t, names, "RunV2")
+	require.NotContains(t, names, "Run")
 }

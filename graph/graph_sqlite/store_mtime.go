@@ -187,3 +187,5 @@ func (s *Store) FileMtimesContext(ctx context.Context, scopeID string) (map[stri
 	}
 	return out, contextErr(ctx)
 }
+
+var _ graph_store.ContextFileMtimeReader = (*Store)(nil)

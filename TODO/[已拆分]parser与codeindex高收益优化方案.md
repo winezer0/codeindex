@@ -4,7 +4,7 @@
 
 | 功能 | 文档 | 优先级 |
 |---|---|---|
-| 总体路线与依赖 | [parser 与 codeindex 方案总览](./parser与codeindex方案总览.md) | - |
+| 总体路线与依赖 | [parser 与 codeindex 方案总览](00-parser与codeindex方案总览.md) | - |
 | 结果节点/边去重 | [ExtractionResult 去重索引](./01-ExtractionResult去重索引.md) | P0 |
 | 共享 AST 事实索引 | [FileFactIndex](./02-共享FileFactIndex.md) | P1 |
 | 解析质量与预算 | [解析质量报告](./03-解析质量报告.md) | P1 |
