@@ -1331,5 +1331,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Removed provider-name heuristics from `OriginForEdgeEvidence`. `semantic_source` remains provider provenance only; semantic providers must persist an authoritative `Origin` explicitly.
 - Unresolved parser edges and resolver-generated synthetic edges now carry `MetaSpeculative=true` and a non-empty `resolver_reason`. Exact retargeting clears stale speculative markers and promotes a resolved fallback to `OriginASTInferred`.
 - Added `ResolverReasonSpeculativeDispatch` for resolver-created dynamic dispatch candidates. Candidate evidence remains metadata and does not upgrade Origin by itself.
+
+## 2026-08-24 query provenance and quality report
+
+- `graphquery.Path` and `CallPath` now expose per-edge `RelationContext`, including Origin, derived confidence, semantic provider provenance, and resolver reason.
+- Query-time candidate branches remain `StatePotential` and carry a transient branch marker; persisted unresolved edges are not retargeted or upgraded.
+- `ResolutionReport` now aggregates speculative relations, resolver reasons, and low-confidence metadata violations in addition to Origin and confidence bands.
+- Remaining product work is limited to CLI/UI field projection and calibration against labelled hit/false-positive/miss data; no score change is justified without that evidence.
 - Unified data-flow and call-path confidence aggregation to the minimum `OriginScore` on the path. Algorithmic pruning penalties remain separate from Origin quality.
 - The quality gate now validates low-confidence metadata before counting unresolved boundaries; multi-language delta, resolver, pipeline, graphquery, dataflow, parser basetypes, and semantic focused tests passed.
