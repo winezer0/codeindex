@@ -200,10 +200,21 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 
 	// Batch-migrate nodes
 	nodeBuf := make([]*basetypes.Node, 0, chunkSize)
+	nodeIDMap := make(map[string]string)
 	nodeBatches := 0
 	nodeRows := 0
 	nodeWriteDuration := time.Duration(0)
 	for n := range res.shadow.DrainNodes() {
+		oldID := ""
+		if n != nil {
+			oldID = n.ID
+		}
+		if err := normalizeScopedNode(n, repoPrefix, idx.prectx.Repo.WorkspaceID); err != nil {
+			return fmt.Errorf("indexer: normalize shadow node: %w", err)
+		}
+		if n != nil && oldID != "" && oldID != n.ID {
+			nodeIDMap[oldID] = n.ID
+		}
 		nodeBuf = append(nodeBuf, n)
 		if len(nodeBuf) >= chunkSize {
 			started := time.Now()
@@ -232,6 +243,17 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 	edgeRows := 0
 	edgeWriteDuration := time.Duration(0)
 	for e := range res.shadow.DrainEdges() {
+		if e != nil {
+			if id, ok := nodeIDMap[e.From]; ok {
+				e.From = id
+			}
+			if id, ok := nodeIDMap[e.To]; ok {
+				e.To = id
+			}
+			if err := normalizeScopedEdge(e, repoPrefix, idx.prectx.Repo.WorkspaceID); err != nil {
+				return fmt.Errorf("indexer: normalize shadow edge: %w", err)
+			}
+		}
 		edgeBuf = append(edgeBuf, e)
 		if len(edgeBuf) >= chunkSize {
 			started := time.Now()

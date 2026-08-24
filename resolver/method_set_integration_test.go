@@ -129,6 +129,11 @@ func Use(w Wrapper) {
 			break
 		}
 	}
+	if !resolved {
+		for _, edge := range edges {
+			t.Logf("edge: %+v", edge)
+		}
+	}
 	require.True(t, resolved, "cross-package parser -> SQLite -> resolver should resolve the promoted method")
 }
 

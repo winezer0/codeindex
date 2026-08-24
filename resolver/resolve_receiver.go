@@ -58,6 +58,9 @@ func (r *Resolver) inferReceiverVariableType(ctx *ResolverContext, e *basetypes.
 		return r.inferFactoryReceiverType(ctx, e, methodName)
 	}
 	if typeName := r.localTypedAsType(ctx, local.ID); typeName != "" {
+		if importPath := r.inferReceiverImportPath(ctx, e, typeName, methodName); importPath != "" {
+			markResolvedImportPath(e, importPath)
+		}
 		return typeName
 	}
 	if typeName := r.localConstructorType(ctx, e, local); typeName != "" {
@@ -101,14 +104,17 @@ func (r *Resolver) receiverLocalNode(ctx *ResolverContext, e *basetypes.Edge, re
 
 // receiverMemberLocal checks whether the member_of inbound edge points to the specified receiver local variable.
 func receiverMemberLocal(ctx *ResolverContext, edge *basetypes.Edge, receiver string, call *basetypes.Edge) *basetypes.Node {
-	if edge == nil || edge.Kind != basetypes.EdgeMemberOf || edge.From == "" {
+	if edge == nil || (edge.Kind != basetypes.EdgeMemberOf && edge.Kind != basetypes.EdgeParamOf) || edge.From == "" {
 		return nil
 	}
 	node := ctx.nodeByID[edge.From]
 	if node == nil || node.Name != receiver || node.FilePath != call.SourceFile {
 		return nil
 	}
-	if node.Kind != basetypes.KindLocal && node.Kind != basetypes.KindVariable {
+	if node.Kind == basetypes.KindParam && edgeLanguage(call) != basetypes.LanguageGo {
+		return nil
+	}
+	if node.Kind != basetypes.KindLocal && node.Kind != basetypes.KindVariable && node.Kind != basetypes.KindParam {
 		return nil
 	}
 	return node
@@ -120,8 +126,52 @@ func (r *Resolver) localTypedAsType(ctx *ResolverContext, localID string) string
 		if edge == nil || edge.Kind != basetypes.EdgeTypedAs {
 			continue
 		}
-		if typeName := typeNameFromEdgeTarget(ctx, edge.To); typeName != "" {
-			return typeName
+		typeName := typeNameFromEdgeTarget(ctx, edge.To)
+		if typeName == "" {
+			continue
+		}
+		if typeName == "pointer" {
+			if composed := composedTypeName(ctx, edge.To, edge); composed != "" {
+				return composed
+			}
+		}
+		return typeName
+	}
+	return ""
+}
+
+func composedTypeName(ctx *ResolverContext, typeID string, typedAs *basetypes.Edge) string {
+	if ctx == nil || typedAs == nil {
+		return ""
+	}
+	for _, edge := range ctx.outEdgesByNode[typeID] {
+		if edge == nil || edge.Kind != basetypes.EdgeComposes {
+			continue
+		}
+		if target := resolveCompositionTargetNode(ctx, edge); target != nil {
+			return typeNameFromNode(target)
+		}
+	}
+	return ""
+}
+
+func (r *Resolver) inferReceiverImportPath(ctx *ResolverContext, edge *basetypes.Edge, receiverType, methodName string) string {
+	if r == nil || ctx == nil || edge == nil || receiverType == "" || methodName == "" || exactImportPath(edge) != "" {
+		return ""
+	}
+	for _, candidate := range ctx.edges {
+		if candidate == nil || candidate.Kind != basetypes.EdgeImports || candidate.SourceFile != edge.SourceFile {
+			continue
+		}
+		importPath := ""
+		if candidate.Meta != nil {
+			importPath, _ = candidate.Meta[basetypes.MetaImportPath].(string)
+		}
+		if importPath == "" {
+			importPath = basetypes.ParseUnifiedNodeID(candidate.To).PkgName
+		}
+		if _, ok := lookupReceiverAPIByPath(edgeLanguage(edge), importPath, receiverType, methodName); ok {
+			return importPath
 		}
 	}
 	return ""
@@ -388,12 +438,16 @@ func builtinReceiverPkgName(receiverType string, language string) string {
 
 func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
 	language := edgeLanguage(e)
+	qualName := spec.pkgName + "." + receiverType + "." + methodName
+	if strings.HasSuffix(spec.pkgName, "."+receiverType) {
+		qualName = spec.pkgName + "." + methodName
+	}
 	toNode := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
-		Name:       spec.name,
+		Name:       methodName,
+		QualName:   qualName,
 		PkgName:    spec.pkgName,
 		TypeName:   receiverType,
-		Method:     methodName,
 		Language:   language,
 		IsResolved: true,
 	}
@@ -426,12 +480,18 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	nodeID := toNode.ToNodeID()
 	if ctx.nodeByID[nodeID] == nil {
 		node := &basetypes.Node{
-			ID:       nodeID,
-			Kind:     basetypes.KindMethod,
-			Name:     spec.name,
-			PkgName:  spec.pkgName,
-			TypeName: receiverType,
-			Language: language,
+			ID:        nodeID,
+			Kind:      basetypes.KindMethod,
+			Name:      methodName,
+			QualName:  toNode.QualName,
+			FilePath:  toNode.FilePath,
+			StartLine: toNode.StartLine,
+			StartCol:  toNode.StartCol,
+			PkgName:   spec.pkgName,
+			TypeName:  receiverType,
+			Language:  language,
+			Ecosys:    toNode.Ecosys,
+			ArgCount:  toNode.ArgCount,
 			Meta: syntheticNodeMeta(basetypes.SourceStd, map[string]any{
 				basetypes.MetaBuiltin: true,
 			}),
@@ -451,7 +511,7 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	}
 	queueResolverRetarget(ctx, e, nodeID)
 	e.Origin = basetypes.OriginASTResolved
-	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: spec.name, PkgName: spec.pkgName, TypeName: receiverType, Language: language, ScopeID: toNode.ScopeID}
+	ctx.nodeByID[nodeID] = &basetypes.Node{ID: nodeID, Kind: basetypes.KindMethod, Name: methodName, QualName: qualName, PkgName: spec.pkgName, TypeName: receiverType, Language: language, ScopeID: toNode.ScopeID}
 	return true, nil
 }
 

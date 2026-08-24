@@ -45,3 +45,113 @@ func TestValidateNodeIdentity(t *testing.T) {
 		})
 	}
 }
+
+func TestValidatePersistedNode(t *testing.T) {
+	scopeID := "scope-a"
+	node := &basetypes.Node{
+		Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
+		StartLine: 1, StartCol: 1, ScopeID: scopeID,
+	}
+	node.ID = basetypes.ToNode{
+		NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath,
+		StartLine: node.StartLine, StartCol: node.StartCol, ScopeID: scopeID,
+		IsResolved: true,
+	}.ToNodeID()
+
+	tests := []struct {
+		name    string
+		mutate  func(*basetypes.Node)
+		wantErr error
+	}{
+		{name: "canonical node", mutate: func(*basetypes.Node) {}},
+		{name: "opaque scoped ID", mutate: func(n *basetypes.Node) { n.ID = "opaque-node" }, wantErr: ErrPersistedNodeOpaque},
+		{name: "unresolved ID", mutate: func(n *basetypes.Node) {
+			n.ID = basetypes.ToNode{NodeKind: n.Kind, Name: n.Name, FilePath: n.FilePath, StartLine: n.StartLine, StartCol: n.StartCol, ScopeID: n.ScopeID}.ToNodeID()
+		}, wantErr: ErrPersistedNodeUnresolved},
+		{name: "field mismatch", mutate: func(n *basetypes.Node) { n.Name = "Changed" }, wantErr: ErrPersistedNodeFields},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			candidate := *node
+			test.mutate(&candidate)
+			err := ValidatePersistedNode(&candidate)
+			if test.wantErr == nil {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, test.wantErr) {
+				t.Fatalf("error = %v, want %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidatePersistedNodeRejectsToNodeOnlyAndIncompleteIdentity(t *testing.T) {
+	scopeID := "scope-a"
+	tests := []struct {
+		name string
+		id   basetypes.ToNode
+		node basetypes.Node
+	}{
+		{
+			name: "method-only name extension",
+			id: basetypes.ToNode{
+				NodeKind: basetypes.KindMethod, Method: "Run", FilePath: "main.go",
+				StartLine: 4, StartCol: 1, PkgName: "pkg", TypeName: "Worker",
+				ScopeID: scopeID, IsResolved: true,
+			},
+			node: basetypes.Node{
+				Kind: basetypes.KindMethod, Name: "Run", QualName: "pkg.Worker.Run",
+				FilePath: "main.go", StartLine: 4, PkgName: "pkg", TypeName: "Worker",
+				Language: basetypes.LanguageGo, ScopeID: scopeID,
+			},
+		},
+		{
+			name: "legacy omitted optional fields",
+			id: basetypes.ToNode{
+				NodeKind: basetypes.KindFunction, Name: "Run", FilePath: "main.go",
+				StartLine: 8, StartCol: 1, ScopeID: scopeID, IsResolved: true,
+			},
+			node: basetypes.Node{
+				Kind: basetypes.KindFunction, Name: "Run", QualName: "pkg.Run",
+				FilePath: "main.go", StartLine: 8, PkgName: "pkg",
+				Language: basetypes.LanguageGo, ScopeID: scopeID,
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			node := test.node
+			node.ID = test.id.ToNodeID()
+			if err := ValidatePersistedNode(&node); !errors.Is(err, ErrPersistedNodeFields) {
+				t.Fatalf("error = %v, want %v", err, ErrPersistedNodeFields)
+			}
+		})
+	}
+}
+
+func TestValidatePersistedNodeRejectsColumnCompatibility(t *testing.T) {
+	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Run", FilePath: "main.go", StartLine: 1, StartCol: 0, ScopeID: "scope-a"}
+	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, StartCol: 1, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
+	if err := ValidatePersistedNode(node); !errors.Is(err, ErrPersistedNodeFields) {
+		t.Fatalf("error = %v, want %v", err, ErrPersistedNodeFields)
+	}
+}
+
+func TestValidatePersistedNodeRejectsEncodedOptionalFieldConflict(t *testing.T) {
+	scopeID := "scope-a"
+	node := &basetypes.Node{
+		Kind: basetypes.KindFunction, Name: "Run", QualName: "pkg.Other",
+		FilePath: "main.go", StartLine: 1, StartCol: 1, PkgName: "pkg", ScopeID: scopeID,
+	}
+	node.ID = basetypes.ToNode{
+		NodeKind: node.Kind, Name: node.Name, QualName: "pkg.Run", FilePath: node.FilePath,
+		StartLine: node.StartLine, StartCol: node.StartCol, PkgName: node.PkgName,
+		ScopeID: scopeID, IsResolved: true,
+	}.ToNodeID()
+	if err := ValidatePersistedNode(node); !errors.Is(err, ErrPersistedNodeFields) {
+		t.Fatalf("error = %v, want %v", err, ErrPersistedNodeFields)
+	}
+}

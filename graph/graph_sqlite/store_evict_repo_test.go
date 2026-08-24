@@ -18,11 +18,14 @@ func TestEvictRepoRemovesGeneratedSidecarsAndKeepsUserBindings(t *testing.T) {
 	defer s.Close()
 	codeScope := testEvictScope("repo")
 
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo:file", Kind: basetypes.KindFile, Name: "file.go", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "repo:fn", Kind: basetypes.KindFunction, Name: "run", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	repoFile := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFile, Name: "file.go", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	repoFn := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "run", FilePath: "file.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	require.NoError(t, s.AddNodeContext(context.Background(), repoFile))
+	require.NoError(t, s.AddNodeContext(context.Background(), repoFn))
 	otherScope := testEvictScope("other")
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external:fn", Kind: basetypes.KindFunction, Name: "external", FilePath: "external.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
-	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "repo:fn", To: "external:fn", Kind: basetypes.EdgeCalls, SourceFile: "file.go"})
+	externalFn := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "external", FilePath: "external.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
+	require.NoError(t, s.AddNodeContext(context.Background(), externalFn))
+	require.NoError(t, s.AddEdgeContext(context.Background(), &basetypes.Edge{From: repoFn.ID, To: externalFn.ID, Kind: basetypes.EdgeCalls, SourceFile: "file.go"}))
 
 	require.NoError(t, s.ReplaceImportBindingsInScopeContext(context.Background(), codeScope, "generated.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", FilePath: "generated.go", LocalName: "generated", ImportedName: "generated", ImportPath: "example/generated",
@@ -71,16 +74,18 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	require.NoError(t, s.RegisterScopeContext(ctx, scopeA))
 	require.NoError(t, s.RegisterScopeContext(ctx, scopeB))
 
-	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{
-		ID: "a:file", Kind: basetypes.KindFile, Name: "a.go", FilePath: "a.go",
+	aNode := canonicalSQLiteTestNode(&basetypes.Node{
+		Kind: basetypes.KindFile, Name: "a.go", FilePath: "a.go",
 		WorkspaceID: scopeA.WorkspaceID,
 		RepoPrefix:  scopeA.RepoPrefix, ProjectID: scopeA.ProjectID, ScopeID: scopeA.ScopeID,
-	}))
-	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{
-		ID: "b:file", Kind: basetypes.KindFile, Name: "b.go", FilePath: "b.go",
+	})
+	bNode := canonicalSQLiteTestNode(&basetypes.Node{
+		Kind: basetypes.KindFile, Name: "b.go", FilePath: "b.go",
 		WorkspaceID: scopeB.WorkspaceID,
 		RepoPrefix:  scopeB.RepoPrefix, ProjectID: scopeB.ProjectID, ScopeID: scopeB.ScopeID,
-	}))
+	})
+	require.NoError(t, s.AddNodeContext(ctx, aNode))
+	require.NoError(t, s.AddNodeContext(ctx, bNode))
 
 	nodes, edges, err := s.EvictRepoContext(ctx, scope.RepositoryScope{
 		WorkspaceID: scopeA.WorkspaceID,
@@ -90,10 +95,10 @@ func TestEvictRepoUsesStableRepositoryIdentity(t *testing.T) {
 	require.Equal(t, 1, nodes)
 	require.Equal(t, 0, edges)
 
-	removed, err := s.GetNodeContext(ctx, "a:file")
+	removed, err := s.GetNodeContext(ctx, aNode.ID)
 	require.NoError(t, err)
 	require.Nil(t, removed)
-	remaining, err := s.GetNodeContext(ctx, "b:file")
+	remaining, err := s.GetNodeContext(ctx, bNode.ID)
 	require.NoError(t, err)
 	require.NotNil(t, remaining)
 }
@@ -105,16 +110,19 @@ func TestScopedShadowLoadRollsBackRepositoryOnAbort(t *testing.T) {
 
 	codeScope := testEvictScope("repo")
 	otherScope := testEvictScope("other")
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "other", Kind: basetypes.KindFunction, Name: "other", FilePath: "other.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
+	oldNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	otherNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "other", FilePath: "other.go", RepoPrefix: "other", WorkspaceID: otherScope.WorkspaceID, ProjectID: otherScope.ProjectID, ScopeID: otherScope.ScopeID})
+	require.NoError(t, s.AddNodeContext(context.Background(), oldNode))
+	require.NoError(t, s.AddNodeContext(context.Background(), otherNode))
+	newNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 
 	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
-	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}}, nil))
+	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{newNode}, nil))
 	s.AbortShadowLoadContext(context.Background())
 
-	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, "old"))
-	require.Nil(t, graph_testutil.Node(t, context.Background(), s, "new"))
-	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, "other"))
+	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, oldNode.ID))
+	require.Nil(t, graph_testutil.Node(t, context.Background(), s, newNode.ID))
+	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, otherNode.ID))
 }
 
 func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
@@ -123,9 +131,11 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	defer s.Close()
 
 	codeScope := testEvictScope("repo")
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	oldNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "old", FilePath: "old.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	require.NoError(t, s.AddNodeContext(context.Background(), oldNode))
+	newNode := canonicalSQLiteTestNode(&basetypes.Node{Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	s.BeginShadowLoadForRepoContext(context.Background(), scope.RepositoryScope{WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix})
-	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{{ID: "new", Kind: basetypes.KindFunction, Name: "new", FilePath: "new.go", RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}}, nil))
+	require.NoError(t, s.AddShadowBatchContext(context.Background(), []*basetypes.Node{newNode}, nil))
 	require.NoError(t, s.AddShadowImportBindingsContext(context.Background(), []graph_store.ImportBinding{{
 		WorkspaceID: codeScope.WorkspaceID, ScopeID: codeScope.ScopeID, RepoPrefix: "repo", ProjectID: codeScope.ProjectID, FilePath: "new.go", LocalName: "lib", ImportedName: "lib", ImportPath: "example/lib",
 		ResolutionSource: basetypes.ImportBindingSourceParserHeuristic,
@@ -135,8 +145,8 @@ func TestScopedShadowLoadCommitsGraphAndBindingsTogether(t *testing.T) {
 	}))
 	require.NoError(t, s.FinishShadowLoadContext(context.Background()))
 
-	require.Nil(t, graph_testutil.Node(t, context.Background(), s, "old"))
-	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, "new"))
+	require.Nil(t, graph_testutil.Node(t, context.Background(), s, oldNode.ID))
+	require.NotNil(t, graph_testutil.Node(t, context.Background(), s, newNode.ID))
 	bindings, err := s.ListImportBindingsInScopeContext(context.Background(), codeScope, "new.go")
 	require.NoError(t, err)
 	require.Len(t, bindings, 1)

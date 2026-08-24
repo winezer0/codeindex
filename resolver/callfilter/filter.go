@@ -68,7 +68,8 @@ func (f *Filter) MatchBuiltin(edge *basetypes.Edge, language, packageHint, symbo
 	if f == nil || edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return Match{}, false
 	}
-	if target, ok := ParseTarget(edge); !ok || target.FilePath != "" {
+	target := basetypes.ParseUnifiedNodeID(edge.To)
+	if target.FilePath != "" && (target.IsResolved || target.PkgName != "" || !builtin.IsBuiltin(language, symbol)) {
 		return Match{}, false
 	}
 	language = strings.TrimSpace(language)
@@ -111,10 +112,7 @@ func (f *Filter) uniquePackage(language, symbol string) string {
 }
 
 func targetSymbol(target basetypes.ToNode) string {
-	if target.Method != "" {
-		return target.Method
-	}
-	return target.Name
+	return target.SymbolName()
 }
 
 func targetPackage(edge *basetypes.Edge, target basetypes.ToNode) string {

@@ -110,26 +110,25 @@ func TestQueryProjectionsDoNotPersistDerivedEdges(t *testing.T) {
 		ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".",
 		ExtractorVersions: analysiscontract.ContractSnapshot(),
 	}))
+	route := canonicalSQLiteTestNode(&basetypes.Node{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindContract, Name: "route", Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}})
+	handler := canonicalSQLiteTestNode(&basetypes.Node{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction, Name: "handler"})
+	fn := canonicalSQLiteTestNode(&basetypes.Node{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction, Name: "fn"})
+	field := canonicalSQLiteTestNode(&basetypes.Node{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindField, Name: "field"})
+	testNode := canonicalSQLiteTestNode(&basetypes.Node{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction, Name: "test"})
 	require.NoError(t, store.AddBatchContext(ctx,
-		[]*basetypes.Node{
-			{ID: "route", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindContract, Meta: map[string]any{basetypes.MetaContractType: basetypes.ContractHTTP}},
-			{ID: "handler", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction},
-			{ID: "fn", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction},
-			{ID: "field", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindField},
-			{ID: "test", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID, Kind: basetypes.KindFunction},
-		},
+		[]*basetypes.Node{route, handler, fn, field, testNode},
 		[]*basetypes.Edge{
-			{From: "handler", To: "route", Kind: basetypes.EdgeProvides},
-			{From: "fn", To: "field", Kind: basetypes.EdgeReads},
-			{From: "test", To: "fn", Kind: basetypes.EdgeTests},
+			{From: handler.ID, To: route.ID, Kind: basetypes.EdgeProvides},
+			{From: fn.ID, To: field.ID, Kind: basetypes.EdgeReads},
+			{From: testNode.ID, To: fn.ID, Kind: basetypes.EdgeTests},
 		}))
 
 	engine, err := graphquery.NewContextQueryEngine(ctx, store)
 	require.NoError(t, err)
 	for _, request := range []graphquery.QueryRequest{
-		{Starts: []string{"route"}, Targets: []string{"handler"}, Policy: graphquery.Policy{MaxDepth: 1, IncludeRoutes: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}}},
-		{Starts: []string{"fn"}, Targets: []string{"field"}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeAccessesField}}},
-		{Starts: []string{"fn"}, Targets: []string{"test"}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCoveredBy}}},
+		{Starts: []string{route.ID}, Targets: []string{handler.ID}, Policy: graphquery.Policy{MaxDepth: 1, IncludeRoutes: true, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeRouteDispatches}}},
+		{Starts: []string{fn.ID}, Targets: []string{field.ID}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeAccessesField}}},
+		{Starts: []string{fn.ID}, Targets: []string{testNode.ID}, Policy: graphquery.Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCoveredBy}}},
 	} {
 		result, queryErr := engine.QueryContext(ctx, request)
 		require.NoError(t, queryErr)

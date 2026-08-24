@@ -2,6 +2,7 @@ package indexer_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -56,7 +57,9 @@ func TestIndexCrossFileJavaCommandFixture(t *testing.T) {
 
 func findBuiltin(graph graph_store.Store, packageName, name string) *basetypes.Node {
 	for _, node := range graph_testutil.AllNodesNoT(context.Background(), graph) {
-		if node != nil && isCallableNodeKind(node.Kind) && node.PkgName == packageName && node.Name == name {
+		if node != nil && isCallableNodeKind(node.Kind) &&
+			(node.PkgName == packageName || strings.HasSuffix(node.PkgName, "."+packageName)) &&
+			(node.Name == name || strings.HasSuffix(node.QualName, "."+name)) {
 			return node
 		}
 	}

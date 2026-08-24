@@ -14,22 +14,25 @@ import (
 func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	graph := graph_memory.New()
 	codeScope := seedScope()
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "ReadParam", QualName: "app.ReadParam", WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "middle", Kind: basetypes.KindFunction, Name: "BuildQuery", WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
-	graph.AddNodeContext(context.Background(), &basetypes.Node{ID: "sink", Kind: basetypes.KindMethod, Name: "QueryContext", QualName: "database/sql.DB.QueryContext", TypeName: "DB", PkgName: "database/sql", Source: basetypes.SourceStd, WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "source", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 12})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "source", To: "middle", Kind: basetypes.EdgeCalls, SourceFile: "source.go", Line: 8})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, SourceFile: "query.go", Line: 18})
+	handler := canonicalSeedNode(&basetypes.Node{ID: "handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go", WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
+	source := canonicalSeedNode(&basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "ReadParam", QualName: "app.ReadParam", WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
+	middle := canonicalSeedNode(&basetypes.Node{ID: "middle", Kind: basetypes.KindFunction, Name: "BuildQuery", WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
+	sink := canonicalSeedNode(&basetypes.Node{ID: "sink", Kind: basetypes.KindMethod, Name: "QueryContext", QualName: "database/sql.DB.QueryContext", TypeName: "DB", PkgName: "database/sql", Source: basetypes.SourceStd, WorkspaceID: codeScope.WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: codeScope.ScopeID, Language: basetypes.LanguageGo})
+	for _, node := range []*basetypes.Node{handler, source, middle, sink} {
+		graph.AddNodeContext(context.Background(), node)
+	}
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: handler.ID, To: source.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 12})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: handler.ID, To: sink.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: source.ID, To: middle.ID, Kind: basetypes.EdgeCalls, SourceFile: "source.go", Line: 8})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: middle.ID, To: sink.ID, Kind: basetypes.EdgeCalls, SourceFile: "query.go", Line: 18})
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
 
 	result, err := newContextQueryEngine(graph).QueryBetweenSeeds(context.Background(), []SeedQuery{
-		{Text: "ReadParam", ContextNodeID: "handler", FilePath: "handler.go", Line: 12, ExactFilePath: "handler.go", ExactLine: 12, ExactSymbol: "app.ReadParam"},
+		{Text: "ReadParam", ContextNodeID: handler.ID, FilePath: "handler.go", Line: 12, ExactFilePath: "handler.go", ExactLine: 12, ExactSymbol: "app.ReadParam"},
 	}, []SeedQuery{
-		{Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 31, ExactFilePath: "handler.go", ExactLine: 31, ExactSymbol: "database/sql.DB.QueryContext"},
+		{Text: "db.QueryContext", ContextNodeID: handler.ID, FilePath: "handler.go", Line: 31, ExactFilePath: "handler.go", ExactLine: 31, ExactSymbol: "database/sql.DB.QueryContext"},
 	}, Policy{
 		AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowFuzzySeeds: true, ReturnMode: ReturnTopPaths,
 	})
@@ -38,7 +41,7 @@ func TestSeedQueryBetweenSeedsUsesExactCallSites(t *testing.T) {
 	require.Len(t, result.Sources, 1)
 	require.Len(t, result.Targets, 1)
 	require.Len(t, result.Paths, 1)
-	require.Equal(t, []string{"source", "middle", "sink"}, result.Paths[0].Nodes)
+	require.Equal(t, []string{source.ID, middle.ID, sink.ID}, result.Paths[0].Nodes)
 }
 
 // TestSeedResolverExactCallSiteRequiresCaller verifies that call-site constraints do not become definition matching.
@@ -95,13 +98,13 @@ func TestSeedResolverExactLocationSupportsCanonicalUnresolvedCalls(t *testing.T)
 	method := seedMethod("query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
 	graph.AddNodeContext(context.Background(), method)
 	unresolved := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo}
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "handler", To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: seedHandlerID(), To: unresolved.ToNodeID(), Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
-		NodeID: unresolved.ToNodeID(), Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go", Line: 31,
+		NodeID: unresolved.ToNodeID(), Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go", Line: 31,
 		ExactFilePath: "handler.go", ExactLine: 31,
 	}, SeedResolvePolicy{})
 

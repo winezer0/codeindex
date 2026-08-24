@@ -20,18 +20,18 @@ func TestNodeQueriesRequireTheRequestedScope(t *testing.T) {
 	hits, err := service.SearchSymbols(ctx, toolscontract.SearchSymbolsRequest{Query: "Handle", ScopeID: scopeA.ScopeID})
 	require.NoError(t, err)
 	require.Len(t, hits, 1)
-	require.Equal(t, "a:handle", hits[0].Node.ID)
+	require.Equal(t, queryTestNode(scopeA, "a:handle", basetypes.KindFunction, "Handle").ID, hits[0].Node.ID)
 
 	result, err := service.GetSymbolContext(ctx, toolscontract.SymbolContextRequest{Query: "Handle", ScopeID: scopeB.ScopeID})
 	require.NoError(t, err)
-	require.Equal(t, "b:handle", result.Node.ID)
+	require.Equal(t, queryTestNode(scopeB, "b:handle", basetypes.KindFunction, "Handle").ID, result.Node.ID)
 	require.Len(t, result.Callees, 1)
-	require.Equal(t, "b:sink", result.Callees[0].ID)
+	require.Equal(t, queryTestNode(scopeB, "b:sink", basetypes.KindFunction, "sink").ID, result.Callees[0].ID)
 
 	callees, err := service.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: "Handle", ScopeID: scopeA.ScopeID, Depth: 1})
 	require.NoError(t, err)
 	require.Len(t, callees.Nodes, 1)
-	require.Equal(t, "a:sink", callees.Nodes[0].ID)
+	require.Equal(t, queryTestNode(scopeA, "a:sink", basetypes.KindFunction, "sink").ID, callees.Nodes[0].ID)
 
 	summary, err := service.GetFileSummary(ctx, toolscontract.FileSummaryRequest{FilePath: "main.go", ScopeID: scopeA.ScopeID})
 	require.NoError(t, err)
@@ -68,7 +68,7 @@ func TestSQLiteNodeQueryUsesCompleteScope(t *testing.T) {
 	nodes, err := store.QueryNodesContext(ctx, graphStoreNodeQueryForScope(scopeA.ScopeID))
 	require.NoError(t, err)
 	require.Len(t, nodes, 1)
-	require.Equal(t, "a:handle", nodes[0].ID)
+	require.Equal(t, queryTestNode(scopeA, "a:handle", basetypes.KindFunction, "Handle").ID, nodes[0].ID)
 }
 
 func graphStoreNodeQueryForScope(scopeID string) graph_store.NodeQuery {
@@ -83,16 +83,17 @@ func newScopedQueryService(t *testing.T) (*Service, scope.CodeScope, scope.CodeS
 	require.NoError(t, g.RegisterScopeContext(context.Background(), scopeA))
 	require.NoError(t, g.RegisterScopeContext(context.Background(), scopeB))
 	ctx := context.Background()
+	aFile := queryTestNode(scopeA, "a:file", basetypes.KindFile, "main.go")
+	aHandle := queryTestNode(scopeA, "a:handle", basetypes.KindFunction, "Handle")
+	aSink := queryTestNode(scopeA, "a:sink", basetypes.KindFunction, "sink")
+	bFile := queryTestNode(scopeB, "b:file", basetypes.KindFile, "main.go")
+	bHandle := queryTestNode(scopeB, "b:handle", basetypes.KindFunction, "Handle")
+	bSink := queryTestNode(scopeB, "b:sink", basetypes.KindFunction, "sink")
 	require.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{
-		queryTestNode(scopeA, "a:file", basetypes.KindFile, "main.go"),
-		queryTestNode(scopeA, "a:handle", basetypes.KindFunction, "Handle"),
-		queryTestNode(scopeA, "a:sink", basetypes.KindFunction, "sink"),
-		queryTestNode(scopeB, "b:file", basetypes.KindFile, "main.go"),
-		queryTestNode(scopeB, "b:handle", basetypes.KindFunction, "Handle"),
-		queryTestNode(scopeB, "b:sink", basetypes.KindFunction, "sink"),
+		aFile, aHandle, aSink, bFile, bHandle, bSink,
 	}, []*basetypes.Edge{
-		{From: "a:handle", To: "a:sink", Kind: basetypes.EdgeCalls},
-		{From: "b:handle", To: "b:sink", Kind: basetypes.EdgeCalls},
+		{From: aHandle.ID, To: aSink.ID, Kind: basetypes.EdgeCalls},
+		{From: bHandle.ID, To: bSink.ID, Kind: basetypes.EdgeCalls},
 	}))
 	service, err := NewService(g)
 	require.NoError(t, err)
@@ -113,9 +114,11 @@ func queryTestNode(codeScope scope.CodeScope, id string, kind basetypes.NodeKind
 	if kind == basetypes.KindFile {
 		filePath = name
 	}
-	return &basetypes.Node{
+	node := &basetypes.Node{
 		ID: id, Kind: kind, Name: name, QualName: name, FilePath: filePath, Language: basetypes.LanguageGo,
 		RepoPrefix: codeScope.RepoPrefix, WorkspaceID: codeScope.WorkspaceID,
 		ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
 	}
+	node.InitID()
+	return node
 }

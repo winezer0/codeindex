@@ -17,11 +17,11 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	caller := &basetypes.Node{
+	caller := canonicalScopedNode(&basetypes.Node{
 		ID: "fn_handler", Kind: basetypes.KindFunction, Name: "Handler",
 		FilePath: "pkg/handler.go", PkgName: "pkg", Language: basetypes.LanguageGo,
 		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID,
-	}
+	})
 	argCount := basetypes.ArityPtr(basetypes.ExactArity(1))
 	target := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Write", Method: "Write",
@@ -72,7 +72,7 @@ func TestResolveMethodCall_UsesCatalogArityForReceiverNodeID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	caller := &basetypes.Node{ID: "fn_query", Kind: basetypes.KindFunction, Name: "Query", FilePath: "pkg/query.go", PkgName: "pkg", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"}
+	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_query", Kind: basetypes.KindFunction, Name: "Query", FilePath: "pkg/query.go", PkgName: "pkg", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"})
 	callArgs := basetypes.ArityPtr(basetypes.ExactArity(3))
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query", PkgName: "database/sql", Language: basetypes.LanguageGo, ArgCount: callArgs}
 	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
@@ -161,8 +161,8 @@ func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	caller := &basetypes.Node{ID: "fn_gin", Kind: basetypes.KindFunction, Name: "Register", FilePath: "pkg/routes.go", PkgName: "routes", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
-	factory := &basetypes.Node{ID: "gin_default", Kind: basetypes.KindFunction, Name: "Default", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, Source: basetypes.SourceDep, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
+	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_gin", Kind: basetypes.KindFunction, Name: "Register", FilePath: "pkg/routes.go", PkgName: "routes", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
+	factory := canonicalScopedNode(&basetypes.Node{ID: "gin_default", Kind: basetypes.KindFunction, Name: "Default", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, Source: basetypes.SourceDep, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: false}.ToNodeID()
 	argCount := basetypes.ArityPtr(basetypes.ExactArity(2))
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "GET", Method: "GET", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: argCount}
@@ -198,8 +198,8 @@ func TestResolveMethodCall_FromFactoryReturnWithoutLocalNode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	caller := &basetypes.Node{ID: "fn_handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "pkg/handler.go", PkgName: "unsafe", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
-	open := &basetypes.Node{ID: "stdlib_sql_open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
+	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "pkg/handler.go", PkgName: "unsafe", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
+	open := canonicalScopedNode(&basetypes.Node{ID: "stdlib_sql_open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db", ScopeID: scopeID, IsResolved: false}.ToNodeID()
 	argCount := basetypes.ArityPtr(basetypes.ExactArity(2))
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(2))}
@@ -234,8 +234,8 @@ func TestResolveMethodCall_FromAmbiguousFactoryBindingsKeepsBoundary(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	caller := &basetypes.Node{ID: "fn_handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "pkg/handler.go", PkgName: "unsafe", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
-	open := &basetypes.Node{ID: "stdlib_sql_open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
+	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_handler", Kind: basetypes.KindFunction, Name: "Handler", FilePath: "pkg/handler.go", PkgName: "unsafe", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
+	open := canonicalScopedNode(&basetypes.Node{ID: "stdlib_sql_open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", Language: basetypes.LanguageGo, Source: basetypes.SourceStd, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	db1 := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db1", ScopeID: scopeID, IsResolved: false}.ToNodeID()
 	db2 := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "db2", ScopeID: scopeID, IsResolved: false}.ToNodeID()
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: basetypes.ArityPtr(basetypes.ExactArity(2))}

@@ -97,16 +97,20 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 			continue
 		}
 		inheritExternalScope(&toNode, fallback)
+		normalizeExternalPersistenceTarget(&toNode)
 		nodeID := toNode.ToNodeID()
 		if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
 			return synthesized, stats, err
 		}
 		reindex, changed := graph_store.RetargetEdge(e, nodeID)
-		if !changed {
-			continue
-		}
 		e.Source = source
 		normalizeExternalEdgeProvenance(e)
+		if !changed {
+			if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
+				return synthesized, stats, err
+			}
+			continue
+		}
 		reindexBatch = append(reindexBatch, reindex)
 		synthesized++
 	}
@@ -234,8 +238,11 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 	toNode := basetypes.ToNode{
 		NodeKind:   chooseExternalCallKind(oldTo),
 		Name:       externalCallName(oldTo, importPath),
+		QualName:   oldTo.QualName,
 		PkgName:    importPath,
 		Language:   externalCallLanguage(oldTo),
+		Ecosys:     oldTo.Ecosys,
+		ArgCount:   oldTo.ArgCount,
 		Version:    oldTo.Version,
 		ImportType: externalCallImportType(oldTo),
 		TypeName:   oldTo.TypeName,
@@ -282,6 +289,7 @@ func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWrite
 		return graph_store.EdgeReindex{}, false, err
 	}
 	inheritExternalScope(&toNode, fallback)
+	normalizeExternalPersistenceTarget(&toNode)
 	// ParseToNode preserves the original canonical ID. Clear it after adding
 	// inherited identity fields so ToNodeID regenerates the canonical target.
 	toNode.ID = ""
@@ -294,6 +302,7 @@ func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWrite
 
 // addExternalCallNode writes the external-call placeholder node.
 func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, source string, fallback *basetypes.Node) error {
+	normalizeExternalPersistenceTarget(&toNode)
 	nodeID := toNode.ToNodeID()
 	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
 	if err != nil {
@@ -306,9 +315,12 @@ func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, 
 		ID:       nodeID,
 		Kind:     toNode.NodeKind,
 		Name:     toNode.Name,
+		QualName: toNode.QualName,
 		Source:   basetypes.NormalizeImportSource(source),
 		PkgName:  toNode.PkgName,
 		Language: toNode.Language,
+		Ecosys:   toNode.Ecosys,
+		ArgCount: toNode.ArgCount,
 		ScopeID:  toNode.ScopeID,
 		TypeName: toNode.TypeName,
 		Meta: syntheticExternalCallMeta(source, map[string]any{
@@ -316,16 +328,31 @@ func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, 
 			basetypes.MetaImportPath:   toNode.PkgName,
 		}),
 	}
-	// Derive QualName for synthetic external nodes so that downstream consumers
-	// (e.g. rule engines matching sinks by qual_name) can resolve them correctly.
-	// This mirrors the parser-side NodeEmitter behaviour which calls UpdateQualName
-	// for every emitted node.
-	node.UpdateQualName(node.Name, node.Kind)
 	registry, _ := g.(graph_store.ScopeRegistry)
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
 		return fmt.Errorf("populate external node scope node=%q fallback=%q: %w", node.ScopeID, nodeScopeID(fallback), err)
 	}
 	return g.AddNodeContext(ctx, node)
+}
+
+// normalizeExternalPersistenceTarget keeps synthetic external nodes representable by basetypes.Node.
+// Node has no separate Method or unresolved-location fields, so those parser-only dimensions must not
+// make the persisted node disagree with its canonical ID.
+func normalizeExternalPersistenceTarget(toNode *basetypes.ToNode) {
+	if toNode == nil {
+		return
+	}
+	if toNode.NodeKind == basetypes.KindMethod && toNode.Name == "" {
+		toNode.Name = toNode.Method
+	}
+	toNode.Method = ""
+	toNode.ImportType = ""
+	toNode.Alias = ""
+	toNode.Version = ""
+	toNode.PosIndex = 0
+	toNode.FilePath = ""
+	toNode.StartLine = 0
+	toNode.StartCol = 0
 }
 
 func nodeScopeID(node *basetypes.Node) string {

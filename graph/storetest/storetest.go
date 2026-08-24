@@ -353,11 +353,6 @@ func mkRepoNode(id, name, file, repo string, kind basetypes.NodeKind) *basetypes
 	n.RepoPrefix = repository.RepoPrefix
 	n.WorkspaceID = repository.WorkspaceID
 	n.ProjectID = "."
-	scopeID, err := scope.BuildScopeID(repository.WorkspaceID, repository.RepoPrefix, n.ProjectID)
-	if err != nil {
-		panic(err)
-	}
-	n.ScopeID = scopeID
 	return n
 }
 
@@ -365,7 +360,7 @@ func mkEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	return &basetypes.Edge{
 		From: from, To: to, Kind: kind,
 		SourceFile: "test.go", Line: 1,
-		Origin:     basetypes.OriginASTResolved,
+		Origin: basetypes.OriginASTResolved,
 	}
 }
 

@@ -80,14 +80,14 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 	store := graph_memory.New()
 	scopeID, err := scope.BuildScopeID("workspace-a", "repo-a", ".")
 	require.NoError(t, err)
-	caller := &basetypes.Node{
+	caller := canonicalScopedNode(&basetypes.Node{
 		ID: "caller", Kind: basetypes.KindFunction, Name: "caller",
 		FilePath: "repo/caller.go", RepoPrefix: "repo-a", WorkspaceID: "workspace-a",
 		ProjectID: ".", ScopeID: scopeID, Language: basetypes.LanguageGo,
-	}
+	})
 	require.NoError(t, store.AddNodeContext(context.Background(), caller))
 	edge := &basetypes.Edge{
-		From: "caller",
+		From: caller.ID,
 		To:   basetypes.ToNode{NodeKind: basetypes.KindField, Name: "dynamicField", IsResolved: false}.ToNodeID(),
 		Kind: basetypes.EdgeReads,
 	}
@@ -96,7 +96,7 @@ func TestResolveSyntheticUnresolvedInheritsRepoPrefixWhenPkgNameMissing(t *testi
 	count := mustResolveAll(t, New(store))
 
 	require.Equal(t, 1, count)
-	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, "caller", basetypes.EdgeReads).To)
+	target := basetypes.ParseUnifiedNodeID(requireSingleOutEdge(t, store, caller.ID, basetypes.EdgeReads).To)
 	assert.Equal(t, "repo-a", target.PkgName)
 	assert.Equal(t, scopeID, target.ScopeID)
 }

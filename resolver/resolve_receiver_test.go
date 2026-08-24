@@ -166,7 +166,7 @@ func requireRuntimeBuiltinEdge(t *testing.T, edges []*basetypes.Edge, language s
 		if target.NodeKind != basetypes.KindMethod {
 			continue
 		}
-		if target.TypeName == "Runtime" && target.Method == "exec" && target.Language == language {
+		if target.TypeName == "Runtime" && (target.Method == "exec" || target.Name == "exec") && target.Language == language {
 			return
 		}
 	}
