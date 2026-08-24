@@ -16,15 +16,16 @@ type OriginLabel struct {
 
 // OriginCalibrationBand summarizes labelled quality for one Origin.
 type OriginCalibrationBand struct {
-	Origin        string  `json:"origin"`
-	Score         float64 `json:"score"`
-	Expected      int     `json:"expected"`
-	Observed      int     `json:"observed"`
-	TruePositive  int     `json:"true_positive"`
-	FalsePositive int     `json:"false_positive"`
-	FalseNegative int     `json:"false_negative"`
-	Precision     float64 `json:"precision"`
-	Recall        float64 `json:"recall"`
+	Origin           string  `json:"origin"`
+	Score            float64 `json:"score"`
+	Expected         int     `json:"expected"`
+	Observed         int     `json:"observed"`
+	TruePositive     int     `json:"true_positive"`
+	FalsePositive    int     `json:"false_positive"`
+	FalseNegative    int     `json:"false_negative"`
+	Precision        float64 `json:"precision"`
+	Recall           float64 `json:"recall"`
+	CalibrationError float64 `json:"calibration_error"`
 }
 
 // OriginCalibration summarizes Origin quality without changing persisted scores.
@@ -75,6 +76,9 @@ func EvaluateOriginCalibration(labels []OriginLabel) OriginCalibration {
 		}
 		band.Precision = ratio(band.TruePositive, band.Observed)
 		band.Recall = ratio(band.TruePositive, band.Expected)
+		if band.Observed > 0 {
+			band.CalibrationError = band.Precision - band.Score
+		}
 		result.ByOrigin[label.Origin] = band
 	}
 	result.Precision = ratio(result.TruePositive, result.Observed)

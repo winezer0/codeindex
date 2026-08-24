@@ -1343,5 +1343,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - Extended `tools/contract.EdgeInfo` and all query-tool edge projections with `semantic_source`, `resolver_reason`, and `speculative` so HTTP/JSON-RPC consumers receive the same evidence contract as graphquery.
 - The repository has no separate UI projection layer; downstream UI clients consume these public tool fields.
+
+## 2026-08-24 Origin calibration and quality gates
+
+- Added `qualitybaseline.EvaluateOriginCalibration` for labelled Origin TP/FP/FN, precision, recall, and calibration error. It is analysis-only and never mutates `OriginScore`.
+- Added configurable `resolver.QualityThresholds` gates for resolution rate, speculative rate, and low-confidence metadata violations.
+- CLI JSON now includes resolution aggregates and per-edge Origin score, semantic source, resolver reason, and speculative marker.
 - Unified data-flow and call-path confidence aggregation to the minimum `OriginScore` on the path. Algorithmic pruning penalties remain separate from Origin quality.
 - The quality gate now validates low-confidence metadata before counting unresolved boundaries; multi-language delta, resolver, pipeline, graphquery, dataflow, parser basetypes, and semantic focused tests passed.

@@ -104,6 +104,9 @@ func TestEvaluateOriginCalibration(t *testing.T) {
 	if got.ByOrigin[basetypes.OriginSpeculative].FalsePositive != 1 || got.ByOrigin[basetypes.OriginTextMatched].FalseNegative != 1 {
 		t.Fatalf("calibration bands = %#v", got.ByOrigin)
 	}
+	if got.ByOrigin[basetypes.OriginSpeculative].CalibrationError != -0.2 {
+		t.Fatalf("speculative calibration error = %v, want -0.2", got.ByOrigin[basetypes.OriginSpeculative].CalibrationError)
+	}
 	if err := ValidateOriginCalibration(got); err != nil {
 		t.Fatalf("ValidateOriginCalibration: %v", err)
 	}
