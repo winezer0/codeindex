@@ -25,6 +25,22 @@ func TestNodeWriteRegistersScope(t *testing.T) {
 	require.Equal(t, value, got)
 }
 
+func TestValidateScopeIntegrityRejectsMissingNodeScope(t *testing.T) {
+	s, err := Open(":memory:")
+	require.NoError(t, err)
+	defer s.Close()
+	ctx := context.Background()
+	scopeID, err := scope.BuildScopeID("ws", "repo", ".")
+	require.NoError(t, err)
+	require.NoError(t, s.AddNodeContext(ctx, &basetypes.Node{
+		ID: "node", Kind: basetypes.KindFunction, ScopeID: scopeID,
+		WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
+	}))
+	_, err = s.db.ExecContext(ctx, `DELETE FROM code_scopes WHERE scope_id = ?`, scopeID)
+	require.NoError(t, err)
+	require.ErrorContains(t, s.ValidateScopeIntegrityContext(ctx), `scope "`+scopeID+`" is not registered`)
+}
+
 func TestNodeWriteRejectsUnscopedAfterScopedWrite(t *testing.T) {
 	s, err := Open(":memory:")
 	require.NoError(t, err)

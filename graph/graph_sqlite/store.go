@@ -1458,6 +1458,15 @@ func (s *Store) AddShadowBatchContext(ctx context.Context, nodes []*basetypes.No
 		return err
 	}
 	for _, node := range nodes {
+		if node != nil && node.ScopeID != "" {
+			if err := registerScopeContextWithExecutor(ctx, s.shadowTx, scope.CodeScope{
+				ScopeID: node.ScopeID, WorkspaceID: node.WorkspaceID,
+				RepoPrefix: node.RepoPrefix, ProjectID: node.ProjectID,
+			}); err != nil {
+				s.shadowErr = backendErr("shadow_register_node_scope", err)
+				return s.shadowErr
+			}
+		}
 		if node == nil || node.ID == "" {
 			continue
 		}

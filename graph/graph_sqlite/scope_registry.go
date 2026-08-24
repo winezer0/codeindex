@@ -25,8 +25,21 @@ func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	if err := registerScopeContextWithExecutor(ctx, s.db, value); err != nil {
+		return err
+	}
+	s.scopedMode.Store(true)
+	return nil
+}
+
+type scopeSQLExecutor interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+func registerScopeContextWithExecutor(ctx context.Context, exec scopeSQLExecutor, value scope.CodeScope) error {
 	var existingID string
-	err := s.db.QueryRowContext(ctx, `SELECT scope_id FROM code_scopes WHERE workspace_id=? AND repo_prefix=? AND project_id=?`, value.WorkspaceID, value.RepoPrefix, value.ProjectID).Scan(&existingID)
+	err := exec.QueryRowContext(ctx, `SELECT scope_id FROM code_scopes WHERE workspace_id=? AND repo_prefix=? AND project_id=?`, value.WorkspaceID, value.RepoPrefix, value.ProjectID).Scan(&existingID)
 	if err == nil && existingID != value.ScopeID {
 		return fmt.Errorf("scope tuple already registered as %q", existingID)
 	}
@@ -34,7 +47,7 @@ func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 		return err
 	}
 	var workspaceID, repoPrefix, projectID string
-	err = s.db.QueryRowContext(ctx, `SELECT workspace_id, repo_prefix, project_id FROM code_scopes WHERE scope_id=?`, value.ScopeID).Scan(&workspaceID, &repoPrefix, &projectID)
+	err = exec.QueryRowContext(ctx, `SELECT workspace_id, repo_prefix, project_id FROM code_scopes WHERE scope_id=?`, value.ScopeID).Scan(&workspaceID, &repoPrefix, &projectID)
 	if err == nil {
 		if workspaceID != value.WorkspaceID || repoPrefix != value.RepoPrefix || projectID != value.ProjectID {
 			return fmt.Errorf("scope ID %q is registered for another identity tuple", value.ScopeID)
@@ -42,10 +55,7 @@ func (s *Store) RegisterScopeContext(ctx context.Context, value scope.CodeScope)
 	} else if err != sql.ErrNoRows {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id, identity_version) VALUES(?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=CASE WHEN excluded.repo_prefix = '' THEN code_scopes.repo_prefix ELSE excluded.repo_prefix END`, value.ScopeID, value.WorkspaceID, value.RepoPrefix, value.ProjectID, value.IdentityVersion)
-	if err == nil {
-		s.scopedMode.Store(true)
-	}
+	_, err = exec.ExecContext(ctx, `INSERT INTO code_scopes(scope_id, workspace_id, repo_prefix, project_id, identity_version) VALUES(?, ?, ?, ?, ?) ON CONFLICT(scope_id) DO UPDATE SET repo_prefix=CASE WHEN excluded.repo_prefix = '' THEN code_scopes.repo_prefix ELSE excluded.repo_prefix END`, value.ScopeID, value.WorkspaceID, value.RepoPrefix, value.ProjectID, value.IdentityVersion)
 	return err
 }
 

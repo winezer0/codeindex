@@ -270,6 +270,9 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		return nil, err
 	}
 	defer idx.restoreShadow(swapRes)
+	if err := idx.registerPrecontextScopes(ctx); err != nil {
+		return nil, err
+	}
 
 	relPaths := make([]string, 0, len(files))
 	for _, wf := range files {
