@@ -30,6 +30,30 @@ func TestQueryContractStableValues(t *testing.T) {
 	}
 }
 
+func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
+	input := EdgeInfo{
+		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
+		Origin: basetypes.OriginSpeculative, Confidence: 0.2,
+		SemanticSource: "java-lsp", ResolverReason: "speculative_dispatch", Speculative: true,
+	}
+	raw, err := json.Marshal(input)
+	if err != nil {
+		t.Fatalf("marshal EdgeInfo: %v", err)
+	}
+	for _, field := range []string{"\"origin\":\"speculative\"", "\"confidence\":0.2", "\"semantic_source\":\"java-lsp\"", "\"resolver_reason\":\"speculative_dispatch\"", "\"speculative\":true"} {
+		if !strings.Contains(string(raw), field) {
+			t.Fatalf("JSON %s missing field %s", raw, field)
+		}
+	}
+	var decoded EdgeInfo
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal EdgeInfo: %v", err)
+	}
+	if decoded.SemanticSource != input.SemanticSource || decoded.ResolverReason != input.ResolverReason || !decoded.Speculative {
+		t.Fatalf("decoded EdgeInfo = %+v, want provenance fields", decoded)
+	}
+}
+
 func TestErrorCodeStableTransportValues(t *testing.T) {
 	tests := []struct {
 		name string
