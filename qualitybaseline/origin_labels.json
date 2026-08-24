@@ -44,13 +44,12 @@
       "observed": true
     },
     {
-      "id": "java.receiver.alpha-run-miss",
+      "id": "java.receiver.alpha-run-resolved",
       "language": "java",
       "edge_kind": "calls",
-      "resolver_reason": "unresolved_target",
-      "origin": "ast_inferred_fallback",
+      "origin": "ast_resolved",
       "expected": true,
-      "observed": false
+      "observed": true
     },
     {
       "id": "java.import.beta-execute-negative",
@@ -77,13 +76,12 @@
       "observed": false
     },
     {
-      "id": "kotlin.receiver.alpha-run-miss",
+      "id": "kotlin.receiver.alpha-run-resolved",
       "language": "kotlin",
       "edge_kind": "calls",
-      "resolver_reason": "unresolved_target",
-      "origin": "ast_inferred_fallback",
+      "origin": "ast_resolved",
       "expected": true,
-      "observed": false
+      "observed": true
     },
     {
       "id": "kotlin.receiver.beta-run-negative",

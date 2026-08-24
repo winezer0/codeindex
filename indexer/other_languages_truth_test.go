@@ -89,7 +89,7 @@ export function main() { runService(); }`,
 			expected: truthRelation{
 				name: "Kotlin invoke calls Alpha.run", from: truthNode{fileSuffix: "Invoker.kt", name: "invoke", kind: basetypes.KindMethod, typeName: "Invoker"},
 				to: truthNode{fileSuffix: "Alpha.kt", name: "run", kind: basetypes.KindMethod, typeName: "Alpha"}, kind: basetypes.EdgeCalls,
-				line: 2, boundary: true,
+				line: 2, origin: basetypes.OriginASTResolved,
 				forbidden: []truthNode{{fileSuffix: "Beta.kt", name: "run", kind: basetypes.KindMethod, typeName: "Beta"}},
 			},
 		},

@@ -51,12 +51,12 @@ class Beta { void run() {} }
 `,
 			},
 			expected: truthRelation{
-				name:     "Invoker.invoke calls Alpha.run",
-				from:     truthNode{fileSuffix: "app/Invoker.java", name: "invoke", kind: basetypes.KindMethod, typeName: "Invoker"},
-				to:       truthNode{fileSuffix: "app/Alpha.java", name: "run", kind: basetypes.KindMethod, typeName: "Alpha"},
-				kind:     basetypes.EdgeCalls,
-				line:     2,
-				boundary: true,
+				name:   "Invoker.invoke calls Alpha.run",
+				from:   truthNode{fileSuffix: "app/Invoker.java", name: "invoke", kind: basetypes.KindMethod, typeName: "Invoker"},
+				to:     truthNode{fileSuffix: "app/Alpha.java", name: "run", kind: basetypes.KindMethod, typeName: "Alpha"},
+				kind:   basetypes.EdgeCalls,
+				line:   2,
+				origin: basetypes.OriginASTResolved,
 				forbidden: []truthNode{
 					{fileSuffix: "app/Beta.java", name: "run", kind: basetypes.KindMethod, typeName: "Beta"},
 				},

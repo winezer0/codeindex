@@ -93,7 +93,7 @@ func TestSummarizeCandidates(t *testing.T) {
 func TestEvaluateOriginCalibration(t *testing.T) {
 	labels := []OriginLabel{
 		{Language: "lsp", EdgeKind: "calls", Origin: basetypes.OriginLSPResolved, Expected: true, Observed: true},
-		{Origin: basetypes.OriginTextMatched, Expected: true, Observed: false},
+		{Origin: basetypes.OriginTextMatched, Expected: true, Observed: false, BoundaryExpected: true, BoundaryObserved: true},
 		{Origin: basetypes.OriginSpeculative, Expected: false, Observed: true},
 	}
 	got := EvaluateOriginCalibration(labels)
@@ -106,6 +106,9 @@ func TestEvaluateOriginCalibration(t *testing.T) {
 	}
 	if got.ByOrigin[basetypes.OriginSpeculative].CalibrationError != -0.2 {
 		t.Fatalf("speculative calibration error = %v, want -0.2", got.ByOrigin[basetypes.OriginSpeculative].CalibrationError)
+	}
+	if got.BoundaryExpected != 1 || got.BoundaryObserved != 1 || got.BoundaryRecall != 1 {
+		t.Fatalf("boundary calibration = %#v", got)
 	}
 	if got.ByLanguage["lsp"] != (CalibrationStats{Samples: 1, Expected: 1, Observed: 1, TruePositive: 1, Precision: 1, Recall: 1}) {
 		t.Fatalf("language calibration = %#v", got.ByLanguage)
@@ -165,14 +168,14 @@ func TestEmbeddedOriginLabelDataset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EvaluateOriginLabelDataset: %v", err)
 	}
-	if len(dataset.Samples) != 11 || calibration.Expected != 7 || calibration.Observed != 5 {
+	if len(dataset.Samples) != 11 || calibration.Expected != 7 || calibration.Observed != 7 {
 		t.Fatalf("embedded baseline = samples:%d calibration:%#v", len(dataset.Samples), calibration)
 	}
 	if calibration.ByLanguage[basetypes.LanguageGo].Recall != 1 {
 		t.Fatalf("Go baseline recall = %v, want 1", calibration.ByLanguage[basetypes.LanguageGo].Recall)
 	}
-	if calibration.ByLanguage[basetypes.LanguageKotlin].Recall != 0 {
-		t.Fatalf("Kotlin baseline recall = %v, want 0", calibration.ByLanguage[basetypes.LanguageKotlin].Recall)
+	if calibration.ByLanguage[basetypes.LanguageKotlin].Recall != 1 {
+		t.Fatalf("Kotlin baseline recall = %v, want 1", calibration.ByLanguage[basetypes.LanguageKotlin].Recall)
 	}
 }
 
