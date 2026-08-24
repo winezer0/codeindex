@@ -107,6 +107,10 @@ func TestEvaluateOriginCalibration(t *testing.T) {
 	if got.ByOrigin[basetypes.OriginSpeculative].CalibrationError != -0.2 {
 		t.Fatalf("speculative calibration error = %v, want -0.2", got.ByOrigin[basetypes.OriginSpeculative].CalibrationError)
 	}
+	band := got.ByOrigin[basetypes.OriginSpeculative]
+	if band.ScoreGap != -0.2 || band.AbsoluteCalibrationError != 0.2 {
+		t.Fatalf("speculative calibration error fields = %#v", band)
+	}
 	if got.BoundaryExpected != 1 || got.BoundaryObserved != 1 || got.BoundaryRecall != 1 {
 		t.Fatalf("boundary calibration = %#v", got)
 	}
@@ -156,6 +160,43 @@ func TestLoadOriginLabelDatasetRejectsDuplicates(t *testing.T) {
 }`)
 	if _, err := LoadOriginLabelDataset(data); err == nil {
 		t.Fatal("duplicate sample IDs must fail validation")
+	}
+}
+
+func TestLoadRealProjectOriginLabelRequiresEvidence(t *testing.T) {
+	data := []byte(`{
+  "version": 1,
+  "name": "real",
+  "dataset_type": "real_project",
+  "samples": [{
+    "id":"missing-evidence",
+    "language":"go",
+    "edge_kind":"calls",
+    "origin":"ast_resolved",
+    "expected":true,
+    "observed":true
+  }]
+}`)
+	if _, err := LoadOriginLabelDataset(data); err == nil {
+		t.Fatal("real project labels without provenance must fail validation")
+	}
+}
+
+func TestEvaluateObservedOriginCalibrationMatchesExactTargets(t *testing.T) {
+	dataset := OriginLabelDataset{
+		Version: 1, Name: "real", DatasetType: "real_project",
+		Samples: []OriginLabel{
+			{ID: "hit", Language: "go", EdgeKind: "calls", Origin: basetypes.OriginASTResolved, Expected: true, Repository: "repo", Commit: "abc", SourceFile: "main.go", SourceLine: 10, ExpectedTarget: "target"},
+			{ID: "miss", Language: "java", EdgeKind: "calls", Origin: basetypes.OriginASTInferredFallback, Expected: true, Repository: "repo", Commit: "abc", SourceFile: "App.java", SourceLine: 20, ExpectedTarget: "expected"},
+		},
+	}
+	observed := []ObservedRelation{{SourceFile: "main.go", SourceLine: 10, EdgeKind: "calls", Target: "target", Origin: basetypes.OriginASTResolved}}
+	calibration, err := EvaluateObservedOriginCalibration(dataset, observed)
+	if err != nil {
+		t.Fatalf("EvaluateObservedOriginCalibration: %v", err)
+	}
+	if calibration.TruePositive != 1 || calibration.FalseNegative != 1 || calibration.Recall != 0.5 {
+		t.Fatalf("automatic calibration = %#v", calibration)
 	}
 }
 

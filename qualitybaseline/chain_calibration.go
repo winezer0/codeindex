@@ -29,6 +29,12 @@ type ChainLabel struct {
 	ObservedHops []ChainHop `json:"observed_hops,omitempty"`
 }
 
+// ObservedChainPath associates a query result with a reviewed chain sample.
+type ObservedChainPath struct {
+	ID   string              `json:"id"`
+	Path graphquery.CallPath `json:"path"`
+}
+
 // ChainCalibrationStats summarizes chain and hop quality for one dimension.
 type ChainCalibrationStats struct {
 	Samples            int     `json:"samples"`
@@ -88,6 +94,33 @@ func EvaluateChainCalibration(labels []ChainLabel) ChainCalibration {
 		result.ByLanguage[label.Language] = stats
 	}
 	return result
+}
+
+// EvaluateObservedChainCalibration evaluates call paths returned by graphquery.
+func EvaluateObservedChainCalibration(labels []ChainLabel, observed []ObservedChainPath) (ChainCalibration, error) {
+	if err := ValidateChainLabels(labels); err != nil {
+		return ChainCalibration{}, err
+	}
+	paths := make(map[string]graphquery.CallPath, len(observed))
+	for _, item := range observed {
+		if item.ID == "" {
+			return ChainCalibration{}, fmt.Errorf("observed chain path has empty id")
+		}
+		if _, exists := paths[item.ID]; exists {
+			return ChainCalibration{}, fmt.Errorf("duplicate observed chain path %q", item.ID)
+		}
+		paths[item.ID] = item.Path
+	}
+	resolved := make([]ChainLabel, 0, len(labels))
+	for _, label := range labels {
+		observedPath, exists := paths[label.ID]
+		label.Observed = exists && len(observedPath.Edges) > 0
+		if exists {
+			label.ObservedHops = ChainHopsFromCallPath(observedPath)
+		}
+		resolved = append(resolved, label)
+	}
+	return EvaluateChainCalibration(resolved), nil
 }
 
 // ValidateChainLabels checks the structural integrity of labelled chains.

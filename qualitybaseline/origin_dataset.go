@@ -14,6 +14,7 @@ type OriginLabelDataset struct {
 	Version     int           `json:"version"`
 	Name        string        `json:"name"`
 	Description string        `json:"description"`
+	DatasetType string        `json:"dataset_type,omitempty"`
 	Samples     []OriginLabel `json:"samples"`
 }
 
@@ -68,6 +69,9 @@ func ValidateOriginLabelDataset(dataset OriginLabelDataset) error {
 	if dataset.Name == "" {
 		return fmt.Errorf("origin label dataset name is required")
 	}
+	if dataset.DatasetType != "" && dataset.DatasetType != "fixture" && dataset.DatasetType != "real_project" {
+		return fmt.Errorf("unsupported origin label dataset type %q", dataset.DatasetType)
+	}
 	if len(dataset.Samples) == 0 {
 		return fmt.Errorf("origin label dataset must contain samples")
 	}
@@ -82,6 +86,17 @@ func ValidateOriginLabelDataset(dataset OriginLabelDataset) error {
 		seen[sample.ID] = struct{}{}
 		if !knownOrigin(sample.Origin) {
 			return fmt.Errorf("origin label sample %q uses unknown origin %q", sample.ID, sample.Origin)
+		}
+		if dataset.DatasetType == "real_project" {
+			if sample.Repository == "" || sample.Commit == "" || sample.SourceFile == "" || sample.SourceLine <= 0 {
+				return fmt.Errorf("real project sample %q requires repository, commit, source_file, and positive source_line", sample.ID)
+			}
+			if sample.Expected && sample.ExpectedTarget == "" {
+				return fmt.Errorf("real project sample %q requires expected_target", sample.ID)
+			}
+			if sample.Observed && sample.ObservedTarget == "" {
+				return fmt.Errorf("real project sample %q requires observed_target", sample.ID)
+			}
 		}
 	}
 	return nil

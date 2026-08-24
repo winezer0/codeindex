@@ -2,6 +2,7 @@ package qualitybaseline
 
 import (
 	"fmt"
+	"math"
 	"sort"
 
 	"github.com/winezer0/parser/basetypes"
@@ -18,6 +19,12 @@ type OriginLabel struct {
 	Observed         bool   `json:"observed"` // Exact target relation was resolved.
 	BoundaryExpected bool   `json:"boundary_expected,omitempty"`
 	BoundaryObserved bool   `json:"boundary_observed,omitempty"`
+	Repository       string `json:"repository,omitempty"`
+	Commit           string `json:"commit,omitempty"`
+	SourceFile       string `json:"source_file,omitempty"`
+	SourceLine       int    `json:"source_line,omitempty"`
+	ExpectedTarget   string `json:"expected_target,omitempty"`
+	ObservedTarget   string `json:"observed_target,omitempty"`
 }
 
 // CalibrationStats summarizes relation quality for one grouping dimension.
@@ -34,16 +41,18 @@ type CalibrationStats struct {
 
 // OriginCalibrationBand summarizes labelled quality for one Origin.
 type OriginCalibrationBand struct {
-	Origin           string  `json:"origin"`
-	Score            float64 `json:"score"`
-	Expected         int     `json:"expected"`
-	Observed         int     `json:"observed"`
-	TruePositive     int     `json:"true_positive"`
-	FalsePositive    int     `json:"false_positive"`
-	FalseNegative    int     `json:"false_negative"`
-	Precision        float64 `json:"precision"`
-	Recall           float64 `json:"recall"`
-	CalibrationError float64 `json:"calibration_error"`
+	Origin                   string  `json:"origin"`
+	Score                    float64 `json:"score"`
+	Expected                 int     `json:"expected"`
+	Observed                 int     `json:"observed"`
+	TruePositive             int     `json:"true_positive"`
+	FalsePositive            int     `json:"false_positive"`
+	FalseNegative            int     `json:"false_negative"`
+	Precision                float64 `json:"precision"`
+	Recall                   float64 `json:"recall"`
+	ScoreGap                 float64 `json:"score_gap"`
+	AbsoluteCalibrationError float64 `json:"absolute_calibration_error"`
+	CalibrationError         float64 `json:"calibration_error"` // Deprecated signed alias for ScoreGap.
 }
 
 // OriginCalibration summarizes Origin quality without changing persisted scores.
@@ -100,7 +109,9 @@ func EvaluateOriginCalibration(labels []OriginLabel) OriginCalibration {
 		band.Precision = ratio(band.TruePositive, band.Observed)
 		band.Recall = ratio(band.TruePositive, band.Expected)
 		if band.Observed > 0 {
-			band.CalibrationError = band.Precision - band.Score
+			band.ScoreGap = band.Precision - band.Score
+			band.AbsoluteCalibrationError = math.Abs(band.ScoreGap)
+			band.CalibrationError = band.ScoreGap
 		}
 		result.ByOrigin[label.Origin] = band
 		updateDimension(result.ByLanguage, label.Language, label.Expected, label.Observed)

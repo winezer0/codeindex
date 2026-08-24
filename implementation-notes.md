@@ -1,4 +1,8 @@
-﻿- 2026-07-18: codeindex/indexer/phase2_resolve.go now skips semantic enrichment entirely when both EnableLSP and EnableSCIP are false. This preserves the enabled semantic path while preventing EnrichAll calls and the semantic enrichment completed log on the fully disabled path.
+﻿- 2026-08-24: Origin calibration now reports `score_gap=precision-OriginScore` and `absolute_calibration_error=abs(score_gap)`; the signed `calibration_error` field remains a derived alias for report compatibility. Real-project labels require repository, commit, source location, and exact targets, and `cmd/origin-calibration --observed` evaluates normalized edges from an index run without changing OriginScore.
+
+- 2026-08-24: Added `EvaluateObservedChainCalibration` to evaluate real `graphquery.CallPath` results by reviewed chain ID. The adapter is report-only and does not introduce CI gates.
+
+- 2026-07-18: codeindex/indexer/phase2_resolve.go now skips semantic enrichment entirely when both EnableLSP and EnableSCIP are false. This preserves the enabled semantic path while preventing EnrichAll calls and the semantic enrichment completed log on the fully disabled path.
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 

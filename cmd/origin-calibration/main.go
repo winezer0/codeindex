@@ -11,12 +11,14 @@ import (
 )
 
 type cliOptions struct {
-	input string
+	input    string
+	observed string
 }
 
 func main() {
 	options := cliOptions{}
 	flag.StringVar(&options.input, "input", "", "JSON origin label dataset; defaults to the embedded baseline")
+	flag.StringVar(&options.observed, "observed", "", "JSON normalized relations exported by a real index run")
 	flag.Parse()
 	if err := run(options); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
@@ -37,7 +39,16 @@ func run(options cliOptions) error {
 	if err != nil {
 		return err
 	}
-	calibration, err := qualitybaseline.EvaluateOriginLabelDataset(dataset)
+	var calibration qualitybaseline.OriginCalibration
+	if options.observed == "" {
+		calibration, err = qualitybaseline.EvaluateOriginLabelDataset(dataset)
+	} else {
+		observed, loadErr := qualitybaseline.LoadObservedRelationDatasetFile(options.observed)
+		if loadErr != nil {
+			return loadErr
+		}
+		calibration, err = qualitybaseline.EvaluateObservedOriginCalibration(dataset, observed.Relations)
+	}
 	if err != nil {
 		return err
 	}

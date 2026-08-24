@@ -68,6 +68,21 @@ func TestValidateChainLabelsRejectsInvalidStructure(t *testing.T) {
 	}
 }
 
+func TestEvaluateObservedChainCalibrationUsesQueryPaths(t *testing.T) {
+	labels := []ChainLabel{
+		{ID: "path", Language: basetypes.LanguageGo, Expected: true,
+			ExpectedHops: []ChainHop{chainHop("a", "b", basetypes.OriginASTResolved, "")}},
+	}
+	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved}
+	calibration, err := EvaluateObservedChainCalibration(labels, []ObservedChainPath{{ID: "path", Path: graphquery.CallPath{Edges: []*basetypes.Edge{edge}}}})
+	if err != nil {
+		t.Fatalf("EvaluateObservedChainCalibration: %v", err)
+	}
+	if calibration.TruePositive != 1 || calibration.ExactPathMatches != 1 || calibration.HopRecall != 1 {
+		t.Fatalf("observed chain calibration = %#v", calibration)
+	}
+}
+
 func TestChainHopFromEdgePreservesProvenance(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
