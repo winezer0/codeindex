@@ -22,6 +22,9 @@ type lowValueFilterFixture struct {
 
 // TestLowValueCallFilterRealLanguageFixtures verifies parser-to-resolver behavior for every embedded rule.
 func TestLowValueCallFilterRealLanguageFixtures(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping real-language indexer fixture in short mode")
+	}
 	fixtures := []lowValueFilterFixture{
 		{
 			name: "go fmt", path: "main.go", goModule: "example.com/filter",

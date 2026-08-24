@@ -8,6 +8,9 @@ import (
 
 // TestJavaCrossFileTruth verifies the exact targets of Java same-name imports and receiver types.
 func TestJavaCrossFileTruth(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping cross-file truth fixture in short mode")
+	}
 	cases := []truthCase{
 		{
 			name:     "same name imported class",
@@ -69,6 +72,9 @@ class Beta { void run() {} }
 
 // TestTypeScriptCrossFileTruth verifies three categories of high-risk cross-file targets in TypeScript.
 func TestTypeScriptCrossFileTruth(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping cross-file truth fixture in short mode")
+	}
 	cases := []truthCase{
 		{
 			name:     "same name symbols",

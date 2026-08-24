@@ -323,6 +323,9 @@ func assertLanguageSupportStatus(t *testing.T, tc langTestCase, absRoot string, 
 }
 
 func TestIndexer_AllLanguages(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping all-language indexer fixture in short mode")
+	}
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
 

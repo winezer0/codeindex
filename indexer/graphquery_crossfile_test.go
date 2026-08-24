@@ -15,6 +15,9 @@ import (
 // TestGraphQueryFindsIndexedCrossFileGoChain verifies that external targets are
 // materialized without affecting the indexed cross-file chain query.
 func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexed cross-file fixture in short mode")
+	}
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()
 
@@ -52,6 +55,9 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 
 // TestGraphQueryFindsIndexedCrossFileJavaChain verifies the same query contract for Java.
 func TestGraphQueryFindsIndexedCrossFileJavaChain(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexed cross-file fixture in short mode")
+	}
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()
 

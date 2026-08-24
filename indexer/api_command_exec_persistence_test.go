@@ -39,6 +39,9 @@ type frameworkRouteCommandFixture struct {
 // parser -> resolver -> graph-store path for command execution calls. The
 // Provides edge models the API route-to-handler fact consumed by graph queries.
 func TestAPIHandlerCommandExecCallPersistsAcrossGraphBackends(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping command-execution integration fixture in short mode")
+	}
 	fixtures := []apiCommandExecFixture{
 		{
 			name: "c", path: "handler.c", handlerName: "api_handler", language: basetypes.LanguageC,
@@ -151,6 +154,9 @@ fn api_handler(cmd: &str) { Command::new("sh").arg("-c").arg(cmd).spawn(); }
 }
 
 func TestCommandExecutionCallSurvivesLowValueFiltering(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping command-execution integration fixture in short mode")
+	}
 	store := graph_memory.New()
 	root := t.TempDir()
 	writeFileT(t, root, "handler.c", `#include <stdio.h>
@@ -263,31 +269,49 @@ def handler():
 
 // TestFrameworkRouteHandlerCommandExecGo verifies the smallest route fixture for Go.
 func TestFrameworkRouteHandlerCommandExecGo(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping framework route integration fixture in short mode")
+	}
 	runFrameworkRouteCommandFixtureByName(t, "go-gin")
 }
 
 // TestFrameworkRouteHandlerCommandExecJava verifies the smallest route fixture for Java.
 func TestFrameworkRouteHandlerCommandExecJava(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping framework route integration fixture in short mode")
+	}
 	runFrameworkRouteCommandFixtureByName(t, "java-spring")
 }
 
 // TestFrameworkRouteHandlerCommandExecKotlin verifies the smallest route fixture for Kotlin.
 func TestFrameworkRouteHandlerCommandExecKotlin(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping framework route integration fixture in short mode")
+	}
 	runFrameworkRouteCommandFixtureByName(t, "kotlin-ktor")
 }
 
 // TestFrameworkRouteHandlerCommandExecJavaScript verifies the smallest route fixture for JavaScript.
 func TestFrameworkRouteHandlerCommandExecJavaScript(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping framework route integration fixture in short mode")
+	}
 	runFrameworkRouteCommandFixtureByName(t, "javascript-hono")
 }
 
 // TestFrameworkRouteHandlerCommandExecTypeScript verifies the smallest route fixture for TypeScript.
 func TestFrameworkRouteHandlerCommandExecTypeScript(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping framework route integration fixture in short mode")
+	}
 	runFrameworkRouteCommandFixtureByName(t, "typescript-express")
 }
 
 // TestFrameworkRouteHandlerCommandExecPython verifies the smallest route fixture for Python.
 func TestFrameworkRouteHandlerCommandExecPython(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping framework route integration fixture in short mode")
+	}
 	runFrameworkRouteCommandFixtureByName(t, "python-flask")
 }
 
@@ -304,6 +328,9 @@ func runFrameworkRouteCommandFixtureByName(t *testing.T, name string) {
 
 // TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends verifies persistence using one representative fixture.
 func TestFrameworkRouteHandlerCommandExecPersistsAcrossGraphBackends(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping framework route integration fixture in short mode")
+	}
 	fixture := frameworkRouteCommandFixtures()[0]
 	backends := []struct {
 		name  string

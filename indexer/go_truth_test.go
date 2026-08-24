@@ -22,14 +22,14 @@ type truthNode struct {
 }
 
 type truthRelation struct {
-	name      string
-	from      truthNode
-	to        truthNode
-	kind      basetypes.EdgeKind
-	line      int
-	origin    string
-	boundary  bool
-	forbidden []truthNode
+	name         string
+	from         truthNode
+	to           truthNode
+	kind         basetypes.EdgeKind
+	line         int
+	origin       string
+	boundary     bool
+	forbidden    []truthNode
 }
 
 type truthCase struct {
@@ -42,6 +42,9 @@ type truthCase struct {
 
 // TestGoCrossFileTruth verifies the exact targets of high-risk cross-file relationships in Go.
 func TestGoCrossFileTruth(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping cross-file truth fixture in short mode")
+	}
 	cases := []truthCase{
 		{
 			name:     "same name symbols",

@@ -71,6 +71,9 @@ func (EnglishGreeter) Greet() string {
 
 // TestDefaultGoAnalysisResolvesTestdataGoInterface verifies the default Go provider against the repository fixture.
 func TestDefaultGoAnalysisResolvesTestdataGoInterface(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping testdata semantic integration fixture in short mode")
+	}
 	_, testFile, _, ok := runtime.Caller(0)
 	require.True(t, ok)
 	codeindexRoot := filepath.Clean(filepath.Join(filepath.Dir(testFile), ".."))

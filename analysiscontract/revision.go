@@ -27,9 +27,19 @@ const (
 )
 
 var extractorRevisions = map[string]int{
-	"c": 1, "cpp": 1, "csharp": 1, "elixir": 1, "go": 1,
-	"java": 1, "javascript": 1, "kotlin": 1, "php": 1, "python": 1,
-	"ruby": 1, "rust": 1, "typescript": 1,
+	"c":          1,
+	"cpp":        1,
+	"csharp":     1,
+	"elixir":     1,
+	"go":         1,
+	"java":       1,
+	"javascript": 1,
+	"kotlin":     1,
+	"php":        1,
+	"python":     1,
+	"ruby":       1,
+	"rust":       1,
+	"typescript": 1,
 }
 
 // Revision is the complete identity used by query and projection caches.

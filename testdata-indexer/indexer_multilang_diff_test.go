@@ -27,6 +27,9 @@ type parserResolverDiffCase struct {
 
 // TestIndexer_MultiLanguage_DeltaEdges compares edge differences between parser and resolver stages across multiple languages.
 func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-language indexer fixture in short mode")
+	}
 	repoRoot := indexerGoRepoRootDir(t)
 	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
 

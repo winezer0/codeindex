@@ -8,6 +8,9 @@ import (
 
 // TestOtherLanguagesCrossFileTruth verifies representative cross-file exact targets for other supported languages.
 func TestOtherLanguagesCrossFileTruth(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-language truth fixture in short mode")
+	}
 	cases := []truthCase{
 		{
 			name:     "c include selects exact function",

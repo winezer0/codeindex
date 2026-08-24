@@ -19,6 +19,9 @@ import (
 // TestGoAnalysisGraphQueryInterfaceDispatch verifies that go/types enrichment
 // supplies implicit implementation edges consumed by graphquery.
 func TestGoAnalysisGraphQueryInterfaceDispatch(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping semantic graph-query integration fixture in short mode")
+	}
 	fixture := crossFileFixturePath(t)
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()

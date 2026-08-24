@@ -22,6 +22,9 @@ import (
 
 // TestIndexCrossFileGoFixtureWithGopls checks whether gopls enriches the Go interface chain.
 func TestIndexCrossFileGoFixtureWithGopls(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping LSP cross-file fixture in short mode")
+	}
 	fixture := crossFileFixturePath(t)
 	idx, graph := newASTOnlyIndexer(t)
 	defer idx.Close()

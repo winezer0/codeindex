@@ -18,6 +18,9 @@ import (
 
 // TestIndexCrossFileJavaCommandFixtureWithLSP attempts Java semantic enrichment through jdtls.
 func TestIndexCrossFileJavaCommandFixtureWithLSP(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping LSP cross-file fixture in short mode")
+	}
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
 	cfg := indexer.DefaultConfig()

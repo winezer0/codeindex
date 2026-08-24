@@ -69,6 +69,9 @@ func newRealIndexer(t *testing.T) *indexer.Indexer {
 //  3. After semantic enrichment, edges in the graph are confirmed (confidence → 1.0 / EXTRACTED)
 //  4. After semantic enrichment, node metadata is supplemented
 func TestIndexFile_RunsIncrementalSemanticEnrichment(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping incremental semantic integration fixture in short mode")
+	}
 	dir := t.TempDir()
 
 	// ── Prepare TypeScript test repository ──
@@ -194,6 +197,9 @@ main();
 // TestIndexFile_IncrementalEnrichment_Go verifies semantic enrichment for Go language
 // =============================================================================
 func TestIndexFile_IncrementalEnrichment_Go(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping incremental semantic integration fixture in short mode")
+	}
 	if os.Getenv("CODEINDEX_RUN_GO_TYPE_TESTS") != "1" {
 		t.Skip("set CODEINDEX_RUN_GO_TYPE_TESTS=1 to run Go type analysis integration tests")
 	}
@@ -272,6 +278,9 @@ func main() {
 // PHP currently has no tstypes in-process type resolver (default registrations are Java/Python/Ruby/Rust/TS/C#);
 // to enable PHP semantic enrichment, configure a PHP LSP (e.g. intelephense) in .gortex.yaml.
 func TestIndexFile_IncrementalEnrichment_PHP(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping incremental semantic integration fixture in short mode")
+	}
 	dir := t.TempDir()
 
 	writeFile(t, dir, "VulnInterface.php", `<?php

@@ -14,6 +14,9 @@ import (
 )
 
 func TestIndexCtxSQLiteRegistersProjectScopes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping SQLite indexer integration fixture in short mode")
+	}
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/app\ngo 1.21\n"), 0o644))
 	nested := filepath.Join(root, "services", "api")

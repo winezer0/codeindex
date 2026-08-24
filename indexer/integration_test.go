@@ -16,6 +16,9 @@ import (
 
 // TestIndexCtx_BasicGoProject verifies the complete indexing pipeline for a basic Go project.
 func TestIndexCtx_BasicGoProject(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").
 		AddGoFiles(map[string]string{
@@ -47,6 +50,9 @@ func Help() {}
 
 // TestIndexCtx_CrossFileReference verifies cross-file reference resolution.
 func TestIndexCtx_CrossFileReference(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/test").
 		AddGoFiles(map[string]string{
@@ -84,6 +90,9 @@ func helper() {}
 
 // TestIndexCtx_PackageIndex verifies package name index construction and import resolution.
 func TestIndexCtx_PackageIndex(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/myapp").
 		AddGoFiles(map[string]string{
@@ -114,6 +123,9 @@ func Middleware() {}
 
 // TestIndexCtx_ContractMatching verifies the contract pipeline runs without panic.
 func TestIndexCtx_ContractMatching(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 
 	fixture := NewRepoFixture().
@@ -188,6 +200,9 @@ func FindExactEdge(g graph_store.Store, from, to string, kind basetypes.EdgeKind
 
 // TestIndexCtx_EmptyRepo verifies that an empty repository does not panic.
 func TestIndexCtx_EmptyRepo(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	fixture := NewRepoFixture()
 
 	g, _, res := IndexFixture(t, fixture, DefaultConfig())
@@ -200,6 +215,9 @@ func TestIndexCtx_EmptyRepo(t *testing.T) {
 
 // TestIndexCtx_SingleFile verifies indexing of a single-file project.
 func TestIndexCtx_SingleFile(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	fixture := NewRepoFixture().
 		AddFile("main.go", `package main
 
@@ -214,6 +232,9 @@ func main() { println("hello") }
 
 // TestIndexCtx_MissingImport verifies that a missing import does not block indexing.
 func TestIndexCtx_MissingImport(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	fixture := NewRepoFixture().
 		AddFile("main.go", `package main
 
@@ -234,6 +255,9 @@ func main() {
 
 // TestIndexCtx_TransformPipeline verifies the source code transform pipeline.
 func TestIndexCtx_TransformPipeline(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 	cfg.TransformRules = []indexer.TransformRule{
 		{Name: "test-transform", Glob: "*.go", Command: []string{"cat"}},

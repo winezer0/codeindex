@@ -14,6 +14,9 @@ import (
 
 // TestIndexCrossFileJavaCommandFixture indexes common Java command execution examples.
 func TestIndexCrossFileJavaCommandFixture(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping cross-file indexer fixture in short mode")
+	}
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()
 

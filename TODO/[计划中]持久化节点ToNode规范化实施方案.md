@@ -4,11 +4,11 @@
 >
 > 代码基线：2026-08-24
 >
-> 目标：保证生产 scoped graph 中的真实节点由 `ToNode` 规范化生成 `NODE::...` ID；未解析目标保留为完整 canonical `UNRS` 边目标，不物化为未知节点。
+> 目标：保证生产 scoped graph 中的真实节点由现有 `ToNode` 规范化生成 `NODE::...` ID；未解析目标保留为完整 canonical `UNRS` 边目标，不物化为未知节点。
 
 ## 0. 当前结论
 
-本方案不再按原文进行 parser、resolver 和全仓 ID 全量迁移。相关主路径已经完成，剩余工作集中在“严格校验、特殊节点和测试契约”三个边界。
+本方案不再重新设计第二套节点 ID 生成器，也不再进行 parser、resolver 和全仓 ID 的全量迁移。现有 `ToNode` 已是唯一 ID 编码器，剩余工作集中在持久化校验、特殊节点和测试契约三个边界。
 
 当前已经落地：
 
@@ -21,67 +21,78 @@
 
 当前未完成：
 
-- 尚无 `CanonicalNodeID` 和 `ValidateCanonicalNode` 这样的统一严格 API。
-- 存储校验只在 scoped graph 生效，且只检查 `NODE/UNRS` 前缀、可解析性和 ScopeID；opaque ID 及 Node 字段不一致仍可能通过。
+- 持久化层还没有明确的 `ValidatePersistedNode` 门面。
+- 现有校验只检查 `NODE/UNRS` 前缀、可解析性和 ScopeID；Node 字段与 ID 不一致仍可能通过。
 - `UNRS` 前缀的 Node 尚未被明确拒绝。
 - `WorkspaceRootNodeID` 仍使用 `pkgws::...` 特殊 ID，需要纳入 ToNode 规范或明确移出真实节点契约。
 - 通用 Store 测试和部分内部 fixture 仍使用 opaque ID；这些 fixture 不能与生产节点契约混为一谈。
 
-## P0：统一严格身份校验
+## P0：冻结现有 ToNode 契约并补齐持久化校验门面
 
-P0 是唯一的基础阻断项，完成前不启用 scoped graph 的全量硬校验。
+P0 是基础阻断项，完成前不启用 scoped graph 的全量硬校验。
 
-### P0.1 明确当前 Node 身份投影
+### P0.1 复用现有 ToNode，不新增第二套 ID 生成器
 
-统一 API 放在 `parser/basetypes`，但必须以当前结构体为准，不虚构 `Node` 中不存在的字段：
+现有职责保持不变：
+
+- `ToNode.ToNodeID()`：唯一的 ToNode 编码入口；
+- `ToNodeIDWithContext()`：应用 ParserContext 后生成目标 ID；
+- `Node.InitID()`：从 Node 字段重新构造 ToNode 并生成 Node ID；
+- `ParseToNode()`：解析 canonical ID；
+- `ValidatePersistedNode()`：新增的持久化边界校验入口。
+
+需要明确以下语义：
+
+1. 生产 Node 生成 ID 时，必须从当前 Node 字段重新构造 ToNode，不能仅因旧 ID 看似 canonical 就复用；
+2. `Node.InitID()` 继续作为“从 Node 字段重新计算 ID”的操作；
+3. `Node.NodeID()` 不得被用作持久化校验依据；如果保留其现有复用语义，必须在注释和测试中明确；
+4. ToNode 中存在但 Node 没有的 `Method`、`ImportType`、`Alias`、`Version` 等字段，不得从 `Node.Meta` 猜测；
+5. 如果未来要让这些字段参与真实 Node 身份，必须先扩展 Node 结构和持久化契约。
+
+### P0.2 新增持久化校验门面
+
+新增位置：`codeindex/graph/graph_store`。
+
+建议接口：
 
 ```go
-func CanonicalNodeID(node *Node) (string, error)
-func ValidateCanonicalNode(node *Node) error
+func ValidatePersistedNode(node *basetypes.Node) error
 ```
 
-当前 Node 身份投影至少包括：
+该函数不负责生成 ID，只负责在持久化边界验证当前 Node 是否符合现有 ToNode 契约：
 
-- `Kind`、`Name`、`QualName`；
-- `FilePath`、`StartLine`、`StartCol`；
-- `PkgName`、`TypeName`、`Language`、`Ecosys`；
-- `ScopeID`、`ArgCount`。
+- Node 非空且 ID 非空；
+- ID 为完整 `NODE::` 格式；
+- ID 可由 `ParseToNode` 完整解析；
+- 使用现有 ToNode 重新编码后与 `Node.ID` 完全相等；
+- 解析出的身份字段与 Node 字段一致；
+- ScopeID 一致；
+- Node 不得使用 `UNRS::` ID；
+- scoped Node 不得使用 opaque ID。
 
-`Node` 当前没有 `Method`、`ImportType`、`Alias`、`Version` 等字段。它们属于边目标或其他结构化模型，不能在校验函数中从 `Node.Meta` 猜测。若未来要让这些字段参与真实节点身份，必须先扩展 `Node` 结构和持久化契约。
+持久化门面放在 `graph_store` 而不是 `parser/basetypes`，因为“是否允许写入图存储”是存储边界规则，不应让基础类型包依赖具体持久化语义。
 
-`CanonicalNodeID` 必须清空旧 `Node.ID` 后重新构造 `ToNode` 并编码；不得因为已有 ID 看似 canonical 就直接复用。 `ValidateCanonicalNode` 至少检查：
+### P0.3 测试
 
-1. Node 非空且 ID 非空；
-2. ID 使用完整 `NODE::` 格式；
-3. ID 可由 `ParseToNode` 完整解析；
-4. 解析结果重新编码后与 `Node.ID` 完全相等；
-5. 解析结果的身份字段与 Node 字段一致；
-6. `ScopeID` 一致；
-7. Node 不得使用 `UNRS::` ID。
+补充或调整以下测试：
 
-### P0.2 基础测试
+- `parser/basetypes`：验证现有 ToNode、Node.InitID 和 ParseToNode 的 round-trip；
+- `graph_store`：验证字段不一致、Scope 冲突、malformed ID、UNRS Node 和 opaque scoped ID；
+- 验证已有 canonical ID 不会掩盖 Node 字段变化；
+- 使用表驱动测试和完整字符串断言。
 
-在 `parser/basetypes` 增加表驱动测试，覆盖：
+验收门槛：`go test ./basetypes` 与 `go test ./graph/graph_store` 通过。
 
-- 相同 Node 字段生成稳定 ID；
-- 任一身份字段变化都会改变 ID；
-- canonical ID 被篡改后校验失败；
-- malformed `NODE`、裸 `UNRS` 和未知字段失败；
-- `UNRS` Node 被拒绝；
-- ScopeID 缺失和 ScopeID 冲突失败；
-- Node → ID → ToNode 的字段 round-trip；
-- 已有 canonical ID 不会掩盖字段变化。
+## P1：接入生产 scoped graph 写入口
 
-## P1：生产 scoped graph 写入口硬校验
-
-P0 完成后，Memory、SQLite 和 SQLite shadow/staging 的所有 Node 写入口统一调用 `ValidateCanonicalNode`：
+P0 完成后，Memory、SQLite 和 SQLite shadow/staging 的所有 Node 写入口统一调用 `ValidatePersistedNode`：
 
 - `AddNodeContext`；
 - `AddBatchContext`；
 - `AddShadowBatchContext`；
 - clone、incremental staging 和 repository replacement 的最终写入路径。
 
-校验边界按当前代码契约划分：
+校验边界：
 
 | 场景 | 规则 |
 | --- | --- |
@@ -94,18 +105,30 @@ P0 完成后，Memory、SQLite 和 SQLite shadow/staging 的所有 Node 写入�
 
 校验失败必须发生在数据库写入前；Memory 和 SQLite 的错误分类、拒绝条件和事务行为保持一致。
 
+验收顺序：
+
+1. `graph_store` 单元测试；
+2. Memory/SQLite parity 测试；
+3. Shadow/staging 测试；
+4. `go test ./graph/graph_store ./graph/graph_memory ./graph/graph_sqlite`。
+
 ## P1：收口特殊持久化节点
 
 ### P1.1 Workspace root
 
-`codeindex/precontext/workspace.WorkspaceRootNodeID` 当前返回 `pkgws::...`，与图谱规范中“节点 ID 由 ToNode 生成”不一致。优先采用以下方案：
+`codeindex/precontext/workspace.WorkspaceRootNodeID` 当前返回 `pkgws::...`，与“节点 ID 由 ToNode 生成”的规范不一致。
+
+优先方案：
 
 ```text
 KindPackage + 稳定 Name + manifest FilePath + Language/Ecosys + Scope
     -> ToNode.ToNodeID()
 ```
 
-如果 workspace root 被证明只是查询投影而非真实图节点，则应移出 Node 表并改为显式投影对象；不能继续以特殊 opaque ID 伪装成普通 Node。
+备选方案：
+
+- 如果 workspace root 只是查询投影，则移出 Node 表并改为显式投影对象；
+- 不能继续以特殊 opaque ID 作为普通持久化 Node。
 
 ### P1.2 其他 synthetic 节点
 
@@ -115,7 +138,7 @@ KindPackage + 稳定 Name + manifest FilePath + Language/Ecosys + Scope
 - contract、route、dispatch 和跨仓库节点；
 - incremental clone/staging 和 graph replacement。
 
-每个真实 Node 都必须先构造完整结构字段，再调用 `CanonicalNodeID`，最后提交存储。目标重定向继续使用 `RetargetEdge + ReindexEdgesContext`。
+每个真实 Node 都必须先填充结构字段，再使用现有 ToNode 入口生成 ID，最后提交存储。目标重定向继续使用 `RetargetEdge + ReindexEdgesContext`。
 
 ## P2：整理 fixture 和存储测试契约
 
@@ -167,16 +190,17 @@ P2 不改变生产语义，只消除测试对 opaque Node ID 的隐式依赖：
 
 完成本方案需要同时满足：
 
-1. P0 API 和 round-trip/字段一致性测试完成；
-2. 生产 scoped graph 的全部 Node 写入口启用严格校验；
-3. `UNRS` 不存在于生产 Node 表，只存在于 unresolved Edge.To；
-4. workspace root 的 `pkgws::` 例外已转换或明确移出真实 Node 契约；
-5. 带 Scope 的生产 fixture 不再使用 opaque Node ID；
-6. Memory 与 SQLite parity、shadow、incremental 和 retarget 测试通过；
-7. `go test ./...`、`go vet ./...`、必要时 `go test -race ./...` 通过；
-8. 旧数据库明确要求重建，未增加迁移或兼容分支。
+1. 现有 ToNode、Node.InitID 和 ParseToNode 契约测试完成；
+2. `ValidatePersistedNode` 完成并覆盖字段、Scope、UNRS 和 opaque ID 校验；
+3. 生产 scoped graph 的全部 Node 写入口启用持久化校验；
+4. `UNRS` 不存在于生产 Node 表，只存在于 unresolved Edge.To；
+5. workspace root 的 `pkgws::` 例外已转换或明确移出真实 Node 契约；
+6. 带 Scope 的生产 fixture 不再使用 opaque Node ID；
+7. Memory 与 SQLite parity、shadow、incremental 和 retarget 测试通过；
+8. `go test ./...`、`go vet ./...`、必要时 `go test -race ./...` 通过；
+9. 旧数据库明确要求重建，未增加迁移或兼容分支。
 
 最终规则：
 
-> 生产 scoped graph 的真实节点必须由当前 Node 身份字段经过 ToNode 规范化生成 `NODE` ID；未解析目标只能作为完整 `UNRS` 边目标；opaque ID 仅允许存在于明确标注的 unscoped 测试或查询临时对象中。
+> 现有 ToNode 是唯一的节点 ID 编码器；生产 scoped graph 通过 `ValidatePersistedNode` 拒绝不一致、虚假或未解析 Node；未解析目标只能作为完整 `UNRS` 边目标；opaque ID 仅允许存在于明确标注的 unscoped 测试或查询临时对象中。
 

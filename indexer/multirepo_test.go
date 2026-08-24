@@ -18,6 +18,9 @@ import (
 
 // TestMultiRepo_SameWorkspace verifies cross-repo reference resolution within the same workspace.
 func TestMultiRepo_SameWorkspace(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 
 	// Repo A: defines backend API
@@ -87,6 +90,9 @@ func CallBackend() {}
 
 // TestMultiRepo_GlobalResolverBindsCrossRepoImport verifies that the shared resolver runs after all repositories are parsed.
 func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
@@ -141,6 +147,9 @@ func TestMultiRepo_GlobalResolverBindsCrossRepoImport(t *testing.T) {
 
 // TestMultiRepo_HTTPContractsMatchAcrossRepos verifies global matching of HTTP provider/consumer contracts within a shared workspace.
 func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
@@ -186,6 +195,9 @@ func TestMultiRepo_HTTPContractsMatchAcrossRepos(t *testing.T) {
 
 // TestMultiRepo_HTTPClientMatchesGinAcrossRepos verifies that a standard HTTP client matches a Gin route.
 func TestMultiRepo_HTTPClientMatchesGinAcrossRepos(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 	providerRepo := NewRepoFixture().SetGoMod("example.com/provider").AddGoFiles(map[string]string{
 		"routes.go": `package main
@@ -237,6 +249,9 @@ func fetchResource() {
 }
 
 func TestMultiRepo_HTTPConsumerVariantsMatchGinAcrossRepos(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository integration fixture in short mode")
+	}
 	tests := []struct {
 		name      string
 		consumer  string
@@ -321,6 +336,9 @@ func getResource(*gin.Context) {}`,
 
 // TestMultiRepo_DifferentWorkspaceIsolation verifies cross-workspace isolation.
 func TestMultiRepo_DifferentWorkspaceIsolation(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 
 	repoA := NewRepoFixture().
@@ -394,6 +412,9 @@ func requireContractTruthNode(t *testing.T, g *graph_memory.Graph, repo, role, c
 
 // TestMultiRepo_ConcurrentIndexing verifies correct indexing of multiple repositories.
 func TestMultiRepo_ConcurrentIndexing(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-repository integration fixture in short mode")
+	}
 	cfg := DefaultConfig()
 
 	// Create 4 repos with identical structure

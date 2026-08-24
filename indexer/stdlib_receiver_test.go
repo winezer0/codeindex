@@ -11,6 +11,9 @@ import (
 
 // TestIndexCtx_GoStdlibResponseWriterWrite verifies structured stdlib receiver resolution end to end.
 func TestIndexCtx_GoStdlibResponseWriterWrite(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping standard-library indexer fixture in short mode")
+	}
 	fixture := NewRepoFixture().
 		SetGoMod("example.com/httpaudit").
 		AddGoFiles(map[string]string{

@@ -17,6 +17,9 @@ import (
 
 // TestIndexCrossFileGoFixture verifies common cross-file Go call-chain shapes.
 func TestIndexCrossFileGoFixture(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping cross-file indexer fixture in short mode")
+	}
 	fixture := crossFileFixturePath(t)
 	idx, graph := NewIndexerForTest(t, DefaultConfig())
 	defer idx.Close()

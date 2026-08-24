@@ -17,6 +17,9 @@ import (
 )
 
 func TestIndexCtxIndexesNestedReposWithoutParentDuplication(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping nested-repository integration fixture in short mode")
+	}
 	root := t.TempDir()
 	writeNestedRepoFile(t, root, "go.mod", "module example.com/parent\n")
 	writeNestedRepoFile(t, root, "main.go", "package main\nfunc Parent() {}\n")
@@ -57,6 +60,9 @@ func TestIndexCtxIndexesNestedReposWithoutParentDuplication(t *testing.T) {
 }
 
 func TestIndexCtxTreatsLocalGoReplaceAsProjectOnly(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping nested-repository integration fixture in short mode")
+	}
 	root := t.TempDir()
 	writeNestedRepoFile(t, root, "go.mod", `module example.com/parent
 

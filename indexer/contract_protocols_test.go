@@ -12,6 +12,9 @@ import (
 
 // TestIndexCtx_GraphQLContractTruth verifies that GraphQL fields are precisely matched through the complete indexing pipeline.
 func TestIndexCtx_GraphQLContractTruth(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping contract integration fixture in short mode")
+	}
 	fixture := NewRepoFixture().AddFile("schema.graphql", `type Query {
   user(id: ID!): User
   users: [User]
@@ -33,6 +36,9 @@ func fetchUser() {}
 
 // TestIndexCtx_GRPCContractTruth verifies that proto providers and Go consumers are precisely matched through the complete indexing pipeline.
 func TestIndexCtx_GRPCContractTruth(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping contract integration fixture in short mode")
+	}
 	fixture := NewRepoFixture().AddFile("user.proto", `syntax = "proto3";
 package users;
 service UserService {

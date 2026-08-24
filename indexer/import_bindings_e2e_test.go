@@ -12,6 +12,9 @@ import (
 )
 
 func TestImportBindingsPersistAcrossGoPythonJavaScriptAndTypeScript(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-language import fixture in short mode")
+	}
 	tests := []struct {
 		name   string
 		file   string

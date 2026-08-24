@@ -41,6 +41,9 @@ type auditEvidence struct {
 
 // TestSupportedLanguageAuditEvidenceMatrix 固化生产索引器对已支持语言输出的审计证据能力。
 func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping supported-language audit fixture in short mode")
+	}
 	want := expectedAuditEvidence()
 	for _, fixture := range auditLanguageFixtures() {
 		t.Run(fixture.language, func(t *testing.T) {

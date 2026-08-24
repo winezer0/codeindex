@@ -449,6 +449,9 @@ func indexerGoWriteArtifacts(t *testing.T, outDir string, semanticEdges, resolve
 
 // TestIndexer_TestdataGo_DeltaEdges compares edge differences between Parser extraction and Resolver invocation
 func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping testdata indexer fixture in short mode")
+	}
 	repoRoot := indexerGoRepoRootDir(t)
 	absRoot := filepath.Join(repoRoot, "testdata", "go")
 

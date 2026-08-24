@@ -10,6 +10,9 @@ import (
 )
 
 func TestIndexedLanguageCallFlowMatrix(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexed multi-language flow fixture in short mode")
+	}
 	tests := []struct {
 		name         string
 		file         string
