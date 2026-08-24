@@ -37,6 +37,21 @@ func TestCodeindexStatusReportsGraphCountsAndCapabilities(t *testing.T) {
 	}
 }
 
+func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
+	edge := &basetypes.Edge{
+		From: "caller", To: "target", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
+		Meta: map[string]any{
+			basetypes.MetaSemanticSource: "java-lsp",
+			basetypes.MetaResolverReason: "speculative_dispatch",
+			basetypes.MetaSpeculative:    true,
+		},
+	}
+	got := edgeInfo(edge)
+	if got.Origin != basetypes.OriginSpeculative || got.SemanticSource != "java-lsp" || got.ResolverReason != "speculative_dispatch" || !got.Speculative {
+		t.Fatalf("edge info = %+v, want complete origin evidence", got)
+	}
+}
+
 func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 	svc := newTestService(t)
 

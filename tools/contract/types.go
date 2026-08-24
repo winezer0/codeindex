@@ -45,6 +45,9 @@ type EdgeInfo struct {
 	Vias             []string           `json:"vias,omitempty"`
 	Confidence       float64            `json:"confidence,omitempty"`
 	ConfidenceSource string             `json:"confidence_source,omitempty"`
+	SemanticSource   string             `json:"semantic_source,omitempty"`
+	ResolverReason   string             `json:"resolver_reason,omitempty"`
+	Speculative      bool               `json:"speculative,omitempty"`
 }
 
 // StatusResult describes the currently loaded graph database product.

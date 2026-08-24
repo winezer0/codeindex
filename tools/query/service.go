@@ -132,7 +132,29 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		Vias:             append([]string(nil), e.Vias...),
 		Confidence:       graphquery.EffectiveCallEdgeConfidence(e),
 		ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
+		SemanticSource:   edgeMetaString(e, basetypes.MetaSemanticSource),
+		ResolverReason:   edgeMetaString(e, basetypes.MetaResolverReason),
+		Speculative:      edgeMetaBool(e, basetypes.MetaSpeculative),
 	}
+}
+
+func edgeMetaString(edge *basetypes.Edge, key string) string {
+	if edge == nil || edge.Meta == nil {
+		return ""
+	}
+	value, ok := edge.Meta[key].(string)
+	if !ok {
+		return ""
+	}
+	return value
+}
+
+func edgeMetaBool(edge *basetypes.Edge, key string) bool {
+	if edge == nil || edge.Meta == nil {
+		return false
+	}
+	value, ok := edge.Meta[key].(bool)
+	return ok && value
 }
 
 func edgeInfos(edges []*basetypes.Edge, limit int, kinds map[basetypes.EdgeKind]bool) []toolscontract.EdgeInfo {
