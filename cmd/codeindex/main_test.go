@@ -251,6 +251,8 @@ func TestOutputJSON_File(t *testing.T) {
 	var decoded indexOutput
 	require.NoError(t, json.Unmarshal(data, &decoded))
 	assert.Greater(t, decoded.Summary.NodeCount, 0)
+	assert.Equal(t, decoded.Summary.NodeCount, decoded.Summary.GraphInvariants.NodeCount)
+	assert.Equal(t, decoded.Summary.EdgeCount, decoded.Summary.GraphInvariants.EdgeCount)
 }
 
 func TestOutputJSON_DefaultPath(t *testing.T) {

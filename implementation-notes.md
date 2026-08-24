@@ -1359,3 +1359,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Added strict dataset loading and validation, embedded baseline loading, and grouped evaluation by Origin, language, edge kind, and resolver reason.
 - Added `cmd/origin-calibration`; running `go run ./cmd/origin-calibration` emits the machine-readable TP/FP/FN, precision, recall, and calibration report.
 - Current baseline result is 11 samples, 7 expected relations, 5 observed relations, precision 1.0, recall 0.7143, with two unresolved-target false negatives. This is evidence for follow-up investigation, not a score change.
+
+## 2026-08-24 chain correctness evaluation
+
+- Added `qualitybaseline.ChainLabel` and `EvaluateChainCalibration` to separate chain existence accuracy from per-hop target accuracy.
+- Added `ChainHopsFromCallPath` so generated `graphquery.CallPath` results can be evaluated without rebuilding or rewriting edge evidence.
+- Added `ValidateGraphInvariants` and its context-aware snapshot wrapper for endpoint, edge-kind, Origin, unresolved reason, and low-confidence metadata contracts.
+- Added fixture tests for exact paths, wrong targets, false positives, missed chains, provenance violations, and unresolved boundaries.
+- This phase is intentionally local and report-only; no CI/CD gate or automatic merge blocking is enabled.

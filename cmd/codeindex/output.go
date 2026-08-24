@@ -12,6 +12,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/qualitybaseline"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/zaplogs"
@@ -26,14 +27,15 @@ type indexOutput struct {
 
 // indexSummary represents the indexing result summary.
 type indexSummary struct {
-	RepoPrefix      string                    `json:"repo_prefix,omitempty"`
-	NodeCount       int                       `json:"node_count"`
-	EdgeCount       int                       `json:"edge_count"`
-	FileCount       int                       `json:"file_count"`
-	EntryPointCount int                       `json:"entry_point_count,omitempty"`
-	DurationMs      int64                     `json:"duration_ms"`
-	IndexedAt       string                    `json:"indexed_at"`
-	Resolution      resolver.ResolutionReport `json:"resolution"`
+	RepoPrefix      string                               `json:"repo_prefix,omitempty"`
+	NodeCount       int                                  `json:"node_count"`
+	EdgeCount       int                                  `json:"edge_count"`
+	FileCount       int                                  `json:"file_count"`
+	EntryPointCount int                                  `json:"entry_point_count,omitempty"`
+	DurationMs      int64                                `json:"duration_ms"`
+	IndexedAt       string                               `json:"indexed_at"`
+	Resolution      resolver.ResolutionReport            `json:"resolution"`
+	GraphInvariants qualitybaseline.GraphInvariantReport `json:"graph_invariants"`
 }
 
 // nodeOutput represents the node JSON output structure.
@@ -95,6 +97,11 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 	if err != nil {
 		return fmt.Errorf("read graph nodes: %w", err)
 	}
+	allEdges, err := graph_store.ReadAllEdgesStrict(context.Background(), store)
+	if err != nil {
+		return fmt.Errorf("read graph edges for invariant check: %w", err)
+	}
+	out.Summary.GraphInvariants = qualitybaseline.ValidateGraphInvariants(nodes, allEdges)
 	out.Nodes = make([]nodeOutput, 0, len(nodes))
 	for _, n := range nodes {
 		if n == nil {
