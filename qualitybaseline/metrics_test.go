@@ -90,6 +90,36 @@ func TestSummarizeCandidates(t *testing.T) {
 	}
 }
 
+func TestEvaluateOriginCalibration(t *testing.T) {
+	labels := []OriginLabel{
+		{Origin: basetypes.OriginLSPResolved, Expected: true, Observed: true},
+		{Origin: basetypes.OriginTextMatched, Expected: true, Observed: false},
+		{Origin: basetypes.OriginSpeculative, Expected: false, Observed: true},
+	}
+	got := EvaluateOriginCalibration(labels)
+	want := OriginCalibration{Samples: 3, Expected: 2, Observed: 2, TruePositive: 1, FalsePositive: 1, FalseNegative: 1, Precision: 0.5, Recall: 0.5}
+	if got.Samples != want.Samples || got.Expected != want.Expected || got.Observed != want.Observed || got.TruePositive != want.TruePositive || got.FalsePositive != want.FalsePositive || got.FalseNegative != want.FalseNegative || got.Precision != want.Precision || got.Recall != want.Recall {
+		t.Fatalf("calibration = %#v, want summary %#v", got, want)
+	}
+	if got.ByOrigin[basetypes.OriginSpeculative].FalsePositive != 1 || got.ByOrigin[basetypes.OriginTextMatched].FalseNegative != 1 {
+		t.Fatalf("calibration bands = %#v", got.ByOrigin)
+	}
+	if err := ValidateOriginCalibration(got); err != nil {
+		t.Fatalf("ValidateOriginCalibration: %v", err)
+	}
+}
+
+func TestValidateOriginCalibrationRejectsUnknownOrigin(t *testing.T) {
+	calibration := OriginCalibration{ByOrigin: map[string]OriginCalibrationBand{"made_up": {Origin: "made_up"}}}
+	if err := ValidateOriginCalibration(calibration); err == nil {
+		t.Fatal("unknown origin must fail calibration validation")
+	}
+	known := OriginCalibration{ByOrigin: map[string]OriginCalibrationBand{basetypes.OriginUnknown: {Origin: basetypes.OriginUnknown, Score: 0}}}
+	if err := ValidateOriginCalibration(known); err != nil {
+		t.Fatalf("OriginUnknown is a valid calibration origin: %v", err)
+	}
+}
+
 func perfectMetrics(mode AnalysisMode, confirmed, combined, paths int) Metrics {
 	return Metrics{
 		Mode:                  mode,

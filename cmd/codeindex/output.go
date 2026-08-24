@@ -12,6 +12,8 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/zaplogs"
 )
 
@@ -24,13 +26,14 @@ type indexOutput struct {
 
 // indexSummary represents the indexing result summary.
 type indexSummary struct {
-	RepoPrefix      string `json:"repo_prefix,omitempty"`
-	NodeCount       int    `json:"node_count"`
-	EdgeCount       int    `json:"edge_count"`
-	FileCount       int    `json:"file_count"`
-	EntryPointCount int    `json:"entry_point_count,omitempty"`
-	DurationMs      int64  `json:"duration_ms"`
-	IndexedAt       string `json:"indexed_at"`
+	RepoPrefix      string                    `json:"repo_prefix,omitempty"`
+	NodeCount       int                       `json:"node_count"`
+	EdgeCount       int                       `json:"edge_count"`
+	FileCount       int                       `json:"file_count"`
+	EntryPointCount int                       `json:"entry_point_count,omitempty"`
+	DurationMs      int64                     `json:"duration_ms"`
+	IndexedAt       string                    `json:"indexed_at"`
+	Resolution      resolver.ResolutionReport `json:"resolution"`
 }
 
 // nodeOutput represents the node JSON output structure.
@@ -56,17 +59,21 @@ type nodeOutput struct {
 
 // edgeOutput represents the edge JSON output structure.
 type edgeOutput struct {
-	From        string         `json:"from"`
-	To          string         `json:"to"`
-	Kind        string         `json:"kind"`
-	SourceFile  string         `json:"source_file"`
-	Line        int            `json:"line"`
-	Origin      string         `json:"origin,omitempty"`
-	CrossRepo   bool           `json:"cross_repo,omitempty"`
-	Vias        []string       `json:"vias,omitempty"`
-	ReturnUsage string         `json:"return_usage,omitempty"`
-	Alias       string         `json:"alias,omitempty"`
-	Meta        map[string]any `json:"meta,omitempty"`
+	From           string         `json:"from"`
+	To             string         `json:"to"`
+	Kind           string         `json:"kind"`
+	SourceFile     string         `json:"source_file"`
+	Line           int            `json:"line"`
+	Origin         string         `json:"origin,omitempty"`
+	OriginScore    float64        `json:"origin_score"`
+	SemanticSource string         `json:"semantic_source,omitempty"`
+	ResolverReason string         `json:"resolver_reason,omitempty"`
+	Speculative    bool           `json:"speculative,omitempty"`
+	CrossRepo      bool           `json:"cross_repo,omitempty"`
+	Vias           []string       `json:"vias,omitempty"`
+	ReturnUsage    string         `json:"return_usage,omitempty"`
+	Alias          string         `json:"alias,omitempty"`
+	Meta           map[string]any `json:"meta,omitempty"`
 }
 
 // outputJSON serializes the indexing results as JSON.
@@ -80,6 +87,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			EntryPointCount: result.EntryPointCount,
 			DurationMs:      result.DurationMs,
 			IndexedAt:       time.Now().UTC().Format(time.RFC3339),
+			Resolution:      result.Resolution,
 		},
 	}
 
@@ -122,19 +130,7 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 		if e == nil {
 			continue
 		}
-		out.Edges = append(out.Edges, edgeOutput{
-			From:        e.From,
-			To:          e.To,
-			Kind:        string(e.Kind),
-			SourceFile:  e.SourceFile,
-			Line:        e.Line,
-			Origin:      e.Origin,
-			CrossRepo:   e.CrossRepo,
-			Vias:        append([]string(nil), e.Vias...),
-			ReturnUsage: e.MetaReturnUsage(),
-			Alias:       e.Alias,
-			Meta:        e.Meta,
-		})
+		out.Edges = append(out.Edges, edgeOutputFromEdge(e))
 	}
 
 	data, err := json.MarshalIndent(out, "", "  ")
@@ -152,6 +148,39 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 	}
 	zaplogs.Infof("json output written path=%s", outputPath)
 	return nil
+}
+
+func edgeOutputFromEdge(edge *basetypes.Edge) edgeOutput {
+	if edge == nil {
+		return edgeOutput{}
+	}
+	return edgeOutput{
+		From: edge.From, To: edge.To, Kind: string(edge.Kind), SourceFile: edge.SourceFile,
+		Line: edge.Line, Origin: edge.Origin, OriginScore: basetypes.OriginScore(edge.Origin),
+		SemanticSource: edgeMetaString(edge, basetypes.MetaSemanticSource),
+		ResolverReason: edgeMetaString(edge, basetypes.MetaResolverReason),
+		Speculative:    edgeMetaBool(edge, basetypes.MetaSpeculative), CrossRepo: edge.CrossRepo,
+		Vias: append([]string(nil), edge.Vias...), ReturnUsage: edge.MetaReturnUsage(), Alias: edge.Alias, Meta: edge.Meta,
+	}
+}
+
+func edgeMetaString(edge *basetypes.Edge, key string) string {
+	if edge == nil || edge.Meta == nil {
+		return ""
+	}
+	value, ok := edge.Meta[key].(string)
+	if !ok {
+		return ""
+	}
+	return value
+}
+
+func edgeMetaBool(edge *basetypes.Edge, key string) bool {
+	if edge == nil || edge.Meta == nil {
+		return false
+	}
+	value, ok := edge.Meta[key].(bool)
+	return ok && value
 }
 
 func jsonOutputPath(path string) string {

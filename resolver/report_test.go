@@ -29,11 +29,21 @@ func TestBuildResolutionReport(t *testing.T) {
 	require.Equal(t, 1, report.ByResolverReason["text_match"])
 	require.Equal(t, 1, report.ByResolverReason["speculative_dispatch"])
 	require.Equal(t, 0.75, report.ResolutionRate())
+	require.Equal(t, 0.25, report.SpeculativeRate())
+	require.Equal(t, 0.0, report.MetadataViolationRate())
+	require.Equal(t, 2.0/3.0, report.LowConfidenceResolvedRate())
 	require.Equal(t, 1, report.ByConfidenceBand[confidenceBandHigh])
 	require.Equal(t, 0, report.ByConfidenceBand[confidenceBandMedium])
 	require.Equal(t, 3, report.ByConfidenceBand[confidenceBandLow])
 	require.Equal(t, 1, report.ByOrigin[basetypes.OriginLSPResolved])
 	require.Equal(t, 2, report.ByOrigin[basetypes.OriginTextMatched])
+}
+
+func TestResolutionReportRatesHandleEmptyReport(t *testing.T) {
+	var report ResolutionReport
+	require.Zero(t, report.SpeculativeRate())
+	require.Zero(t, report.MetadataViolationRate())
+	require.Zero(t, report.LowConfidenceResolvedRate())
 }
 
 // TestResolutionReportEmpty verifies that an empty graph report has stable zero values and resolution rate.

@@ -37,6 +37,28 @@ func (report ResolutionReport) ResolutionRate() float64 {
 	return float64(report.ResolvedRelations) / float64(report.TotalRelations)
 }
 
+// SpeculativeRate returns the share of non-import relations marked speculative.
+func (report ResolutionReport) SpeculativeRate() float64 {
+	return report.rate(report.SpeculativeRelations, report.TotalRelations)
+}
+
+// MetadataViolationRate returns the share of relations missing required low-confidence metadata.
+func (report ResolutionReport) MetadataViolationRate() float64 {
+	return report.rate(report.MetadataViolations, report.TotalRelations)
+}
+
+// LowConfidenceResolvedRate returns the share of resolved relations below the low-confidence threshold.
+func (report ResolutionReport) LowConfidenceResolvedRate() float64 {
+	return report.rate(report.LowConfidenceResolved, report.ResolvedRelations)
+}
+
+func (report ResolutionReport) rate(numerator, denominator int) float64 {
+	if denominator == 0 {
+		return 0
+	}
+	return float64(numerator) / float64(denominator)
+}
+
 // Merge combines another report for multi-repository indexing aggregation.
 func (report *ResolutionReport) Merge(other ResolutionReport) {
 	if report.ByOrigin == nil {

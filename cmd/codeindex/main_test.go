@@ -188,6 +188,7 @@ func TestOutputJSON_Marshal(t *testing.T) {
 			EdgeCount:  result.EdgeCount,
 			FileCount:  result.FileCount,
 			DurationMs: result.DurationMs,
+			Resolution: result.Resolution,
 		},
 	}
 	for _, n := range graph_testutil.AllNodes(t, context.Background(), g) {
@@ -211,7 +212,21 @@ func TestOutputJSON_Marshal(t *testing.T) {
 	var decoded indexOutput
 	require.NoError(t, json.Unmarshal(data, &decoded))
 	assert.Equal(t, out.Summary.NodeCount, decoded.Summary.NodeCount)
+	assert.Equal(t, out.Summary.Resolution.TotalRelations, decoded.Summary.Resolution.TotalRelations)
 	assert.Equal(t, len(out.Nodes), len(decoded.Nodes))
+}
+
+func TestEdgeOutputIncludesOriginEvidence(t *testing.T) {
+	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{
+		basetypes.MetaSemanticSource: "java-lsp",
+		basetypes.MetaResolverReason: "speculative_dispatch",
+		basetypes.MetaSpeculative:    true,
+	}}
+	got := edgeOutputFromEdge(edge)
+	assert.Equal(t, 0.2, got.OriginScore)
+	assert.Equal(t, "java-lsp", got.SemanticSource)
+	assert.Equal(t, "speculative_dispatch", got.ResolverReason)
+	assert.True(t, got.Speculative)
 }
 
 func TestOutputJSON_File(t *testing.T) {
