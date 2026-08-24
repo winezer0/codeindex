@@ -21,6 +21,14 @@ var weakOriginBudgets = map[string]map[string]int{
 	basetypes.OriginSpeculative: {
 		"go": 0,
 	},
+	basetypes.OriginASTInferredFallback: {
+		"cpp":        0,
+		"go":         0,
+		"java":       0,
+		"js":         0,
+		"rust":       0,
+		"typescript": 0,
+	},
 }
 
 // requireResolvedQualityBudget verifies confirmed edges and validates unresolved boundaries separately.
@@ -35,6 +43,9 @@ func requireResolvedQualityBudget(t *testing.T, lang string, edges []*basetypes.
 		requireNoUnresolvedEndpoint(t, lang, edge)
 		requireNoContainsExternalModule(t, lang, edge)
 		requireSpeculativeMetadata(t, lang, edge)
+		if !basetypes.IsResolvedTarget(edge.To) {
+			continue
+		}
 		if !isWeakOrigin(edge.Origin) {
 			continue
 		}
@@ -74,14 +85,16 @@ func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.
 	require.Failf(t, "contains edge must not target external module", "%s: %s", lang, weakOriginSample(edge))
 }
 
-// requireSpeculativeMetadata verifies that speculative edges carry explainable metadata.
+// requireSpeculativeMetadata verifies that every low-confidence edge carries explainable metadata.
 func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
-	if edge.Origin != basetypes.OriginSpeculative {
+	speculative, _ := edge.Meta[basetypes.MetaSpeculative].(bool)
+	if basetypes.OriginScore(edge.Origin) > 0.4 && !speculative {
 		return
 	}
 	require.NotNil(t, edge.Meta, "speculative edge must carry meta for %s: %s", lang, weakOriginSample(edge))
-	require.Equal(t, true, edge.Meta[basetypes.MetaSpeculative], "speculative edge must set MetaSpeculative for %s: %s", lang, weakOriginSample(edge))
+	require.LessOrEqual(t, basetypes.OriginScore(edge.Origin), 0.4, "low-confidence edge must not exceed score threshold for %s: %s", lang, weakOriginSample(edge))
+	require.Equal(t, true, speculative, "low-confidence edge must set MetaSpeculative for %s: %s", lang, weakOriginSample(edge))
 	require.NotEmpty(t, edge.Meta[basetypes.MetaResolverReason], "speculative edge must explain resolver_reason for %s: %s", lang, weakOriginSample(edge))
 }
 

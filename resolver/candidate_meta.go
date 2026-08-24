@@ -47,14 +47,27 @@ func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, 
 
 // clearResolvedParserMeta clears stale parser resolver markers after exact resolution.
 func clearResolvedParserMeta(e *basetypes.Edge) bool {
-	if e == nil || e.Origin != basetypes.OriginASTResolved || e.Meta == nil {
+	if e == nil {
 		return false
 	}
-	if e.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCrossFileOrDynamic {
-		return false
+	changed := false
+	if e.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedTarget(e.To) {
+		e.Origin = basetypes.OriginASTInferred
+		changed = true
 	}
-	delete(e.Meta, basetypes.MetaResolverReason)
-	return true
+	if e.Meta == nil || basetypes.OriginScore(e.Origin) <= 0.4 {
+		return changed
+	}
+	if e.Meta[basetypes.MetaSpeculative] == true {
+		delete(e.Meta, basetypes.MetaSpeculative)
+		changed = true
+	}
+	if (e.Origin == basetypes.OriginASTResolved || e.Origin == basetypes.OriginLSPResolved) &&
+		e.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonCrossFileOrDynamic {
+		delete(e.Meta, basetypes.MetaResolverReason)
+		changed = true
+	}
+	return changed
 }
 
 // clearResolvedParserMetaAll clears stale parser markers and returns the changed edges.

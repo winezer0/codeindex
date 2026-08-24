@@ -69,6 +69,9 @@ func TestGuardCrossPackageCallsPersistsRollback(t *testing.T) {
 	if got.Origin != basetypes.OriginSpeculative {
 		t.Fatalf("persisted rollback = %#v", got)
 	}
+	if got.Meta[basetypes.MetaSpeculative] != true || got.Meta[basetypes.MetaResolverReason] != basetypes.ResolverReasonCrossFileOrDynamic {
+		t.Fatalf("persisted rollback metadata = %#v", got.Meta)
+	}
 }
 
 func TestResolveLanguageBuiltinsPersistsRewriteAttributes(t *testing.T) {

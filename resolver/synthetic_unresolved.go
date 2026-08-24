@@ -35,10 +35,26 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		return false
 	}
 	e.Source = source
-	e.Origin = basetypes.OriginASTInferred
-	markSyntheticEdge(e, basetypes.ResolverReasonCrossFileOrDynamic)
+	e.Origin = syntheticOrigin(e.Kind)
+	markSyntheticEdge(e, syntheticResolverReason(e.Kind))
 	annotateSyntheticCandidates(ctx, e, targetName, nodeKind)
 	return true
+}
+
+// syntheticOrigin classifies unresolved synthetic edges by evidence shape rather than provider identity.
+func syntheticOrigin(kind basetypes.EdgeKind) string {
+	if kind == basetypes.EdgeReads {
+		return basetypes.OriginSpeculative
+	}
+	return basetypes.OriginASTInferredFallback
+}
+
+// syntheticResolverReason explains whether an unresolved synthetic edge is dynamic or structurally incomplete.
+func syntheticResolverReason(kind basetypes.EdgeKind) string {
+	if kind == basetypes.EdgeReads {
+		return basetypes.ResolverReasonCrossFileOrDynamic
+	}
+	return basetypes.ResolverReasonUnresolvedTarget
 }
 
 func (r *Resolver) resolveSyntheticTypeRelation(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) bool {

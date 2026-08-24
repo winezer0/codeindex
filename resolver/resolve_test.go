@@ -223,6 +223,7 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 		Origin: basetypes.OriginASTResolved,
 		Meta: map[string]any{
 			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
+			basetypes.MetaSpeculative:    true,
 		},
 	}
 	store.AddBatchContext(context.Background(),
@@ -239,6 +240,9 @@ func TestResolveAll_ClearsParserMetaFromAlreadyResolvedEdge(t *testing.T) {
 	resolved := findEdge(store, "fn_caller", "fn_target", basetypes.EdgeCalls)
 	if _, ok := resolved.Meta[basetypes.MetaResolverReason]; ok {
 		t.Fatalf("already resolved edge retained resolver reason: %v", resolved.Meta)
+	}
+	if _, ok := resolved.Meta[basetypes.MetaSpeculative]; ok {
+		t.Fatalf("already resolved edge retained speculative marker: %v", resolved.Meta)
 	}
 }
 

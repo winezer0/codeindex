@@ -64,7 +64,7 @@ func TestEngine_FlowBetween_UsesSharedConfidencePolicy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("origin-filtered flow: %v", err)
 	}
-	if len(allowed) != 1 || allowed[0].Confidence != basetypes.OriginScore(basetypes.OriginTextMatched)*basetypes.OriginScore(basetypes.OriginASTResolved) {
+	if len(allowed) != 1 || allowed[0].Confidence != basetypes.OriginScore(basetypes.OriginTextMatched) {
 		t.Fatalf("origin-filtered flow = %+v, want one derived path", allowed)
 	}
 }

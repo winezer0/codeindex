@@ -1324,3 +1324,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `tools/query.Service` and `graphquery.DispatchProjector` now compare the complete revision before reusing a query/projection engine. `DispatchProjector.Revision()` remains only a projection diagnostic accessor; it is not the cache decision.
 - mgsast's CodeIndex adapter creates a query session per context read session and does not retain a cross-session projection cache. No redundant mgsast cache layer was added; the adapter inherits codeindex's unified revision boundary.
 - Added unit coverage for revision input sensitivity and contract snapshot round trips. The focused codeindex test run passed except for the pre-existing JavaScript/TypeScript SCIP fixture failures in indexer tests.
+
+## 2026-08-24 low-confidence Origin contract
+
+- Added `OriginASTInferredFallback=0.35` for AST-structured edges whose target remains unresolved. Dynamic/reflective synthetic edges use `OriginSpeculative=0.2`; `OriginASTInferred=0.7` is no longer used for this low-confidence fallback.
+- Removed provider-name heuristics from `OriginForEdgeEvidence`. `semantic_source` remains provider provenance only; semantic providers must persist an authoritative `Origin` explicitly.
+- Unresolved parser edges and resolver-generated synthetic edges now carry `MetaSpeculative=true` and a non-empty `resolver_reason`. Exact retargeting clears stale speculative markers and promotes a resolved fallback to `OriginASTInferred`.
+- Added `ResolverReasonSpeculativeDispatch` for resolver-created dynamic dispatch candidates. Candidate evidence remains metadata and does not upgrade Origin by itself.
+- Unified data-flow and call-path confidence aggregation to the minimum `OriginScore` on the path. Algorithmic pruning penalties remain separate from Origin quality.
+- The quality gate now validates low-confidence metadata before counting unresolved boundaries; multi-language delta, resolver, pipeline, graphquery, dataflow, parser basetypes, and semantic focused tests passed.

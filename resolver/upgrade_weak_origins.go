@@ -51,6 +51,9 @@ func setInferredOrigin(edge *basetypes.Edge, reason string) {
 		return
 	}
 	edge.Origin = basetypes.OriginASTInferred
+	if edge.Meta != nil {
+		delete(edge.Meta, basetypes.MetaSpeculative)
+	}
 	setResolverReason(edge, reason)
 }
 

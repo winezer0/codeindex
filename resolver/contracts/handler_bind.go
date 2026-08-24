@@ -130,7 +130,7 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 		Kind:       basetypes.EdgeProvides,
 		SourceFile: contractNode.FilePath,
 		Line:       contractNode.StartLine,
-		Origin:     basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, confidence, ""),
+		Origin:     basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, confidence),
 		Vias:       []string{basetypes.ViaContracts},
 		Meta: map[string]any{
 			basetypes.MetaContractID:     contractNode.Meta[basetypes.MetaContractID],

@@ -30,6 +30,14 @@ func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo str
 	if !changed {
 		return false
 	}
+	if basetypes.IsResolvedTarget(newTo) {
+		if edge.Origin == basetypes.OriginASTInferredFallback {
+			edge.Origin = basetypes.OriginASTInferred
+		}
+		if basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginTextMatched) && edge.Meta != nil {
+			delete(edge.Meta, basetypes.MetaSpeculative)
+		}
+	}
 	ctx.pendingReindexes = append(ctx.pendingReindexes, reindex)
 	if ctx.retargetedEdges == nil {
 		ctx.retargetedEdges = make(map[*basetypes.Edge]struct{})

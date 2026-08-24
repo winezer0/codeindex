@@ -578,6 +578,15 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 	if _, err := passes.NormalizeExternalCallProvenance(runCtx, r.graph); err != nil {
 		return count, err
 	}
+	finalEdges, err := graph_store.ReadAllEdgesStrict(runCtx, r.graph)
+	if err != nil {
+		return count, err
+	}
+	for _, edge := range clearResolvedParserMetaAll(finalEdges) {
+		if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
+			return count, err
+		}
+	}
 	if _, err := r.cleanupOrphanSyntheticNodes(runCtx); err != nil {
 		return count, err
 	}

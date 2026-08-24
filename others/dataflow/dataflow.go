@@ -109,8 +109,7 @@ func edgeOrigin(e *basetypes.Edge) string {
 	if e.Origin != "" {
 		return e.Origin
 	}
-	src, _ := e.Meta[basetypes.MetaSemanticSource].(string)
-	return basetypes.OriginForEdgeEvidence(e.Kind, 0, src)
+	return basetypes.OriginForEdgeEvidence(e.Kind, 0)
 }
 
 // rankPaths 原地排序路径，优先级规则：
@@ -149,11 +148,13 @@ func confidenceFromEdges(edges []EdgeStep) float64 {
 	if len(edges) == 0 {
 		return 1
 	}
-	prod := 1.0
+	confidence := 1.0
 	for _, e := range edges {
-		prod *= confidenceFromOrigin(e.Origin, e.Kind)
+		if score := confidenceFromOrigin(e.Origin, e.Kind); score < confidence {
+			confidence = score
+		}
 	}
-	return prod
+	return confidence
 }
 
 // confidenceFromOrigin 单条边分层→置信分映射，复用底层basetypes统一权重规则，保证数据流/调用路径置信度计算标准一致

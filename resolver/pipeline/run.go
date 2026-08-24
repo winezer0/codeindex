@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/resolver/crossrepo"
 	"github.com/winezer0/codeindex/resolver/dataflow"
 	"github.com/winezer0/codeindex/resolver/passes"
+	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/zaplogs"
 )
 
@@ -136,10 +137,71 @@ func Run(input Input) (Result, error) {
 	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(ctx, r.Graph()) }); err != nil {
 		return result, err
 	}
+	if err := normalizeFinalEdgeConfidence(ctx, input.Graph); err != nil {
+		return result, err
+	}
 	if result.CallFilter.FilteredCallsTotal > 0 {
 		zaplogs.Debugf("Filtered low-value calls: calls=%d related_edges=%d cleanup_skipped=%d", result.CallFilter.FilteredCallsTotal, result.CallFilter.FilteredRelatedEdgesTotal, result.CallFilter.CleanupSkipped)
 	}
 	return result, nil
+}
+
+// normalizeFinalEdgeConfidence closes the pipeline after late speculative passes.
+// It prevents a stronger Origin from retaining a stale speculative marker and
+// ensures unresolved low-confidence origins remain explainable.
+func normalizeFinalEdgeConfidence(ctx context.Context, graph graph_store.ContextGraphWriter) error {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
+	if err != nil {
+		return err
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		changed := false
+		if edge.Origin == basetypes.OriginASTInferredFallback && basetypes.IsResolvedTarget(edge.To) {
+			edge.Origin = basetypes.OriginASTInferred
+			changed = true
+		}
+		if basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginTextMatched) {
+			if edge.Meta != nil {
+				if _, ok := edge.Meta[basetypes.MetaSpeculative]; ok {
+					delete(edge.Meta, basetypes.MetaSpeculative)
+					changed = true
+				}
+			}
+			if changed {
+				if err := graph.PersistEdgeAttributesContext(ctx, edge); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if edge.Origin != basetypes.OriginASTInferredFallback && edge.Origin != basetypes.OriginSpeculative {
+			continue
+		}
+		if edge.Meta == nil {
+			edge.Meta = make(map[string]any)
+		}
+		if edge.Meta[basetypes.MetaSpeculative] != true {
+			edge.Meta[basetypes.MetaSpeculative] = true
+			changed = true
+		}
+		if _, ok := edge.Meta[basetypes.MetaResolverReason]; !ok {
+			reason := basetypes.ResolverReasonUnresolvedTarget
+			if edge.Origin == basetypes.OriginSpeculative {
+				reason = basetypes.ResolverReasonCrossFileOrDynamic
+			}
+			edge.Meta[basetypes.MetaResolverReason] = reason
+			changed = true
+		}
+		if changed {
+			if err := graph.PersistEdgeAttributesContext(ctx, edge); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // RunCrossRepoFinalize performs multi-repository global resolution finalization, handling only cross-repo binding and global guards.
