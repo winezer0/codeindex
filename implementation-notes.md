@@ -1406,4 +1406,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `ToNode.Method` remains an unresolved-edge lookup field only. Materialized method nodes use `Name` and `QualName`; `Method`, `ImportType`, `Alias`, `Version`, and `PosIndex` are not reconstructed from `Node.Meta`.
 - Parser canonicalization runs after endpoint enrichment. Resolver receiver handling now follows Go parameter type evidence, unique composition candidates, same-file standard-library imports, and cross-package method-set promotion without weakening the strict persisted identity contract.
 - Java/Kotlin Runtime, Go standard-library receivers, TypeScript boundaries, cross-file truth fixtures, and graphquery/WorkspaceRoot persistence paths have regression coverage.
-- Remaining work is acceptance and layered commits only. No P3 production algorithm or database migration is introduced; old databases must be rebuilt.
+- Acceptance and layered commits are complete. No P3 production algorithm or database migration was introduced; old databases must be rebuilt.
