@@ -11,6 +11,8 @@
 
 - 2026-08-25: Converged parser structural, syntax, and flow indexing into `FileFactIndex`. Structural lookup methods and the former `SyntaxNodeIndex` now live under the unified file index; the syntax-node table remains only as an internal sub-index, while mutable `FlowFactBuilder` data is frozen into `FileFactIndex.Flow` after stages complete and normalized import bindings are frozen into the syntax view. Added lightweight declarations, scopes, identifiers/literals, annotations, comments, and import-alias facts without retaining source or AST copies. Removed `FileAnalysisIndex`, `FlowFactCache`, and all compatibility access paths. Parser full tests pass (2373 tests across 61 packages). The current FileFactIndex build benchmark is 4.31 ms/op, 1.04 MB/op, 15,000 allocs/op on the development machine; remaining work is to migrate duplicate language-specific walks and compare against pre-migration baselines.
 
+- 2026-08-25: Removed the remaining C#/PHP syntax-index fallback walks. Language helpers now consume `FileFactIndex.Syntax.Nodes`; focused helper tests explicitly construct the file index. Parser full tests remain green (2373 tests across 61 packages).
+
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
 ## 2026-08-21 P0 validation and atomic retargeting
