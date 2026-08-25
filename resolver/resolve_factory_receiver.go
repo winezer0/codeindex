@@ -288,19 +288,28 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		ArgCount:   spec.argCount,
 		IsResolved: true,
 	}
-	node.ArgCount = spec.argCount
-	node.ID = toNode.ToNodeID()
-	if ctx.nodeByID[node.ID] == nil {
-		if err := r.graph.AddNodeContext(ctx.context, node); err != nil {
-			return false, err
-		}
-		ctx.nodeByID[node.ID] = node
+	persisted, err := graph_store.MaterializeResolvedNode(toNode)
+	if err != nil {
+		return false, err
 	}
-	if !queueResolverRetarget(ctx, edge, node.ID) {
-		return false, nil
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, persisted, fallback); err != nil {
+		return false, err
 	}
+	persisted.Source = node.Source
+	persisted.Meta = node.Meta
+	persisted.InitID()
 	edge.Source = spec.source
 	edge.Origin = spec.origin
+	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
+		return false, err
+	}
+	changed := queueResolverRetarget(ctx, edge, persisted.ID)
+	if !changed {
+		if err := r.graph.PersistEdgeAttributesContext(ctx.context, edge); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
 	return true, nil
 }
 

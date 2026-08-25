@@ -63,15 +63,16 @@ func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.Contex
 			continue
 		}
 		tn.Method = ""
-		canonID := tn.ToNodeID()
-		if err := ensureLanguageBuiltinNode(ctx, g, tn, canonID); err != nil {
+		node, err := materializeLanguageBuiltinNode(ctx, g, e.From, tn)
+		if err != nil {
 			return count, stats, err
 		}
+		canonID := node.ID
 		if e.To == canonID {
 			continue
 		}
 		e.Origin = basetypes.OriginASTResolved
-		changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
+		changed, err := graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, node, e)
 		if err != nil {
 			return count, stats, err
 		}
@@ -170,27 +171,22 @@ func simpleBuiltinType(name string) string {
 	return strings.TrimSpace(name)
 }
 
-func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, canonID string) error {
-	node, err := graph_store.ReadNodeStrict(ctx, g, canonID)
+func materializeLanguageBuiltinNode(ctx context.Context, g graph_store.ContextGraphWriter, fallbackID string, tn basetypes.ToNode) (*basetypes.Node, error) {
+	fallback, err := graph_store.ReadNodeStrict(ctx, g, fallbackID)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if node != nil {
-		return nil
+	node, err := graph_store.MaterializeResolvedNode(tn)
+	if err != nil {
+		return nil, err
 	}
-	return g.AddNodeContext(ctx, &basetypes.Node{
-		ID:       canonID,
-		Kind:     tn.NodeKind,
-		Name:     tn.Name,
-		TypeName: tn.TypeName,
-		PkgName:  tn.PkgName,
-		Language: tn.Language,
-		Ecosys:   tn.Ecosys,
-		ArgCount: tn.ArgCount,
-		Meta: map[string]any{
-			basetypes.MetaBuiltin: true,
-		},
-	})
+	registry, _ := g.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
+		return nil, err
+	}
+	node.InitID()
+	node.Meta = map[string]any{basetypes.MetaBuiltin: true}
+	return node, nil
 }
 
 func callerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {

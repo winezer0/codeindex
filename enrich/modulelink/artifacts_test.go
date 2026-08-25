@@ -18,14 +18,14 @@ func TestBuildGraphArtifacts(t *testing.T) {
 
 	nodes, edges := BuildGraphArtifacts("go.mod", specs)
 
-	if len(nodes) != 2 {
-		t.Fatalf("expected 2 unique nodes, got %d", len(nodes))
+	if len(nodes) != 3 {
+		t.Fatalf("expected manifest plus 2 unique nodes, got %d", len(nodes))
 	}
 	if len(edges) != 3 {
 		t.Fatalf("expected 3 edges, got %d", len(edges))
 	}
 	for _, edge := range edges {
-		if edge.From != "go.mod" || edge.Kind != basetypes.EdgeDependsOnModule {
+		if edge.Kind != basetypes.EdgeDependsOnModule || basetypes.ParseToNode(edge.From).NodeKind != basetypes.KindFile {
 			t.Fatalf("unexpected edge: %+v", edge)
 		}
 	}
@@ -54,7 +54,7 @@ func TestBuildWorkspaceArtifacts(t *testing.T) {
 	}
 	got := []string{edges[0].To, edges[1].To}
 	sort.Strings(got)
-	if got[0] != "packages/a/package.json" || got[1] != "packages/b/package.json" {
+	if basetypes.ParseToNode(got[0]).NodeKind != basetypes.KindFile || basetypes.ParseToNode(got[1]).NodeKind != basetypes.KindFile {
 		t.Fatalf("unexpected targets: %v", got)
 	}
 }

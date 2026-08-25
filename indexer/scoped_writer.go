@@ -152,14 +152,26 @@ func normalizeScopedEdge(edge *basetypes.Edge, repoPrefix, workspaceID string) e
 	if edge == nil {
 		return nil
 	}
-	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, ".")
-	if err != nil {
-		return err
+	// Edge scope belongs to its canonical source node. Targets may belong to a
+	// nested or another project scope, so never force them into the root scope.
+	from := basetypes.ParseToNode(edge.From)
+	scopeID := from.ScopeID
+	projectID := from.ProjectID
+	if scopeID == "" {
+		var err error
+		scopeID, err = scope.BuildScopeID(workspaceID, repoPrefix, ".")
+		if err != nil {
+			return err
+		}
+		projectID = "."
+		if target := basetypes.ParseToNode(edge.To); target.ID != "" && target.ScopeID != scopeID {
+			edge.To = basetypes.RescopeToNodeID(edge.To, scopeID)
+		}
 	}
-	if target := basetypes.ParseToNode(edge.To); target.ID != "" && target.ScopeID != scopeID {
-		edge.To = basetypes.RescopeToNodeID(edge.To, scopeID)
+	if projectID == "" {
+		projectID = "."
 	}
-	applyScopeMeta(&edge.Meta, repoPrefix, workspaceID, ".", scopeID)
+	applyScopeMeta(&edge.Meta, repoPrefix, workspaceID, projectID, scopeID)
 	return nil
 }
 

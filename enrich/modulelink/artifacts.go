@@ -16,8 +16,10 @@ func BuildGraphArtifacts(filePath string, specs []manifest.Spec) ([]*basetypes.N
 	}
 	filePath = filepath.ToSlash(filePath)
 	seen := make(map[string]struct{}, len(specs))
-	nodes := make([]*basetypes.Node, 0, len(specs))
+	nodes := make([]*basetypes.Node, 0, len(specs)+1)
 	edges := make([]*basetypes.Edge, 0, len(specs))
+	manifestNode := basetypes.ToNode{NodeKind: basetypes.KindFile, Name: filepath.Base(filePath), FilePath: filePath, IsResolved: true}
+	nodes = append(nodes, &basetypes.Node{ID: manifestNode.ToNodeID(), Kind: basetypes.KindFile, Name: manifestNode.Name, FilePath: filePath})
 	for _, spec := range specs {
 		id := manifest.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version)
 		if _, ok := seen[id]; !ok {
@@ -46,13 +48,14 @@ func moduleNode(filePath string, spec manifest.Spec, id string) *basetypes.Node 
 		PkgName:  spec.Path,
 		FilePath: filePath,
 		Language: spec.Ecosystem,
+		Version:  spec.Version,
 		Meta:     meta,
 	}
 }
 
 func dependencyEdge(filePath string, spec manifest.Spec, id string) *basetypes.Edge {
 	return &basetypes.Edge{
-		From:       filePath,
+		From:       basetypes.ToNode{NodeKind: basetypes.KindFile, Name: filepath.Base(filePath), FilePath: filePath, IsResolved: true}.ToNodeID(),
 		To:         id,
 		Kind:       basetypes.EdgeDependsOnModule,
 		SourceFile: filePath,
@@ -89,9 +92,10 @@ func BuildWorkspaceArtifacts(m *workspace.WorkspaceManifest, members []workspace
 }
 
 func workspaceMemberEdge(rootID string, m *workspace.WorkspaceManifest, member workspace.WorkspaceMember) *basetypes.Edge {
+	memberPath := filepath.ToSlash(member.ManifestPath)
 	return &basetypes.Edge{
 		From:       rootID,
-		To:         member.ManifestPath,
+		To:         workspaceMemberNodeID(memberPath),
 		Kind:       basetypes.EdgePackageWorkspaceMember,
 		SourceFile: filepath.ToSlash(m.ManifestPath),
 		Origin:     basetypes.OriginASTResolved,
@@ -100,6 +104,15 @@ func workspaceMemberEdge(rootID string, m *workspace.WorkspaceManifest, member w
 			basetypes.MetaMemberDir: member.Dir,
 		},
 	}
+}
+
+func workspaceMemberNodeID(path string) string {
+	return basetypes.ToNode{NodeKind: basetypes.KindFile, Name: filepath.Base(path), FilePath: path, IsResolved: true}.ToNodeID()
+}
+
+func workspaceMemberNode(path string) *basetypes.Node {
+	path = filepath.ToSlash(path)
+	return &basetypes.Node{ID: workspaceMemberNodeID(path), Kind: basetypes.KindFile, Name: filepath.Base(path), FilePath: path}
 }
 
 func manifestLanguage(manifestPath string) string {

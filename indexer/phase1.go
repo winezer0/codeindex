@@ -142,7 +142,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 			idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
 			return
 		}
-		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges, Timing: cr.Timing}
+		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges, PendingDataflowFacts: cr.PendingDataflowFacts, Timing: cr.Timing}
 		if cr.HasParseErr {
 			parseErrs++
 		}
@@ -154,6 +154,10 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 			return
 		}
 	}
+	// Extractors and crash-pool transport may append raw edges directly. Run
+	// parser normalization before scope rewriting; it must not create synthetic
+	// nodes or detach dataflow edges.
+	result.NormalizeEdges()
 	timing.extract = time.Since(extractStarted)
 	timing.parser = result.Timing
 	defer releaseResultTree(result)
@@ -169,6 +173,9 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	}, result)
 
 	synthesis.AppendFile(ctx, relPath, lang, src, result, pc)
+	// Supplementary synthesis can append edges after the parser normalization
+	// pass; normalize again before scope rewriting.
+	result.NormalizeEdges()
 
 	entryPointCount := idx.detectEntrypoints(relPath, lang, src, result)
 
@@ -182,6 +189,18 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 			res.ScopeRepairCount += repairs.Total()
 			res.ScopeRepairStats.Add(repairs)
 		})
+	}
+	// Scope rewriting can reintroduce parser-only target extensions on edges
+	// synthesized after the first normalization pass. Cross the persistence
+	// boundary only after scope is complete: materialize the small approved
+	// endpoint whitelist, then detach unresolved-source dataflow facts.
+	result.NormalizeEdges()
+	result.MaterializePersistedEndpoints()
+	basetypes.CanonicalizeKnownNodeEndpoints(result)
+	result.DetachPendingDataflowFacts()
+	if err := idx.addPendingDataflowFacts(ctx, result.PendingDataflowFacts); err != nil {
+		idx.recordParseFailure(res, relPath, err)
+		return
 	}
 	if err := beforeAddBatchScopeCheck(result, pc); err != nil {
 		idx.updateIndexResult(func() {

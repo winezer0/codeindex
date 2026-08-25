@@ -30,6 +30,10 @@ var ErrPersistedNodeUnresolved = errors.New("persisted node ID is unresolved")
 // ErrPersistedNodeFields identifies fields that disagree with the canonical node ID.
 var ErrPersistedNodeFields = errors.New("persisted node fields do not match node ID")
 
+// ErrPersistedEdgeEndpoint identifies an edge endpoint that is not canonical
+// for a scoped graph write.
+var ErrPersistedEdgeEndpoint = errors.New("persisted edge endpoint is not canonical")
+
 // ValidateNodeIdentity checks canonical IDs with matching scope when an ID uses the ToNode namespace.
 func ValidateNodeIdentity(node *basetypes.Node) error {
 	if node == nil || node.ScopeID == "" || node.ID == "" {
@@ -81,10 +85,8 @@ func ValidatePersistedNode(node *basetypes.Node) error {
 }
 
 func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) bool {
-	// Node has no fields for these ToNode-only extensions. They are valid for
-	// edge targets, but cannot identify a persisted Node independently.
-	if parsed.Method != "" || parsed.ImportType != "" || parsed.Alias != "" ||
-		parsed.Version != "" || parsed.PosIndex != 0 {
+	// These ToNode-only extensions cannot identify a persisted Node independently.
+	if parsed.Method != "" || parsed.ImportType != "" || parsed.Alias != "" || parsed.PosIndex != 0 {
 		return false
 	}
 	return parsed.NodeKind == node.Kind && parsed.Name == node.Name &&
@@ -92,17 +94,116 @@ func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) boo
 		parsed.StartLine == node.StartLine && parsed.StartCol == node.StartCol &&
 		parsed.PkgName == node.PkgName && parsed.TypeName == node.TypeName &&
 		parsed.Language == node.Language && parsed.Ecosys == node.Ecosys &&
+		parsed.Version == node.Version &&
 		parsed.ScopeID == node.ScopeID && reflect.DeepEqual(parsed.ArgCount, node.ArgCount)
 }
 
 // ValidatePersistedEdges rejects query-only edges at graph mutation boundaries.
 func ValidatePersistedEdges(edges []*basetypes.Edge) error {
 	for _, edge := range edges {
-		if edge != nil && basetypes.IsProjectionEdge(edge.Kind) {
+		if edge == nil {
+			continue
+		}
+		if basetypes.IsProjectionEdge(edge.Kind) {
 			return fmt.Errorf("%w: %s", ErrProjectionEdgePersistence, edge.Kind)
+		}
+		if edge.Meta != nil && edge.Meta[basetypes.MetaQueryCandidateBranch] == true {
+			return fmt.Errorf("%w: query candidate branch", ErrProjectionEdgePersistence)
 		}
 	}
 	return nil
+}
+
+// ValidateScopedPersistedEdges enforces the final scoped endpoint contract.
+// Unresolved identities are targets only; a source must always be a real node.
+func ValidateScopedPersistedEdges(edges []*basetypes.Edge) error {
+	if err := ValidatePersistedEdges(edges); err != nil {
+		return err
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if edge.From == "" || !basetypes.IsResolvedTarget(edge.From) {
+			return fmt.Errorf("%w: kind=%s from=%q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
+		}
+		if edge.To == "" || (!basetypes.IsResolvedTarget(edge.To) && !basetypes.IsCanonicalUnresolvedTarget(edge.To)) {
+			return fmt.Errorf("%w: to=%q", ErrPersistedEdgeEndpoint, edge.To)
+		}
+	}
+	return nil
+}
+
+// ValidateScopedEdgeEndpoints verifies that every canonical endpoint in a
+// scoped edge set has a corresponding persisted or same-batch node.
+func ValidateScopedEdgeEndpoints(nodes map[string]*basetypes.Node, edges []*basetypes.Edge) error {
+	if err := ValidateScopedPersistedEdges(edges); err != nil {
+		return err
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		if nodes[edge.From] == nil {
+			return fmt.Errorf("%w: kind=%s missing from node %q", ErrPersistedEdgeEndpoint, edge.Kind, edge.From)
+		}
+		if basetypes.IsResolvedTarget(edge.To) && nodes[edge.To] == nil {
+			parsed := basetypes.ParseToNode(edge.To)
+			candidates := make([]string, 0, 2)
+			for id, node := range nodes {
+				if node != nil && node.Kind == parsed.NodeKind && node.Name == parsed.SymbolName() && node.FilePath == parsed.FilePath {
+					candidates = append(candidates, id)
+				}
+			}
+			return fmt.Errorf("%w: kind=%s from=%q missing to node %q candidates=%v", ErrPersistedEdgeEndpoint, edge.Kind, edge.From, edge.To, candidates)
+		}
+	}
+	return nil
+}
+
+// ValidateScopedGraphSnapshot validates the final graph identity and endpoint
+// invariants. Unscoped legacy in-memory graphs are intentionally outside this
+// persistence contract.
+func ValidateScopedGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	scoped := false
+	nodeSet := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node != nil && node.ScopeID != "" {
+			scoped = true
+		}
+	}
+	for i, node := range nodes {
+		if node == nil {
+			continue
+		}
+		if scoped {
+			if err := ValidatePersistedNode(node); err != nil {
+				return fmt.Errorf("node %d: %w", i, err)
+			}
+		}
+		nodeSet[node.ID] = node
+	}
+	if !scoped {
+		return nil
+	}
+	return ValidateScopedEdgeEndpoints(nodeSet, edges)
+}
+
+// ValidateFinalGraphSnapshot validates every persisted node and endpoint.
+// Unlike the legacy scoped validator, it never silently accepts an unscoped
+// graph with opaque IDs at a final audit boundary.
+func ValidateFinalGraphSnapshot(nodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	nodeSet := make(map[string]*basetypes.Node, len(nodes))
+	for i, node := range nodes {
+		if node == nil {
+			continue
+		}
+		if err := ValidatePersistedNode(node); err != nil {
+			return fmt.Errorf("node %d: %w", i, err)
+		}
+		nodeSet[node.ID] = node
+	}
+	return ValidateScopedEdgeEndpoints(nodeSet, edges)
 }
 
 // BackendError preserves the backend operation and original cause.

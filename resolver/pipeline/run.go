@@ -23,6 +23,7 @@ type Input struct {
 	Context             context.Context
 	Graph               graph_store.ContextGraphWriter
 	Resolver            *resolver.Resolver
+	PendingDataflow     PendingDataflowStore
 	WorkspaceMembership WorkspaceMembership
 	LSPHelper           any
 }
@@ -96,6 +97,16 @@ func Run(input Input) (Result, error) {
 		result.Passes = append(result.Passes, PassTiming{Name: name, Elapsed: time.Since(started), Resolved: resolved})
 		return nil
 	}
+	runPendingDataflow := func(name string) error {
+		if input.PendingDataflow == nil || !input.PendingDataflow.HasPending() {
+			return nil
+		}
+		return runPass(name, func() (int, error) {
+			return input.PendingDataflow.Process(ctx, 512, func(facts []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
+				return r.ResolvePendingDataflowFacts(ctx, facts)
+			})
+		})
+	}
 	passesToRun := []struct {
 		name string
 		pass func() (int, error)
@@ -103,9 +114,12 @@ func Run(input Input) (Result, error) {
 		{"resolve_unresolved", func() (int, error) { return r.ResolveAll(ctx) }},
 		{"materialize_params", func() (int, error) { return 0, dataflow.MaterializeParams(ctx, input.Graph) }},
 		{"infer_implements", func() (int, error) { return r.InferImplements(ctx) }},
-		{"bind_bare_names", func() (int, error) { return r.BindBareNames(ctx) }}, {"rebind_receivers", func() (int, error) { return r.RebindReceivers(ctx) }},
-		{"synthesize_external_calls", func() (int, error) { return r.SynthesizeExternalCalls(ctx) }}, {"resolve_post_external_calls", func() (int, error) { return r.ResolveAll(ctx) }},
-		{"rebind_receiver_calls", func() (int, error) { return r.RebindReceiverCalls(ctx) }}, {"normalize_external_call_provenance", func() (int, error) { return r.NormalizeExternalCallProvenance(ctx) }},
+		{"bind_bare_names", func() (int, error) { return r.BindBareNames(ctx) }},
+		{"rebind_receivers", func() (int, error) { return r.RebindReceivers(ctx) }},
+		{"synthesize_external_calls", func() (int, error) { return r.SynthesizeExternalCalls(ctx) }},
+		{"resolve_post_external_calls", func() (int, error) { return r.ResolveAll(ctx) }},
+		{"rebind_receiver_calls", func() (int, error) { return r.RebindReceiverCalls(ctx) }},
+		{"normalize_external_call_provenance", func() (int, error) { return r.NormalizeExternalCallProvenance(ctx) }},
 		{"resolve_post_rebind", func() (int, error) { return r.ResolveAll(ctx) }},
 		{"resolve_language_builtins", func() (int, error) {
 			resolved, stats, err := passes.ResolveLanguageBuiltinsWithFilter(ctx, r.Graph(), filter)
@@ -116,6 +130,12 @@ func Run(input Input) (Result, error) {
 	for _, pass := range passesToRun {
 		if err := runPass(pass.name, pass.pass); err != nil {
 			return result, err
+		}
+		if pass.name == "resolve_unresolved" || pass.name == "materialize_params" ||
+			pass.name == "resolve_post_external_calls" || pass.name == "resolve_post_rebind" {
+			if err := runPendingDataflow("resolve_pending_dataflow_after_" + pass.name); err != nil {
+				return result, err
+			}
 		}
 	}
 
@@ -135,6 +155,9 @@ func Run(input Input) (Result, error) {
 		return result, err
 	}
 	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(ctx, r.Graph()) }); err != nil {
+		return result, err
+	}
+	if err := runPendingDataflow("resolve_pending_dataflow_final"); err != nil {
 		return result, err
 	}
 	if err := normalizeFinalEdgeConfidence(ctx, input.Graph); err != nil {

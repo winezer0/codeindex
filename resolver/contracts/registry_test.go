@@ -13,13 +13,19 @@ import (
 )
 
 func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
-	result := &basetypes.ExtractionResult{}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	synthesis.Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "handler", FilePath: "app.go", Line: 3, Confidence: 0.9,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
-	result.Nodes[0].ID = "scoped-contract-node"
+	var contractNode *basetypes.Node
+	for _, node := range result.Nodes {
+		if node.Kind == basetypes.KindContract {
+			contractNode = node
+		}
+	}
+	contractNode.ID = "scoped-contract-node"
 	result.Edges[0].From = "scoped-handler"
 	result.Edges[0].To = "scoped-contract-node"
 	store := newContractTestStore(result.Nodes, result.Edges)

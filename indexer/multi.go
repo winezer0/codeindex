@@ -27,12 +27,13 @@ type RepoConfig struct {
 
 // MultiIndexer orchestrates indexing multiple repositories into a shared graph.
 type MultiIndexer struct {
-	graph              graph_store.ContextGraphWriter
-	registry           *tsmgr.Registry
-	logger             *zap.Logger
-	workspaceIndex     map[string]map[string]struct{}
-	crossWorkspaceDeps map[string]map[string]struct{}
-	mu                 sync.RWMutex
+	graph                graph_store.ContextGraphWriter
+	registry             *tsmgr.Registry
+	logger               *zap.Logger
+	pendingDataflowStore resolverpipeline.PendingDataflowStore
+	workspaceIndex       map[string]map[string]struct{}
+	crossWorkspaceDeps   map[string]map[string]struct{}
+	mu                   sync.RWMutex
 }
 
 // NewMultiIndexer creates a multi-repo indexer backed by a shared graph.
@@ -41,11 +42,12 @@ func NewMultiIndexer(g graph_store.ContextGraphWriter, reg *tsmgr.Registry, logg
 		logger = zap.NewNop()
 	}
 	return &MultiIndexer{
-		graph:              g,
-		registry:           reg,
-		logger:             logger,
-		workspaceIndex:     make(map[string]map[string]struct{}),
-		crossWorkspaceDeps: make(map[string]map[string]struct{}),
+		graph:                g,
+		registry:             reg,
+		logger:               logger,
+		pendingDataflowStore: newPendingDataflowStore(),
+		workspaceIndex:       make(map[string]map[string]struct{}),
+		crossWorkspaceDeps:   make(map[string]map[string]struct{}),
 	}
 }
 
@@ -116,6 +118,10 @@ func (mi *MultiIndexer) CanCrossWorkspace(srcWorkspace, dstWorkspace string) boo
 func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*MultiIndexResult, error) {
 	start := time.Now()
 	res := &MultiIndexResult{}
+	if err := mi.pendingDataflowStore.Reset(); err != nil {
+		return res, fmt.Errorf("reset pending dataflow: %w", err)
+	}
+	defer func() { _ = mi.pendingDataflowStore.Reset() }()
 	if err := requireRepoPrecontexts(repos); err != nil {
 		return res, err
 	}
@@ -181,6 +187,10 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		return res, err
 	}
 	res.CrossRepoResolved = afterCrossRepo - beforeCrossRepo
+	res.UnresolvedDataflowFacts, res.UnresolvedDataflowEvidence, err = finalizePendingDataflowStore(ctx, mi.pendingDataflowStore)
+	if err != nil {
+		return res, fmt.Errorf("finalize pending dataflow: %w", err)
+	}
 	for _, repo := range indexed {
 		if err := repo.indexer.runSemanticEnrichment(ctx, repo.indexer.prectx.Repo); err != nil {
 			return res, fmt.Errorf("semantic enrichment %s: %w", repo.indexer.repoPrefix, err)
@@ -200,6 +210,9 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	}
 	res.CrossRepoContracts, err = mi.resolveGlobalContracts(ctx)
 	if err != nil {
+		return res, err
+	}
+	if err := graph_store.AuditGraphContext(ctx, mi.graph); err != nil {
 		return res, err
 	}
 	for _, repo := range indexed {
@@ -281,6 +294,8 @@ func (mi *MultiIndexer) indexSingleRepoLocal(ctx context.Context, repo RepoConfi
 		return nil, fmt.Errorf("create indexer for %s: %w", repoPrefixOf(repo), err)
 	}
 	idx.workspaceFn = func(repoPrefix string) string { return mi.workspaceForRepo(repoPrefix) }
+	idx.pendingDataflowStore = mi.pendingDataflowStore
+	idx.managePendingDataflow = false
 	result, err := idx.indexPrecontext(ctx, pc, false)
 	if err != nil {
 		_ = idx.Close()
@@ -348,8 +363,9 @@ func repoPrefixOf(repo RepoConfig) string {
 
 func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) (resolverpipeline.Result, error) {
 	return resolverpipeline.Run(resolverpipeline.Input{
-		Context: ctx,
-		Graph:   mi.graph,
+		Context:         ctx,
+		Graph:           mi.graph,
+		PendingDataflow: mi.pendingDataflowStore,
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
 		},
@@ -410,6 +426,8 @@ type MultiIndexResult struct {
 	ResolverPassCount           int
 	ContractMatchCount          int
 	ContractCrossRepoMatchCount int
+	UnresolvedDataflowFacts     int
+	UnresolvedDataflowEvidence  []PendingDataflowEvidence
 }
 
 func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *IndexResult {
@@ -425,11 +443,21 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 		combined.ResolverPassCount += repoResult.ResolverPassCount
 		combined.ContractMatchCount += repoResult.ContractMatchCount
 		combined.ContractCrossRepoMatchCount += repoResult.ContractCrossRepoMatchCount
+		combined.UnresolvedDataflowFacts += repoResult.UnresolvedDataflowFacts
+		if len(repoResult.UnresolvedDataflowEvidence) > 0 && len(combined.UnresolvedDataflowEvidence) < maxUnresolvedDataflowEvidence {
+			remaining := maxUnresolvedDataflowEvidence - len(combined.UnresolvedDataflowEvidence)
+			if remaining > len(repoResult.UnresolvedDataflowEvidence) {
+				remaining = len(repoResult.UnresolvedDataflowEvidence)
+			}
+			combined.UnresolvedDataflowEvidence = append(combined.UnresolvedDataflowEvidence, repoResult.UnresolvedDataflowEvidence[:remaining]...)
+		}
 		combined.ContextContractRebuilt = combined.ContextContractRebuilt || repoResult.ContextContractRebuilt
 		combined.ScopeRepairCount += repoResult.ScopeRepairCount
 		combined.ScopeRepairStats.Add(repoResult.ScopeRepairStats)
 		combined.Resolution.Merge(repoResult.Resolution)
 	}
 	combined.DurationMs = result.DurationMs
+	combined.UnresolvedDataflowFacts = result.UnresolvedDataflowFacts
+	combined.UnresolvedDataflowEvidence = append(combined.UnresolvedDataflowEvidence[:0], result.UnresolvedDataflowEvidence...)
 	return combined
 }

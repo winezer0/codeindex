@@ -21,13 +21,22 @@ func TestUpgradeWeakOriginPromotesBuiltinAndSyntheticTargets(t *testing.T) {
 }
 
 func TestUpgradeWeakOriginPromotesConcreteInheritedCall(t *testing.T) {
-	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindMethod, TypeName: "Child", ScopeID: "scope"}
-	target := &basetypes.Node{ID: "target", Kind: basetypes.KindMethod, TypeName: "Parent", FilePath: "parent.cpp", ScopeID: "scope"}
+	caller := &basetypes.Node{ID: "caller", Kind: basetypes.KindMethod, TypeName: "Child", ScopeID: "scope", Language: basetypes.LanguageCpp}
+	child := &basetypes.Node{ID: "child", Kind: basetypes.KindType, Name: "Child", ScopeID: "scope"}
+	parent := &basetypes.Node{ID: "parent", Kind: basetypes.KindType, Name: "Parent", ScopeID: "scope"}
+	target := &basetypes.Node{ID: "target", Kind: basetypes.KindMethod, TypeName: "Parent", FilePath: "parent.cpp", ScopeID: "scope", Language: basetypes.LanguageCpp}
 	ctx := &ResolverContext{
-		nodeByID:    map[string]*basetypes.Node{"caller": caller, "target": target},
-		typeParents: map[string]map[string]struct{}{"Child": {"Parent": {}}},
+		nodeByID: map[string]*basetypes.Node{
+			"caller": caller, "child": child, "parent": parent, "target": target,
+		},
+		nodesByName: map[string][]*basetypes.Node{
+			"Child": {child}, "Parent": {parent},
+		},
+		scopedTypeParents: map[string]map[string]struct{}{
+			"child": {"parent": {}},
+		},
 	}
-	edge := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched}
+	edge := &basetypes.Edge{From: caller.ID, To: target.ID, Kind: basetypes.EdgeCalls, SourceFile: "caller.cpp", Origin: basetypes.OriginTextMatched}
 	require.True(t, upgradeWeakOrigin(ctx, edge))
 	require.Equal(t, basetypes.OriginASTResolved, edge.Origin)
 	require.Equal(t, target.ID, edge.To)

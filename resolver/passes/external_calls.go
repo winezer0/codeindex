@@ -38,7 +38,6 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 	}
 	synthesized := 0
 	var filtered []FilteredCall
-	var reindexBatch []graph_store.EdgeReindex
 	edges, err := graph_store.ReadEdgesByKindStrict(ctx, g, basetypes.EdgeCalls)
 	if err != nil {
 		return 0, stats, err
@@ -53,18 +52,16 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
-			reindex, retargeted, err := ensureExternalCallNode(ctx, g, e, source)
-			if err != nil {
-				return synthesized, stats, err
-			}
 			changed := normalizeExternalEdgeProvenance(e)
 			if e.Source != source {
 				e.Source = source
 				changed = true
 			}
-			if retargeted {
-				reindexBatch = append(reindexBatch, reindex)
-			} else if changed {
+			retargeted, err := ensureExternalCallNode(ctx, g, e, source)
+			if err != nil {
+				return synthesized, stats, err
+			}
+			if !retargeted && changed {
 				if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
 					return synthesized, stats, err
 				}
@@ -98,20 +95,22 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		}
 		inheritExternalScope(&toNode, fallback)
 		normalizeExternalPersistenceTarget(&toNode)
-		nodeID := toNode.ToNodeID()
-		if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
+		node, err := materializeExternalCallNode(ctx, g, toNode, source, fallback)
+		if err != nil {
 			return synthesized, stats, err
 		}
-		reindex, changed := graph_store.RetargetEdge(e, nodeID)
 		e.Source = source
 		normalizeExternalEdgeProvenance(e)
+		changed, err := graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, node, e)
+		if err != nil {
+			return synthesized, stats, err
+		}
 		if !changed {
 			if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
 				return synthesized, stats, err
 			}
 			continue
 		}
-		reindexBatch = append(reindexBatch, reindex)
 		synthesized++
 	}
 	cleanupStats, err := RemoveFilteredCalls(ctx, g, filtered)
@@ -119,11 +118,6 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		return synthesized, stats, err
 	}
 	stats.Merge(cleanupStats)
-	if len(reindexBatch) > 0 {
-		if err := g.ReindexEdgesContext(ctx, reindexBatch); err != nil {
-			return 0, stats, err
-		}
-	}
 	return synthesized, stats, nil
 }
 
@@ -279,60 +273,44 @@ func edgeCallArgCount(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
 // It returns the reindex description when the edge target is normalized.
-func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, source string) (graph_store.EdgeReindex, bool, error) {
+func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, source string) (bool, error) {
 	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
-		return graph_store.EdgeReindex{}, false, nil
+		return false, nil
 	}
 	fallback, err := graph_store.ReadNodeStrict(ctx, g, e.From)
 	if err != nil {
-		return graph_store.EdgeReindex{}, false, err
+		return false, err
 	}
 	inheritExternalScope(&toNode, fallback)
 	normalizeExternalPersistenceTarget(&toNode)
 	// ParseToNode preserves the original canonical ID. Clear it after adding
 	// inherited identity fields so ToNodeID regenerates the canonical target.
 	toNode.ID = ""
-	if err := addExternalCallNode(ctx, g, toNode, source, fallback); err != nil {
-		return graph_store.EdgeReindex{}, false, err
+	node, err := materializeExternalCallNode(ctx, g, toNode, source, fallback)
+	if err != nil {
+		return false, err
 	}
-	reindex, changed := graph_store.RetargetEdge(e, toNode.ToNodeID())
-	return reindex, changed, nil
+	return graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, node, e)
 }
 
-// addExternalCallNode writes the external-call placeholder node.
-func addExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, source string, fallback *basetypes.Node) error {
+func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, source string, fallback *basetypes.Node) (*basetypes.Node, error) {
 	normalizeExternalPersistenceTarget(&toNode)
-	nodeID := toNode.ToNodeID()
-	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
+	node, err := graph_store.MaterializeResolvedNode(toNode)
 	if err != nil {
-		return err
-	}
-	if node != nil {
-		return nil
-	}
-	node = &basetypes.Node{
-		ID:       nodeID,
-		Kind:     toNode.NodeKind,
-		Name:     toNode.Name,
-		QualName: toNode.QualName,
-		Source:   basetypes.NormalizeImportSource(source),
-		PkgName:  toNode.PkgName,
-		Language: toNode.Language,
-		Ecosys:   toNode.Ecosys,
-		ArgCount: toNode.ArgCount,
-		ScopeID:  toNode.ScopeID,
-		TypeName: toNode.TypeName,
-		Meta: syntheticExternalCallMeta(source, map[string]any{
-			basetypes.MetaExternalCall: true,
-			basetypes.MetaImportPath:   toNode.PkgName,
-		}),
+		return nil, err
 	}
 	registry, _ := g.(graph_store.ScopeRegistry)
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
-		return fmt.Errorf("populate external node scope node=%q fallback=%q: %w", node.ScopeID, nodeScopeID(fallback), err)
+		return nil, fmt.Errorf("populate external node scope node=%q fallback=%q: %w", node.ScopeID, nodeScopeID(fallback), err)
 	}
-	return g.AddNodeContext(ctx, node)
+	node.InitID()
+	node.Source = basetypes.NormalizeImportSource(source)
+	node.Meta = syntheticExternalCallMeta(source, map[string]any{
+		basetypes.MetaExternalCall: true,
+		basetypes.MetaImportPath:   toNode.PkgName,
+	})
+	return node, nil
 }
 
 // normalizeExternalPersistenceTarget keeps synthetic external nodes representable by basetypes.Node.

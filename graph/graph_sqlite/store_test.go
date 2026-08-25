@@ -8,6 +8,7 @@ import (
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
 
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/storetest"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -43,6 +44,34 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 	}
 	if got.Meta[basetypes.MetaSource] != basetypes.SourceLocal {
 		t.Fatalf("MetaSource = %v, want conflicting local metadata preserved as non-authoritative", got.Meta[basetypes.MetaSource])
+	}
+}
+
+func TestNodeVersionRoundTripFromCanonicalIdentity(t *testing.T) {
+	dir := t.TempDir()
+	s, err := graph_sqlite.Open(filepath.Join(dir, "version.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	node := &basetypes.Node{
+		Kind: basetypes.KindModule, Name: "example.com/library", PkgName: "example.com/library",
+		Language: basetypes.LanguageGo, Version: "v1.2.3",
+	}
+	node.ID = (basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, PkgName: node.PkgName, Language: node.Language, Version: node.Version, IsResolved: true}).ToNodeID()
+	if err := s.AddNodeContext(context.Background(), node); err != nil {
+		t.Fatal(err)
+	}
+	got := graph_testutil.Node(t, context.Background(), s, node.ID)
+	if got == nil {
+		t.Fatal("Node round-trip returned nil")
+	}
+	if got.Version != node.Version {
+		t.Fatalf("Node.Version = %q, want %q; node=%#v", got.Version, node.Version, got)
+	}
+	if err := graph_store.ValidatePersistedNode(got); err != nil {
+		t.Fatalf("persisted node validation: %v", err)
 	}
 }
 

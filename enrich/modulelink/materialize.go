@@ -52,7 +52,11 @@ func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphW
 func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraphWriter, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) error {
 	node, edges := BuildWorkspaceArtifacts(ws, members)
 	if node != nil {
-		return g.AddBatchContext(ctx, []*basetypes.Node{node}, edges)
+		nodes := []*basetypes.Node{node}
+		for _, member := range members {
+			nodes = append(nodes, workspaceMemberNode(member.ManifestPath))
+		}
+		return g.AddBatchContext(ctx, nodes, edges)
 	}
 	return g.AddBatchContext(ctx, nil, edges)
 }

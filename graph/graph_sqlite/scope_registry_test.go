@@ -11,14 +11,50 @@ import (
 )
 
 func canonicalSQLiteTestNode(node *basetypes.Node) *basetypes.Node {
-	node.ID = basetypes.ToNode{
-		NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath,
-		StartLine: node.StartLine, StartCol: node.StartCol,
-		PkgName: node.PkgName, TypeName: node.TypeName, QualName: node.QualName,
-		Language: node.Language, Ecosys: node.Ecosys, ScopeID: node.ScopeID,
-		ArgCount: node.ArgCount, IsResolved: true,
-	}.ToNodeID()
+	if node != nil {
+		node.InitID()
+	}
 	return node
+}
+
+func TestScopedEdgeEndpointContractKeepsUnresolvedTargetsOutOfNodes(t *testing.T) {
+	s, err := Open(":memory:")
+	require.NoError(t, err)
+	defer s.Close()
+	ctx := context.Background()
+	scopeID, err := scope.BuildScopeID("ws", "repo", ".")
+	require.NoError(t, err)
+	source := canonicalSQLiteTestNode(&basetypes.Node{
+		Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.go",
+		StartLine: 1, StartCol: 1, ScopeID: scopeID,
+		WorkspaceID: "ws", RepoPrefix: "repo", ProjectID: ".",
+	})
+	require.NoError(t, s.AddNodeContext(ctx, source))
+	unresolved := (basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "Missing", ScopeID: scopeID,
+	}).ToNodeID()
+	require.True(t, basetypes.IsCanonicalUnresolvedTarget(unresolved))
+	require.NoError(t, s.AddEdgeContext(ctx, &basetypes.Edge{
+		From: source.ID, To: unresolved, Kind: basetypes.EdgeCalls,
+	}))
+
+	edges, err := s.EdgesWithUnresolvedTargetContext(ctx)
+	require.NoError(t, err)
+	require.Len(t, edges, 1)
+	require.Equal(t, unresolved, edges[0].To)
+	node, err := s.GetNodeContext(ctx, unresolved)
+	require.NoError(t, err)
+	require.Nil(t, node)
+	count, err := s.NodeCountContext(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+
+	err = s.AddEdgeContext(ctx, &basetypes.Edge{From: unresolved, To: unresolved, Kind: basetypes.EdgeCalls})
+	require.ErrorIs(t, err, graph_store.ErrPersistedEdgeEndpoint)
+
+	badNode := &basetypes.Node{ID: unresolved, Kind: basetypes.KindFunction, Name: "Missing", ScopeID: scopeID}
+	err = s.AddNodeContext(ctx, badNode)
+	require.ErrorIs(t, err, graph_store.ErrPersistedNodeUnresolved)
 }
 
 func TestNodeWriteRegistersScope(t *testing.T) {

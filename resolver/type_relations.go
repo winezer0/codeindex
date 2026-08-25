@@ -18,14 +18,84 @@ func (ctx *ResolverContext) buildTypeRelationIndex(g graph_store.ContextReader) 
 		if edge == nil || !isTypeRelationEdge(edge.Kind) {
 			continue
 		}
-		child := typeNameFromNode(ctx.nodeByID[edge.From])
+		childNode := ctx.nodeByID[edge.From]
+		child := typeNameFromNode(childNode)
 		parent := typeNameFromEdgeTarget(ctx, edge.To)
 		if child == "" || parent == "" {
 			continue
 		}
 		ctx.addTypeParent(child, parent)
+		if parentNode := relationTargetNode(ctx, edge, parent, childNode); parentNode != nil {
+			ctx.addScopedTypeParent(childNode, parentNode)
+		}
 	}
 	return nil
+}
+
+// relationTargetNode resolves a relation endpoint without crossing identity scope.
+func relationTargetNode(ctx *ResolverContext, edge *basetypes.Edge, parent string, child *basetypes.Node) *basetypes.Node {
+	if ctx == nil || edge == nil || child == nil {
+		return nil
+	}
+	if target := ctx.nodeByID[edge.To]; typeRelationKindMatches(targetKind(target), edge.Kind) && relationScopeAllows(edge, child, target) {
+		return target
+	}
+	candidates := typeRelationCandidates(ctx.nodesByName[simpleTypeName(parent)], edge.Kind)
+	var match *basetypes.Node
+	for _, candidate := range candidates {
+		if !relationScopeAllows(edge, child, candidate) {
+			continue
+		}
+		if match != nil && match.ID != candidate.ID {
+			return nil
+		}
+		match = candidate
+	}
+	return match
+}
+
+func relationScopeAllows(edge *basetypes.Edge, child, parent *basetypes.Node) bool {
+	if sameTypeRelationScope(child, parent) {
+		return true
+	}
+	if edge == nil || child == nil || parent == nil || child.ScopeID != "" || parent.ScopeID != "" {
+		return false
+	}
+	target := basetypes.ParseToNode(edge.To)
+	return target.NodeKind == basetypes.KindImport
+}
+
+func targetKind(node *basetypes.Node) basetypes.NodeKind {
+	if node == nil {
+		return ""
+	}
+	return node.Kind
+}
+
+// addScopedTypeParent records a relation using canonical type node IDs.
+func (ctx *ResolverContext) addScopedTypeParent(child, parent *basetypes.Node) {
+	if ctx == nil || child == nil || parent == nil || child.ID == "" || parent.ID == "" || child.ID == parent.ID {
+		return
+	}
+	parents := ctx.scopedTypeParents[child.ID]
+	if parents == nil {
+		parents = make(map[string]struct{})
+		ctx.scopedTypeParents[child.ID] = parents
+	}
+	parents[parent.ID] = struct{}{}
+}
+
+func sameTypeRelationScope(child, parent *basetypes.Node) bool {
+	if child == nil || parent == nil {
+		return false
+	}
+	if child.ScopeID != "" || parent.ScopeID != "" {
+		return child.ScopeID != "" && child.ScopeID == parent.ScopeID
+	}
+	if child.RepoPrefix != "" || parent.RepoPrefix != "" {
+		return child.RepoPrefix != "" && child.RepoPrefix == parent.RepoPrefix
+	}
+	return true
 }
 
 func (ctx *ResolverContext) addTypeParent(child, parent string) {
@@ -79,11 +149,13 @@ func (r *Resolver) resolveTypeRelation(ctx *ResolverContext, e *basetypes.Edge, 
 	if candidate := relationCandidateInReachableDir(ctx, e, candidates); candidate != nil {
 		setResolvedTypeRelation(ctx, e, candidate)
 		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidate))
+		ctx.addScopedTypeParent(ctx.nodeByID[e.From], candidate)
 		return true
 	}
 	if len(candidates) == 1 {
 		setResolvedTypeRelation(ctx, e, candidates[0])
 		ctx.addTypeParent(typeNameFromNode(ctx.nodeByID[e.From]), typeNameFromNode(candidates[0]))
+		ctx.addScopedTypeParent(ctx.nodeByID[e.From], candidates[0])
 		return true
 	}
 	return false

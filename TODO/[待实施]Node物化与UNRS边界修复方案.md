@@ -1,6 +1,6 @@
 # Node 物化与 UNRS 边界修复方案
 
-> 状态：待实施
+> 状态：P0-P11 已实施；当前按“解析完整结果、持久化边界收敛”方案进行回归验证
 >
 > 基线：2026-08-25
 
@@ -33,7 +33,7 @@
 | 对象 | 允许的 ID | 说明 |
 |---|---|---|
 | `Node.ID` | `NODE::...` | 真实源码节点或明确的 synthetic 节点 |
-| `Edge.From` | 已存在的 `NODE::...` | 边的来源必须是实际节点 |
+| `Edge.From` | 已存在的 `NODE::...` | parser 内部可以暂存结构化 dataflow 事实，但 SQLite 持久化前必须完成 source 绑定 |
 | `Edge.To` | `NODE::...` 或 `UNRS::...` | unresolved 目标只允许出现在边目标 |
 
 `UNRS::...` 是规范的 unresolved target，不是可写入 Node 表的节点身份。未解析引用不得通过创建占位 Node 来伪造解析结果。
@@ -171,7 +171,7 @@ AddNode 成功
 1. scoped SQLite 写入 `Node.ID = UNRS::...` 必须返回 `ErrPersistedNodeUnresolved`。
 2. scoped SQLite 写入 `Edge.To = UNRS::...` 必须成功。
 3. unresolved Edge 不得在 Node 表产生记录。
-4. scoped graph 中 `Edge.From = UNRS::...` 必须被拒绝或在统一 mutation 边界明确禁止。
+4. scoped graph 中所有持久化边的 `Edge.From` 都必须是已存在的 canonical Node ID；dataflow 未绑定 source 只能保留为 parser/indexer 内部 PendingDataflowFact，不能写入 graph。调用、结构和合同边的来源同样必须是 canonical Node ID。
 5. canonical Node 写入后，`ParseToNode(Node.ID)` 与 Node 身份字段必须一致。
 
 ### P1：收敛 Node ID 生成
@@ -247,6 +247,15 @@ AddNode 成功
 - 跨 repo 和 ambiguous candidate 路径
 - 增量 resolver 和重复执行
 
+已完成：完整 `indexer` 回归 233 项通过；关键跨文件、合同、标准库和多仓 fixture 均通过。
+
+### P6：fixture 回归根因修复
+
+全链路回归暴露出两个边界问题：
+
+1. parser dataflow 曾使用 `UNRS::From` 作为 resolver 暂态占位；若在 `AddBatch` 一律拒绝，会使整文件写入失败，表现为节点和边缺失。现改为在 indexer 持久化边界先提取 `DataflowFact`，不再依赖 SQLite 对 `UNRS::From` 的特判。
+2. 合同扫描器曾把 `QualName`（例如 `api.query`）直接写入 `Edge.From`。合成阶段现在将唯一匹配的本地符号转换为 canonical Node.ID，避免合同边成为 opaque endpoint。
+
 ## 6. 关键验收场景
 
 ### 场景 A：解析到已有源码节点
@@ -315,3 +324,103 @@ Node.ID 可解析但字段不匹配
 - SQLite Node 物化与 Edge 重定向具备原子性。
 - resolver 重复运行、并发运行和失败重试均保持幂等。
 - parser 最终输出与 SQLite 持久化校验使用同一套 Node 身份规则。
+
+## 9. 后续完善方案（P7-P11）
+
+> 当前状态：P0-P11 已实施或进入回归验证；本节记录最终设计与实施边界。dataflow 不再通过 `UNRS::From` 暂存。
+
+### 9.1 最终持久化不变量（P7）
+
+SQLite 写入层统一执行以下规则：
+
+- `Node.ID` 必须是 canonical `NODE::...`。
+- `Edge.From` 必须是非空、canonical `NODE::...`，且对应 Node 必须存在。
+- `Edge.To` 必须是已存在的 canonical Node，或 canonical `UNRS::...`。
+- 禁止空端点、opaque/scoped 端点、`UNRS::From`，以及指向不存在 Node 的 canonical 端点。
+
+`AddBatch`、`AddEdge`、`Reindex`、`PersistEdgeAttributes` 使用“本批待写 Node ∪ 数据库已有 Node”校验端点；事务提交前执行一次全图审计，失败则回滚并报告具体边和端点。
+
+### 9.2 解析事实与持久化边分离（P8）
+
+Parser 层必须保留完整的解析事实：`NormalizeEdges` 只做边字段规范化和去重，不 detach dataflow，也不因任意 resolved `ToNode` 创建伪 Node。Indexer 在 scope、文件内补全和语义合成完成后，才在唯一持久化边界将暂态 dataflow 提取为紧凑 `DataflowFact`；resolver 在源 Node、目标 Node 均可确认后生成最终 Edge。`DataflowFact` 只保存关系类型、源表达式指纹、目标 ID、位置、参数位置和必要证据，不复制完整 `Edge`、metadata map 或切片。
+
+- 成功：复用已有 Node，或先物化新 Node，再重定向并写入 Edge。
+- 失败或多候选：只保留 `UNRS` 作为 `Edge.To`，候选和原因写入诊断 metadata，不创建 Node。
+- resolver 不能通过 `resolveByName`、import fallback 或文本匹配再次改写已具备强类型约束的边。
+
+事实按文件或固定批次传递给 resolver，成功或失败后立即释放；Indexer 不长期保存全量 Pending facts。只有在事实规模超过内存预算时才使用临时文件 spill，读取发生在 resolver pipeline 的 pending-dataflow pass。SQLite 最终图中只允许 `UNRS` 出现在 `Edge.To`；parser 内部不因该规则改变 `NormalizeEdges` 的兼容语义。
+
+`DataflowFact` 必须是语义完整的 typed projection，而不是无条件丢弃 metadata。当前保留源表达式/稳定指纹、目标、调用位置、参数/返回位置、`Origin`、`Source`、`Vias`、receiver 证据，以及 `semantic_category`、`query_key`、`binding_var`、`helper`、`callee_target`、`semantic_type`、`mode`、`dispatch`、`binding` 等已确认 dataflow 语义字段。字段使用存在性标记保留零基参数位置；整数 metadata 兼容 JSON 数字类型。无法建模的附加 metadata 进入结构化诊断。Fact→canonical Edge round-trip 测试防止字段演进造成静默信息丢失。
+
+### 9.3 receiver 约束与 Java/Kotlin 规则（P9）
+
+`receiver_type` 不按“字段是否非空”判断是否启用，而是携带证据来源：`explicit_annotation`、`typed_binding`、`factory_return`、`semantic`、`weak_text`、`unavailable`。
+
+- 前四类是强约束：候选 `TypeName` 必须等于 receiver type，或存在真实、同 scope、符合语言规则的继承/嵌入路径。
+- `weak_text` 只能作为候选证据，不能过滤后回退到普通同名方法。
+- `unavailable`、语言不支持或功能未启用时，不施加强 receiver 过滤，保留普通解析能力。
+- Java/Kotlin 只使用真实 `extends/implements`；Go embedding 方法集推断不得跨语言复用。
+- 强 receiver 候选必须存在真实所属 Type 节点和可验证的继承/嵌入路径；owner 缺失时不得使用名称关系补偿。
+- 已确认的 stdlib API 依赖导入、标准库目录、工厂返回类型或语言内建证据优先；不能仅凭名称优先。
+- `Runtime.getRuntime()` 只有在存在 `java.lang.Runtime` 证据时才产出该类型；随后 `Runtime.exec` 才可稳定解析到 stdlib。
+
+新增 `receiver_type_source`、confidence/status 等可审计 metadata，并在强约束边上禁止后续弱路径改写。
+
+### 9.4 合同源符号绑定（P10）
+
+`canonicalContractSymbolID` 改为返回 `Resolved`、`Ambiguous`、`NotFound`、`Invalid` 四态结果。合同 Node 始终使用稳定的逻辑 ID 写入；`Provides/Consumes` 只有在源符号唯一解析为 canonical Node 后才写入。
+
+无法唯一映射时保留原始符号、候选列表和失败原因到合同 Node 的结构化 `Meta`，不得把 opaque ID 写入 `Edge.From`，也不得通过批量写入失败来暴露该问题。
+
+### 9.5 完整绿线与验收（P11）
+
+修复顺序：端点存在性与全图审计 → receiver 证据模型及 Java/Kotlin stdlib 优先级 → 持久化边界 dataflow 转换并删除 `UNRS::From` 写入特判 → 合同源绑定 → 有界 spill → 全量回归。当前实现已完成上述代码路径，正在执行全量回归。
+
+验收必须同时满足：
+
+1. `go test ./...` 通过。
+2. `codeindex ./...` 通过，现有 6 个 `testdata-indexer` 失败全部关闭。
+3. Java/Kotlin `Runtime.getRuntime().exec` 不再误解析到本地同名 `VulnParent.exec`。
+4. 全量 SQLite 审计不存在 `UNRS::From`、空端点、opaque 端点或缺失的 `Edge.From` Node。
+5. 未启用或不支持 `receiver_type` 的语言/路径仍可进行普通名称解析，不因新规则被整体拒绝。
+
+### 9.6 方案收敛与最终门禁
+
+- receiver evidence 必须由 parser 明确提供；缺失时为 `unavailable`，不能仅因 `receiver_type` 非空而升级为硬约束。
+- `Runtime.getRuntime()` 必须携带 `java.lang.Runtime` 类型证据，resolver 只负责按证据优先选择标准库。
+- 合同绑定失败必须保留结构化状态、原符号、候选列表和原因；不得只写日志，也不得产生 opaque `Edge.From`。
+- 最终图审计必须放在 semantic enrichment、contract resolution、cross-repo rewrite 等所有后处理完成之后。
+- Pending facts 的失败证据至少在本次索引结果中可查询；成功或失败处理后释放事实内存。
+
+### 9.7 边界收敛修订（2026-08-25）
+
+本次修订明确撤回两种会污染 parser 语义的做法：
+
+1. `parser.NormalizeEdges` 不得 detach dataflow。直接 detach 会改变 parser、pipeline、crash-pool 和测试消费者看到的 ExtractionResult，破坏 parser 兼容性。
+2. parser 不得泛化物化所有 resolved target。`ToNode` 是边目标描述，不等价于持久化 Node；普通 resolved target 若没有明确的物化授权，必须保持为边事实，避免制造伪节点。
+
+### 9.8 持久化 UNRS 主边与查询候选投影（2026-08-26）
+
+“写入 SQLite 前只允许 canonical `NODE::...` ID”收敛为以下边界：
+
+- `Node.ID` 和 `Edge.From` 必须是已存在的 canonical `NODE::...` ID。
+- `Edge.To` 可以是已存在的 canonical `NODE::...`，也可以是规范 `UNRS::...`；后者只表示目标尚未收敛，不创建 Node。
+- 多候选关系在 SQLite 中只保留一条 `UNRS` 主边，候选 NodeID 和原因保存在结构化证据中。
+- 查询包含 `potential` 状态时，允许展开多条临时候选投影边；投影边不得回写 SQLite、物化 Node 或参与最终图审计。
+- 查询投影边使用真实 canonical NodeID，标记 `query_candidate_branch=true`，固定为 `potential` 状态，并继承主边 Origin。
+
+该规则与“已有节点复用、新节点先物化后重定向、未确定目标保留 UNRS Edge”一致；只有将“所有 Edge.To 必须是 NODE”作为硬性要求时才会产生冲突，本方案不采用该解释。
+
+新的唯一边界如下：
+
+```text
+parser AddEdge/NormalizeEdges
+    -> 保留完整 Nodes + Edges + parser facts
+indexer scope/合成完成
+    -> MaterializePersistedEndpoints（仅 EdgeImports、EdgeEmits、明确 std/builtin 外部调用白名单）
+    -> CanonicalizeKnownNodeEndpoints
+    -> ExtractPendingDataflowFacts（仅在持久化边界）
+    -> AddBatch（只接受 canonical NodeID；UNRS 只允许 Edge.To）
+```
+
+每个物化目标必须先通过 `ToNode` 生成最终 canonical ID，再复用已有 Node 或创建 Node，最后才允许写入/重定向 Edge。普通 `references`、普通 resolved call 或仅凭名称得到的目标不在白名单内，交给 resolver 的真实节点匹配流程处理。

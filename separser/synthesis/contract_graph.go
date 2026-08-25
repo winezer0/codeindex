@@ -6,17 +6,24 @@ import (
 )
 
 // contractNode converts a Contract to a canonical KindContract node.
-func contractNode(c contractmodel.Contract) *basetypes.Node {
+func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *basetypes.Node {
 	nodeID := contractmodel.ContractNodeID(c)
 	meta := map[string]any{
-		basetypes.MetaType:           string(c.Type),
-		basetypes.MetaRole:           string(c.Role),
-		basetypes.MetaSymbolID:       c.SymbolID,
-		basetypes.MetaLine:           c.Line,
-		basetypes.MetaContractOrigin: basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, c.Confidence),
-		basetypes.MetaContractID:     c.ID,
-		basetypes.MetaContractMeta:   c.Meta,
-		basetypes.MetaContractNodeID: nodeID,
+		basetypes.MetaType:                  string(c.Type),
+		basetypes.MetaRole:                  string(c.Role),
+		basetypes.MetaSymbolID:              c.SymbolID,
+		basetypes.MetaLine:                  c.Line,
+		basetypes.MetaContractOrigin:        basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, c.Confidence),
+		basetypes.MetaContractID:            c.ID,
+		basetypes.MetaContractMeta:          c.Meta,
+		basetypes.MetaContractNodeID:        nodeID,
+		basetypes.MetaContractBindingStatus: string(binding.Status),
+	}
+	if binding.Reason != "" {
+		meta[basetypes.MetaContractBindingReason] = binding.Reason
+	}
+	if len(binding.Candidates) > 0 {
+		meta[basetypes.MetaContractBindingCandidates] = binding.Candidates
 	}
 	return &basetypes.Node{
 		ID:          nodeID,
@@ -36,14 +43,14 @@ func contractNode(c contractmodel.Contract) *basetypes.Node {
 }
 
 // contractSymbolEdges constructs symbol-to-contract relationship edges for a Contract.
-func contractSymbolEdges(c contractmodel.Contract) []*basetypes.Edge {
+func contractSymbolEdges(c contractmodel.Contract, sourceID string) []*basetypes.Edge {
 	if c.ID == "" {
 		return nil
 	}
 	if c.Role == contractmodel.RoleProvider && isDispatchableRouteType(c.Type) && !routeProvidesAllowed(c) {
 		return nil
 	}
-	if c.SymbolID == "" {
+	if sourceID == "" {
 		return nil
 	}
 	kind := basetypes.EdgeConsumes
@@ -51,9 +58,9 @@ func contractSymbolEdges(c contractmodel.Contract) []*basetypes.Edge {
 		kind = basetypes.EdgeProvides
 	}
 	contractNodeID := contractmodel.ContractNodeID(c)
-	edges := []*basetypes.Edge{newContractEdge(c, contractNodeID, kind, c.Confidence)}
+	edges := []*basetypes.Edge{newContractEdge(c, sourceID, contractNodeID, kind, c.Confidence)}
 	if routeKind, ok := routeEdgeKind(c); ok {
-		edges = append(edges, newContractEdge(c, contractNodeID, routeKind, c.Confidence))
+		edges = append(edges, newContractEdge(c, sourceID, contractNodeID, routeKind, c.Confidence))
 	}
 	return edges
 }
@@ -90,9 +97,9 @@ func routeEdgeKind(c contractmodel.Contract) (basetypes.EdgeKind, bool) {
 	return "", false
 }
 
-func newContractEdge(c contractmodel.Contract, to string, kind basetypes.EdgeKind, confidence float64) *basetypes.Edge {
+func newContractEdge(c contractmodel.Contract, from, to string, kind basetypes.EdgeKind, confidence float64) *basetypes.Edge {
 	edge := &basetypes.Edge{
-		From:       c.SymbolID,
+		From:       from,
 		To:         to,
 		Kind:       kind,
 		SourceFile: c.FilePath,

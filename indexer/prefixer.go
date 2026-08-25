@@ -24,6 +24,20 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 	repairs := countScopeRepairs(result, idx.prectx.Repo.RepoPrefix, idx.prectx.Repo.WorkspaceID, projectID, scopeID)
 	idMap := idx.rewriteScopedNodes(result.Nodes, projectID, scopeID)
 	idx.rewriteScopedEdges(result.Edges, idMap, projectID, scopeID)
+	for index := range result.PendingDataflowFacts {
+		fact := &result.PendingDataflowFacts[index]
+		fact.SourceFile = scopedFilePath(fact.SourceFile)
+		if id, ok := idMap[fact.SourceKey]; ok {
+			fact.SourceKey = id
+		} else if fact.SourceKey != "" && !basetypes.IsExternalSource(fact.Source) {
+			fact.SourceKey = basetypes.RescopeToNodeID(fact.SourceKey, scopeID)
+		}
+		if id, ok := idMap[fact.TargetID]; ok {
+			fact.TargetID = id
+		} else if fact.TargetID != "" && !basetypes.IsExternalSource(fact.Source) {
+			fact.TargetID = basetypes.RescopeToNodeID(fact.TargetID, scopeID)
+		}
+	}
 	idx.rewriteScopedConstValues(result.ConstValues, idMap)
 	return repairs, nil
 }
@@ -85,7 +99,19 @@ func (idx *Indexer) scopeIDForProject(projectID string) (string, error) {
 }
 
 func (idx *Indexer) projectIDForRelPath(relPath string) string {
+	language, _ := idx.effectiveLanguage(relPath, nil)
+	return idx.projectIDForRelPathLanguage(relPath, language)
+}
+
+func (idx *Indexer) projectIDForRelPathLanguage(relPath, language string) string {
 	ctx := idx.prectx
+	// Keep scope assignment identical to parserctx.Build: a language-specific
+	// module can override the generic project index (notably nested Go modules).
+	if ctx.ModuleIndex != nil && language != "" {
+		if module, ok := ctx.ModuleIndex.LookupRelPath(relPath, language); ok && module.ProjectID != "" {
+			return module.ProjectID
+		}
+	}
 	if ctx.ProjectIndex == nil {
 		return "."
 	}

@@ -74,7 +74,7 @@ func ResolveNPMImports(ctx context.Context, g graph_store.ContextGraphWriter) (i
 		if strings.HasPrefix(pkgPath, ".") || strings.HasPrefix(pkgPath, "/") {
 			continue
 		}
-		mod := findModuleByNodes(snapshot.modules, pkgPath)
+		mod := findModuleForEdge(snapshot.modules, pkgPath, e)
 		if mod != nil {
 			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 			e.To = mod.ID
@@ -192,7 +192,7 @@ func ResolveGoModuleImports(ctx context.Context, g graph_store.ContextGraphWrite
 		if strings.HasPrefix(importPath, ".") || strings.HasPrefix(importPath, "/") {
 			continue
 		}
-		mod := findModuleByNodes(snapshot.modules, importPath)
+		mod := findModuleForEdge(snapshot.modules, importPath, e)
 		if mod != nil {
 			batch = append(batch, graph_store.NewEdgeReindex(e, basetypes.EdgeKeyOf(e)))
 			e.To = mod.ID

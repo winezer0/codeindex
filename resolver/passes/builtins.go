@@ -62,35 +62,21 @@ func ResolveBuiltinsWithFilter(ctx context.Context, g graph_store.ContextGraphWr
 				return count, stats, err
 			}
 			inheritExternalScope(&tn, fallback)
-			canonID := tn.ToNodeID()
-			changed, err := graph_store.RewriteEdgeTarget(ctx, g, e, canonID)
+			node, err := graph_store.MaterializeResolvedNode(tn)
+			if err != nil {
+				return count, stats, err
+			}
+			node.Meta = map[string]any{basetypes.MetaBuiltin: true}
+			registry, _ := g.(graph_store.ScopeRegistry)
+			if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
+				return count, stats, err
+			}
+			changed, err := graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, node, e)
 			if err != nil {
 				return count, stats, err
 			}
 			if !changed {
 				continue
-			}
-			node, err := graph_store.ReadNodeStrict(ctx, g, canonID)
-			if err != nil {
-				return count, stats, err
-			}
-			if node == nil {
-				node = &basetypes.Node{
-					ID:       canonID,
-					Kind:     tn.NodeKind,
-					Name:     tn.Name,
-					Language: tn.Language,
-					Meta: map[string]any{
-						basetypes.MetaBuiltin: true,
-					},
-				}
-				registry, _ := g.(graph_store.ScopeRegistry)
-				if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
-					return count, stats, err
-				}
-				if err := g.AddNodeContext(ctx, node); err != nil {
-					return count, stats, err
-				}
 			}
 			count++
 		}

@@ -26,11 +26,12 @@ func appendOne(result *basetypes.ExtractionResult, c contractmodel.Contract) {
 	if c.ID == "" {
 		return
 	}
-	node := contractNode(c)
+	binding := bindContractSymbol(c, result.Nodes)
+	node := contractNode(c, binding)
 	if !hasContractNode(result.Nodes, node.ID) {
 		result.AddNode(node)
 	}
-	for _, edge := range contractSymbolEdges(c) {
+	for _, edge := range contractSymbolEdges(c, binding.ID) {
 		result.AddEdge(edge)
 	}
 }

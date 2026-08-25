@@ -61,14 +61,20 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	// Method is an edge-target extension. Persisted Nodes use Name as the
 	// canonical symbol field and therefore must not encode Method.
 	toNode.Method = ""
-	nodeID := toNode.ToNodeID()
-	var err error
-	nodeID, err = ensureBuiltinSymbolNode(ctx.context, r.graph, toNode, nodeID, fallback)
+	node, err := materializeBuiltinSymbolNode(ctx.context, r.graph, toNode, fallback)
 	if err != nil {
 		return false, err
 	}
-	queueResolverRetarget(ctx, e, nodeID)
+	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
+		return false, err
+	}
 	e.Origin = basetypes.OriginASTResolved
+	changed := queueResolverRetarget(ctx, e, node.ID)
+	if !changed {
+		if err := r.graph.PersistEdgeAttributesContext(ctx.context, e); err != nil {
+			return false, err
+		}
+	}
 	return true, nil
 }
 
@@ -100,37 +106,18 @@ func builtinTargetNodeKind(edgeKind basetypes.EdgeKind, builtinKind basetypes.No
 	return basetypes.KindFunction
 }
 
-func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, nodeID string, fallback *basetypes.Node) (string, error) {
-	node, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
+func materializeBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWriter, tn basetypes.ToNode, fallback *basetypes.Node) (*basetypes.Node, error) {
+	node, err := graph_store.MaterializeResolvedNode(tn)
 	if err != nil {
-		return nodeID, err
-	}
-	if node != nil {
-		return node.ID, nil
-	}
-	node = &basetypes.Node{
-		ID:       nodeID,
-		Kind:     tn.NodeKind,
-		Name:     tn.Name,
-		QualName: tn.QualName,
-		PkgName:  tn.PkgName,
-		TypeName: tn.TypeName,
-		Language: tn.Language,
-		Ecosys:   tn.Ecosys,
-		ArgCount: tn.ArgCount,
-		ScopeID:  tn.ScopeID,
-		Meta: map[string]any{
-			basetypes.MetaBuiltin: true,
-		},
+		return nil, err
 	}
 	registry, _ := g.(graph_store.ScopeRegistry)
 	if err := graph_store.PopulateNodeScopeContext(ctx, registry, node, fallback); err != nil {
-		return nodeID, err
+		return nil, err
 	}
-	if err := g.AddNodeContext(ctx, node); err != nil {
-		return nodeID, err
-	}
-	return node.ID, nil
+	node.InitID()
+	node.Meta = map[string]any{basetypes.MetaBuiltin: true}
+	return node, nil
 }
 
 func resolverCallerLanguage(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {

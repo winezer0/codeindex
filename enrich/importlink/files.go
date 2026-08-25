@@ -3,9 +3,11 @@ package importlink
 import (
 	"context"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
@@ -57,6 +59,7 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 	}
 	var snapshot importReadSnapshot
 	var pendingNodes map[string]*basetypes.Node
+	var existingModules map[string]*basetypes.Node
 	oldKeys := make(map[*basetypes.Edge]basetypes.EdgeKey)
 	err := withImportReadSession(ctx, g, func(reader graph_store.ContextReader) error {
 		var err error
@@ -82,6 +85,35 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 		if err != nil {
 			return err
 		}
+		modules, err := reader.NodesByKindContext(ctx, basetypes.KindModule)
+		if err != nil {
+			return err
+		}
+		sort.SliceStable(modules, func(i, j int) bool { return modules[i].ID < modules[j].ID })
+		existingModules = make(map[string]*basetypes.Node)
+		for _, module := range modules {
+			if module == nil || module.PkgName == "" {
+				continue
+			}
+			key := module.PkgName + "\x00" + module.Language
+			if _, ok := existingModules[key]; !ok {
+				existingModules[key] = module
+			}
+		}
+		callerIDs := make([]string, 0, len(snapshot.edges))
+		seenCallers := make(map[string]struct{})
+		for _, edge := range snapshot.edges {
+			if edge != nil && edge.From != "" {
+				if _, ok := seenCallers[edge.From]; !ok {
+					seenCallers[edge.From] = struct{}{}
+					callerIDs = append(callerIDs, edge.From)
+				}
+			}
+		}
+		callers, err := reader.GetNodesByIDsContext(ctx, callerIDs)
+		if err != nil {
+			return err
+		}
 		pendingNodes = make(map[string]*basetypes.Node)
 		for _, edge := range snapshot.edges {
 			importPath, ok := parseImportTarget(edgeTarget(edge))
@@ -94,9 +126,29 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 				edge.Source = externalImportSource(edge, importPath)
 				edge.Origin = basetypes.OriginASTInferred
 			}
+			if caller := callers[edge.From]; caller != nil {
+				if edge.Meta == nil {
+					edge.Meta = make(map[string]any)
+				}
+				edge.Meta[basetypes.MetaScopeID] = caller.ScopeID
+				edge.Meta[basetypes.MetaRepoPrefix] = caller.RepoPrefix
+				edge.Meta[basetypes.MetaWorkspaceID] = caller.WorkspaceID
+				edge.Meta[basetypes.MetaProjectID] = caller.ProjectID
+			}
 			node := externalModuleNode(edge, importPath)
 			if existing[node.ID] == nil {
-				pendingNodes[node.ID] = node
+				if shared := existingModules[importPath+"\x00"+node.Language]; shared != nil {
+					node.ID = shared.ID
+				} else {
+					pendingNodes[node.ID] = node
+				}
+			}
+			if node.ID == "" {
+				continue
+			}
+			if existing[node.ID] == nil && pendingNodes[node.ID] == nil {
+				// The ID may have been replaced by an existing shared module.
+				existing[node.ID] = &basetypes.Node{ID: node.ID}
 			}
 			edge.To = node.ID
 			edge.Origin = basetypes.OriginASTInferred
@@ -120,6 +172,9 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 	for _, edge := range snapshot.edges {
 		if edge == nil || edge.Origin != basetypes.OriginASTInferred {
 			continue
+		}
+		if node := pendingNodes[edge.To]; node != nil {
+			edge.To = node.ID
 		}
 		oldKey := oldKeys[edge]
 		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
@@ -304,16 +359,54 @@ func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 	if toNode.Name == "" {
 		toNode.Name = importPath
 	}
+	// ImportType is parser-only identity; persisted module Nodes do not carry
+	// it, so the edge target must use the same canonical ID as the Node.
+	toNode.ImportType = ""
+	var repoPrefix, workspaceID, projectID string
+	if e != nil && e.Meta != nil {
+		toNode.ScopeID, _ = e.Meta[basetypes.MetaScopeID].(string)
+		repoPrefix, _ = e.Meta[basetypes.MetaRepoPrefix].(string)
+		workspaceID, _ = e.Meta[basetypes.MetaWorkspaceID].(string)
+		projectID, _ = e.Meta[basetypes.MetaProjectID].(string)
+	}
+	// The canonical source endpoint is the authoritative scope for a module
+	// imported by that file. Metadata can be absent on legacy edges; deriving
+	// from the source prevents a module node from falling into the repository
+	// root or another repo's scope during scoped enrichment.
+	if e != nil {
+		from := basetypes.ParseToNode(e.From)
+		if from.ID != "" {
+			if toNode.ScopeID == "" {
+				toNode.ScopeID = from.ScopeID
+			}
+			if repoPrefix == "" {
+				repoPrefix = from.RepoPrefix
+			}
+			if workspaceID == "" {
+				workspaceID = from.WorkspaceID
+			}
+			if projectID == "" {
+				projectID = from.ProjectID
+			}
+		}
+	}
+	if projectID != "" && repoPrefix != "" && workspaceID != "" {
+		if scoped, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID); err == nil {
+			toNode.ScopeID = scoped
+		}
+	}
 	nodeID := toNode.ToNodeID()
 	source := externalImportSource(e, importPath)
 	return &basetypes.Node{
-		ID:       nodeID,
-		Kind:     basetypes.KindModule,
-		Name:     toNode.Name,
-		PkgName:  importPath,
-		Language: toNode.Language,
-		Source:   source,
-		Meta:     externalModuleMeta(source),
+		ID:         nodeID,
+		Kind:       basetypes.KindModule,
+		Name:       toNode.Name,
+		PkgName:    importPath,
+		Language:   toNode.Language,
+		ScopeID:    toNode.ScopeID,
+		RepoPrefix: repoPrefix, WorkspaceID: workspaceID, ProjectID: projectID,
+		Source: source,
+		Meta:   externalModuleMeta(source),
 	}
 }
 

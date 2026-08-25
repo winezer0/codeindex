@@ -42,32 +42,45 @@ func (r *Resolver) resolveUnresolvedFromEdge(ctx *ResolverContext, e *basetypes.
 	if name == "" {
 		return false, nil
 	}
+	candidate, err := r.resolveUnresolvedFromCandidate(ctx, e, name)
+	if err != nil || candidate == "" {
+		return false, err
+	}
+	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate, basetypes.OriginASTResolved), nil
+}
+
+func (r *Resolver) resolveUnresolvedFromCandidate(ctx *ResolverContext, e *basetypes.Edge, name string) (string, error) {
 	switch e.Kind {
 	case basetypes.EdgeArgOf:
-		if r.resolveArgOfFromMemberBase(ctx, e, name) {
-			return true, nil
+		baseName := memberExpressionBase(name)
+		if baseName != "" {
+			if candidate := sameFileValueCandidate(ctx, e, baseName); candidate != nil {
+				return candidate.ID, nil
+			}
 		}
-		return r.resolveFromByCallsite(ctx, e, name)
+		return r.resolveFromByCallsiteCandidate(ctx, e, name)
 	case basetypes.EdgeReturnsTo:
-		resolved, err := r.resolveFromByCallsite(ctx, e, name)
-		if err != nil {
-			return false, err
+		candidate, err := r.resolveFromByCallsiteCandidate(ctx, e, name)
+		if err != nil || candidate != "" {
+			return candidate, err
 		}
-		if resolved {
-			return true, nil
+		candidateNode := valueFlowTypeCandidate(ctx, e, name)
+		if candidateNode == nil {
+			return "", nil
 		}
-		return r.resolveValueFlowFromType(ctx, e, name), nil
+		return candidateNode.ID, nil
 	case basetypes.EdgeValueFlow:
-		resolved, err := r.resolveFromByCallsite(ctx, e, name)
-		if err != nil {
-			return false, err
+		candidate, err := r.resolveFromByCallsiteCandidate(ctx, e, name)
+		if err != nil || candidate != "" {
+			return candidate, err
 		}
-		if resolved {
-			return true, nil
+		candidateNode := valueFlowTypeCandidate(ctx, e, name)
+		if candidateNode == nil {
+			return "", nil
 		}
-		return r.resolveValueFlowFromType(ctx, e, name), nil
+		return candidateNode.ID, nil
 	default:
-		return false, nil
+		return "", nil
 	}
 }
 
@@ -86,17 +99,31 @@ func (r *Resolver) resolveArgOfFromMemberBase(ctx *ResolverContext, e *basetypes
 
 // resolveFromByCallsite aligns the dataflow source to the resolved call target at the same callsite.
 func (r *Resolver) resolveFromByCallsite(ctx *ResolverContext, e *basetypes.Edge, targetName string) (bool, error) {
+	candidate, err := r.resolveFromByCallsiteCandidate(ctx, e, targetName)
+	if err != nil || candidate == "" {
+		return false, err
+	}
+	return rewriteEdgeFrom(ctx.context, r.graph, e, candidate, basetypes.OriginASTResolved), nil
+}
+
+func (r *Resolver) resolveFromByCallsiteCandidate(ctx *ResolverContext, e *basetypes.Edge, targetName string) (string, error) {
 	for _, call := range ctx.callsiteCalls(e) {
 		matches, err := r.resolvedCallTargetNameMatches(ctx, call, targetName)
 		if err != nil {
-			return false, err
+			return "", err
 		}
 		if !matches {
 			continue
 		}
-		return rewriteEdgeFrom(ctx.context, r.graph, e, call.To, call.Origin), nil
+		// A canonical UNRS call target is only transient evidence. Keep legacy
+		// opaque IDs usable for unscoped resolver unit graphs; scoped graph
+		// writes still reject them at the persistence boundary.
+		if basetypes.IsCanonicalUnresolvedTarget(call.To) {
+			continue
+		}
+		return call.To, nil
 	}
-	return false, nil
+	return "", nil
 }
 
 // promoteReturnsToByCallsite promotes the returns-to edge source to the resolved call edge at the same callsite.

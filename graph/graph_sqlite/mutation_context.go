@@ -42,13 +42,16 @@ func (s *Store) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
-		return err
-	}
-	edges = graphrelations.DeduplicatePersistedEdges(edges)
 	if err := s.validateNodesForWrite(nodes); err != nil {
 		return err
 	}
+	if err := s.validateEdgesForWrite(edges); err != nil {
+		return err
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nodes, edges); err != nil {
+		return err
+	}
+	edges = graphrelations.DeduplicatePersistedEdges(edges)
 	for _, node := range nodes {
 		if err := s.registerNodeScopeContext(ctx, node); err != nil {
 			return err
@@ -97,11 +100,66 @@ func (s *Store) validateNodesForWrite(nodes []*basetypes.Node) error {
 	return nil
 }
 
+func (s *Store) validateEdgesForWrite(edges []*basetypes.Edge) error {
+	if s.scopedMode.Load() {
+		return graph_store.ValidateScopedPersistedEdges(edges)
+	}
+	return graph_store.ValidatePersistedEdges(edges)
+}
+
+func (s *Store) validateEdgeEndpointsContext(ctx context.Context, batchNodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	active := s.scopedMode.Load()
+	if !active {
+		for _, node := range batchNodes {
+			if node != nil && node.ScopeID != "" {
+				active = true
+				break
+			}
+		}
+	}
+	if !active {
+		return nil
+	}
+	nodes := make(map[string]*basetypes.Node, len(batchNodes))
+	ids := make([]string, 0, len(edges)*2)
+	seen := make(map[string]struct{}, len(edges)*2)
+	for _, node := range batchNodes {
+		if node != nil && node.ID != "" {
+			nodes[node.ID] = node
+		}
+	}
+	for _, edge := range edges {
+		if edge == nil {
+			continue
+		}
+		for _, id := range []string{edge.From, edge.To} {
+			if id == "" || basetypes.IsCanonicalUnresolvedTarget(id) {
+				continue
+			}
+			if _, ok := seen[id]; !ok {
+				seen[id] = struct{}{}
+				ids = append(ids, id)
+			}
+		}
+	}
+	existing, err := s.GetNodesByIDsContext(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for id, node := range existing {
+		nodes[id] = node
+	}
+	return graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
+}
+
 func (s *Store) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := s.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	edges := graphrelations.DeduplicatePersistedEdges([]*basetypes.Edge{e})
@@ -116,7 +174,10 @@ func (s *Store) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	if err := mutationContext(ctx); err != nil {
 		return false, err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := s.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return false, err
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nil, []*basetypes.Edge{e}); err != nil {
 		return false, err
 	}
 	changed, err := s.setEdgeProvenanceContext(ctx, e, origin)
@@ -130,7 +191,10 @@ func (s *Store) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := s.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	return s.projectionMutation("persist_edge_attributes", s.persistEdgeAttributesContext(ctx, e))
@@ -140,7 +204,10 @@ func (s *Store) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := s.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	return s.projectionMutation("reindex_edge_by_key", s.reindexEdgeByKeyContext(ctx, oldKey, e))
@@ -151,9 +218,16 @@ func (s *Store) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 		return err
 	}
 	for _, update := range batch {
-		if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{update.Edge}); err != nil {
+		if err := s.validateEdgesForWrite([]*basetypes.Edge{update.Edge}); err != nil {
 			return err
 		}
+	}
+	edges := make([]*basetypes.Edge, 0, len(batch))
+	for _, update := range batch {
+		edges = append(edges, update.Edge)
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nil, edges); err != nil {
+		return err
 	}
 	return s.projectionMutation("reindex_edges", s.reindexEdgesContext(ctx, batch))
 }
@@ -163,9 +237,16 @@ func (s *Store) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 		return 0, err
 	}
 	for _, update := range batch {
-		if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{update.Edge}); err != nil {
+		if err := s.validateEdgesForWrite([]*basetypes.Edge{update.Edge}); err != nil {
 			return 0, err
 		}
+	}
+	edges := make([]*basetypes.Edge, 0, len(batch))
+	for _, update := range batch {
+		edges = append(edges, update.Edge)
+	}
+	if err := s.validateEdgeEndpointsContext(ctx, nil, edges); err != nil {
+		return 0, err
 	}
 	changed, err := s.setEdgeProvenanceBatchContext(ctx, batch)
 	if err = backendErr("set_edge_provenance_batch", err); err == nil && changed > 0 {

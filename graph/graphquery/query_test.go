@@ -241,6 +241,30 @@ func TestGraphViewPreservesDistinctRouteEvidence(t *testing.T) {
 	require.Equal(t, basetypes.EdgeRouteDispatches, edges[0].Kind)
 }
 
+func TestGraphViewExpandsPotentialCandidatesInBothDirections(t *testing.T) {
+	graph := newQueryGraph()
+	addQueryNode(graph, &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "Caller"})
+	candidateA := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "RunA", IsResolved: true}).ToNodeID()
+	candidateB := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "RunB", IsResolved: true}).ToNodeID()
+	addQueryNode(graph, &basetypes.Node{ID: candidateA, Kind: basetypes.KindMethod, Name: "RunA"})
+	addQueryNode(graph, &basetypes.Node{ID: candidateB, Kind: basetypes.KindMethod, Name: "RunB"})
+	unresolved := (basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Run", Method: "Run", IsResolved: false}).ToNodeID()
+	addQueryEdgeWithMeta(graph, "caller", unresolved, basetypes.EdgeCalls, map[string]any{
+		basetypes.MetaCandidateIDs: []string{candidateA, candidateB},
+	})
+	view := newContextGraphView(graph)
+	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeSpeculative: true, Confidence: ConfidenceFilter{States: []ResolutionState{StatePotential}}}
+
+	outgoing, err := view.OutgoingContext(context.Background(), "caller", policy)
+	require.NoError(t, err)
+	require.Len(t, outgoing, 3)
+	incoming, err := view.IncomingContext(context.Background(), candidateA, policy)
+	require.NoError(t, err)
+	require.Len(t, incoming, 1)
+	require.Equal(t, candidateA, incoming[0].To)
+	require.True(t, incoming[0].Meta[QueryCandidateBranchMeta].(bool))
+}
+
 func TestGraphViewContextQueryPropagatesCancellation(t *testing.T) {
 	graph := newQueryGraph()
 	addQueryNode(graph, &basetypes.Node{ID: "source", Kind: basetypes.KindFunction, Name: "Source"})
@@ -285,6 +309,10 @@ func addQueryNode(graph *graph_memory.Graph, node *basetypes.Node) {
 
 func addQueryEdge(graph *graph_memory.Graph, from, to string, kind basetypes.EdgeKind) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: from, To: to, Kind: kind})
+}
+
+func addQueryEdgeWithMeta(graph *graph_memory.Graph, from, to string, kind basetypes.EdgeKind, meta map[string]any) {
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: from, To: to, Kind: kind, Meta: meta, Origin: basetypes.OriginASTInferredFallback})
 }
 
 func intPtr(value int) *int {

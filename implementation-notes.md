@@ -15,6 +15,20 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-25 Node canonicalization and unresolved-target boundary
+
+- 2026-08-26: The persistence contract now keeps one unresolved call edge per call site when candidates do not converge. Potential candidate branches are query-only projections, bounded and available in both outgoing and incoming queries; they never materialize nodes or write back to SQLite. `Node.ID` and `Edge.From` remain canonical, while `Edge.To` may be canonical or structured `UNRS`.
+
+- Parser normalization now preserves the complete extraction result. `AddEdge` and `NormalizeEdges` no longer detach dataflow or materialize generic resolved targets. The indexer crosses the persistence boundary after scope and synthesis by calling `ExtractionResult.MaterializePersistedEndpoints`, then detaching only pending dataflow facts before `AddBatch`. The materializer is an explicit whitelist for imports, emits, and approved builtin/external-call endpoints; ordinary resolved targets remain resolver facts and do not create parser pseudo-nodes.
+- Pending dataflow facts now use a bounded memory-first store. Resolver retries read fixed-size batches; facts beyond the memory budget are framed into an operating-system temporary file and streamed during the pending-dataflow pass, then the spill is removed. Failed processing restores the source queue, so the bounded path changes memory behavior without changing resolver semantics.
+- The pending store now has a bounded spill-file budget, cancellation/corruption regression coverage, and a shared multi-repository lifetime. Local repository indexing no longer resets or closes the shared queue; the global resolver drains it once after all repositories are loaded.
+- Facts whose source remains unresolved after the final resolver pass are consumed without writing `UNRS::From`; `IndexResult` and `MultiIndexResult` expose a count plus a bounded evidence sample. This preserves diagnostics without retaining the full fact set in memory.
+- SQLite restores `Node.Version` from canonical identity (with metadata fallback), keeping module nodes self-consistent when reading databases whose schema has no dedicated version column.
+
+- Node identity generation now shares one parser-side canonicalization path. Scoped graph writes require canonical edge endpoints; unresolved identities may remain as internal parser dataflow facts until indexer persistence preparation, but are never accepted as persisted `Edge.From`. Resolver builtin and external materialization share `graph_store.MaterializeResolvedNode`, which regenerates the persisted `NODE` ID after dropping `ToNode`-only identity extensions.
+- Added `EnsureResolvedTargetAndRetargetEdge`, with a SQLite transaction covering target-node insertion, edge-key replacement, and rollback. Builtin, builtin-method, external receiver, and factory receiver materialization paths now use the common operation. Parser finalization validates every output Node ID as resolved and reproducible from Node fields; unresolved identities remain edge-only.
+- Indexer fixture regression root cause was direct parser-result preloading into a later scoped graph, plus contract synthesis writing `QualName` directly as `Edge.From`. The indexer now converts legacy pre-existing dataflow sources into resolver facts before enrichment, and contract symbols are mapped to unique local canonical Node IDs.
+
 ## 2026-08-21 P0 validation and atomic retargeting
 
 ## 2026-08-22 Incremental consistency and standard-library exactness hardening
@@ -1412,3 +1426,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Parser canonicalization runs after endpoint enrichment. Resolver receiver handling now follows Go parameter type evidence, unique composition candidates, same-file standard-library imports, and cross-package method-set promotion without weakening the strict persisted identity contract.
 - Java/Kotlin Runtime, Go standard-library receivers, TypeScript boundaries, cross-file truth fixtures, and graphquery/WorkspaceRoot persistence paths have regression coverage.
 - Acceptance and layered commits are complete. No P3 production algorithm or database migration was introduced; old databases must be rebuilt.
+
+## 2026-08-26 receiver owner boundary
+
+- Strong receiver matching now requires a real owner Type node and a verifiable type-relation path; missing owners no longer fall back to name-only ancestry. Explicit scope identity remains authoritative, while unscoped fixtures may use an actual relation path only when no conflicting workspace, project, or repository identity exists.

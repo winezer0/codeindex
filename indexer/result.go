@@ -4,7 +4,10 @@
 // Does not include clones (code clone detection) functionality.
 package indexer
 
-import "github.com/winezer0/codeindex/resolver"
+import (
+	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/parser/basetypes"
+)
 
 // ScopeRepairStats classifies parser output normalized at the indexer graph
 // boundary. The aggregate count remains available as ScopeRepairCount for
@@ -14,6 +17,16 @@ type ScopeRepairStats struct {
 	Edges   int `json:"edges,omitempty"`
 	Targets int `json:"targets,omitempty"`
 	Paths   int `json:"paths,omitempty"`
+}
+
+// PendingDataflowEvidence describes one unresolved fact retained for diagnostics.
+type PendingDataflowEvidence struct {
+	Kind       basetypes.EdgeKind `json:"kind"`
+	SourceKey  string             `json:"source_key"`
+	TargetID   string             `json:"target_id"`
+	SourceFile string             `json:"source_file"`
+	Line       int                `json:"line"`
+	Reason     string             `json:"reason"`
 }
 
 func (s ScopeRepairStats) Total() int { return s.Nodes + s.Edges + s.Targets + s.Paths }
@@ -70,6 +83,10 @@ type IndexResult struct {
 	ContractMatchCount int `json:"contract_match_count,omitempty"`
 	// ContractCrossRepoMatchCount is the number of cross-repository contract matches committed by this index run.
 	ContractCrossRepoMatchCount int `json:"contract_cross_repo_match_count,omitempty"`
+	// UnresolvedDataflowFacts counts source facts that could not be safely materialized.
+	UnresolvedDataflowFacts int `json:"unresolved_dataflow_facts,omitempty"`
+	// UnresolvedDataflowEvidence contains a bounded diagnostic sample of those facts.
+	UnresolvedDataflowEvidence []PendingDataflowEvidence `json:"unresolved_dataflow_evidence,omitempty"`
 }
 
 // EdgeSanityViolated reports an "edge-less" anomaly:

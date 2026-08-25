@@ -11,13 +11,9 @@ import (
 )
 
 func canonicalSQLiteExternalTestNode(node *basetypes.Node) *basetypes.Node {
-	node.ID = basetypes.ToNode{
-		NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath,
-		StartLine: node.StartLine, StartCol: node.StartCol,
-		PkgName: node.PkgName, TypeName: node.TypeName, QualName: node.QualName,
-		Language: node.Language, Ecosys: node.Ecosys, ScopeID: node.ScopeID,
-		ArgCount: node.ArgCount, IsResolved: true,
-	}.ToNodeID()
+	if node != nil {
+		node.InitID()
+	}
 	return node
 }
 

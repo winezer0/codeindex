@@ -2,6 +2,7 @@ package graph_store_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -11,6 +12,14 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
+
+type failingReindexStore struct {
+	*graph_memory.Graph
+}
+
+func (s *failingReindexStore) ReindexEdgesContext(context.Context, []graph_store.EdgeReindex) error {
+	return errors.New("reindex failed")
+}
 
 type rewriteTrackingStore struct {
 	*graph_memory.Graph
@@ -85,4 +94,19 @@ func TestRewriteEdgeTargetRestoresTargetOnFailure(t *testing.T) {
 	require.False(t, changed)
 	require.Equal(t, "old", edge.To)
 	require.Equal(t, "old", graph_testutil.OutEdges(t, context.Background(), graph, "caller")[0].To)
+}
+
+func TestEnsureResolvedTargetFallbackRollsBackNodeOnRewriteFailure(t *testing.T) {
+	base := graph_memory.New()
+	store := &failingReindexStore{Graph: base}
+	edge := &basetypes.Edge{From: "caller", To: "old", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 7}
+	require.NoError(t, store.AddEdgeContext(context.Background(), edge))
+	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "target", FilePath: "target.go"}
+	node.InitID()
+	changed, err := graph_store.EnsureResolvedTargetAndRetargetEdge(context.Background(), store, node, edge)
+	require.Error(t, err)
+	require.False(t, changed)
+	got, err := graph_store.ReadNodeStrict(context.Background(), store, node.ID)
+	require.NoError(t, err)
+	require.Nil(t, got)
 }

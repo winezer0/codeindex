@@ -92,8 +92,14 @@ func findFileNodeInDir(nodes []*basetypes.Node, dir string) *basetypes.Node {
 }
 
 func findModuleByNodes(nodes []*basetypes.Node, importPath string) *basetypes.Node {
+	return findModuleByNodesInScope(nodes, importPath, "")
+}
+
+func findModuleByNodesInScope(nodes []*basetypes.Node, importPath, scopeID string) *basetypes.Node {
 	var best *basetypes.Node
 	bestLen := 0
+	var fallback *basetypes.Node
+	fallbackLen := 0
 	for _, node := range nodes {
 		if node == nil || node.Kind != basetypes.KindModule {
 			continue
@@ -103,12 +109,36 @@ func findModuleByNodes(nodes []*basetypes.Node, importPath string) *basetypes.No
 			name = parseModulePath(node.ID)
 		}
 		if importPath == name {
-			return node
+			if scopeID == "" || node.ScopeID == scopeID {
+				return node
+			}
+			if fallback == nil {
+				fallback = node
+			}
 		}
 		if len(name) > bestLen && strings.HasPrefix(importPath, name+"/") {
-			best = node
-			bestLen = len(name)
+			if scopeID == "" || node.ScopeID == scopeID {
+				best = node
+				bestLen = len(name)
+			} else if len(name) > fallbackLen {
+				fallback = node
+				fallbackLen = len(name)
+			}
 		}
 	}
+	if best != nil {
+		return best
+	}
+	if fallback != nil {
+		return fallback
+	}
 	return best
+}
+
+func findModuleForEdge(nodes []*basetypes.Node, importPath string, edge *basetypes.Edge) *basetypes.Node {
+	scopeID := ""
+	if edge != nil {
+		scopeID = basetypes.ParseToNode(edge.From).ScopeID
+	}
+	return findModuleByNodesInScope(nodes, importPath, scopeID)
 }

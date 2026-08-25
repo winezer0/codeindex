@@ -35,13 +35,16 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges(edges); err != nil {
-		return err
-	}
-	edges = graphrelations.DeduplicatePersistedEdges(edges)
 	if err := g.validateNodesForWrite(nodes); err != nil {
 		return err
 	}
+	if err := g.validateEdgesForWrite(edges); err != nil {
+		return err
+	}
+	if err := g.validateEdgeEndpoints(nodes, edges); err != nil {
+		return err
+	}
+	edges = graphrelations.DeduplicatePersistedEdges(edges)
 	for _, node := range nodes {
 		if err := registerNodeScope(g, ctx, node); err != nil {
 			return err
@@ -51,11 +54,45 @@ func (g *Graph) AddBatchContext(ctx context.Context, nodes []*basetypes.Node, ed
 	return mutationContext(ctx)
 }
 
+func (g *Graph) validateEdgesForWrite(edges []*basetypes.Edge) error {
+	if g.scopedMode() {
+		return graph_store.ValidateScopedPersistedEdges(edges)
+	}
+	return graph_store.ValidatePersistedEdges(edges)
+}
+
+func (g *Graph) validateEdgeEndpoints(batchNodes []*basetypes.Node, edges []*basetypes.Edge) error {
+	if !g.scopedMode() {
+		for _, node := range batchNodes {
+			if node != nil && node.ScopeID != "" {
+				goto scoped
+			}
+		}
+		return nil
+	}
+scoped:
+	nodes := make(map[string]*basetypes.Node)
+	for _, node := range g.allNodes() {
+		if node != nil {
+			nodes[node.ID] = node
+		}
+	}
+	for _, node := range batchNodes {
+		if node != nil {
+			nodes[node.ID] = node
+		}
+	}
+	return graph_store.ValidateScopedEdgeEndpoints(nodes, edges)
+}
+
 func (g *Graph) AddEdgeContext(ctx context.Context, e *basetypes.Edge) error {
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := g.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	if err := g.validateEdgeEndpoints(nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	edges := graphrelations.DeduplicatePersistedEdges([]*basetypes.Edge{e})
@@ -71,7 +108,10 @@ func (g *Graph) SetEdgeProvenanceContext(ctx context.Context, e *basetypes.Edge,
 	if err := mutationContext(ctx); err != nil {
 		return false, err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := g.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return false, err
+	}
+	if err := g.validateEdgeEndpoints(nil, []*basetypes.Edge{e}); err != nil {
 		return false, err
 	}
 	changed := g.setEdgeProvenance(e, origin)
@@ -85,7 +125,10 @@ func (g *Graph) PersistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := g.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	if err := g.validateEdgeEndpoints(nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	g.persistEdgeAttributes(e)
@@ -97,7 +140,10 @@ func (g *Graph) ReindexEdgeByKeyContext(ctx context.Context, oldKey basetypes.Ed
 	if err := mutationContext(ctx); err != nil {
 		return err
 	}
-	if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{e}); err != nil {
+	if err := g.validateEdgesForWrite([]*basetypes.Edge{e}); err != nil {
+		return err
+	}
+	if err := g.validateEdgeEndpoints(nil, []*basetypes.Edge{e}); err != nil {
 		return err
 	}
 	g.reindexEdgeByKey(e, oldKey)
@@ -109,9 +155,16 @@ func (g *Graph) ReindexEdgesContext(ctx context.Context, batch []graph_store.Edg
 		return err
 	}
 	for _, update := range batch {
-		if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{update.Edge}); err != nil {
+		if err := g.validateEdgesForWrite([]*basetypes.Edge{update.Edge}); err != nil {
 			return err
 		}
+	}
+	edges := make([]*basetypes.Edge, 0, len(batch))
+	for _, update := range batch {
+		edges = append(edges, update.Edge)
+	}
+	if err := g.validateEdgeEndpoints(nil, edges); err != nil {
+		return err
 	}
 	if err := g.reindexEdges(batch); err != nil {
 		return err
@@ -124,7 +177,7 @@ func (g *Graph) SetEdgeProvenanceBatchContext(ctx context.Context, batch []graph
 		return 0, err
 	}
 	for _, update := range batch {
-		if err := graph_store.ValidatePersistedEdges([]*basetypes.Edge{update.Edge}); err != nil {
+		if err := g.validateEdgesForWrite([]*basetypes.Edge{update.Edge}); err != nil {
 			return 0, err
 		}
 	}

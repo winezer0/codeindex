@@ -27,6 +27,7 @@ type ResolverContext struct {
 	workspaceRepos       map[string]map[string]struct{}
 	repoWorkspaces       map[string]string
 	typeParents          map[string]map[string]struct{}
+	scopedTypeParents    map[string]map[string]struct{}
 	methodSetParents     map[string][]methodSetRelation
 	callsBySite          map[callsiteKey][]*basetypes.Edge
 	outEdgesByNode       map[string][]*basetypes.Edge
@@ -65,6 +66,7 @@ func buildResolverContext(runCtx context.Context, g graph_store.ContextReader) (
 		workspaceRepos:       make(map[string]map[string]struct{}),
 		repoWorkspaces:       make(map[string]string),
 		typeParents:          make(map[string]map[string]struct{}),
+		scopedTypeParents:    make(map[string]map[string]struct{}),
 		methodSetParents:     make(map[string][]methodSetRelation),
 		outEdgesByNode:       make(map[string][]*basetypes.Edge),
 		inEdgesByNode:        make(map[string][]*basetypes.Edge),
@@ -247,7 +249,6 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		// unmatched-receiver fallback can materialize a synthetic target. This
 		// also preserves the stronger receiver evidence for unqualified Go calls.
 		if e.Kind == basetypes.EdgeCalls && hasReceiverHint(e) {
-			originalPackage := tn.PkgName
 			receiverMethod := tn.Method
 			if receiverMethod == "" {
 				receiverMethod = targetName
@@ -263,7 +264,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			if resolved {
 				return true, nil
 			}
-			if edgeReceiverType(e) != "" && tn.PkgName == originalPackage {
+			if receiverConstraintModeOf(e) != receiverConstraintInactive {
 				return r.resolveUnmatchedReceiverCall(ctx, e, tn, receiverMethod)
 			}
 		}
@@ -314,7 +315,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 				return true, nil
 			}
 		}
-		if e.Kind == basetypes.EdgeCalls && r.resolveImplicitReceiverCall(ctx, e, targetName) {
+		if e.Kind == basetypes.EdgeCalls && !hasReceiverHint(e) && r.resolveImplicitReceiverCall(ctx, e, targetName) {
 			return true, nil
 		}
 		if r.resolveByName(ctx, e, targetName) {
@@ -455,6 +456,11 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if e.Kind != basetypes.EdgeCalls {
 			continue
 		}
+		if edgeReceiverType(e) != "" {
+			// Explicit receiver evidence is a hard boundary. Import/name
+			// fallback must not rewrite this edge after receiver resolution.
+			continue
+		}
 		tn := basetypes.ParseUnifiedNodeID(e.To)
 		if shouldPreserveResolvedExternalCall(e, tn) {
 			continue
@@ -500,7 +506,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if err != nil {
 			return count, err
 		}
-		if resolved || r.resolveImplicitReceiverCall(ctx, e, targetName) {
+		if resolved || (edgeReceiverType(e) == "" && r.resolveImplicitReceiverCall(ctx, e, targetName)) {
 			recordMutation(e, oldKey)
 			count++
 		}

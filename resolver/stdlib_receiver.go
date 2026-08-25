@@ -7,6 +7,26 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+// ensureResolverNode persists a materialized target before deferred edge
+// reindexes are flushed and exposes it to the current resolver context.
+func ensureResolverNode(ctx *ResolverContext, graph graph_store.ContextGraphWriter, node *basetypes.Node) error {
+	if ctx == nil || ctx.context == nil || graph == nil || node == nil {
+		return graph_store.ErrNilContext
+	}
+	existing, err := graph_store.ReadNodeStrict(ctx.context, graph, node.ID)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		if err := graph.AddNodeContext(ctx.context, node); err != nil {
+			return err
+		}
+		existing = node
+	}
+	ctx.nodeByID[existing.ID] = existing
+	return nil
+}
+
 // exactImportPath extracts the exact package path carried by parser/import binding metadata.
 func exactImportPath(edge *basetypes.Edge) string {
 	if edge == nil {

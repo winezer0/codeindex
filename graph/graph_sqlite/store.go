@@ -575,6 +575,16 @@ func scanNode(scanner interface {
 	// rows written after the promotion; a NULL column
 	// is left alone so the blob-carried value survives.
 	restorePromotedMeta(&n, sig, vis, doc)
+	// Version is part of canonical module identity. Older SQLite schemas do not
+	// have a dedicated column, so restore it from metadata and then from the ID.
+	if n.Version == "" && n.Meta != nil {
+		if version, ok := n.Meta[basetypes.MetaVersion].(string); ok {
+			n.Version = version
+		}
+	}
+	if n.Version == "" {
+		n.Version = basetypes.ParseToNode(n.ID).Version
+	}
 	return &n, nil
 }
 

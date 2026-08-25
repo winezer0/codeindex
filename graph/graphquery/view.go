@@ -11,7 +11,7 @@ import (
 
 // QueryCandidateBranchMeta marks a transient candidate edge materialized only
 // for one query; it is never persisted.
-const QueryCandidateBranchMeta = "query_candidate_branch"
+const QueryCandidateBranchMeta = basetypes.MetaQueryCandidateBranch
 
 // GraphView merges persisted graph edges with optional query-time projections.
 type GraphView struct {
@@ -134,7 +134,70 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 			edges = append(edges, filterEdges(projected, policy)...)
 		}
 	}
+	edges, err = expandIncomingPotentialEdges(ctx, v.contextReader, nodeID, edges, policy)
+	if err != nil {
+		return nil, err
+	}
 	return uniqueEdges(edges), nil
+}
+
+type incomingCandidateProjection struct {
+	edge *basetypes.Edge
+	id   string
+}
+
+func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID string, edges []*basetypes.Edge, policy Policy) ([]*basetypes.Edge, error) {
+	if reader == nil || nodeID == "" || !containsResolutionState(policy.Confidence.States, StatePotential) {
+		return edges, nil
+	}
+	all, err := reader.AllEdgesContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	maxCandidates := policy.MaxCandidateBranches
+	if maxCandidates <= 0 {
+		maxCandidates = 8
+	}
+	projections := make([]incomingCandidateProjection, 0)
+	for _, edge := range all {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if edge == nil || !basetypes.IsUnresolvedTarget(edge.To) {
+			continue
+		}
+		candidateIDs := CandidateNodeIDsFromEdge(edge)
+		if len(candidateIDs) > maxCandidates {
+			candidateIDs = candidateIDs[:maxCandidates]
+		}
+		for _, candidateID := range candidateIDs {
+			if candidateID == nodeID {
+				projections = append(projections, incomingCandidateProjection{edge: edge, id: candidateID})
+				break
+			}
+		}
+	}
+	if len(projections) == 0 {
+		return edges, nil
+	}
+	nodes, err := reader.GetNodesByIDsContext(ctx, []string{nodeID})
+	if err != nil {
+		return nil, err
+	}
+	if nodes[nodeID] == nil {
+		return edges, nil
+	}
+	for _, projection := range projections {
+		clone := *projection.edge
+		clone.To = projection.id
+		clone.Meta = cloneQueryMeta(projection.edge.Meta)
+		clone.Meta[QueryCandidateBranchMeta] = true
+		if !Evaluate(&clone, filterOptions(policy)).Allowed {
+			continue
+		}
+		edges = append(edges, &clone)
+	}
+	return edges, nil
 }
 
 // OutgoingEvidenceContext returns persisted and enabled projected edges before

@@ -101,6 +101,10 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 	if err != nil {
 		return fmt.Errorf("read graph edges for invariant check: %w", err)
 	}
+	// Report the persisted graph counts so summaries agree with the invariant
+	// audit when resolver materialization adds a node after extraction.
+	out.Summary.NodeCount = len(nodes)
+	out.Summary.EdgeCount = len(allEdges)
 	out.Summary.GraphInvariants = qualitybaseline.ValidateGraphInvariants(nodes, allEdges)
 	out.Nodes = make([]nodeOutput, 0, len(nodes))
 	for _, n := range nodes {

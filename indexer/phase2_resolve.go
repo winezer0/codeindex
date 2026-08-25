@@ -18,9 +18,11 @@ import (
 
 // Phase3Report summarizes resolver and contract work completed for one graph.
 type Phase3Report struct {
-	ResolverPassCount        int
-	ContractMatchCount       int
-	ContractCrossRepoMatches int
+	ResolverPassCount          int
+	ContractMatchCount         int
+	ContractCrossRepoMatches   int
+	UnresolvedDataflowFacts    int
+	UnresolvedDataflowEvidence []PendingDataflowEvidence
 }
 
 func (idx *Indexer) shouldRunSemanticEnrichment() bool {
@@ -93,6 +95,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		Context:             ctx,
 		Graph:               graph,
 		Resolver:            idx.resolver,
+		PendingDataflow:     idx.pendingDataflowStore,
 		WorkspaceMembership: idx.workspaceFn,
 		LSPHelper:           lspHelper,
 	})
@@ -119,11 +122,60 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		return Phase3Report{}, err
 	}
 	idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "resolve_contracts"), zap.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
+	unresolvedFacts, unresolvedEvidence, err := idx.finalizePendingDataflow(ctx)
+	if err != nil {
+		return Phase3Report{}, fmt.Errorf("finalize pending dataflow: %w", err)
+	}
+	if err := graph_store.AuditGraphContext(ctx, graph); err != nil {
+		return Phase3Report{}, err
+	}
 	return Phase3Report{
-		ResolverPassCount:        len(res.Passes),
-		ContractMatchCount:       len(contractResult.Matched),
-		ContractCrossRepoMatches: countCrossRepoContracts(contractResult),
+		ResolverPassCount:          len(res.Passes),
+		ContractMatchCount:         len(contractResult.Matched),
+		ContractCrossRepoMatches:   countCrossRepoContracts(contractResult),
+		UnresolvedDataflowFacts:    unresolvedFacts,
+		UnresolvedDataflowEvidence: unresolvedEvidence,
 	}, nil
+}
+
+const maxUnresolvedDataflowEvidence = 64
+
+// finalizePendingDataflow consumes facts whose source still has no canonical node.
+// Such facts cannot become valid graph edges because UNRS::From is forbidden at the
+// persistence boundary; a bounded sample is retained in the operation result instead.
+func (idx *Indexer) finalizePendingDataflow(ctx context.Context) (int, []PendingDataflowEvidence, error) {
+	if idx == nil {
+		return 0, nil, nil
+	}
+	return finalizePendingDataflowStore(ctx, idx.pendingDataflowStore)
+}
+
+func finalizePendingDataflowStore(ctx context.Context, store resolverpipeline.PendingDataflowStore) (int, []PendingDataflowEvidence, error) {
+	if store == nil || !store.HasPending() {
+		return 0, nil, nil
+	}
+	evidence := make([]PendingDataflowEvidence, 0, maxUnresolvedDataflowEvidence)
+	count, err := store.Process(ctx, 512, func(facts []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
+		for _, fact := range facts {
+			if len(evidence) >= maxUnresolvedDataflowEvidence {
+				break
+			}
+			reason := "invalid_dataflow_endpoint_after_resolution"
+			pending := fact.ToEdge(fact.SourceKey)
+			if pending != nil && basetypes.IsCanonicalUnresolvedTarget(pending.From) {
+				reason = "source_unresolved_after_resolution"
+			} else if pending != nil && basetypes.IsCanonicalUnresolvedTarget(pending.To) {
+				reason = "target_unresolved_after_resolution"
+			}
+			evidence = append(evidence, PendingDataflowEvidence{
+				Kind: fact.Kind, SourceKey: fact.SourceKey, TargetID: fact.TargetID,
+				SourceFile: fact.SourceFile, Line: fact.Line,
+				Reason: reason,
+			})
+		}
+		return nil, len(facts), nil
+	})
+	return count, evidence, err
 }
 
 // runSemanticEnrichment applies optional compiler-grade enrichment for one repository.
@@ -194,7 +246,7 @@ func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 		if idx.importNames.Has(basetypes.LanguageGo, binding.ImportPath) {
 			continue
 		}
-		projectID := idx.projectIDForRelPath(binding.FilePath)
+		projectID := idx.projectIDForRelPathLanguage(binding.FilePath, basetypes.LanguageGo)
 		scopeID, err := idx.scopeIDForProject(projectID)
 		if err != nil {
 			return fmt.Errorf("build Go import binding scope: %w", err)

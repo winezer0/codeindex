@@ -14,6 +14,7 @@ import (
 	"github.com/winezer0/codeindex/precontext/importconfig"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/resolver"
+	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/crashpool"
 	"github.com/winezer0/parser/pipeline"
@@ -24,9 +25,11 @@ import (
 
 // Indexer is the main entry point for building and maintaining the code graph
 type Indexer struct {
-	graph      graph_store.ContextGraphWriter
-	indexCount atomic.Int32
-	resultMu   sync.Mutex
+	graph                 graph_store.ContextGraphWriter
+	indexCount            atomic.Int32
+	resultMu              sync.Mutex
+	pendingDataflowStore  resolverpipeline.PendingDataflowStore
+	managePendingDataflow bool
 
 	registry    *tsmgr.Registry
 	resolver    *resolver.Resolver
@@ -99,12 +102,14 @@ func New(
 	}
 
 	idx := &Indexer{
-		graph:       g,
-		registry:    reg,
-		config:      cfg,
-		repoPrefix:  cfg.RepoPrefix,
-		workspaceID: cfg.WorkspaceID,
-		logger:      logger,
+		graph:                 g,
+		registry:              reg,
+		config:                cfg,
+		repoPrefix:            cfg.RepoPrefix,
+		workspaceID:           cfg.WorkspaceID,
+		logger:                logger,
+		pendingDataflowStore:  newPendingDataflowStore(),
+		managePendingDataflow: true,
 	}
 
 	phaseStart := time.Now()
@@ -241,6 +246,12 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	}
 
 	idx.prectx = pc
+	if idx.managePendingDataflow {
+		if err := idx.resetPendingDataflowFacts(); err != nil {
+			return nil, fmt.Errorf("reset pending dataflow: %w", err)
+		}
+		defer func() { _ = idx.resetPendingDataflowFacts() }()
+	}
 	absRoot := pc.Repo.RootPath
 	idx.rootPath = absRoot
 	idx.repoPrefix = pc.Repo.RepoPrefix
@@ -290,6 +301,9 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	phaseStart = time.Now()
 	idx.parseFileBatch(ctx, absRoot, relPaths, res)
 	idx.logPhase("index.phase1_parse", phaseStart)
+	if err := idx.detachPreexistingDataflowEdges(ctx); err != nil {
+		return nil, fmt.Errorf("prepare preexisting dataflow: %w", err)
+	}
 
 	if resolve {
 		phaseStart = time.Now()
@@ -311,6 +325,8 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		res.ResolverPassCount = phase3Report.ResolverPassCount
 		res.ContractMatchCount = phase3Report.ContractMatchCount
 		res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
+		res.UnresolvedDataflowFacts = phase3Report.UnresolvedDataflowFacts
+		res.UnresolvedDataflowEvidence = phase3Report.UnresolvedDataflowEvidence
 		idx.logPhase("index.phase3_resolver", phaseStart)
 		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	}
@@ -319,6 +335,9 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})
 	if err := idx.drainShadow(ctx, &swapRes, files); err != nil {
 		return nil, fmt.Errorf("drain shadow: %w", err)
+	}
+	if err := graph_store.AuditGraphContext(ctx, idx.graph); err != nil {
+		return nil, fmt.Errorf("final graph audit: %w", err)
 	}
 	idx.logPhase("index.drain_shadow", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
@@ -359,6 +378,11 @@ func (idx *Indexer) Close() error {
 			}
 			idx.semanticMgr = nil
 		}
+		if idx.managePendingDataflow && idx.pendingDataflowStore != nil {
+			if err := idx.pendingDataflowStore.Close(); err != nil {
+				errs = append(errs, fmt.Errorf("pending dataflow store: %w", err))
+			}
+		}
 
 		if len(errs) > 0 {
 			idx.closeErr = fmt.Errorf("indexer close errors: %v", errs)
@@ -394,6 +418,23 @@ func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *
 
 // Graph returns the underlying graph store for inspection in tests.
 func (idx *Indexer) Graph() graph_store.ContextGraphWriter { return idx.graph }
+
+func (idx *Indexer) resetPendingDataflowFacts() error {
+	if idx == nil || idx.pendingDataflowStore == nil {
+		return nil
+	}
+	return idx.pendingDataflowStore.Reset()
+}
+
+func (idx *Indexer) addPendingDataflowFacts(ctx context.Context, facts []basetypes.DataflowFact) error {
+	if len(facts) == 0 {
+		return nil
+	}
+	if idx == nil || idx.pendingDataflowStore == nil {
+		return fmt.Errorf("pending dataflow store is unavailable")
+	}
+	return idx.pendingDataflowStore.Append(ctx, facts)
+}
 
 // SemanticMgr returns the semantic enrichment manager for inspection in tests.
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }

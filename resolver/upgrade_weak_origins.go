@@ -79,14 +79,15 @@ func concreteCallHasStructuralEvidence(ctx *ResolverContext, edge *basetypes.Edg
 	}
 	receiverType := edgeReceiverType(edge)
 	if receiverType != "" {
-		return simpleTypeName(target.TypeName) == receiverType || receiverHasAncestor(ctx, receiverType, simpleTypeName(target.TypeName), map[string]bool{})
+		_, _, ok := receiverCandidateRank(ctx, target, receiverType, edge)
+		return ok
 	}
 	if caller.Kind != basetypes.KindMethod || caller.TypeName == "" {
 		return false
 	}
 	callerType := simpleTypeName(caller.TypeName)
-	targetType := simpleTypeName(target.TypeName)
-	return callerType == targetType || receiverHasAncestor(ctx, callerType, targetType, map[string]bool{})
+	_, _, ok := receiverCandidateRank(ctx, target, callerType, edge)
+	return ok
 }
 
 func hasStrongCallsiteEvidence(ctx *ResolverContext, edge *basetypes.Edge) bool {

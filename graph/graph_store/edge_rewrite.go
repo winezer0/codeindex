@@ -2,9 +2,17 @@ package graph_store
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/winezer0/parser/basetypes"
 )
+
+// ResolvedTargetWriter is the optional backend capability for making a
+// resolved target node and retargeting one edge in one mutation boundary.
+type ResolvedTargetWriter interface {
+	EnsureResolvedTargetAndRetargetEdgeContext(context.Context, *basetypes.Node, *basetypes.Edge) (bool, error)
+}
 
 // NewEdgeReindex captures the complete edge identity before the caller mutates the edge.
 func NewEdgeReindex(edge *basetypes.Edge, oldKey basetypes.EdgeKey) EdgeReindex {
@@ -36,4 +44,35 @@ func RewriteEdgeTarget(ctx context.Context, store MutationWriter, edge *basetype
 		return false, err
 	}
 	return true, nil
+}
+
+// EnsureResolvedTargetAndRetargetEdge persists a resolved target before
+// changing the edge. Backends with the optional capability perform both
+// changes transactionally; the fallback preserves the same ordering and
+// rollback semantics for other graph implementations.
+func EnsureResolvedTargetAndRetargetEdge(ctx context.Context, store ContextGraphWriter, node *basetypes.Node, edge *basetypes.Edge) (bool, error) {
+	if node == nil || edge == nil || store == nil {
+		return false, nil
+	}
+	if writer, ok := store.(ResolvedTargetWriter); ok {
+		return writer.EnsureResolvedTargetAndRetargetEdgeContext(ctx, node, edge)
+	}
+	node.InitID()
+	existing, err := ReadNodeStrict(ctx, store, node.ID)
+	if err != nil {
+		return false, err
+	}
+	if existing == nil {
+		if err := store.AddNodeContext(ctx, node); err != nil {
+			return false, err
+		}
+	}
+	changed, err := RewriteEdgeTarget(ctx, store, edge, node.ID)
+	if err != nil && existing == nil {
+		_, _, cleanupErr := store.RemoveNodesByIDContext(context.WithoutCancel(ctx), []string{node.ID})
+		if cleanupErr != nil {
+			return false, errors.Join(err, fmt.Errorf("rollback resolved target node: %w", cleanupErr))
+		}
+	}
+	return changed, err
 }

@@ -233,7 +233,7 @@ func TestImportlinkResolveGoModuleImports_UsesCanonicalImportPath(t *testing.T) 
 		Name:       "fmt",
 		PkgName:    "fmt",
 		Language:   basetypes.LanguageGo,
-		IsResolved: true,
+		IsResolved: false,
 	}.ToNodeID()
 	g.AddNodeContext(context.Background(), &basetypes.Node{ID: moduleID, Kind: basetypes.KindModule, Name: "fmt", PkgName: "fmt", Language: basetypes.LanguageGo})
 	importTo := basetypes.ToNode{
@@ -267,7 +267,7 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 		Name:       "Println",
 		PkgName:    "fmt",
 		Language:   "go",
-		IsResolved: true,
+		IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{
 		From:       "fn",
@@ -489,7 +489,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 		ImportType: basetypes.ImportTypePackage,
 		RepoPrefix: "repo-a",
 		ScopeID:    scopeID,
-		IsResolved: true,
+		IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{
 		From:       caller.ID,
@@ -618,8 +618,15 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 		PkgName:    "net/http",
 		TypeName:   "ResponseWriter",
 		Language:   basetypes.LanguageGo,
-		IsResolved: true,
+		IsResolved: false,
 	}.ToNodeID()
+	materialized := &basetypes.Node{
+		ID:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true}.ToNodeID(),
+		Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", Source: basetypes.SourceStd,
+	}
+	if err := g.AddNodeContext(ctx, materialized); err != nil {
+		t.Fatal(err)
+	}
 	edge := &basetypes.Edge{
 		From:       caller.ID,
 		To:         withoutScope,

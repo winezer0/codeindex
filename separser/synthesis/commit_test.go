@@ -9,24 +9,25 @@ import (
 )
 
 func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
-	result := &basetypes.ExtractionResult{}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Confidence: 0.9,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
 
-	require.Len(t, result.Nodes, 1)
+	require.Len(t, result.Nodes, 2)
 	require.Len(t, result.Edges, 1)
-	require.Equal(t, basetypes.KindContract, result.Nodes[0].Kind)
-	require.Equal(t, basetypes.LanguageGo, result.Nodes[0].Language)
-	require.Equal(t, "http::GET::/users", result.Nodes[0].Meta[basetypes.MetaContractID])
-	require.NotNil(t, findEdge(result.Edges, "handler", result.Nodes[0].ID, basetypes.EdgeProvides))
+	contract := findContractNode(result.Nodes)
+	require.NotNil(t, contract)
+	require.Equal(t, basetypes.LanguageGo, contract.Language)
+	require.Equal(t, "http::GET::/users", contract.Meta[basetypes.MetaContractID])
+	require.NotNil(t, findEdge(result.Edges, "handler", contract.ID, basetypes.EdgeProvides))
 }
 
 // TestAppendIsIdempotentForRepeatedProviderFacts keeps synthesized nodes and edges unique.
 func TestAppendIsIdempotentForRepeatedProviderFacts(t *testing.T) {
-	result := &basetypes.ExtractionResult{}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	contract := contractmodel.Contract{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 		SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Confidence: 0.9,
@@ -35,14 +36,17 @@ func TestAppendIsIdempotentForRepeatedProviderFacts(t *testing.T) {
 	Append(result, []contractmodel.Contract{contract})
 	Append(result, []contractmodel.Contract{contract})
 
-	require.Len(t, result.Nodes, 1)
+	require.Len(t, result.Nodes, 2)
 	require.Len(t, result.Edges, 1)
-	require.NotNil(t, findEdge(result.Edges, "handler", result.Nodes[0].ID, basetypes.EdgeProvides))
+	require.NotNil(t, findEdge(result.Edges, "handler", findContractNode(result.Nodes).ID, basetypes.EdgeProvides))
 }
 
 // TestAppendKeepsProviderAndConsumerContractInstancesSeparate verifies that one canonical contract ID can have distinct graph nodes.
 func TestAppendKeepsProviderAndConsumerContractInstancesSeparate(t *testing.T) {
-	result := &basetypes.ExtractionResult{}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{
+		{ID: "handler", Kind: basetypes.KindFunction},
+		{ID: "client", Kind: basetypes.KindFunction},
+	}}
 	contracts := []contractmodel.Contract{
 		{ID: "http::GET::/api", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 			SymbolID: "handler", FilePath: "main.go", Language: basetypes.LanguageGo, Line: 10, Confidence: 0.9},
@@ -52,10 +56,13 @@ func TestAppendKeepsProviderAndConsumerContractInstancesSeparate(t *testing.T) {
 
 	Append(result, contracts)
 
-	require.Len(t, result.Nodes, 2)
+	require.Len(t, result.Nodes, 4)
 	require.Len(t, result.Edges, 2)
 	roles := make(map[string]*basetypes.Node, len(result.Nodes))
 	for _, node := range result.Nodes {
+		if node.Kind != basetypes.KindContract {
+			continue
+		}
 		roles[node.Meta[basetypes.MetaRole].(string)] = node
 		require.Equal(t, "http::GET::/api", node.Meta[basetypes.MetaContractID])
 	}
@@ -100,7 +107,7 @@ func TestAppendPreservesParserRouteProvides(t *testing.T) {
 }
 
 func TestAppendDeduplicatesProviderFactsWithDifferentMetadata(t *testing.T) {
-	result := &basetypes.ExtractionResult{}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	result.AddEdge(&basetypes.Edge{
 		From: "handler", To: "http::GET::/users", Kind: basetypes.EdgeProvides,
 		SourceFile: "routes.go", Line: 3, Meta: map[string]any{"source": "parser"},
@@ -168,19 +175,49 @@ func TestAppend_SkipsEdgeWhenSymbolMissing(t *testing.T) {
 }
 
 func TestAppend_WritesConsumerEdge(t *testing.T) {
-	result := &basetypes.ExtractionResult{}
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "client", Kind: basetypes.KindFunction}}}
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
 		SymbolID: "client", FilePath: "client.go", Line: 11, Confidence: 0.8,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
 
-	require.Len(t, result.Nodes, 1)
+	require.Len(t, result.Nodes, 2)
 	require.Len(t, result.Edges, 1)
 	require.Equal(t, basetypes.EdgeConsumes, result.Edges[0].Kind)
 	require.Equal(t, "client", result.Edges[0].From)
-	require.Equal(t, result.Nodes[0].ID, result.Edges[0].To)
+	require.Equal(t, findContractNode(result.Nodes).ID, result.Edges[0].To)
 	require.Equal(t, basetypes.OriginASTResolved, result.Edges[0].Origin)
+}
+
+func TestAppendCanonicalizesContractSymbolQualNameToNodeID(t *testing.T) {
+	owner := &basetypes.Node{Kind: basetypes.KindConstant, Name: "query", QualName: "api.query", FilePath: "client.go"}
+	owner.InitID()
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{owner}}
+	Append(result, []contractmodel.Contract{{
+		ID: "graphql::user", Type: contractmodel.ContractGraphQL, Role: contractmodel.RoleConsumer,
+		SymbolID: "api.query", FilePath: "client.go", Line: 2,
+	}})
+
+	require.Len(t, result.Edges, 1)
+	require.Equal(t, owner.ID, result.Edges[0].From)
+}
+
+func TestAppendRetainsEvidenceWhenContractSourceIsAmbiguous(t *testing.T) {
+	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{
+		{ID: "handler-a", Kind: basetypes.KindFunction, QualName: "api.handler"},
+		{ID: "handler-b", Kind: basetypes.KindFunction, QualName: "api.handler"},
+	}}
+	Append(result, []contractmodel.Contract{{
+		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
+		SymbolID: "api.handler", FilePath: "routes.go", Language: basetypes.LanguageGo,
+	}})
+
+	require.Empty(t, result.Edges)
+	node := findContractNode(result.Nodes)
+	require.Equal(t, "ambiguous", node.Meta[basetypes.MetaContractBindingStatus])
+	require.Equal(t, "multiple_qualified_sources", node.Meta[basetypes.MetaContractBindingReason])
+	require.ElementsMatch(t, []string{"handler-a", "handler-b"}, node.Meta[basetypes.MetaContractBindingCandidates])
 }
 
 func findEdge(edges []*basetypes.Edge, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
@@ -196,6 +233,15 @@ func findEdgeByKind(edges []*basetypes.Edge, kind basetypes.EdgeKind) *basetypes
 	for _, edge := range edges {
 		if edge != nil && edge.Kind == kind {
 			return edge
+		}
+	}
+	return nil
+}
+
+func findContractNode(nodes []*basetypes.Node) *basetypes.Node {
+	for _, node := range nodes {
+		if node != nil && node.Kind == basetypes.KindContract {
+			return node
 		}
 	}
 	return nil

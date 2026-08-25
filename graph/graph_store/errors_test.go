@@ -155,3 +155,36 @@ func TestValidatePersistedNodeRejectsEncodedOptionalFieldConflict(t *testing.T) 
 		t.Fatalf("error = %v, want %v", err, ErrPersistedNodeFields)
 	}
 }
+
+func TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource(t *testing.T) {
+	unresolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
+	resolved := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Caller", IsResolved: true}.ToNodeID()
+	for _, kind := range []basetypes.EdgeKind{basetypes.EdgeArgOf, basetypes.EdgeReturnsTo, basetypes.EdgeValueFlow} {
+		if err := ValidateScopedPersistedEdges([]*basetypes.Edge{{From: unresolved, To: resolved, Kind: kind}}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
+			t.Fatalf("kind %s error = %v, want %v", kind, err, ErrPersistedEdgeEndpoint)
+		}
+	}
+	if err := ValidateScopedPersistedEdges([]*basetypes.Edge{{From: unresolved, To: resolved, Kind: basetypes.EdgeCalls}}); !errors.Is(err, ErrPersistedEdgeEndpoint) {
+		t.Fatalf("calls edge error = %v, want %v", err, ErrPersistedEdgeEndpoint)
+	}
+}
+
+func TestValidateFinalGraphSnapshotRejectsOrphanEndpoint(t *testing.T) {
+	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.go", StartLine: 1, ScopeID: "scope-a"}
+	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()
+	orphan := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Missing", FilePath: "missing.go", StartLine: 1, ScopeID: "scope-a", IsResolved: true}.ToNodeID()
+	err := ValidateFinalGraphSnapshot([]*basetypes.Node{node}, []*basetypes.Edge{{From: node.ID, To: orphan, Kind: basetypes.EdgeCalls}})
+	if !errors.Is(err, ErrPersistedEdgeEndpoint) {
+		t.Fatalf("error = %v, want %v", err, ErrPersistedEdgeEndpoint)
+	}
+}
+
+func TestValidatePersistedEdgesRejectsQueryCandidateBranch(t *testing.T) {
+	err := ValidatePersistedEdges([]*basetypes.Edge{{
+		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
+		Meta: map[string]any{basetypes.MetaQueryCandidateBranch: true},
+	}})
+	if !errors.Is(err, ErrProjectionEdgePersistence) {
+		t.Fatalf("error = %v, want %v", err, ErrProjectionEdgePersistence)
+	}
+}

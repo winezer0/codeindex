@@ -164,6 +164,7 @@ func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T
 	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_gin", Kind: basetypes.KindFunction, Name: "Register", FilePath: "pkg/routes.go", PkgName: "routes", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	factory := canonicalScopedNode(&basetypes.Node{ID: "gin_default", Kind: basetypes.KindFunction, Name: "Default", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, Source: basetypes.SourceDep, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: false}.ToNodeID()
+	localID = basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: true}.ToNodeID()
 	argCount := basetypes.ArityPtr(basetypes.ExactArity(2))
 	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "GET", Method: "GET", Language: basetypes.LanguageGo, IsResolved: false, ArgCount: argCount}
 	call := makeEdge(caller.ID, target.ToNodeID(), basetypes.EdgeCalls)
@@ -173,7 +174,8 @@ func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T
 	returnsTo.SourceFile, returnsTo.Line = caller.FilePath, 10
 	memberOf := makeEdge(localID, caller.ID, basetypes.EdgeMemberOf)
 	memberOf.SourceFile, memberOf.Line = caller.FilePath, 10
-	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller, factory}, []*basetypes.Edge{returnsTo, memberOf, call}); err != nil {
+	local := &basetypes.Node{ID: localID, Kind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project"}
+	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller, factory, local}, []*basetypes.Edge{returnsTo, memberOf, call}); err != nil {
 		t.Fatal(err)
 	}
 	if count := mustResolveAll(t, New(store)); count == 0 {

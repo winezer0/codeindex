@@ -458,6 +458,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	// Phase 1 equivalent: directly use extractor to parse all Go files
 	g := graph_memory.New()
 	indexerGoParseTestdata(t, g)
+	indexGraph := graph_memory.New()
 
 	logger := zap.NewNop()
 	cfg := indexer.DefaultConfig()
@@ -469,7 +470,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 
-	idx, err := indexer.New(g, reg, cfg, logger)
+	idx, err := indexer.New(indexGraph, reg, cfg, logger)
 	require.NoError(t, err)
 	defer func() { _ = idx.Close() }()
 
@@ -482,7 +483,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 
 	// Create an independent resolver from the parsed graph, run ResolveAll to get resolved edges
 	resolverGraph := graph_memory.New()
-	clonedNodes := indexerGoCloneNodesWithScope(t, graph_testutil.AllNodes(t, context.Background(), g))
+	clonedNodes := indexerGoCloneNodesWithScope(t, graph_testutil.AllNodes(t, context.Background(), indexGraph))
 	for _, n := range clonedNodes {
 		if n != nil {
 			require.NoErrorf(t, resolverGraph.AddNodeContext(context.Background(), n), "clone node %s scope=%q workspace=%q repo_prefix=%q project=%q", n.ID, n.ScopeID, n.WorkspaceID, n.RepoPrefix, n.ProjectID)
