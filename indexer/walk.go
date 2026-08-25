@@ -39,13 +39,9 @@ func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 		excludePolicy = idx.prectx.ExclusionPolicy
 	}
 	if excludePolicy == nil {
-		excludedRoots := []string(nil)
-		if idx.prectx != nil {
-			excludedRoots = idx.prectx.ExcludedRelRoots
-		}
 		var err error
 		spec := idx.config.ExclusionSpec()
-		excludePolicy, err = spec.Build(absRoot, excludedRoots)
+		excludePolicy, err = spec.Build(absRoot, nil)
 		if err != nil {
 			return walkResult{}, err
 		}

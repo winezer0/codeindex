@@ -169,6 +169,55 @@ func TestPolicySpecBuildBindsRepositoryRoot(t *testing.T) {
 	}
 }
 
+func TestZeroPolicySpecUsesSafeDefaults(t *testing.T) {
+	root := t.TempDir()
+	writePolicyFile(t, filepath.Join(root, ".gitignore"), "ignored.go\n")
+
+	policy, err := (PolicySpec{Patterns: []string{"custom/"}}).Build(root, nil)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	for _, test := range []struct {
+		name  string
+		path  string
+		isDir bool
+	}{
+		{name: "builtin directory", path: ".cache", isDir: true},
+		{name: "gitignore file", path: "ignored.go"},
+		{name: "custom pattern", path: "custom", isDir: true},
+	} {
+		matched, matchErr := policy.Match(filepath.Join(root, filepath.FromSlash(test.path)), test.isDir)
+		if matchErr != nil || !matched {
+			t.Fatalf("%s Match() = (%v, %v), want (true, nil)", test.name, matched, matchErr)
+		}
+	}
+}
+
+func TestPolicySpecCanDisableDefaultsExplicitly(t *testing.T) {
+	root := t.TempDir()
+	spec := DefaultPolicySpec()
+	spec.UseBuiltinDirs = false
+	spec.UseBuiltinFiles = false
+	spec.RespectGitignore = false
+	policy, err := spec.Build(root, nil)
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	for _, test := range []struct {
+		name  string
+		path  string
+		isDir bool
+	}{
+		{name: "builtin directory", path: ".cache", isDir: true},
+		{name: "builtin file", path: "mcp.json"},
+	} {
+		matched, matchErr := policy.Match(filepath.Join(root, filepath.FromSlash(test.path)), test.isDir)
+		if matchErr != nil || matched {
+			t.Fatalf("%s Match() = (%v, %v), want (false, nil)", test.name, matched, matchErr)
+		}
+	}
+}
+
 // TestPolicyExplicitSourceEnable verifies explicit true values preserve matching.
 func TestPolicyExplicitSourceEnable(t *testing.T) {
 	root := t.TempDir()

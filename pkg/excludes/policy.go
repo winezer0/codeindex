@@ -26,12 +26,15 @@ type PolicyOptions struct {
 }
 
 // PolicySpec describes exclusion behavior without binding it to a repository root.
+// Its zero value uses the standard built-in and .gitignore exclusions. To disable
+// one of those sources explicitly, start from DefaultPolicySpec and override it.
 type PolicySpec struct {
 	Patterns         []string
 	ExcludeTests     bool
 	UseBuiltinDirs   bool
 	UseBuiltinFiles  bool
 	RespectGitignore bool
+	initialized      bool
 }
 
 // DefaultPolicySpec returns the default indexing exclusion behavior.
@@ -40,11 +43,18 @@ func DefaultPolicySpec() PolicySpec {
 		UseBuiltinDirs:   true,
 		UseBuiltinFiles:  true,
 		RespectGitignore: true,
+		initialized:      true,
 	}
 }
 
 // Build creates a repository-scoped policy from the root-independent specification.
 func (spec PolicySpec) Build(root string, excludedRelRoots []string) (*Policy, error) {
+	if !spec.initialized {
+		defaults := DefaultPolicySpec()
+		spec.UseBuiltinDirs = defaults.UseBuiltinDirs
+		spec.UseBuiltinFiles = defaults.UseBuiltinFiles
+		spec.RespectGitignore = defaults.RespectGitignore
+	}
 	return NewPolicy(PolicyOptions{
 		Root:             root,
 		Patterns:         spec.Patterns,

@@ -98,8 +98,16 @@ func TestScanLayoutDiscoversNestedGitRepo(t *testing.T) {
 	}
 	require.NotNil(t, byPrefix["example.com/parent|."])
 	require.NotNil(t, byPrefix["example.com/service|service"])
-	require.Equal(t, []string{"service"}, byPrefix["example.com/parent|."].ExcludedRelRoots)
-	require.Empty(t, byPrefix["example.com/service|service"].ExcludedRelRoots)
+	parentPolicy := byPrefix["example.com/parent|."].ExclusionPolicy
+	childPolicy := byPrefix["example.com/service|service"].ExclusionPolicy
+	require.NotNil(t, parentPolicy)
+	require.NotNil(t, childPolicy)
+	parentMatch, err := parentPolicy.Match(filepath.Join(root, "service"), true)
+	require.NoError(t, err)
+	require.True(t, parentMatch)
+	childMatch, err := childPolicy.Match(filepath.Join(root, "service", "nested.go"), false)
+	require.NoError(t, err)
+	require.False(t, childMatch)
 	require.Empty(t, byPrefix["example.com/parent|."].PackageIndex.PackageToDirs("nested"))
 	require.Contains(t, byPrefix["example.com/service|service"].PackageIndex.PackageToDirs("nested"), ".")
 }
@@ -195,7 +203,6 @@ replace example.com/lib => ./third_party/lib
 	require.False(t, layout.IsWorkspace)
 	require.Len(t, layout.Repos, 1)
 	require.Equal(t, "example.com/parent|.", layout.Repos[0].Repo.RepoPrefix)
-	require.Empty(t, layout.Repos[0].ExcludedRelRoots)
 
 	project, ok := layout.Repos[0].ProjectIndex.LookupRelPath("third_party/lib/lib.go")
 	require.True(t, ok)
