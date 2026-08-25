@@ -180,26 +180,9 @@ func (s *Store) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) 
 	return out, contextErr(ctx)
 }
 
-// StatsContext returns aggregate statistics using context-aware SQLite
-// statements. Unlike Stats, backend errors are returned to the caller.
+// StatsContext returns exact aggregate statistics for the whole database.
 func (s *Store) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
-	stats := graph_store.GraphStats{ByKind: map[string]int{}, ByLanguage: map[string]int{}}
-	if err := contextErr(ctx); err != nil {
-		return stats, err
-	}
-	if err := s.readStmt(ctx, s.stmtNodeCount).QueryRowContext(ctx).Scan(&stats.TotalNodes); err != nil {
-		return stats, backendErr("stats_node_count", err)
-	}
-	if err := s.readStmt(ctx, s.stmtEdgeCount).QueryRowContext(ctx).Scan(&stats.TotalEdges); err != nil {
-		return stats, backendErr("stats_edge_count", err)
-	}
-	if err := scanStatsContext(ctx, s.readStmt(ctx, s.stmtStatsByKind), func(kind string, count int) { stats.ByKind[kind] = count }); err != nil {
-		return stats, backendErr("stats_by_kind", err)
-	}
-	if err := scanStatsContext(ctx, s.readStmt(ctx, s.stmtStatsByLanguage), func(language string, count int) { stats.ByLanguage[language] = count }); err != nil {
-		return stats, backendErr("stats_by_language", err)
-	}
-	return stats, contextErr(ctx)
+	return s.StatsQueryContext(ctx, graph_store.NodeQuery{})
 }
 
 // RepoStatsContext returns per-repository statistics using context-aware
@@ -398,23 +381,6 @@ func (s *Store) VerifyEdgeIdentitiesContext(ctx context.Context) error {
 	// SQLite stores each edge exactly once, so there is no additional
 	// adjacency identity traversal to perform.
 	return nil
-}
-
-func scanStatsContext(ctx context.Context, stmt *sql.Stmt, add func(string, int)) error {
-	rows, err := stmt.QueryContext(ctx)
-	if err != nil {
-		return backendErr("stats_query", err)
-	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var key string
-		var count int
-		if err := rows.Scan(&key, &count); err != nil {
-			return backendErr("stats_scan", err)
-		}
-		add(key, count)
-	}
-	return backendErr("stats_rows", rows.Err())
 }
 
 func (s *Store) queryNodesContext(ctx context.Context, ids []string) ([]*basetypes.Node, error) {

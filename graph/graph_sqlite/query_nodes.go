@@ -14,6 +14,24 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 	if err := contextErr(ctx); err != nil {
 		return nil, err
 	}
+	where, args := buildNodeFilter(query)
+	querySQL := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE ` + where +
+		` ORDER BY workspace_id, repo_prefix, project_id, language, id`
+	if query.Limit > 0 {
+		querySQL += " LIMIT ?"
+		args = append(args, query.Limit)
+	}
+	if query.Offset > 0 {
+		if query.Limit <= 0 {
+			querySQL += " LIMIT -1"
+		}
+		querySQL += " OFFSET ?"
+		args = append(args, query.Offset)
+	}
+	return queryNodesRowsContext(ctx, s.readQueryer(ctx), querySQL, args...)
+}
+
+func buildNodeFilter(query graph_store.NodeQuery) (string, []any) {
 	parts := []string{"1=1"}
 	args := make([]any, 0)
 	if query.Text != "" {
@@ -36,20 +54,7 @@ func (s *Store) QueryNodesContext(ctx context.Context, query graph_store.NodeQue
 		}
 		parts = append(parts, "("+strings.Join(packageParts, " OR ")+")")
 	}
-	querySQL := `SELECT ` + lookupNodeCols + ` FROM nodes WHERE ` + strings.Join(parts, " AND ") +
-		` ORDER BY workspace_id, repo_prefix, project_id, language, id`
-	if query.Limit > 0 {
-		querySQL += " LIMIT ?"
-		args = append(args, query.Limit)
-	}
-	if query.Offset > 0 {
-		if query.Limit <= 0 {
-			querySQL += " LIMIT -1"
-		}
-		querySQL += " OFFSET ?"
-		args = append(args, query.Offset)
-	}
-	return queryNodesRowsContext(ctx, s.readQueryer(ctx), querySQL, args...)
+	return strings.Join(parts, " AND "), args
 }
 
 func appendStringInFilter(parts *[]string, args *[]any, column string, values []string) {

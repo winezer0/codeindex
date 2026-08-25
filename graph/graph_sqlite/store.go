@@ -77,15 +77,12 @@ type Store struct {
 	stmtFindByName         *sql.Stmt
 	stmtFileNodes          *sql.Stmt
 	stmtAllNodes           *sql.Stmt
-	stmtNodeCount          *sql.Stmt
 	stmtRepoStatsNodes     *sql.Stmt
 	stmtRepoStatsEdges     *sql.Stmt
 	stmtRepoNodeCount      *sql.Stmt
 	stmtRepoEdgeCount      *sql.Stmt
 	stmtAllRepoCountsNodes *sql.Stmt
 	stmtAllRepoCountsEdges *sql.Stmt
-	stmtStatsByKind        *sql.Stmt
-	stmtStatsByLanguage    *sql.Stmt
 
 	stmtInsertEdge       *sql.Stmt
 	stmtOutEdges         *sql.Stmt
@@ -420,11 +417,10 @@ func (s *Store) Close() error {
 	stmts := []*sql.Stmt{
 		s.stmtInsertNode, s.stmtGetNode, s.stmtGetNodeByQual,
 		s.stmtFindByName, s.stmtFileNodes,
-		s.stmtAllNodes, s.stmtNodeCount,
+		s.stmtAllNodes,
 		s.stmtRepoStatsNodes, s.stmtRepoStatsEdges,
 		s.stmtRepoNodeCount, s.stmtRepoEdgeCount,
 		s.stmtAllRepoCountsNodes, s.stmtAllRepoCountsEdges,
-		s.stmtStatsByKind, s.stmtStatsByLanguage,
 		s.stmtInsertEdge, s.stmtOutEdges, s.stmtInEdges,
 		s.stmtAllEdges, s.stmtEdgeCount, s.stmtRemoveEdge,
 		s.stmtUpdateEdgeOrigin, s.stmtUpdateEdgeAttrs, s.stmtSelectEdgeOrigin, s.stmtDeleteEdgeByKey,
@@ -470,9 +466,6 @@ func (s *Store) prepare() error {
 		`SELECT `+nodeCols+` FROM nodes WHERE file_path = ?`)
 	prep(&s.stmtAllNodes,
 		`SELECT `+nodeCols+` FROM nodes`)
-	prep(&s.stmtNodeCount,
-		`SELECT COUNT(*) FROM nodes`)
-
 	prep(&s.stmtRepoStatsNodes,
 		`SELECT repo_prefix, kind, language, COUNT(*) FROM nodes WHERE repo_prefix <> '' GROUP BY repo_prefix, kind, language`)
 	prep(&s.stmtRepoStatsEdges,
@@ -496,11 +489,6 @@ func (s *Store) prepare() error {
 		 JOIN nodes n ON n.id = e.from_id
 		 WHERE n.repo_prefix <> ''
 		 GROUP BY n.repo_prefix`)
-
-	prep(&s.stmtStatsByKind,
-		`SELECT kind, COUNT(*) FROM nodes GROUP BY kind`)
-	prep(&s.stmtStatsByLanguage,
-		`SELECT language, COUNT(*) FROM nodes GROUP BY language`)
 
 	const edgeCols = `from_id, to_id, kind, source, file_path, line, origin, cross_repo, vias, alias, arg_count, meta`
 
