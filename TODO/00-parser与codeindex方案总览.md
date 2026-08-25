@@ -9,7 +9,7 @@
 | 方案 | 状态 | 结论 |
 |---|---|---|
 | 01 去重索引 | 已实施 | `ExtractionResult` 节点/边增量去重已改用惰性哈希索引 |
-| 02 共享 FileFactIndex | 部分实施 | 已有多个局部索引，需整合并补齐覆盖范围 |
+| 02 共享 FileFactIndex | 已实施 | 结构化、Syntax、Flow 事实已统一发布，阶段新增事实会在最终快照中收敛 |
 | 03 解析质量报告 | 部分实施 | 已有耗时、失败和截断信息，需统一报告模型 |
 | 04 关系事实与证据分层 | 部分实施 | 已有 Origin、候选证据和 boundary，需统一状态语义 |
 | 05 动态反射调用链路 | 部分实施 | 已支持部分动态调用，需补齐机制和候选解析 |
@@ -32,7 +32,7 @@
 1. 继续实施 03 解析质量报告。
 2. 完成 04 关系事实与证据分层，作为动态调用的统一契约。
 3. 实施 05 动态/反射调用链路，先覆盖字面量方法名，再扩展注册表和配置传播。
-4. 以现有 `FileAnalysisIndex`、`SyntaxNodeIndex` 和 `FlowFactCache` 为基础整合 02，并以 benchmark 决定迁移范围。
+4. 直接使用已完成的 `FileFactIndex` 契约接入 codeindex，并以 benchmark 持续验证跨模块消费成本。
 5. 在长驻服务需求明确后补齐 06 的内容 fingerprint、配置/依赖 freshness 和 stale 可见性。
 6. 07 继续暂缓。
 
@@ -41,4 +41,4 @@
 - confirmed 调用链结果不能因新能力而改变。
 - 所有 speculative、ambiguous、unsupported 和 dynamic boundary 必须可解释。
 - 预算截断不能静默表现为空结果。
-- parser 与 codeindex 的接口保持向后兼容。
+- parser 与 codeindex 统一使用当前 `FileFactIndex` 契约，不保留旧索引兼容入口。
