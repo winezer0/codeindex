@@ -6,7 +6,7 @@
 
 ## 当前实现状态（2026-08-25）
 
-本方案已完成结构化、Syntax 和 Flow 三个基础阶段，并补齐轻量的 declarations、imports/aliases、lexical scopes、identifiers/literals、annotations/comments 事实。parser 现在由 `FileFactIndex` 统一承载这些事实；旧索引类型和独立语法索引入口已删除，语法节点分组仅作为 `SyntaxFacts` 的内部实现。当前仍需优化 staging/final 的重复构建。codeindex 当前没有直接消费 parser Go 包的运行时代码，后续接入应直接使用 `FileFactIndex`。
+本方案已完成结构化、Syntax 和 Flow 三个基础阶段，并补齐轻量的 declarations、imports/aliases、lexical scopes、identifiers/literals、annotations/comments 事实。parser 现在由 `FileFactIndex` 统一承载这些事实；旧索引类型和独立语法索引入口已删除，语法节点分组仅作为 `SyntaxFacts` 的内部实现。staging/final 重复构建优化已实施，仍需继续补充大文件和峰值堆内存验证。codeindex 当前没有直接消费 parser Go 包的运行时代码，后续接入应直接使用 `FileFactIndex`。
 
 本方案有必要，但优先级为 P1，应以 benchmark 证明收益后推进。实现重点是整合现有索引，而不是再引入第四套重复缓存。
 
@@ -92,7 +92,7 @@ parser 不实现跨文件、跨版本或节点级 delta 增量索引。每个文
 
 只有在重复遍历节省的 CPU 成本超过索引构建和内存成本时，才继续扩展索引字段。
 
-当前基准覆盖 Go、JavaScript、TypeScript、Python 小型语法样本，并同时测量单次构建与 staging+final 双构建。三次采样结果显示，双构建约为单次构建的 1.8～6.6 倍，额外成本必须结合实际 P2 重复遍历收益评估；该数据不是完整流水线结论，后续仍应补充大文件和峰值堆内存测试。
+优化前基准覆盖 Go、JavaScript、TypeScript、Python 小型语法样本时，staging+final 双构建约为单次构建的 1.8～6.6 倍。复用 `SyntaxFacts` 并原地重建 structural facts 后，三次采样的 `B/op` 和 `allocs/op` 约为单次构建的 1.02～1.03 倍；耗时受小样本和采样次数影响较大，不能作为完整流水线结论。仍需补充大文件、真实节点/边规模和峰值堆内存测试。
 
 ## 接入方式
 
@@ -113,9 +113,9 @@ parse AST
 3. [已完成] 将 AST 语法索引和 Flow 构建/冻结流程收敛到 `FileFactIndex`，删除旧的独立访问路径。
 4. [已完成] 补齐 imports/aliases、lexical scopes、identifiers/literals、annotations/comments 等轻量事实，并清理独立语法索引访问路径。
 5. [已完成] 完成基础生命周期测试、benchmark 和全量测试，不保留兼容 API。
-6. [规划中] 引入文件内 `FileFactIndexBuilder` 生命周期，复用单次构建的 `SyntaxFacts`，将 final 阶段改为该文件 structural facts 的整体重建。
-7. [规划中] 增加文件级原子快照测试，确认 late nodes/edges、canonicalize、dedup 和 imports 均进入最终文件索引。
-8. [规划中] 在小、中、大文件及主要语言上比较优化前后的耗时、allocs/op、索引内存和峰值堆内存；若收益不足，保持当前稳定方案。
+6. [已完成] 引入文件内 `FileFactIndexBuilder` 生命周期，复用单次构建的 `SyntaxFacts`，将 final 阶段改为该文件 structural facts 的整体重建。
+7. [已完成] 增加文件级原子快照测试，确认 late nodes/edges、canonicalize、dedup 和 imports 均进入最终文件索引。
+8. [进行中] 已完成主要语言的小样本耗时、allocs/op 和索引内存对比；继续补充大文件和峰值堆内存测试。
 
 ## 验收标准
 
