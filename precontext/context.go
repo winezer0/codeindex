@@ -70,7 +70,7 @@ func ScanContext(scanCtx context.Context, input ScanInput) *Context {
 	}
 	policy, err := spec.Build(root, nil)
 	if err != nil {
-		ctx := newContext(input, root)
+		ctx := newContext(scanCtx, input, root)
 		ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", err))
 		return ctx
 	}
@@ -86,7 +86,7 @@ func ScanWithPolicy(input ScanInput, policy *excludes.Policy) *Context {
 func ScanWithPolicyContext(scanCtx context.Context, input ScanInput, policy *excludes.Policy) *Context {
 	scanCtx = normalizeScanContext(scanCtx)
 	root := effectiveRoot(input.RootPath)
-	ctx := newContext(input, root)
+	ctx := newContext(scanCtx, input, root)
 	if root == "" {
 		return ctx
 	}
@@ -111,18 +111,35 @@ func ScanWithPolicyContext(scanCtx context.Context, input ScanInput, policy *exc
 		ctx.Errors = append(ctx.Errors, err)
 		return ctx
 	}
-	ctx.Manifests = manifest.ScanRoot(root)
+	var manifestErr error
+	ctx.Manifests, manifestErr = manifest.ScanRootContext(scanCtx, root)
+	if manifestErr != nil {
+		ctx.Errors = append(ctx.Errors, manifestErr)
+		return ctx
+	}
 	if err := scanContextError(scanCtx); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 		return ctx
 	}
-	ctx.Workspace = workspace.Detect(root)
-	ctx.Members = workspace.ResolveMembers(root, ctx.Workspace)
+	var workspaceErr error
+	ctx.Workspace, workspaceErr = workspace.Detect(scanCtx, root)
+	if workspaceErr != nil {
+		ctx.Errors = append(ctx.Errors, workspaceErr)
+		return ctx
+	}
+	ctx.Members, workspaceErr = workspace.ResolveMembers(scanCtx, root, ctx.Workspace)
+	if workspaceErr != nil {
+		ctx.Errors = append(ctx.Errors, workspaceErr)
+		return ctx
+	}
 	if err := scanContextError(scanCtx); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 		return ctx
 	}
-	ctx.loadTSAlias(root)
+	if err := ctx.loadTSAlias(scanCtx, root); err != nil {
+		ctx.Errors = append(ctx.Errors, err)
+		return ctx
+	}
 	ctx.scanPackageIndex(scanCtx, root, policy)
 	if err := scanContextError(scanCtx); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
@@ -133,7 +150,7 @@ func ScanWithPolicyContext(scanCtx context.Context, input ScanInput, policy *exc
 		ctx.Errors = append(ctx.Errors, err)
 		return ctx
 	}
-	ctx.scanModuleIndex()
+	ctx.scanModuleIndex(scanCtx)
 	return ctx
 }
 
@@ -151,10 +168,10 @@ func normalizeScanContext(scanCtx context.Context) context.Context {
 	return scanCtx
 }
 
-func newContext(input ScanInput, root string) *Context {
+func newContext(scanCtx context.Context, input ScanInput, root string) *Context {
 	repoPrefix := input.RepoPrefix
 	if root != "" && repoPrefix == "" {
-		if detected, err := repoindex.DetectRepo(root); err == nil {
+		if detected, err := repoindex.DetectRepo(scanCtx, root); err == nil {
 			repoPrefix = detected
 		}
 	}
@@ -200,11 +217,17 @@ func effectiveRoot(root string) string {
 	return root
 }
 
-func (ctx *Context) loadTSAlias(root string) {
+func (ctx *Context) loadTSAlias(scanCtx context.Context, root string) error {
 	if ctx.TSAliasCache == nil {
 		ctx.TSAliasCache = tsalias.New()
 	}
-	ctx.TSAliasCache.LoadCollection(ctx.Repo.RepoPrefix, root)
+	if err := scanContextError(scanCtx); err != nil {
+		return err
+	}
+	if _, err := ctx.TSAliasCache.LoadCollectionContext(scanCtx, ctx.Repo.RepoPrefix, root); err != nil {
+		return err
+	}
+	return nil
 }
 
 func (ctx *Context) scanPackageIndex(scanCtx context.Context, root string, policy *excludes.Policy) {
@@ -225,8 +248,8 @@ func (ctx *Context) scanProjectIndex(scanCtx context.Context, root string, polic
 	}
 }
 
-func (ctx *Context) scanModuleIndex() {
-	index, err := moduleindex.Scan(ctx.ProjectIndex)
+func (ctx *Context) scanModuleIndex(scanCtx context.Context) {
+	index, err := moduleindex.ScanContext(scanCtx, ctx.ProjectIndex)
 	if err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 		return

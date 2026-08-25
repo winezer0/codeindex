@@ -2,6 +2,7 @@
 package moduleindex
 
 import (
+	"context"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
@@ -47,6 +48,39 @@ func Scan(projects *projectindex.Index) (*Index, error) {
 		return index, nil
 	}
 	for _, project := range projects.Projects() {
+		modules, err := scanProject(project)
+		if err != nil {
+			return nil, err
+		}
+		index.projects[project.RelRoot] = modules
+		index.ordered = append(index.ordered, project.RelRoot)
+	}
+	sort.Slice(index.ordered, func(i, j int) bool {
+		if len(index.ordered[i]) == len(index.ordered[j]) {
+			return index.ordered[i] < index.ordered[j]
+		}
+		return len(index.ordered[i]) > len(index.ordered[j])
+	})
+	return index, nil
+}
+
+// ScanContext builds module metadata while honoring cancellation between
+// projects and manifest processing.
+func ScanContext(ctx context.Context, projects *projectindex.Index) (*Index, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	index := New()
+	if projects == nil {
+		return index, nil
+	}
+	for _, project := range projects.Projects() {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		modules, err := scanProject(project)
 		if err != nil {
 			return nil, err

@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sort"
@@ -257,7 +258,10 @@ func TestDetectAndResolveWorkspace(t *testing.T) {
 			root := t.TempDir()
 			writeFiles(t, root, c.files)
 
-			manifest := Detect(root)
+			manifest, err := Detect(context.Background(), root)
+			if err != nil {
+				t.Fatal(err)
+			}
 			if c.wantEco == "" {
 				if manifest != nil {
 					t.Fatalf("expected no workspace, got %+v", manifest)
@@ -271,7 +275,10 @@ func TestDetectAndResolveWorkspace(t *testing.T) {
 				t.Errorf("ecosystem = %q, want %q", manifest.Ecosystem, c.wantEco)
 			}
 
-			members := ResolveMembers(root, manifest)
+			members, err := ResolveMembers(context.Background(), root, manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
 			gotPaths := make([]string, 0, len(members))
 			for _, m := range members {
 				gotPaths = append(gotPaths, m.ManifestPath)

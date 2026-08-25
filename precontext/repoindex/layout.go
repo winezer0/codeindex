@@ -8,20 +8,16 @@ import (
 	"strings"
 )
 
-// DetectLayout detects the complete repo layout under the project path, including workspace members and nested git repos.
-func DetectLayout(absRoot string) (*DetectResult, error) {
-	return DetectLayoutContext(context.Background(), absRoot)
-}
-
-// DetectLayoutContext detects repository layout while honoring cancellation during nested-repository discovery.
-func DetectLayoutContext(ctx context.Context, absRoot string) (*DetectResult, error) {
+// DetectLayout detects repository layout while honoring cancellation during
+// workspace expansion and nested-repository discovery.
+func DetectLayout(ctx context.Context, absRoot string) (*DetectResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	base, err := DetectMultiRepos(absRoot)
+	base, err := DetectMultiRepos(ctx, absRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +26,7 @@ func DetectLayoutContext(ctx context.Context, absRoot string) (*DetectResult, er
 		addRepoInfo(repos, repoInfo)
 	}
 	if len(repos) == 0 && absRoot != "" {
-		prefix, err := DetectRepo(absRoot)
+		prefix, err := DetectRepo(ctx, absRoot)
 		if err != nil {
 			return nil, err
 		}
@@ -42,7 +38,10 @@ func DetectLayoutContext(ctx context.Context, absRoot string) (*DetectResult, er
 		return nil, err
 	}
 	for _, root := range nested {
-		prefix, err := DetectRepo(root)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		prefix, err := DetectRepo(ctx, root)
 		if err != nil {
 			return nil, err
 		}

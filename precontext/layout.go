@@ -38,7 +38,7 @@ func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
 		return layout
 	}
 
-	detected, err := repoindex.DetectLayoutContext(scanCtx, root)
+	detected, err := repoindex.DetectLayout(scanCtx, root)
 	if err != nil {
 		layout.Errors = append(layout.Errors, err)
 		return layout
@@ -80,7 +80,7 @@ func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
 		}
 		var ctx *Context
 		if policyErr != nil {
-			ctx = newContext(scanInput, effectiveRoot(repoInfo.RootPath))
+			ctx = newContext(scanCtx, scanInput, effectiveRoot(repoInfo.RootPath))
 			ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", policyErr))
 		} else {
 			ctx = ScanWithPolicyContext(scanCtx, scanInput, policy)

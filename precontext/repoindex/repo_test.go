@@ -1,6 +1,8 @@
 package repoindex
 
 import (
+	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,6 +13,19 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+type cancelDuringLayoutContext struct {
+	context.Context
+	remaining int
+}
+
+func (c *cancelDuringLayoutContext) Err() error {
+	if c.remaining == 0 {
+		return context.Canceled
+	}
+	c.remaining--
+	return nil
+}
 
 // ── parseGitRemote
 
@@ -87,19 +102,19 @@ func TestDetectGitRemote(t *testing.T) {
 	require.NoError(t, exec.Command("git", "-C", dir, "init", "-b", "main").Run())
 
 	// No remote by default → returns empty
-	got, err := detectGitRemote(dir)
+	got, err := detectGitRemote(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.Empty(t, got)
 
 	// Add remote
 	require.NoError(t, exec.Command("git", "-C", dir, "remote", "add", "origin", "https://github.com/org/repo.git").Run())
-	got, err = detectGitRemote(dir)
+	got, err = detectGitRemote(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.Equal(t, "org/repo", got)
 
 	// Non-git directory → silent empty
 	nonGitDir := t.TempDir()
-	got, err = detectGitRemote(nonGitDir)
+	got, err = detectGitRemote(context.Background(), nonGitDir)
 	assert.NoError(t, err)
 	assert.Empty(t, got)
 }
@@ -204,7 +219,7 @@ func TestDetectRepo_Priority(t *testing.T) {
 		[]byte(`{"name": "pkg-json-name"}`),
 		0644,
 	))
-	got, err := DetectRepo(dir)
+	got, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.Equal(t, "github.com/example/gomod-repo", got)
 }
@@ -223,7 +238,7 @@ func TestDetectRepo_ManifestBeatsGitRemote(t *testing.T) {
 		0644,
 	))
 
-	got, err := DetectRepo(dir)
+	got, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.Equal(t, "internal.company/forked-project", got)
 }
@@ -234,13 +249,13 @@ func TestDetectRepo_FallbackDirname(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "my-project")
 	require.NoError(t, os.MkdirAll(dir, 0755))
 
-	got, err := DetectRepo(dir)
+	got, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.Equal(t, "my-project", got)
 }
 
 func TestDetectRepo_EmptyPath(t *testing.T) {
-	got, err := DetectRepo("")
+	got, err := DetectRepo(context.Background(), "")
 	assert.NoError(t, err)
 	assert.Empty(t, got)
 }
@@ -251,7 +266,7 @@ func TestDetectMultiRepos_SingleRepo(t *testing.T) {
 	dir := t.TempDir()
 
 	// Empty dir → single repo
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
@@ -267,7 +282,7 @@ func TestDetectMultiRepos_SingleRepoWithGoMod(t *testing.T) {
 		0644,
 	))
 
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
@@ -303,7 +318,7 @@ func TestDetectMultiRepos_WorkspaceNPM(t *testing.T) {
 		0644,
 	))
 
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	assert.True(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 2)
@@ -340,7 +355,7 @@ func TestDetectMultiRepos_WorkspaceMemberNoName(t *testing.T) {
 		0644,
 	))
 
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	// Only 1 valid member, treat as single repo
 	assert.False(t, res.IsWorkspace)
@@ -359,7 +374,7 @@ func TestDetectMultiRepos_NotWorkspace(t *testing.T) {
 		0644,
 	))
 
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
@@ -367,10 +382,31 @@ func TestDetectMultiRepos_NotWorkspace(t *testing.T) {
 }
 
 func TestDetectMultiRepos_EmptyPath(t *testing.T) {
-	res, err := DetectMultiRepos("")
+	res, err := DetectMultiRepos(context.Background(), "")
 	require.NoError(t, err)
 	assert.NotNil(t, res)
 	assert.Empty(t, res.Repos)
+}
+
+func TestDetectLayoutHonorsCancellationDuringWorkspaceExpansion(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "package.json"), []byte(`{"workspaces":["packages/*"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"one", "two", "three"} {
+		member := filepath.Join(root, "packages", name)
+		if err := os.MkdirAll(member, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(member, "package.json"), []byte(`{"name":"`+name+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, err := DetectLayout(&cancelDuringLayoutContext{Context: context.Background(), remaining: 6}, root)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("DetectLayout error = %v, want context.Canceled", err)
+	}
 }
 
 // ── parseGitRemote edge cases
@@ -412,7 +448,7 @@ func TestDetectGitRemote_Subdir(t *testing.T) {
 	require.NoError(t, os.MkdirAll(subDir, 0755))
 
 	// Detect git remote from subdirectory (git -C supports parent directory lookup)
-	got, err := detectGitRemote(subDir)
+	got, err := detectGitRemote(context.Background(), subDir)
 	assert.NoError(t, err)
 	// git -C sub/dir can also find the parent repo's remote
 	// Note: git -C actually only runs in that directory, doesn't walk up to find .git
@@ -429,7 +465,7 @@ func TestAutoDiscoverOnSelf(t *testing.T) {
 	}
 
 	// Auto-discover on this project itself, verify it doesn't crash
-	prefix, err := DetectRepo(".")
+	prefix, err := DetectRepo(context.Background(), ".")
 	assert.NoError(t, err)
 	t.Logf("auto-discovered prefix for codeindex itself: %q", prefix)
 	// git remote returns org/repo (without host); go.mod returns full module path
@@ -443,7 +479,7 @@ func TestAutoDiscoverOnSelf(t *testing.T) {
 func TestDetectRepo_WithHyphenatedDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "my-cool-project")
 	require.NoError(t, os.MkdirAll(dir, 0755))
-	prefix, err := DetectRepo(dir)
+	prefix, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.Equal(t, "my-cool-project", prefix)
 }
@@ -453,7 +489,7 @@ func TestDetectRepo_SkipNodeModules(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "node_modules")
 	require.NoError(t, os.MkdirAll(dir, 0755))
 
-	prefix, err := DetectRepo(dir)
+	prefix, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	// Detects no project files, falls back to directory name
 	assert.Equal(t, "node_modules", prefix)
@@ -497,7 +533,7 @@ func TestDetectRepo_UnreadableDir(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "locked")
 	require.NoError(t, os.MkdirAll(dir, 0755))
 	// Directory exists but is unreadable (Windows permissions are relaxed; this test just verifies no crash)
-	prefix, err := DetectRepo(dir)
+	prefix, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, prefix)
 }
@@ -521,7 +557,7 @@ func TestConcurrentDetect(t *testing.T) {
 	errCh := make(chan error, N)
 	for _, d := range dirs {
 		go func(path string) {
-			_, err := DetectRepo(path)
+			_, err := DetectRepo(context.Background(), path)
 			errCh <- err
 		}(d)
 	}
@@ -562,7 +598,7 @@ func TestDetectMultiRepos_GoWorkspace(t *testing.T) {
 	))
 
 	// DetectWorkspace currently doesn't recognize go.work, so result is single repo
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
@@ -580,7 +616,7 @@ func TestDetectMultiRepos_EmptyWorkspaceConfig(t *testing.T) {
 	))
 
 	// Won't panic, returns single repo
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	assert.False(t, res.IsWorkspace)
 	assert.Len(t, res.Repos, 1)
@@ -646,7 +682,7 @@ func TestDetectMultiRepos_GoModInWorkspaceMember(t *testing.T) {
 		0644,
 	))
 
-	res, err := DetectMultiRepos(dir)
+	res, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 	// Only 1 valid member, so treated as single repo; IsWorkspace=false
 	assert.False(t, res.IsWorkspace)
@@ -667,7 +703,7 @@ func TestParseGitRemote_LongGitHubURL(t *testing.T) {
 func TestDetectRepo_TildeDir(t *testing.T) {
 	// A path like ~/projects as input should not crash
 	dir := t.TempDir()
-	prefix, err := DetectRepo(dir)
+	prefix, err := DetectRepo(context.Background(), dir)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, prefix)
 }
@@ -701,10 +737,10 @@ func TestDetectMultiRepos_OrderStable(t *testing.T) {
 	}
 
 	// Multiple invocations produce consistent results
-	res1, err := DetectMultiRepos(dir)
+	res1, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 
-	res2, err := DetectMultiRepos(dir)
+	res2, err := DetectMultiRepos(context.Background(), dir)
 	require.NoError(t, err)
 
 	require.Len(t, res1.Repos, 3)
@@ -803,7 +839,7 @@ func TestDetectLayoutReturnsPathQualifiedPrefixes(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(memberRoot, "package.json"), []byte(`{"name":"api"}`), 0644))
 	}
 
-	result, err := DetectLayout(workspaceRoot)
+	result, err := DetectLayout(context.Background(), workspaceRoot)
 	require.NoError(t, err)
 	require.Len(t, result.Repos, 2)
 	assert.Equal(t, "api|packages/first", result.Repos[0].RepoPrefix)

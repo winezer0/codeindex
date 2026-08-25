@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sort"
@@ -81,9 +82,15 @@ func memberManifestName(eco WorkspaceEcosystem) string {
 // the repo is not a workspace root. Most repos use a single package manager,
 // so the search stops at the first hit.
 // repoRoot is an absolute filesystem path.
-func Detect(repoRoot string) *WorkspaceManifest {
+func Detect(ctx context.Context, repoRoot string) (*WorkspaceManifest, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if repoRoot == "" {
-		return nil
+		return nil, nil
 	}
 	// npm / yarn — root package.json with a "workspaces" field.
 	if src, err := os.ReadFile(filepath.Join(repoRoot, "package.json")); err == nil {
@@ -92,8 +99,11 @@ func Detect(repoRoot string) *WorkspaceManifest {
 				Ecosystem:    WorkspaceNPM,
 				ManifestPath: "package.json",
 				Patterns:     pats,
-			}
+			}, nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	// pnpm — pnpm-workspace.yaml with a `packages:` list.
 	if src, err := os.ReadFile(filepath.Join(repoRoot, "pnpm-workspace.yaml")); err == nil {
@@ -102,8 +112,11 @@ func Detect(repoRoot string) *WorkspaceManifest {
 				Ecosystem:    WorkspacePnpm,
 				ManifestPath: "pnpm-workspace.yaml",
 				Patterns:     pats,
-			}
+			}, nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	// Cargo — root Cargo.toml with a `[workspace]` table.
 	if src, err := os.ReadFile(filepath.Join(repoRoot, "Cargo.toml")); err == nil {
@@ -113,10 +126,13 @@ func Detect(repoRoot string) *WorkspaceManifest {
 				ManifestPath: "Cargo.toml",
 				Patterns:     members,
 				Exclude:      exclude,
-			}
+			}, nil
 		}
 	}
-	return nil
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return nil, nil
 }
 
 // ResolveMembers expands the workspace patterns against the filesystem.
@@ -128,21 +144,41 @@ func Detect(repoRoot string) *WorkspaceManifest {
 // The workspace root itself is never returned as a member — even if explicitly
 // listed, it is skipped when nodes and edges are produced. Results are sorted
 // by manifest path for deterministic output across runs.
-func ResolveMembers(repoRoot string, m *WorkspaceManifest) []WorkspaceMember {
+func ResolveMembers(ctx context.Context, repoRoot string, m *WorkspaceManifest) ([]WorkspaceMember, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if repoRoot == "" || m == nil {
-		return nil
+		return nil, nil
 	}
 	manifestName := memberManifestName(m.Ecosystem)
 	excluded := make(map[string]struct{})
 	for _, pat := range m.Exclude {
-		for _, dir := range expandMemberPattern(repoRoot, pat) {
+		dirs, err := expandMemberPattern(ctx, repoRoot, pat)
+		if err != nil {
+			return nil, err
+		}
+		for _, dir := range dirs {
 			excluded[dir] = struct{}{}
 		}
 	}
 	seen := make(map[string]struct{})
 	var members []WorkspaceMember
 	for _, pat := range m.Patterns {
-		for _, dir := range expandMemberPattern(repoRoot, pat) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		dirs, err := expandMemberPattern(ctx, repoRoot, pat)
+		if err != nil {
+			return nil, err
+		}
+		for _, dir := range dirs {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			if _, skip := excluded[dir]; skip {
 				continue
 			}
@@ -172,7 +208,7 @@ func ResolveMembers(repoRoot string, m *WorkspaceManifest) []WorkspaceMember {
 	sort.Slice(members, func(i, j int) bool {
 		return members[i].ManifestPath < members[j].ManifestPath
 	})
-	return members
+	return members, nil
 }
 
 // expandMemberPattern resolves a single member pattern to matching
@@ -180,32 +216,44 @@ func ResolveMembers(repoRoot string, m *WorkspaceManifest) []WorkspaceMember {
 // directories; patterns containing *, ?, or [ are expanded via filesystem
 // glob. Only directories are returned. Paths use forward slashes and are
 // repo-relative; the root directory is represented as ".".
-func expandMemberPattern(repoRoot, pattern string) []string {
+func expandMemberPattern(ctx context.Context, repoRoot, pattern string) ([]string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	pattern = strings.TrimSpace(pattern)
 	if pattern == "" {
-		return nil
+		return nil, nil
 	}
 	// Normalise to forward slashes and strip a trailing slash so
 	// `packages/` and `packages` behave identically.
 	pattern = strings.TrimSuffix(filepath.ToSlash(pattern), "/")
 	if pattern == "" || pattern == "." {
-		return []string{"."}
+		return []string{"."}, nil
 	}
 	if !strings.ContainsAny(pattern, "*?[") {
 		// Literal directory path.
 		abs := filepath.Join(repoRoot, filepath.FromSlash(pattern))
 		if dirExists(abs) {
-			return []string{pattern}
+			return []string{pattern}, nil
 		}
-		return nil
+		return nil, nil
 	}
 	// Glob pattern — expand against the filesystem.
 	matches, err := filepath.Glob(filepath.Join(repoRoot, filepath.FromSlash(pattern)))
 	if err != nil {
-		return nil
+		return nil, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	var dirs []string
 	for _, abs := range matches {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if !dirExists(abs) {
 			continue
 		}
@@ -216,7 +264,7 @@ func expandMemberPattern(repoRoot, pattern string) []string {
 		dirs = append(dirs, filepath.ToSlash(rel))
 	}
 	sort.Strings(dirs)
-	return dirs
+	return dirs, nil
 }
 
 // WorkspaceRootNodeID builds the canonical unique ID for a workspace root node.

@@ -14,6 +14,7 @@ package repoindex
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -27,8 +28,8 @@ import (
 type RepoInfo struct {
 	// RootPath is the absolute path of the repository root.
 	RootPath string `json:"root_path"`
-// RepoPrefix is the logical repository name, or its finalized name-and-path
-// identity when returned by repository layout discovery.
+	// RepoPrefix is the logical repository name, or its finalized name-and-path
+	// identity when returned by repository layout discovery.
 	RepoPrefix string `json:"repo_prefix"`
 	// WorkspaceID identifies the workspace this repo belongs to (filled during monorepo expansion).
 	WorkspaceID string `json:"workspace_id,omitempty"`
@@ -44,7 +45,13 @@ type DetectResult struct {
 
 // DetectRepo detects the raw logical repository name for a single repository.
 // Detection order: go.mod → package.json → Cargo.toml → git remote → dirname.
-func DetectRepo(absRoot string) (string, error) {
+func DetectRepo(ctx context.Context, absRoot string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if absRoot == "" {
 		return "", nil
 	}
@@ -53,19 +60,35 @@ func DetectRepo(absRoot string) (string, error) {
 	if prefix := detectGoModule(absRoot); prefix != "" {
 		return prefix, nil
 	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 
 	// 2. package.json name
 	if prefix := detectPackageJSONName(absRoot); prefix != "" {
 		return prefix, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 
 	// 3. Cargo.toml package.name
 	if prefix := detectCargoName(absRoot); prefix != "" {
 		return prefix, nil
 	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 
 	// 4. Git remote origin URL
-	if prefix, err := detectGitRemote(absRoot); err == nil && prefix != "" {
+	prefix, err := detectGitRemote(ctx, absRoot)
+	if err != nil {
+		return "", err
+	}
+	if cancelErr := ctx.Err(); cancelErr != nil {
+		return "", cancelErr
+	}
+	if prefix != "" {
 		return prefix, nil
 	}
 
@@ -75,17 +98,26 @@ func DetectRepo(absRoot string) (string, error) {
 
 // DetectMultiRepos detects the repo layout and automatically expands workspace monorepos into a multi-repo list.
 // Non-workspace repositories return a single-element list.
-func DetectMultiRepos(absRoot string) (*DetectResult, error) {
+func DetectMultiRepos(ctx context.Context, absRoot string) (*DetectResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if absRoot == "" {
 		return &DetectResult{}, nil
 	}
 
 	// Check if this is a workspace root
-	ws := workspace.Detect(absRoot)
+	ws, err := workspace.Detect(ctx, absRoot)
+	if err != nil {
+		return nil, err
+	}
 
 	if ws == nil {
 		// Not a workspace → single repo
-		prefix, err := DetectRepo(absRoot)
+		prefix, err := DetectRepo(ctx, absRoot)
 		if err != nil {
 			return nil, err
 		}
@@ -96,17 +128,20 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 			}},
 			IsWorkspace: false,
 		}
-		if err := qualifyRepoInfos(absRoot, result.Repos); err != nil {
+		if err := qualifyRepoInfos(ctx, absRoot, result.Repos); err != nil {
 			return nil, err
 		}
 		return result, nil
 	}
 
 	// Is a workspace → expand members
-	members := workspace.ResolveMembers(absRoot, ws)
+	members, err := workspace.ResolveMembers(ctx, absRoot, ws)
+	if err != nil {
+		return nil, err
+	}
 	if len(members) <= 1 {
 		// ≤1 valid members, treat as single repo
-		prefix, err := DetectRepo(absRoot)
+		prefix, err := DetectRepo(ctx, absRoot)
 		if err != nil {
 			return nil, err
 		}
@@ -118,7 +153,7 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 			}},
 			IsWorkspace: false,
 		}
-		if err := qualifyRepoInfos(absRoot, result.Repos); err != nil {
+		if err := qualifyRepoInfos(ctx, absRoot, result.Repos); err != nil {
 			return nil, err
 		}
 		return result, nil
@@ -128,8 +163,14 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 	workspaceName := filepath.Base(absRoot)
 	repos := make([]RepoInfo, 0, len(members))
 	for _, m := range members {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		absPath := filepath.Join(absRoot, filepath.FromSlash(m.Dir))
-		prefix := deriveMemberPrefix(m, absPath)
+		prefix, err := deriveMemberPrefix(ctx, m, absPath)
+		if err != nil {
+			return nil, err
+		}
 
 		repos = append(repos, RepoInfo{
 			RootPath:    absPath,
@@ -142,7 +183,7 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 		Repos:       repos,
 		IsWorkspace: true,
 	}
-	if err := qualifyRepoInfos(absRoot, result.Repos); err != nil {
+	if err := qualifyRepoInfos(ctx, absRoot, result.Repos); err != nil {
 		return nil, err
 	}
 	return result, nil
@@ -150,31 +191,37 @@ func DetectMultiRepos(absRoot string) (*DetectResult, error) {
 
 // deriveMemberPrefix derives an independent repoPrefix for a workspace member.
 // Priority: read name from the member's manifest file, fallback to directory name.
-func deriveMemberPrefix(m workspace.WorkspaceMember, absPath string) string {
+func deriveMemberPrefix(ctx context.Context, m workspace.WorkspaceMember, absPath string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	// Try to get the name from the member's package.json name field
 	if pkgJSONPath := filepath.Join(absPath, "package.json"); fileExists(pkgJSONPath) {
 		if name := readPackageJSONName(pkgJSONPath); name != "" {
-			return name
+			return name, nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 
 	// Try to get the name from the member's Cargo.toml package.name field
 	if cargoPath := filepath.Join(absPath, "Cargo.toml"); fileExists(cargoPath) {
 		if name := readCargoName(cargoPath); name != "" {
-			return name
+			return name, nil
 		}
 	}
 
 	// Fallback to directory name
-	return filepath.Base(m.Dir)
+	return filepath.Base(m.Dir), nil
 }
 
 // --- Detection source implementations ----------------------------------------
 
 // detectGitRemote runs "git remote get-url origin" and parses the result into a repoPrefix.
 // Returns empty string silently if git is unavailable or the directory is not a git repository.
-func detectGitRemote(absRoot string) (string, error) {
-	cmd := exec.Command("git", "-C", absRoot, "remote", "get-url", "origin")
+func detectGitRemote(ctx context.Context, absRoot string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", "-C", absRoot, "remote", "get-url", "origin")
 	out, err := cmd.Output()
 	if err != nil {
 		return "", nil // silent fallback

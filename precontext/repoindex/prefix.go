@@ -1,6 +1,7 @@
 package repoindex
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -50,8 +51,14 @@ func BuildRepoPrefix(repoName, workspaceRoot, repoRoot string) (string, error) {
 	return escapeRepoPrefixPart(name) + repoPrefixSeparator + escapedRelative, nil
 }
 
-func qualifyRepoInfos(workspaceRoot string, repos []RepoInfo) error {
+func qualifyRepoInfos(ctx context.Context, workspaceRoot string, repos []RepoInfo) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	for i := range repos {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		prefix, err := BuildRepoPrefix(repos[i].RepoPrefix, workspaceRoot, repos[i].RootPath)
 		if err != nil {
 			return err

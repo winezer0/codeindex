@@ -2,6 +2,7 @@
 package tsalias
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -67,8 +68,21 @@ func (c *Collection) FindForFile(relPath string) *Map {
 
 // Load scans a repository and builds the TypeScript path-alias context.
 func Load(repoRoot string) *Collection {
+	collection, _ := LoadContext(context.Background(), repoRoot)
+	return collection
+}
+
+// LoadContext scans a repository for TypeScript path aliases while honoring
+// cancellation during directory traversal.
+func LoadContext(ctx context.Context, repoRoot string) (*Collection, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if repoRoot == "" {
-		return nil
+		return nil, nil
 	}
 	var scopes []*Map
 	skipDirs := map[string]struct{}{
@@ -85,6 +99,9 @@ func Load(repoRoot string) *Collection {
 	}
 
 	err := filepath.WalkDir(repoRoot, func(p string, d fs.DirEntry, err error) error {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		if shouldSkipAliasWalk(d, err, skipDirs) {
 			return filepath.SkipDir
 		}
@@ -104,13 +121,16 @@ func Load(repoRoot string) *Collection {
 		}
 		return nil
 	})
-	if err != nil || len(scopes) == 0 {
-		return nil
+	if err != nil {
+		return nil, err
+	}
+	if len(scopes) == 0 {
+		return nil, nil
 	}
 	sort.SliceStable(scopes, func(i, j int) bool {
 		return len(scopes[i].DirPrefix) > len(scopes[j].DirPrefix)
 	})
-	return &Collection{scopes: scopes}
+	return &Collection{scopes: scopes}, nil
 }
 
 func shouldSkipAliasWalk(d fs.DirEntry, err error, skipDirs map[string]struct{}) bool {

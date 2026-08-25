@@ -2,6 +2,7 @@
 package tsalias
 
 import (
+	"context"
 	"path"
 	"strings"
 	"sync"
@@ -20,8 +21,20 @@ func New() *Cache {
 
 // LoadCollection loads and caches the tsalias collection for a repository.
 func (c *Cache) LoadCollection(repoPrefix, rootPath string) *Collection {
+	collection, _ := c.LoadCollectionContext(context.Background(), repoPrefix, rootPath)
+	return collection
+}
+
+// LoadCollectionContext loads and caches aliases while honoring cancellation.
+func (c *Cache) LoadCollectionContext(ctx context.Context, repoPrefix, rootPath string) (*Collection, error) {
 	if c == nil {
-		return nil
+		return nil, nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	c.cacheMu.Lock()
 	defer c.cacheMu.Unlock()
@@ -31,11 +44,14 @@ func (c *Cache) LoadCollection(repoPrefix, rootPath string) *Collection {
 		cacheKey = rootPath
 	}
 	if cached, ok := c.cache[cacheKey]; ok {
-		return cached
+		return cached, nil
 	}
-	collection := Load(rootPath)
+	collection, err := LoadContext(ctx, rootPath)
+	if err != nil {
+		return nil, err
+	}
 	c.cache[cacheKey] = collection
-	return collection
+	return collection, nil
 }
 
 // FindForFile finds the tsalias Map applicable to a source file and returns the owning repo prefix.
