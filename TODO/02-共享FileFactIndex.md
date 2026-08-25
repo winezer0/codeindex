@@ -79,7 +79,7 @@ ExtractNodes
 - declarations/imports 必须在最终规范化后刷新；Flow builder 必须在发布前生成独立快照。
 - 构建失败必须返回明确错误，不能静默退化为空索引；消费者不得读取与当前提取结果不匹配的旧索引。
 
-不直接实现基于 delta 的增量索引。由于 canonicalize、边去重和 endpoint 重写可能改变既有 key，第一阶段采用“复用 SyntaxFacts、重建 structural facts”的确定性方案；待 mutation revision 和失效边界稳定后再评估增量更新。
+parser 不实现跨文件、跨版本或节点级 delta 增量索引。每个文件都是独立的原子解析单元；需要重新索引时，以该文件的完整 `ExtractionResult` 整体重建并原子替换文件快照。单次文件解析内部只复用不变的 `SyntaxFacts`，最终 structural facts 仍按该文件的完整节点和边集合重建，不维护复杂的 mutation revision 或失效协议。
 
 ## 性能与内存验证
 
@@ -113,8 +113,8 @@ parse AST
 3. [已完成] 将 AST 语法索引和 Flow 构建/冻结流程收敛到 `FileFactIndex`，删除旧的独立访问路径。
 4. [已完成] 补齐 imports/aliases、lexical scopes、identifiers/literals、annotations/comments 等轻量事实，并清理独立语法索引访问路径。
 5. [已完成] 完成基础生命周期测试、benchmark 和全量测试，不保留兼容 API。
-6. [规划中] 引入 `FileFactIndexBuilder`，复用单次构建的 `SyntaxFacts`，将 final 阶段从全量重建改为 structural facts 重建。
-7. [规划中] 增加 builder 状态约束和最终快照测试，确认 late nodes/edges、canonicalize、dedup 和 imports 均被覆盖。
+6. [规划中] 引入文件内 `FileFactIndexBuilder` 生命周期，复用单次构建的 `SyntaxFacts`，将 final 阶段改为该文件 structural facts 的整体重建。
+7. [规划中] 增加文件级原子快照测试，确认 late nodes/edges、canonicalize、dedup 和 imports 均进入最终文件索引。
 8. [规划中] 在小、中、大文件及主要语言上比较优化前后的耗时、allocs/op、索引内存和峰值堆内存；若收益不足，保持当前稳定方案。
 
 ## 验收标准
@@ -127,4 +127,4 @@ parse AST
 - 最终代码不再存在旧索引类型或兼容访问 API；语法节点分组不得作为独立文件级索引入口使用。
 - 至少覆盖主要语言和不同文件规模的 benchmark，避免平均值掩盖单语言回归。
 - `SyntaxFacts` 不重复构建，final 阶段不产生第二份完整 AST 事实索引。
-- Builder 未 `Freeze()` 前可变，`FileFactIndex` 发布后不可变，生命周期边界可通过测试验证。
+- Builder 未 `Freeze()` 前仅服务于当前文件，`FileFactIndex` 发布后不可变；文件重解析通过完整快照原子替换，不修改旧快照。
