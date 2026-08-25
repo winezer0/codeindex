@@ -3,6 +3,7 @@ package graph_store
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/winezer0/parser/basetypes"
@@ -19,6 +20,15 @@ var ErrNodeIdentityScope = errors.New("node ID scope does not match node scope")
 
 // ErrNodeIdentityInvalid identifies a node ID that is not in the canonical ToNode format.
 var ErrNodeIdentityInvalid = errors.New("node ID is not canonical")
+
+// ErrPersistedNodeOpaque identifies a scoped node ID outside the ToNode namespace.
+var ErrPersistedNodeOpaque = errors.New("persisted node ID is opaque")
+
+// ErrPersistedNodeUnresolved identifies an unresolved ID in the persisted node table.
+var ErrPersistedNodeUnresolved = errors.New("persisted node ID is unresolved")
+
+// ErrPersistedNodeFields identifies fields that disagree with the canonical node ID.
+var ErrPersistedNodeFields = errors.New("persisted node fields do not match node ID")
 
 // ValidateNodeIdentity checks canonical IDs with matching scope when an ID uses the ToNode namespace.
 func ValidateNodeIdentity(node *basetypes.Node) error {
@@ -40,6 +50,49 @@ func ValidateNodeIdentity(node *basetypes.Node) error {
 		return fmt.Errorf("%w: id=%q node=%q", ErrNodeIdentityScope, parsed.ScopeID, node.ScopeID)
 	}
 	return nil
+}
+
+// ValidatePersistedNode validates a node before it enters a scoped graph store.
+func ValidatePersistedNode(node *basetypes.Node) error {
+	if node == nil {
+		return nil
+	}
+	if node.ID == "" {
+		return fmt.Errorf("%w: empty ID", ErrNodeIdentityInvalid)
+	}
+	if strings.HasPrefix(node.ID, basetypes.UnresolvedNodePrefix) {
+		return fmt.Errorf("%w: id=%q", ErrPersistedNodeUnresolved, node.ID)
+	}
+	if !strings.HasPrefix(node.ID, basetypes.ResolvedNodePrefix) {
+		return fmt.Errorf("%w: id=%q", ErrPersistedNodeOpaque, node.ID)
+	}
+
+	parsed := basetypes.ParseToNode(node.ID)
+	if parsed.ID == "" || !parsed.IsResolved {
+		return fmt.Errorf("%w: id=%q", ErrNodeIdentityInvalid, node.ID)
+	}
+	if parsed.ScopeID != node.ScopeID {
+		return fmt.Errorf("%w: id=%q node=%q", ErrNodeIdentityScope, parsed.ScopeID, node.ScopeID)
+	}
+	if !persistedNodeFieldsMatch(parsed, node) {
+		return fmt.Errorf("%w: id=%q node=%+v parsed=%+v", ErrPersistedNodeFields, node.ID, *node, parsed)
+	}
+	return nil
+}
+
+func persistedNodeFieldsMatch(parsed basetypes.ToNode, node *basetypes.Node) bool {
+	// Node has no fields for these ToNode-only extensions. They are valid for
+	// edge targets, but cannot identify a persisted Node independently.
+	if parsed.Method != "" || parsed.ImportType != "" || parsed.Alias != "" ||
+		parsed.Version != "" || parsed.PosIndex != 0 {
+		return false
+	}
+	return parsed.NodeKind == node.Kind && parsed.Name == node.Name &&
+		parsed.QualName == node.QualName && parsed.FilePath == node.FilePath &&
+		parsed.StartLine == node.StartLine && parsed.StartCol == node.StartCol &&
+		parsed.PkgName == node.PkgName && parsed.TypeName == node.TypeName &&
+		parsed.Language == node.Language && parsed.Ecosys == node.Ecosys &&
+		parsed.ScopeID == node.ScopeID && reflect.DeepEqual(parsed.ArgCount, node.ArgCount)
 }
 
 // ValidatePersistedEdges rejects query-only edges at graph mutation boundaries.

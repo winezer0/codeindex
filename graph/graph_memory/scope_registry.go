@@ -75,11 +75,11 @@ func (g *Graph) validateNodesForWrite(nodes []*basetypes.Node) error {
 		return nil
 	}
 	for i, node := range nodes {
-		if err := graph_store.ValidateNodeIdentity(node); err != nil {
-			return fmt.Errorf("node %d: %w", i, err)
-		}
 		if node != nil && node.ScopeID == "" {
 			return fmt.Errorf("node %d: scope ID is required once scoped graph writes begin", i)
+		}
+		if err := graph_store.ValidatePersistedNode(node); err != nil {
+			return fmt.Errorf("node %d: %w", i, err)
 		}
 	}
 	return nil

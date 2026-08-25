@@ -1375,3 +1375,35 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Added `ValidateGraphInvariants` and its context-aware snapshot wrapper for endpoint, edge-kind, Origin, unresolved reason, and low-confidence metadata contracts.
 - Added fixture tests for exact paths, wrong targets, false positives, missed chains, provenance violations, and unresolved boundaries.
 - This phase is intentionally local and report-only; no CI/CD gate or automatic merge blocking is enabled.
+
+## 2026-08-24 strict scoped persisted-node validation
+
+- Added `graph_store.ValidatePersistedNode` as the persistence-boundary validator. It validates all identity fields represented by `Node` against the existing `ToNode` contract, preserves canonical ToNode extension fields not represented by `Node`, rejects opaque and `UNRS::` node IDs, and reports scope or field mismatches without generating IDs.
+- Memory, SQLite, and SQLite shadow batch writes invoke the validator after scoped mode starts. Unscoped temporary fixtures may still use opaque IDs; scoped production nodes must use canonical resolved `NODE::` IDs.
+- Updated scoped storage fixtures to use canonical IDs and kept repository/conformance fixtures explicitly unscoped where they test repository indexing rather than scope identity.
+- No `CanonicalNodeID` generator, workspace-root `pkgws::` migration, database migration, or historical ID backfill was added. Existing databases require rebuild under the current identity contract.
+
+## 2026-08-24 persisted-node compatibility repair
+
+- `scopedWriter` now only injects scope and generates an ID when one is missing; it does not force existing method IDs through `Node.InitID()` or infer fields from metadata.
+- `ValidatePersistedNode` treats fields explicitly encoded in an ID as authoritative, while allowing legacy IDs to omit optional `Node`-representable extensions. Method-only `ToNode.Method` IDs remain equivalent to a method node's `Name`.
+- `UNRS` pseudo file paths are removed at parser-owned builtin/std and external synthetic-node producers. Shadow persistence repairs only fields already expressed by the ID.
+- External, builtin, standard-library, and module synthetic nodes now populate the representable identity fields needed by persistence. No P3 production algorithm or database migration was added.
+- Added `basetypes.RescopeToNodeID` and `ToNode.SymbolName` as shared guardrails. Scope rewriting now preserves ToNode-only extensions, while resolver name precedence remains unchanged outside persistence/callfilter paths.
+- Early indexer scope repair preserves IDs containing `Method`, `ImportType`, `Alias`, or `Version`; ordinary nodes retain the existing `Node.InitID` behavior for compatibility.
+
+## 2026-08-24 graphquery fixture and WorkspaceRoot acceptance cleanup
+
+- Scoped graphquery fixtures now recompute `Node.ID` with `Node.InitID()` and update dependent edge/query IDs; unscoped query-only fixtures retain opaque IDs explicitly.
+- Kept `WorkspaceRootNodeID` as a modulelink intermediate identifier because `indexer.scopedWriter` normalizes it before persistence; added a regression test for the persisted canonical ID.
+- The remaining acceptance scope is test execution (`go test ./graph/...`, vet, and optional race); no P3 production algorithm or database migration is added.
+- Adjusted module and external synthetic nodes to populate the Node fields that are representable in the existing ToNode contract; the validator intentionally ignores ToNode extension fields not represented by `basetypes.Node`.
+- Full-repository tests still expose legacy scoped opaque fixtures outside `graphquery`; those fixtures are recorded as follow-up rather than weakening the scoped persistence gate.
+
+## 2026-08-24 strict identity decision and final implementation
+
+- The project is still in development, so the earlier historical-compatibility behavior is superseded: persisted `Node.ID` must exactly equal the `ToNode` projection of the node. There is no legacy omission, method-ID equivalence, compatibility parser, migration, backfill, or dual-format write path.
+- `ToNode.Method` remains an unresolved-edge lookup field only. Materialized method nodes use `Name` and `QualName`; `Method`, `ImportType`, `Alias`, `Version`, and `PosIndex` are not reconstructed from `Node.Meta`.
+- Parser canonicalization runs after endpoint enrichment. Resolver receiver handling now follows Go parameter type evidence, unique composition candidates, same-file standard-library imports, and cross-package method-set promotion without weakening the strict persisted identity contract.
+- Java/Kotlin Runtime, Go standard-library receivers, TypeScript boundaries, cross-file truth fixtures, and graphquery/WorkspaceRoot persistence paths have regression coverage.
+- Acceptance and layered commits are complete. No P3 production algorithm or database migration was introduced; old databases must be rebuilt.

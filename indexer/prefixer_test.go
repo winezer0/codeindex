@@ -113,6 +113,25 @@ func TestApplyIdentityScopeNormalizesMismatchedLocalScope(t *testing.T) {
 	require.NotContains(t, node.Meta, basetypes.MetaProjectID)
 }
 
+func TestApplyIdentityScopeCanonicalizesMethodNodeName(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))
+	methodID := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "", Method: "Run", FilePath: "main.go",
+		TypeName: "Worker", Language: basetypes.LanguageGo, IsResolved: true,
+	}.ToNodeID()
+	node := &basetypes.Node{ID: methodID, Kind: basetypes.KindMethod, Name: "Run", FilePath: "main.go", TypeName: "Worker", Language: basetypes.LanguageGo}
+	idx := &Indexer{repoPrefix: "repo", workspaceID: "workspace"}
+	idx.Phase0PreScan(root)
+
+	_, err := idx.applyIdentityScope(root, "main.go", &basetypes.ExtractionResult{Nodes: []*basetypes.Node{node}})
+	require.NoError(t, err)
+	parsed := basetypes.ParseToNode(node.ID)
+	require.Empty(t, parsed.Method)
+	require.Equal(t, "Run", parsed.Name)
+	require.Equal(t, node.ScopeID, parsed.ScopeID)
+}
+
 func TestApplyIdentityScopeNormalizesPathSeparators(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))

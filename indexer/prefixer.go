@@ -181,7 +181,7 @@ func (idx *Indexer) rewriteScopedEdgeTarget(edge *basetypes.Edge, idMap map[stri
 		return
 	}
 	toNode.ScopeID = scopeID
-	edge.To = toNode.InitID()
+	edge.To = basetypes.RescopeToNodeID(edge.To, scopeID)
 }
 
 func applyScopeMeta(meta *map[string]any, repoPrefix, workspaceID, projectID, scopeID string) {

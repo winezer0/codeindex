@@ -31,10 +31,11 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 		_ = writer.Close()
 		t.Fatal(err)
 	}
-	if err := writer.AddNodeContext(context.Background(), &basetypes.Node{
-		ID: "n1", WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
+	node := canonicalSQLiteTestNode(&basetypes.Node{
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
 		Kind: basetypes.KindFunction, Name: "Handler", FilePath: "handler.go",
-	}); err != nil {
+	})
+	if err := writer.AddNodeContext(context.Background(), node); err != nil {
 		_ = writer.Close()
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestOpenReadOnlyUsesNativeReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if node := graph_testutil.Node(t, context.Background(), reader, "n1"); node == nil || node.Name != "Handler" {
+	if node := graph_testutil.Node(t, context.Background(), reader, node.ID); node == nil || node.Name != "Handler" {
 		t.Fatalf("read-only node = %#v", node)
 	}
 }

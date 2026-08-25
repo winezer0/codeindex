@@ -30,6 +30,7 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 	toNode := basetypes.ToNode{
 		NodeKind:   builtinTargetNodeKind(e.Kind, builtinKind, tn),
 		Name:       targetName,
+		QualName:   tn.QualName,
 		PkgName:    tn.PkgName,
 		TypeName:   tn.TypeName,
 		Method:     tn.Method,
@@ -57,6 +58,9 @@ func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge,
 			toNode.ScopeID = scopeID
 		}
 	}
+	// Method is an edge-target extension. Persisted Nodes use Name as the
+	// canonical symbol field and therefore must not encode Method.
+	toNode.Method = ""
 	nodeID := toNode.ToNodeID()
 	var err error
 	nodeID, err = ensureBuiltinSymbolNode(ctx.context, r.graph, toNode, nodeID, fallback)
@@ -108,7 +112,12 @@ func ensureBuiltinSymbolNode(ctx context.Context, g graph_store.ContextGraphWrit
 		ID:       nodeID,
 		Kind:     tn.NodeKind,
 		Name:     tn.Name,
+		QualName: tn.QualName,
+		PkgName:  tn.PkgName,
+		TypeName: tn.TypeName,
 		Language: tn.Language,
+		Ecosys:   tn.Ecosys,
+		ArgCount: tn.ArgCount,
 		ScopeID:  tn.ScopeID,
 		Meta: map[string]any{
 			basetypes.MetaBuiltin: true,

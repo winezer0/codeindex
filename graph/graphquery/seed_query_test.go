@@ -126,17 +126,17 @@ func TestSeedQueryHonorsTraversalDepthBudget(t *testing.T) {
 func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 	graph := newSeedContextGraph()
 	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	sink := &basetypes.Node{ID: "sql-sink", Kind: basetypes.KindFunction, Name: "Exec", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo}
+	sink := canonicalSeedNode(&basetypes.Node{ID: "sql-sink", Kind: basetypes.KindFunction, Name: "Exec", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
 	graph.AddNodeContext(context.Background(), method)
 	graph.AddNodeContext(context.Background(), sink)
-	graph.AddEdgeContext(context.Background(), seedCallEdge("handler", method.ID, "handler.go", ""))
+	graph.AddEdgeContext(context.Background(), seedCallEdge(seedHandlerID(), method.ID, "handler.go", ""))
 	graph.AddEdgeContext(context.Background(), seedCallEdge(method.ID, sink.ID, "db.go", basetypes.OriginASTResolved))
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
 	}}))
 
 	result, err := newContextQueryEngine(graph).QueryBetweenSeeds(context.Background(),
-		[]SeedQuery{{Text: "db.QueryContext", ContextNodeID: "handler", FilePath: "handler.go"}},
+		[]SeedQuery{{Text: "db.QueryContext", ContextNodeID: seedHandlerID(), FilePath: "handler.go"}},
 		[]SeedQuery{{NodeID: sink.ID}},
 		Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, AllowFuzzySeeds: true},
 	)

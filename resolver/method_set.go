@@ -135,6 +135,9 @@ func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName strin
 		return nil
 	}
 	candidates := typeCandidates(ctx.nodesByName[name])
+	if candidate := uniqueCandidateIDTypeNode(ctx, edge, candidates); candidate != nil {
+		return candidate
+	}
 	if qualifier := qualifiedReceiverPackage(rawName); qualifier != "" {
 		imported, ok := ctx.importedSymbolForEdge(edge, qualifier)
 		if !ok {
@@ -145,6 +148,22 @@ func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName strin
 	return uniqueMethodSetTypeNode(candidates, func(candidate *basetypes.Node) bool {
 		return sameMethodSetNamespace(namespace, candidate)
 	})
+}
+
+func uniqueCandidateIDTypeNode(ctx *ResolverContext, edge *basetypes.Edge, candidates []*basetypes.Node) *basetypes.Node {
+	if ctx == nil || edge == nil || edge.Meta == nil {
+		return nil
+	}
+	ids, ok := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	if !ok || len(ids) != 1 {
+		return nil
+	}
+	for _, candidate := range candidates {
+		if candidate != nil && candidate.ID == ids[0] {
+			return candidate
+		}
+	}
+	return nil
 }
 
 func importedMethodSetTypeNode(ctx *ResolverContext, candidates []*basetypes.Node, imported importedSymbol) *basetypes.Node {

@@ -438,8 +438,8 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 	}
 	g.AddEdgeContext(context.Background(), edge)
 
-	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
-		t.Fatalf("expected one synthesized edge, got %d", got)
+	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 0 {
+		t.Fatalf("expected no edge redirect for an already canonical target, got %d", got)
 	}
 	if edge.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("expected ast_inferred origin, got %s", edge.Origin)
@@ -475,6 +475,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	caller.WorkspaceID = "workspace-a"
 	caller.ProjectID = "."
 	caller.ScopeID = scopeID
+	caller.InitID()
 	if err := g.AddNodeContext(context.Background(), caller); err != nil {
 		t.Fatal(err)
 	}
@@ -491,7 +492,7 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 		IsResolved: true,
 	}.ToNodeID()
 	edge := &basetypes.Edge{
-		From:       "fn",
+		From:       caller.ID,
 		To:         toID,
 		Kind:       basetypes.EdgeCalls,
 		Source:     basetypes.SourceDep,
@@ -520,11 +521,11 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if parsed.Language != "go" {
 		t.Fatalf("expected language go, got %q", parsed.Language)
 	}
-	if parsed.Version != "v1.2.3" {
-		t.Fatalf("expected version v1.2.3, got %q", parsed.Version)
+	if parsed.Version != "" {
+		t.Fatalf("expected version extension to be removed, got %q", parsed.Version)
 	}
-	if parsed.ImportType != basetypes.ImportTypePackage {
-		t.Fatalf("expected import type package, got %q", parsed.ImportType)
+	if parsed.ImportType != "" {
+		t.Fatalf("expected import type extension to be removed, got %q", parsed.ImportType)
 	}
 	if parsed.ScopeID != scopeID {
 		t.Fatalf("expected scope %s, got %q", scopeID, parsed.ScopeID)
@@ -570,13 +571,17 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	if count != 0 {
 		t.Fatalf("expected 0 synthesized edges, got %d", count)
 	}
-	if edge.To != toID {
-		t.Fatalf("structured stdlib receiver target changed: got %s want %s", edge.To, toID)
+	canonicalToID := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http",
+		TypeName: "ResponseWriter", Language: basetypes.LanguageGo, IsResolved: true,
+	}.ToNodeID()
+	if edge.To != canonicalToID {
+		t.Fatalf("structured stdlib receiver target = %s, want %s", edge.To, canonicalToID)
 	}
 	if edge.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("expected ast_resolved origin, got %s", edge.Origin)
 	}
-	node := graph_testutil.Node(t, context.Background(), g, toID)
+	node := graph_testutil.Node(t, context.Background(), g, canonicalToID)
 	if node == nil {
 		t.Fatal("expected structured stdlib receiver node to exist")
 	}
@@ -610,7 +615,6 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 	withoutScope := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
 		Name:       "Write",
-		Method:     "Write",
 		PkgName:    "net/http",
 		TypeName:   "ResponseWriter",
 		Language:   basetypes.LanguageGo,
@@ -633,7 +637,6 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 	want := basetypes.ToNode{
 		NodeKind:   basetypes.KindMethod,
 		Name:       "Write",
-		Method:     "Write",
 		PkgName:    "net/http",
 		TypeName:   "ResponseWriter",
 		Language:   basetypes.LanguageGo,

@@ -16,8 +16,8 @@ func TestInvalidateFilesIsAtomicAcrossGraphAndFreshnessRows(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	codeScope := registerSQLiteTestScope(t, store, "invalidate")
-	first := &basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
-	second := &basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
+	first := canonicalSQLiteExternalTestNode(&basetypes.Node{Name: "A", Kind: basetypes.KindFunction, FilePath: "a.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	second := canonicalSQLiteExternalTestNode(&basetypes.Node{Name: "B", Kind: basetypes.KindFunction, FilePath: "b.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	require.NoError(t, store.AddBatchContext(ctx, []*basetypes.Node{first, second}, []*basetypes.Edge{{From: first.ID, To: second.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go"}}))
 	if err := store.ReplaceImportBindingsInScopeContext(ctx, codeScope, "a.go", []graph_store.ImportBinding{
 		{FilePath: "a.go", Language: basetypes.LanguageGo, ImportPath: "generated/pkg", LocalName: "generated", ImportedName: "Run", BindingOrdinal: 0, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic},

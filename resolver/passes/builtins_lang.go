@@ -62,6 +62,7 @@ func ResolveLanguageBuiltinsWithFilter(ctx context.Context, g graph_store.Contex
 			filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})
 			continue
 		}
+		tn.Method = ""
 		canonID := tn.ToNodeID()
 		if err := ensureLanguageBuiltinNode(ctx, g, tn, canonID); err != nil {
 			return count, stats, err
@@ -184,6 +185,8 @@ func ensureLanguageBuiltinNode(ctx context.Context, g graph_store.ContextGraphWr
 		TypeName: tn.TypeName,
 		PkgName:  tn.PkgName,
 		Language: tn.Language,
+		Ecosys:   tn.Ecosys,
+		ArgCount: tn.ArgCount,
 		Meta: map[string]any{
 			basetypes.MetaBuiltin: true,
 		},

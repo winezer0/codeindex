@@ -283,7 +283,6 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 		QualName:   qualName,
 		PkgName:    spec.packagePath,
 		TypeName:   spec.receiverType,
-		Method:     spec.name,
 		Language:   spec.language,
 		ScopeID:    node.ScopeID,
 		ArgCount:   spec.argCount,

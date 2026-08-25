@@ -92,6 +92,14 @@ func makeNode(id string, kind basetypes.NodeKind, name, filePath, pkg string) *b
 	}
 }
 
+// canonicalScopedNode initializes the persisted identity after scope fields are populated.
+func canonicalScopedNode(node *basetypes.Node) *basetypes.Node {
+	if node != nil {
+		node.InitID()
+	}
+	return node
+}
+
 func makeEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	return &basetypes.Edge{From: from, To: to, Kind: kind}
 }

@@ -135,9 +135,11 @@ func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
 	store := graph_memory.New()
 	first := testResolverImportScope(t, "workspace-a", "repo-a", "project")
 	second := testResolverImportScope(t, "workspace-b", "repo-b", "project")
+	fileA := canonicalScopedNode(&basetypes.Node{ID: "file-a", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: first.WorkspaceID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, ScopeID: first.ScopeID})
+	fileB := canonicalScopedNode(&basetypes.Node{ID: "file-b", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: second.WorkspaceID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, ScopeID: second.ScopeID})
 	store.AddBatchContext(context.Background(), []*basetypes.Node{
-		{ID: "file-a", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: first.WorkspaceID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, ScopeID: first.ScopeID},
-		{ID: "file-b", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: second.WorkspaceID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, ScopeID: second.ScopeID},
+		fileA,
+		fileB,
 	}, nil)
 	bindings := []graph_store.ImportBinding{
 		{WorkspaceID: first.WorkspaceID, ScopeID: first.ScopeID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, FilePath: "main.ts", ImportPath: "pkg/a", LocalName: "shared", ImportedName: "shared"},
@@ -151,8 +153,8 @@ func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
 	}
 
 	ctx := mustBuildResolverContext(t, context.Background(), store)
-	firstEdge := &basetypes.Edge{From: "file-a", SourceFile: "main.ts"}
-	secondEdge := &basetypes.Edge{From: "file-b", SourceFile: "main.ts"}
+	firstEdge := &basetypes.Edge{From: fileA.ID, SourceFile: "main.ts"}
+	secondEdge := &basetypes.Edge{From: fileB.ID, SourceFile: "main.ts"}
 	got, ok := ctx.importedSymbolForEdge(firstEdge, "shared")
 	assert.True(t, ok)
 	assert.Equal(t, "pkg/a", got.importPath)

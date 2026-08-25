@@ -62,7 +62,7 @@ func hasRuntimeExecBuiltinEdge(edges []*basetypes.Edge, sourceFile string, line 
 		if target.NodeKind != basetypes.KindMethod {
 			continue
 		}
-		if target.TypeName == "Runtime" && target.Method == "exec" && target.Language == language {
+		if target.TypeName == "Runtime" && targetSymbolName(target) == "exec" && target.Language == language {
 			return true
 		}
 	}

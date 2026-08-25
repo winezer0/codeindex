@@ -43,6 +43,7 @@ func moduleNode(filePath string, spec manifest.Spec, id string) *basetypes.Node 
 		ID:       id,
 		Kind:     basetypes.KindModule,
 		Name:     basetypes.ShortModuleName(spec.Path),
+		PkgName:  spec.Path,
 		FilePath: filePath,
 		Language: spec.Ecosystem,
 		Meta:     meta,

@@ -12,8 +12,8 @@ func TestInvalidateFilesPreservesUserBindingsAndBumpsRevisionOnce(t *testing.T) 
 	ctx := context.Background()
 	g := New()
 	codeScope := testImportScope("repo", "project")
-	first := &basetypes.Node{ID: "a::A", Name: "A", Kind: basetypes.KindFunction, FilePath: "a.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
-	second := &basetypes.Node{ID: "b::B", Name: "B", Kind: basetypes.KindFunction, FilePath: "b.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
+	first := canonicalMemoryTestNode(&basetypes.Node{Name: "A", Kind: basetypes.KindFunction, FilePath: "a.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
+	second := canonicalMemoryTestNode(&basetypes.Node{Name: "B", Kind: basetypes.KindFunction, FilePath: "b.go", WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID})
 	if err := g.AddBatchContext(ctx, []*basetypes.Node{first, second}, []*basetypes.Edge{{From: first.ID, To: second.ID, Kind: basetypes.EdgeCalls, SourceFile: "a.go"}}); err != nil {
 		t.Fatal(err)
 	}

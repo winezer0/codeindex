@@ -9,6 +9,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -22,7 +23,7 @@ func BenchmarkTraceCallPathBackends(b *testing.B) {
 				b.Fatalf("NewService: %v", err)
 			}
 			req := toolscontract.CallPathRequest{
-				Source: "node-0", Target: "node-1023", IncludeDispatch: benchmarkBoolPointer(false),
+				Source: benchmarkScopedNodeID("node-0"), Target: benchmarkScopedNodeID("node-1023"), IncludeDispatch: benchmarkBoolPointer(false),
 				MaxDepth: 1024, Limit: 1, ScanBudget: 10000,
 			}
 			var result toolscontract.CallPathResult
@@ -52,7 +53,7 @@ func BenchmarkTraceCallPathBackendShapes(b *testing.B) {
 					b.Fatalf("NewService: %v", err)
 				}
 				req := toolscontract.CallPathRequest{
-					Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false),
+					Source: nodes[0].ID, Target: nodes[1].ID, IncludeDispatch: benchmarkBoolPointer(false),
 					MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000,
 				}
 				var result toolscontract.CallPathResult
@@ -91,7 +92,7 @@ func TestTraceCallPathBackendScanBaselines(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewService: %v", err)
 				}
-				result, err := service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: "source", Target: "target", IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
+				result, err := service.TraceCallPath(context.Background(), toolscontract.CallPathRequest{Source: nodes[0].ID, Target: nodes[1].ID, IncludeDispatch: benchmarkBoolPointer(false), MaxDepth: maxDepth, Limit: 1, ScanBudget: 10000})
 				if err != nil {
 					t.Fatalf("TraceCallPath: %v", err)
 				}
@@ -119,6 +120,7 @@ func benchmarkCallPathStore(b testing.TB, backend string, count int) graph_store
 
 func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node, edges []*basetypes.Edge) graph_store.ContextReader {
 	b.Helper()
+	applyQuerySQLiteScope(b, nodes, edges)
 	if backend == "memory" {
 		store := graph_memory.New()
 		store.AddBatchContext(context.Background(), nodes, edges)
@@ -130,9 +132,19 @@ func benchmarkBackendStore(b testing.TB, backend string, nodes []*basetypes.Node
 	}
 	b.Cleanup(func() { _ = store.Close() })
 	registerQuerySQLiteContract(b, store)
-	applyQuerySQLiteScope(b, nodes)
 	store.AddBatchContext(context.Background(), nodes, edges)
 	return store
+}
+
+func benchmarkScopedNodeID(id string) string {
+	node := &basetypes.Node{ID: id, Kind: basetypes.KindFunction, Name: id,
+		WorkspaceID: "workspace-query", RepoPrefix: "repo-query", ProjectID: "."}
+	scopeID, err := scope.BuildScopeID(node.WorkspaceID, node.RepoPrefix, node.ProjectID)
+	if err != nil {
+		panic(err)
+	}
+	node.ScopeID = scopeID
+	return node.InitID()
 }
 
 func benchmarkBackendShape(scenario string) ([]*basetypes.Node, []*basetypes.Edge, int) {
