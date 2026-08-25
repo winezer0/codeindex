@@ -6,7 +6,7 @@
 
 ## 当前实现状态（2026-08-25）
 
-本方案已完成结构化、Syntax 和 Flow 三个基础阶段，并补齐轻量的 declarations、imports/aliases、lexical scopes、identifiers/literals、annotations/comments 事实。parser 现在由 `FileFactIndex` 统一承载这些事实；旧索引类型和独立语法索引入口已删除，语法节点分组仅作为 `SyntaxFacts` 的内部实现。codeindex 当前没有直接消费 parser Go 包的运行时代码，后续接入应直接使用 `FileFactIndex`。
+本方案已完成结构化、Syntax 和 Flow 三个基础阶段，并补齐轻量的 declarations、imports/aliases、lexical scopes、identifiers/literals、annotations/comments 事实。parser 现在由 `FileFactIndex` 统一承载这些事实；旧索引类型和独立语法索引入口已删除，语法节点分组仅作为 `SyntaxFacts` 的内部实现。当前仍需优化 staging/final 的重复构建。codeindex 当前没有直接消费 parser Go 包的运行时代码，后续接入应直接使用 `FileFactIndex`。
 
 本方案有必要，但优先级为 P1，应以 benchmark 证明收益后推进。实现重点是整合现有索引，而不是再引入第四套重复缓存。
 
@@ -58,9 +58,28 @@ FileFactIndex
 
 ## 生命周期与一致性
 
-流水线在 `ExtractNodes` 后发布 staging `FileFactIndex` 供可选阶段查询；所有阶段和最终规范化完成后重新组装并发布 final `FileFactIndex`，因此后续新增节点、边和规范化 import 不会落后于 `ExtractionResult`。发布后的 Syntax/Flow 事实只读，阶段期间的 Flow builder 由 `HandlerCtx` 私有持有。
+优化后的生命周期采用 `FileFactIndexBuilder → Freeze()`：
 
-索引构建失败必须返回明确错误，不能静默退化为空索引；消费者不得读取与当前提取结果不匹配的旧索引。
+```text
+ExtractNodes
+  → 创建 Builder
+  → 构建一次不可变 SyntaxFacts
+  → 阶段期间维护可变 structural facts
+  → 完成规范化、去重和 ID canonicalize
+  → 重置/重建 Builder 的 structural facts
+  → Freeze FlowFacts、imports 和 declarations
+  → 发布只读 FileFactIndex
+```
+
+约束如下：
+
+- `SyntaxFacts` 依赖的 AST root 和 source 在单文件流水线内不变，因此只构建一次并在最终快照中复用。
+- final 阶段不得直接修改已发布的 `FileFactIndex`；只有 Builder 可以变更，`Freeze()` 后对象不可变。
+- structural facts 必须以最终的 `Nodes/Edges` 为准，覆盖可选阶段新增内容、边去重、ID 规范化和 resolver endpoint 重写。
+- declarations/imports 必须在最终规范化后刷新；Flow builder 必须在发布前生成独立快照。
+- 构建失败必须返回明确错误，不能静默退化为空索引；消费者不得读取与当前提取结果不匹配的旧索引。
+
+不直接实现基于 delta 的增量索引。由于 canonicalize、边去重和 endpoint 重写可能改变既有 key，第一阶段采用“复用 SyntaxFacts、重建 structural facts”的确定性方案；待 mutation revision 和失效边界稳定后再评估增量更新。
 
 ## 性能与内存验证
 
@@ -80,10 +99,11 @@ FileFactIndex
 ```text
 parse AST
   → ExtractNodes
-  → Build staging FileFactIndex
-  → P2 stages consume read-only facts
+  → Build FileFactIndexBuilder + SyntaxFacts once
+  → P2 stages consume builder read-only view
   → materialize local nodes/edges
-  → rebuild and publish final FileFactIndex
+  → rebuild structural facts in builder
+  → Freeze and publish FileFactIndex
 ```
 
 后续实施应优先整合现有三个索引，避免再引入第四套重复缓存；先迁移重复最多的 calls、structural facts 和基础 value-flow，再补充 imports/aliases 与作用域事实。建议分阶段推进：
@@ -92,7 +112,10 @@ parse AST
 2. [已完成] 将结构化节点、函数、字段、类型和边查询能力迁入 `FileFactIndex`，同步迁移全部调用方并删除旧索引入口。
 3. [已完成] 将 AST 语法索引和 Flow 构建/冻结流程收敛到 `FileFactIndex`，删除旧的独立访问路径。
 4. [已完成] 补齐 imports/aliases、lexical scopes、identifiers/literals、annotations/comments 等轻量事实，并清理独立语法索引访问路径。
-5. [已完成] 完成生命周期一致性测试、benchmark 和全量测试，不保留兼容 API。
+5. [已完成] 完成基础生命周期测试、benchmark 和全量测试，不保留兼容 API。
+6. [规划中] 引入 `FileFactIndexBuilder`，复用单次构建的 `SyntaxFacts`，将 final 阶段从全量重建改为 structural facts 重建。
+7. [规划中] 增加 builder 状态约束和最终快照测试，确认 late nodes/edges、canonicalize、dedup 和 imports 均被覆盖。
+8. [规划中] 在小、中、大文件及主要语言上比较优化前后的耗时、allocs/op、索引内存和峰值堆内存；若收益不足，保持当前稳定方案。
 
 ## 验收标准
 
@@ -103,3 +126,5 @@ parse AST
 - 索引生命周期明确；构建失败可观测并向上返回。
 - 最终代码不再存在旧索引类型或兼容访问 API；语法节点分组不得作为独立文件级索引入口使用。
 - 至少覆盖主要语言和不同文件规模的 benchmark，避免平均值掩盖单语言回归。
+- `SyntaxFacts` 不重复构建，final 阶段不产生第二份完整 AST 事实索引。
+- Builder 未 `Freeze()` 前可变，`FileFactIndex` 发布后不可变，生命周期边界可通过测试验证。
