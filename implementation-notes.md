@@ -9,6 +9,8 @@
 - 2026-07-18: codeindex/indexer/phase2_resolve.go now skips semantic enrichment entirely when both EnableLSP and EnableSCIP are false. This preserves the enabled semantic path while preventing EnrichAll calls and the semantic enrichment completed log on the fully disabled path.
 - 2026-08-25: Implemented parser `ExtractionResult` lazy node and edge indexes. `AddNode` and `AddEdge` now use stable in-memory keys, while duplicate edge provenance, confidence, metadata, and Via merging remain unchanged. Production slice-replacement paths now use existing normalization or private index rebuilding; no public compatibility rebuild API is retained.
 
+- 2026-08-25: Started the shared `FileFactIndex` migration in parser. `FileFactIndex` is currently a zero-copy read-only aggregation entry over `FileAnalysisIndex`, published on `ExtractionResult` and `HandlerCtx`; legacy structural-index access remains compatible. Syntax and flow facts remain separate until their build/freeze lifecycles and package boundaries are migrated. Added unit and end-to-end publication tests; parser full tests pass (2371 tests across 61 packages).
+
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
 ## 2026-08-21 P0 validation and atomic retargeting

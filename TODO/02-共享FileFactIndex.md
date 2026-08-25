@@ -6,7 +6,7 @@
 
 ## 当前实现状态（2026-08-25）
 
-本方案部分实施。parser 已有 `FileAnalysisIndex`、`SyntaxNodeIndex` 和 `FlowFactCache`，分别覆盖节点/函数查找、AST 节点复用以及 calls/assignments/returns 事实；这些索引已被多个语言阶段消费。但尚未形成覆盖 imports/aliases、lexical scopes、identifiers/literals、annotations/comments 的统一 `FileFactIndex`，部分阶段仍保留专用遍历。
+本方案已完成第一阶段。parser 已有 `FileAnalysisIndex`、`SyntaxNodeIndex` 和 `FlowFactCache`，分别覆盖节点/函数查找、AST 节点复用以及 calls/assignments/returns 事实；这些索引已被多个语言阶段消费。当前新增的 `FileFactIndex` 作为无数据复制的只读聚合入口，已发布到 `ExtractionResult` 和 `HandlerCtx`，旧 `FileAnalysisIndex` 查询保持兼容。尚未接入统一的 Syntax/Flow 只读子视图，也尚未覆盖 imports/aliases、lexical scopes、identifiers/literals、annotations/comments，部分阶段仍保留专用遍历。
 
 本方案有必要，但优先级为 P1，应以 benchmark 证明收益后推进。实现重点是整合现有索引，而不是再引入第四套重复缓存。
 
@@ -88,7 +88,7 @@ parse AST
 
 后续实施应优先整合现有三个索引，避免再引入第四套重复缓存；先迁移重复最多的 calls、structural facts 和基础 value-flow，再补充 imports/aliases 与作用域事实。建议分阶段推进：
 
-1. 建立 `FileFactIndex` 外层接口或聚合结构，接入现有索引并保持旧消费者行为不变；不直接重命名或重写 `FileAnalysisIndex`。
+1. [已完成] 建立 `FileFactIndex` 外层接口或聚合结构，接入现有结构索引并保持旧消费者行为不变；不直接重命名或重写 `FileAnalysisIndex`。
 2. 迁移重复最多的 calls、structural facts 和基础 value-flow 阶段。
 3. 根据 benchmark 结果补充 imports/aliases 和 lexical scopes 等事实。
 4. 清理已经被统一索引完全替代的专用遍历。
