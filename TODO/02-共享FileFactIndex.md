@@ -6,7 +6,7 @@
 
 ## 当前实现状态（2026-08-25）
 
-本方案已完成结构化、Syntax 和 Flow 三个基础阶段。parser 现在由 `FileFactIndex` 统一承载节点/函数查找、AST 节点索引以及冻结后的 calls/assignments/returns 事实；`FileAnalysisIndex`、`SyntaxNodeIndex`、`FlowFactCache` 类型和旧访问路径已删除。尚未补齐 imports/aliases、lexical scopes、identifiers/literals、annotations/comments 等扩展事实，部分阶段仍保留专用遍历。
+本方案已完成结构化、Syntax 和 Flow 三个基础阶段，并补齐轻量的 declarations、imports/aliases、lexical scopes、identifiers/literals、annotations/comments 事实。parser 现在由 `FileFactIndex` 统一承载这些事实；`FileAnalysisIndex`、`FlowFactCache` 类型和旧访问路径已删除，`SyntaxNodeIndex` 仅作为 `FileFactIndex.Syntax` 的内部 AST 子索引保留。部分语言阶段仍保留专用遍历，尚需逐一迁移并用 benchmark 验证收益。
 
 本方案有必要，但优先级为 P1，应以 benchmark 证明收益后推进。实现重点是整合现有索引，而不是再引入第四套重复缓存。
 
@@ -91,7 +91,7 @@ parse AST
 1. [已完成] 建立最终 `FileFactIndex` 的构建入口和测试骨架。
 2. [已完成] 将结构化节点、函数、字段、类型和边查询能力迁入 `FileFactIndex`，同步迁移全部调用方并删除 `FileAnalysisIndex`。
 3. [已完成] 将 AST 语法索引和 Flow 构建/冻结流程收敛到 `FileFactIndex`，删除旧的独立访问路径。
-4. 补齐 imports/aliases、lexical scopes、identifiers/literals、annotations/comments 等事实，并清理所有重复遍历。
+4. [部分完成] 补齐 imports/aliases、lexical scopes、identifiers/literals、annotations/comments 等轻量事实；继续清理已被统一索引覆盖的重复遍历。
 5. 完成全量测试、benchmark 和内存验证后统一收口，不保留兼容 API。
 
 ## 验收标准
@@ -101,5 +101,5 @@ parse AST
 - 大文件 AST walk 次数和总耗时下降，且索引构建成本可量化。
 - 索引内存占用有明确上限，不缓存完整跨文件 AST。
 - 索引生命周期明确；构建失败可观测并向上返回。
-- 最终代码不再存在 `FileAnalysisIndex`、`SyntaxNodeIndex`、`FlowFactCache` 类型或兼容访问 API。
+- 最终代码不再存在 `FileAnalysisIndex`、`FlowFactCache` 类型或兼容访问 API；`SyntaxNodeIndex` 不得作为独立文件级索引入口使用。
 - 至少覆盖主要语言和不同文件规模的 benchmark，避免平均值掩盖单语言回归。
