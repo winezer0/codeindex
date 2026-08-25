@@ -135,6 +135,31 @@ func TestScanWithPolicyReusesProvidedPolicy(t *testing.T) {
 	require.Contains(t, ctx.PackageIndex.PackageToDirs("main"), "src")
 }
 
+func TestScanWithPolicyRejectsNilPolicy(t *testing.T) {
+	root := t.TempDir()
+	writeContextTestFile(t, root, "go.mod", "module example.com/app\n")
+
+	ctx := ScanWithPolicy(ScanInput{RootPath: root}, nil)
+	require.Len(t, ctx.Errors, 1)
+	require.Contains(t, ctx.Errors[0].Error(), "exclusion policy is nil")
+	require.Nil(t, ctx.PackageIndex)
+	require.Nil(t, ctx.ProjectIndex)
+}
+
+func TestScanWithPolicyRejectsPolicyFromAnotherRoot(t *testing.T) {
+	firstRoot := t.TempDir()
+	secondRoot := t.TempDir()
+	writeContextTestFile(t, firstRoot, "go.mod", "module example.com/first\n")
+	writeContextTestFile(t, secondRoot, "go.mod", "module example.com/second\n")
+
+	policy, err := excludes.DefaultPolicySpec().Build(firstRoot, nil)
+	require.NoError(t, err)
+	ctx := ScanWithPolicy(ScanInput{RootPath: secondRoot}, policy)
+
+	require.Len(t, ctx.Errors, 1)
+	require.Contains(t, ctx.Errors[0].Error(), "does not match repository root")
+}
+
 func TestScanLayoutBuildsRepositoryScopedPolicy(t *testing.T) {
 	root := t.TempDir()
 	writeContextTestFile(t, root, "go.mod", "module example.com/app\n")

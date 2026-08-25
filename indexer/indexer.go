@@ -165,10 +165,10 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	for _, err := range layout.Errors {
 		idx.logger.Warn("precontext scan failed", zap.Error(err))
 	}
+	if len(layout.Errors) > 0 {
+		return nil, fmt.Errorf("scan precontext: %w", errors.Join(layout.Errors...))
+	}
 	if len(layout.Repos) == 0 {
-		if len(layout.Errors) > 0 {
-			return nil, fmt.Errorf("scan precontext: no repositories discovered: %w", errors.Join(layout.Errors...))
-		}
 		return nil, fmt.Errorf("scan precontext: no repositories discovered")
 	}
 	if len(layout.Repos) == 1 {
@@ -184,6 +184,9 @@ func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) 
 	}
 	if layout == nil || len(layout.Repos) == 0 {
 		return nil, fmt.Errorf("precontext layout is empty")
+	}
+	if len(layout.Errors) > 0 {
+		return nil, fmt.Errorf("precontext layout contains errors: %w", errors.Join(layout.Errors...))
 	}
 	workspaceID := layout.WorkspaceID
 	if workspaceID == "" {
@@ -378,7 +381,6 @@ func (idx *Indexer) beginIndex() error {
 func (idx *Indexer) endIndex() {
 	idx.closeMu.RUnlock()
 }
-
 // submitToParsePool submits one file while allowing concurrent indexing workers to share the pool.
 func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *basetypes.ParserContext) (crashpool.Result, bool) {
 	idx.parsePoolMu.RLock()
@@ -388,10 +390,8 @@ func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *
 	}
 	return idx.parsePool.Submit(relPath, language, src, pc), true
 }
-
 // Graph returns the underlying graph store for inspection in tests.
 func (idx *Indexer) Graph() graph_store.ContextGraphWriter { return idx.graph }
-
 // SemanticMgr returns the semantic enrichment manager for inspection in tests.
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
 // PackageIndex returns the package name index for inspection in tests.

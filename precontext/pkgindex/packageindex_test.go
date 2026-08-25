@@ -81,6 +81,11 @@ func TestPackageIndexWithPolicyRespectsCustomPatterns(t *testing.T) {
 	assert.Contains(t, idx.PackageToDirs("main"), "src")
 }
 
+func TestPackageIndexWithNilPolicyReturnsError(t *testing.T) {
+	idx := NewPackageIndex()
+	require.ErrorContains(t, idx.ScanRepoWithPolicy(t.TempDir(), nil), "exclusion policy is nil")
+}
+
 func TestPackageIndexBoundsDeclarationScan(t *testing.T) {
 	dir := t.TempDir()
 	content := strings.Repeat("// filler\n", maxPackageScanBytes/len("// filler\n")) + "package late\n"

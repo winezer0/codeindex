@@ -5,6 +5,7 @@
 package pkgindex
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -57,6 +58,9 @@ func (idx *PackageIndex) ScanRepo(repoRoot string) error {
 
 // ScanRepoWithPolicy scans a repository using the caller-owned exclusion policy.
 func (idx *PackageIndex) ScanRepoWithPolicy(repoRoot string, policy *excludes.Policy) error {
+	if policy == nil {
+		return fmt.Errorf("exclusion policy is nil")
+	}
 	idx.repoRoot = repoRoot
 	idx.byPackage = make(map[string][]string)
 	idx.byDir = make(map[string]string)

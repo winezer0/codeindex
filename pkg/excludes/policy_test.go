@@ -151,6 +151,9 @@ func TestPolicySpecBuildBindsRepositoryRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build(secondRoot) error = %v", err)
 	}
+	if first.Root() != firstRoot || second.Root() != secondRoot {
+		t.Fatalf("policy roots = (%q, %q), want (%q, %q)", first.Root(), second.Root(), firstRoot, secondRoot)
+	}
 
 	firstIgnored, err := first.Match(filepath.Join(firstRoot, "first.go"), false)
 	if err != nil || !firstIgnored {

@@ -2,6 +2,7 @@
 package projectindex
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -45,6 +46,9 @@ func (idx *Index) ScanRepo(root string) error {
 
 // ScanRepoWithPolicy scans the repository using the supplied exclusion policy.
 func (idx *Index) ScanRepoWithPolicy(root string, policy *excludes.Policy) error {
+	if policy == nil {
+		return fmt.Errorf("exclusion policy is nil")
+	}
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 

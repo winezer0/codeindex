@@ -61,6 +61,11 @@ func TestScanRepoRespectsGitignore(t *testing.T) {
 	require.Equal(t, ".", projects[0].ID)
 }
 
+func TestScanRepoWithNilPolicyReturnsError(t *testing.T) {
+	idx := New()
+	require.ErrorContains(t, idx.ScanRepoWithPolicy(t.TempDir(), nil), "exclusion policy is nil")
+}
+
 func TestLookupRelPathDistinguishesSameNamedProjects(t *testing.T) {
 	root := t.TempDir()
 	writeProjectIndexFile(t, root, "services/api/go.mod", "module services/api\n")

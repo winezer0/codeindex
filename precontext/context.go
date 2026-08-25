@@ -64,7 +64,7 @@ func Scan(input ScanInput) *Context {
 	}
 	policy, err := spec.Build(root, nil)
 	if err != nil {
-		ctx := ScanWithPolicy(input, nil)
+		ctx := newContext(input, root)
 		ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", err))
 		return ctx
 	}
@@ -75,7 +75,18 @@ func Scan(input ScanInput) *Context {
 func ScanWithPolicy(input ScanInput, policy *excludes.Policy) *Context {
 	root := effectiveRoot(input.RootPath)
 	ctx := newContext(input, root)
-	if root == "" || policy == nil {
+	if root == "" {
+		return ctx
+	}
+	if policy == nil {
+		ctx.Errors = append(ctx.Errors, fmt.Errorf("exclusion policy is nil for repository root %q", root))
+		return ctx
+	}
+	if policy.Root() != root {
+		ctx.Errors = append(ctx.Errors, fmt.Errorf(
+			"exclusion policy root %q does not match repository root %q",
+			policy.Root(), root,
+		))
 		return ctx
 	}
 	ctx.ExclusionPolicy = policy

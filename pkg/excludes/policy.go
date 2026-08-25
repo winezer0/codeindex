@@ -66,6 +66,14 @@ type Policy struct {
 	useBuiltin       bool
 }
 
+// Root returns the repository root bound to the policy.
+func (p *Policy) Root() string {
+	if p == nil {
+		return ""
+	}
+	return p.root
+}
+
 // MatchReason identifies the configured source that excluded a path.
 type MatchReason string
 

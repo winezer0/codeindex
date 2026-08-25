@@ -22,6 +22,9 @@ func (idx *Indexer) Phase0PreScan(absRoot string) {
 			idx.logger.Warn("precontext scan failed", zap.Error(err))
 		}
 	}
+	if len(layout.Errors) > 0 {
+		return
+	}
 	if len(layout.Repos) == 0 {
 		return
 	}

@@ -1,6 +1,7 @@
 package precontext
 
 import (
+	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -51,7 +52,7 @@ func ScanLayout(input ScanInput) *Layout {
 
 		nestedRoots := nestedRelRootsForRepo(repoInfo.RootPath, detected.Repos)
 		policy, policyErr := spec.Build(repoInfo.RootPath, nestedRoots)
-		ctx := ScanWithPolicy(ScanInput{
+		scanInput := ScanInput{
 			RootPath:      repoInfo.RootPath,
 			WorkspaceRoot: root,
 			RepoPrefix:    repoInfo.RepoPrefix,
@@ -61,11 +62,15 @@ func ScanLayout(input ScanInput) *Layout {
 			ProjectIndex:  input.ProjectIndex,
 			ModuleIndex:   input.ModuleIndex,
 			TSAliasCache:  input.TSAliasCache,
-		}, policy)
-		ctx.ExcludedRelRoots = nestedRoots
-		if policyErr != nil {
-			ctx.Errors = append(ctx.Errors, policyErr)
 		}
+		var ctx *Context
+		if policyErr != nil {
+			ctx = newContext(scanInput, effectiveRoot(repoInfo.RootPath))
+			ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", policyErr))
+		} else {
+			ctx = ScanWithPolicy(scanInput, policy)
+		}
+		ctx.ExcludedRelRoots = nestedRoots
 		layout.Errors = append(layout.Errors, ctx.Errors...)
 		layout.Repos = append(layout.Repos, ctx)
 	}
