@@ -1,6 +1,7 @@
 package precontext
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -21,13 +22,23 @@ type Layout struct {
 
 // ScanLayout first discovers the repo layout, then builds the complete parser pre-context for each repo.
 func ScanLayout(input ScanInput) *Layout {
+	return ScanLayoutContext(context.Background(), input)
+}
+
+// ScanLayoutContext discovers repository layout and builds pre-contexts with cancellation checks.
+func ScanLayoutContext(scanCtx context.Context, input ScanInput) *Layout {
+	scanCtx = normalizeScanContext(scanCtx)
 	root := effectiveRoot(input.RootPath)
 	layout := &Layout{RootPath: root}
 	if root == "" {
 		return layout
 	}
+	if err := scanContextError(scanCtx); err != nil {
+		layout.Errors = append(layout.Errors, err)
+		return layout
+	}
 
-	detected, err := repoindex.DetectLayout(root)
+	detected, err := repoindex.DetectLayoutContext(scanCtx, root)
 	if err != nil {
 		layout.Errors = append(layout.Errors, err)
 		return layout
@@ -40,6 +51,10 @@ func ScanLayout(input ScanInput) *Layout {
 		spec = *input.Exclusions
 	}
 	for _, repoInfo := range detected.Repos {
+		if err := scanContextError(scanCtx); err != nil {
+			layout.Errors = append(layout.Errors, err)
+			break
+		}
 		if input.RepoPrefix != "" {
 			repoInfo.RepoPrefix = input.RepoPrefix
 		}
@@ -68,7 +83,7 @@ func ScanLayout(input ScanInput) *Layout {
 			ctx = newContext(scanInput, effectiveRoot(repoInfo.RootPath))
 			ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", policyErr))
 		} else {
-			ctx = ScanWithPolicy(scanInput, policy)
+			ctx = ScanWithPolicyContext(scanCtx, scanInput, policy)
 		}
 		layout.Errors = append(layout.Errors, ctx.Errors...)
 		layout.Repos = append(layout.Repos, ctx)

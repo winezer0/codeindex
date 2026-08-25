@@ -2,6 +2,7 @@
 package precontext
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 
@@ -53,9 +54,15 @@ type ScanInput struct {
 
 // Scan scans the repository root and returns the complete Phase0 pre-context.
 func Scan(input ScanInput) *Context {
+	return ScanContext(context.Background(), input)
+}
+
+// ScanContext scans the repository root and returns the complete Phase0 pre-context.
+func ScanContext(scanCtx context.Context, input ScanInput) *Context {
+	scanCtx = normalizeScanContext(scanCtx)
 	root := effectiveRoot(input.RootPath)
 	if root == "" {
-		return ScanWithPolicy(input, nil)
+		return ScanWithPolicyContext(scanCtx, input, nil)
 	}
 	spec := excludes.DefaultPolicySpec()
 	if input.Exclusions != nil {
@@ -67,14 +74,24 @@ func Scan(input ScanInput) *Context {
 		ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", err))
 		return ctx
 	}
-	return ScanWithPolicy(input, policy)
+	return ScanWithPolicyContext(scanCtx, input, policy)
 }
 
 // ScanWithPolicy builds the Phase0 pre-context with a repository-scoped policy.
 func ScanWithPolicy(input ScanInput, policy *excludes.Policy) *Context {
+	return ScanWithPolicyContext(context.Background(), input, policy)
+}
+
+// ScanWithPolicyContext builds the Phase0 pre-context with cancellation checks between scan stages.
+func ScanWithPolicyContext(scanCtx context.Context, input ScanInput, policy *excludes.Policy) *Context {
+	scanCtx = normalizeScanContext(scanCtx)
 	root := effectiveRoot(input.RootPath)
 	ctx := newContext(input, root)
 	if root == "" {
+		return ctx
+	}
+	if err := scanContextError(scanCtx); err != nil {
+		ctx.Errors = append(ctx.Errors, err)
 		return ctx
 	}
 	if policy == nil {
@@ -90,14 +107,48 @@ func ScanWithPolicy(input ScanInput, policy *excludes.Policy) *Context {
 	}
 	ctx.ExclusionPolicy = policy
 
+	if err := scanContextError(scanCtx); err != nil {
+		ctx.Errors = append(ctx.Errors, err)
+		return ctx
+	}
 	ctx.Manifests = manifest.ScanRoot(root)
+	if err := scanContextError(scanCtx); err != nil {
+		ctx.Errors = append(ctx.Errors, err)
+		return ctx
+	}
 	ctx.Workspace = workspace.Detect(root)
 	ctx.Members = workspace.ResolveMembers(root, ctx.Workspace)
+	if err := scanContextError(scanCtx); err != nil {
+		ctx.Errors = append(ctx.Errors, err)
+		return ctx
+	}
 	ctx.loadTSAlias(root)
-	ctx.scanPackageIndex(root, policy)
-	ctx.scanProjectIndex(root, policy)
+	ctx.scanPackageIndex(scanCtx, root, policy)
+	if err := scanContextError(scanCtx); err != nil {
+		ctx.Errors = append(ctx.Errors, err)
+		return ctx
+	}
+	ctx.scanProjectIndex(scanCtx, root, policy)
+	if err := scanContextError(scanCtx); err != nil {
+		ctx.Errors = append(ctx.Errors, err)
+		return ctx
+	}
 	ctx.scanModuleIndex()
 	return ctx
+}
+
+func scanContextError(scanCtx context.Context) error {
+	if scanCtx == nil {
+		return nil
+	}
+	return scanCtx.Err()
+}
+
+func normalizeScanContext(scanCtx context.Context) context.Context {
+	if scanCtx == nil {
+		return context.Background()
+	}
+	return scanCtx
 }
 
 func newContext(input ScanInput, root string) *Context {
@@ -156,20 +207,20 @@ func (ctx *Context) loadTSAlias(root string) {
 	ctx.TSAliasCache.LoadCollection(ctx.Repo.RepoPrefix, root)
 }
 
-func (ctx *Context) scanPackageIndex(root string, policy *excludes.Policy) {
+func (ctx *Context) scanPackageIndex(scanCtx context.Context, root string, policy *excludes.Policy) {
 	if ctx.PackageIndex == nil {
 		ctx.PackageIndex = pkgindex.NewPackageIndex()
 	}
-	if err := ctx.PackageIndex.ScanRepoWithPolicy(root, policy); err != nil {
+	if err := ctx.PackageIndex.ScanRepoWithPolicyContext(scanCtx, root, policy); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 	}
 }
 
-func (ctx *Context) scanProjectIndex(root string, policy *excludes.Policy) {
+func (ctx *Context) scanProjectIndex(scanCtx context.Context, root string, policy *excludes.Policy) {
 	if ctx.ProjectIndex == nil {
 		ctx.ProjectIndex = projectindex.New()
 	}
-	if err := ctx.ProjectIndex.ScanRepoWithPolicy(root, policy); err != nil {
+	if err := ctx.ProjectIndex.ScanRepoWithPolicyContext(scanCtx, root, policy); err != nil {
 		ctx.Errors = append(ctx.Errors, err)
 	}
 }

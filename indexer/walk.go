@@ -1,6 +1,7 @@
 package indexer
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 
@@ -32,6 +33,13 @@ type walkResult struct {
 // walkRepo recursively traverses the absRoot directory, collecting all indexable files and filtering large files and exclusion rules per configuration.
 // This function is single-threaded and called only once at the start of IndexCtx.
 func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
+	return idx.walkRepoContext(context.Background(), absRoot)
+}
+
+func (idx *Indexer) walkRepoContext(scanCtx context.Context, absRoot string) (walkResult, error) {
+	if scanCtx == nil {
+		scanCtx = context.Background()
+	}
 	maxSize := idx.config.MaxFileSize
 
 	var excludePolicy *excludes.Policy
@@ -51,6 +59,9 @@ func (idx *Indexer) walkRepo(absRoot string) (walkResult, error) {
 	var err error
 
 	err = filepath.WalkDir(absRoot, func(path string, d os.DirEntry, err error) error {
+		if cancelErr := scanCtx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		if err != nil {
 			// Skip on access error and continue processing other paths
 			return nil

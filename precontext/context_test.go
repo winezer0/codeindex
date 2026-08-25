@@ -1,6 +1,8 @@
 package precontext
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -8,6 +10,18 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/pkg/excludes"
 )
+
+func TestScanLayoutContextStopsBeforePhase0WhenCancelled(t *testing.T) {
+	root := t.TempDir()
+	writeContextTestFile(t, root, "go.mod", "module example.com/cancelled\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	layout := ScanLayoutContext(ctx, ScanInput{RootPath: root})
+
+	require.ErrorIs(t, errors.Join(layout.Errors...), context.Canceled)
+	require.Empty(t, layout.Repos)
+}
 
 func TestScanBuildsRepoScopedPrecontext(t *testing.T) {
 	root := t.TempDir()

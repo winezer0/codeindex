@@ -2,6 +2,7 @@
 package projectindex
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -46,6 +47,14 @@ func (idx *Index) ScanRepo(root string) error {
 
 // ScanRepoWithPolicy scans the repository using the supplied exclusion policy.
 func (idx *Index) ScanRepoWithPolicy(root string, policy *excludes.Policy) error {
+	return idx.ScanRepoWithPolicyContext(context.Background(), root, policy)
+}
+
+// ScanRepoWithPolicyContext scans project boundaries while honoring cancellation during traversal.
+func (idx *Index) ScanRepoWithPolicyContext(scanCtx context.Context, root string, policy *excludes.Policy) error {
+	if scanCtx == nil {
+		scanCtx = context.Background()
+	}
 	if policy == nil {
 		return fmt.Errorf("exclusion policy is nil")
 	}
@@ -60,6 +69,9 @@ func (idx *Index) ScanRepoWithPolicy(root string, policy *excludes.Policy) error
 	}
 
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if cancelErr := scanCtx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		if err != nil {
 			return nil
 		}

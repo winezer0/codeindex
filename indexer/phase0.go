@@ -1,17 +1,23 @@
 package indexer
 
 import (
+	"context"
 	"github.com/winezer0/codeindex/precontext"
 	"go.uber.org/zap"
 )
 
 // Phase0PreScan scans the repository root directory and prepares the precontext needed by the parser context.
 func (idx *Indexer) Phase0PreScan(absRoot string) {
+	idx.Phase0PreScanContext(context.Background(), absRoot)
+}
+
+// Phase0PreScanContext scans the repository root while honoring cancellation.
+func (idx *Indexer) Phase0PreScanContext(ctx context.Context, absRoot string) {
 	if absRoot == "" {
 		return
 	}
 	exclusionSpec := idx.config.ExclusionSpec()
-	layout := precontext.ScanLayout(precontext.ScanInput{
+	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
 		RootPath:    absRoot,
 		RepoPrefix:  idx.repoPrefix,
 		WorkspaceID: idx.workspaceID,

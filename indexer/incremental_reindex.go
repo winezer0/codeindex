@@ -73,7 +73,7 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 	result.ContractMatchCount = report.ContractMatchCount
 	result.ContractCrossRepoMatchCount = report.ContractCrossRepoMatches
 
-	walked, err := idx.walkRepo(absRoot)
+	walked, err := idx.walkRepoContext(ctx, absRoot)
 	if err != nil {
 		return nil, fmt.Errorf("walk incremental repository: %w", err)
 	}

@@ -14,11 +14,16 @@ import (
 // PrepareIncrementalContext loads the current repository precontext for an
 // indexer that was opened from an existing graph database.
 func (idx *Indexer) PrepareIncrementalContext(absRoot string) error {
+	return idx.PrepareIncrementalContextContext(context.Background(), absRoot)
+}
+
+// PrepareIncrementalContextContext loads pre-context while honoring cancellation.
+func (idx *Indexer) PrepareIncrementalContextContext(ctx context.Context, absRoot string) error {
 	if idx == nil || idx.graph == nil {
 		return fmt.Errorf("incremental indexer is not initialized")
 	}
 	exclusionSpec := idx.config.ExclusionSpec()
-	layout := precontext.ScanLayout(precontext.ScanInput{
+	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
 		RootPath:    absRoot,
 		RepoPrefix:  idx.repoPrefix,
 		WorkspaceID: idx.workspaceID,
@@ -54,7 +59,7 @@ func (idx *Indexer) ReindexCurrentFilesContext(ctx context.Context, absRoot stri
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
 	}
-	if err := idx.PrepareIncrementalContext(absRoot); err != nil {
+	if err := idx.PrepareIncrementalContextContext(ctx, absRoot); err != nil {
 		return nil, err
 	}
 	reader, ok := idx.graph.(graph_store.ContextFileMtimeReader)
@@ -69,7 +74,7 @@ func (idx *Indexer) ReindexCurrentFilesContext(ctx context.Context, absRoot stri
 	if err != nil {
 		return nil, fmt.Errorf("read incremental file mtimes: %w", err)
 	}
-	walked, err := idx.walkRepo(idx.rootPath)
+	walked, err := idx.walkRepoContext(ctx, idx.rootPath)
 	if err != nil {
 		return nil, fmt.Errorf("walk incremental repository: %w", err)
 	}

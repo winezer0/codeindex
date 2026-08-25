@@ -5,6 +5,7 @@
 package pkgindex
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -58,6 +59,14 @@ func (idx *PackageIndex) ScanRepo(repoRoot string) error {
 
 // ScanRepoWithPolicy scans a repository using the caller-owned exclusion policy.
 func (idx *PackageIndex) ScanRepoWithPolicy(repoRoot string, policy *excludes.Policy) error {
+	return idx.ScanRepoWithPolicyContext(context.Background(), repoRoot, policy)
+}
+
+// ScanRepoWithPolicyContext scans a repository while honoring cancellation between filesystem entries.
+func (idx *PackageIndex) ScanRepoWithPolicyContext(scanCtx context.Context, repoRoot string, policy *excludes.Policy) error {
+	if scanCtx == nil {
+		scanCtx = context.Background()
+	}
 	if policy == nil {
 		return fmt.Errorf("exclusion policy is nil")
 	}
@@ -70,6 +79,9 @@ func (idx *PackageIndex) ScanRepoWithPolicy(repoRoot string, policy *excludes.Po
 
 	// Walk the filesystem recursively
 	return filepath.WalkDir(repoRoot, func(path string, d os.DirEntry, err error) error {
+		if cancelErr := scanCtx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		if err != nil {
 			return nil // Skip inaccessible paths
 		}
@@ -88,17 +100,24 @@ func (idx *PackageIndex) ScanRepoWithPolicy(repoRoot string, policy *excludes.Po
 		if excluded {
 			return filepath.SkipDir
 		}
-		return idx.scanDir(path, rel, policy)
+		return idx.scanDirContext(scanCtx, path, rel, policy)
 	})
 }
 
 // scanDir scans a single directory and extracts package names.
 func (idx *PackageIndex) scanDir(absDir, relDir string, policy *excludes.Policy) error {
+	return idx.scanDirContext(context.Background(), absDir, relDir, policy)
+}
+
+func (idx *PackageIndex) scanDirContext(scanCtx context.Context, absDir, relDir string, policy *excludes.Policy) error {
 	entries, err := os.ReadDir(absDir)
 	if err != nil {
 		return nil
 	}
 	for _, entry := range entries {
+		if cancelErr := scanCtx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		if entry.IsDir() {
 			continue
 		}

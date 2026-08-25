@@ -1,15 +1,46 @@
 package pkgindex
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/pkg/excludes"
 )
+
+type cancelAfterChecksContext struct {
+	context.Context
+	remaining int32
+}
+
+func (c *cancelAfterChecksContext) Err() error {
+	if atomic.AddInt32(&c.remaining, -1) <= 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+func TestPackageIndexContextCancellationStopsTraversal(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "go.mod", "module example.com/cancel\n")
+	for i := 0; i < 20; i++ {
+		writeFile(t, dir, filepath.Join("pkg", fmt.Sprintf("file%d.go", i)), "package pkg\n")
+	}
+	spec := excludes.DefaultPolicySpec()
+	policy, err := spec.Build(dir, nil)
+	require.NoError(t, err)
+	scanCtx := &cancelAfterChecksContext{Context: context.Background(), remaining: 4}
+
+	err = NewPackageIndex().ScanRepoWithPolicyContext(scanCtx, dir, policy)
+
+	require.ErrorIs(t, err, context.Canceled)
+}
 
 // TestPackageIndex_GoProject verifies package name indexing for Go projects.
 func TestPackageIndex_GoProject(t *testing.T) {

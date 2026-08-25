@@ -155,7 +155,7 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 
 	phaseStart := time.Now()
 	exclusionSpec := idx.config.ExclusionSpec()
-	layout := precontext.ScanLayout(precontext.ScanInput{
+	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
 		RootPath:    absRoot,
 		RepoPrefix:  idx.repoPrefix,
 		WorkspaceID: idx.workspaceID,
@@ -262,7 +262,7 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Total: 1})
 	// Phase 1: file walk + parallel parsing → node/edge graph writes
-	wr, err := idx.walkRepo(absRoot)
+	wr, err := idx.walkRepoContext(ctx, absRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -381,6 +381,7 @@ func (idx *Indexer) beginIndex() error {
 func (idx *Indexer) endIndex() {
 	idx.closeMu.RUnlock()
 }
+
 // submitToParsePool submits one file while allowing concurrent indexing workers to share the pool.
 func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *basetypes.ParserContext) (crashpool.Result, bool) {
 	idx.parsePoolMu.RLock()
@@ -390,10 +391,13 @@ func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *
 	}
 	return idx.parsePool.Submit(relPath, language, src, pc), true
 }
+
 // Graph returns the underlying graph store for inspection in tests.
 func (idx *Indexer) Graph() graph_store.ContextGraphWriter { return idx.graph }
+
 // SemanticMgr returns the semantic enrichment manager for inspection in tests.
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
+
 // PackageIndex returns the package name index for inspection in tests.
 func (idx *Indexer) PackageIndex() *pkgindex.PackageIndex {
 	return idx.prectx.PackageIndex

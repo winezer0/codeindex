@@ -1,6 +1,7 @@
 package repoindex
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"sort"
@@ -9,6 +10,17 @@ import (
 
 // DetectLayout detects the complete repo layout under the project path, including workspace members and nested git repos.
 func DetectLayout(absRoot string) (*DetectResult, error) {
+	return DetectLayoutContext(context.Background(), absRoot)
+}
+
+// DetectLayoutContext detects repository layout while honoring cancellation during nested-repository discovery.
+func DetectLayoutContext(ctx context.Context, absRoot string) (*DetectResult, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	base, err := DetectMultiRepos(absRoot)
 	if err != nil {
 		return nil, err
@@ -25,7 +37,7 @@ func DetectLayout(absRoot string) (*DetectResult, error) {
 		addRepoInfo(repos, RepoInfo{RootPath: absRoot, RepoPrefix: prefix})
 	}
 
-	nested, err := discoverNestedGitRepos(absRoot)
+	nested, err := discoverNestedGitReposContext(ctx, absRoot)
 	if err != nil {
 		return nil, err
 	}
@@ -87,12 +99,19 @@ func detectWorkspaceID(absRoot string, repos []RepoInfo, explicit bool) string {
 }
 
 func discoverNestedGitRepos(absRoot string) ([]string, error) {
+	return discoverNestedGitReposContext(context.Background(), absRoot)
+}
+
+func discoverNestedGitReposContext(ctx context.Context, absRoot string) ([]string, error) {
 	root := cleanAbs(absRoot)
 	if root == "" {
 		return nil, nil
 	}
 	var repos []string
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if cancelErr := ctx.Err(); cancelErr != nil {
+			return cancelErr
+		}
 		if err != nil || !d.IsDir() {
 			return nil
 		}
