@@ -92,7 +92,7 @@ parser 不实现跨文件、跨版本或节点级 delta 增量索引。每个文
 
 只有在重复遍历节省的 CPU 成本超过索引构建和内存成本时，才继续扩展索引字段。
 
-优化前基准覆盖 Go、JavaScript、TypeScript、Python 小型语法样本时，staging+final 双构建约为单次构建的 1.8～6.6 倍。复用 `SyntaxFacts` 并原地重建 structural facts 后，三次采样的 `B/op` 和 `allocs/op` 约为单次构建的 1.02～1.03 倍；耗时受小样本和采样次数影响较大，不能作为完整流水线结论。仍需补充大文件、真实节点/边规模和峰值堆内存测试。
+优化前基准覆盖 Go、JavaScript、TypeScript、Python 小型语法样本时，staging+final 双构建约为单次构建的 1.8～6.6 倍。复用 `SyntaxFacts` 并原地重建 structural facts 后，三次采样的 `B/op` 和 `allocs/op` 约为单次构建的 1.02～1.04 倍；耗时受小样本和采样次数影响较大，不能作为完整流水线结论。仍需补充大文件、真实节点/边规模和峰值堆内存测试。
 
 ## 接入方式
 
