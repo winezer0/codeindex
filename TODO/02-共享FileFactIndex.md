@@ -6,9 +6,28 @@
 
 ## 当前实现状态（2026-08-25）
 
-本方案已完成结构化、Syntax 和 Flow 三个基础阶段，并补齐轻量的 declarations、imports/aliases、lexical scopes、identifiers/literals、annotations/comments 事实。parser 现在由 `FileFactIndex` 统一承载这些事实；旧索引类型和独立语法索引入口已删除，语法节点分组仅作为 `SyntaxFacts` 的内部实现。staging/final 重复构建优化、大文件验证和真实完整流水线峰值验证已实施。codeindex 当前没有直接消费 parser Go 包的运行时代码，后续接入应直接使用 `FileFactIndex`。
+本方案已完成结构化、Syntax 和 Flow 三个基础阶段，并补齐轻量的 declarations、imports/aliases、lexical scopes、identifiers/literals、annotations/comments 事实。parser 现在由 `FileFactIndex` 统一承载这些事实；旧索引类型和独立语法索引入口已删除，语法节点分组仅作为 `SyntaxFacts` 的内部实现。staging/final 重复构建优化、大文件验证、真实完整流水线峰值验证和全部解析器入口审计已实施。codeindex 当前没有直接消费 parser Go 包的运行时代码，后续接入应直接使用 `FileFactIndex`。
 
 本方案有必要，但优先级为 P1，应以 benchmark 证明收益后推进。实现重点是整合现有索引，而不是再引入第四套重复缓存。
+
+## 语言覆盖审计（2026-08-25）
+
+| 语言/解析器 | 入口 | 索引构建路径 | 审计结论 |
+|---|---|---|---|
+| C | `languages/c_lang.NewCExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| C++ | `languages/cpp.NewCppExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| C# | `languages/csharp.NewCSharpExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| Go | `languages/golang.NewGoExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| Java | `languages/java.NewJavaExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| JavaScript | `languages/javascript.NewJavaScriptExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| Kotlin | `languages/kotlin.NewKotlinExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| PHP | `languages/php.NewPHPExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| Python | `languages/python.NewPythonExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| Rust | `languages/rust.NewRustExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| TypeScript | `languages/typescript.NewTypeScriptExtractor` | `pipeline.ExtractPipeline` | 已统一接入 |
+| MyBatis XML | `direct/mybatis.NewMyBatisExtractor` | 独立 `Extract` 实现 + `FileFactIndexBuilder` | 已发布文件级结构索引；无 tree-sitter AST，因此不提供语法分类事实 |
+
+`languages/langutils`、`gosqlutils` 等目录是语言支持库，不是独立解析器入口。生产代码中未发现其他绕过 `FileFactIndexBuilder` 的构建路径；PHP 的若干直接构建调用仅存在于测试辅助代码中。统一入口回归已覆盖 11 个 tree-sitter 语言和 MyBatis 的基础、空文件、异常输入及扩大样本。
 
 ## 索引内容
 
@@ -116,6 +135,8 @@ parse AST
 6. [已完成] 引入文件内 `FileFactIndexBuilder` 生命周期，复用单次构建的 `SyntaxFacts`，将 final 阶段改为该文件 structural facts 的整体重建。
 7. [已完成] 增加文件级原子快照测试，确认 late nodes/edges、canonicalize、dedup 和 imports 均进入最终文件索引。
 8. [已完成] 已完成主要语言的小样本、5,000 函数大文件、真实 Go parser 全链路耗时、allocs/op、索引内存和 Windows 进程峰值工作集验证。
+9. [已完成] 完成全部解析器入口审计及统一 `FileFactIndex` 发布回归；MyBatis 作为无 tree-sitter AST 的特殊解析器，仅发布结构化文件事实。
+10. [已完成] 补充 Builder 冻结后拒绝重建的边界测试，并修复统一 pipeline 后续阶段失败时的 ParseTree 资源释放路径。
 
 ## 验收标准
 
