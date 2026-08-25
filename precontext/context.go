@@ -42,21 +42,55 @@ type ScanInput struct {
 	RootPath string
 	// WorkspaceRoot is the root used to make RepoPrefix path components relative.
 	// An empty value means RootPath, which is correct for single-repository scans.
-	WorkspaceRoot    string
-	RepoPrefix       string
-	WorkspaceID      string
-	ExcludePatterns  []string
-	ExcludeTests     bool
-	ExcludedRelRoots []string
-	PackageIndex     *pkgindex.PackageIndex
-	ProjectIndex     *projectindex.Index
-	ModuleIndex      *moduleindex.Index
-	TSAliasCache     *tsalias.Cache
+	WorkspaceRoot string
+	RepoPrefix    string
+	WorkspaceID   string
+	Exclusions    *excludes.PolicySpec
+	PackageIndex  *pkgindex.PackageIndex
+	ProjectIndex  *projectindex.Index
+	ModuleIndex   *moduleindex.Index
+	TSAliasCache  *tsalias.Cache
 }
 
 // Scan scans the repository root and returns the complete Phase0 pre-context.
 func Scan(input ScanInput) *Context {
 	root := effectiveRoot(input.RootPath)
+	if root == "" {
+		return ScanWithPolicy(input, nil)
+	}
+	spec := excludes.DefaultPolicySpec()
+	if input.Exclusions != nil {
+		spec = *input.Exclusions
+	}
+	policy, err := spec.Build(root, nil)
+	if err != nil {
+		ctx := ScanWithPolicy(input, nil)
+		ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", err))
+		return ctx
+	}
+	return ScanWithPolicy(input, policy)
+}
+
+// ScanWithPolicy builds the Phase0 pre-context with a repository-scoped policy.
+func ScanWithPolicy(input ScanInput, policy *excludes.Policy) *Context {
+	root := effectiveRoot(input.RootPath)
+	ctx := newContext(input, root)
+	if root == "" || policy == nil {
+		return ctx
+	}
+	ctx.ExclusionPolicy = policy
+
+	ctx.Manifests = manifest.ScanRoot(root)
+	ctx.Workspace = workspace.Detect(root)
+	ctx.Members = workspace.ResolveMembers(root, ctx.Workspace)
+	ctx.loadTSAlias(root)
+	ctx.scanPackageIndex(root, policy)
+	ctx.scanProjectIndex(root, policy)
+	ctx.scanModuleIndex()
+	return ctx
+}
+
+func newContext(input ScanInput, root string) *Context {
 	repoPrefix := input.RepoPrefix
 	if root != "" && repoPrefix == "" {
 		if detected, err := repoindex.DetectRepo(root); err == nil {
@@ -87,37 +121,11 @@ func Scan(input ScanInput) *Context {
 			RepoPrefix:  repoPrefix,
 			WorkspaceID: workspaceID,
 		},
-		ExcludedRelRoots: append([]string(nil), input.ExcludedRelRoots...),
-		Errors:           scanErrors,
-		PackageIndex:     input.PackageIndex,
-		ProjectIndex:     input.ProjectIndex,
-		TSAliasCache:     input.TSAliasCache,
+		Errors:       scanErrors,
+		PackageIndex: input.PackageIndex,
+		ProjectIndex: input.ProjectIndex,
+		TSAliasCache: input.TSAliasCache,
 	}
-	if root == "" {
-		return ctx
-	}
-	policy, err := excludes.NewPolicy(excludes.PolicyOptions{
-		Root:             root,
-		Patterns:         input.ExcludePatterns,
-		ExcludedRelRoots: input.ExcludedRelRoots,
-		ExcludeTests:     input.ExcludeTests,
-		UseBuiltinDirs:   true,
-		UseBuiltinFiles:  true,
-		RespectGitignore: true,
-	})
-	if err != nil {
-		ctx.Errors = append(ctx.Errors, fmt.Errorf("build exclusion policy: %w", err))
-		return ctx
-	}
-	ctx.ExclusionPolicy = policy
-
-	ctx.Manifests = manifest.ScanRoot(root)
-	ctx.Workspace = workspace.Detect(root)
-	ctx.Members = workspace.ResolveMembers(root, ctx.Workspace)
-	ctx.loadTSAlias(root)
-	ctx.scanPackageIndex(root, policy)
-	ctx.scanProjectIndex(root, policy)
-	ctx.scanModuleIndex()
 	return ctx
 }
 

@@ -3,6 +3,7 @@ package indexer
 import (
 	"runtime"
 
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/pipeline"
 )
@@ -77,6 +78,14 @@ type IndexConfig struct {
 	HTTPClientAliases []string
 	// Progress receives non-blocking indexing progress events when configured.
 	Progress func(IndexProgress)
+}
+
+// ExclusionSpec converts the legacy indexer exclusion fields into one policy specification.
+func (cfg IndexConfig) ExclusionSpec() excludes.PolicySpec {
+	spec := excludes.DefaultPolicySpec()
+	spec.Patterns = append([]string(nil), cfg.ExcludePatterns...)
+	spec.ExcludeTests = cfg.ExcludeTests
+	return spec
 }
 
 // workerCount returns the configured count or the logical CPU count for non-positive values.

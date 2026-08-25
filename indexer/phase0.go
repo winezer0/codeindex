@@ -10,12 +10,12 @@ func (idx *Indexer) Phase0PreScan(absRoot string) {
 	if absRoot == "" {
 		return
 	}
+	exclusionSpec := idx.config.ExclusionSpec()
 	layout := precontext.ScanLayout(precontext.ScanInput{
-		RootPath:        absRoot,
-		RepoPrefix:      idx.repoPrefix,
-		WorkspaceID:     idx.workspaceID,
-		ExcludePatterns: append([]string(nil), idx.config.ExcludePatterns...),
-		ExcludeTests:    idx.config.ExcludeTests,
+		RootPath:    absRoot,
+		RepoPrefix:  idx.repoPrefix,
+		WorkspaceID: idx.workspaceID,
+		Exclusions:  &exclusionSpec,
 	})
 	if idx.logger != nil {
 		for _, err := range layout.Errors {

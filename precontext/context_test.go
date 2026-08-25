@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/pkg/excludes"
 )
 
 func TestScanBuildsRepoScopedPrecontext(t *testing.T) {
@@ -109,15 +110,47 @@ func TestScanUsesUnifiedExclusionPolicy(t *testing.T) {
 	writeContextTestFile(t, root, "generated/output.go", "package generated\n")
 	writeContextTestFile(t, root, "generated/go.mod", "module generated\n")
 
-	ctx := Scan(ScanInput{
-		RootPath:        root,
-		ExcludePatterns: []string{"generated/"},
-	})
+	spec := excludes.DefaultPolicySpec()
+	spec.Patterns = []string{"generated/"}
+	ctx := Scan(ScanInput{RootPath: root, Exclusions: &spec})
 
 	require.Empty(t, ctx.Errors)
 	require.NotNil(t, ctx.ExclusionPolicy)
 	require.Empty(t, ctx.PackageIndex.PackageToDirs("generated"))
 	require.Len(t, ctx.ProjectIndex.Projects(), 1)
+}
+
+func TestScanWithPolicyReusesProvidedPolicy(t *testing.T) {
+	root := t.TempDir()
+	writeContextTestFile(t, root, "go.mod", "module example.com/app\n")
+	writeContextTestFile(t, root, "src/main.go", "package main\n")
+
+	spec := excludes.DefaultPolicySpec()
+	policy, err := spec.Build(root, nil)
+	require.NoError(t, err)
+
+	ctx := ScanWithPolicy(ScanInput{RootPath: root}, policy)
+	require.Empty(t, ctx.Errors)
+	require.Same(t, policy, ctx.ExclusionPolicy)
+	require.Contains(t, ctx.PackageIndex.PackageToDirs("main"), "src")
+}
+
+func TestScanLayoutBuildsRepositoryScopedPolicy(t *testing.T) {
+	root := t.TempDir()
+	writeContextTestFile(t, root, "go.mod", "module example.com/app\n")
+	writeContextTestFile(t, root, "generated/output.go", "package generated\n")
+
+	spec := excludes.DefaultPolicySpec()
+	spec.Patterns = []string{"generated/"}
+	layout := ScanLayout(ScanInput{RootPath: root, Exclusions: &spec})
+
+	require.Empty(t, layout.Errors)
+	require.Len(t, layout.Repos, 1)
+	policy := layout.Repos[0].ExclusionPolicy
+	require.NotNil(t, policy)
+	matched, err := policy.Match(filepath.Join(root, "generated/output.go"), false)
+	require.NoError(t, err)
+	require.True(t, matched)
 }
 
 func TestScanLayoutTreatsLocalGoReplaceAsProjectOnly(t *testing.T) {

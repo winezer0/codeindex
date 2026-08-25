@@ -154,12 +154,12 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	}
 
 	phaseStart := time.Now()
+	exclusionSpec := idx.config.ExclusionSpec()
 	layout := precontext.ScanLayout(precontext.ScanInput{
-		RootPath:        absRoot,
-		RepoPrefix:      idx.repoPrefix,
-		WorkspaceID:     idx.workspaceID,
-		ExcludePatterns: append([]string(nil), idx.config.ExcludePatterns...),
-		ExcludeTests:    idx.config.ExcludeTests,
+		RootPath:    absRoot,
+		RepoPrefix:  idx.repoPrefix,
+		WorkspaceID: idx.workspaceID,
+		Exclusions:  &exclusionSpec,
 	})
 	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	for _, err := range layout.Errors {
@@ -394,7 +394,6 @@ func (idx *Indexer) Graph() graph_store.ContextGraphWriter { return idx.graph }
 
 // SemanticMgr returns the semantic enrichment manager for inspection in tests.
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
-
 // PackageIndex returns the package name index for inspection in tests.
 func (idx *Indexer) PackageIndex() *pkgindex.PackageIndex {
 	return idx.prectx.PackageIndex

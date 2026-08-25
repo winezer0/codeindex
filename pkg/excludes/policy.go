@@ -25,6 +25,37 @@ type PolicyOptions struct {
 	RespectGitignore bool
 }
 
+// PolicySpec describes exclusion behavior without binding it to a repository root.
+type PolicySpec struct {
+	Patterns         []string
+	ExcludeTests     bool
+	UseBuiltinDirs   bool
+	UseBuiltinFiles  bool
+	RespectGitignore bool
+}
+
+// DefaultPolicySpec returns the default indexing exclusion behavior.
+func DefaultPolicySpec() PolicySpec {
+	return PolicySpec{
+		UseBuiltinDirs:   true,
+		UseBuiltinFiles:  true,
+		RespectGitignore: true,
+	}
+}
+
+// Build creates a repository-scoped policy from the root-independent specification.
+func (spec PolicySpec) Build(root string, excludedRelRoots []string) (*Policy, error) {
+	return NewPolicy(PolicyOptions{
+		Root:             root,
+		Patterns:         spec.Patterns,
+		ExcludedRelRoots: excludedRelRoots,
+		ExcludeTests:     spec.ExcludeTests,
+		UseBuiltinDirs:   spec.UseBuiltinDirs,
+		UseBuiltinFiles:  spec.UseBuiltinFiles,
+		RespectGitignore: spec.RespectGitignore,
+	})
+}
+
 // Policy provides one exclusion entry point for a repository.
 type Policy struct {
 	root             string

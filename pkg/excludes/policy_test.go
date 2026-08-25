@@ -136,6 +136,36 @@ func TestPolicySourceSwitches(t *testing.T) {
 	}
 }
 
+func TestPolicySpecBuildBindsRepositoryRoot(t *testing.T) {
+	firstRoot := t.TempDir()
+	secondRoot := t.TempDir()
+	writePolicyFile(t, filepath.Join(firstRoot, ".gitignore"), "first.go\n")
+	writePolicyFile(t, filepath.Join(secondRoot, ".gitignore"), "second.go\n")
+
+	spec := DefaultPolicySpec()
+	first, err := spec.Build(firstRoot, nil)
+	if err != nil {
+		t.Fatalf("Build(firstRoot) error = %v", err)
+	}
+	second, err := spec.Build(secondRoot, nil)
+	if err != nil {
+		t.Fatalf("Build(secondRoot) error = %v", err)
+	}
+
+	firstIgnored, err := first.Match(filepath.Join(firstRoot, "first.go"), false)
+	if err != nil || !firstIgnored {
+		t.Fatalf("first policy Match() = (%v, %v), want (true, nil)", firstIgnored, err)
+	}
+	secondIgnored, err := second.Match(filepath.Join(secondRoot, "second.go"), false)
+	if err != nil || !secondIgnored {
+		t.Fatalf("second policy Match() = (%v, %v), want (true, nil)", secondIgnored, err)
+	}
+	wrongRootIgnored, err := first.Match(filepath.Join(secondRoot, "first.go"), false)
+	if err == nil || wrongRootIgnored {
+		t.Fatalf("cross-root Match() = (%v, %v), want (false, error)", wrongRootIgnored, err)
+	}
+}
+
 // TestPolicyExplicitSourceEnable verifies explicit true values preserve matching.
 func TestPolicyExplicitSourceEnable(t *testing.T) {
 	root := t.TempDir()

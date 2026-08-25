@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/pkg/excludes"
 	"github.com/winezer0/codeindex/precontext/repoindex"
 )
 
@@ -33,6 +34,10 @@ func ScanLayout(input ScanInput) *Layout {
 
 	layout.IsWorkspace = detected.IsWorkspace
 	layout.Repos = make([]*Context, 0, len(detected.Repos))
+	spec := excludes.DefaultPolicySpec()
+	if input.Exclusions != nil {
+		spec = *input.Exclusions
+	}
 	for _, repoInfo := range detected.Repos {
 		if input.RepoPrefix != "" {
 			repoInfo.RepoPrefix = input.RepoPrefix
@@ -44,19 +49,23 @@ func ScanLayout(input ScanInput) *Layout {
 			layout.WorkspaceID = repoInfo.WorkspaceID
 		}
 
-		ctx := Scan(ScanInput{
-			RootPath:         repoInfo.RootPath,
-			WorkspaceRoot:    root,
-			RepoPrefix:       repoInfo.RepoPrefix,
-			WorkspaceID:      repoInfo.WorkspaceID,
-			ExcludePatterns:  input.ExcludePatterns,
-			ExcludeTests:     input.ExcludeTests,
-			ExcludedRelRoots: nestedRelRootsForRepo(repoInfo.RootPath, detected.Repos),
-			PackageIndex:     input.PackageIndex,
-			ProjectIndex:     input.ProjectIndex,
-			ModuleIndex:      input.ModuleIndex,
-			TSAliasCache:     input.TSAliasCache,
-		})
+		nestedRoots := nestedRelRootsForRepo(repoInfo.RootPath, detected.Repos)
+		policy, policyErr := spec.Build(repoInfo.RootPath, nestedRoots)
+		ctx := ScanWithPolicy(ScanInput{
+			RootPath:      repoInfo.RootPath,
+			WorkspaceRoot: root,
+			RepoPrefix:    repoInfo.RepoPrefix,
+			WorkspaceID:   repoInfo.WorkspaceID,
+			Exclusions:    input.Exclusions,
+			PackageIndex:  input.PackageIndex,
+			ProjectIndex:  input.ProjectIndex,
+			ModuleIndex:   input.ModuleIndex,
+			TSAliasCache:  input.TSAliasCache,
+		}, policy)
+		ctx.ExcludedRelRoots = nestedRoots
+		if policyErr != nil {
+			ctx.Errors = append(ctx.Errors, policyErr)
+		}
 		layout.Errors = append(layout.Errors, ctx.Errors...)
 		layout.Repos = append(layout.Repos, ctx)
 	}

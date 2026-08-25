@@ -48,12 +48,7 @@ func NewPackageIndex() *PackageIndex {
 // ScanRepo scans the repository root directory and builds the package name index.
 // Supports Go/Java/Python/TypeScript/JavaScript.
 func (idx *PackageIndex) ScanRepo(repoRoot string) error {
-	policy, err := excludes.NewPolicy(excludes.PolicyOptions{
-		Root:             repoRoot,
-		UseBuiltinDirs:   true,
-		UseBuiltinFiles:  true,
-		RespectGitignore: true,
-	})
+	policy, err := excludes.DefaultPolicySpec().Build(repoRoot, nil)
 	if err != nil {
 		return err
 	}

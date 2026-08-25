@@ -36,12 +36,7 @@ func New() *Index {
 
 // ScanRepo scans the repository directory, collecting directories containing project markers.
 func (idx *Index) ScanRepo(root string) error {
-	policy, err := excludes.NewPolicy(excludes.PolicyOptions{
-		Root:             root,
-		UseBuiltinDirs:   true,
-		UseBuiltinFiles:  true,
-		RespectGitignore: true,
-	})
+	policy, err := excludes.DefaultPolicySpec().Build(root, nil)
 	if err != nil {
 		return err
 	}

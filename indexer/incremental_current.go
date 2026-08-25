@@ -17,12 +17,12 @@ func (idx *Indexer) PrepareIncrementalContext(absRoot string) error {
 	if idx == nil || idx.graph == nil {
 		return fmt.Errorf("incremental indexer is not initialized")
 	}
+	exclusionSpec := idx.config.ExclusionSpec()
 	layout := precontext.ScanLayout(precontext.ScanInput{
-		RootPath:        absRoot,
-		RepoPrefix:      idx.repoPrefix,
-		WorkspaceID:     idx.workspaceID,
-		ExcludePatterns: append([]string(nil), idx.config.ExcludePatterns...),
-		ExcludeTests:    idx.config.ExcludeTests,
+		RootPath:    absRoot,
+		RepoPrefix:  idx.repoPrefix,
+		WorkspaceID: idx.workspaceID,
+		Exclusions:  &exclusionSpec,
 	})
 	if len(layout.Errors) > 0 {
 		return fmt.Errorf("scan incremental precontext: %v", layout.Errors)
