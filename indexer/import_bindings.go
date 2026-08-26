@@ -38,7 +38,8 @@ func importBindingFacts(relPath, lang string, pc *basetypes.ParserContext, facts
 			DeclaredPackageName: fact.ImportedName, StartLine: fact.StartLine,
 			StartCol: fact.StartCol, BindingOrdinal: fact.BindingOrdinal,
 			BindingKind: fact.BindingKind, ResolutionSource: fact.ResolutionSource,
-			Origin: fact.Origin,
+			Origin: fact.Origin, ModuleClass: fact.ModuleClass,
+			ResolutionState: fact.ResolutionState,
 		})
 	}
 	return bindings

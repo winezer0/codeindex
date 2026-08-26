@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // ImportBinding stores one source-file import binding.
@@ -28,6 +29,8 @@ type ImportBinding struct {
 	BindingKind         string
 	ResolutionSource    string
 	Origin              string
+	ModuleClass         basetypes.ModuleClass
+	ResolutionState     basetypes.ResolutionState
 }
 
 // ValidateImportBinding checks the identity fields required by every backend.

@@ -182,6 +182,8 @@ CREATE TABLE IF NOT EXISTS import_bindings (
     binding_kind          TEXT NOT NULL DEFAULT '',
     resolution_source     TEXT NOT NULL DEFAULT '',
     origin                TEXT NOT NULL DEFAULT '',
+	module_class          INTEGER NOT NULL DEFAULT 0,
+	resolution_state      INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (scope_id, project_id, file_path, start_line, start_col, binding_ordinal)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS import_bindings_by_scope ON import_bindings(scope_id, file_path, local_name);
