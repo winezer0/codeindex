@@ -10,9 +10,20 @@ import (
 	"github.com/winezer0/parser/basetypes"
 )
 
+func dynamicImportIsShadowed(edge *basetypes.Edge) bool {
+	if edge == nil || edge.Meta == nil {
+		return false
+	}
+	shadowed, _ := edge.Meta[basetypes.MetaImportShadowed].(bool)
+	return shadowed
+}
+
 func dynamicImportConstraintFor(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge, caller *basetypes.Node, fact basetypes.DynamicCallFact) (dynamicImportConstraint, error) {
 	constraint := dynamicImportConstraint{}
 	if edge != nil && edge.Meta != nil {
+		if shadowed, _ := edge.Meta[basetypes.MetaImportShadowed].(bool); shadowed {
+			return constraint, nil
+		}
 		constraint.importPath, _ = edge.Meta[basetypes.MetaImportPath].(string)
 		constraint.importedName, _ = edge.Meta[basetypes.MetaImportedName].(string)
 		localName, _ := edge.Meta[basetypes.MetaImportLocalName].(string)

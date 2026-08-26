@@ -49,6 +49,16 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 			continue
 		}
 
+		if dynamicImportIsShadowed(edge) {
+			if markDynamicBoundary(edge, string(fact.Mechanism)) {
+				if err := g.PersistEdgeAttributesContext(ctx, edge); err != nil {
+					return changed, err
+				}
+				changed++
+			}
+			continue
+		}
+
 		candidates, err := findByName(ctx, g, normalizeCandidateName(key))
 		if err != nil {
 			return changed, err

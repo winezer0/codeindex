@@ -66,6 +66,7 @@ func dynamicEvaluationCases() []dynamicEvaluationCase {
 		{Name: "dvwa", Dir: "dvwa", ExpectedDynamicEdges: 6, ExpectedUnknownKeys: 6, ExpectedBoundaryEdges: 6},
 		{Name: "ts-backend", Dir: "ts-backend", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1, ExpectedCandidateTotal: 2},
 		{Name: "ts-import-dispatch", Dir: "ts-import-dispatch", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1, ExpectedCandidateTotal: 1},
+		{Name: "ts-import-shadow", Dir: "ts-import-shadow", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 1},
 	}
 }
 

@@ -70,3 +70,23 @@ func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
 	}
 	require.Equal(t, 1, dynamicEdges)
 }
+
+func TestIndexer_DynamicDispatchTypeScriptShadowedImportHasNoCandidate(t *testing.T) {
+	root := filepath.Join(filepath.Dir(indexerGoRepoRootDir(t)), "mgsast", "testdata", "ts-import-shadow")
+	edges, _, _, _, _, failed, _, _ := indexerRun(t, root)
+	require.Zero(t, failed)
+
+	var dynamicEdges int
+	for _, edge := range edges {
+		fact := basetypes.DynamicCallFactFromEdge(edge)
+		if !fact.IsDynamic() {
+			continue
+		}
+		dynamicEdges++
+		require.True(t, basetypes.IsUnresolvedTarget(edge.To))
+		require.Equal(t, true, edge.Meta[basetypes.MetaImportShadowed])
+		candidateIDs, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+		require.Empty(t, candidateIDs)
+	}
+	require.Equal(t, 1, dynamicEdges)
+}
