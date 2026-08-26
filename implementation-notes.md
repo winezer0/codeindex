@@ -1455,3 +1455,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - `separser` source/config rules emit `OriginTextMatched`. Parser router events carry `OriginASTResolved`, `OriginASTInferredFallback`, or `OriginSpeculative` through `RouterFact.Meta`, allowing synthesis to retain the source classification.
 - Contract merging compares `basetypes.OriginScore` only for selecting the stronger source; it does not persist or expose a second Confidence field. Wrapper-derived contracts use `OriginTextMatched`.
 - Structured ImportBinding facts and SQLite snapshots now use `Origin`/`origin`; parser metadata, resolver checks, and persistence no longer use the categorical `exact/heuristic` Confidence field.
+- 2026-08-26: Added a SQLite schema regression test confirming the persisted `edges` table keeps `origin` facts and has no derived confidence column. Dynamic scoring remains query-time `OriginScore`.
