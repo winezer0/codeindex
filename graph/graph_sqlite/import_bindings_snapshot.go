@@ -32,7 +32,7 @@ ORDER BY file_path, start_line, start_col, binding_ordinal`, codeScope.ScopeID, 
 	bindings := make([]graph_store.ImportBinding, 0)
 	for rows.Next() {
 		var binding graph_store.ImportBinding
-		if err := rows.Scan(&binding.WorkspaceID, &binding.ScopeID, &binding.RepoPrefix, &binding.ProjectID, &binding.FilePath, &binding.Language, &binding.ImportPath, &binding.LocalName, &binding.ImportedName, &binding.DeclaredPackageName, &binding.StartLine, &binding.StartCol, &binding.BindingOrdinal, &binding.BindingKind, &binding.ResolutionSource, &binding.Confidence); err != nil {
+		if err := rows.Scan(&binding.WorkspaceID, &binding.ScopeID, &binding.RepoPrefix, &binding.ProjectID, &binding.FilePath, &binding.Language, &binding.ImportPath, &binding.LocalName, &binding.ImportedName, &binding.DeclaredPackageName, &binding.StartLine, &binding.StartCol, &binding.BindingOrdinal, &binding.BindingKind, &binding.ResolutionSource, &binding.Origin); err != nil {
 			return nil, backendErr("import_bindings_snapshot_scan", err)
 		}
 		bindings = append(bindings, binding)

@@ -33,10 +33,10 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 	call.Line = 12
 	call.ArgCount = argCount
 	call.Meta = map[string]any{
-		basetypes.MetaImportPath:        "net/http",
-		basetypes.MetaImportedName:      "Write",
-		basetypes.MetaReceiverType:      "ResponseWriter",
-		basetypes.MetaBindingConfidence: basetypes.ImportBindingConfidenceExact,
+		basetypes.MetaImportPath:    "net/http",
+		basetypes.MetaImportedName:  "Write",
+		basetypes.MetaReceiverType:  "ResponseWriter",
+		basetypes.MetaBindingOrigin: basetypes.OriginASTResolved,
 	}
 
 	if err := store.AddBatchContext(context.Background(), []*basetypes.Node{caller}, []*basetypes.Edge{call}); err != nil {
