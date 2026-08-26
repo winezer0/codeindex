@@ -34,11 +34,6 @@ func (e *FileBasedExtractor) Extract(ctx context.Context, filePath string, src [
 		return nil
 	}
 
-	confidence := 0.95
-	if method == "ANY" {
-		confidence = 0.9
-	}
-
 	contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, routePath)
 	meta := map[string]any{
 		basetypes.MetaPath:        canonicalPath,
@@ -58,7 +53,7 @@ func (e *FileBasedExtractor) Extract(ctx context.Context, filePath string, src [
 		FilePath:   filePath,
 		Line:       1,
 		Meta:       meta,
-		Confidence: confidence,
+		Origin:   basetypes.OriginTextMatched,
 	}}
 }
 

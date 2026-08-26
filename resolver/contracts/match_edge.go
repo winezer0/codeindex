@@ -12,12 +12,12 @@ func matchEdge(provider, consumer contractmodel.Contract, crossRepo bool) *baset
 	if from == "" || to == "" || from == to {
 		return nil
 	}
-	confidence := provider.Confidence
-	if consumer.Confidence > 0 && (confidence == 0 || consumer.Confidence < confidence) {
-		confidence = consumer.Confidence
+	origin := provider.Origin
+	if origin == "" || basetypes.OriginScore(consumer.Origin) < basetypes.OriginScore(origin) {
+		origin = consumer.Origin
 	}
-	if confidence == 0 {
-		confidence = 0.85
+	if origin == "" {
+		origin = basetypes.OriginTextMatched
 	}
 	edge := &basetypes.Edge{
 		From:       from,
@@ -25,7 +25,7 @@ func matchEdge(provider, consumer contractmodel.Contract, crossRepo bool) *baset
 		Kind:       basetypes.EdgeMatches,
 		SourceFile: provider.FilePath,
 		Line:       provider.Line,
-		Origin:     basetypes.OriginForEdgeEvidence(basetypes.EdgeMatches, confidence),
+		Origin:     origin,
 		CrossRepo:  crossRepo,
 		Vias:       []string{basetypes.ViaContracts},
 		Meta: map[string]any{

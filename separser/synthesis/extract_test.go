@@ -190,18 +190,18 @@ func TestMergeContracts_PrefersResolvedRouteHandler(t *testing.T) {
 	contracts := mergeContracts([]contractmodel.Contract{
 		{
 			ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-			FilePath: "routes.go", Line: 3, Confidence: 0.75,
+			FilePath: "routes.go", Line: 3, Origin: basetypes.OriginASTInferredFallback,
 			Meta: map[string]any{basetypes.MetaRouteHandlers: []string{"GetUsers"}},
 		},
 		{
 			ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-			SymbolID: "get-users", FilePath: "routes.go", Line: 3, Confidence: 0.95,
+			SymbolID: "get-users", FilePath: "routes.go", Line: 3, Origin: basetypes.OriginASTResolved,
 		},
 	})
 
 	require.Len(t, contracts, 1)
 	require.Equal(t, "get-users", contracts[0].SymbolID)
-	require.Equal(t, 0.95, contracts[0].Confidence)
+	require.Equal(t, basetypes.OriginASTResolved, contracts[0].Origin)
 }
 
 func TestMergeContracts_PrefersParserResolvedRouteOverFallbackCandidate(t *testing.T) {

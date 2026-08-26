@@ -53,7 +53,7 @@ func extractProtoProviders(filePath, text string) []contractmodel.Contract {
 				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
-				Confidence: 0.95,
+				Origin:      basetypes.OriginTextMatched,
 			})
 		}
 	}
@@ -111,7 +111,7 @@ func (e *GRPCExtractor) extractServerRegistrations(ctx context.Context, lang, fi
 			FilePath:   filePath,
 			Line:       lineNum,
 			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaKind: basetypes.SubKindRegistration},
-			Confidence: 0.85,
+			Origin:      basetypes.OriginTextMatched,
 		})
 	}
 	return out
@@ -127,11 +127,11 @@ func (e *GRPCExtractor) extractConsumers(ctx context.Context, lang, filePath str
 
 	switch lang {
 	case "go":
-		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcGoClientServices(text), 0.82)
+		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcGoClientServices(text))
 	case "typescript", "javascript":
-		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcTSClientServices(text), 0.78)
+		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcTSClientServices(text))
 	case "python":
-		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcPythonClientServices(text), 0.75)
+		return grpcMethodConsumers(filePath, text, lines, fileNodes, grpcPythonClientServices(text))
 	default:
 		return nil
 	}
@@ -172,7 +172,6 @@ func grpcMethodConsumers(
 	lines []string,
 	fileNodes []*basetypes.Node,
 	clientServices map[string]string,
-	confidence float64,
 ) []contractmodel.Contract {
 	callRe := regexp.MustCompile(`(\w+)\s*\.\s*(\w+)\s*\(`)
 	seen := make(map[string]struct{})
@@ -203,7 +202,7 @@ func grpcMethodConsumers(
 			FilePath:   filePath,
 			Line:       lineNum,
 			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
-			Confidence: confidence,
+			Origin:      basetypes.OriginTextMatched,
 		})
 	}
 	return out

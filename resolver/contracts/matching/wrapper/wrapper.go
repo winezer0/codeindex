@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
-	resolverconfidence "github.com/winezer0/codeindex/resolver/confidence"
 	"github.com/winezer0/codeindex/separser/contractmodel"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -80,14 +79,14 @@ func InlineWrappers(contracts []contractmodel.Contract, getInEdges func(string) 
 						meta[basetypes.MetaPathParams] = paramNames
 					}
 					added = append(added, contractmodel.Contract{
-						ID:         contractID,
-						Type:       contractmodel.ContractHTTP,
-						Role:       contractmodel.RoleConsumer,
-						SymbolID:   caller.ID,
-						FilePath:   caller.FilePath,
-						Line:       edge.Line,
-						Meta:       meta,
-						Confidence: resolverconfidence.StrongEvidence,
+						ID:       contractID,
+						Type:     contractmodel.ContractHTTP,
+						Role:     contractmodel.RoleConsumer,
+						SymbolID: caller.ID,
+						FilePath: caller.FilePath,
+						Line:     edge.Line,
+						Meta:     meta,
+						Origin:   basetypes.OriginTextMatched,
 					})
 				case argBareParam:
 					if !seen[caller.ID] {

@@ -1430,3 +1430,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-26 receiver owner boundary
 
 - Strong receiver matching now requires a real owner Type node and a verifiable type-relation path; missing owners no longer fall back to name-only ancestry. Explicit scope identity remains authoritative, while unscoped fixtures may use an actual relation path only when no conflicting workspace, project, or repository identity exists.
+
+## 2026-08-26 Origin-only contract and router evidence
+
+- Replaced `separser/contractmodel.Contract.Confidence` with `Origin`; contract nodes, matching edges, and handler-binding edges now preserve the origin directly and derive no independent contract score.
+- `separser` source/config rules emit `OriginTextMatched`. Parser router events carry `OriginASTResolved`, `OriginASTInferredFallback`, or `OriginSpeculative` through `RouterFact.Meta`, allowing synthesis to retain the source classification.
+- Contract merging compares `basetypes.OriginScore` only for selecting the stronger source; it does not persist or expose a second Confidence field. Wrapper-derived contracts use `OriginTextMatched`.

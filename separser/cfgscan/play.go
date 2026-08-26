@@ -53,7 +53,7 @@ func (e *PlayExtractor) Extract(ctx context.Context, filePath string, src []byte
 			Role:       contractmodel.RoleProvider,
 			FilePath:   filePath,
 			Meta:       meta,
-			Confidence: 0.95,
+			Origin:      basetypes.OriginTextMatched,
 		})
 	}
 

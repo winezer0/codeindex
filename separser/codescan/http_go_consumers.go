@@ -28,7 +28,7 @@ func detectGoHTTPConsumers(filePath string, src []byte, lines []string, nodes []
 		}
 		method := strings.ToUpper(text[match[4]:match[5]])
 		path := text[match[6]:match[7]]
-		out = append(out, makeGoHTTPConsumer(filePath, lines, nodes, match[0], method, path, 0.88))
+		out = append(out, makeGoHTTPConsumer(filePath, lines, nodes, match[0], method, path))
 	}
 
 	for _, match := range goHTTPRequestRe.FindAllStringSubmatchIndex(text, -1) {
@@ -42,7 +42,7 @@ func detectGoHTTPConsumers(filePath string, src []byte, lines []string, nodes []
 		if !ok || !goRequestIsConsumed(text, requestName, match[0]) {
 			continue
 		}
-		out = append(out, makeGoHTTPConsumer(filePath, lines, nodes, match[0], method, path, 0.86))
+		out = append(out, makeGoHTTPConsumer(filePath, lines, nodes, match[0], method, path))
 	}
 	return out
 }
@@ -149,7 +149,7 @@ func goRequestIsConsumed(source, requestName string, requestOffset int) bool {
 	return false
 }
 
-func makeGoHTTPConsumer(filePath string, lines []string, nodes []*basetypes.Node, offset int, method, path string, confidence float64) contractmodel.Contract {
+func makeGoHTTPConsumer(filePath string, lines []string, nodes []*basetypes.Node, offset int, method, path string) contractmodel.Contract {
 	contractID, canonicalPath, params := contractmodel.MakeHTTPContractID(method, path)
 	line := contractmodel.LineAtOffset(lines, offset)
 	meta := map[string]any{
@@ -170,6 +170,6 @@ func makeGoHTTPConsumer(filePath string, lines []string, nodes []*basetypes.Node
 		Language:   basetypes.LanguageGo,
 		Line:       line,
 		Meta:       meta,
-		Confidence: confidence,
+		Origin:   basetypes.OriginTextMatched,
 	}
 }

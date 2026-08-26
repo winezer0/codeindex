@@ -62,7 +62,7 @@ func (e *DrupalExtractor) Extract(ctx context.Context, filePath string, src []by
 			Role:       contractmodel.RoleProvider,
 			FilePath:   filePath,
 			Meta:       meta,
-			Confidence: 0.95,
+			Origin:      basetypes.OriginTextMatched,
 		})
 	}
 
