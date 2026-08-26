@@ -119,7 +119,7 @@ func (h *HTTPExtractor) Extract(ctx context.Context, filePath string, src []byte
 				FilePath:   filePath,
 				Line:       lineNum,
 				Meta:       meta,
-				Confidence: pat.confidence,
+				Origin:     basetypes.OriginTextMatched,
 			})
 
 			if handler != "" {
@@ -154,7 +154,6 @@ type httpPattern struct {
 	framework    string
 	frameworkFor func(string, string, string) string
 	candidate    bool
-	confidence   float64
 	languages    []string
 }
 
@@ -180,7 +179,6 @@ var httpPatterns = []httpPattern{
 		pathGrp:      3,
 		handlerGrp:   4,
 		frameworkFor: resolveGoStdlibRouterFramework,
-		confidence:   0.95,
 		languages:    []string{basetypes.LanguageGo},
 	},
 	// Go router method calls remain low-confidence candidates and require local receiver proof.
@@ -193,7 +191,6 @@ var httpPatterns = []httpPattern{
 		handlerGrp:   4,
 		frameworkFor: resolveGoTitleCaseRouterFramework,
 		candidate:    true,
-		confidence:   0.55,
 		languages:    []string{basetypes.LanguageGo},
 	},
 	// Go fiber
@@ -206,7 +203,6 @@ var httpPatterns = []httpPattern{
 		handlerGrp:   4,
 		frameworkFor: resolveGoUpperCaseRouterFramework,
 		candidate:    true,
-		confidence:   0.55,
 		languages:    []string{basetypes.LanguageGo},
 	},
 	// TS/JS express
@@ -217,7 +213,6 @@ var httpPatterns = []httpPattern{
 		pathGrp:    2,
 		handlerGrp: 3,
 		framework:  basetypes.FrameworkExpress,
-		confidence: 0.9,
 		languages:  []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript},
 	},
 	// NestJS
@@ -227,7 +222,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkNestJS,
-		confidence: 0.9,
 		languages:  []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript},
 	},
 	// Python fastapi/flask
@@ -237,7 +231,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkFastAPIFlask,
-		confidence: 0.9,
 		languages:  []string{basetypes.LanguagePython},
 	},
 	// Python flask route
@@ -247,7 +240,6 @@ var httpPatterns = []httpPattern{
 		method:     "ANY",
 		pathGrp:    1,
 		framework:  basetypes.FrameworkFlask,
-		confidence: 0.9,
 		languages:  []string{basetypes.LanguagePython},
 	},
 	// Java Spring
@@ -257,7 +249,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkSpring,
-		confidence: 0.9,
 		languages:  []string{basetypes.LanguageJava, basetypes.LanguageKotlin},
 	},
 	// Java JAX-RS
@@ -267,7 +258,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkJAXRS,
-		confidence: 0.9,
 		languages:  []string{basetypes.LanguageJava, basetypes.LanguageKotlin},
 	},
 	// Go consumers
@@ -277,7 +267,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkNetHTTP,
-		confidence: 0.9,
 		languages:  []string{basetypes.LanguageGo},
 	},
 	// TS/JS axios
@@ -287,7 +276,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkAxios,
-		confidence: 0.85,
 		languages:  []string{basetypes.LanguageTypeScript, basetypes.LanguageJavaScript},
 	},
 	// Python requests
@@ -297,7 +285,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkRequests,
-		confidence: 0.85,
 		languages:  []string{basetypes.LanguagePython},
 	},
 	// Rust reqwest
@@ -307,7 +294,6 @@ var httpPatterns = []httpPattern{
 		methodGrp:  1,
 		pathGrp:    2,
 		framework:  basetypes.FrameworkReqwest,
-		confidence: 0.85,
 		languages:  []string{basetypes.LanguageRust},
 	},
 }
@@ -416,7 +402,7 @@ func (h *HTTPExtractor) detectClientAliasConsumers(filePath string, src []byte, 
 				FilePath:   filePath,
 				Line:       lineNum,
 				Meta:       meta,
-				Confidence: 0.85,
+				Origin:     basetypes.OriginTextMatched,
 			})
 		}
 	}

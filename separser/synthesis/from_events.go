@@ -213,7 +213,7 @@ func httpContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.C
 	copyRouterEventMeta(meta, n.Meta)
 	return &contractmodel.Contract{
 		ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Confidence: 0.9,
+		SymbolID: symbolID, FilePath: filePath, Line: n.StartLine, Meta: meta, Origin: parserContractOrigin(n),
 	}
 }
 
@@ -245,7 +245,7 @@ func topicContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.
 	return &contractmodel.Contract{
 		ID:   contractmodel.MakeContractID(contractmodel.ContractTopic, topic, method, "", transport),
 		Type: contractmodel.ContractTopic, Role: contractRole, SymbolID: symbolID,
-		FilePath: filePath, Line: n.StartLine, Confidence: 0.85,
+		FilePath: filePath, Line: n.StartLine, Origin: parserContractOrigin(n),
 		Meta: map[string]any{basetypes.MetaTopic: topic, basetypes.MetaTransport: transport},
 	}
 }
@@ -259,7 +259,7 @@ func wsContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Con
 		ID:   contractmodel.MakeContractID(contractmodel.ContractWS, path, "", "", ""),
 		Type: contractmodel.ContractWS, Role: contractmodel.RoleProvider, SymbolID: symbolID,
 		FilePath: filePath, Line: n.StartLine,
-		Meta: map[string]any{basetypes.MetaEvent: path}, Confidence: 0.85,
+		Meta: map[string]any{basetypes.MetaEvent: path}, Origin: parserContractOrigin(n),
 	}
 }
 
@@ -277,7 +277,7 @@ func diContract(n *basetypes.Node, symbolID, filePath string) *contractmodel.Con
 		ID:   contractmodel.MakeContractID(contractmodel.ContractDI, token, "", "", ""),
 		Type: contractmodel.ContractDI, Role: contractRole, SymbolID: symbolID,
 		FilePath: filePath, Line: n.StartLine,
-		Meta: map[string]any{basetypes.MetaToken: token}, Confidence: 0.9,
+		Meta: map[string]any{basetypes.MetaToken: token}, Origin: parserContractOrigin(n),
 	}
 }
 
@@ -291,8 +291,24 @@ func envContractFromConfigKey(n *basetypes.Node, symbolID, filePath string) *con
 		ID:   contractmodel.MakeContractID(contractmodel.ContractEnv, key, "", "", source),
 		Type: contractmodel.ContractEnv, Role: contractmodel.RoleConsumer, SymbolID: symbolID,
 		FilePath: filePath, Line: n.StartLine,
-		Meta: map[string]any{basetypes.MetaKey: key, basetypes.MetaSource: source}, Confidence: 0.85,
+		Meta: map[string]any{basetypes.MetaKey: key, basetypes.MetaSource: source}, Origin: parserContractOrigin(n),
 	}
+}
+
+func parserContractOrigin(n *basetypes.Node) string {
+	if n != nil && n.Meta != nil {
+		if origin, _ := n.Meta[basetypes.MetaOrigin].(string); origin != "" {
+			return origin
+		}
+		state, _ := n.Meta[basetypes.MetaRouterResolutionState].(string)
+		switch state {
+		case basetypes.RouterResolutionDynamic:
+			return basetypes.OriginSpeculative
+		case basetypes.RouterResolutionCandidate:
+			return basetypes.OriginASTInferredFallback
+		}
+	}
+	return basetypes.OriginASTResolved
 }
 
 func languageForFramework(framework string) string {

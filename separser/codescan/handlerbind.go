@@ -78,7 +78,7 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 				out = append(out, contractmodel.Contract{
 					ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 					SymbolID: findRailsActionSymbol(nodes, resourceName, rr.action),
-					FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
+					FilePath: filePath, Line: i + 1, Meta: meta, Origin: basetypes.OriginTextMatched,
 				})
 			}
 			continue
@@ -112,7 +112,7 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 			out = append(out, contractmodel.Contract{
 				ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 				SymbolID: findRailsActionSymbol(nodes, toM[1], toM[2]),
-				FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
+				FilePath: filePath, Line: i + 1, Meta: meta, Origin: basetypes.OriginTextMatched,
 			})
 			continue
 		}
@@ -141,7 +141,7 @@ func (e *HandlerBindExtractor) extractRails(filePath string, src []byte, nodes [
 		out = append(out, contractmodel.Contract{
 			ID: contractID, Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
 			SymbolID: findRailsActionSymbol(nodes, toM[1], toM[2]),
-			FilePath: filePath, Line: i + 1, Meta: meta, Confidence: 0.85,
+			FilePath: filePath, Line: i + 1, Meta: meta, Origin: basetypes.OriginTextMatched,
 		})
 	}
 	return out

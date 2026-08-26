@@ -123,14 +123,14 @@ func addHandlerProvideEdge(ctx context.Context, g graph_store.ContextGraphWriter
 	if hasEdge {
 		return nil
 	}
-	confidence := contractConfidence(contractNode)
+	origin := contractOrigin(contractNode)
 	edge := &basetypes.Edge{
 		From:       actionNode.ID,
 		To:         contractNode.ID,
 		Kind:       basetypes.EdgeProvides,
 		SourceFile: contractNode.FilePath,
 		Line:       contractNode.StartLine,
-		Origin:     basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, confidence),
+		Origin:     origin,
 		Vias:       []string{basetypes.ViaContracts},
 		Meta: map[string]any{
 			basetypes.MetaContractID:     contractNode.Meta[basetypes.MetaContractID],
@@ -156,14 +156,14 @@ func hasContractProvideEdge(ctx context.Context, g graph_store.ContextReader, fr
 	return false, nil
 }
 
-func contractConfidence(n *basetypes.Node) float64 {
+func contractOrigin(n *basetypes.Node) string {
 	if n == nil || n.Meta == nil {
-		return 0.85
+		return basetypes.OriginTextMatched
 	}
 	if origin, ok := n.Meta[basetypes.MetaContractOrigin].(string); ok && origin != "" {
-		return basetypes.OriginScore(origin)
+		return origin
 	}
-	return 0.85
+	return basetypes.OriginTextMatched
 }
 
 func railsControllerClass(controller string) string {

@@ -71,7 +71,7 @@ func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []contractmo
 					Role:       contractmodel.RoleProvider,
 					FilePath:   filePath,
 					Meta:       map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaOperationID: operationID},
-					Confidence: 0.95,
+					Origin:      basetypes.OriginTextMatched,
 				})
 			}
 		}
@@ -136,7 +136,7 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contractmo
 				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaPath: normPath, basetypes.MetaOperationID: operationID},
-				Confidence: 0.9,
+				Origin:      basetypes.OriginTextMatched,
 			})
 			opIdx++
 		}

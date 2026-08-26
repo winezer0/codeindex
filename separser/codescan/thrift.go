@@ -46,7 +46,7 @@ func extractThriftProviders(filePath, text string) []contractmodel.Contract {
 				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
-				Confidence: 0.9,
+				Origin:      basetypes.OriginTextMatched,
 			})
 		}
 	}
@@ -170,7 +170,7 @@ func thriftMethodConsumers(
 			FilePath:   filePath,
 			Line:       lineNum,
 			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
-			Confidence: 0.85,
+			Origin:      basetypes.OriginTextMatched,
 		})
 	}
 	return out

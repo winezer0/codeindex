@@ -55,7 +55,7 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 	conflictingRouteSymbols := dst.SymbolID != "" && src.SymbolID != "" && dst.SymbolID != src.SymbolID && isRouteProvider
 	if dst.SymbolID == "" && src.SymbolID != "" && (!isRouteProvider || srcRank >= dstRank) {
 		dst.SymbolID = src.SymbolID
-		dst.Confidence = src.Confidence
+		dst.Origin = src.Origin
 	}
 	if dst.Meta == nil {
 		dst.Meta = make(map[string]any)
@@ -84,8 +84,8 @@ func mergeContractFacts(dst *contractmodel.Contract, src contractmodel.Contract)
 			}
 		}
 	}
-	if dst.Confidence == 0 || src.Confidence > dst.Confidence {
-		dst.Confidence = src.Confidence
+	if basetypes.OriginScore(contractOrigin(src)) > basetypes.OriginScore(contractOrigin(*dst)) {
+		dst.Origin = src.Origin
 	}
 }
 

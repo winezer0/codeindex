@@ -13,7 +13,7 @@ func contractNode(c contractmodel.Contract, binding contractSymbolBinding) *base
 		basetypes.MetaRole:                  string(c.Role),
 		basetypes.MetaSymbolID:              c.SymbolID,
 		basetypes.MetaLine:                  c.Line,
-		basetypes.MetaContractOrigin:        basetypes.OriginForEdgeEvidence(basetypes.EdgeProvides, c.Confidence),
+		basetypes.MetaContractOrigin:        contractOrigin(c),
 		basetypes.MetaContractID:            c.ID,
 		basetypes.MetaContractMeta:          c.Meta,
 		basetypes.MetaContractNodeID:        nodeID,
@@ -58,9 +58,9 @@ func contractSymbolEdges(c contractmodel.Contract, sourceID string) []*basetypes
 		kind = basetypes.EdgeProvides
 	}
 	contractNodeID := contractmodel.ContractNodeID(c)
-	edges := []*basetypes.Edge{newContractEdge(c, sourceID, contractNodeID, kind, c.Confidence)}
+	edges := []*basetypes.Edge{newContractEdge(c, sourceID, contractNodeID, kind)}
 	if routeKind, ok := routeEdgeKind(c); ok {
-		edges = append(edges, newContractEdge(c, sourceID, contractNodeID, routeKind, c.Confidence))
+		edges = append(edges, newContractEdge(c, sourceID, contractNodeID, routeKind))
 	}
 	return edges
 }
@@ -97,14 +97,15 @@ func routeEdgeKind(c contractmodel.Contract) (basetypes.EdgeKind, bool) {
 	return "", false
 }
 
-func newContractEdge(c contractmodel.Contract, from, to string, kind basetypes.EdgeKind, confidence float64) *basetypes.Edge {
+func newContractEdge(c contractmodel.Contract, from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
+	origin := contractOrigin(c)
 	edge := &basetypes.Edge{
 		From:       from,
 		To:         to,
 		Kind:       kind,
 		SourceFile: c.FilePath,
 		Line:       c.Line,
-		Origin:     basetypes.OriginForEdgeEvidence(kind, confidence),
+		Origin:     origin,
 		Vias:       []string{basetypes.ViaContracts},
 		Meta: map[string]any{
 			basetypes.MetaContractID:     c.ID,
@@ -115,4 +116,11 @@ func newContractEdge(c contractmodel.Contract, from, to string, kind basetypes.E
 	}
 	edge.NormalizeEdge()
 	return edge
+}
+
+func contractOrigin(c contractmodel.Contract) string {
+	if c.Origin != "" {
+		return c.Origin
+	}
+	return basetypes.OriginTextMatched
 }

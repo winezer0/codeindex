@@ -47,7 +47,7 @@ type Contract struct {
 	ProjectID   string         `json:"project_id,omitempty"`
 	PkgName     string         `json:"pkg_name,omitempty"`
 	Meta        map[string]any `json:"meta,omitempty"`
-	Confidence  float64        `json:"confidence"`
+	Origin      string         `json:"origin,omitempty"`
 }
 
 // EffectiveWorkspace returns the workspace boundary used for contract matching.

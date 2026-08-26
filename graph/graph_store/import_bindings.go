@@ -27,7 +27,7 @@ type ImportBinding struct {
 	BindingOrdinal      int
 	BindingKind         string
 	ResolutionSource    string
-	Confidence          string
+	Origin              string
 }
 
 // ValidateImportBinding checks the identity fields required by every backend.

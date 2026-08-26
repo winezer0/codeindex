@@ -70,8 +70,8 @@ func hasExactImportEvidence(edge *basetypes.Edge) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
 	}
-	confidence, _ := edge.Meta[basetypes.MetaBindingConfidence].(string)
-	if confidence == basetypes.ImportBindingConfidenceExact {
+	origin, _ := edge.Meta[basetypes.MetaBindingOrigin].(string)
+	if origin == basetypes.OriginASTResolved {
 		return true
 	}
 	path, _ := edge.Meta[basetypes.MetaImportPath].(string)

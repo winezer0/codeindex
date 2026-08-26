@@ -63,7 +63,7 @@ func extractGraphQLProviders(filePath, text string) []contractmodel.Contract {
 				Role:       contractmodel.RoleProvider,
 				FilePath:   filePath,
 				Meta:       map[string]any{basetypes.MetaType: typeName, basetypes.MetaField: fieldName},
-				Confidence: 0.9,
+				Origin:      basetypes.OriginTextMatched,
 			})
 		}
 	}
@@ -94,7 +94,7 @@ func extractGraphQLConsumers(filePath, text string, lines []string, fileNodes []
 				FilePath:   filePath,
 				Line:       lineNum,
 				Meta:       map[string]any{basetypes.MetaOperation: opName, basetypes.MetaType: opKind, basetypes.MetaField: fieldName},
-				Confidence: 0.75,
+				Origin:      basetypes.OriginTextMatched,
 			})
 		}
 	}

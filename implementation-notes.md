@@ -1442,3 +1442,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - `risk_hotspots.node_kind` now rejects values outside `function` and `method` with a stable contract error; invalid requests no longer degrade into empty results.
 - Module import edges resolve their target from the persisted, scope-normalized module node index. No second ID format or legacy target fallback is introduced.
+
+## 2026-08-26 Origin-only contract and router evidence
+
+- Replaced `separser/contractmodel.Contract.Confidence` with `Origin`; contract nodes, matching edges, and handler-binding edges now preserve the origin directly and derive no independent contract score.
+- `separser` source/config rules emit `OriginTextMatched`. Parser router events carry `OriginASTResolved`, `OriginASTInferredFallback`, or `OriginSpeculative` through `RouterFact.Meta`, allowing synthesis to retain the source classification.
+- Contract merging compares `basetypes.OriginScore` only for selecting the stronger source; it does not persist or expose a second Confidence field. Wrapper-derived contracts use `OriginTextMatched`.
+- Structured ImportBinding facts and SQLite snapshots now use `Origin`/`origin`; parser metadata, resolver checks, and persistence no longer use the categorical `exact/heuristic` Confidence field.
