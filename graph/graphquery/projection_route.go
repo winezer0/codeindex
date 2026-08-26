@@ -28,7 +28,7 @@ func (p *RouteProjector) OutgoingContext(ctx context.Context, nodeID string, pol
 	if err != nil {
 		return nil, err
 	}
-	if !isRouteNode(node) {
+	if !IsRouteNode(node) {
 		return nil, nil
 	}
 	edges, err := p.reader.GetInEdgesContext(ctx, nodeID)
@@ -90,7 +90,8 @@ func addProjectedRouteEdge(seen map[string]struct{}, edge *basetypes.Edge) bool 
 	return true
 }
 
-func isRouteNode(node *basetypes.Node) bool {
+// IsRouteNode reports whether a node is a dispatchable route endpoint.
+func IsRouteNode(node *basetypes.Node) bool {
 	if node == nil {
 		return false
 	}
