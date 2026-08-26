@@ -10,7 +10,6 @@ type receiverConstraintMode uint8
 
 const (
 	receiverConstraintInactive receiverConstraintMode = iota
-	receiverConstraintSoft
 	receiverConstraintHard
 )
 
@@ -28,16 +27,62 @@ func receiverConstraintModeOf(e *basetypes.Edge) receiverConstraintMode {
 		return receiverConstraintInactive
 	}
 	switch receiverEvidenceSource(e) {
-	case basetypes.ReceiverEvidenceExplicitAnnotation,
-		basetypes.ReceiverEvidenceTypedBinding,
-		basetypes.ReceiverEvidenceFactoryReturn,
-		basetypes.ReceiverEvidenceSemantic:
+	case basetypes.ReceiverEvidenceExplicit,
+		basetypes.ReceiverEvidenceTyped:
 		return receiverConstraintHard
-	case basetypes.ReceiverEvidenceWeakText:
-		return receiverConstraintSoft
 	default:
 		return receiverConstraintInactive
 	}
+}
+
+// receiverConstraintModeFor applies the persisted evidence rule and also guards
+// against interface types that are declared in another indexed file.
+func receiverConstraintModeFor(ctx *ResolverContext, e *basetypes.Edge) receiverConstraintMode {
+	mode := receiverConstraintModeOf(e)
+	if mode == receiverConstraintInactive || receiverTypeIsInterface(ctx, e) {
+		return receiverConstraintInactive
+	}
+	return mode
+}
+
+func receiverTypeIsInterface(ctx *ResolverContext, e *basetypes.Edge) bool {
+	if ctx == nil || e == nil {
+		return false
+	}
+	typeName := simpleTypeName(edgeReceiverType(e))
+	if typeName == "" {
+		return false
+	}
+	var interfaces []*basetypes.Node
+	for _, node := range ctx.nodesByName[typeName] {
+		if node != nil && node.Kind == basetypes.KindInterface {
+			interfaces = append(interfaces, node)
+		}
+	}
+	if len(interfaces) == 1 {
+		return true
+	}
+	for _, node := range interfaces {
+		if receiverNodeScopeMatches(ctx, e, node) {
+			return true
+		}
+	}
+	return false
+}
+
+func receiverNodeScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, node *basetypes.Node) bool {
+	if ctx == nil || edge == nil || node == nil {
+		return false
+	}
+	caller := ctx.nodeByID[edge.From]
+	if caller == nil {
+		return true
+	}
+	if caller.ScopeID != "" {
+		return node.ScopeID == "" || node.ScopeID == caller.ScopeID
+	}
+	callerPkg := pkgName(caller)
+	return callerPkg == "" || node.PkgName == "" || node.PkgName == callerPkg
 }
 
 // receiverMatchedCandidate returns a candidate only when its evidence is strong.
@@ -51,10 +96,6 @@ func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node
 
 // receiverCandidateDecision ranks receiver candidates and rejects ties.
 func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) (*basetypes.Node, string) {
-	mode := receiverConstraintModeOf(edge)
-	if mode == receiverConstraintSoft {
-		return nil, ""
-	}
 	var best *basetypes.Node
 	bestRank := int(^uint(0) >> 1)
 	bestOrigin := ""
@@ -79,7 +120,9 @@ func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Nod
 	return best, bestOrigin
 }
 
-// receiverCandidateRank applies exact receiver, Go embedding, and real relations.
+// receiverCandidateRank applies exact receiver matching and concrete-language
+// method-set relations. Interface constraints never reach this function
+// because the parser records them as none evidence.
 func receiverCandidateRank(ctx *ResolverContext, candidate *basetypes.Node, receiverType string, edge *basetypes.Edge) (int, string, bool) {
 	if candidate == nil {
 		return 0, "", false

@@ -104,6 +104,13 @@ func makeEdge(from, to string, kind basetypes.EdgeKind) *basetypes.Edge {
 	return &basetypes.Edge{From: from, To: to, Kind: kind}
 }
 
+func receiverTypeMeta(typeName string) map[string]any {
+	return map[string]any{
+		basetypes.MetaReceiverType:     typeName,
+		basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceTyped,
+	}
+}
+
 func unresolvedTestID(name string) string {
 	return basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: name, IsResolved: false}.ToNodeID()
 }

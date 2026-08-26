@@ -19,7 +19,7 @@ func TestResolveGoEmbeddedReceiverMethod(t *testing.T) {
 	call := makeEdge(caller.ID, basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "Exec", Method: "Exec", Language: basetypes.LanguageGo,
 	}.ToNodeID(), basetypes.EdgeCalls)
-	call.Meta = map[string]any{basetypes.MetaReceiverType: "InterfaceImpl"}
+	call.Meta = receiverTypeMeta("InterfaceImpl")
 
 	store.AddBatchContext(context.Background(), []*basetypes.Node{owner, child, parent, caller, target}, []*basetypes.Edge{
 		{From: owner.ID, To: child.ID, Kind: basetypes.EdgeComposes, Meta: embeddedCompositionMeta()},
