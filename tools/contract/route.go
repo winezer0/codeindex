@@ -10,9 +10,12 @@ type RouteQueryRequest struct {
 
 // RouteInfo contains one route and its authoritative handler bindings.
 type RouteInfo struct {
-	Route     NodeInfo   `json:"route"`
-	Handlers  []NodeInfo `json:"handlers,omitempty"`
-	Relations []EdgeInfo `json:"relations,omitempty"`
+	Route      NodeInfo   `json:"route"`
+	Methods    []string   `json:"methods,omitempty"`
+	Path       string     `json:"path,omitempty"`
+	Parameters []string   `json:"parameters,omitempty"`
+	Handlers   []NodeInfo `json:"handlers,omitempty"`
+	Relations  []EdgeInfo `json:"relations,omitempty"`
 }
 
 // RouteCapabilityInfo summarizes deterministic route coverage by language.

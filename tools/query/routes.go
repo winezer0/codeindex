@@ -45,6 +45,13 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 	if err != nil {
 		return toolscontract.RouteQueryResult{}, wrapBackendError("route_edges", err)
 	}
+	verifiedRevision, err := graph_store.CurrentAnalysisRevision(ctx, s.store)
+	if err != nil {
+		return toolscontract.RouteQueryResult{}, wrapBackendError("route_revision_verify", err)
+	}
+	if verifiedRevision.CacheKey() != revision.CacheKey() {
+		return toolscontract.RouteQueryResult{}, fmt.Errorf("query routes: graph revision changed during snapshot")
+	}
 	result := routeQueryResult(revision)
 	result.Routes, result.Gaps, result.Truncated = collectRoutes(nodes, edges, req.ScopeFilter, paths, limit)
 	if result.Truncated {
@@ -119,7 +126,9 @@ func collectRoutes(
 	result := make([]toolscontract.RouteInfo, 0, len(routeNodes))
 	gaps := make([]toolscontract.RouteGapInfo, 0)
 	for _, route := range routeNodes {
-		info := toolscontract.RouteInfo{Route: nodeInfo(route)}
+		info := toolscontract.RouteInfo{
+			Route: nodeInfo(route), Methods: routeMethods(route), Path: routePath(route), Parameters: routeParameters(route),
+		}
 		for _, edge := range bindings[route.ID] {
 			handler := nodeByID[edge.From]
 			if handler == nil || !nodeMatchesScopeFilter(handler, filter) {
@@ -139,6 +148,76 @@ func collectRoutes(
 		result = append(result, info)
 	}
 	return result, gaps, truncated
+}
+
+func routeMethods(route *basetypes.Node) []string {
+	method := strings.ToUpper(strings.TrimSpace(routeMetaString(route, basetypes.MetaHTTPMethod)))
+	if method == "" {
+		contractID := routeMetaString(route, basetypes.MetaContractID)
+		parts := strings.SplitN(contractID, "::", 3)
+		if len(parts) == 3 && strings.EqualFold(parts[0], "http") {
+			method = strings.ToUpper(strings.TrimSpace(parts[1]))
+		}
+	}
+	if method == "" {
+		return nil
+	}
+	return []string{method}
+}
+
+func routePath(route *basetypes.Node) string {
+	if path := strings.TrimSpace(routeMetaString(route, basetypes.MetaPath)); path != "" {
+		return path
+	}
+	if route == nil {
+		return ""
+	}
+	return strings.TrimSpace(route.Name)
+}
+
+func routeParameters(route *basetypes.Node) []string {
+	if route == nil || route.Meta == nil {
+		return nil
+	}
+	value := route.Meta[basetypes.MetaPathParams]
+	result := make([]string, 0)
+	switch typed := value.(type) {
+	case []string:
+		result = append(result, typed...)
+	case []any:
+		for _, item := range typed {
+			if text, ok := item.(string); ok {
+				result = append(result, text)
+			}
+		}
+	}
+	return normalizedRouteStrings(result)
+}
+
+func routeMetaString(route *basetypes.Node, key string) string {
+	if route == nil || route.Meta == nil {
+		return ""
+	}
+	value, _ := route.Meta[key].(string)
+	return value
+}
+
+func normalizedRouteStrings(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, exists := seen[value]; exists {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	sort.Strings(result)
+	return result
 }
 
 func routeNodeAllowed(node *basetypes.Node, filter toolscontract.ScopeFilter, paths map[string]struct{}) bool {
