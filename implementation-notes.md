@@ -1456,3 +1456,11 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Contract merging compares `basetypes.OriginScore` only for selecting the stronger source; it does not persist or expose a second Confidence field. Wrapper-derived contracts use `OriginTextMatched`.
 - Structured ImportBinding facts and SQLite snapshots now use `Origin`/`origin`; parser metadata, resolver checks, and persistence no longer use the categorical `exact/heuristic` Confidence field.
 - 2026-08-26: Added a SQLite schema regression test confirming the persisted `edges` table keeps `origin` facts and has no derived confidence column. Dynamic scoring remains query-time `OriginScore`.
+
+## 2026-08-26 bounded route query contract
+
+- Added `QueryRoutes` to the in-process query boundary. Requests require a non-empty repository-relative frozen path set and a bounded result limit.
+- Route results project existing route nodes and authoritative `Provides` edges; no parallel route edge kind or persisted confidence field was introduced.
+- Responses include handler bindings, capability states, stable gaps, truncation metadata, GraphVersion, analysis contract, and query contract version.
+- Both route registrations and returned handlers must belong to the supplied frozen path set.
+- 2026-08-26: Added a 1,000-route in-memory `QueryRoutes` benchmark and a deterministic 100-route truncation regression. The benchmark records latency and allocations without introducing a production cache or a second route index before real performance evidence requires one.

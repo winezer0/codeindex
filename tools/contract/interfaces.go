@@ -20,6 +20,7 @@ type FileService interface {
 // GraphQueryService is the application-facing graph traversal and dataflow surface.
 type GraphQueryService interface {
 	GraphQuery(context.Context, GraphQueryRequest) (GraphQueryResult, error)
+	QueryRoutes(context.Context, RouteQueryRequest) (RouteQueryResult, error)
 	GetSymbolContext(context.Context, SymbolContextRequest) (SymbolContextResult, error)
 	GetFileSummary(context.Context, FileSummaryRequest) (FileSummaryResult, error)
 	FindCallers(context.Context, CallQueryRequest) (CallQueryResult, error)
