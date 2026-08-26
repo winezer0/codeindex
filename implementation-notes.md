@@ -1463,3 +1463,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Route results project existing route nodes and authoritative `Provides` edges; no parallel route edge kind or persisted confidence field was introduced.
 - Responses include handler bindings, capability states, stable gaps, truncation metadata, GraphVersion, analysis contract, and query contract version.
 - Both route registrations and returned handlers must belong to the supplied frozen path set.
+- 2026-08-26: Added a 1,000-route in-memory `QueryRoutes` benchmark and a deterministic 100-route truncation regression. The benchmark records latency and allocations without introducing a production cache or a second route index before real performance evidence requires one.
