@@ -35,6 +35,56 @@ func receiverConstraintModeOf(e *basetypes.Edge) receiverConstraintMode {
 	}
 }
 
+// receiverConstraintModeFor applies the persisted evidence rule and also guards
+// against interface types that are declared in another indexed file.
+func receiverConstraintModeFor(ctx *ResolverContext, e *basetypes.Edge) receiverConstraintMode {
+	mode := receiverConstraintModeOf(e)
+	if mode == receiverConstraintInactive || receiverTypeIsInterface(ctx, e) {
+		return receiverConstraintInactive
+	}
+	return mode
+}
+
+func receiverTypeIsInterface(ctx *ResolverContext, e *basetypes.Edge) bool {
+	if ctx == nil || e == nil {
+		return false
+	}
+	typeName := simpleTypeName(edgeReceiverType(e))
+	if typeName == "" {
+		return false
+	}
+	var interfaces []*basetypes.Node
+	for _, node := range ctx.nodesByName[typeName] {
+		if node != nil && node.Kind == basetypes.KindInterface {
+			interfaces = append(interfaces, node)
+		}
+	}
+	if len(interfaces) == 1 {
+		return true
+	}
+	for _, node := range interfaces {
+		if receiverNodeScopeMatches(ctx, e, node) {
+			return true
+		}
+	}
+	return false
+}
+
+func receiverNodeScopeMatches(ctx *ResolverContext, edge *basetypes.Edge, node *basetypes.Node) bool {
+	if ctx == nil || edge == nil || node == nil {
+		return false
+	}
+	caller := ctx.nodeByID[edge.From]
+	if caller == nil {
+		return true
+	}
+	if caller.ScopeID != "" {
+		return node.ScopeID == "" || node.ScopeID == caller.ScopeID
+	}
+	callerPkg := pkgName(caller)
+	return callerPkg == "" || node.PkgName == "" || node.PkgName == callerPkg
+}
+
 // receiverMatchedCandidate returns a candidate only when its evidence is strong.
 func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) *basetypes.Node {
 	candidate, origin := receiverCandidateDecision(ctx, candidates, receiverType, edge)

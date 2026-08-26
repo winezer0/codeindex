@@ -8,7 +8,14 @@ import (
 
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) (bool, error) {
 	receiverType := edgeReceiverType(e)
-	mode := receiverConstraintModeOf(e)
+	mode := receiverConstraintModeFor(ctx, e)
+	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
+		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {
+			queueResolverRetarget(ctx, e, candidate.ID)
+			e.Origin = basetypes.OriginASTResolved
+			return true, nil
+		}
+	}
 	if receiverType != "" && mode != receiverConstraintHard {
 		if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.source == basetypes.SourceStd {
 			return r.resolveExternalMethod(ctx, e, spec)
@@ -43,6 +50,34 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	return false, nil
 }
 
+func interfaceReceiverCandidate(ctx *ResolverContext, edge *basetypes.Edge, methodName string) *basetypes.Node {
+	if ctx == nil || edge == nil || methodName == "" {
+		return nil
+	}
+	receiverType := simpleTypeName(edgeReceiverType(edge))
+	qualifiedPackage := ""
+	if edge.Meta != nil {
+		if raw, ok := edge.Meta[basetypes.MetaReceiverType].(string); ok {
+			qualifiedPackage = qualifiedReceiverPackage(raw)
+		}
+	}
+	var matches []*basetypes.Node
+	for _, candidate := range ctx.nodesByName[methodName] {
+		if candidate == nil || candidate.Kind != basetypes.KindMethod || simpleTypeName(candidate.TypeName) != receiverType {
+			continue
+		}
+		if qualifiedPackage != "" && candidate.PkgName != "" &&
+			candidate.PkgName != qualifiedPackage && !strings.HasSuffix(candidate.PkgName, "."+qualifiedPackage) {
+			continue
+		}
+		matches = append(matches, candidate)
+	}
+	if len(matches) == 1 {
+		return matches[0]
+	}
+	return nil
+}
+
 // hasReceiverHint checks whether the call edge carries explicit receiver information.
 func hasReceiverHint(e *basetypes.Edge) bool {
 	if edgeReceiverType(e) != "" {
@@ -74,9 +109,7 @@ func receiverEvidenceSource(e *basetypes.Edge) string {
 			}
 		}
 	}
-	// Graphs written before receiver_evidence existed are treated as legacy
-	// typed evidence. New producers always write an explicit value.
-	return basetypes.ReceiverEvidenceTyped
+	return basetypes.ReceiverEvidenceNone
 }
 
 func receiverConstraintIsStrong(e *basetypes.Edge) bool {
@@ -302,7 +335,7 @@ func (r *Resolver) memberOwnerType(ctx *ResolverContext, methodID string) string
 // resolveUnmatchedReceiverCall records receiver evidence without materializing an unconfirmed target.
 func (r *Resolver) resolveUnmatchedReceiverCall(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, methodName string) (bool, error) {
 	receiverType := edgeReceiverType(e)
-	if receiverType == "" || methodName == "" || receiverConstraintModeOf(e) == receiverConstraintInactive {
+	if receiverType == "" || methodName == "" || receiverConstraintModeFor(ctx, e) == receiverConstraintInactive {
 		return false, nil
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))

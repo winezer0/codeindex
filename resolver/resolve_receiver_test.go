@@ -137,7 +137,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesOwner(t *testing.T) {
 		IsResolved: false,
 	}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
-	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "VulnParent"}
+	callEdge.Meta = receiverTypeMeta("VulnParent")
 
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{
@@ -225,7 +225,7 @@ func TestResolveMethodCall_WithReceiverTypeMatchesParentMethod(t *testing.T) {
 	method := &basetypes.Node{ID: "method_parent_exec", Kind: basetypes.KindMethod, Name: "exec", FilePath: "common/VulnParent.java", TypeName: "VulnParent"}
 	callTarget := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", Language: basetypes.LanguageJava, IsResolved: false}.ToNodeID()
 	callEdge := makeEdge("fn_caller", callTarget, basetypes.EdgeCalls)
-	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "VulnChild"}
+	callEdge.Meta = receiverTypeMeta("VulnChild")
 
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{makeNode("fn_caller", basetypes.KindMethod, "caller", "common/VulnChild.java", "common"), parent, child, method},
@@ -509,7 +509,10 @@ func TestResolveMethodCall_WithReceiverTypeKeepsBoundaryInsteadOfTextMatch(t *te
 		IsResolved: false,
 	}.ToNodeID()
 	callEdge := makeEdge("fn_main", callTarget, basetypes.EdgeCalls)
-	callEdge.Meta = map[string]any{basetypes.MetaReceiverType: "SpringApplication"}
+	callEdge.Meta = map[string]any{
+		basetypes.MetaReceiverType:     "SpringApplication",
+		basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceNone,
+	}
 
 	store.AddBatchContext(context.Background(),
 		[]*basetypes.Node{

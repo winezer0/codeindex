@@ -10,7 +10,7 @@ import (
 
 // resolveByName resolves names by repository, reachable directory, and workspace tier.
 func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, target string) bool {
-	if edge != nil && edge.Kind == basetypes.EdgeCalls && edgeReceiverType(edge) != "" {
+	if edge != nil && edge.Kind == basetypes.EdgeCalls && edgeReceiverType(edge) != "" && !receiverTypeIsInterface(ctx, edge) {
 		return false
 	}
 	candidates := append([]*basetypes.Node(nil), ctx.nodesByName[target]...)
@@ -56,7 +56,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	if methodName == "" {
 		return false, nil
 	}
-	if edge.Kind == basetypes.EdgeCalls && receiverConstraintModeOf(edge) != receiverConstraintInactive {
+	if edge.Kind == basetypes.EdgeCalls && receiverConstraintModeFor(ctx, edge) != receiverConstraintInactive {
 		resolved, err := r.resolveReceiverCall(ctx, edge, methodName)
 		if err != nil {
 			return false, err

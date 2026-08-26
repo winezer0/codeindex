@@ -264,7 +264,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			if resolved {
 				return true, nil
 			}
-			if receiverConstraintModeOf(e) != receiverConstraintInactive {
+			if receiverConstraintModeFor(ctx, e) != receiverConstraintInactive {
 				return r.resolveUnmatchedReceiverCall(ctx, e, tn, receiverMethod)
 			}
 		}
