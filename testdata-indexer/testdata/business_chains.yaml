@@ -15,7 +15,7 @@ cases:
   - name: go-business-chain
     language: go
     fixture: business-chains/go
-    expected: {candidate: 1, wrong_binding: 1, forbidden_hits: 1}
+    expected: {confirmed: 2}
     edges:
       - from: {file: controller.go, name: Create, type_name: UserController}
         to: {file: service.go, name: Create, type_name: UserService}
@@ -39,7 +39,7 @@ cases:
   - name: python-business-chain
     language: python
     fixture: business-chains/python
-    expected: {confirmed: 1, wrong_binding: 1, forbidden_hits: 1}
+    expected: {confirmed: 2}
     edges:
       - from: {file: controller.py, name: create, type_name: UserController}
         to: {file: service.py, name: create, type_name: UserService}
