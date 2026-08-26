@@ -18,6 +18,7 @@ type dynamicEvaluationCase struct {
 	ExpectedUnknownKeys    int
 	ExpectedBoundaryEdges  int
 	ExpectedCandidateEdges int
+	ExpectedCandidateTotal int
 }
 
 type dynamicEvaluationEdge struct {
@@ -63,7 +64,7 @@ func dynamicEvaluationCases() []dynamicEvaluationCase {
 		{Name: "java-reflection-project", Dir: "Java_Vuln_Demo/DeserializationDemo/src/main/java", ExpectedDynamicEdges: 6, ExpectedBoundaryEdges: 6},
 		{Name: "go-sec-code", Dir: "go-sec-code"},
 		{Name: "dvwa", Dir: "dvwa", ExpectedDynamicEdges: 6, ExpectedUnknownKeys: 6, ExpectedBoundaryEdges: 6},
-		{Name: "ts-backend", Dir: "ts-backend", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1},
+		{Name: "ts-backend", Dir: "ts-backend", ExpectedDynamicEdges: 1, ExpectedBoundaryEdges: 0, ExpectedCandidateEdges: 1, ExpectedCandidateTotal: 2},
 	}
 }
 
@@ -144,6 +145,7 @@ func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 			require.Equal(t, tc.ExpectedUnknownKeys, result.Dynamic.UnknownKeyCount, "unknown dynamic key count")
 			require.Equal(t, tc.ExpectedBoundaryEdges, result.BoundaryEdges, "dynamic boundary count")
 			require.Equal(t, tc.ExpectedCandidateEdges, result.CandidateBackedEdges, "candidate-backed dynamic edge count")
+			require.Equal(t, tc.ExpectedCandidateTotal, result.CandidateTotal, "candidate total")
 			results = append(results, result)
 			t.Logf("dynamic=%d unknown=%d resolved_dynamic=%d candidate_edges=%d candidate_total=%d boundaries=%d files=%d nodes=%d edges=%d", result.Dynamic.DynamicEdgeCount, result.Dynamic.UnknownKeyCount, result.ResolvedDynamicEdges, result.CandidateBackedEdges, result.CandidateTotal, result.BoundaryEdges, result.FileCount, result.NodeCount, result.EdgeCount)
 		})
