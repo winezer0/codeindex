@@ -564,29 +564,47 @@ type DeadCodeCandidatesResult struct {
 
 // RiskHotspotsRequest configures function and method hotspot discovery.
 type RiskHotspotsRequest struct {
-	RepoPrefix  string `json:"repo_prefix,omitempty"`
-	WorkspaceID string `json:"workspace_id,omitempty"`
-	ProjectID   string `json:"project_id,omitempty"`
-	ScopeID     string `json:"scope_id,omitempty"`
-	Package     string `json:"package,omitempty"`
-	Language    string `json:"language,omitempty"`
-	Limit       int    `json:"limit,omitempty"`
+	RepoPrefix     string `json:"repo_prefix,omitempty"`
+	WorkspaceID    string `json:"workspace_id,omitempty"`
+	ProjectID      string `json:"project_id,omitempty"`
+	ScopeID        string `json:"scope_id,omitempty"`
+	Package        string `json:"package,omitempty"`
+	Language       string `json:"language,omitempty"`
+	File           string `json:"file,omitempty"`
+	NodeKind       string `json:"node_kind,omitempty"`
+	EntrypointOnly bool   `json:"entrypoint_only,omitempty"`
+	Limit          int    `json:"limit,omitempty"`
+}
+
+// HotspotFactorDetail explains one weighted contribution to a hotspot score.
+type HotspotFactorDetail struct {
+	Name         string  `json:"name"`
+	Value        float64 `json:"value"`
+	Weight       float64 `json:"weight"`
+	Contribution float64 `json:"contribution"`
 }
 
 // RiskHotspot describes an explainable static-analysis priority signal, not a vulnerability.
 type RiskHotspot struct {
-	Node                NodeInfo `json:"node"`
-	Score               float64  `json:"score"`
-	FanIn               int      `json:"fan_in"`
-	FanOut              int      `json:"fan_out"`
-	EntrypointReachable bool     `json:"entrypoint_reachable"`
-	Factors             []string `json:"factors"`
+	Node                NodeInfo              `json:"node"`
+	Score               float64               `json:"score"`
+	FanIn               int                   `json:"fan_in"`
+	FanOut              int                   `json:"fan_out"`
+	EntrypointReachable bool                  `json:"entrypoint_reachable"`
+	Factors             []string              `json:"factors"`
+	FactorDetails       []HotspotFactorDetail `json:"factor_details"`
 }
 
 // RiskHotspotsResult contains ranked, explainable static-analysis priorities.
 type RiskHotspotsResult struct {
-	Hotspots []RiskHotspot `json:"hotspots,omitempty"`
-	Formula  string        `json:"formula"`
+	Hotspots         []RiskHotspot       `json:"hotspots,omitempty"`
+	Formula          string              `json:"formula"`
+	ScoreVersion     string              `json:"score_version"`
+	GeneratedAt      time.Time           `json:"generated_at"`
+	Filter           RiskHotspotsRequest `json:"filter"`
+	Limit            int                 `json:"limit"`
+	Truncated        bool                `json:"truncated"`
+	TruncationReason string              `json:"truncation_reason,omitempty"`
 }
 
 // DependencyImpactRequest configures bounded reverse dependency traversal.

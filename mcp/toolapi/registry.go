@@ -407,7 +407,12 @@ func (r *Registry) registerDefaults(service toolscontract.QueryService) {
 		}), nil),
 		Handler: wrapContext(service.DeadCodeCandidates),
 	})
-	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(withScopeFilter(map[string]any{"repo_prefix": stringSchema("Optional repository prefix filter."), "limit": integerSchema("Maximum number of results.")}), nil), Handler: wrapContext(service.RiskHotspots)})
+	r.register(Tool{Name: "risk_hotspots", Description: "Rank function and method audit priorities with explainable factors.", InputSchema: objectSchema(withScopeFilter(map[string]any{
+		"file":            stringSchema("Optional repository-relative source file filter."),
+		"node_kind":       stringSchema("Optional graph node kind filter."),
+		"entrypoint_only": booleanSchema("Return only nodes reachable from an entry point."),
+		"limit":           integerSchema("Maximum number of results."),
+	}), nil), Handler: wrapContext(service.RiskHotspots)})
 	r.register(Tool{Name: "dependency_impact", Description: "Find bounded reverse dependency impact paths.", InputSchema: objectSchema(withScopeFilter(map[string]any{"target": stringSchema("Target node ID or symbol query."), "max_depth": integerSchema("Maximum reverse traversal depth."), "limit": integerSchema("Maximum affected nodes."), "scan_budget": integerSchema("Maximum scanned edges.")}), []string{"target"}), Handler: wrapContext(service.DependencyImpact)})
 	r.register(Tool{Name: "explain_node_edges", Description: "Explain a node's adjacent graph edges and evidence.", InputSchema: objectSchema(withScopeFilter(map[string]any{"id": stringSchema("Exact node ID."), "query": stringSchema("Node query."), "max_edges": integerSchema("Maximum evidence edges per edge type.")}), nil), Handler: wrapContext(service.ExplainNodeEdges)})
 }

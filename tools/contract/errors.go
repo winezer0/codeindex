@@ -18,6 +18,8 @@ var (
 	ErrSearchRootRequired = errors.New("search root required")
 	// ErrCapabilityUnavailable indicates that an optional backend capability is not available.
 	ErrCapabilityUnavailable = errors.New("capability unavailable")
+	// ErrInvalidHotspotNodeKind indicates that a hotspot filter targets a non-callable node kind.
+	ErrInvalidHotspotNodeKind = errors.New("invalid hotspot node kind")
 	// ErrBackendUnavailable indicates that the graph backend cannot serve the operation.
 	ErrBackendUnavailable = graph_store.ErrBackendUnavailable
 )
@@ -56,6 +58,8 @@ func ErrorCode(err error) string {
 		return "node_not_found"
 	case errors.Is(err, ErrSearchRootRequired):
 		return "search_root_required"
+	case errors.Is(err, ErrInvalidHotspotNodeKind):
+		return "invalid_hotspot_node_kind"
 	default:
 		return "internal_error"
 	}

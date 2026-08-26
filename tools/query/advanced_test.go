@@ -2,8 +2,10 @@ package query
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/winezer0/codeindex/graph/graph_memory"
 	toolscontract "github.com/winezer0/codeindex/tools/contract"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -42,6 +44,65 @@ func TestAdvancedTools(t *testing.T) {
 				t.Fatalf("tool: %v", err)
 			}
 		})
+	}
+}
+
+func TestRiskHotspotsContractMetadataAndFilters(t *testing.T) {
+	svc := newTestService(t)
+	result, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{NodeKind: string(basetypes.KindFunction), Limit: 1})
+	if err != nil {
+		t.Fatalf("RiskHotspots: %v", err)
+	}
+	if result.ScoreVersion != "v1" || result.Limit != 1 || result.GeneratedAt.IsZero() {
+		t.Fatalf("metadata = %+v", result)
+	}
+	if len(result.Hotspots) != 1 {
+		t.Fatalf("hotspots = %d, want one limited result", len(result.Hotspots))
+	}
+	if result.Hotspots[0].Node.Kind != basetypes.KindFunction {
+		t.Fatalf("node kind = %q, want function", result.Hotspots[0].Node.Kind)
+	}
+	if len(result.Hotspots[0].FactorDetails) != 3 {
+		t.Fatalf("factor details = %+v, want three weighted factors", result.Hotspots[0].FactorDetails)
+	}
+	if !result.Truncated || result.TruncationReason != toolscontract.TruncationReasonLimit {
+		t.Fatalf("truncation = %v/%q, want limit truncation", result.Truncated, result.TruncationReason)
+	}
+}
+
+func TestRiskHotspotsRejectsUnsupportedNodeKind(t *testing.T) {
+	svc := newTestService(t)
+	_, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{NodeKind: string(basetypes.KindFile)})
+	if !errors.Is(err, toolscontract.ErrInvalidHotspotNodeKind) {
+		t.Fatalf("error = %v, want invalid hotspot node kind", err)
+	}
+}
+
+func TestRiskHotspotsReachabilityUsesUnfilteredScope(t *testing.T) {
+	g := graph_memory.New()
+	nodes := []*basetypes.Node{
+		node("main.go::main", basetypes.KindFunction, "main", "main.go", 1),
+		node("handler.go::Handle", basetypes.KindMethod, "Handle", "handler.go", 10),
+	}
+	edges := []*basetypes.Edge{
+		edge("main.go::main", "handler.go::Handle", basetypes.EdgeCalls, 5),
+	}
+	if err := g.AddBatchContext(context.Background(), nodes, edges); err != nil {
+		t.Fatalf("AddBatchContext: %v", err)
+	}
+	svc, err := NewService(g)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	result, err := svc.RiskHotspots(context.Background(), toolscontract.RiskHotspotsRequest{
+		NodeKind:       string(basetypes.KindMethod),
+		EntrypointOnly: true,
+	})
+	if err != nil {
+		t.Fatalf("RiskHotspots: %v", err)
+	}
+	if len(result.Hotspots) != 1 || result.Hotspots[0].Node.ID != "handler.go::Handle" {
+		t.Fatalf("hotspots = %+v, want reachable method", result.Hotspots)
 	}
 }
 

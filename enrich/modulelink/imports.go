@@ -2,6 +2,7 @@ package modulelink
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -27,6 +28,10 @@ func LinkModuleImportsIn(ctx context.Context, g graph_store.ContextGraphWriter, 
 		return 0, nil
 	}
 	specByPath, matcher := moduleSpecIndex(specs)
+	targets, err := moduleTargetIndex(ctx, g)
+	if err != nil {
+		return 0, err
+	}
 	emitted := 0
 	for _, node := range importNodes {
 		if node == nil || node.Kind != basetypes.KindImport {
@@ -41,9 +46,13 @@ func LinkModuleImportsIn(ctx context.Context, g graph_store.ContextGraphWriter, 
 			continue
 		}
 		spec := specByPath[matched]
+		target, ok := targets[moduleTargetKey{ecosystem: spec.Ecosystem, path: spec.Path, version: spec.Version, scopeID: node.ScopeID}]
+		if !ok {
+			return emitted, fmt.Errorf("modulelink: canonical module target not found for %s in scope %s", spec.Path, node.ScopeID)
+		}
 		if err := g.AddEdgeContext(ctx, &basetypes.Edge{
 			From:       node.ID,
-			To:         manifest.ModuleNodeID(spec.Ecosystem, spec.Path, spec.Version),
+			To:         target,
 			Kind:       basetypes.EdgeDependsOnModule,
 			SourceFile: node.FilePath,
 			Line:       node.StartLine,
@@ -54,6 +63,28 @@ func LinkModuleImportsIn(ctx context.Context, g graph_store.ContextGraphWriter, 
 		emitted++
 	}
 	return emitted, nil
+}
+
+type moduleTargetKey struct {
+	ecosystem string
+	path      string
+	version   string
+	scopeID   string
+}
+
+func moduleTargetIndex(ctx context.Context, g graph_store.ContextReader) (map[moduleTargetKey]string, error) {
+	modules, err := g.NodesByKindContext(ctx, basetypes.KindModule)
+	if err != nil {
+		return nil, err
+	}
+	targets := make(map[moduleTargetKey]string, len(modules))
+	for _, node := range modules {
+		if node == nil || node.ID == "" {
+			continue
+		}
+		targets[moduleTargetKey{ecosystem: node.Language, path: node.PkgName, version: node.Version, scopeID: node.ScopeID}] = node.ID
+	}
+	return targets, nil
 }
 
 func moduleSpecIndex(specs []manifest.Spec) (map[string]manifest.Spec, modulePathMatcher) {

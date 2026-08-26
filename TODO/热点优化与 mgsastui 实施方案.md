@@ -34,7 +34,7 @@ score = 2 × fan_in + fan_out + 5 × entrypoint_reachable
 - `fan_out`：调用其他节点的数量；
 - `entrypoint_reachable`：是否从入口点可达。
 
-当前能力已通过 codeindex 查询服务和 MCP 暴露，但尚未形成 mgsastui 的独立页面，也没有可靠的业务消费者反馈。因此第一阶段应优先完善契约和展示，不立即更换评分算法。
+当前能力已通过 codeindex 查询服务和 MCP 暴露，核心评分、稳定排序和 SQLite `NodeFanAggregator` 路径已经存在；尚未形成 mgsastui 的独立页面，也没有可靠的业务消费者反馈。因此第一阶段复用现有查询实现，优先完善契约和展示，不立即更换评分算法。
 
 ## 3. codeindex 热点能力优化
 
@@ -95,7 +95,7 @@ node_id ASC
 在新契约基础上支持：
 
 - `limit`；
-- `scope`；
+- `workspace_id`、`repo_prefix`、`project_id`、`scope_id`（共同构成 scope）；
 - `package`；
 - `file`；
 - `node_kind`；
@@ -152,6 +152,8 @@ codeindex SQLite 图数据库
 GET /api/hotspots
 ```
 
+入口可达性必须在请求 scope 内的完整函数/方法集合上计算，再应用文件、节点类型和 `entrypoint_only` 输出过滤；输出过滤不能改变图遍历起点。
+
 建议参数：
 
 ```text
@@ -179,11 +181,13 @@ entrypoint_only
 
 ### 5.1 页面和导航
 
-在 `mgsast/webui/frontend` 新增“代码热点”页面，建议路由：
+当前前端使用 `?view=xxx` 作为页面路由，因此在 `mgsast/webui/frontend` 新增“代码热点”页面，使用：
 
 ```text
-/hotspots
+?view=hotspots
 ```
+
+本阶段不引入新的前端路由框架或独立 pathname 路由。
 
 页面标题使用“代码热点”或“审计优先级”，不要使用“漏洞风险”。
 
@@ -232,12 +236,12 @@ Overview 页面可增加 Top 5 热点摘要，点击后进入完整热点页面�
 3. 增加过滤参数和截断元数据；
 4. 完善 codeindex 单元测试和契约测试；
 5. 增加 `GraphHotspotProvider`；
-6. 增加 `/api/hotspots`。
+6. 增加 `/api/hotspots`，并复用 SQLite provider 的现有读事务。
 
 ### P1：mgsastui 页面
 
 1. 增加热点 API 类型；
-2. 新增代码热点页面和导航；
+2. 新增代码热点页面和导航，沿用 `?view=hotspots`；
 3. 实现表格、筛选和因素解释；
 4. 接入节点图谱或调用关系跳转；
 5. 增加 Overview Top 5 摘要；

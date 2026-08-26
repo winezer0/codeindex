@@ -80,6 +80,26 @@ func TestDataflowQuerySchemaMatchesConsumerContract(t *testing.T) {
 	}
 }
 
+func TestRiskHotspotsSchemaMatchesConsumerContract(t *testing.T) {
+	tool := findToolInfo(t, newTestRegistry(t).List(), "risk_hotspots")
+	properties, ok := tool.InputSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("properties type = %T, want map[string]any", tool.InputSchema["properties"])
+	}
+	want := []string{"entrypoint_only", "file", "language", "limit", "node_kind", "package", "project_id", "repo_prefix", "scope_id", "workspace_id"}
+	got := make([]string, 0, len(properties))
+	for name := range properties {
+		got = append(got, name)
+	}
+	sort.Strings(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("properties = %v, want %v", got, want)
+	}
+	if _, ok := tool.InputSchema["required"]; ok {
+		t.Fatalf("required = %#v, want no required properties", tool.InputSchema["required"])
+	}
+}
+
 func TestTraceCallPathSchemaMatchesEvidenceContract(t *testing.T) {
 	tool := findToolInfo(t, newTestRegistry(t).List(), "trace_call_path")
 	properties, ok := tool.InputSchema["properties"].(map[string]any)

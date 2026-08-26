@@ -1430,3 +1430,15 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-26 receiver owner boundary
 
 - Strong receiver matching now requires a real owner Type node and a verifiable type-relation path; missing owners no longer fall back to name-only ancestry. Explicit scope identity remains authoritative, while unscoped fixtures may use an actual relation path only when no conflicting workspace, project, or repository identity exists.
+
+## 2026-08-26 hotspot contract refresh
+
+- `risk_hotspots` now emits the v1 score version, UTC generation time, effective filter, limit state, truncation metadata, and three weighted factor details.
+- File, node-kind, and entrypoint-only filters are applied by the canonical query service; the fixed structural formula and `score DESC, node_id ASC` ordering remain unchanged.
+- Entrypoint reachability is computed from all function and method nodes in the requested scope before file, node-kind, and entrypoint-only output filters are applied. This keeps a filtered method reachable when its caller is an unfiltered entrypoint.
+- No legacy hotspot request/response compatibility path or database migration is provided; codeindex, MCP, mgsast, WebUI, and tests must use the new contract together.
+
+# 2026-08-26 P0 hotspot and module-target fixes
+
+- `risk_hotspots.node_kind` now rejects values outside `function` and `method` with a stable contract error; invalid requests no longer degrade into empty results.
+- Module import edges resolve their target from the persisted, scope-normalized module node index. No second ID format or legacy target fallback is introduced.
