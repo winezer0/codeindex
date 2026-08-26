@@ -97,6 +97,9 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 				break
 			}
 			if !s.edgeAllowed(edge) {
+				if !s.includeDynamicCandidates && !reverse && isDynamicCallBoundary(edge) {
+					s.boundaries = append(s.boundaries, potentialSinkInfo(edge))
+				}
 				continue
 			}
 			callEdges, err := s.expandDynamicEdge(edge, cur.id, reverse)
@@ -138,6 +141,11 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 	}
 	s.finish()
 	return nodes, edges
+}
+
+func isDynamicCallBoundary(edge *basetypes.Edge) bool {
+	return edge != nil && repoutils.IsUnresolvedTarget(edge.To) &&
+		basetypes.DynamicCallFactFromEdge(edge).IsDynamic()
 }
 
 func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
@@ -291,7 +299,8 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	}
 	policy := graphquery.CallPathPolicy{
 		AllowedKinds: req.EdgeKinds, IncludeRoutes: req.IncludeRoutes, IncludeDispatch: callPathIncludeDispatch(req.IncludeDispatch),
-		Confidence: toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
+		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
+		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
 		MaxCandidateBranches: req.MaxCandidateBranches,
 	}

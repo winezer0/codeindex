@@ -22,6 +22,10 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 	if err != nil {
 		return 0, err
 	}
+	relations, err := dynamicTypeRelations(ctx, g)
+	if err != nil {
+		return 0, err
+	}
 	changed := 0
 	for edge := range edges {
 		if edge == nil || !isDynamicCall(edge) {
@@ -31,7 +35,11 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 		if fact.Mechanism == "" {
 			fact.Mechanism = basetypes.DynamicMechanismDynamicProperty
 		}
-		if fact.Key == "" || fact.KeyKind == basetypes.DynamicKeyUnknown {
+		key := fact.Key
+		if fact.KeyKind == basetypes.DynamicKeyConstant {
+			key = dynamicConstantValue(ctx, g, edge, key)
+		}
+		if key == "" || fact.KeyKind == basetypes.DynamicKeyUnknown {
 			if markDynamicBoundary(edge, string(fact.Mechanism)) {
 				if err := g.PersistEdgeAttributesContext(ctx, edge); err != nil {
 					return changed, err
@@ -41,7 +49,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 			continue
 		}
 
-		candidates, err := findByName(ctx, g, normalizeCandidateName(fact.Key))
+		candidates, err := findByName(ctx, g, normalizeCandidateName(key))
 		if err != nil {
 			return changed, err
 		}
@@ -49,7 +57,7 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 		if err != nil {
 			return changed, err
 		}
-		candidates = filterDynamicCandidates(edge, caller, candidates)
+		candidates = filterDynamicCandidates(edge, caller, candidates, relations)
 		if len(candidates) > maxDynamicCandidates {
 			if markDynamicTruncated(edge, string(fact.Mechanism), len(candidates)) {
 				if err := g.PersistEdgeAttributesContext(ctx, edge); err != nil {
@@ -95,7 +103,7 @@ func findByName(ctx context.Context, g graph_store.ContextReader, name string) (
 	return out, nil
 }
 
-func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candidates []*basetypes.Node) []*basetypes.Node {
+func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candidates []*basetypes.Node, relations map[string]map[string]struct{}) []*basetypes.Node {
 	if edge == nil {
 		return nil
 	}
@@ -116,7 +124,7 @@ func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candi
 		if caller != nil && caller.ScopeID != "" && candidate.ScopeID != "" && caller.ScopeID != candidate.ScopeID {
 			continue
 		}
-		if hardReceiver && !receiverTypeMatches(candidate, receiverType) {
+		if hardReceiver && !receiverTypeMatches(candidate, receiverType, relations) {
 			continue
 		}
 		if !dynamicArityMatches(edge, candidate) {
@@ -135,20 +143,21 @@ func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Nod
 	if edge.Meta == nil {
 		edge.Meta = make(map[string]any)
 	}
-	ids := make([]string, 0, len(candidates))
-	seen := make(map[string]struct{}, len(candidates))
-	evidence := make([]basetypes.CandidateEvidence, 0, len(candidates))
-	for _, candidate := range candidates {
-		if candidate == nil || candidate.ID == "" {
+	runtimeCandidates := dynamicResolutionCandidates(edge, candidates, mechanism)
+	ids := make([]string, 0, len(runtimeCandidates))
+	seen := make(map[string]struct{}, len(runtimeCandidates))
+	evidence := make([]basetypes.CandidateEvidence, 0, len(runtimeCandidates))
+	for _, candidate := range runtimeCandidates {
+		if candidate.Target == "" {
 			continue
 		}
-		if _, exists := seen[candidate.ID]; exists {
+		if _, exists := seen[candidate.Target]; exists {
 			continue
 		}
-		seen[candidate.ID] = struct{}{}
-		ids = append(ids, candidate.ID)
+		seen[candidate.Target] = struct{}{}
+		ids = append(ids, candidate.Target)
 		evidence = append(evidence, basetypes.CandidateEvidence{
-			CandidateID: candidate.ID, MatchType: "dynamic_dispatch", Reason: mechanism,
+			CandidateID: candidate.Target, MatchType: "dynamic_dispatch", Reason: candidate.Reason,
 		})
 	}
 	sort.Strings(ids)
@@ -161,6 +170,26 @@ func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Nod
 	edge.Meta[basetypes.MetaSpeculative] = true
 	edge.Origin = basetypes.OriginSpeculative
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
+}
+
+func dynamicResolutionCandidates(edge *basetypes.Edge, candidates []*basetypes.Node, mechanism string) []basetypes.ResolutionCandidate {
+	result := make([]basetypes.ResolutionCandidate, 0, len(candidates))
+	receiver := dynamicReceiverType(edge)
+	for rank, candidate := range candidates {
+		if candidate == nil || candidate.ID == "" {
+			continue
+		}
+		reason := mechanism
+		if receiver != "" && typeName(candidate) == receiver {
+			reason = "receiver_type"
+		}
+		result = append(result, basetypes.ResolutionCandidate{
+			Target:   candidate.ID,
+			Evidence: []basetypes.TypeEvidence{{Name: typeName(candidate), Level: basetypes.TypeEvidenceInferred, Source: reason, ScopeID: candidate.ScopeID, Language: candidate.Language}},
+			Origin:   basetypes.OriginSpeculative, Rank: rank, Reason: reason,
+		})
+	}
+	return result
 }
 
 func markDynamicBoundary(edge *basetypes.Edge, mechanism string) bool {
@@ -303,12 +332,17 @@ func dynamicReceiverIsHard(edge *basetypes.Edge) bool {
 	return source == basetypes.ReceiverEvidenceExplicit || source == basetypes.ReceiverEvidenceTyped
 }
 
-func receiverTypeMatches(candidate *basetypes.Node, receiverType string) bool {
+func receiverTypeMatches(candidate *basetypes.Node, receiverType string, relations map[string]map[string]struct{}) bool {
 	if candidate == nil || candidate.TypeName == "" || receiverType == "" {
 		return false
 	}
 	actual := strings.TrimPrefix(strings.TrimSpace(candidate.TypeName), "*")
-	return actual == receiverType
+	if actual == receiverType {
+		return true
+	}
+	key := dynamicTypeKey(candidate, receiverType)
+	_, ok := relations[key][actual]
+	return ok
 }
 
 func dynamicArityMatches(edge *basetypes.Edge, candidate *basetypes.Node) bool {
