@@ -235,6 +235,9 @@ func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*base
 }
 
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
+	if basetypes.IsDynamicCallEdge(e) {
+		return false, nil
+	}
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	if e.Kind == basetypes.EdgeCalls && e.Source == basetypes.SourceStd && !tn.IsResolved &&
 		stdlib.IsStdLib(tn.Language, tn.PkgName) {

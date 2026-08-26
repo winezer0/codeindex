@@ -121,6 +121,9 @@ func indexerRun(t *testing.T, absRoot string) (
 	t.Logf("phase=testdata_scan elapsed=%s files=%d", timings.TestdataScan, len(scannedFiles))
 	t.Logf("phase=indexer_new elapsed=%s", timings.IndexerNew)
 	t.Logf("phase=index_ctx elapsed=%s result_files=%d result_nodes=%d result_edges=%d failed=%d skipped=%d", timings.IndexCtx, res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles)
+	if len(res.Errors) > 0 {
+		t.Logf("index_errors=%v", res.Errors)
+	}
 	t.Logf("phase=finalize elapsed=%s", timings.Finalize)
 	t.Logf("phase=total elapsed=%s", timings.Total)
 

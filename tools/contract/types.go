@@ -53,6 +53,12 @@ type EdgeInfo struct {
 	// or ambiguous relation; it never contains the unresolved endpoint itself.
 	CandidateNodeIDs  []string                      `json:"candidate_node_ids,omitempty"`
 	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
+	CandidateCount    int                           `json:"candidate_count,omitempty"`
+	DynamicMechanism  string                        `json:"dynamic_mechanism,omitempty"`
+	DynamicExpression string                        `json:"dynamic_expression,omitempty"`
+	DynamicKey        string                        `json:"dynamic_key,omitempty"`
+	DynamicKeyKind    string                        `json:"dynamic_key_kind,omitempty"`
+	DynamicReceiver   string                        `json:"dynamic_receiver,omitempty"`
 }
 
 // StatusResult describes the currently loaded graph database product.
@@ -246,17 +252,18 @@ type FileSummaryResult struct {
 
 // CallQueryRequest configures caller or callee lookup.
 type CallQueryRequest struct {
-	Symbol      string           `json:"symbol"`
-	WorkspaceID string           `json:"workspace_id,omitempty"`
-	RepoPrefix  string           `json:"repo_prefix,omitempty"`
-	ProjectID   string           `json:"project_id,omitempty"`
-	ScopeID     string           `json:"scope_id,omitempty"`
-	Package     string           `json:"package,omitempty"`
-	Language    string           `json:"language,omitempty"`
-	Depth       int              `json:"depth,omitempty"`
-	Limit       int              `json:"limit,omitempty"`
-	ScanBudget  int              `json:"scan_budget,omitempty"`
-	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
+	Symbol                   string           `json:"symbol"`
+	WorkspaceID              string           `json:"workspace_id,omitempty"`
+	RepoPrefix               string           `json:"repo_prefix,omitempty"`
+	ProjectID                string           `json:"project_id,omitempty"`
+	ScopeID                  string           `json:"scope_id,omitempty"`
+	Package                  string           `json:"package,omitempty"`
+	Language                 string           `json:"language,omitempty"`
+	Depth                    int              `json:"depth,omitempty"`
+	Limit                    int              `json:"limit,omitempty"`
+	ScanBudget               int              `json:"scan_budget,omitempty"`
+	Confidence               ConfidenceFilter `json:"confidence,omitempty"`
+	IncludeDynamicCandidates bool             `json:"include_dynamic_candidates,omitempty"`
 }
 
 // CallQueryResult contains reachable call nodes and edges.
@@ -273,23 +280,24 @@ type CallQueryResult struct {
 
 // CallPathRequest asks for bounded call paths between two symbols.
 type CallPathRequest struct {
-	Source               string               `json:"source"`
-	Target               string               `json:"target"`
-	WorkspaceID          string               `json:"workspace_id,omitempty"`
-	RepoPrefix           string               `json:"repo_prefix,omitempty"`
-	ProjectID            string               `json:"project_id,omitempty"`
-	ScopeID              string               `json:"scope_id,omitempty"`
-	Package              string               `json:"package,omitempty"`
-	Language             string               `json:"language,omitempty"`
-	EdgeKinds            []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
-	IncludeRoutes        bool                 `json:"include_routes,omitempty"`
-	IncludeDispatch      *bool                `json:"include_dispatch,omitempty"`
-	Confidence           ConfidenceFilter     `json:"confidence,omitempty"`
-	IncludeEvidenceEdges bool                 `json:"include_evidence_edges,omitempty"`
-	MaxDepth             int                  `json:"max_depth,omitempty"`
-	Limit                int                  `json:"limit,omitempty"`
-	ScanBudget           int                  `json:"scan_budget,omitempty"`
-	MaxCandidateBranches int                  `json:"max_candidate_branches,omitempty"`
+	Source                   string               `json:"source"`
+	Target                   string               `json:"target"`
+	WorkspaceID              string               `json:"workspace_id,omitempty"`
+	RepoPrefix               string               `json:"repo_prefix,omitempty"`
+	ProjectID                string               `json:"project_id,omitempty"`
+	ScopeID                  string               `json:"scope_id,omitempty"`
+	Package                  string               `json:"package,omitempty"`
+	Language                 string               `json:"language,omitempty"`
+	EdgeKinds                []basetypes.EdgeKind `json:"edge_kinds,omitempty"`
+	IncludeRoutes            bool                 `json:"include_routes,omitempty"`
+	IncludeDispatch          *bool                `json:"include_dispatch,omitempty"`
+	IncludeDynamicCandidates bool                 `json:"include_dynamic_candidates,omitempty"`
+	Confidence               ConfidenceFilter     `json:"confidence,omitempty"`
+	IncludeEvidenceEdges     bool                 `json:"include_evidence_edges,omitempty"`
+	MaxDepth                 int                  `json:"max_depth,omitempty"`
+	Limit                    int                  `json:"limit,omitempty"`
+	ScanBudget               int                  `json:"scan_budget,omitempty"`
+	MaxCandidateBranches     int                  `json:"max_candidate_branches,omitempty"`
 }
 
 // ConfidenceFilter is the public query policy. Scores are derived from edge

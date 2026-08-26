@@ -118,6 +118,9 @@ func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *baset
 	if reverse || edge == nil || !containsResolutionState(policy.Confidence.States, StatePotential) {
 		return nil, false, nil
 	}
+	if isDynamicCallEdge(edge) && !policy.IncludeDynamicCandidates {
+		return nil, false, nil
+	}
 	ids := CandidateNodeIDsFromEdge(edge)
 	if len(ids) == 0 {
 		return nil, false, nil
@@ -144,6 +147,13 @@ func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *baset
 	return result, truncated, nil
 }
 
+func isDynamicCallEdge(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	return basetypes.DynamicCallFactFromEdge(edge).IsDynamic() || edge.Meta[basetypes.MetaDynShape] != nil
+}
+
 type callPathCandidate struct {
 	edge       *basetypes.Edge
 	nextID     string
@@ -162,7 +172,11 @@ func (t *CallPathTracer) nodesByIDs(ctx context.Context, ids []string) (map[stri
 }
 
 func (t *CallPathTracer) edgesBatch(ctx context.Context, ids []string, reverse bool, policy CallPathPolicy) (map[string][]*basetypes.Edge, error) {
-	viewPolicy := Policy{Profile: policy.Profile, IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch}
+	viewPolicy := Policy{
+		Profile: policy.Profile, IncludeRoutes: policy.IncludeRoutes, IncludeDispatch: policy.IncludeDispatch,
+		IncludeDynamicCandidates: policy.IncludeDynamicCandidates, Confidence: policy.Confidence,
+		MaxCandidateBranches: policy.MaxCandidateBranches,
+	}
 	if reverse {
 		return t.view.IncomingEvidenceContextBatch(ctx, ids, viewPolicy)
 	}

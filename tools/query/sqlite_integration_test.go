@@ -117,6 +117,69 @@ func Sink(value string) {}
 	assertIndexedDataflowPath(t, store)
 }
 
+func TestSQLiteDynamicCandidatesRemainOptIn(t *testing.T) {
+	root := t.TempDir()
+	writeIntegrationFile(t, root, "go.mod", "module example.com/dynamic\ngo 1.21\n")
+	writeIntegrationFile(t, root, "main.go", `package main
+
+import "reflect"
+
+type Runner struct{}
+func (Runner) Run() {}
+func dispatch(value reflect.Value) { value.MethodByName("Run").Call() }
+func main() { dispatch(reflect.ValueOf(Runner{})) }
+`)
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "dynamic.sqlite"))
+	if err != nil {
+		t.Fatalf("Open SQLite: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	registry := tsmgr.NewRegistry()
+	registry.RegisterAll()
+	cfg := indexer.DefaultConfig()
+	cfg.RepoPrefix = "dynamic"
+	cfg.WorkspaceID = "dynamic-workspace"
+	cfg.MaxWorkers = 1
+	cfg.CrashIsolation = false
+	cfg.EnableLSP = false
+	cfg.EnableSCIP = false
+	cfg.DisableSemanticEnrichment = true
+	idx, err := indexer.New(store, registry, cfg, zap.NewNop())
+	if err != nil {
+		t.Fatalf("New indexer: %v", err)
+	}
+	if _, err := idx.IndexCtx(t.Context(), root); err != nil {
+		t.Fatalf("IndexCtx: %v", err)
+	}
+	service, err := query.NewService(store)
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	without, err := service.FindCallees(t.Context(), contract.CallQueryRequest{Symbol: "dispatch", Depth: 1, Limit: 10})
+	if err != nil {
+		t.Fatalf("FindCallees default: %v", err)
+	}
+	if len(without.Nodes) != 0 || !hasDynamicBoundary(without.Boundaries) {
+		t.Fatalf("default dynamic result = %+v, want a dynamic boundary and no candidate node", without)
+	}
+	with, err := service.FindCallees(t.Context(), contract.CallQueryRequest{Symbol: "dispatch", Depth: 1, Limit: 10, IncludeDynamicCandidates: true})
+	if err != nil {
+		t.Fatalf("FindCallees explicit: %v", err)
+	}
+	if len(with.Nodes) != 1 || with.Nodes[0].Name != "Run" || len(with.Edges) != 1 {
+		t.Fatalf("explicit dynamic result = %+v, want one projected candidate", with)
+	}
+}
+
+func hasDynamicBoundary(boundaries []contract.PotentialSinkInfo) bool {
+	for _, boundary := range boundaries {
+		if boundary.Edge.DynamicMechanism == string(basetypes.DynamicMechanismReflection) {
+			return true
+		}
+	}
+	return false
+}
+
 func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 	t.Helper()
 	source := singleNodeByName(t, store, "input")

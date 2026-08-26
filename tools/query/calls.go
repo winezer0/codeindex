@@ -17,16 +17,17 @@ type callStep struct {
 }
 
 type callSearch struct {
-	service    *Service
-	ctx        context.Context
-	budget     queryBudget
-	filter     toolscontract.ScopeFilter
-	confidence graphquery.ConfidenceFilter
-	stats      queryStats
-	seen       map[string]bool
-	depthBound bool
-	boundaries []toolscontract.PotentialSinkInfo
-	err        error
+	service                  *Service
+	ctx                      context.Context
+	budget                   queryBudget
+	filter                   toolscontract.ScopeFilter
+	confidence               graphquery.ConfidenceFilter
+	includeDynamicCandidates bool
+	stats                    queryStats
+	seen                     map[string]bool
+	depthBound               bool
+	boundaries               []toolscontract.PotentialSinkInfo
+	err                      error
 }
 
 // FindCallers 查询目标符号的调用者。
@@ -59,7 +60,7 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	if err != nil {
 		return toolscontract.CallQueryResult{}, err
 	}
-	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID, filter, toGraphQueryConfidence(req.Confidence))
+	search := newCallSearch(ctx, s, normalizeBudget(req.Limit, req.Depth, req.ScanBudget), root.ID, filter, toGraphQueryConfidence(req.Confidence), req.IncludeDynamicCandidates)
 	nodes, edges := search.walk(root.ID, reverse)
 	if search.err != nil {
 		return toolscontract.CallQueryResult{}, search.err
@@ -72,9 +73,9 @@ func (s *Service) findCalls(ctx context.Context, req toolscontract.CallQueryRequ
 	}, nil
 }
 
-func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter, confidence graphquery.ConfidenceFilter) *callSearch {
+func newCallSearch(ctx context.Context, service *Service, budget queryBudget, rootID string, filter toolscontract.ScopeFilter, confidence graphquery.ConfidenceFilter, includeDynamicCandidates bool) *callSearch {
 	return &callSearch{
-		service: service, ctx: ctx, budget: budget, filter: filter, confidence: confidence,
+		service: service, ctx: ctx, budget: budget, filter: filter, confidence: confidence, includeDynamicCandidates: includeDynamicCandidates,
 		seen:  map[string]bool{rootID: true},
 		stats: queryStats{scannedNodes: 1},
 	}
@@ -95,41 +96,56 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 			if !s.scan(edge) {
 				break
 			}
-			if !graphquery.ConfidenceAllows(edge, s.confidence) {
-				continue
-			}
-			nextID, ok := nextCallNode(edge, reverse)
-			if !ok || s.seen[nextID] {
-				continue
-			}
-			if len(nodes) >= s.budget.limit {
-				s.stats.truncate(truncationLimit)
-				break
-			}
-			node, err := readNode(s.ctx, s.service.store, nextID)
-			if err != nil {
-				s.err = err
-				break
-			}
-			if node == nil {
-				if !reverse && repoutils.IsUnresolvedTarget(edge.To) {
+			if !s.edgeAllowed(edge) {
+				if !s.includeDynamicCandidates && !reverse && isDynamicCallBoundary(edge) {
 					s.boundaries = append(s.boundaries, potentialSinkInfo(edge))
 				}
 				continue
 			}
-			if !nodeMatchesScopeFilter(node, s.filter) {
-				s.seen[nextID] = true
-				continue
+			callEdges, err := s.expandDynamicEdge(edge, cur.id, reverse)
+			if err != nil {
+				s.err = err
+				break
 			}
-			s.seen[nextID] = true
-			s.stats.scannedNodes++
-			nodes = append(nodes, nodeInfo(node))
-			edges = append(edges, edgeInfo(edge))
-			queue = append(queue, callStep{id: nextID, depth: cur.depth + 1})
+			for _, candidateEdge := range callEdges {
+				nextID, ok := nextCallNode(candidateEdge, reverse)
+				if !ok || s.seen[nextID] {
+					continue
+				}
+				if len(nodes) >= s.budget.limit {
+					s.stats.truncate(truncationLimit)
+					break
+				}
+				node, err := readNode(s.ctx, s.service.store, nextID)
+				if err != nil {
+					s.err = err
+					break
+				}
+				if node == nil {
+					if !reverse && repoutils.IsUnresolvedTarget(candidateEdge.To) {
+						s.boundaries = append(s.boundaries, potentialSinkInfo(candidateEdge))
+					}
+					continue
+				}
+				if !nodeMatchesScopeFilter(node, s.filter) {
+					s.seen[nextID] = true
+					continue
+				}
+				s.seen[nextID] = true
+				s.stats.scannedNodes++
+				nodes = append(nodes, nodeInfo(node))
+				edges = append(edges, edgeInfo(candidateEdge))
+				queue = append(queue, callStep{id: nextID, depth: cur.depth + 1})
+			}
 		}
 	}
 	s.finish()
 	return nodes, edges
+}
+
+func isDynamicCallBoundary(edge *basetypes.Edge) bool {
+	return edge != nil && repoutils.IsUnresolvedTarget(edge.To) &&
+		basetypes.DynamicCallFactFromEdge(edge).IsDynamic()
 }
 
 func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
@@ -137,7 +153,7 @@ func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 		if !s.scan(edge) {
 			return
 		}
-		if !graphquery.ConfidenceAllows(edge, s.confidence) {
+		if !s.edgeAllowed(edge) {
 			continue
 		}
 		nextID, ok := nextCallNode(edge, reverse)
@@ -154,6 +170,62 @@ func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
 			return
 		}
 	}
+}
+
+func (s *callSearch) edgeAllowed(edge *basetypes.Edge) bool {
+	if edge == nil {
+		return false
+	}
+	if !s.includeDynamicCandidates && edge.Meta != nil {
+		if basetypes.DynamicCallFactFromEdge(edge).IsDynamic() || edge.Meta[basetypes.MetaDynShape] != nil {
+			return false
+		}
+	}
+	return graphquery.ConfidenceAllows(edge, s.confidence)
+}
+
+func (s *callSearch) expandDynamicEdge(edge *basetypes.Edge, currentID string, reverse bool) ([]*basetypes.Edge, error) {
+	if !s.includeDynamicCandidates || edge == nil || !repoutils.IsUnresolvedTarget(edge.To) {
+		return []*basetypes.Edge{edge}, nil
+	}
+	ids := graphquery.ExplicitCandidateNodeIDsFromEdge(edge)
+	if len(ids) == 0 {
+		return []*basetypes.Edge{edge}, nil
+	}
+	if len(ids) > 8 {
+		ids = ids[:8]
+	}
+	nodes := make(map[string]*basetypes.Node, len(ids))
+	for _, id := range ids {
+		node, err := readNode(s.ctx, s.service.store, id)
+		if err != nil {
+			return nil, err
+		}
+		nodes[id] = node
+	}
+	result := make([]*basetypes.Edge, 0, len(ids))
+	for _, id := range ids {
+		if nodes[id] == nil || (reverse && id != currentID) {
+			continue
+		}
+		clone := *edge
+		clone.To = id
+		clone.Meta = cloneCallQueryMeta(edge.Meta)
+		clone.Meta[graphquery.QueryCandidateBranchMeta] = true
+		result = append(result, &clone)
+	}
+	if len(result) == 0 {
+		return []*basetypes.Edge{edge}, nil
+	}
+	return result, nil
+}
+
+func cloneCallQueryMeta(meta map[string]any) map[string]any {
+	clone := make(map[string]any, len(meta)+1)
+	for key, value := range meta {
+		clone[key] = value
+	}
+	return clone
 }
 
 func (s *callSearch) adjacent(id string, reverse bool) []*basetypes.Edge {
@@ -227,7 +299,8 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 	}
 	policy := graphquery.CallPathPolicy{
 		AllowedKinds: req.EdgeKinds, IncludeRoutes: req.IncludeRoutes, IncludeDispatch: callPathIncludeDispatch(req.IncludeDispatch),
-		Confidence: toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
+		IncludeDynamicCandidates: req.IncludeDynamicCandidates,
+		Confidence:               toGraphQueryConfidence(req.Confidence), IncludeEvidenceEdges: req.IncludeEvidenceEdges,
 		MaxDepth: req.MaxDepth, MaxPaths: req.Limit, ScanBudget: req.ScanBudget,
 		MaxCandidateBranches: req.MaxCandidateBranches,
 	}

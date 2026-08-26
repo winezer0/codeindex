@@ -33,6 +33,7 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 	if v == nil || v.contextReader == nil {
 		return nil, nil
 	}
+	policy = normalizeDynamicPolicy(policy)
 	edges, err := v.flowEdgesContext(ctx, nodeID, policy, false)
 	if err != nil {
 		return nil, err
@@ -120,6 +121,7 @@ func (v *GraphView) IncomingContext(ctx context.Context, nodeID string, policy P
 	if v == nil || v.contextReader == nil {
 		return nil, nil
 	}
+	policy = normalizeDynamicPolicy(policy)
 	edges, err := v.flowEdgesContext(ctx, nodeID, policy, true)
 	if err != nil {
 		return nil, err
@@ -198,6 +200,17 @@ func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.Contex
 		edges = append(edges, &clone)
 	}
 	return edges, nil
+}
+
+func normalizeDynamicPolicy(policy Policy) Policy {
+	if !policy.IncludeDynamicCandidates {
+		return policy
+	}
+	policy.IncludeSpeculative = true
+	if len(policy.Confidence.States) == 0 {
+		policy.Confidence.States = []ResolutionState{StateConfirmed, StatePotential, StateUnresolved}
+	}
+	return policy
 }
 
 // OutgoingEvidenceContext returns persisted and enabled projected edges before

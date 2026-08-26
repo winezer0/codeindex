@@ -17,6 +17,12 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-26 Dynamic dispatch candidate evidence
+
+- Added the `DynamicDispatchResolver` interface and wired `resolve_dynamic_dispatch` after cross-repository resolution. The compatibility entry point `ResolveSpeculativeDispatch` remains, while its implementation annotates the original unresolved call edge only.
+- Dynamic candidates are bounded, de-duplicated, and filtered by callable kind, language, package, scope, receiver evidence, and arity. Candidate IDs/evidence are persisted as metadata; no speculative `EdgeDispatchesTo` or retargeted `EdgeCalls` is written.
+- Query contracts expose mechanism, expression, key, receiver, candidate count, and candidate evidence. `include_dynamic_candidates` is independent from interface/implementation `include_dispatch` and creates only transient potential branches.
+
 ## 2026-08-25 Node canonicalization and unresolved-target boundary
 
 - 2026-08-26: Module dependency linking now indexes all scoped, resolved module candidates without collapsing ambiguity. A unique candidate creates a resolved `depends_on_module` edge; missing or ambiguous targets preserve one canonical unresolved edge, with real candidate IDs and manifest provenance where available. Unresolved module targets may omit `ScopeID`, but are never persisted as nodes or treated as resolved module endpoints. Query resolution state distinguishes candidate-backed potential edges from candidate-free unresolved edges.
@@ -1456,7 +1462,6 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Contract merging compares `basetypes.OriginScore` only for selecting the stronger source; it does not persist or expose a second Confidence field. Wrapper-derived contracts use `OriginTextMatched`.
 - Structured ImportBinding facts and SQLite snapshots now use `Origin`/`origin`; parser metadata, resolver checks, and persistence no longer use the categorical `exact/heuristic` Confidence field.
 - 2026-08-26: Added a SQLite schema regression test confirming the persisted `edges` table keeps `origin` facts and has no derived confidence column. Dynamic scoring remains query-time `OriginScore`.
-
 ## 2026-08-26 bounded route query contract
 
 - Added `QueryRoutes` to the in-process query boundary. Requests require a non-empty repository-relative frozen path set and a bounded result limit.
@@ -1464,3 +1469,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Responses include handler bindings, capability states, stable gaps, truncation metadata, GraphVersion, analysis contract, and query contract version.
 - Both route registrations and returned handlers must belong to the supplied frozen path set.
 - 2026-08-26: Added a 1,000-route in-memory `QueryRoutes` benchmark and a deterministic 100-route truncation regression. The benchmark records latency and allocations without introducing a production cache or a second route index before real performance evidence requires one.
+
+## 2026-08-26 bounded dynamic-dispatch rollout
+
+- 2026-08-26: Completed the bounded dynamic-dispatch rollout across all eleven parser packages. Existing call processors now emit one canonical unresolved `EdgeCalls` fact for literal/unique-constant reflection, dynamic-property, symbol-lookup, or function-pointer patterns; Kotlin, Rust, PHP, C, and C++ use language-specific syntax adapters. The resolver reads cross-file constant sidecar values, applies inheritance/interface and Go promoted-method relations, and stores only bounded candidate evidence on the unresolved edge. Query-time candidate branches remain opt-in through `include_dynamic_candidates`; arbitrary configuration, plugin registration, and general C/C++ points-to remain explicit runtime boundaries.
+- 2026-08-26: Real `mgsast/testdata` evaluation exposed Java multi-argument/nested reflection and PHP unknown callback omissions. Java now emits `reflection` facts for nested `getMethod(...).invoke(...)` and `type_lookup` facts for `Class.forName(...)`; PHP emits `function_pointer + unknown` facts for variable callbacks and marks variable member keys as unknown. A Node.js/TypeScript backend fixture verifies one bounded candidate while keeping the main dynamic edge unresolved; browser JavaScript and third-party minified assets remain outside the primary enhancement scope.
+- 2026-08-26: The TypeScript backend evaluation now covers two valid implementations plus one incompatible same-name method. TypeScript method deduplication includes the enclosing class, and the resolver retains two bounded candidates while filtering the incompatible arity; the unresolved dynamic main edge remains unmaterialized.
+
+- 2026-08-26: Parser finalization now treats `IsDynamicCallEdge` as a resolver-owned boundary. Same-file symbol/callable endpoint passes and parser-owned materialization skip dynamic call edges, so a same-file method or callback declaration cannot silently convert a dynamic `UNRS` target into a confirmed edge. The cross-language matrix emits JSON baseline metrics for every registered dynamic-capable parser.
+- 2026-08-26: Dynamic dispatch now treats direct imported receivers as package-scoped evidence. The speculative pass joins the existing dynamic receiver with the persisted per-file import binding, resolves relative module paths against the caller file, and filters same-name candidates without persisting candidate edges. Imported receiver types normalize aliases for type matching but do not force the type declaration package to be the runtime implementation package. General UNRS resolution skips dynamic call edges so the original unresolved boundary cannot be materialized before bounded candidate analysis.
