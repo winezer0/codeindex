@@ -89,12 +89,18 @@ func (r *Resolver) InferImplements(ctx context.Context) (int, error) {
 // SetLSPHelper injects compiler-grade symbol resolution (noop in resolver).
 func (r *Resolver) SetLSPHelper(h interface{}) { /* noop */ }
 
-// ResolveSpeculativeDispatch creates speculative dispatch edges for blind-spot call shapes.
-func (r *Resolver) ResolveSpeculativeDispatch(ctx context.Context) (int, error) {
+// ResolveDynamicDispatch annotates dynamic call edges with candidate evidence.
+func (r *Resolver) ResolveDynamicDispatch(ctx context.Context) (int, error) {
 	if ctx == nil {
 		return 0, graph_store.ErrNilContext
 	}
 	return passes.ResolveSpeculativeDispatch(ctx, r.graph)
+}
+
+// ResolveSpeculativeDispatch preserves the existing resolver entry point while
+// delegating to the candidate-evidence implementation.
+func (r *Resolver) ResolveSpeculativeDispatch(ctx context.Context) (int, error) {
+	return r.ResolveDynamicDispatch(ctx)
 }
 
 // SynthesizeExternalCalls creates placeholder nodes for external calls.

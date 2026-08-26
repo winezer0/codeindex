@@ -15,6 +15,7 @@ type GraphQueryRequest struct {
 	Language    string           `json:"language,omitempty"`
 	Depth       int              `json:"depth,omitempty"`
 	Confidence  ConfidenceFilter `json:"confidence,omitempty"`
+	IncludeDynamicCandidates bool `json:"include_dynamic_candidates,omitempty"`
 }
 
 // GraphQueryResult contains structured graph evidence for one operation.

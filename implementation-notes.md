@@ -17,6 +17,12 @@
 
 - 2026-07-18: IndexConfig adds explicit EnableSemanticEnrichment with default true. phase2 now uses this field as the only total switch for semantic enrichment, so EnableLSP=false and EnableSCIP=false no longer imply enrichment is disabled. testdata-indexer helper explicitly sets the new field to false.
 
+## 2026-08-26 Dynamic dispatch candidate evidence
+
+- Added the `DynamicDispatchResolver` interface and wired `resolve_dynamic_dispatch` after cross-repository resolution. The compatibility entry point `ResolveSpeculativeDispatch` remains, while its implementation annotates the original unresolved call edge only.
+- Dynamic candidates are bounded, de-duplicated, and filtered by callable kind, language, package, scope, receiver evidence, and arity. Candidate IDs/evidence are persisted as metadata; no speculative `EdgeDispatchesTo` or retargeted `EdgeCalls` is written.
+- Query contracts expose mechanism, expression, key, receiver, candidate count, and candidate evidence. `include_dynamic_candidates` is independent from interface/implementation `include_dispatch` and creates only transient potential branches.
+
 ## 2026-08-25 Node canonicalization and unresolved-target boundary
 
 - 2026-08-26: Module dependency linking now indexes all scoped, resolved module candidates without collapsing ambiguity. A unique candidate creates a resolved `depends_on_module` edge; missing or ambiguous targets preserve one canonical unresolved edge, with real candidate IDs and manifest provenance where available. Unresolved module targets may omit `ScopeID`, but are never persisted as nodes or treated as resolved module endpoints. Query resolution state distinguishes candidate-backed potential edges from candidate-free unresolved edges.

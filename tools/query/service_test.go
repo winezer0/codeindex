@@ -41,14 +41,23 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 	edge := &basetypes.Edge{
 		From: "caller", To: "target", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{
-			basetypes.MetaSemanticSource: "java-lsp",
-			basetypes.MetaResolverReason: "speculative_dispatch",
-			basetypes.MetaSpeculative:    true,
+			basetypes.MetaSemanticSource:    "java-lsp",
+			basetypes.MetaResolverReason:    "speculative_dispatch",
+			basetypes.MetaSpeculative:       true,
+			basetypes.MetaDynamicMechanism:  "reflection",
+			basetypes.MetaDynamicExpression: `value.MethodByName("Run")`,
+			basetypes.MetaDynKey:            "Run",
+			basetypes.MetaDynReceiver:       "value",
+			basetypes.MetaDynamicKeyKind:    "literal",
+			basetypes.MetaCandidateCount:    1,
 		},
 	}
 	got := edgeInfo(edge)
 	if got.Origin != basetypes.OriginSpeculative || got.SemanticSource != "java-lsp" || got.ResolverReason != "speculative_dispatch" || !got.Speculative {
 		t.Fatalf("edge info = %+v, want complete origin evidence", got)
+	}
+	if got.DynamicMechanism != "reflection" || got.DynamicKey != "Run" || got.DynamicReceiver != "value" || got.CandidateCount != 1 {
+		t.Fatalf("dynamic edge info = %+v", got)
 	}
 }
 
@@ -280,6 +289,43 @@ func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 	}
 	if result.Boundaries[0].ImportPath != "os/exec" || result.Boundaries[0].ImportedName != "Command" {
 		t.Fatalf("boundary = %+v", result.Boundaries[0])
+	}
+}
+
+func TestFindCalleesExpandsDynamicCandidatesOnlyWhenRequested(t *testing.T) {
+	ctx := context.Background()
+	unknown := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Run", IsResolved: false}.ToNodeID()
+	graph := graph_memory.New()
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{
+		{ID: "root", Kind: basetypes.KindFunction, Name: "root"},
+		{ID: "candidate", Kind: basetypes.KindFunction, Name: "Run"},
+	}, []*basetypes.Edge{{
+		From: "root", To: unknown, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
+		Meta: map[string]any{
+			basetypes.MetaDynamicMechanism:  string(basetypes.DynamicMechanismReflection),
+			basetypes.MetaDynamicExpression: `reflect("Run")`,
+			basetypes.MetaCandidateIDs:      []string{"candidate"},
+		},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := NewService(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	without, err := svc.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: "root", Depth: 1, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(without.Nodes) != 0 {
+		t.Fatalf("default dynamic nodes = %+v, want none", without.Nodes)
+	}
+	with, err := svc.FindCallees(ctx, toolscontract.CallQueryRequest{Symbol: "root", Depth: 1, Limit: 5, IncludeDynamicCandidates: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(with.Nodes) != 1 || with.Nodes[0].ID != "candidate" || len(with.Edges) != 1 {
+		t.Fatalf("dynamic candidates = %+v, want one candidate branch", with)
 	}
 }
 

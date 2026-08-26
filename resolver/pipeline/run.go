@@ -151,7 +151,7 @@ func Run(input Input) (Result, error) {
 	if err := runPass("resolve_cross_repo", func() (int, error) { return cr.ResolveAll(ctx) }); err != nil {
 		return result, err
 	}
-	if err := runPass("resolve_speculative_dispatch", func() (int, error) { return r.ResolveSpeculativeDispatch(ctx) }); err != nil {
+	if err := runPass("resolve_dynamic_dispatch", func() (int, error) { return r.ResolveDynamicDispatch(ctx) }); err != nil {
 		return result, err
 	}
 	if err := runPass("guard_cross_package_calls", func() (int, error) { return passes.GuardCrossPackageCalls(ctx, r.Graph()) }); err != nil {

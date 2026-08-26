@@ -12,17 +12,18 @@ import (
 // CallPathPolicy defines traversal edges, projection flags, evidence policy,
 // and the shared bounds for one call-path query.
 type CallPathPolicy struct {
-	Profile              basetypes.FlowProfile
-	AllowedKinds         []basetypes.EdgeKind
-	IncludeRoutes        bool
-	IncludeDispatch      bool
-	Confidence           ConfidenceFilter
-	IncludeEvidenceEdges bool
-	MaxDepth             int
-	MaxPaths             int
-	ScanBudget           int
-	MaxStates            int
-	MaxCandidateBranches int
+	Profile                  basetypes.FlowProfile
+	AllowedKinds             []basetypes.EdgeKind
+	IncludeRoutes            bool
+	IncludeDispatch          bool
+	IncludeDynamicCandidates bool
+	Confidence               ConfidenceFilter
+	IncludeEvidenceEdges     bool
+	MaxDepth                 int
+	MaxPaths                 int
+	ScanBudget               int
+	MaxStates                int
+	MaxCandidateBranches     int
 }
 
 // CallPath is an ordered source-to-target path with per-hop edge evidence.
@@ -228,6 +229,9 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 	if policy.Profile == basetypes.FlowCall {
 		policy.IncludeRoutes = true
 		policy.IncludeDispatch = true
+	}
+	if policy.IncludeDynamicCandidates && len(policy.Confidence.States) == 0 {
+		policy.Confidence.States = []ResolutionState{StateConfirmed, StatePotential, StateUnresolved}
 	}
 	if policy.MaxDepth <= 0 {
 		policy.MaxDepth = 8

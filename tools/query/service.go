@@ -138,6 +138,12 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		ResolutionState:   string(graphquery.ResolutionStateOf(e)),
 		CandidateNodeIDs:  graphquery.ExplicitCandidateNodeIDsFromEdge(e),
 		CandidateEvidence: graphquery.CandidateEvidenceFromEdge(e),
+		CandidateCount:    edgeMetaInt(e, basetypes.MetaCandidateCount),
+		DynamicMechanism:  edgeMetaString(e, basetypes.MetaDynamicMechanism),
+		DynamicExpression: edgeMetaString(e, basetypes.MetaDynamicExpression),
+		DynamicKey:        edgeMetaString(e, basetypes.MetaDynKey),
+		DynamicKeyKind:    edgeMetaString(e, basetypes.MetaDynamicKeyKind),
+		DynamicReceiver:   edgeMetaString(e, basetypes.MetaDynReceiver),
 	}
 }
 
@@ -158,6 +164,22 @@ func edgeMetaBool(edge *basetypes.Edge, key string) bool {
 	}
 	value, ok := edge.Meta[key].(bool)
 	return ok && value
+}
+
+func edgeMetaInt(edge *basetypes.Edge, key string) int {
+	if edge == nil || edge.Meta == nil {
+		return 0
+	}
+	switch value := edge.Meta[key].(type) {
+	case int:
+		return value
+	case int64:
+		return int(value)
+	case float64:
+		return int(value)
+	default:
+		return 0
+	}
 }
 
 func edgeInfos(edges []*basetypes.Edge, limit int, kinds map[basetypes.EdgeKind]bool) []toolscontract.EdgeInfo {
