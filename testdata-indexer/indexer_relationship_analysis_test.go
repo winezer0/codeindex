@@ -62,19 +62,20 @@ type analysisCount struct {
 }
 
 type goRelationshipSample struct {
-	Kind       string  `json:"kind"`
-	Source     string  `json:"source,omitempty"`
-	SourceFile string  `json:"sourceFile"`
-	Line       int     `json:"line"`
-	From       string  `json:"from"`
-	To         string  `json:"to"`
-	ToName     string  `json:"toName,omitempty"`
-	ToKind     string  `json:"toKind,omitempty"`
-	ToPkgName  string  `json:"toPkgName,omitempty"`
-	ToEcosys   string  `json:"toEcosys,omitempty"`
-	Resolved   bool    `json:"resolved"`
-	Origin     string  `json:"origin,omitempty"`
-	Confidence float64 `json:"confidence,omitempty"`
+	Kind            string                    `json:"kind"`
+	ModuleClass     basetypes.ModuleClass     `json:"targetModuleClass,omitempty"`
+	ResolutionState basetypes.ResolutionState `json:"resolutionState,omitempty"`
+	SourceFile      string                    `json:"sourceFile"`
+	Line            int                       `json:"line"`
+	From            string                    `json:"from"`
+	To              string                    `json:"to"`
+	ToName          string                    `json:"toName,omitempty"`
+	ToKind          string                    `json:"toKind,omitempty"`
+	ToPkgName       string                    `json:"toPkgName,omitempty"`
+	ToEcosys        string                    `json:"toEcosys,omitempty"`
+	Resolved        bool                      `json:"resolved"`
+	Origin          string                    `json:"origin,omitempty"`
+	Confidence      float64                   `json:"confidence,omitempty"`
 }
 
 // TestIndexer_GoRelationshipAnalysis_NoSemantic generates a Go non-semantic relationship analysis snapshot.
@@ -254,19 +255,20 @@ func sampleGoEdges(edges []*basetypes.Edge, limit int) []goRelationshipSample {
 func newGoRelationshipSample(e *basetypes.Edge) goRelationshipSample {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
 	return goRelationshipSample{
-		Kind:       string(e.Kind),
-		Source:     e.Source,
-		SourceFile: e.SourceFile,
-		Line:       e.Line,
-		From:       e.From,
-		To:         e.To,
-		ToName:     tn.Name,
-		ToKind:     string(tn.NodeKind),
-		ToPkgName:  tn.PkgName,
-		ToEcosys:   tn.Ecosys,
-		Resolved:   edgeTargetResolved(e),
-		Origin:     e.Origin,
-		Confidence: basetypes.OriginScore(e.Origin),
+		Kind:            string(e.Kind),
+		ModuleClass:     e.TargetModuleClass,
+		ResolutionState: e.ResolutionState,
+		SourceFile:      e.SourceFile,
+		Line:            e.Line,
+		From:            e.From,
+		To:              e.To,
+		ToName:          tn.Name,
+		ToKind:          string(tn.NodeKind),
+		ToPkgName:       tn.PkgName,
+		ToEcosys:        tn.Ecosys,
+		Resolved:        edgeTargetResolved(e),
+		Origin:          e.Origin,
+		Confidence:      basetypes.OriginScore(e.Origin),
 	}
 }
 
@@ -303,7 +305,7 @@ func isGoSyntheticExternalEdge(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
 	}
-	return basetypes.IsExternalSource(e.Source)
+	return basetypes.IsExternalEdge(e)
 }
 
 func isGoLowConfidenceEdge(e *basetypes.Edge) bool {

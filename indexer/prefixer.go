@@ -29,17 +29,21 @@ func (idx *Indexer) applyIdentityScope(absRoot, relPath string, result *basetype
 		fact.SourceFile = scopedFilePath(fact.SourceFile)
 		if id, ok := idMap[fact.SourceKey]; ok {
 			fact.SourceKey = id
-		} else if fact.SourceKey != "" && !basetypes.IsExternalSource(fact.Source) {
+		} else if fact.SourceKey != "" && !dataflowFactIsExternal(fact) {
 			fact.SourceKey = basetypes.RescopeToNodeID(fact.SourceKey, scopeID)
 		}
 		if id, ok := idMap[fact.TargetID]; ok {
 			fact.TargetID = id
-		} else if fact.TargetID != "" && !basetypes.IsExternalSource(fact.Source) {
+		} else if fact.TargetID != "" && !dataflowFactIsExternal(fact) {
 			fact.TargetID = basetypes.RescopeToNodeID(fact.TargetID, scopeID)
 		}
 	}
 	idx.rewriteScopedConstValues(result.ConstValues, idMap)
 	return repairs, nil
+}
+
+func dataflowFactIsExternal(fact *basetypes.DataflowFact) bool {
+	return fact != nil && (basetypes.IsExternalModuleClass(fact.TargetModuleClass) || fact.ResolutionState == basetypes.ResolutionExternal || fact.BoundaryKind != basetypes.BoundaryCode)
 }
 
 func countScopeRepairs(result *basetypes.ExtractionResult, repoPrefix, workspaceID, projectID, scopeID string) ScopeRepairStats {

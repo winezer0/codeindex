@@ -13,7 +13,7 @@ import (
 
 func TestSeedResolverResolvesExactQualifiedMethod(t *testing.T) {
 	graph := graph_memory.New()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
 
 	candidates, err := NewSeedResolver(graph).Resolve(context.Background(), SeedQuery{
@@ -28,7 +28,7 @@ func TestSeedResolverResolvesExactQualifiedMethod(t *testing.T) {
 
 func TestSeedResolverUsesImportAliasForCallExpression(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "sql", ImportedName: "sql",
@@ -46,8 +46,8 @@ func TestSeedResolverUsesImportAliasForCallExpression(t *testing.T) {
 
 func TestSeedResolverUsesTypedReceiverWithoutGlobalNameMatch(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	typeNode := canonicalSeedNode(&basetypes.Node{ID: "sql-db-type", Kind: basetypes.KindType, Name: "DB", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, Source: basetypes.SourceStd})
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
+	typeNode := canonicalSeedNode(&basetypes.Node{ID: "sql-db-type", Kind: basetypes.KindType, Name: "DB", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal})
 	local := canonicalSeedNode(&basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo})
 	graph.AddNodeContext(context.Background(), method)
 	graph.AddNodeContext(context.Background(), typeNode)
@@ -68,8 +68,8 @@ func TestSeedResolverUsesTypedReceiverWithoutGlobalNameMatch(t *testing.T) {
 
 func TestSeedResolverRejectsLocalNameAsSQLMethod(t *testing.T) {
 	graph := newSeedContextGraph()
-	stdlib := seedMethod("stdlib-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
-	localMethod := seedMethod("local-query", "app.DB.QueryContext", "app", "DB", basetypes.SourceLocal)
+	stdlib := seedMethod("stdlib-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
+	localMethod := seedMethod("local-query", "app.DB.QueryContext", "app", "DB", basetypes.ModuleLocalProject)
 	graph.AddNodeContext(context.Background(), stdlib)
 	graph.AddNodeContext(context.Background(), localMethod)
 	graph.AddEdgeContext(context.Background(), seedCallEdge(seedHandlerID(), localMethod.ID, "handler.go", ""))
@@ -86,7 +86,7 @@ func TestSeedResolverRejectsLocalNameAsSQLMethod(t *testing.T) {
 
 func TestSeedResolverResolvesCanonicalUnresolvedCallWithCallerImport(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
 	unresolved := basetypes.ToNode{
 		NodeKind: basetypes.KindMethod, Name: "QueryContext", Method: "QueryContext", Language: basetypes.LanguageGo,
@@ -108,8 +108,8 @@ func TestSeedResolverResolvesCanonicalUnresolvedCallWithCallerImport(t *testing.
 
 func TestSeedResolverHonorsScoreThresholdAndCandidateLimit(t *testing.T) {
 	graph := graph_memory.New()
-	queryA := seedMethod("query-a", "app.QueryContextA", "app", "", basetypes.SourceLocal)
-	queryB := seedMethod("query-b", "app.QueryContextB", "app", "", basetypes.SourceLocal)
+	queryA := seedMethod("query-a", "app.QueryContextA", "app", "", basetypes.ModuleLocalProject)
+	queryB := seedMethod("query-b", "app.QueryContextB", "app", "", basetypes.ModuleLocalProject)
 	graph.AddNodeContext(context.Background(), queryA)
 	graph.AddNodeContext(context.Background(), queryB)
 
@@ -130,9 +130,9 @@ func TestSeedResolverHonorsScoreThresholdAndCandidateLimit(t *testing.T) {
 
 func TestSeedResolverUsesFactoryReturnReceiver(t *testing.T) {
 	graph := newSeedContextGraph()
-	open := canonicalSeedNode(&basetypes.Node{ID: "sql-open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, Source: basetypes.SourceStd})
+	open := canonicalSeedNode(&basetypes.Node{ID: "sql-open", Kind: basetypes.KindFunction, Name: "Open", PkgName: "database/sql", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal})
 	local := canonicalSeedNode(&basetypes.Node{ID: "db-local", Kind: basetypes.KindLocal, Name: "db", FilePath: "handler.go", StartLine: 10, WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, RepoPrefix: "repo", ProjectID: "app", Language: basetypes.LanguageGo})
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), open)
 	graph.AddNodeContext(context.Background(), local)
 	graph.AddNodeContext(context.Background(), method)
@@ -152,7 +152,7 @@ func TestSeedResolverUsesFactoryReturnReceiver(t *testing.T) {
 
 func TestSeedResolverUsesPackageNameImportFallback(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "sql", "DB", basetypes.ModuleStandardLibrary)
 	method.QualName = "sql.DB.QueryContext"
 	method.InitID()
 	graph.AddNodeContext(context.Background(), method)
@@ -172,7 +172,7 @@ func TestSeedResolverUsesPackageNameImportFallback(t *testing.T) {
 
 func TestSeedResolverRecordsMultipleEvidenceReasons(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
 	graph.AddEdgeContext(context.Background(), seedCallEdge(seedHandlerID(), method.ID, "handler.go", basetypes.OriginASTResolved))
 
@@ -187,7 +187,7 @@ func TestSeedResolverRecordsMultipleEvidenceReasons(t *testing.T) {
 
 func TestSeedResolverFiltersExactCallSiteAfterContextResolution(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: seedHandlerID(), To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 31})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: seedHandlerID(), To: method.ID, Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: 44})
@@ -231,7 +231,7 @@ func TestSeedResolverFiltersExactDefinitionLocation(t *testing.T) {
 
 func TestSeedResolverKeepsContextFieldsIndependentFromExactLocation(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	graph.AddNodeContext(context.Background(), method)
 	require.NoError(t, graph.ReplaceImportBindingsInScopeContext(context.Background(), seedScope(), "handler.go", []graph_store.ImportBinding{{
 		RepoPrefix: "repo", ProjectID: "app", FilePath: "handler.go", ImportPath: "database/sql", LocalName: "db", ImportedName: "db",
@@ -263,10 +263,14 @@ func newSeedContextGraph() *graph_memory.Graph {
 	return graph
 }
 
-func seedMethod(id, qualName, pkgName, typeName, source string) *basetypes.Node {
+func seedMethod(id, qualName, pkgName, typeName string, moduleClass basetypes.ModuleClass) *basetypes.Node {
+	state := basetypes.ResolutionResolved
+	if basetypes.IsExternalModuleClass(moduleClass) {
+		state = basetypes.ResolutionExternal
+	}
 	node := &basetypes.Node{
 		ID: id, Kind: basetypes.KindMethod, Name: "QueryContext", QualName: qualName,
-		PkgName: pkgName, TypeName: typeName, Language: basetypes.LanguageGo, Source: source,
+		PkgName: pkgName, TypeName: typeName, Language: basetypes.LanguageGo, ModuleClass: moduleClass, ResolutionState: state,
 		WorkspaceID: seedScope().WorkspaceID, ProjectID: "app", RepoPrefix: "repo", ScopeID: seedScope().ScopeID,
 	}
 	return canonicalSeedNode(node)

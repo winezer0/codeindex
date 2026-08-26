@@ -16,10 +16,10 @@ func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "member", Kind: basetypes.KindFile, FilePath: "common/member.cs"})
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "common-module", Kind: basetypes.KindModule, PkgName: "common", Source: basetypes.SourceLocal})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "common-module", Kind: basetypes.KindModule, PkgName: "common", ModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "caller", To: "common-module", Kind: basetypes.EdgeImports,
-		Source: basetypes.SourceLocal, SourceFile: "src/main.cs",
+		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, SourceFile: "src/main.cs",
 	})
 
 	ctx := mustBuildResolverContext(t, context.Background(), store)
@@ -36,10 +36,10 @@ func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
 	module := basetypes.ToNode{
 		NodeKind: basetypes.KindModule, Name: "common", PkgName: "common", ImportType: basetypes.ImportTypePackage, IsResolved: true,
 	}
-	store.AddNodeContext(context.Background(), &basetypes.Node{ID: module.ToNodeID(), Kind: basetypes.KindModule, PkgName: "common", Source: basetypes.SourceMiss})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: module.ToNodeID(), Kind: basetypes.KindModule, PkgName: "common", ResolutionState: basetypes.ResolutionMissing})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "caller", To: module.ToNodeID(), Kind: basetypes.EdgeImports,
-		Source: basetypes.SourceMiss, SourceFile: "src/main.cs",
+		ResolutionState: basetypes.ResolutionMissing, SourceFile: "src/main.cs",
 	})
 
 	ctx := mustBuildResolverContext(t, context.Background(), store)
@@ -55,7 +55,7 @@ func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service", Kind: basetypes.KindFile, FilePath: "internal/service/service.go"})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "caller", To: "service", Kind: basetypes.EdgeImports,
-		Source: basetypes.SourceImport, SourceFile: "cmd/main.go",
+		ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, SourceFile: "cmd/main.go",
 	})
 
 	ctx := mustBuildResolverContext(t, context.Background(), store)
@@ -109,7 +109,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: "service.ts"})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		Kind: basetypes.EdgeImports, SourceFile: "main.ts", Alias: "runService", To: "service-file",
-		Source: basetypes.SourceDep,
+		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal,
 		Meta: map[string]any{
 			basetypes.MetaImportedName: "execute",
 			basetypes.MetaImportPath:   "external-sdk",
@@ -194,7 +194,7 @@ func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: `src\main.ts`})
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: "caller", To: "service-file", Kind: basetypes.EdgeImports, SourceFile: "src/main.ts",
-		Source: basetypes.SourceLocal, Alias: "Widget",
+		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "Widget",
 		Meta: map[string]any{basetypes.MetaImportedName: "Widget", basetypes.MetaImportPath: "pkg"},
 	})
 	call := basetypes.MakeEdge("caller", basetypes.ToNode{

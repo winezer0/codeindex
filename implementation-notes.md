@@ -1481,3 +1481,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-27 structured import classification
 
 - Import binding facts now persist compact module classification and resolution state in both memory and SQLite backends. The new SQLite contract requires index rebuild; no legacy schema migration or dual-format read path is provided.
+
+## 2026-08-27：Source 结构化迁移完成
+
+- Resolver、importlink、图构建、查询和 SQLite 存储已切换到正交分类字段，不再读取或反推 `Node.Source` / `Edge.Source`。
+- SQLite 节点持久化 `module_class`、`resolution_state`、`declaration_origin`、`boundary_kind`；边持久化 `target_module_class`、`resolution_state`、`target_relation`、`resolution_evidence`、`boundary_kind`。
+- 内存与 SQLite conformance/parity 专项 125 项通过；全量测试 2384 项、`go vet ./...` 通过。
+- 跨业务链真实基线：Java、Go、Python 各 2/2 确定解析，错误绑定、禁连命中均为 0；TypeScript 当前 0/2，属于迁移前既有漏报，未在本次模型迁移中伪造候选。

@@ -66,12 +66,12 @@ func (e *OpenAPIExtractor) extractJSON(src []byte, filePath string) []contractmo
 				_ = paramNames
 
 				out = append(out, contractmodel.Contract{
-					ID:         contractID,
-					Type:       contractmodel.ContractOpenAPI,
-					Role:       contractmodel.RoleProvider,
-					FilePath:   filePath,
-					Meta:       map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaOperationID: operationID},
-					Origin:      basetypes.OriginTextMatched,
+					ID:       contractID,
+					Type:     contractmodel.ContractOpenAPI,
+					Role:     contractmodel.RoleProvider,
+					FilePath: filePath,
+					Meta:     map[string]any{basetypes.MetaPath: canonicalPath, basetypes.MetaOperationID: operationID},
+					Origin:   basetypes.OriginTextMatched,
 				})
 			}
 		}
@@ -131,12 +131,12 @@ func (e *OpenAPIExtractor) extractYAML(src []byte, filePath string) []contractmo
 			contractID, canonicalPath, paramNames := contractmodel.MakeHTTPContractID(method, pe.path)
 			_, _ = canonicalPath, paramNames
 			out = append(out, contractmodel.Contract{
-				ID:         contractID,
-				Type:       contractmodel.ContractOpenAPI,
-				Role:       contractmodel.RoleProvider,
-				FilePath:   filePath,
-				Meta:       map[string]any{basetypes.MetaPath: normPath, basetypes.MetaOperationID: operationID},
-				Origin:      basetypes.OriginTextMatched,
+				ID:       contractID,
+				Type:     contractmodel.ContractOpenAPI,
+				Role:     contractmodel.RoleProvider,
+				FilePath: filePath,
+				Meta:     map[string]any{basetypes.MetaPath: normPath, basetypes.MetaOperationID: operationID},
+				Origin:   basetypes.OriginTextMatched,
 			})
 			opIdx++
 		}

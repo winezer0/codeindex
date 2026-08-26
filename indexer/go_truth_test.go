@@ -22,14 +22,14 @@ type truthNode struct {
 }
 
 type truthRelation struct {
-	name         string
-	from         truthNode
-	to           truthNode
-	kind         basetypes.EdgeKind
-	line         int
-	origin       string
-	boundary     bool
-	forbidden    []truthNode
+	name      string
+	from      truthNode
+	to        truthNode
+	kind      basetypes.EdgeKind
+	line      int
+	origin    string
+	boundary  bool
+	forbidden []truthNode
 }
 
 type truthCase struct {
@@ -196,7 +196,7 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 	require.Len(t, callsite, 1, "%s must have one complete callsite target; outgoing=%v", expected.name, truthEdgeSummaries(graph_testutil.OutEdges(t, context.Background(), graph, from.ID)))
 	require.Equal(t, to.ID, callsite[0].To, "imports=%v", truthImportSummaries(graph_testutil.AllEdges(t, context.Background(), graph), from.FilePath))
 	require.Equal(t, expected.origin, callsite[0].Origin)
-	require.False(t, basetypes.IsExternalSource(callsite[0].Source))
+	require.False(t, basetypes.IsExternalEdge(callsite[0]))
 	for _, forbidden := range expected.forbidden {
 		wrong := requireTruthNode(t, graph, forbidden)
 		requireNoTruthTarget(t, graph, from.ID, wrong.ID, expected.kind, expected.line)
@@ -210,7 +210,7 @@ func truthImportSummaries(edges []*basetypes.Edge, filePath string) []string {
 		if edge == nil || edge.Kind != basetypes.EdgeImports || filepath.ToSlash(edge.SourceFile) != filepath.ToSlash(filePath) {
 			continue
 		}
-		out = append(out, fmt.Sprintf("alias=%s source=%s to=%s meta=%v", edge.Alias, edge.Source, edge.To, edge.Meta))
+		out = append(out, fmt.Sprintf("alias=%s module_class=%d state=%d to=%s meta=%v", edge.Alias, edge.TargetModuleClass, edge.ResolutionState, edge.To, edge.Meta))
 	}
 	return out
 }

@@ -48,7 +48,7 @@ func boundaryGraph() *graph_memory.Graph {
 	// B calls an unresolved (dynamic-dispatch) target → callee-side floor.
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "B", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "handler", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred})
 	// C calls a stdlib stub → listed but not floor-making.
-	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, Origin: basetypes.OriginASTResolved})
+	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "C", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginASTResolved})
 	return g
 }
 

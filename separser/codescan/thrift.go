@@ -41,12 +41,12 @@ func extractThriftProviders(filePath, text string) []contractmodel.Contract {
 		for _, methodName := range parseThriftMethods(service.body) {
 			contractID := contractmodel.MakeContractID(contractmodel.ContractThrift, methodName, methodName, service.name, "")
 			out = append(out, contractmodel.Contract{
-				ID:         contractID,
-				Type:       contractmodel.ContractThrift,
-				Role:       contractmodel.RoleProvider,
-				FilePath:   filePath,
-				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
-				Origin:      basetypes.OriginTextMatched,
+				ID:       contractID,
+				Type:     contractmodel.ContractThrift,
+				Role:     contractmodel.RoleProvider,
+				FilePath: filePath,
+				Meta:     map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
+				Origin:   basetypes.OriginTextMatched,
 			})
 		}
 	}
@@ -163,14 +163,14 @@ func thriftMethodConsumers(
 		seen[key] = struct{}{}
 		contractID := contractmodel.MakeContractID(contractmodel.ContractThrift, methodName, methodName, serviceName, "")
 		out = append(out, contractmodel.Contract{
-			ID:         contractID,
-			Type:       contractmodel.ContractThrift,
-			Role:       contractmodel.RoleConsumer,
-			SymbolID:   symbolID,
-			FilePath:   filePath,
-			Line:       lineNum,
-			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
-			Origin:      basetypes.OriginTextMatched,
+			ID:       contractID,
+			Type:     contractmodel.ContractThrift,
+			Role:     contractmodel.RoleConsumer,
+			SymbolID: symbolID,
+			FilePath: filePath,
+			Line:     lineNum,
+			Meta:     map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
+			Origin:   basetypes.OriginTextMatched,
 		})
 	}
 	return out

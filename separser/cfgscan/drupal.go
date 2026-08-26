@@ -57,12 +57,12 @@ func (e *DrupalExtractor) Extract(ctx context.Context, filePath string, src []by
 			meta[basetypes.MetaPathParams] = paramNames
 		}
 		out = append(out, contractmodel.Contract{
-			ID:         contractID,
-			Type:       contractmodel.ContractHTTP,
-			Role:       contractmodel.RoleProvider,
-			FilePath:   filePath,
-			Meta:       meta,
-			Origin:      basetypes.OriginTextMatched,
+			ID:       contractID,
+			Type:     contractmodel.ContractHTTP,
+			Role:     contractmodel.RoleProvider,
+			FilePath: filePath,
+			Meta:     meta,
+			Origin:   basetypes.OriginTextMatched,
 		})
 	}
 

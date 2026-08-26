@@ -65,7 +65,7 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	store.AddNodeContext(context.Background(), decoy)
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: caller.ID, To: "alpha-module", Kind: basetypes.EdgeImports,
-		SourceFile: "app/Main.kt", Source: basetypes.SourceLocal, Alias: "runService",
+		SourceFile: "app/Main.kt", TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "runService",
 		Meta: map[string]any{
 			basetypes.MetaImportedName: "execute",
 			basetypes.MetaImportPath:   "alpha",
@@ -82,7 +82,7 @@ func TestResolveLocalImportAliasByPath(t *testing.T) {
 	require.True(t, mustResolveEdge(t, New(store), ctx, call))
 	require.Equal(t, wanted.ID, call.To)
 	require.NotEqual(t, decoy.ID, call.To)
-	require.False(t, basetypes.IsExternalSource(call.Source))
+	require.False(t, basetypes.IsExternalEdge(call))
 	require.Equal(t, basetypes.OriginASTResolved, call.Origin)
 }
 
@@ -97,14 +97,14 @@ func TestResolveLocalImportAliasThroughReExport(t *testing.T) {
 	}
 	require.NoError(t, store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: caller.ID, To: barrel.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath,
-		Source: basetypes.SourceLocal, Alias: "run", Meta: map[string]any{
+		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{
 			basetypes.MetaImportedName: "run", basetypes.MetaImportPath: "./index",
 		},
 	}))
 	reexportTarget := basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "run", Language: basetypes.LanguageTypeScript, IsResolved: false}.ToNodeID()
 	require.NoError(t, store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: barrel.ID, To: reexportTarget, Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath,
-		Source: basetypes.SourceLocal, Alias: "run", Meta: map[string]any{
+		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{
 			basetypes.MetaImportPath: "./service", basetypes.MetaImportedName: "run",
 		},
 	}))
@@ -126,8 +126,8 @@ func TestResolveLocalImportAliasThroughWildcardReExport(t *testing.T) {
 	for _, node := range []*basetypes.Node{caller, barrel, targetFile, wanted} {
 		require.NoError(t, store.AddNodeContext(ctx, node))
 	}
-	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: caller.ID, To: barrel.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath, Source: basetypes.SourceLocal, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: "./index", basetypes.MetaImportedName: "run"}}))
-	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: barrel.ID, To: basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "*", Language: basetypes.LanguageTypeScript}.ToNodeID(), Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, Source: basetypes.SourceLocal, Alias: "*", Meta: map[string]any{basetypes.MetaImportPath: "./service", basetypes.MetaImportedName: "*"}}))
+	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: caller.ID, To: barrel.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: "./index", basetypes.MetaImportedName: "run"}}))
+	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: barrel.ID, To: basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "*", Language: basetypes.LanguageTypeScript}.ToNodeID(), Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "*", Meta: map[string]any{basetypes.MetaImportPath: "./service", basetypes.MetaImportedName: "*"}}))
 	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, basetypes.EdgeCalls, caller.FilePath, 3)
 	require.NoError(t, store.AddEdgeContext(ctx, call))
 	resolver := New(store)
@@ -148,14 +148,14 @@ func TestResolveLocalImportAliasThroughAmbiguousReExport(t *testing.T) {
 	}
 	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{
 		From: caller.ID, To: barrel.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath,
-		Source: basetypes.SourceLocal, Alias: "run", Meta: map[string]any{
+		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{
 			basetypes.MetaImportedName: "run", basetypes.MetaImportPath: "./index",
 		},
 	}))
 	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{
 		From: barrel.ID,
 		To:   basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "run", Language: basetypes.LanguageTypeScript}.ToNodeID(),
-		Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, Source: basetypes.SourceLocal, Alias: "run",
+		Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run",
 		Meta: map[string]any{basetypes.MetaImportPath: "./service", basetypes.MetaImportedName: "run"},
 	}))
 	call := basetypes.MakeEdge(caller.ID, basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "run", Language: basetypes.LanguageTypeScript}, basetypes.EdgeCalls, caller.FilePath, 3)
@@ -176,12 +176,12 @@ func TestResolveLocalImportAliasThroughCyclicReExport(t *testing.T) {
 	for _, node := range []*basetypes.Node{caller, first, second} {
 		require.NoError(t, store.AddNodeContext(ctx, node))
 	}
-	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: caller.ID, To: first.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath, Source: basetypes.SourceLocal, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: "./first", basetypes.MetaImportedName: "run"}}))
+	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: caller.ID, To: first.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: "./first", basetypes.MetaImportedName: "run"}}))
 	addReExport := func(from, importPath string) {
 		t.Helper()
 		require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{
 			From: from, To: basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: importPath, Name: "run", Language: basetypes.LanguageTypeScript}.ToNodeID(),
-			Kind: basetypes.EdgeReExports, SourceFile: map[string]string{first.ID: first.FilePath, second.ID: second.FilePath}[from], Source: basetypes.SourceLocal, Alias: "run",
+			Kind: basetypes.EdgeReExports, SourceFile: map[string]string{first.ID: first.FilePath, second.ID: second.FilePath}[from], TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run",
 			Meta: map[string]any{basetypes.MetaImportPath: importPath, basetypes.MetaImportedName: "run"},
 		}))
 	}
@@ -206,9 +206,9 @@ func TestResolveLocalImportAliasThroughAmbiguousReExportSources(t *testing.T) {
 	for _, node := range []*basetypes.Node{caller, barrel, aFile, bFile, aRun, bRun} {
 		require.NoError(t, store.AddNodeContext(ctx, node))
 	}
-	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: caller.ID, To: barrel.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath, Source: basetypes.SourceLocal, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: "./index", basetypes.MetaImportedName: "run"}}))
+	require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: caller.ID, To: barrel.ID, Kind: basetypes.EdgeImports, SourceFile: caller.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: "./index", basetypes.MetaImportedName: "run"}}))
 	add := func(importPath string) {
-		require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: barrel.ID, To: basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: importPath, Name: "run", Language: basetypes.LanguageTypeScript}.ToNodeID(), Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, Source: basetypes.SourceLocal, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: importPath, basetypes.MetaImportedName: "run"}}))
+		require.NoError(t, store.AddEdgeContext(ctx, &basetypes.Edge{From: barrel.ID, To: basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: importPath, Name: "run", Language: basetypes.LanguageTypeScript}.ToNodeID(), Kind: basetypes.EdgeReExports, SourceFile: barrel.FilePath, TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "run", Meta: map[string]any{basetypes.MetaImportPath: importPath, basetypes.MetaImportedName: "run"}}))
 	}
 	add("./a")
 	add("./b")

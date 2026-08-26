@@ -12,7 +12,7 @@ func TestAppend_WritesContractNodeAndRouteDispatchesEdge(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-	SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Origin: basetypes.OriginTextMatched,
+		SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
 
@@ -30,7 +30,7 @@ func TestAppendIsIdempotentForRepeatedProviderFacts(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	contract := contractmodel.Contract{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-	SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Origin: basetypes.OriginTextMatched,
+		SymbolID: "handler", FilePath: "app.go", Language: basetypes.LanguageGo, Line: 7, Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}
 	Append(result, []contractmodel.Contract{contract})
@@ -89,7 +89,7 @@ func TestAppendPreservesParserRouteProvides(t *testing.T) {
 	}
 	contract := contractmodel.Contract{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-	SymbolID: "handler", FilePath: "routes.go", Language: basetypes.LanguageGo, Line: 3, Origin: basetypes.OriginTextMatched,
+		SymbolID: "handler", FilePath: "routes.go", Language: basetypes.LanguageGo, Line: 3, Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}
 
@@ -119,7 +119,7 @@ func TestAppendDeduplicatesProviderFactsWithDifferentMetadata(t *testing.T) {
 
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-	SymbolID: "handler", FilePath: "contract.go", Language: basetypes.LanguageGo, Line: 9, Origin: basetypes.OriginTextMatched,
+		SymbolID: "handler", FilePath: "contract.go", Language: basetypes.LanguageGo, Line: 9, Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
 
@@ -136,7 +136,7 @@ func TestAppend_WritesUnresolvedRouteDispatch(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-	FilePath: "routes.go", Line: 4, Origin: basetypes.OriginTextMatched,
+		FilePath: "routes.go", Line: 4, Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{
 			basetypes.MetaPath:          "/users",
 			basetypes.MetaMethod:        "GET",
@@ -167,7 +167,7 @@ func TestAppend_SkipsEdgeWhenSymbolMissing(t *testing.T) {
 	result := &basetypes.ExtractionResult{}
 	Append(result, []contractmodel.Contract{{
 		ID: "env::DATABASE_URL", Type: contractmodel.ContractEnv, Role: contractmodel.RoleConsumer,
-	FilePath: "app.go", Origin: basetypes.OriginTextMatched,
+		FilePath: "app.go", Origin: basetypes.OriginTextMatched,
 	}})
 
 	require.Len(t, result.Nodes, 1)
@@ -178,7 +178,7 @@ func TestAppend_WritesConsumerEdge(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "client", Kind: basetypes.KindFunction}}}
 	Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleConsumer,
-	SymbolID: "client", FilePath: "client.go", Line: 11, Origin: basetypes.OriginTextMatched,
+		SymbolID: "client", FilePath: "client.go", Line: 11, Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
 

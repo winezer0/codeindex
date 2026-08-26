@@ -1,5 +1,7 @@
 # Source 移除与 Resolver 解析模型优化方案
 
+> 实施状态：已完成（2026-08-27）。Node.Source、Edge.Source、旧常量、兼容投影和 SQLite 旧列均已删除；四模块全量测试、vet、存储 parity 与真实样例验收通过。索引需要重建，不提供旧数据迁移。
+
 ## 一、结论
 
 现有 `Node.Source` 和 `Edge.Source` 应移除，但不能只删除字段。二者复用了同一组常量，却描述不同主体：

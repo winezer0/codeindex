@@ -46,11 +46,11 @@ void api_handler(const char* cmd) { system(cmd); }
 	node, err := store.GetNodeContext(ctx, target.ID)
 	require.NoError(t, err)
 	require.NotNil(t, node)
-	require.NotEqual(t, basetypes.SourceStd, node.Source, "local system must not become a standard-library external node")
+	require.NotEqual(t, basetypes.ModuleStandardLibrary, node.ModuleClass, "local system must not become a standard-library external node")
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls || edge.To != target.ID {
 			continue
 		}
-		require.NotEqual(t, basetypes.SourceStd, edge.Source, "local system call must not carry standard-library provenance")
+		require.NotEqual(t, basetypes.ModuleStandardLibrary, edge.TargetModuleClass, "local system call must not carry standard-library provenance")
 	}
 }

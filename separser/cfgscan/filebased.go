@@ -47,12 +47,12 @@ func (e *FileBasedExtractor) Extract(ctx context.Context, filePath string, src [
 		meta[basetypes.MetaPathParams] = paramNames
 	}
 	return []contractmodel.Contract{{
-		ID:         contractID,
-		Type:       contractmodel.ContractHTTP,
-		Role:       contractmodel.RoleProvider,
-		FilePath:   filePath,
-		Line:       1,
-		Meta:       meta,
+		ID:       contractID,
+		Type:     contractmodel.ContractHTTP,
+		Role:     contractmodel.RoleProvider,
+		FilePath: filePath,
+		Line:     1,
+		Meta:     meta,
 		Origin:   basetypes.OriginTextMatched,
 	}}
 }

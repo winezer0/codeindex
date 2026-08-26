@@ -55,7 +55,7 @@ func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
 	node := &basetypes.Node{
 		ID: nodeID, Kind: basetypes.KindMethod, Name: "Query",
 		TypeName: "Request", Language: basetypes.LanguageGo,
-		Source: basetypes.SourceStd, Meta: map[string]any{basetypes.MetaBuiltin: true},
+		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Meta: map[string]any{basetypes.MetaBuiltin: true},
 	}
 	if err := store.AddNodeContext(ctx, node); err != nil {
 		t.Fatal(err)

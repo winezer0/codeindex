@@ -99,7 +99,7 @@ func TestCrossRepoCall_SameWorkspace(t *testing.T) {
 	g.AddNodeContext(context.Background(), caller)
 
 	// Cross-repo call edge
-	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", PkgName: "pkg", Ecosys: basetypes.SourceDep, IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, SourceFile: "pkg/main.go"}
+	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", PkgName: "pkg", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, SourceFile: "pkg/main.go"}
 	g.AddEdgeContext(context.Background(), edge)
 
 	cr := mustNewCrossRepoResolver(t, g)
@@ -124,7 +124,7 @@ func TestCrossRepoCall_DifferentWorkspace(t *testing.T) {
 	caller := &basetypes.Node{ID: "repo_b/pkg.Caller", Kind: basetypes.KindFunction, Name: "Caller", FilePath: "pkg/main.go", PkgName: "repo_b", WorkspaceID: "ws-b"}
 	g.AddNodeContext(context.Background(), caller)
 
-	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", PkgName: "pkg", Ecosys: basetypes.SourceDep, IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, SourceFile: "pkg/main.go"}
+	edge := &basetypes.Edge{From: "repo_b/pkg.Caller", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", PkgName: "pkg", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, SourceFile: "pkg/main.go"}
 	g.AddEdgeContext(context.Background(), edge)
 
 	cr := mustNewCrossRepoResolver(t, g)

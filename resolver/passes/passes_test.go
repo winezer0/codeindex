@@ -270,11 +270,12 @@ func TestSynthesizeExternalCalls_UsesEdgeSource(t *testing.T) {
 		IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{
-		From:       "fn",
-		To:         toID,
-		Kind:       basetypes.EdgeCalls,
-		Source:     basetypes.SourceStd,
-		SourceFile: "main.go",
+		From:              "fn",
+		To:                toID,
+		Kind:              basetypes.EdgeCalls,
+		TargetModuleClass: basetypes.ModuleStandardLibrary,
+		ResolutionState:   basetypes.ResolutionExternal,
+		SourceFile:        "main.go",
 	}
 	g.AddEdgeContext(context.Background(), edge)
 
@@ -294,7 +295,7 @@ func TestSynthesizeExternalCallsWithFilterRemovesRelatedDataflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Println", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
-	call := &basetypes.Edge{From: "fn", To: target, Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, SourceFile: "main.go", Line: 10}
+	call := &basetypes.Edge{From: "fn", To: target, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, SourceFile: "main.go", Line: 10}
 	arg := &basetypes.Edge{From: "arg", To: target, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10}
 	returns := &basetypes.Edge{From: target, To: "result", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 10, Meta: map[string]any{basetypes.MetaReturnsToCall: true}}
 	ambiguousArg := &basetypes.Edge{From: "other-arg", To: "other-target", Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10}
@@ -404,7 +405,7 @@ func TestSynthesizeExternalCalls_MaterializesUnresolvedStdlibImportTarget(t *tes
 	}
 	edge := &basetypes.Edge{
 		From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls,
-		Source: basetypes.SourceImport, SourceFile: "main.go",
+		ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, SourceFile: "main.go",
 	}
 	g.AddEdgeContext(context.Background(), edge)
 
@@ -514,11 +515,12 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 		IsResolved: false,
 	}.ToNodeID()
 	edge := &basetypes.Edge{
-		From:       caller.ID,
-		To:         toID,
-		Kind:       basetypes.EdgeCalls,
-		Source:     basetypes.SourceDep,
-		SourceFile: "main.go",
+		From:              caller.ID,
+		To:                toID,
+		Kind:              basetypes.EdgeCalls,
+		TargetModuleClass: basetypes.ModuleDependency,
+		ResolutionState:   basetypes.ResolutionExternal,
+		SourceFile:        "main.go",
 	}
 	g.AddEdgeContext(context.Background(), edge)
 
@@ -580,12 +582,13 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 		IsResolved: true,
 	}.ToNodeID()
 	edge := &basetypes.Edge{
-		From:       "fn",
-		To:         toID,
-		Kind:       basetypes.EdgeCalls,
-		Source:     basetypes.SourceStd,
-		SourceFile: "main.go",
-		Origin:     basetypes.OriginASTResolved,
+		From:              "fn",
+		To:                toID,
+		Kind:              basetypes.EdgeCalls,
+		TargetModuleClass: basetypes.ModuleStandardLibrary,
+		ResolutionState:   basetypes.ResolutionExternal,
+		SourceFile:        "main.go",
+		Origin:            basetypes.OriginASTResolved,
 	}
 	g.AddEdgeContext(context.Background(), edge)
 
@@ -644,18 +647,19 @@ func TestSynthesizeExternalCalls_RetargetsStructuredStdlibReceiverCall(t *testin
 	}.ToNodeID()
 	materialized := &basetypes.Node{
 		ID:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, IsResolved: true}.ToNodeID(),
-		Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", Source: basetypes.SourceStd,
+		Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter", Language: basetypes.LanguageGo, ScopeID: scopeID, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
 	}
 	if err := g.AddNodeContext(ctx, materialized); err != nil {
 		t.Fatal(err)
 	}
 	edge := &basetypes.Edge{
-		From:       caller.ID,
-		To:         withoutScope,
-		Kind:       basetypes.EdgeCalls,
-		Source:     basetypes.SourceStd,
-		SourceFile: "main.go",
-		Origin:     basetypes.OriginASTResolved,
+		From:              caller.ID,
+		To:                withoutScope,
+		Kind:              basetypes.EdgeCalls,
+		TargetModuleClass: basetypes.ModuleStandardLibrary,
+		ResolutionState:   basetypes.ResolutionExternal,
+		SourceFile:        "main.go",
+		Origin:            basetypes.OriginASTResolved,
 	}
 	if err := g.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
@@ -875,7 +879,6 @@ func TestGuardCrossPackageCalls_IgnoresCanonicalExternalImportTargets(t *testing
 		Name:       "fmt",
 		PkgName:    "fmt",
 		Language:   basetypes.LanguageGo,
-		Ecosys:     basetypes.SourceStd,
 		IsResolved: true,
 	}.ToNodeID()
 	g.AddEdgeContext(context.Background(), &basetypes.Edge{From: "imp", To: externalImportTo, Kind: basetypes.EdgeImports, SourceFile: "main.go"})

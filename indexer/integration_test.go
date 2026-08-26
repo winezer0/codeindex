@@ -129,7 +129,7 @@ func helper() {}
 	require.NotNil(t, call, "main call edge must be retained")
 	assert.True(t, basetypes.IsUnresolvedTarget(call.To), "name-only cross-file call must remain unresolved")
 	assert.NotNil(t, call.Meta[basetypes.MetaCandidateEvidence])
-	assert.False(t, basetypes.IsExternalSource(call.Source))
+	assert.False(t, basetypes.IsExternalEdge(call))
 }
 
 // TestIndexCtx_PackageIndex verifies package name index construction and import resolution.

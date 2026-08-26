@@ -105,14 +105,14 @@ func TestSynthesizeExternalCallsPersistsCanonicalAttributes(t *testing.T) {
 	}.ToNodeID()
 	if err := store.AddNodeContext(ctx, &basetypes.Node{
 		ID: target, Kind: basetypes.KindMethod, Name: "Write", PkgName: "net/http", TypeName: "ResponseWriter",
-		Language: basetypes.LanguageGo, Source: basetypes.SourceStd,
+		Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
 		Meta: map[string]any{basetypes.MetaSynthetic: true, basetypes.MetaExternalCall: true},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.AddEdgeContext(ctx, &basetypes.Edge{
 		From: "caller", To: target, Kind: basetypes.EdgeCalls, SourceFile: "main.go",
-		Source: basetypes.SourceStd, Origin: basetypes.OriginTextMatched,
+		TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginTextMatched,
 	}); err != nil {
 		t.Fatal(err)
 	}

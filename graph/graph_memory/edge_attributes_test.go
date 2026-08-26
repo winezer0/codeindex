@@ -16,14 +16,15 @@ func TestPersistEdgeAttributesKeepsLiveEdgeChanges(t *testing.T) {
 	if err := store.AddEdgeContext(ctx, edge); err != nil {
 		t.Fatal(err)
 	}
-	edge.Source = basetypes.SourceDep
+	edge.TargetModuleClass = basetypes.ModuleDependency
+	edge.ResolutionState = basetypes.ResolutionExternal
 	edge.Origin = basetypes.OriginLSPResolved
 	edge.Meta = map[string]any{"reason": "resolved"}
 	if err := store.PersistEdgeAttributesContext(ctx, edge); err != nil {
 		t.Fatal(err)
 	}
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Source != basetypes.SourceDep || got.Origin != basetypes.OriginLSPResolved || got.Meta["reason"] != "resolved" {
+	if got.TargetModuleClass != basetypes.ModuleDependency || got.ResolutionState != basetypes.ResolutionExternal || got.Origin != basetypes.OriginLSPResolved || got.Meta["reason"] != "resolved" {
 		t.Fatalf("live edge attributes = %#v", got)
 	}
 }

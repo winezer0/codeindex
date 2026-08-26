@@ -79,7 +79,7 @@ func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.
 		return
 	}
 	target := basetypes.ParseUnifiedNodeID(edge.To)
-	if target.NodeKind != basetypes.KindModule || !basetypes.IsExternalSource(target.Ecosys) {
+	if target.NodeKind != basetypes.KindModule || !basetypes.IsExternalEdge(edge) {
 		return
 	}
 	require.Failf(t, "contains edge must not target external module", "%s: %s", lang, weakOriginSample(edge))

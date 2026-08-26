@@ -162,14 +162,14 @@ func makeGoHTTPConsumer(filePath string, lines []string, nodes []*basetypes.Node
 		meta[basetypes.MetaPathParams] = params
 	}
 	return contractmodel.Contract{
-		ID:         contractID,
-		Type:       contractmodel.ContractHTTP,
-		Role:       contractmodel.RoleConsumer,
-		SymbolID:   contractmodel.FindEnclosingSymbol(nodes, line),
-		FilePath:   filePath,
-		Language:   basetypes.LanguageGo,
-		Line:       line,
-		Meta:       meta,
+		ID:       contractID,
+		Type:     contractmodel.ContractHTTP,
+		Role:     contractmodel.RoleConsumer,
+		SymbolID: contractmodel.FindEnclosingSymbol(nodes, line),
+		FilePath: filePath,
+		Language: basetypes.LanguageGo,
+		Line:     line,
+		Meta:     meta,
 		Origin:   basetypes.OriginTextMatched,
 	}
 }

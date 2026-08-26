@@ -610,10 +610,10 @@ func TestResolveAll_PreservesStructuredStdlibReceiverCall(t *testing.T) {
 		},
 		[]*basetypes.Edge{
 			{
-				From:   "fn_caller",
-				To:     targetID,
-				Kind:   basetypes.EdgeCalls,
-				Source: basetypes.SourceStd,
+				From:              "fn_caller",
+				To:                targetID,
+				Kind:              basetypes.EdgeCalls,
+				TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
 				Origin: basetypes.OriginASTResolved,
 			},
 		},

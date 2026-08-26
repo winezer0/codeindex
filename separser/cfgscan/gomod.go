@@ -67,7 +67,7 @@ func (e *GoModExtractor) Extract(ctx context.Context, filePath string, src []byt
 			out = append(out, contractmodel.Contract{
 				ID: contractID, Type: contractmodel.ContractDependency, Role: contractmodel.RoleConsumer,
 				FilePath: filePath, Meta: map[string]any{basetypes.MetaModule: modulePath, basetypes.MetaVersion: version},
-				Origin:      basetypes.OriginTextMatched,
+				Origin: basetypes.OriginTextMatched,
 			})
 		}
 	}

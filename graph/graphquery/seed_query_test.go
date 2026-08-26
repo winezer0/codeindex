@@ -125,7 +125,7 @@ func TestSeedQueryHonorsTraversalDepthBudget(t *testing.T) {
 
 func TestSeedQueryBuildsSQLCallChainFromImportBoundSeed(t *testing.T) {
 	graph := newSeedContextGraph()
-	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.SourceStd)
+	method := seedMethod("sql-query", "database/sql.DB.QueryContext", "database/sql", "DB", basetypes.ModuleStandardLibrary)
 	sink := canonicalSeedNode(&basetypes.Node{ID: "sql-sink", Kind: basetypes.KindFunction, Name: "Exec", WorkspaceID: seedScope().WorkspaceID, ScopeID: seedScope().ScopeID, ProjectID: "app", RepoPrefix: "repo", Language: basetypes.LanguageGo})
 	graph.AddNodeContext(context.Background(), method)
 	graph.AddNodeContext(context.Background(), sink)

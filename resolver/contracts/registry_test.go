@@ -16,7 +16,7 @@ func TestBuildRegistryUsesCanonicalContractIDAndScopedEdgeSymbol(t *testing.T) {
 	result := &basetypes.ExtractionResult{Nodes: []*basetypes.Node{{ID: "handler", Kind: basetypes.KindFunction}}}
 	synthesis.Append(result, []contractmodel.Contract{{
 		ID: "http::GET::/users", Type: contractmodel.ContractHTTP, Role: contractmodel.RoleProvider,
-	SymbolID: "handler", FilePath: "app.go", Line: 3, Origin: basetypes.OriginTextMatched,
+		SymbolID: "handler", FilePath: "app.go", Line: 3, Origin: basetypes.OriginTextMatched,
 		Meta: map[string]any{basetypes.MetaPath: "/users", basetypes.MetaMethod: "GET"},
 	}})
 	var contractNode *basetypes.Node

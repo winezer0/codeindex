@@ -66,10 +66,10 @@ func TestBuildParserContextUsesPhase0ModuleHints(t *testing.T) {
 	require.Equal(t, "src/app", pc.Module.PathAliases["@app"])
 
 	em := &tsemitter.NodeEmitter{Context: pc}
-	path, source := em.ApplyImportContext("@app/util", basetypes.SourceImport)
+	path, moduleClass := em.ApplyImportContext("@app/util", basetypes.ModuleUnknown)
 	require.Equal(t, "src/app/util", path)
-	require.Equal(t, basetypes.SourceLocal, source)
-	require.Equal(t, basetypes.SourceImport, pc.ClassifyImportSource("github.com/acme/lib/pkg"))
+	require.Equal(t, basetypes.ModuleLocalProject, moduleClass)
+	require.Equal(t, basetypes.ModuleUnknown, pc.ClassifyImportModule("github.com/acme/lib/pkg"))
 }
 
 func TestBuildParserContextUsesMinimalPrecontext(t *testing.T) {

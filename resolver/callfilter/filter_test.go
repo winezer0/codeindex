@@ -137,8 +137,8 @@ func TestMatchCallRejectsNonCallAndNonExternalTargets(t *testing.T) {
 		edge *basetypes.Edge
 	}{
 		{name: "nil edge"},
-		{name: "non call", edge: &basetypes.Edge{Kind: basetypes.EdgeReferences, Source: basetypes.SourceStd, To: basetypes.ToNode{Name: "Printf", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()}},
-		{name: "unrelated external", edge: &basetypes.Edge{Kind: basetypes.EdgeCalls, Source: basetypes.SourceUnknown, To: basetypes.ToNode{Name: "Write", PkgName: "net/http", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()}},
+		{name: "non call", edge: &basetypes.Edge{Kind: basetypes.EdgeReferences, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, To: basetypes.ToNode{Name: "Printf", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()}},
+		{name: "unrelated external", edge: &basetypes.Edge{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, To: basetypes.ToNode{Name: "Write", PkgName: "net/http", Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -219,7 +219,6 @@ func TestEmbeddedRulesMatchParserSpecificTargets(t *testing.T) {
 		name   string
 		target basetypes.ToNode
 		meta   map[string]any
-		source string
 		rule   string
 	}{
 		{
@@ -241,7 +240,7 @@ func TestEmbeddedRulesMatchParserSpecificTargets(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, Source: test.source, To: test.target.ToNodeID(), Meta: test.meta}
+			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, To: test.target.ToNodeID(), Meta: test.meta}
 			match, matched := filter.MatchCall(edge)
 			if !matched || match.RuleID != test.rule {
 				t.Fatalf("match = %#v, matched = %v, want rule %q", match, matched, test.rule)

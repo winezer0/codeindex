@@ -48,12 +48,12 @@ func extractProtoProviders(filePath, text string) []contractmodel.Contract {
 		for _, methodName := range parseProtoMethods(service.body) {
 			contractID := contractmodel.MakeContractID(contractmodel.ContractGRPC, methodName, methodName, service.name, "")
 			out = append(out, contractmodel.Contract{
-				ID:         contractID,
-				Type:       contractmodel.ContractGRPC,
-				Role:       contractmodel.RoleProvider,
-				FilePath:   filePath,
-				Meta:       map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
-				Origin:      basetypes.OriginTextMatched,
+				ID:       contractID,
+				Type:     contractmodel.ContractGRPC,
+				Role:     contractmodel.RoleProvider,
+				FilePath: filePath,
+				Meta:     map[string]any{basetypes.MetaService: service.name, basetypes.MetaMethod: methodName},
+				Origin:   basetypes.OriginTextMatched,
 			})
 		}
 	}
@@ -104,14 +104,14 @@ func (e *GRPCExtractor) extractServerRegistrations(ctx context.Context, lang, fi
 		symbolID := contractmodel.FindEnclosingSymbol(fileNodes, lineNum)
 		contractID := contractmodel.MakeContractID(contractmodel.ContractGRPC, serviceName, "Register", serviceName, "")
 		out = append(out, contractmodel.Contract{
-			ID:         contractID,
-			Type:       contractmodel.ContractGRPC,
-			Role:       contractmodel.RoleProvider,
-			SymbolID:   symbolID,
-			FilePath:   filePath,
-			Line:       lineNum,
-			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaKind: basetypes.SubKindRegistration},
-			Origin:      basetypes.OriginTextMatched,
+			ID:       contractID,
+			Type:     contractmodel.ContractGRPC,
+			Role:     contractmodel.RoleProvider,
+			SymbolID: symbolID,
+			FilePath: filePath,
+			Line:     lineNum,
+			Meta:     map[string]any{basetypes.MetaService: serviceName, basetypes.MetaKind: basetypes.SubKindRegistration},
+			Origin:   basetypes.OriginTextMatched,
 		})
 	}
 	return out
@@ -195,14 +195,14 @@ func grpcMethodConsumers(
 		seen[key] = struct{}{}
 		contractID := contractmodel.MakeContractID(contractmodel.ContractGRPC, methodName, methodName, serviceName, "")
 		out = append(out, contractmodel.Contract{
-			ID:         contractID,
-			Type:       contractmodel.ContractGRPC,
-			Role:       contractmodel.RoleConsumer,
-			SymbolID:   symbolID,
-			FilePath:   filePath,
-			Line:       lineNum,
-			Meta:       map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
-			Origin:      basetypes.OriginTextMatched,
+			ID:       contractID,
+			Type:     contractmodel.ContractGRPC,
+			Role:     contractmodel.RoleConsumer,
+			SymbolID: symbolID,
+			FilePath: filePath,
+			Line:     lineNum,
+			Meta:     map[string]any{basetypes.MetaService: serviceName, basetypes.MetaMethod: methodName},
+			Origin:   basetypes.OriginTextMatched,
 		})
 	}
 	return out

@@ -208,7 +208,7 @@ func TestFindReachableSinksReportsUnresolvedImportBoundary(t *testing.T) {
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
 	graph.AddBatchContext(ctx, []*basetypes.Node{root, handler}, []*basetypes.Edge{
 		{From: root.ID, To: handler.ID, Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
-		{From: handler.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport, Origin: basetypes.OriginASTResolved, Meta: map[string]any{
+		{From: handler.ID, To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, Origin: basetypes.OriginASTResolved, Meta: map[string]any{
 			basetypes.MetaImportPath: "os/exec", basetypes.MetaImportedName: "Command",
 		}},
 	})
@@ -273,7 +273,7 @@ func TestFindCalleesReportsUnresolvedBoundary(t *testing.T) {
 	target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Command", PkgName: "os/exec", Language: basetypes.LanguageGo, IsResolved: false}
 	graph := graph_memory.New()
 	graph.AddBatchContext(ctx, []*basetypes.Node{{ID: "root", Kind: basetypes.KindFunction, Name: "root"}}, []*basetypes.Edge{{
-		From: "root", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceImport,
+		From: "root", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport,
 		Meta: map[string]any{basetypes.MetaImportPath: "os/exec", basetypes.MetaImportedName: "Command"},
 	}})
 	svc, err := NewService(graph)

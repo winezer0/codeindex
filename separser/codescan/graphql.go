@@ -58,12 +58,12 @@ func extractGraphQLProviders(filePath, text string) []contractmodel.Contract {
 			fieldName := body[fieldMatch[2]:fieldMatch[3]]
 			contractID := contractmodel.MakeContractID(contractmodel.ContractGraphQL, fieldName, fieldName, typeName, "")
 			out = append(out, contractmodel.Contract{
-				ID:         contractID,
-				Type:       contractmodel.ContractGraphQL,
-				Role:       contractmodel.RoleProvider,
-				FilePath:   filePath,
-				Meta:       map[string]any{basetypes.MetaType: typeName, basetypes.MetaField: fieldName},
-				Origin:      basetypes.OriginTextMatched,
+				ID:       contractID,
+				Type:     contractmodel.ContractGraphQL,
+				Role:     contractmodel.RoleProvider,
+				FilePath: filePath,
+				Meta:     map[string]any{basetypes.MetaType: typeName, basetypes.MetaField: fieldName},
+				Origin:   basetypes.OriginTextMatched,
 			})
 		}
 	}
@@ -87,14 +87,14 @@ func extractGraphQLConsumers(filePath, text string, lines []string, fileNodes []
 		for _, fieldName := range fields {
 			contractID := contractmodel.MakeContractID(contractmodel.ContractGraphQL, fieldName, fieldName, opKind, "")
 			out = append(out, contractmodel.Contract{
-				ID:         contractID,
-				Type:       contractmodel.ContractGraphQL,
-				Role:       contractmodel.RoleConsumer,
-				SymbolID:   symbolID,
-				FilePath:   filePath,
-				Line:       lineNum,
-				Meta:       map[string]any{basetypes.MetaOperation: opName, basetypes.MetaType: opKind, basetypes.MetaField: fieldName},
-				Origin:      basetypes.OriginTextMatched,
+				ID:       contractID,
+				Type:     contractmodel.ContractGraphQL,
+				Role:     contractmodel.RoleConsumer,
+				SymbolID: symbolID,
+				FilePath: filePath,
+				Line:     lineNum,
+				Meta:     map[string]any{basetypes.MetaOperation: opName, basetypes.MetaType: opKind, basetypes.MetaField: fieldName},
+				Origin:   basetypes.OriginTextMatched,
 			})
 		}
 	}

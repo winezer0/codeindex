@@ -67,7 +67,7 @@ func benchmarkCallGraph(b *testing.B) *graph_memory.Graph {
 		}
 		target := basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: symbol, PkgName: packageName, Language: basetypes.LanguageGo, IsResolved: true}.ToNodeID()
 		if err := g.AddEdgeContext(ctx, &basetypes.Edge{
-			From: caller, To: target, Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd,
+			From: caller, To: target, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal,
 			SourceFile: "bench.go", Line: i + 1,
 		}); err != nil {
 			b.Fatal(err)

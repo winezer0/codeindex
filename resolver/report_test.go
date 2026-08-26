@@ -15,8 +15,8 @@ func TestBuildResolutionReport(t *testing.T) {
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "text_match"}})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaSpeculative: true, basetypes.MetaResolverReason: "speculative_dispatch"}})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "external_text_match"}})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, Source: basetypes.SourceDep})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "external_text_match"}})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal})
 
 	report := mustBuildResolutionReport(t, graph)
 	require.Equal(t, 4, report.TotalRelations)
