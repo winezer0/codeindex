@@ -9,10 +9,13 @@ import (
 func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) (bool, error) {
 	receiverType := edgeReceiverType(e)
 	mode := receiverConstraintModeOf(e)
-	if mode == receiverConstraintSoft {
-		candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))
-		annotateCandidateEvidence(e, candidates, "receiver_type", basetypes.ResolverReasonAmbiguousFallback, "", methodName)
-		return true, nil
+	if receiverType != "" && mode != receiverConstraintHard {
+		if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.source == basetypes.SourceStd {
+			return r.resolveExternalMethod(ctx, e, spec)
+		}
+	}
+	if receiverType != "" && mode != receiverConstraintHard {
+		return false, nil
 	}
 	if receiverType == "" {
 		receiverType = r.inferReceiverVariableType(ctx, e, methodName)
@@ -54,11 +57,26 @@ func hasReceiverHint(e *basetypes.Edge) bool {
 
 func receiverEvidenceSource(e *basetypes.Edge) string {
 	if e != nil && e.Meta != nil {
+		if evidence, ok := e.Meta[basetypes.MetaReceiverEvidence].(string); ok {
+			switch strings.TrimSpace(evidence) {
+			case basetypes.ReceiverEvidenceExplicit, basetypes.ReceiverEvidenceTyped, basetypes.ReceiverEvidenceNone:
+				return strings.TrimSpace(evidence)
+			}
+		}
 		if source, ok := e.Meta[basetypes.MetaReceiverTypeSource].(string); ok && strings.TrimSpace(source) != "" {
-			return strings.TrimSpace(source)
+			switch strings.TrimSpace(source) {
+			case basetypes.ReceiverEvidenceExplicitAnnotation:
+				return basetypes.ReceiverEvidenceExplicit
+			case basetypes.ReceiverEvidenceTypedBinding:
+				return basetypes.ReceiverEvidenceTyped
+			default:
+				return basetypes.ReceiverEvidenceNone
+			}
 		}
 	}
-	return basetypes.ReceiverEvidenceUnavailable
+	// Graphs written before receiver_evidence existed are treated as legacy
+	// typed evidence. New producers always write an explicit value.
+	return basetypes.ReceiverEvidenceTyped
 }
 
 func receiverConstraintIsStrong(e *basetypes.Edge) bool {

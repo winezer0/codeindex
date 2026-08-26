@@ -10,7 +10,6 @@ type receiverConstraintMode uint8
 
 const (
 	receiverConstraintInactive receiverConstraintMode = iota
-	receiverConstraintSoft
 	receiverConstraintHard
 )
 
@@ -28,13 +27,9 @@ func receiverConstraintModeOf(e *basetypes.Edge) receiverConstraintMode {
 		return receiverConstraintInactive
 	}
 	switch receiverEvidenceSource(e) {
-	case basetypes.ReceiverEvidenceExplicitAnnotation,
-		basetypes.ReceiverEvidenceTypedBinding,
-		basetypes.ReceiverEvidenceFactoryReturn,
-		basetypes.ReceiverEvidenceSemantic:
+	case basetypes.ReceiverEvidenceExplicit,
+		basetypes.ReceiverEvidenceTyped:
 		return receiverConstraintHard
-	case basetypes.ReceiverEvidenceWeakText:
-		return receiverConstraintSoft
 	default:
 		return receiverConstraintInactive
 	}
@@ -51,10 +46,6 @@ func receiverMatchedCandidate(ctx *ResolverContext, candidates []*basetypes.Node
 
 // receiverCandidateDecision ranks receiver candidates and rejects ties.
 func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Node, receiverType string, edge *basetypes.Edge) (*basetypes.Node, string) {
-	mode := receiverConstraintModeOf(edge)
-	if mode == receiverConstraintSoft {
-		return nil, ""
-	}
 	var best *basetypes.Node
 	bestRank := int(^uint(0) >> 1)
 	bestOrigin := ""
@@ -79,7 +70,9 @@ func receiverCandidateDecision(ctx *ResolverContext, candidates []*basetypes.Nod
 	return best, bestOrigin
 }
 
-// receiverCandidateRank applies exact receiver, Go embedding, and real relations.
+// receiverCandidateRank applies exact receiver matching and concrete-language
+// method-set relations. Interface constraints never reach this function
+// because the parser records them as none evidence.
 func receiverCandidateRank(ctx *ResolverContext, candidate *basetypes.Node, receiverType string, edge *basetypes.Edge) (int, string, bool) {
 	if candidate == nil {
 		return 0, "", false
