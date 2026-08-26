@@ -126,7 +126,14 @@ type RelationContext struct {
 	// SemanticSource identifies the provider that supplied semantic evidence.
 	SemanticSource string
 	// ResolverReason explains why a resolver classified or retained this edge.
-	ResolverReason   string
+	ResolverReason string
+	// CandidateNodeIDs contains only explicit resolver candidates. An unresolved
+	// endpoint is never inferred as a candidate.
+	CandidateNodeIDs []string
+	// CandidateEvidence preserves the resolver's auditable match evidence.
+	CandidateEvidence []basetypes.CandidateEvidence
+	// ResolutionState is derived from the persisted endpoint and candidate metadata.
+	ResolutionState  ResolutionState
 	Vias             []string
 	SourceFile       string
 	Line             int

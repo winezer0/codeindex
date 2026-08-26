@@ -54,6 +54,32 @@ func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
 	}
 }
 
+func TestEdgeInfoJSONPreservesResolutionCandidates(t *testing.T) {
+	input := EdgeInfo{
+		From: "import", To: "unresolved-module", Kind: basetypes.EdgeDependsOnModule,
+		ResolutionState: "potential", CandidateNodeIDs: []string{"module-a", "module-b"},
+		CandidateEvidence: []basetypes.CandidateEvidence{{
+			CandidateID: "module-a", MatchType: "module_identity", Reason: "same_scope_identity_ambiguous",
+		}},
+	}
+	raw, err := json.Marshal(input)
+	if err != nil {
+		t.Fatalf("marshal EdgeInfo: %v", err)
+	}
+	for _, field := range []string{"\"resolution_state\":\"potential\"", "\"candidate_node_ids\"", "\"candidate_evidence\""} {
+		if !strings.Contains(string(raw), field) {
+			t.Fatalf("JSON %s missing field %s", raw, field)
+		}
+	}
+	var decoded EdgeInfo
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal EdgeInfo: %v", err)
+	}
+	if decoded.ResolutionState != input.ResolutionState || len(decoded.CandidateNodeIDs) != 2 || len(decoded.CandidateEvidence) != 1 {
+		t.Fatalf("decoded EdgeInfo = %+v, want resolution candidates", decoded)
+	}
+}
+
 func TestErrorCodeStableTransportValues(t *testing.T) {
 	tests := []struct {
 		name string

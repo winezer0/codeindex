@@ -48,6 +48,11 @@ type EdgeInfo struct {
 	SemanticSource   string             `json:"semantic_source,omitempty"`
 	ResolverReason   string             `json:"resolver_reason,omitempty"`
 	Speculative      bool               `json:"speculative,omitempty"`
+	ResolutionState  string             `json:"resolution_state,omitempty"`
+	// CandidateNodeIDs contains explicit resolver candidates for an unresolved
+	// or ambiguous relation; it never contains the unresolved endpoint itself.
+	CandidateNodeIDs  []string                      `json:"candidate_node_ids,omitempty"`
+	CandidateEvidence []basetypes.CandidateEvidence `json:"candidate_evidence,omitempty"`
 }
 
 // StatusResult describes the currently loaded graph database product.

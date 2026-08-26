@@ -169,6 +169,48 @@ func TestValidateScopedPersistedEdgesRejectsEveryUnresolvedSource(t *testing.T) 
 	}
 }
 
+func TestValidateScopedEdgeEndpointsAllowsUnresolvedModuleWithoutScope(t *testing.T) {
+	scopeID := "scope-a"
+	from := &basetypes.Node{Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go", ScopeID: scopeID}
+	from.ID = basetypes.ToNode{
+		NodeKind: from.Kind, Name: from.Name, FilePath: from.FilePath,
+		ScopeID: scopeID, IsResolved: true,
+	}.ToNodeID()
+	to := basetypes.ToNode{
+		NodeKind: basetypes.KindModule, Name: "yaml.v3", PkgName: "gopkg.in/yaml.v3",
+		Language: "go", Version: "v3.0.1", IsResolved: false,
+	}.ToNodeID()
+	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
+
+	if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
+		t.Fatalf("semantic contract error = %v", err)
+	}
+	if err := ValidateScopedEdgeEndpoints(map[string]*basetypes.Node{from.ID: from}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatalf("unscoped unresolved module target error = %v", err)
+	}
+}
+
+func TestValidateScopedEdgeEndpointsAllowsScopedUnresolvedModule(t *testing.T) {
+	scopeID := "scope-a"
+	from := &basetypes.Node{Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go", ScopeID: scopeID}
+	from.ID = basetypes.ToNode{
+		NodeKind: from.Kind, Name: from.Name, FilePath: from.FilePath,
+		ScopeID: scopeID, IsResolved: true,
+	}.ToNodeID()
+	to := basetypes.ToNode{
+		NodeKind: basetypes.KindModule, Name: "yaml.v3", PkgName: "gopkg.in/yaml.v3",
+		Language: "go", Version: "v3.0.1", ScopeID: scopeID, IsResolved: false,
+	}.ToNodeID()
+	edge := &basetypes.Edge{From: from.ID, To: to, Kind: basetypes.EdgeDependsOnModule}
+
+	if err := basetypes.ValidateEdgeSemanticContract(edge); err != nil {
+		t.Fatalf("semantic contract error = %v", err)
+	}
+	if err := ValidateScopedEdgeEndpoints(map[string]*basetypes.Node{from.ID: from}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatalf("scoped unresolved module target should be accepted: %v", err)
+	}
+}
+
 func TestValidateFinalGraphSnapshotRejectsOrphanEndpoint(t *testing.T) {
 	node := &basetypes.Node{Kind: basetypes.KindFunction, Name: "Caller", FilePath: "main.go", StartLine: 1, ScopeID: "scope-a"}
 	node.ID = basetypes.ToNode{NodeKind: node.Kind, Name: node.Name, FilePath: node.FilePath, StartLine: node.StartLine, ScopeID: node.ScopeID, IsResolved: true}.ToNodeID()

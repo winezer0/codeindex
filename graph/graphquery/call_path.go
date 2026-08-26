@@ -446,6 +446,40 @@ func CandidateNodeIDsFromEdge(edge *basetypes.Edge) []string {
 	return candidateNodeIDs(edge, false)
 }
 
+// ExplicitCandidateNodeIDsFromEdge returns only candidate IDs persisted as
+// resolver evidence. It deliberately does not fall back to an unresolved edge
+// endpoint, because that endpoint is a boundary rather than a candidate.
+func ExplicitCandidateNodeIDsFromEdge(edge *basetypes.Edge) []string {
+	if edge == nil {
+		return nil
+	}
+	ids := make([]string, 0)
+	seen := make(map[string]struct{})
+	if evidence := candidateEvidence(edge); len(evidence) > 0 {
+		for _, item := range evidence {
+			if item.CandidateID == "" {
+				continue
+			}
+			if _, ok := seen[item.CandidateID]; ok {
+				continue
+			}
+			seen[item.CandidateID] = struct{}{}
+			ids = append(ids, item.CandidateID)
+		}
+	}
+	for _, id := range candidateIDsFromMeta(edge) {
+		if id == "" {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 func decodeCandidateEvidence(value any) (basetypes.CandidateEvidence, bool) {
 	mapValue, ok := value.(map[string]any)
 	if !ok {

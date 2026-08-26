@@ -48,6 +48,50 @@ func Help() {}
 	AssertNodeExists(t, g, "Help", basetypes.KindFunction)
 }
 
+func TestIndexCtx_GoModuleDependencyUsesScopedCanonicalTarget(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping indexer integration fixture in short mode")
+	}
+	fixture := NewRepoFixture().
+		AddFile("go.mod", `module example.com/test
+
+go 1.21
+
+require gopkg.in/yaml.v3 v3.0.1
+`).
+		AddFile("internal/embeds/embeds.go", `package embeds
+
+import yaml "gopkg.in/yaml.v3"
+
+var _ = yaml.Node{}
+`)
+
+	g, _, _ := IndexFixture(t, fixture, DefaultConfig())
+	var module *basetypes.Node
+	for _, node := range FindNodesByKind(g, basetypes.KindModule) {
+		if node.PkgName == "gopkg.in/yaml.v3" && node.Version == "v3.0.1" {
+			module = node
+			break
+		}
+	}
+	require.NotNil(t, module, "yaml.v3 module node must be materialized")
+	require.NotEmpty(t, module.ScopeID, "module node must have a scope")
+	require.True(t, basetypes.IsResolvedTarget(module.ID), "module node ID must be canonical")
+
+	var moduleEdge *basetypes.Edge
+	for _, edge := range FindEdgesByKind(g, basetypes.EdgeDependsOnModule) {
+		if edge.To == module.ID {
+			moduleEdge = edge
+			break
+		}
+	}
+	require.NotNil(t, moduleEdge, "yaml.v3 dependency must link to the scoped module node")
+
+	nodes := graph_testutil.AllNodes(t, context.Background(), g)
+	edges := graph_testutil.AllEdges(t, context.Background(), g)
+	require.NoError(t, graph_store.ValidateFinalGraphSnapshot(nodes, edges))
+}
+
 // TestIndexCtx_CrossFileReference verifies cross-file reference resolution.
 func TestIndexCtx_CrossFileReference(t *testing.T) {
 	if testing.Short() {

@@ -66,3 +66,83 @@ func TestLinkModuleImportsUsesPersistedCanonicalTarget(t *testing.T) {
 	assert.Len(t, edges, 1)
 	assert.Equal(t, module.ID, edges[0].To)
 }
+
+func TestLinkModuleImportsPreservesAmbiguousCanonicalTargets(t *testing.T) {
+	ctx := context.Background()
+	g := graph_memory.New()
+	spec := manifest.Spec{Ecosystem: "go", Path: "github.com/gin-gonic/gin", Version: "v1.9.0"}
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	assert.NoError(t, err)
+
+	nodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
+	first := nodes[1]
+	first.WorkspaceID, first.RepoPrefix, first.ProjectID, first.ScopeID = "workspace", "repo", ".", scopeID
+	first.CanonicalizeID()
+	second := *first
+	second.FilePath = "other.mod"
+	second.CanonicalizeID()
+	importNode := &basetypes.Node{
+		Kind: basetypes.KindImport, Name: "gin", FilePath: "main.go", Language: "go",
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
+		Meta: map[string]any{basetypes.MetaPath: spec.Path},
+	}
+	importNode.CanonicalizeID()
+	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{first, &second, importNode}, nil))
+
+	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
+	assert.NoError(t, err)
+	assert.Equal(t, 1, emitted)
+	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeDependsOnModule)
+	assert.NoError(t, err)
+	assert.Len(t, edges, 1)
+	assert.True(t, basetypes.IsCanonicalUnresolvedTarget(edges[0].To))
+	assert.Equal(t, basetypes.ResolverReasonAmbiguousFallback, edges[0].Meta[basetypes.MetaResolverReason])
+	assert.Equal(t, []string{first.ID, second.ID}, edges[0].Meta[basetypes.MetaCandidateIDs])
+}
+
+func TestLinkModuleImportsPreservesMissingCanonicalTarget(t *testing.T) {
+	ctx := context.Background()
+	g := graph_memory.New()
+	spec := manifest.Spec{Ecosystem: "go", Path: "gopkg.in/yaml.v3", Version: "v3.0.1"}
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	assert.NoError(t, err)
+	importNode := &basetypes.Node{
+		Kind: basetypes.KindImport, Name: "yaml", FilePath: "main.go", Language: "go",
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: ".", ScopeID: scopeID,
+		Meta: map[string]any{basetypes.MetaPath: spec.Path},
+	}
+	importNode.CanonicalizeID()
+	assert.NoError(t, g.AddBatchContext(ctx, []*basetypes.Node{importNode}, nil))
+
+	emitted, err := LinkModuleImportsIn(ctx, g, []*basetypes.Node{importNode}, []manifest.Spec{spec}, "")
+	assert.NoError(t, err)
+	assert.Equal(t, 1, emitted)
+	edges, err := g.EdgesByKindContext(ctx, basetypes.EdgeDependsOnModule)
+	assert.NoError(t, err)
+	assert.Len(t, edges, 1)
+	assert.True(t, basetypes.IsCanonicalUnresolvedTarget(edges[0].To))
+	parsed := basetypes.ParseToNode(edges[0].To)
+	assert.False(t, parsed.IsResolved)
+	assert.Equal(t, scopeID, parsed.ScopeID)
+	assert.Equal(t, spec.Path, parsed.PkgName)
+	assert.Equal(t, spec.Version, parsed.Version)
+	assert.Equal(t, basetypes.OriginASTInferred, edges[0].Origin)
+	assert.NotContains(t, edges[0].Meta, basetypes.MetaSpeculative)
+}
+
+func TestLinkModuleImportsIgnoresUnscopedModuleCandidate(t *testing.T) {
+	spec := manifest.Spec{Ecosystem: "go", Path: "gopkg.in/yaml.v3", Version: "v3.0.1"}
+	scopeID, err := scope.BuildScopeID("workspace", "repo", ".")
+	assert.NoError(t, err)
+
+	scopedNodes, _ := BuildGraphArtifacts("go.mod", []manifest.Spec{spec})
+	scoped := scopedNodes[1]
+	scoped.WorkspaceID, scoped.RepoPrefix, scoped.ProjectID, scoped.ScopeID = "workspace", "repo", ".", scopeID
+	scoped.CanonicalizeID()
+	unscopedNodes, _ := BuildGraphArtifacts("other.mod", []manifest.Spec{spec})
+	unscoped := unscopedNodes[1]
+	targets, err := moduleTargetIndexFromNodes([]*basetypes.Node{scoped, unscoped})
+	assert.NoError(t, err)
+	key := moduleTargetKey{ecosystem: spec.Ecosystem, path: spec.Path, version: spec.Version, scopeID: scopeID}
+	assert.Equal(t, []string{scoped.ID}, targets[key])
+}

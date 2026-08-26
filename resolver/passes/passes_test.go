@@ -420,6 +420,28 @@ func TestSynthesizeExternalCalls_MaterializesUnresolvedStdlibImportTarget(t *tes
 	}
 }
 
+func TestSynthesizeExternalCalls_MaterializesCppSystem(t *testing.T) {
+	g := newPassStore()
+	g.AddNodeContext(context.Background(), makeTestNode("fn", basetypes.KindFunction, "Caller", "main.cpp"))
+	target := basetypes.ToNode{
+		NodeKind: basetypes.KindFunction, Name: "system", PkgName: "cstdlib",
+		Language: basetypes.LanguageCpp,
+	}
+	edge := &basetypes.Edge{From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, SourceFile: "main.cpp", Line: 6}
+	g.AddEdgeContext(context.Background(), edge)
+	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
+		t.Fatalf("expected one synthesized C++ edge, got %d", got)
+	}
+	parsed := basetypes.ParseToNode(edge.To)
+	if !parsed.IsResolved || parsed.Name != "system" || parsed.PkgName != "cstdlib" {
+		t.Fatalf("unexpected C++ target: %#v", parsed)
+	}
+	node := graph_testutil.Node(t, context.Background(), g, edge.To)
+	if node == nil || node.Source != basetypes.SourceStd {
+		t.Fatalf("unexpected C++ external node: %#v", node)
+	}
+}
+
 // TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred verifies that
 // an external import target without a local provider is not treated as text-only.
 func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing.T) {

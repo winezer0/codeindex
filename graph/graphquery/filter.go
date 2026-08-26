@@ -183,7 +183,10 @@ func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 		}
 	}
 	if basetypes.IsUnresolvedTarget(edge.To) {
-		if len(CandidateNodeIDsFromEdge(edge)) > 0 {
+		// CandidateNodeIDsFromEdge intentionally falls back to the unresolved
+		// endpoint for path-boundary reporting. That fallback is not candidate
+		// evidence and must not upgrade a plain unresolved edge to potential.
+		if len(candidateEvidence(edge)) > 0 || len(candidateIDsFromMeta(edge)) > 0 {
 			return StatePotential
 		}
 		return StateUnresolved

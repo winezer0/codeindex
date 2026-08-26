@@ -30,7 +30,8 @@ func Materialize(input MaterializeInput) error {
 	if ctx == nil {
 		return errors.New("modulelink: nil context")
 	}
-	if err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSource, input.Specs); err != nil {
+	batchTargets, err := materializeDependencySpecs(ctx, input.Graph, input.ManifestSource, input.Specs)
+	if err != nil {
 		return err
 	}
 	if err := materializeWorkspaceContext(ctx, input.Graph, input.Workspace, input.Members); err != nil {
@@ -40,13 +41,42 @@ func Materialize(input MaterializeInput) error {
 	if err != nil {
 		return err
 	}
-	_, err = LinkModuleImportsIn(ctx, input.Graph, importNodes, input.Specs, input.OwnModulePath)
+	importNodes = filterImportNodesByScopes(importNodes, batchTargets)
+	_, err = linkModuleImportsWithTargets(ctx, input.Graph, importNodes, input.Specs, input.OwnModulePath, batchTargets)
 	return err
 }
 
-func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, filePath string, specs []manifest.Spec) error {
+func materializeDependencySpecs(ctx context.Context, g graph_store.ContextGraphWriter, filePath string, specs []manifest.Spec) (map[moduleTargetKey][]string, error) {
 	nodes, edges := BuildGraphArtifacts(filePath, specs)
-	return g.AddBatchContext(ctx, nodes, edges)
+	if err := g.AddBatchContext(ctx, nodes, edges); err != nil {
+		return nil, err
+	}
+	return moduleTargetIndexFromNodes(nodes)
+}
+
+func filterImportNodesByScopes(nodes []*basetypes.Node, targets map[moduleTargetKey][]string) []*basetypes.Node {
+	if len(nodes) == 0 || len(targets) == 0 {
+		return nodes
+	}
+	scopes := make(map[string]struct{})
+	for key := range targets {
+		if key.scopeID != "" {
+			scopes[key.scopeID] = struct{}{}
+		}
+	}
+	if len(scopes) == 0 {
+		return nodes
+	}
+	filtered := make([]*basetypes.Node, 0, len(nodes))
+	for _, node := range nodes {
+		if node == nil {
+			continue
+		}
+		if _, ok := scopes[node.ScopeID]; ok {
+			filtered = append(filtered, node)
+		}
+	}
+	return filtered
 }
 
 func materializeWorkspaceContext(ctx context.Context, g graph_store.ContextGraphWriter, ws *workspace.WorkspaceManifest, members []workspace.WorkspaceMember) error {

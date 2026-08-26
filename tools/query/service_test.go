@@ -52,6 +52,31 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 	}
 }
 
+func TestEdgeInfoExposesModuleUnresolvedCandidates(t *testing.T) {
+	edge := &basetypes.Edge{
+		From: "import", To: (basetypes.ToNode{
+			NodeKind: basetypes.KindModule, PkgName: "example.com/missing",
+			Language: basetypes.LanguageGo,
+		}).ToNodeID(), Kind: basetypes.EdgeDependsOnModule,
+		Meta: map[string]any{
+			basetypes.MetaCandidateIDs: []string{"module-a", "module-b"},
+			basetypes.MetaCandidateEvidence: []basetypes.CandidateEvidence{{
+				CandidateID: "module-a", MatchType: "module_identity", Reason: "same_scope_identity_ambiguous",
+			}},
+		},
+	}
+	got := edgeInfo(edge)
+	if got.ResolutionState != "potential" {
+		t.Fatalf("resolution state = %q, want potential", got.ResolutionState)
+	}
+	if len(got.CandidateNodeIDs) != 2 || got.CandidateNodeIDs[0] != "module-a" || got.CandidateNodeIDs[1] != "module-b" {
+		t.Fatalf("candidate IDs = %v, want explicit evidence and projection IDs", got.CandidateNodeIDs)
+	}
+	if len(got.CandidateEvidence) != 1 || got.CandidateEvidence[0].CandidateID != "module-a" {
+		t.Fatalf("candidate evidence = %+v, want module-a", got.CandidateEvidence)
+	}
+}
+
 func TestSearchSymbolsAndGetSymbolContext(t *testing.T) {
 	svc := newTestService(t)
 

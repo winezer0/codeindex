@@ -314,3 +314,147 @@ ValidateFinalGraphSnapshot(nodes, edges)
 7. 未新增第二套 Node ID 编码规则；
 8. 未修改 SQLite schema；
 9. 现有跨 scope 边行为保持不变。
+
+## 10. 方案修订版（v2）
+
+本节保留前述背景、根因和历史决策，并对 Scope 语义、目标查找和未解析分流作出修订。后续实施以本节为准；前文关于“禁止无 ScopeID `UNRS`”的表述仅适用于禁止其充当 resolved 模块目标，不限制审计图谱保留 unresolved 事实。
+
+### 10.1 节点语义边界
+
+必须区分以下两类节点：
+
+1. **manifest 物化的模块声明节点**：表示当前项目声明的依赖模块，通常由 `go.mod`、`package.json` 等 manifest 生成，归属于 manifest 所属 Scope。
+2. **外部包/系统包源码、包或符号节点**：表示外部依赖或标准库中的实际代码对象，可以归属于外部仓库、标准库版本或其他虚拟 Scope。
+
+`EdgeDependsOnModule` 通常指向第一类模块声明节点；`imports`、`calls` 等符号关系可以指向第二类节点。不能因为目标被称为“系统包”或“导入包”就统一赋予某个 Scope，也不能把所有目标都无条件继承 `Edge.From.ScopeID`。
+
+### 10.2 Edge.To.ScopeID 推导规则
+
+- `Edge.From.ScopeID` 使用源节点所属 Scope。
+- 已解析 `Edge.To.ScopeID` 使用目标节点自身所属 Scope；两端 Scope 不同不构成错误。
+- 未解析目标的 `ScopeID` 可以为空，也可以保留已知的目标上下文；不得无条件复制源节点 Scope。
+- manifest 模块声明节点的目标 Scope 默认是 manifest/模块声明所属 Scope，通常与当前项目 Scope 相同。
+- 跨 Scope 模块目标必须由显式模块、项目、仓库或标准库解析上下文确定；不得通过包名相似、全图扫描或输入顺序猜测。
+
+### 10.3 两级模块目标查找路径
+
+模块目标解析采用两级路径：
+
+```text
+当前物化批次的模块目标索引
+→ 同 Scope 的已持久化模块目标
+```
+
+第一阶段从 `AddBatchContext` 完成作用域规范化后的模块节点构造索引，索引键为：
+
+```text
+(ScopeID, Ecosystem, normalized PackagePath, Version)
+```
+
+第二阶段仅允许复用同一 Scope、完整身份一致且已解析的历史模块节点。当前阶段可以用受限的图扫描实现第二级查找，后续可替换为图存储层的按完整身份查询接口。
+
+以下目标不得进入 resolved 模块候选：
+
+- `ScopeID` 为空的模块节点；
+- canonical `UNRS` 目标；
+- 仅包名、basename、导入路径或版本部分匹配的节点；
+- 属于其他 Scope 且没有显式跨 Scope 映射的节点。
+
+### 10.4 结果分流规则
+
+模块查找结果必须区分以下状态：
+
+| 状态 | 条件 | 处理 |
+| --- | --- | --- |
+| `ResolvedUnique` | 找到唯一的带 ScopeID 已解析模块节点 | 创建 `EdgeDependsOnModule` |
+| `ResolvedReusable` | 当前批次未命中，但同 Scope 历史节点唯一匹配 | 复用该节点创建边 |
+| `Unresolved` | 依赖身份不完整或目标确实未收敛 | 保留 UNRS/pending 事实，不创建 resolved 模块边 |
+| `MissingMaterialized` | manifest 已明确声明，按物化契约应存在，但目标完全缺失 | 保留 unresolved/pending 事实并记录数据质量诊断；仅结构性写入失败阻断流程 |
+| `Ambiguous` | 同一完整身份对应多个不同 Node.ID | 保留 canonical UNRS 及真实候选证据，不创建 resolved 模块边；同时记录歧义诊断 |
+
+本修订方案禁止使用无 ScopeID 的 UNRS 回退创建 resolved `EdgeDependsOnModule`；如果目标确实未收敛，可以持久化完整的 canonical UNRS 主边（`ScopeID` 可为空），并记录真实候选证据。该边仍保持 unresolved 状态，不得被图查询或审计逻辑当作 resolved 模块边。
+
+### 10.5 修订后的实施顺序
+
+#### P0：冻结身份和 Scope 语义
+
+- 明确模块声明节点与外部源码/符号节点的区别；
+- 统一 `Edge.From`、已解析 `Edge.To` 和 unresolved `Edge.To` 的 Scope 推导；
+- 将完整模块身份固定为 `ScopeID + Ecosystem + PackagePath + Version`；
+- 明确无 ScopeID 模块节点和 UNRS 不得作为 resolved 模块目标。
+
+#### P1：实现批次级目标索引
+
+- 修改 `materializeDependencySpecs`，返回当前批次完成规范化后的模块目标；
+- 新增内部 `linkModuleImportsWithTargets`；
+- `Materialize` 使用批次索引创建依赖模块边；
+- 保留公共 `LinkModuleImportsIn` 作为兼容入口。
+
+#### P2：实现同 Scope 历史目标复用
+
+- 批次目标未命中时，只查找同 Scope 的已持久化模块节点；
+- 严格处理唯一、缺失和歧义结果；
+- 暂不引入全局模糊匹配或无 ScopeID 回退。
+
+#### P3：限制 Import 查找范围
+
+- 优先使用当前项目或当前 Scope 的 Import 节点；
+- 过渡期间至少过滤不同 Scope 的 Import；
+- 不允许将一个 manifest 的 specs 应用于无目标 Scope 关系的其他项目 Import。
+
+#### P4：补充图校验和错误诊断
+
+- resolved 模块边的目标必须是实际存在的 Canonical Node.ID；
+- 错误中包含 ScopeID、生态、路径、版本、源节点和候选节点；
+- 保持跨 Scope 的合法 `imports`/`calls` 行为，不修改通用 writer 的无条件重定位规则。
+
+#### P5：后续存储层优化
+
+- 增加按完整身份查询模块节点的接口；
+- 评估同 Scope 模块身份唯一约束；
+- 该阶段不得改变 P0–P4 的身份和 unresolved 语义。
+
+### 10.6 修订后的测试矩阵
+
+必须增加或确认以下测试：
+
+1. 当前 Scope 的 manifest 模块声明节点能够被唯一命中；
+2. 外部包/系统包源码节点属于其他 Scope 时，`imports`/`calls` 可以合法跨 Scope；
+3. `depends_on_module` 指向 manifest 模块声明节点，而不是错误指向外部源码 Scope；
+4. 当前 Scope 与其他 Scope 存在相同包路径和版本时，不发生交叉匹配；
+5. 当前批次未命中但同 Scope 历史节点唯一存在时，可以复用；
+6. 同一完整身份对应多个不同 Node.ID 时返回 `Ambiguous`；
+7. manifest 已声明但目标节点完全缺失时保留 canonical `UNRS` 并记录缺失诊断（`MissingMaterialized`）；
+8. 无 ScopeID 的 UNRS 不会创建 resolved `EdgeDependsOnModule`；
+9. UNRS 的 Scope 已知或未知时，都不会被物化为伪模块节点；
+10. `gopkg.in/yaml.v3` 回归场景生成带 ScopeID 的 Canonical 模块边；
+11. Memory Graph、SQLite Graph 和增量 staging Graph 结果一致；
+12. `ValidateFinalGraphSnapshot` 能拒绝无 ScopeID 的 resolved 模块目标，并接受合法 unresolved 目标。
+
+### 10.7 修订验收标准
+
+除第 9 节原有标准外，还必须满足：
+
+- 节点 Scope 的赋值依据是节点语义归属，而不是“系统包/导入包”标签；
+- `Edge.From.ScopeID` 不会被无条件复制到 `Edge.To`；
+- 模块声明节点与外部源码/符号节点的 Scope 语义不会混用；
+- 两级查找不会越过 Scope 边界进行隐式匹配；
+- 缺失、未解析和歧义三类结果具有不同处理路径和可诊断错误。
+
+### 10.8 当前实施状态
+
+截至当前修订，P0–P4 已完成：
+
+- `Materialize` 优先使用当前批次完成 Scope 规范化后的模块目标索引；
+- 批次未命中时，懒加载同 Scope 的已持久化 Canonical 模块目标；
+- 目标索引排除空 `ScopeID` 和非 resolved Canonical 节点；
+- 同一完整身份对应多个不同节点时保留一条 UNRS 主边、候选证据并报告歧义；
+- `depends_on_module` 的无 ScopeID unresolved 目标允许作为 canonical UNRS 保留，但不会被当作 resolved 模块目标；
+- modulelink 缺失目标保留 canonical UNRS，候选目标通过边元数据保存；
+- 查询层仅将带显式候选证据的 unresolved 边标记为 `potential`，普通 unresolved 边保持 `unresolved`；
+- 增加真实 Indexer 回归 `TestIndexCtx_GoModuleDependencyUsesScopedCanonicalTarget`，覆盖 `gopkg.in/yaml.v3 v3.0.1`；
+- Memory Graph、SQLite、模块链接、查询状态和图端点校验测试已通过。
+
+P5 尚未实施：图存储层按完整身份的专用查询接口和唯一索引仍作为后续性能及数据完整性增强，不影响本次 Canonical 修复。
+
+当前边界：`manifest.Spec` 尚未携带独立的 unresolved 状态，因此当前 modulelink 使用边的 canonical UNRS 及 `resolver_reason`、候选证据等元数据表达 `Unresolved`、`MissingMaterialized` 和 `Ambiguous`，尚未引入独立的结果枚举 API或专用数据质量诊断接口。

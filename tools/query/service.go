@@ -123,18 +123,21 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		return toolscontract.EdgeInfo{}
 	}
 	return toolscontract.EdgeInfo{
-		From:             e.From,
-		To:               e.To,
-		Kind:             e.Kind,
-		SourceFile:       e.SourceFile,
-		Line:             e.Line,
-		Origin:           e.Origin,
-		Vias:             append([]string(nil), e.Vias...),
-		Confidence:       graphquery.EffectiveCallEdgeConfidence(e),
-		ConfidenceSource: toolscontract.ConfidenceSourceOriginPolicy,
-		SemanticSource:   edgeMetaString(e, basetypes.MetaSemanticSource),
-		ResolverReason:   edgeMetaString(e, basetypes.MetaResolverReason),
-		Speculative:      edgeMetaBool(e, basetypes.MetaSpeculative),
+		From:              e.From,
+		To:                e.To,
+		Kind:              e.Kind,
+		SourceFile:        e.SourceFile,
+		Line:              e.Line,
+		Origin:            e.Origin,
+		Vias:              append([]string(nil), e.Vias...),
+		Confidence:        graphquery.EffectiveCallEdgeConfidence(e),
+		ConfidenceSource:  toolscontract.ConfidenceSourceOriginPolicy,
+		SemanticSource:    edgeMetaString(e, basetypes.MetaSemanticSource),
+		ResolverReason:    edgeMetaString(e, basetypes.MetaResolverReason),
+		Speculative:       edgeMetaBool(e, basetypes.MetaSpeculative),
+		ResolutionState:   string(graphquery.ResolutionStateOf(e)),
+		CandidateNodeIDs:  graphquery.ExplicitCandidateNodeIDsFromEdge(e),
+		CandidateEvidence: graphquery.CandidateEvidenceFromEdge(e),
 	}
 }
 

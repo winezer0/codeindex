@@ -17,6 +17,10 @@
 
 ## 2026-08-25 Node canonicalization and unresolved-target boundary
 
+- 2026-08-26: Module dependency linking now indexes all scoped, resolved module candidates without collapsing ambiguity. A unique candidate creates a resolved `depends_on_module` edge; missing or ambiguous targets preserve one canonical unresolved edge, with real candidate IDs and manifest provenance where available. Unresolved module targets may omit `ScopeID`, but are never persisted as nodes or treated as resolved module endpoints. Query resolution state distinguishes candidate-backed potential edges from candidate-free unresolved edges.
+
+- 2026-08-26: Query projections now expose `resolution_state`, explicit `candidate_node_ids`, and structured `candidate_evidence` on `EdgeInfo` and `RelationContext`. Candidate IDs are merged from evidence and the persisted ID projection with stable de-duplication; unresolved endpoints are never used as audit candidates.
+
 - 2026-08-26: The persistence contract now keeps one unresolved call edge per call site when candidates do not converge. Potential candidate branches are query-only projections, bounded and available in both outgoing and incoming queries; they never materialize nodes or write back to SQLite. `Node.ID` and `Edge.From` remain canonical, while `Edge.To` may be canonical or structured `UNRS`.
 
 - Parser normalization now preserves the complete extraction result. `AddEdge` and `NormalizeEdges` no longer detach dataflow or materialize generic resolved targets. The indexer crosses the persistence boundary after scope and synthesis by calling `ExtractionResult.MaterializePersistedEndpoints`, then detaching only pending dataflow facts before `AddBatch`. The materializer is an explicit whitelist for imports, emits, and approved builtin/external-call endpoints; ordinary resolved targets remain resolver facts and do not create parser pseudo-nodes.

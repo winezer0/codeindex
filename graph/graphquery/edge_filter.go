@@ -37,17 +37,20 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		return RelationContext{}
 	}
 	context := RelationContext{
-		AtomicKind:     edge.Kind,
-		Family:         basetypes.EdgeKindFamily(edge.Kind),
-		Origin:         edge.Origin,
-		Confidence:     basetypes.OriginScore(edge.Origin),
-		SemanticSource: metadataString(edge, basetypes.MetaSemanticSource),
-		ResolverReason: metadataString(edge, basetypes.MetaResolverReason),
-		Vias:           append([]string(nil), edge.Vias...),
-		SourceFile:     edge.SourceFile,
-		Line:           edge.Line,
-		IsUnresolved:   repoutils.IsUnresolvedTarget(edge.To),
-		IsSpeculative:  Evaluate(edge, FilterOptions{}).Reason == ReasonSpeculative,
+		AtomicKind:        edge.Kind,
+		Family:            basetypes.EdgeKindFamily(edge.Kind),
+		Origin:            edge.Origin,
+		Confidence:        basetypes.OriginScore(edge.Origin),
+		SemanticSource:    metadataString(edge, basetypes.MetaSemanticSource),
+		ResolverReason:    metadataString(edge, basetypes.MetaResolverReason),
+		CandidateNodeIDs:  ExplicitCandidateNodeIDsFromEdge(edge),
+		CandidateEvidence: CandidateEvidenceFromEdge(edge),
+		ResolutionState:   ResolutionStateOf(edge),
+		Vias:              append([]string(nil), edge.Vias...),
+		SourceFile:        edge.SourceFile,
+		Line:              edge.Line,
+		IsUnresolved:      repoutils.IsUnresolvedTarget(edge.To),
+		IsSpeculative:     Evaluate(edge, FilterOptions{}).Reason == ReasonSpeculative,
 	}
 	if value, ok := edge.Meta[basetypes.MetaDerivedFrom].(basetypes.EdgeKind); ok {
 		context.ProjectionSource = value

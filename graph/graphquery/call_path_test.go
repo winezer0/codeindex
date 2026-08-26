@@ -107,6 +107,30 @@ func TestCandidateEvidenceFromEdgeDecodesPersistedMetadata(t *testing.T) {
 	if len(ids) != 1 || ids[0] != "target" {
 		t.Fatalf("candidate IDs = %v, want target", ids)
 	}
+	explicitIDs := ExplicitCandidateNodeIDsFromEdge(edge)
+	if len(explicitIDs) != 1 || explicitIDs[0] != "target" {
+		t.Fatalf("explicit candidate IDs = %v, want target", explicitIDs)
+	}
+	if got := ExplicitCandidateNodeIDsFromEdge(&basetypes.Edge{To: "unresolved-endpoint"}); len(got) != 0 {
+		t.Fatalf("explicit candidate IDs = %v, want no endpoint fallback", got)
+	}
+}
+
+func TestRelationContextExposesUnresolvedCandidates(t *testing.T) {
+	unresolvedID := (basetypes.ToNode{
+		NodeKind: basetypes.KindModule, PkgName: "example.com/missing", Language: basetypes.LanguageGo,
+	}).ToNodeID()
+	edge := &basetypes.Edge{
+		From: "import", To: unresolvedID, Kind: basetypes.EdgeDependsOnModule,
+		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"module-a", "module-b"}},
+	}
+	context := relationContext(edge)
+	if context.ResolutionState != StatePotential || !context.IsUnresolved {
+		t.Fatalf("relation context = %+v, want potential unresolved relation", context)
+	}
+	if len(context.CandidateNodeIDs) != 2 {
+		t.Fatalf("candidate IDs = %v, want two explicit candidates", context.CandidateNodeIDs)
+	}
 }
 
 func TestCallPathTracerProjectsDispatchAndPreservesEvidence(t *testing.T) {

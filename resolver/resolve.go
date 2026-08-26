@@ -10,6 +10,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/passes"
 	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/stdlib"
 )
 
 type ResolverContext struct {
@@ -235,6 +236,13 @@ func resolverEdges(runCtx context.Context, g graph_store.ContextReader) ([]*base
 
 func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, error) {
 	tn := basetypes.ParseUnifiedNodeID(e.To)
+	if e.Kind == basetypes.EdgeCalls && e.Source == basetypes.SourceStd && !tn.IsResolved &&
+		stdlib.IsStdLib(tn.Language, tn.PkgName) {
+		// Keep structured standard-library calls unresolved until the external
+		// synthesis pass can materialize the canonical external node. Import/name
+		// fallback would otherwise erase SourceStd and external provenance.
+		return false, nil
+	}
 	targetName := toNodeSymbolName(tn)
 	if e.Kind == basetypes.EdgeComposes && !tn.IsResolved {
 		if target := resolveCompositionTargetNode(ctx, e); target != nil {

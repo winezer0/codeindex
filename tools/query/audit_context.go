@@ -300,9 +300,6 @@ func potentialSinkInfo(edge *basetypes.Edge) toolscontract.PotentialSinkInfo {
 		}
 		info.Candidates = append(info.Candidates, graphquery.CandidateEvidenceFromEdge(edge)...)
 	}
-	if info.Confidence == 0 {
-		info.Confidence = 0.4
-	}
 	return info
 }
 

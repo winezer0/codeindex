@@ -26,28 +26,23 @@ var knownAPIPrefixes = []string{
 // IsHTTPPath determines whether a given string looks like an HTTP route path.
 // Returns true if it should be treated as an HTTP contract, false if it should be ignored (file/config/static resource path).
 func IsHTTPPath(path string) bool {
-	return IsHTTPPathWithConfidence(path) >= 0.5
-}
-
-// IsHTTPPathWithConfidence returns the confidence score (0.0-1.0) that a path is an HTTP route.
-// Used for fuzzy judgment scenarios; callers may discard when confidence is below threshold.
-func IsHTTPPathWithConfidence(path string) float64 {
+	path = strings.TrimSpace(path)
 	if strings.TrimSpace(path) == "" {
-		return 0
+		return false
 	}
 
 	if isDefinitelyNotHTTP(path) {
-		return 0
+		return false
 	}
 
 	if isDefinitelyHTTP(path) {
-		return 1
+		return true
 	}
 	if strings.HasPrefix(path, "/") {
-		return 0.7
+		return true
 	}
 
-	return fuzzyScore(path)
+	return apiVersionRe.MatchString(path)
 }
 
 // isDefinitelyNotHTTP quickly excludes non-HTTP paths.
@@ -144,17 +139,4 @@ func hasKnownAPIPrefix(path string) bool {
 		}
 	}
 	return false
-}
-
-// fuzzyScore provides a confidence score for ambiguous paths.
-func fuzzyScore(path string) float64 {
-	if apiVersionRe.MatchString(path) {
-		return 0.7
-	}
-
-	if !strings.Contains(path, "/") && len(path) <= 30 {
-		return 0.3
-	}
-
-	return 0.0
 }

@@ -79,3 +79,19 @@ func TestEvaluateUsesOriginScore(t *testing.T) {
 	assert.True(t, Evaluate(edge, FilterOptions{Confidence: ConfidenceFilter{MinConfidence: 0.65}}).Allowed)
 	assert.False(t, Evaluate(edge, FilterOptions{Confidence: ConfidenceFilter{MinConfidence: 0.75}}).Allowed)
 }
+
+func TestResolutionStateOfModuleUnresolvedTargetPreservesCandidateMeaning(t *testing.T) {
+	withoutCandidates := &basetypes.Edge{
+		From: "source", To: basetypes.ToNode{
+			NodeKind: basetypes.KindModule, PkgName: "example.com/missing",
+			Language: basetypes.LanguageGo, Version: "v1.0.0",
+		}.ToNodeID(), Kind: basetypes.EdgeDependsOnModule,
+	}
+	assert.Equal(t, StateUnresolved, ResolutionStateOf(withoutCandidates))
+
+	withCandidates := &basetypes.Edge{
+		From: "source", To: withoutCandidates.To, Kind: basetypes.EdgeDependsOnModule,
+		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"NODE::candidate"}},
+	}
+	assert.Equal(t, StatePotential, ResolutionStateOf(withCandidates))
+}

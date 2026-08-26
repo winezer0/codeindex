@@ -2,7 +2,7 @@ package modulelink
 
 import (
 	"context"
-	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -24,14 +24,17 @@ func LinkModuleImports(ctx context.Context, g graph_store.ContextGraphWriter, sp
 
 // LinkModuleImportsIn generates external module dependency edges for the specified set of import nodes.
 func LinkModuleImportsIn(ctx context.Context, g graph_store.ContextGraphWriter, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string) (int, error) {
+	return linkModuleImportsWithTargets(ctx, g, importNodes, specs, ownModulePath, nil)
+}
+
+// linkModuleImportsWithTargets prefers targets materialized in the current
+// batch and lazily falls back to persisted canonical targets.
+func linkModuleImportsWithTargets(ctx context.Context, g graph_store.ContextGraphWriter, importNodes []*basetypes.Node, specs []manifest.Spec, ownModulePath string, batchTargets map[moduleTargetKey][]string) (int, error) {
 	if g == nil || len(specs) == 0 || len(importNodes) == 0 {
 		return 0, nil
 	}
 	specByPath, matcher := moduleSpecIndex(specs)
-	targets, err := moduleTargetIndex(ctx, g)
-	if err != nil {
-		return 0, err
-	}
+	var persistedTargets map[moduleTargetKey][]string
 	emitted := 0
 	for _, node := range importNodes {
 		if node == nil || node.Kind != basetypes.KindImport {
@@ -46,18 +49,20 @@ func LinkModuleImportsIn(ctx context.Context, g graph_store.ContextGraphWriter, 
 			continue
 		}
 		spec := specByPath[matched]
-		target, ok := targets[moduleTargetKey{ecosystem: spec.Ecosystem, path: spec.Path, version: spec.Version, scopeID: node.ScopeID}]
+		key := moduleTargetKey{ecosystem: spec.Ecosystem, path: spec.Path, version: spec.Version, scopeID: node.ScopeID}
+		candidateIDs, ok := batchTargets[key]
 		if !ok {
-			return emitted, fmt.Errorf("modulelink: canonical module target not found for %s in scope %s", spec.Path, node.ScopeID)
+			if persistedTargets == nil {
+				var err error
+				persistedTargets, err = moduleTargetIndex(ctx, g)
+				if err != nil {
+					return emitted, err
+				}
+			}
+			candidateIDs, ok = persistedTargets[key]
 		}
-		if err := g.AddEdgeContext(ctx, &basetypes.Edge{
-			From:       node.ID,
-			To:         target,
-			Kind:       basetypes.EdgeDependsOnModule,
-			SourceFile: node.FilePath,
-			Line:       node.StartLine,
-			Origin:     basetypes.OriginASTResolved,
-		}); err != nil {
+		edge := moduleDependencyEdge(node, spec, candidateIDs, ok)
+		if err := g.AddEdgeContext(ctx, edge); err != nil {
 			return emitted, err
 		}
 		emitted++
@@ -72,19 +77,89 @@ type moduleTargetKey struct {
 	scopeID   string
 }
 
-func moduleTargetIndex(ctx context.Context, g graph_store.ContextReader) (map[moduleTargetKey]string, error) {
+func moduleTargetIndex(ctx context.Context, g graph_store.ContextReader) (map[moduleTargetKey][]string, error) {
 	modules, err := g.NodesByKindContext(ctx, basetypes.KindModule)
 	if err != nil {
 		return nil, err
 	}
-	targets := make(map[moduleTargetKey]string, len(modules))
+	return moduleTargetIndexFromNodes(modules)
+}
+
+func moduleTargetIndexFromNodes(modules []*basetypes.Node) (map[moduleTargetKey][]string, error) {
+	targets := make(map[moduleTargetKey][]string, len(modules))
 	for _, node := range modules {
-		if node == nil || node.ID == "" {
+		if node == nil || node.ID == "" || node.ScopeID == "" || !basetypes.IsResolvedTarget(node.ID) {
 			continue
 		}
-		targets[moduleTargetKey{ecosystem: node.Language, path: node.PkgName, version: node.Version, scopeID: node.ScopeID}] = node.ID
+		key := moduleTargetKey{ecosystem: node.Language, path: node.PkgName, version: node.Version, scopeID: node.ScopeID}
+		if !containsString(targets[key], node.ID) {
+			targets[key] = append(targets[key], node.ID)
+		}
+	}
+	for key := range targets {
+		sort.Strings(targets[key])
 	}
 	return targets, nil
+}
+
+func moduleDependencyEdge(importNode *basetypes.Node, spec manifest.Spec, candidateIDs []string, found bool) *basetypes.Edge {
+	if found && len(candidateIDs) == 1 {
+		return &basetypes.Edge{
+			From:       importNode.ID,
+			To:         candidateIDs[0],
+			Kind:       basetypes.EdgeDependsOnModule,
+			SourceFile: importNode.FilePath,
+			Line:       importNode.StartLine,
+			Origin:     basetypes.OriginASTResolved,
+		}
+	}
+
+	target := basetypes.ToNode{
+		NodeKind: basetypes.KindModule,
+		Name:     basetypes.ShortModuleName(spec.Path),
+		PkgName:  spec.Path,
+		Language: spec.Ecosystem,
+		Version:  spec.Version,
+		ScopeID:  importNode.ScopeID,
+	}
+	meta := map[string]any{
+		basetypes.MetaResolverReason:  basetypes.ResolverReasonUnresolvedTarget,
+		basetypes.MetaProvenance:      "manifest_module_dependency",
+		basetypes.MetaCandidateSource: "module_identity_scope",
+	}
+	if len(candidateIDs) > 1 {
+		meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
+		meta[basetypes.MetaCandidateCount] = len(candidateIDs)
+		meta[basetypes.MetaCandidateIDs] = append([]string(nil), candidateIDs...)
+		evidence := make([]basetypes.CandidateEvidence, 0, len(candidateIDs))
+		for _, candidateID := range candidateIDs {
+			evidence = append(evidence, basetypes.CandidateEvidence{
+				CandidateID: candidateID,
+				MatchType:   "module_identity",
+				Reason:      "same_scope_identity_ambiguous",
+				ImportPath:  spec.Path,
+			})
+		}
+		meta[basetypes.MetaCandidateEvidence] = evidence
+	}
+	edge := basetypes.MakeEdgeWithMeta(importNode.ID, target, basetypes.EdgeDependsOnModule, importNode.FilePath, importNode.StartLine, meta)
+	// A manifest dependency is factual, even when its target is not resolved;
+	// it is not a speculative or synthetic code relation.
+	delete(edge.Meta, basetypes.MetaSynthetic)
+	delete(edge.Meta, basetypes.MetaSpeculative)
+	// Manifest evidence establishes the relation, but not a concrete target;
+	// represent that distinction as inferred rather than speculative.
+	edge.Origin = basetypes.OriginASTInferred
+	return edge
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func moduleSpecIndex(specs []manifest.Spec) (map[string]manifest.Spec, modulePathMatcher) {
