@@ -40,3 +40,33 @@ func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
 	}
 	require.Len(t, dynamicEdges, 1)
 }
+
+func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
+	root := filepath.Join(filepath.Dir(indexerGoRepoRootDir(t)), "mgsast", "testdata", "ts-import-dispatch")
+	edges, nodes, _, _, _, failed, _, _ := indexerRun(t, root)
+	require.Zero(t, failed)
+
+	byID := make(map[string]*basetypes.Node, len(nodes))
+	for _, node := range nodes {
+		if node != nil {
+			byID[node.ID] = node
+		}
+	}
+	var dynamicEdges int
+	for _, edge := range edges {
+		fact := basetypes.DynamicCallFactFromEdge(edge)
+		if !fact.IsDynamic() {
+			continue
+		}
+		dynamicEdges++
+		require.True(t, basetypes.IsUnresolvedTarget(edge.To), "dynamic main edge must remain unresolved")
+		candidateIDs, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+		require.Len(t, candidateIDs, 1)
+		candidate := byID[candidateIDs[0]]
+		require.NotNil(t, candidate)
+		require.Equal(t, "a.ts", filepath.Base(candidate.FilePath))
+		require.Equal(t, "Service", candidate.TypeName)
+		require.Equal(t, "run", candidate.Name)
+	}
+	require.Equal(t, 1, dynamicEdges)
+}

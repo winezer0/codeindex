@@ -57,7 +57,11 @@ func ResolveSpeculativeDispatch(ctx context.Context, g graph_store.ContextGraphW
 		if err != nil {
 			return changed, err
 		}
-		candidates = filterDynamicCandidates(edge, caller, candidates, relations)
+		constraint, err := dynamicImportConstraintFor(ctx, g, edge, caller, fact)
+		if err != nil {
+			return changed, err
+		}
+		candidates = filterDynamicCandidates(edge, caller, candidates, relations, constraint)
 		if len(candidates) > maxDynamicCandidates {
 			if markDynamicTruncated(edge, string(fact.Mechanism), len(candidates)) {
 				if err := g.PersistEdgeAttributesContext(ctx, edge); err != nil {
@@ -103,12 +107,21 @@ func findByName(ctx context.Context, g graph_store.ContextReader, name string) (
 	return out, nil
 }
 
-func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candidates []*basetypes.Node, relations map[string]map[string]struct{}) []*basetypes.Node {
+type dynamicImportConstraint struct {
+	importPath   string
+	importedName string
+	direct       bool
+}
+
+func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candidates []*basetypes.Node, relations map[string]map[string]struct{}, constraint dynamicImportConstraint) []*basetypes.Node {
 	if edge == nil {
 		return nil
 	}
 	target := basetypes.ParseUnifiedNodeID(edge.To)
 	receiverType := dynamicReceiverType(edge)
+	if !constraint.direct && isConcreteImportedName(constraint.importedName) {
+		receiverType = constraint.importedName
+	}
 	hardReceiver := receiverType != "" && dynamicReceiverIsHard(edge)
 	out := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range candidates {
@@ -118,7 +131,13 @@ func filterDynamicCandidates(edge *basetypes.Edge, caller *basetypes.Node, candi
 		if target.Language != "" && candidate.Language != "" && target.Language != candidate.Language {
 			continue
 		}
-		if target.PkgName != "" && candidate.PkgName != "" && target.PkgName != candidate.PkgName {
+		if constraint.direct && !dynamicCandidateMatchesImport(caller, candidate, constraint.importPath) {
+			continue
+		}
+		if constraint.direct && isConcreteImportedName(constraint.importedName) && candidate.TypeName != "" && simpleDynamicTypeName(candidate.TypeName) != constraint.importedName {
+			continue
+		}
+		if !constraint.direct && target.PkgName != "" && candidate.PkgName != "" && target.PkgName != candidate.PkgName {
 			continue
 		}
 		if caller != nil && caller.ScopeID != "" && candidate.ScopeID != "" && caller.ScopeID != candidate.ScopeID {

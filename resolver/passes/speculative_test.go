@@ -165,3 +165,93 @@ func TestResolveSpeculativeDispatchUsesTypeRelationsForReceiver(t *testing.T) {
 	}
 	t.Fatalf("relation candidates = %#v", resolved)
 }
+
+func TestResolveSpeculativeDispatchUsesImportedReceiverPath(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	codeScope := dynamicDispatchTestScope(t)
+	if err := graph.RegisterScopeContext(ctx, codeScope); err != nil {
+		t.Fatal(err)
+	}
+	caller := dynamicDispatchTestNode(codeScope, basetypes.KindFunction, "handler", "src/main.ts", "")
+	first := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/a.ts", "Service")
+	second := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/b.ts", "Service")
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.ToNodeID()
+	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative}
+	basetypes.StampDynamicCallFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "api"})
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatal(err)
+	}
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./a", LocalName: "api", ImportedName: "*", StartLine: 1, BindingKind: basetypes.ImportBindingKindParser, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {
+		t.Fatal(err)
+	}
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeCalls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for stored := range edges {
+		ids := candidateIDsFromMeta(stored.Meta[basetypes.MetaCandidateIDs])
+		if len(ids) != 1 || ids[0] != first.ID {
+			t.Fatalf("candidate ids = %#v, want [%s]", ids, first.ID)
+		}
+		if !basetypes.IsUnresolvedTarget(stored.To) {
+			t.Fatalf("dynamic target = %q, want unresolved", stored.To)
+		}
+		return
+	}
+	t.Fatal("expected dynamic call edge")
+}
+
+func TestResolveSpeculativeDispatchKeepsImportedTypeImplementationsBounded(t *testing.T) {
+	ctx := context.Background()
+	graph := graph_memory.New()
+	codeScope := dynamicDispatchTestScope(t)
+	if err := graph.RegisterScopeContext(ctx, codeScope); err != nil {
+		t.Fatal(err)
+	}
+	caller := dynamicDispatchTestNode(codeScope, basetypes.KindFunction, "handler", "src/main.ts", "")
+	first := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/a.ts", "Service")
+	second := dynamicDispatchTestNode(codeScope, basetypes.KindMethod, "run", "src/b.ts", "Service")
+	target := basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "run", Language: basetypes.LanguageTypeScript, ScopeID: codeScope.ScopeID, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID}.ToNodeID()
+	edge := &basetypes.Edge{From: caller.ID, To: target, Kind: basetypes.EdgeCalls, SourceFile: caller.FilePath, Origin: basetypes.OriginSpeculative}
+	basetypes.StampDynamicCallFact(edge, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismDynamicProperty, Key: "run", KeyKind: basetypes.DynamicKeyLiteral, Receiver: "service", ReceiverType: basetypes.TypeEvidence{Name: "AService", Level: basetypes.TypeEvidenceDeclared}})
+	if err := graph.AddBatchContext(ctx, []*basetypes.Node{caller, first, second}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatal(err)
+	}
+	if err := graph.ReplaceImportBindingsInScopeContext(ctx, codeScope, caller.FilePath, []graph_store.ImportBinding{{FilePath: caller.FilePath, ImportPath: "./contracts", LocalName: "AService", ImportedName: "Service", StartLine: 1, BindingKind: basetypes.ImportBindingKindParser, ResolutionSource: basetypes.ImportBindingSourceParserHeuristic, Origin: basetypes.OriginASTResolved}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveSpeculativeDispatch(ctx, graph); err != nil {
+		t.Fatal(err)
+	}
+	edges, err := graph_store.ReadEdgesByKindStrict(ctx, graph, basetypes.EdgeCalls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for stored := range edges {
+		ids := candidateIDsFromMeta(stored.Meta[basetypes.MetaCandidateIDs])
+		if len(ids) != 2 || ids[0] != first.ID || ids[1] != second.ID {
+			t.Fatalf("candidate ids = %#v, want both compatible implementations", ids)
+		}
+		return
+	}
+	t.Fatal("expected dynamic call edge")
+}
+
+func dynamicDispatchTestScope(t *testing.T) scope.CodeScope {
+	t.Helper()
+	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scope.CodeScope{WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID}
+}
+
+func dynamicDispatchTestNode(codeScope scope.CodeScope, kind basetypes.NodeKind, name, filePath, typeName string) *basetypes.Node {
+	node := &basetypes.Node{Kind: kind, Name: name, FilePath: filePath, Language: basetypes.LanguageTypeScript, TypeName: typeName, WorkspaceID: codeScope.WorkspaceID, RepoPrefix: codeScope.RepoPrefix, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID}
+	node.InitID()
+	return node
+}
