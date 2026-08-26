@@ -151,6 +151,9 @@ func applyReceiverImportBinding(edge *basetypes.Edge, localName, importPath stri
 	if edge == nil || edge.Meta == nil || localName == "" || importPath == "" {
 		return
 	}
+	if strings.HasPrefix(strings.TrimSpace(importPath), ".") {
+		return
+	}
 	receiverType, _ := edge.Meta[basetypes.MetaReceiverType].(string)
 	if simpleTypeName(receiverType) != localName {
 		return

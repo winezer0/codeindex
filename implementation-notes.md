@@ -1487,4 +1487,10 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - Resolver、importlink、图构建、查询和 SQLite 存储已切换到正交分类字段，不再读取或反推 `Node.Source` / `Edge.Source`。
 - SQLite 节点持久化 `module_class`、`resolution_state`、`declaration_origin`、`boundary_kind`；边持久化 `target_module_class`、`resolution_state`、`target_relation`、`resolution_evidence`、`boundary_kind`。
 - 内存与 SQLite conformance/parity 专项 125 项通过；全量测试 2384 项、`go vet ./...` 通过。
-- 跨业务链真实基线：Java、Go、Python 各 2/2 确定解析，错误绑定、禁连命中均为 0；TypeScript 当前 0/2，属于迁移前既有漏报，未在本次模型迁移中伪造候选。
+- Source 迁移验收时的跨业务链基线：Java、Go、Python 各 2/2 确定解析，错误绑定、禁连命中均为 0；TypeScript 当时仍为 0/2，后续修复记录见下节。
+
+## 2026-08-27：TypeScript 跨业务链漏报修复
+
+- 根因由两层组成：构造参数属性指向了按参数位置重建的非 canonical 类型节点，导致文件提交失败；相对导入 `./service` 又被错误改写成 receiver 类型 `service`，使 typed receiver 约束失效并退化为同名候选。
+- Resolver 现在保留相对模块导入上的 receiver 类型，模块路径继续由 ImportBinding 单独约束；非相对导入的既有限定行为保持不变。
+- 真实基线提升为 TypeScript 2/2 confirmed，candidate、missing、wrong binding 和 forbidden hit 均为 0。

@@ -54,6 +54,14 @@ func TestApplyImportBindingQualifiesReceiverType(t *testing.T) {
 	require.Equal(t, "alpha.Service", edge.Meta[basetypes.MetaReceiverType])
 }
 
+func TestApplyImportBindingPreservesReceiverTypeForRelativeModule(t *testing.T) {
+	edge := &basetypes.Edge{Meta: map[string]any{basetypes.MetaReceiverType: "UserService"}}
+	applyReceiverImportBinding(edge, "UserService", "./service")
+	if got := edge.Meta[basetypes.MetaReceiverType]; got != "UserService" {
+		t.Fatalf("receiver type = %#v, want UserService", got)
+	}
+}
+
 func TestApplyImportBindingUsesReceiverAliasWhenTargetPackageIsIncomplete(t *testing.T) {
 	for _, targetPackage := range []string{"", "*"} {
 		t.Run("target_package="+targetPackage, func(t *testing.T) {

@@ -27,7 +27,7 @@ cases:
   - name: typescript-business-chain
     language: typescript
     fixture: business-chains/typescript
-    expected: {missing: 2}
+    expected: {confirmed: 2}
     edges:
       - from: {file: controller.ts, name: create, type_name: UserController}
         to: {file: service.ts, name: create, type_name: UserService}
