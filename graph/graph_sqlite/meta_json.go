@@ -343,7 +343,10 @@ var promotedMetaColumns = []struct {
 	ddl  string
 }{
 	{"type_name", "type_name TEXT"},
-	{"source", "source TEXT NOT NULL DEFAULT ''"},
+	{"module_class", "module_class INTEGER NOT NULL DEFAULT 0"},
+	{"resolution_state", "resolution_state INTEGER NOT NULL DEFAULT 0"},
+	{"declaration_origin", "declaration_origin INTEGER NOT NULL DEFAULT 0"},
+	{"boundary_kind", "boundary_kind INTEGER NOT NULL DEFAULT 0"},
 	{basetypes.MetaSignature, "signature TEXT"},
 	{basetypes.MetaVisibility, "visibility TEXT"},
 	{basetypes.MetaDoc, "doc TEXT"},

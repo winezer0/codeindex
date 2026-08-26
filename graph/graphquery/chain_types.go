@@ -79,29 +79,32 @@ type SourceProvider interface {
 
 // NodeSnapshot is a stable, read-only view of a graph node or unresolved ToNode.
 type NodeSnapshot struct {
-	ID          string                `json:"id"`
-	Kind        basetypes.NodeKind    `json:"kind,omitempty"`
-	Name        string                `json:"name,omitempty"`
-	QualName    string                `json:"qual_name,omitempty"`
-	PkgName     string                `json:"pkg_name,omitempty"`
-	TypeName    string                `json:"type_name,omitempty"`
-	Method      string                `json:"method,omitempty"`
-	FilePath    string                `json:"file_path,omitempty"`
-	StartLine   int                   `json:"start_line,omitempty"`
-	StartCol    int                   `json:"start_col,omitempty"`
-	EndLine     int                   `json:"end_line,omitempty"`
-	EndCol      int                   `json:"end_col,omitempty"`
-	Language    string                `json:"language,omitempty"`
-	Ecosys      string                `json:"ecosys,omitempty"`
-	Source      string                `json:"source,omitempty"`
-	RepoPrefix  string                `json:"repo_prefix,omitempty"`
-	WorkspaceID string                `json:"workspace_id,omitempty"`
-	ProjectID   string                `json:"project_id,omitempty"`
-	ScopeID     string                `json:"scope_id,omitempty"`
-	ArgCount    *basetypes.ArityRange `json:"arg_count,omitempty"`
-	Meta        map[string]any        `json:"meta,omitempty"`
-	Resolved    bool                  `json:"resolved"`
-	Definition  *SourceSnippet        `json:"definition,omitempty"`
+	ID                string                      `json:"id"`
+	Kind              basetypes.NodeKind          `json:"kind,omitempty"`
+	Name              string                      `json:"name,omitempty"`
+	QualName          string                      `json:"qual_name,omitempty"`
+	PkgName           string                      `json:"pkg_name,omitempty"`
+	TypeName          string                      `json:"type_name,omitempty"`
+	Method            string                      `json:"method,omitempty"`
+	FilePath          string                      `json:"file_path,omitempty"`
+	StartLine         int                         `json:"start_line,omitempty"`
+	StartCol          int                         `json:"start_col,omitempty"`
+	EndLine           int                         `json:"end_line,omitempty"`
+	EndCol            int                         `json:"end_col,omitempty"`
+	Language          string                      `json:"language,omitempty"`
+	Ecosys            string                      `json:"ecosys,omitempty"`
+	ModuleClass       basetypes.ModuleClass       `json:"module_class,omitempty"`
+	ResolutionState   basetypes.ResolutionState   `json:"resolution_state,omitempty"`
+	DeclarationOrigin basetypes.DeclarationOrigin `json:"declaration_origin,omitempty"`
+	BoundaryKind      basetypes.CallBoundaryKind  `json:"boundary_kind,omitempty"`
+	RepoPrefix        string                      `json:"repo_prefix,omitempty"`
+	WorkspaceID       string                      `json:"workspace_id,omitempty"`
+	ProjectID         string                      `json:"project_id,omitempty"`
+	ScopeID           string                      `json:"scope_id,omitempty"`
+	ArgCount          *basetypes.ArityRange       `json:"arg_count,omitempty"`
+	Meta              map[string]any              `json:"meta,omitempty"`
+	Resolved          bool                        `json:"resolved"`
+	Definition        *SourceSnippet              `json:"definition,omitempty"`
 }
 
 // VulnerabilityEndpoint combines a hydrated node with seed candidate evidence.

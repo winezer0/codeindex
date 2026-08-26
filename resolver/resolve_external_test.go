@@ -11,22 +11,22 @@ import (
 func TestShouldPreserveResolvedExternalCall(t *testing.T) {
 	tests := []struct {
 		name   string
-		source string
+		module basetypes.ModuleClass
 		pkg    string
 		want   bool
 	}{
-		{name: "dependency", source: basetypes.SourceDep, pkg: "external-sdk", want: true},
-		{name: "standard library", source: basetypes.SourceStd, pkg: "fmt", want: true},
-		{name: "unknown standard library function", source: basetypes.SourceStd, pkg: "fmt", want: false},
-		{name: "structured standard library import", source: basetypes.SourceImport, pkg: "os/exec", want: true},
-		{name: "language-less standard library import", source: basetypes.SourceUnknown, pkg: "net/url", want: true},
-		{name: "local", source: basetypes.SourceLocal, pkg: "service", want: false},
-		{name: "structured local import", source: basetypes.SourceImport, pkg: "internal/service", want: false},
-		{name: "missing package", source: basetypes.SourceDep, want: false},
+		{name: "dependency", module: basetypes.ModuleDependency, pkg: "external-sdk", want: true},
+		{name: "standard library", module: basetypes.ModuleStandardLibrary, pkg: "fmt", want: true},
+		{name: "unknown standard library function", module: basetypes.ModuleStandardLibrary, pkg: "fmt", want: false},
+		{name: "structured standard library import", module: basetypes.ModuleStandardLibrary, pkg: "os/exec", want: true},
+		{name: "language-less standard library import", pkg: "net/url", want: true},
+		{name: "local", module: basetypes.ModuleLocalProject, pkg: "service", want: false},
+		{name: "structured local import", module: basetypes.ModuleLocalProject, pkg: "internal/service", want: false},
+		{name: "missing package", module: basetypes.ModuleDependency, want: false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, Source: tc.source}
+			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, TargetModuleClass: tc.module}
 			target := basetypes.ToNode{IsResolved: true, PkgName: tc.pkg, Language: basetypes.LanguageGo}
 			if tc.name == "unknown standard library function" {
 				target.NodeKind = basetypes.KindFunction

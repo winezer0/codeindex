@@ -40,7 +40,7 @@ func Handler(w http.ResponseWriter) {
 	}
 	require.NotNil(t, call, "Handler must retain the ResponseWriter.Write call")
 	require.False(t, basetypes.IsUnresolvedTarget(call.To), "ResponseWriter.Write must be materialized")
-	require.Equal(t, basetypes.SourceStd, call.Source)
+	require.Equal(t, basetypes.ModuleStandardLibrary, call.TargetModuleClass)
 	require.Equal(t, basetypes.OriginASTResolved, call.Origin)
 
 	target := graph_testutil.Node(t, context.Background(), graph, call.To)
@@ -50,5 +50,5 @@ func Handler(w http.ResponseWriter) {
 	require.Equal(t, "net/http", target.PkgName)
 	require.Equal(t, "ResponseWriter", target.TypeName)
 	require.Equal(t, "net/http.ResponseWriter.Write", target.QualName)
-	require.Equal(t, basetypes.SourceStd, target.Source)
+	require.Equal(t, basetypes.ModuleStandardLibrary, target.ModuleClass)
 }

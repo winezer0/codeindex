@@ -73,7 +73,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	}
 	if len(candidates) == 0 {
 		return r.resolveUnmatchedImportedSymbol(ctx, edge, target, importedSymbol{
-			name: methodName, importPath: target.PkgName, source: edge.Source,
+			name: methodName, importPath: target.PkgName, moduleClass: edge.TargetModuleClass,
 		}), nil
 	}
 	callerRepo := callerPkgName(caller)

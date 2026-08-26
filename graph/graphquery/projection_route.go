@@ -121,14 +121,18 @@ func isDispatchableRouteContract(contractType string) bool {
 
 func derivedRouteEdge(routeID, handlerID string, source *basetypes.Edge) *basetypes.Edge {
 	return &basetypes.Edge{
-		From:       routeID,
-		To:         handlerID,
-		Kind:       basetypes.EdgeRouteDispatches,
-		Source:     source.Source,
-		SourceFile: source.SourceFile,
-		Line:       source.Line,
-		Origin:     source.Origin,
-		Meta:       map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
+		From:               routeID,
+		To:                 handlerID,
+		Kind:               basetypes.EdgeRouteDispatches,
+		TargetModuleClass:  source.TargetModuleClass,
+		ResolutionState:    source.ResolutionState,
+		TargetRelation:     source.TargetRelation,
+		ResolutionEvidence: source.ResolutionEvidence,
+		BoundaryKind:       source.BoundaryKind,
+		SourceFile:         source.SourceFile,
+		Line:               source.Line,
+		Origin:             source.Origin,
+		Meta:               map[string]any{basetypes.MetaDerivedFrom: basetypes.EdgeProvides},
 	}
 }
 

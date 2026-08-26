@@ -14,7 +14,7 @@ import (
 type importedSymbol struct {
 	name         string
 	importPath   string
-	source       string
+	moduleClass  basetypes.ModuleClass
 	targetFileID string
 }
 
@@ -70,7 +70,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 		if e.To == "" {
 			continue
 		}
-		if e.Source == basetypes.SourceMiss {
+		if e.ResolutionState == basetypes.ResolutionMissing {
 			if modulePath := parseModulePath(e.To); modulePath != "" {
 				ctx.addReachableImportDir(e.SourceFile, modulePath, add)
 			}
@@ -88,7 +88,7 @@ func (ctx *ResolverContext) buildReachabilityIndex(g graph_store.ContextReader) 
 		}
 		importPath, ok := parseImportTarget(e.To)
 		if !ok {
-			if basetypes.IsExternalSource(e.Source) {
+			if basetypes.IsExternalEdge(e) {
 				continue
 			}
 			n, err := graph_store.ReadNodeStrict(ctx.context, g, e.To)
@@ -174,7 +174,7 @@ func (ctx *ResolverContext) addImportAlias(edge *basetypes.Edge) {
 	aliases[alias] = importedSymbol{
 		name:         importedName,
 		importPath:   importPath,
-		source:       edge.Source,
+		moduleClass:  edge.TargetModuleClass,
 		targetFileID: edge.To,
 	}
 }
@@ -221,11 +221,14 @@ func (ctx *ResolverContext) addPersistedImportBindings(bindings []graph_store.Im
 		if _, exists := aliases[binding.LocalName]; exists {
 			continue
 		}
-		source := basetypes.SourceDep
-		if strings.HasPrefix(binding.ImportPath, ".") || strings.HasPrefix(binding.ImportPath, "/") {
-			source = basetypes.SourceLocal
+		moduleClass := binding.ModuleClass
+		if moduleClass == basetypes.ModuleUnknown {
+			moduleClass = basetypes.ModuleDependency
+			if strings.HasPrefix(binding.ImportPath, ".") || strings.HasPrefix(binding.ImportPath, "/") {
+				moduleClass = basetypes.ModuleLocalProject
+			}
 		}
-		aliases[binding.LocalName] = importedSymbol{name: binding.ImportedName, importPath: binding.ImportPath, source: source}
+		aliases[binding.LocalName] = importedSymbol{name: binding.ImportedName, importPath: binding.ImportPath, moduleClass: moduleClass}
 	}
 }
 
@@ -288,7 +291,7 @@ func (ctx *ResolverContext) importedSymbolFromImportEdges(edge *basetypes.Edge, 
 		return importedSymbol{
 			name:         importName(candidate, candidateAlias),
 			importPath:   importPath,
-			source:       candidate.Source,
+			moduleClass:  candidate.TargetModuleClass,
 			targetFileID: candidate.To,
 		}, true
 	}
@@ -321,7 +324,7 @@ func (ctx *ResolverContext) importBindingFileKeyForEdge(edge *basetypes.Edge) im
 
 // localImportModulePath returns the package path of a local import module.
 func localImportModulePath(ctx context.Context, g graph_store.ContextReader, edge *basetypes.Edge) (string, error) {
-	if edge == nil || basetypes.IsExternalSource(edge.Source) {
+	if edge == nil || basetypes.IsExternalEdge(edge) {
 		return "", nil
 	}
 	target, err := graph_store.ReadNodeStrict(ctx, g, edge.To)

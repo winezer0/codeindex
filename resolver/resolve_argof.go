@@ -20,7 +20,7 @@ func (r *Resolver) resolveArgOfByCallsite(ctx *ResolverContext, e *basetypes.Edg
 		if !queueResolverRetarget(ctx, e, call.To) {
 			return false
 		}
-		e.Source = call.Source
+		copyEdgeResolution(e, call)
 		e.Origin = call.Origin
 		return true
 	}
@@ -53,7 +53,15 @@ func promoteEdgeResolutionFromCall(edge, call *basetypes.Edge) bool {
 	if edge == nil || call == nil || edge.Origin == call.Origin {
 		return false
 	}
-	edge.Source = call.Source
+	copyEdgeResolution(edge, call)
 	edge.Origin = call.Origin
 	return true
+}
+
+func copyEdgeResolution(target, source *basetypes.Edge) {
+	target.TargetModuleClass = source.TargetModuleClass
+	target.ResolutionState = source.ResolutionState
+	target.TargetRelation = source.TargetRelation
+	target.ResolutionEvidence = source.ResolutionEvidence
+	target.BoundaryKind = source.BoundaryKind
 }

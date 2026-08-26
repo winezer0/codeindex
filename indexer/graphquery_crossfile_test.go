@@ -31,7 +31,8 @@ func TestGraphQueryFindsIndexedCrossFileGoChain(t *testing.T) {
 	require.NotEqual(t, start.FilePath, middle.FilePath)
 	target := findNode(graph, basetypes.KindFunction, "Command", "os/exec")
 	require.NotNil(t, target)
-	require.Equal(t, basetypes.SourceStd, target.Source)
+	require.Equal(t, basetypes.ModuleStandardLibrary, target.ModuleClass)
+	require.Equal(t, basetypes.ResolutionExternal, target.ResolutionState)
 
 	engine, err := graphquery.NewContextQueryEngine(t.Context(), graph)
 	require.NoError(t, err)

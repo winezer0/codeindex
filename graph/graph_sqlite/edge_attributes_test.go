@@ -24,7 +24,11 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	stored.Source = basetypes.SourceStd
+	stored.TargetModuleClass = basetypes.ModuleStandardLibrary
+	stored.ResolutionState = basetypes.ResolutionExternal
+	stored.TargetRelation = basetypes.RelationExternalModule
+	stored.ResolutionEvidence = basetypes.EvidenceExplicitImport
+	stored.BoundaryKind = basetypes.BoundaryNative
 	stored.Origin = basetypes.OriginASTResolved
 	stored.CrossRepo = true
 	stored.Vias = []string{"resolver.test"}
@@ -47,7 +51,8 @@ func TestPersistEdgeAttributesSurvivesReopen(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Source != basetypes.SourceStd ||
+	if got.TargetModuleClass != basetypes.ModuleStandardLibrary || got.ResolutionState != basetypes.ResolutionExternal ||
+		got.TargetRelation != basetypes.RelationExternalModule || got.ResolutionEvidence != basetypes.EvidenceExplicitImport || got.BoundaryKind != basetypes.BoundaryNative ||
 		got.Origin != basetypes.OriginASTResolved || !got.CrossRepo || len(got.Vias) != 1 || got.Vias[0] != "resolver.test" ||
 		got.Meta["reason"] != "exact" || got.Meta[basetypes.MetaSpeculative] != true ||
 		got.Meta[basetypes.MetaResolverReason] != "speculative_dispatch" || got.Meta[basetypes.MetaSemanticSource] != "java-lsp" {

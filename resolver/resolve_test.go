@@ -574,8 +574,9 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 					PkgName:    "svc/user",
 					IsResolved: true,
 				}.ToNodeID(),
-				Kind:   basetypes.EdgeCalls,
-				Source: basetypes.SourceImport,
+				Kind:               basetypes.EdgeCalls,
+				ResolutionState:    basetypes.ResolutionUnresolved,
+				ResolutionEvidence: basetypes.EvidenceExplicitImport,
 			},
 		},
 	)
@@ -583,10 +584,10 @@ func TestResolveImportedCall_SourceImportResolvedTarget(t *testing.T) {
 	r := New(store)
 	count := mustResolveAll(t, r)
 	if count != 1 {
-		t.Fatalf("expected 1 SourceImport rewrite, got %d", count)
+		t.Fatalf("expected 1 explicit-import rewrite, got %d", count)
 	}
 	if findEdge(store, "fn_caller", "method_run", basetypes.EdgeCalls) == nil {
-		t.Fatal("SourceImport resolved target should rewrite to workspace method")
+		t.Fatal("explicit-import resolved target should rewrite to workspace method")
 	}
 }
 

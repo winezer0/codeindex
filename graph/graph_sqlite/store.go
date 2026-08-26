@@ -455,7 +455,7 @@ func (s *Store) prepare() error {
 	const nodeCols = lookupNodeCols
 
 	prep(&s.stmtInsertNode,
-		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT OR REPLACE INTO nodes (`+nodeCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	prep(&s.stmtGetNode,
 		`SELECT `+nodeCols+` FROM nodes WHERE id = ?`)
 	prep(&s.stmtGetNodeByQual,
@@ -490,10 +490,10 @@ func (s *Store) prepare() error {
 		 WHERE n.repo_prefix <> ''
 		 GROUP BY n.repo_prefix`)
 
-	const edgeCols = `from_id, to_id, kind, source, file_path, line, origin, cross_repo, vias, alias, arg_count, meta`
+	const edgeCols = lookupEdgeCols
 
 	edgeInsertSQL := fmt.Sprintf(
-		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+		`INSERT INTO edges (%s) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 			 ON CONFLICT(from_id, to_id, kind, file_path, line, arg_count, alias) DO UPDATE SET
 			 vias = excluded.vias
 		 RETURNING vias`,
@@ -516,7 +516,7 @@ func (s *Store) prepare() error {
 	prep(&s.stmtUpdateEdgeOrigin,
 		`UPDATE edges SET origin = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 	prep(&s.stmtUpdateEdgeAttrs,
-		`UPDATE edges SET source = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
+		`UPDATE edges SET target_module_class = ?, resolution_state = ?, target_relation = ?, resolution_evidence = ?, boundary_kind = ?, origin = ?, cross_repo = ?, vias = ?, meta = ? WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 	prep(&s.stmtDeleteEdgeByKey,
 		`DELETE FROM edges WHERE from_id = ? AND to_id = ? AND kind = ? AND file_path = ? AND line = ? AND arg_count = ? AND alias = ?`)
 
@@ -550,7 +550,8 @@ func scanNode(scanner interface {
 	)
 	err := scanner.Scan(
 		&n.ID, &n.Kind, &n.Name, &n.QualName, &n.FilePath,
-		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language, &n.Source,
+		&n.StartLine, &n.StartCol, &n.EndLine, &n.EndCol, &n.Language,
+		&n.ModuleClass, &n.ResolutionState, &n.DeclarationOrigin, &n.BoundaryKind,
 		&n.RepoPrefix, &n.PkgName, &n.WorkspaceID, &n.ProjectID, &n.ScopeID, &n.TypeName, &n.Ecosys, &argCount,
 		&sig, &vis, &doc, &metaBlob,
 	)
@@ -601,7 +602,9 @@ func scanEdge(scanner interface {
 		argCount  sql.NullString
 	)
 	err := scanner.Scan(
-		&e.From, &e.To, &e.Kind, &e.Source, &e.SourceFile, &e.Line,
+		&e.From, &e.To, &e.Kind,
+		&e.TargetModuleClass, &e.ResolutionState, &e.TargetRelation, &e.ResolutionEvidence, &e.BoundaryKind,
+		&e.SourceFile, &e.Line,
 		&e.Origin,
 		&crossRepo, &viasBlob, &e.Alias, &argCount, &metaBlob,
 	)
@@ -665,7 +668,8 @@ func (s *Store) insertNodeLocked(ctx context.Context, stmt *sql.Stmt, n *basetyp
 	}
 	_, err = stmt.ExecContext(ctx,
 		n.ID, string(n.Kind), n.Name, n.QualName, n.FilePath,
-		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language, n.Source,
+		n.StartLine, n.StartCol, n.EndLine, n.EndCol, n.Language,
+		n.ModuleClass, n.ResolutionState, n.DeclarationOrigin, n.BoundaryKind,
 		n.RepoPrefix, n.PkgName, n.WorkspaceID, n.ProjectID, n.ScopeID, n.TypeName, n.Ecosys, argCount,
 		sig, vis, doc, metaBlob,
 	)
@@ -741,7 +745,9 @@ func (s *Store) insertEdgeLocked(ctx context.Context, stmt *sql.Stmt, queryer ed
 		return err
 	}
 	err = stmt.QueryRowContext(ctx,
-		e.From, e.To, string(e.Kind), e.Source, e.SourceFile, e.Line,
+		e.From, e.To, string(e.Kind),
+		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.BoundaryKind,
+		e.SourceFile, e.Line,
 		e.Origin,
 		crossRepo, viasBlob, e.Alias, argCount, metaBlob,
 	).Scan(&storedVias)
@@ -883,7 +889,8 @@ func (s *Store) persistEdgeAttributesContext(ctx context.Context, e *basetypes.E
 		crossRepo = 1
 	}
 	if _, err := s.stmtUpdateEdgeAttrs.ExecContext(ctx,
-		e.Source, e.Origin, crossRepo, viasBlob, metaBlob,
+		e.TargetModuleClass, e.ResolutionState, e.TargetRelation, e.ResolutionEvidence, e.BoundaryKind,
+		e.Origin, crossRepo, viasBlob, metaBlob,
 		e.From, e.To, string(e.Kind), e.SourceFile, e.Line, key.ArgCount, key.Alias,
 	); err != nil {
 		return err

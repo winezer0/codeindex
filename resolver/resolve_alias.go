@@ -18,7 +18,7 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 		if candidate := uniqueTypeCandidateInDirectory(candidates, targetFile); candidate != nil {
 			return resolveAliasCandidate(ctx, edge, candidate)
 		}
-		if basetypes.IsExternalSource(imported.source) || imported.importPath == "" {
+		if basetypes.IsExternalModuleClass(imported.moduleClass) || imported.importPath == "" {
 			return false
 		}
 		if candidate := uniqueImportPathTypeCandidate(candidates, imported.importPath); candidate != nil {
@@ -37,7 +37,7 @@ func (r *Resolver) resolveImportedSymbol(ctx *ResolverContext, edge *basetypes.E
 	if candidate := uniqueCandidateInDirectory(candidates, targetFile); candidate != nil {
 		return resolveAliasCandidate(ctx, edge, candidate)
 	}
-	if basetypes.IsExternalSource(imported.source) || imported.importPath == "" {
+	if basetypes.IsExternalModuleClass(imported.moduleClass) || imported.importPath == "" {
 		return false
 	}
 	if candidate := uniqueImportPathCandidate(candidates, imported.importPath); candidate != nil {
@@ -285,11 +285,12 @@ func (r *Resolver) resolveUnmatchedImportedSymbol(ctx *ResolverContext, edge *ba
 	if imported.importPath != "" {
 		target.PkgName = imported.importPath
 	}
-	if basetypes.IsExternalSource(imported.source) {
+	if basetypes.IsExternalModuleClass(imported.moduleClass) {
 		target.IsResolved = false
 		target.ID = ""
 		queueResolverRetarget(ctx, edge, target.ToNodeID())
-		edge.Source = basetypes.NormalizeImportSource(imported.source)
+		edge.TargetModuleClass = imported.moduleClass
+		edge.ResolutionState = basetypes.ResolutionExternal
 		edge.Origin = basetypes.OriginASTInferred
 		candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[imported.name], languageHint(edge, r.callerNode(ctx, edge)))
 		annotateCandidateEvidence(edge, candidates, "import_path", "resolve_imported_external_unresolved", imported.importPath, imported.name)

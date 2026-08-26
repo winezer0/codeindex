@@ -40,13 +40,17 @@ func (r *Resolver) replaceConstructorCallWithInstantiation(ctx *ResolverContext,
 		return false
 	}
 	if err := r.graph.AddEdgeContext(ctx.context, &basetypes.Edge{
-		From:       e.From,
-		To:         candidate.ID,
-		Kind:       basetypes.EdgeInstantiates,
-		SourceFile: e.SourceFile,
-		Line:       e.Line,
-		Source:     e.Source,
-		Origin:     basetypes.OriginASTResolved,
+		From:               e.From,
+		To:                 candidate.ID,
+		Kind:               basetypes.EdgeInstantiates,
+		SourceFile:         e.SourceFile,
+		Line:               e.Line,
+		TargetModuleClass:  e.TargetModuleClass,
+		ResolutionState:    e.ResolutionState,
+		TargetRelation:     e.TargetRelation,
+		ResolutionEvidence: e.ResolutionEvidence,
+		BoundaryKind:       e.BoundaryKind,
+		Origin:             basetypes.OriginASTResolved,
 	}); err != nil {
 		return false
 	}

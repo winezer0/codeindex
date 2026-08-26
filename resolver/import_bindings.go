@@ -109,7 +109,7 @@ func (r *Resolver) importedSymbolFromGraph(ctx *ResolverContext, edge *basetypes
 		if candidateAlias != alias || importPath == "" {
 			continue
 		}
-		return importedSymbol{importPath: importPath, source: candidate.Source, targetFileID: candidate.To}, true, nil
+		return importedSymbol{importPath: importPath, moduleClass: candidate.TargetModuleClass, targetFileID: candidate.To}, true, nil
 	}
 	return importedSymbol{}, false, nil
 }

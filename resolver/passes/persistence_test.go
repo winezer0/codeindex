@@ -39,7 +39,7 @@ func TestNormalizeExternalCallProvenancePersistsAttributes(t *testing.T) {
 		t.Fatalf("NormalizeExternalCallProvenance = %d, %v", count, err)
 	}
 	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
-	if got.Source != basetypes.SourceStd || got.Origin != basetypes.OriginASTInferred {
+	if got.TargetModuleClass != basetypes.ModuleStandardLibrary || got.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("persisted provenance = %#v", got)
 	}
 }

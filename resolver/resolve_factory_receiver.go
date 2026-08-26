@@ -242,14 +242,16 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	}
 	qualName := spec.packagePath + "." + spec.receiverType + "." + spec.name
 	node := &basetypes.Node{
-		Kind:     basetypes.KindMethod,
-		Name:     spec.name,
-		QualName: qualName,
-		PkgName:  spec.packagePath,
-		TypeName: spec.receiverType,
-		Language: spec.language,
-		Source:   spec.source,
-		Meta:     syntheticNodeMeta(spec.source, map[string]any{"external_call": true}),
+		Kind:              basetypes.KindMethod,
+		Name:              spec.name,
+		QualName:          qualName,
+		PkgName:           spec.packagePath,
+		TypeName:          spec.receiverType,
+		Language:          spec.language,
+		ModuleClass:       spec.moduleClass,
+		ResolutionState:   basetypes.ResolutionExternal,
+		DeclarationOrigin: basetypes.DeclarationSynthetic,
+		Meta:              syntheticNodeMeta(map[string]any{"external_call": true}),
 	}
 	fallback := ctx.nodeByID[edge.From]
 	if fallback == nil {
@@ -295,10 +297,13 @@ func (r *Resolver) resolveExternalMethod(ctx *ResolverContext, edge *basetypes.E
 	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, persisted, fallback); err != nil {
 		return false, err
 	}
-	persisted.Source = node.Source
+	persisted.ModuleClass = node.ModuleClass
+	persisted.ResolutionState = node.ResolutionState
+	persisted.DeclarationOrigin = node.DeclarationOrigin
 	persisted.Meta = node.Meta
 	persisted.InitID()
-	edge.Source = spec.source
+	edge.TargetModuleClass = spec.moduleClass
+	edge.ResolutionState = basetypes.ResolutionExternal
 	edge.Origin = spec.origin
 	if err := ensureResolverNode(ctx, r.graph, persisted); err != nil {
 		return false, err

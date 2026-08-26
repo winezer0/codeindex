@@ -81,7 +81,7 @@ func rewriteArgOf(ctx context.Context, g graph_store.ContextGraphWriter, e *base
 	if strings.Contains(to, "#param:") {
 		return nil
 	}
-	if repoutils.IsUnresolvedTarget(to) || basetypes.IsExternalSource(e.Source) {
+	if repoutils.IsUnresolvedTarget(to) || basetypes.IsExternalEdge(e) {
 		return nil
 	}
 	calleeID := to

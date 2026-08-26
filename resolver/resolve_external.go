@@ -13,14 +13,8 @@ func shouldPreserveResolvedExternalCall(edge *basetypes.Edge, target basetypes.T
 	if !target.IsResolved || target.PkgName == "" {
 		return false
 	}
-	if basetypes.IsExternalSource(edge.Source) {
-		if edge.Source == basetypes.SourceStd && isCallableTarget(target) {
-			return knownStdlibTarget(edge, target)
-		}
-		return true
-	}
-	if basetypes.IsExternalSource(target.Ecosys) {
-		if target.Ecosys == basetypes.SourceStd && isCallableTarget(target) {
+	if basetypes.IsExternalEdge(edge) {
+		if edge.TargetModuleClass == basetypes.ModuleStandardLibrary && isCallableTarget(target) {
 			return knownStdlibTarget(edge, target)
 		}
 		return true

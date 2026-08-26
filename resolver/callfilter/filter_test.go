@@ -14,19 +14,19 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 	tests := []struct {
 		name    string
 		target  basetypes.ToNode
-		source  string
+		module  basetypes.ModuleClass
 		matched bool
 		ruleID  string
 	}{
 		{
 			name:   "external go fmt",
 			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Printf", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true},
-			source: basetypes.SourceStd, matched: true, ruleID: "go-fmt-console-output",
+			module: basetypes.ModuleStandardLibrary, matched: true, ruleID: "go-fmt-console-output",
 		},
 		{
 			name:   "scoped unresolved go fmt import candidate",
 			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Printf", PkgName: "fmt", FilePath: "main.go", ScopeID: "scope", Language: basetypes.LanguageGo},
-			source: basetypes.SourceImport, matched: true, ruleID: "go-fmt-console-output",
+			module: basetypes.ModuleStandardLibrary, matched: true, ruleID: "go-fmt-console-output",
 		},
 		{
 			name:    "python builtin",
@@ -41,12 +41,12 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		{
 			name:   "javascript console",
 			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "log", Method: "log", PkgName: "console", Language: basetypes.LanguageJavaScript, IsResolved: true},
-			source: basetypes.SourceDep, matched: true, ruleID: "javascript-console-output",
+			module: basetypes.ModuleDependency, matched: true, ruleID: "javascript-console-output",
 		},
 		{
 			name:   "typescript console",
 			target: basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "info", Method: "info", PkgName: "console", Language: basetypes.LanguageTypeScript, IsResolved: true},
-			source: basetypes.SourceDep, matched: true, ruleID: "typescript-console-output",
+			module: basetypes.ModuleDependency, matched: true, ruleID: "typescript-console-output",
 		},
 		{
 			name:    "java system",
@@ -66,7 +66,7 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 		{
 			name:   "unlisted symbol",
 			target: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Sprintf", PkgName: "fmt", Language: basetypes.LanguageGo, IsResolved: true},
-			source: basetypes.SourceStd, matched: false,
+			module: basetypes.ModuleStandardLibrary, matched: false,
 		},
 	}
 	for _, test := range tests {
@@ -78,7 +78,7 @@ func TestLoadEmbeddedAndMatchTarget(t *testing.T) {
 					basetypes.MetaImportedName: test.target.Name,
 				}
 			}
-			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, Source: test.source, To: test.target.ToNodeID(), Meta: meta}
+			edge := &basetypes.Edge{Kind: basetypes.EdgeCalls, TargetModuleClass: test.module, To: test.target.ToNodeID(), Meta: meta}
 			match, matched := filter.MatchCall(edge)
 			if matched != test.matched {
 				t.Fatalf("matched = %v, want %v", matched, test.matched)

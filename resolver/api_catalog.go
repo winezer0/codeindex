@@ -12,7 +12,7 @@ type resolverFactorySpec struct {
 	name        string
 	returnType  string
 	argCount    *basetypes.ArityRange
-	source      string
+	moduleClass basetypes.ModuleClass
 	origin      string
 }
 
@@ -22,7 +22,7 @@ type resolverMethodSpec struct {
 	receiverType string
 	name         string
 	argCount     *basetypes.ArityRange
-	source       string
+	moduleClass  basetypes.ModuleClass
 	origin       string
 }
 
@@ -41,7 +41,7 @@ func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName str
 		return resolverMethodSpec{
 			language: method.Language, packagePath: method.PackagePath,
 			receiverType: method.ReceiverType, name: method.Name,
-			argCount: method.ArgCount, source: basetypes.SourceStd,
+			argCount: method.ArgCount, moduleClass: basetypes.ModuleStandardLibrary,
 			origin: basetypes.OriginASTResolved,
 		}, true
 	}
@@ -49,7 +49,7 @@ func lookupReceiverAPIByPath(language, packagePath, receiverType, methodName str
 		return resolverMethodSpec{
 			language: method.Language, packagePath: method.PackagePath,
 			receiverType: method.ReceiverType, name: method.Name,
-			argCount: method.ArgCount, source: basetypes.SourceDep,
+			argCount: method.ArgCount, moduleClass: basetypes.ModuleDependency,
 			origin: basetypes.OriginASTInferred,
 		}, true
 	}
@@ -64,7 +64,7 @@ func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, 
 		return resolverFactorySpec{
 			language: factory.Language, packagePath: factory.PackagePath,
 			name: factory.Name, returnType: factory.ReturnType,
-			argCount: factory.ArgCount, source: basetypes.SourceStd,
+			argCount: factory.ArgCount, moduleClass: basetypes.ModuleStandardLibrary,
 			origin: basetypes.OriginASTResolved,
 		}, true
 	}
@@ -72,7 +72,7 @@ func lookupFactoryAPI(language, packagePath, name string) (resolverFactorySpec, 
 		return resolverFactorySpec{
 			language: factory.Language, packagePath: factory.PackagePath,
 			name: factory.Name, returnType: factory.ReturnType,
-			argCount: factory.ArgCount, source: basetypes.SourceDep,
+			argCount: factory.ArgCount, moduleClass: basetypes.ModuleDependency,
 			origin: basetypes.OriginASTInferred,
 		}, true
 	}

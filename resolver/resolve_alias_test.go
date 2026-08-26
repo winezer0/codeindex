@@ -20,7 +20,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	store.AddNodeContext(context.Background(), local)
 	store.AddEdgeContext(context.Background(), &basetypes.Edge{
 		From: caller.ID, To: "external-module", Kind: basetypes.EdgeImports,
-		SourceFile: "main.ts", Source: basetypes.SourceDep, Alias: "runService",
+		SourceFile: "main.ts", TargetModuleClass: basetypes.ModuleDependency, Alias: "runService",
 		Meta: map[string]any{
 			basetypes.MetaImportedName: "execute",
 			basetypes.MetaImportPath:   "external-sdk",
@@ -36,7 +36,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	imported, ok := ctx.importedSymbol("main.ts", "runService")
 	require.True(t, ok)
 	require.Equal(t, "external-sdk", imported.importPath)
-	require.Equal(t, basetypes.SourceDep, imported.source)
+	require.Equal(t, basetypes.ModuleDependency, imported.moduleClass)
 	var resolvedCall *basetypes.Edge
 	for _, edge := range graph_testutil.OutEdges(t, context.Background(), store, caller.ID) {
 		if edge.Kind == basetypes.EdgeCalls {
@@ -47,7 +47,7 @@ func TestResolveExternalImportAliasDoesNotBindLocalName(t *testing.T) {
 	require.NotNil(t, resolvedCall)
 	require.True(t, mustResolveEdge(t, New(store), ctx, resolvedCall))
 	require.NotEqual(t, local.ID, resolvedCall.To)
-	require.Equal(t, basetypes.SourceDep, resolvedCall.Source)
+	require.Equal(t, basetypes.ModuleDependency, resolvedCall.TargetModuleClass)
 	target := basetypes.ParseUnifiedNodeID(resolvedCall.To)
 	require.False(t, target.IsResolved, "target=%s parsed=%+v", resolvedCall.To, target)
 	require.Equal(t, "external-sdk", target.PkgName)

@@ -113,18 +113,19 @@ func TestLowerBoundCaveat(t *testing.T) {
 
 func TestClassifyDroppedTarget(t *testing.T) {
 	cases := []struct {
-		target string
-		source string
-		kind   basetypes.EdgeKind
-		reason BoundaryReason
-		ok     bool
+		target      string
+		moduleClass basetypes.ModuleClass
+		state       basetypes.ResolutionState
+		kind        basetypes.EdgeKind
+		reason      BoundaryReason
+		ok          bool
 	}{
-		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", IsResolved: false}.ToNodeID(), "", basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
-		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), basetypes.SourceStd, basetypes.EdgeCalls, BoundaryStub, true},
-		{"pkg/x.go::Real", "", basetypes.EdgeCalls, "", false},
+		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Foo", IsResolved: false}.ToNodeID(), basetypes.ModuleUnknown, basetypes.ResolutionUnresolved, basetypes.EdgeCalls, BoundaryDynamicDispatch, true},
+		{basetypes.ToNode{NodeKind: basetypes.KindFunction, Language: "go", Name: "Println", PkgName: "fmt", IsResolved: true}.ToNodeID(), basetypes.ModuleStandardLibrary, basetypes.ResolutionExternal, basetypes.EdgeCalls, BoundaryStub, true},
+		{"pkg/x.go::Real", basetypes.ModuleLocalProject, basetypes.ResolutionResolved, basetypes.EdgeCalls, "", false},
 	}
 	for _, tc := range cases {
-		reason, ok := ClassifyDroppedTarget(tc.target, tc.source, tc.kind)
+		reason, ok := ClassifyDroppedTarget(tc.target, tc.moduleClass, tc.state, tc.kind)
 		if ok != tc.ok || reason != tc.reason {
 			t.Errorf("ClassifyDroppedTarget(%q) = (%q,%v), want (%q,%v)", tc.target, reason, ok, tc.reason, tc.ok)
 		}

@@ -60,18 +60,16 @@ const maxBoundaries = 50
 // ClassifyDroppedTarget 对遍历链路中无法继续追踪的边目标进行分类
 // 返回值：(边界原因, 是否为截断边界)
 // ok=false 代表目标是代码图内普通节点，可正常向下遍历
-func ClassifyDroppedTarget(targetID, source string, kind basetypes.EdgeKind) (BoundaryReason, bool) {
-	// 优先检查外部来源（标准库/外部依赖），即使目标同时带有 UNRS:: 前缀。
-	// 外部基础库节点（KindFunction + Source=std）同时带有 NODE:: 前缀，
-	// 必须先检查 IsExternalSource 以确保标准库存根被正确归类为 Stub 而非 DynamicDispatch。
-	if basetypes.IsExternalSource(source) {
+func ClassifyDroppedTarget(targetID string, moduleClass basetypes.ModuleClass, state basetypes.ResolutionState, kind basetypes.EdgeKind) (BoundaryReason, bool) {
+	// 优先检查外部分类，即使目标同时带有 UNRS:: 前缀。
+	if basetypes.IsExternalModuleClass(moduleClass) || state == basetypes.ResolutionExternal {
 		return BoundaryStub, true
 	}
 	if repoutils.IsUnresolvedTarget(targetID) {
 		return BoundaryDynamicDispatch, true
 	}
 	toNode := basetypes.ParseToNode(targetID)
-	if basetypes.IsKnownExternal(source) || toNode.Ecosys != "" {
+	if toNode.Ecosys != "" {
 		return BoundaryExternal, true
 	}
 	return "", false
@@ -100,7 +98,7 @@ func CalleeBoundaries(ctx context.Context, g graph_store.Store, nodeIDs []string
 			if e.Kind != basetypes.EdgeCalls && e.Kind != basetypes.EdgeReferences {
 				continue
 			}
-			reason, ok := ClassifyDroppedTarget(e.To, e.Source, e.Kind)
+			reason, ok := ClassifyDroppedTarget(e.To, e.TargetModuleClass, e.ResolutionState, e.Kind)
 			if !ok {
 				continue
 			}

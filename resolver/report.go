@@ -155,7 +155,7 @@ func (report *ResolutionReport) addEdge(edge *basetypes.Edge) {
 	if isLowConfidenceMetadataViolation(edge) {
 		report.MetadataViolations++
 	}
-	if basetypes.IsExternalSource(edge.Source) {
+	if basetypes.IsExternalEdge(edge) {
 		report.ExternalRelations++
 	}
 	if isUnresolvedRelation(edge) {

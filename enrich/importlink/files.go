@@ -123,7 +123,8 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 			if isLocalLookingImport(edge, importPath) {
 				markLocalMiss(edge)
 			} else {
-				edge.Source = externalImportSource(edge, importPath)
+				edge.TargetModuleClass = externalImportClass(edge, importPath)
+				edge.ResolutionState = basetypes.ResolutionExternal
 				edge.Origin = basetypes.OriginASTInferred
 			}
 			if caller := callers[edge.From]; caller != nil {
@@ -226,7 +227,7 @@ func importPathCandidates(e *basetypes.Edge, importPath string) []string {
 		out = append(out, structured)
 	}
 	out = append(out, languagePathCandidates(e, base)...)
-	if basetypes.NormalizeImportSource(e.Source) == basetypes.SourceLocal {
+	if e.TargetModuleClass == basetypes.ModuleLocalProject {
 		sourceDir := importSourceDir(e)
 		out = append(out, filepath.ToSlash(filepath.Clean(filepath.Join(sourceDir, base))))
 	}
@@ -325,7 +326,7 @@ func isLocalLookingImport(e *basetypes.Edge, importPath string) bool {
 	if e == nil {
 		return false
 	}
-	if basetypes.IsLocalRepoSource(basetypes.NormalizeImportSource(e.Source)) {
+	if basetypes.IsLocalModuleClass(e.TargetModuleClass) {
 		return true
 	}
 	return strings.HasPrefix(importPath, "./") || strings.HasPrefix(importPath, "../") ||
@@ -334,7 +335,7 @@ func isLocalLookingImport(e *basetypes.Edge, importPath string) bool {
 }
 
 func markLocalMiss(e *basetypes.Edge) {
-	e.Source = basetypes.SourceMiss
+	e.ResolutionState = basetypes.ResolutionMissing
 	e.Origin = basetypes.OriginSpeculative
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
@@ -396,7 +397,7 @@ func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 		}
 	}
 	nodeID := toNode.ToNodeID()
-	source := externalImportSource(e, importPath)
+	moduleClass := externalImportClass(e, importPath)
 	return &basetypes.Node{
 		ID:         nodeID,
 		Kind:       basetypes.KindModule,
@@ -405,38 +406,44 @@ func externalModuleNode(e *basetypes.Edge, importPath string) *basetypes.Node {
 		Language:   toNode.Language,
 		ScopeID:    toNode.ScopeID,
 		RepoPrefix: repoPrefix, WorkspaceID: workspaceID, ProjectID: projectID,
-		Source: source,
-		Meta:   externalModuleMeta(source),
+		ModuleClass: moduleClass, ResolutionState: externalNodeState(e),
+		DeclarationOrigin: basetypes.DeclarationSynthetic,
+		Meta:              externalModuleMeta(e.ResolutionState),
 	}
 }
 
-func externalModuleMeta(source string) map[string]any {
+func externalNodeState(edge *basetypes.Edge) basetypes.ResolutionState {
+	if edge != nil && edge.ResolutionState == basetypes.ResolutionMissing {
+		return basetypes.ResolutionMissing
+	}
+	return basetypes.ResolutionExternal
+}
+
+func externalModuleMeta(state basetypes.ResolutionState) map[string]any {
 	meta := map[string]any{
 		basetypes.MetaSynthetic: true,
-		basetypes.MetaSource:    source,
 	}
-	if source == basetypes.SourceMiss {
+	if state == basetypes.ResolutionMissing {
 		meta[basetypes.MetaSpeculative] = true
 		meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonLocalMiss
 	}
 	return meta
 }
 
-func externalImportSource(e *basetypes.Edge, importPath string) string {
+func externalImportClass(e *basetypes.Edge, importPath string) basetypes.ModuleClass {
 	if stdlib.IsStdLib(edgeLanguage(e), importPath) {
-		return basetypes.SourceStd
+		return basetypes.ModuleStandardLibrary
 	}
-	source := basetypes.NormalizeImportSource(e.Source)
-	if basetypes.IsExternalSource(source) {
-		return source
+	if basetypes.IsExternalModuleClass(e.TargetModuleClass) {
+		return e.TargetModuleClass
 	}
-	if source == basetypes.SourceLocal {
-		return source
+	if basetypes.IsLocalModuleClass(e.TargetModuleClass) {
+		return e.TargetModuleClass
 	}
-	if source == basetypes.SourceImport {
-		return basetypes.SourceDep
+	if e.ResolutionEvidence&basetypes.EvidenceExplicitImport != 0 {
+		return basetypes.ModuleDependency
 	}
-	return basetypes.SourceUnknown
+	return basetypes.ModuleUnknown
 }
 
 func edgeLanguage(e *basetypes.Edge) string {

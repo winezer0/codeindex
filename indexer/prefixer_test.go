@@ -62,7 +62,7 @@ func TestApplyIdentityScope_DoesNotRewriteExternalTarget(t *testing.T) {
 	externalID := basetypes.ToNode{NodeKind: basetypes.KindModule, Name: "lodash", PkgName: "lodash", Ecosys: basetypes.SourceDep, IsResolved: true}.ToNodeID()
 	result := &basetypes.ExtractionResult{
 		Nodes: []*basetypes.Node{node},
-		Edges: []*basetypes.Edge{{From: oldID, To: externalID, Kind: basetypes.EdgeCalls, Source: basetypes.SourceDep}},
+		Edges: []*basetypes.Edge{{From: oldID, To: externalID, Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency}},
 	}
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example/repo\n"), 0o644))

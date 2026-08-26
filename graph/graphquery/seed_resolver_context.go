@@ -143,7 +143,7 @@ func scoreSeedNode(node *basetypes.Node, query SeedQuery, parts seedParts, calle
 			}
 			return seedScoreImport, "import alias and method match", true
 		}
-		if node.Source == basetypes.SourceStd || stdlib.IsStdLib(node.Language, node.PkgName) {
+		if node.ModuleClass == basetypes.ModuleStandardLibrary || stdlib.IsStdLib(node.Language, node.PkgName) {
 			return 0, "", false
 		}
 		if !allowFuzzy || caller == nil {
@@ -157,7 +157,7 @@ func scoreSeedNode(node *basetypes.Node, query SeedQuery, parts seedParts, calle
 	if !allowFuzzy {
 		return 0, "", false
 	}
-	if node.Source == basetypes.SourceStd && caller != nil {
+	if node.ModuleClass == basetypes.ModuleStandardLibrary && caller != nil {
 		return 0, "", false
 	}
 	return seedScoreName, "method name fallback", true

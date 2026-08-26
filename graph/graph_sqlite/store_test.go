@@ -25,8 +25,8 @@ func TestSQLiteStoreConformance(t *testing.T) {
 	})
 }
 
-// TestNodeSourceRoundTrip verifies that node structured source persists independently of Meta.
-func TestNodeSourceRoundTrip(t *testing.T) {
+// TestNodeResolutionClassificationRoundTrip verifies that structured classification persists independently of Meta.
+func TestNodeResolutionClassificationRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, err := graph_sqlite.Open(filepath.Join(dir, "source.sqlite"))
 	if err != nil {
@@ -34,16 +34,13 @@ func TestNodeSourceRoundTrip(t *testing.T) {
 	}
 	defer s.Close()
 
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", Source: basetypes.SourceDep, Meta: map[string]any{basetypes.MetaSource: basetypes.SourceLocal}})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "external", ModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, DeclarationOrigin: basetypes.DeclarationSynthetic, BoundaryKind: basetypes.BoundaryNative, Meta: map[string]any{"classification_note": "preserved"}})
 	got := graph_testutil.Node(t, context.Background(), s, "external")
-	if got == nil || got.Source != basetypes.SourceDep {
-		t.Fatalf("Node.Source = %v, want %q", got, basetypes.SourceDep)
+	if got == nil || got.ModuleClass != basetypes.ModuleDependency || got.ResolutionState != basetypes.ResolutionExternal || got.DeclarationOrigin != basetypes.DeclarationSynthetic || got.BoundaryKind != basetypes.BoundaryNative {
+		t.Fatalf("node classification = %#v", got)
 	}
-	if !basetypes.IsExternalSource(got.Source) {
-		t.Fatalf("Node.Source external classification = false, want true")
-	}
-	if got.Meta[basetypes.MetaSource] != basetypes.SourceLocal {
-		t.Fatalf("MetaSource = %v, want conflicting local metadata preserved as non-authoritative", got.Meta[basetypes.MetaSource])
+	if got.Meta["classification_note"] != "preserved" {
+		t.Fatalf("metadata = %#v", got.Meta)
 	}
 }
 
@@ -84,7 +81,7 @@ func TestSQLiteStoreNormalizesSyntheticLocationsAtWriteBoundary(t *testing.T) {
 	}
 	defer s.Close()
 
-	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", Source: basetypes.SourceStd, FilePath: "."})
+	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "external", Kind: basetypes.KindFunction, Name: "Run", ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, FilePath: "."})
 	s.AddNodeContext(context.Background(), &basetypes.Node{ID: "invalid-range", Kind: basetypes.KindFunction, Name: "Range", FilePath: "handler.go", StartLine: 8, EndLine: 3})
 	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "external", Kind: basetypes.EdgeCalls, SourceFile: `./UNRS::target`, Line: 7})
 	s.AddEdgeContext(context.Background(), &basetypes.Edge{From: "caller", To: "invalid-range", Kind: basetypes.EdgeCalls, SourceFile: "handler.go", Line: -1})

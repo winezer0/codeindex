@@ -373,8 +373,8 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 	if count != 1 {
 		t.Fatalf("expected 1 synthesized edge, got %d", count)
 	}
-	if edge.Source != basetypes.SourceStd {
-		t.Fatalf("expected inferred source std, got %q", edge.Source)
+	if edge.TargetModuleClass != basetypes.ModuleStandardLibrary {
+		t.Fatalf("expected inferred standard-library class, got %v", edge.TargetModuleClass)
 	}
 	if edge.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("expected ast_resolved origin to be preserved, got %s", edge.Origin)
@@ -383,8 +383,8 @@ func TestSynthesizeExternalCalls_InfersStdlibSourceFromResolvedToNode(t *testing
 	if node == nil {
 		t.Fatal("expected synthesized stdlib node")
 	}
-	if node.Source != basetypes.SourceStd {
-		t.Fatalf("expected node source std, got %q", node.Source)
+	if node.ModuleClass != basetypes.ModuleStandardLibrary {
+		t.Fatalf("expected node standard-library class, got %v", node.ModuleClass)
 	}
 	if node.PkgName != "os/exec" || node.Name != "Command" {
 		t.Fatalf("unexpected synthesized node: pkg=%q name=%q", node.PkgName, node.Name)
@@ -415,8 +415,8 @@ func TestSynthesizeExternalCalls_MaterializesUnresolvedStdlibImportTarget(t *tes
 	if !parsed.IsResolved || parsed.PkgName != "os/exec" || parsed.Name != "Command" {
 		t.Fatalf("unexpected materialized target: %#v", parsed)
 	}
-	if edge.Source != basetypes.SourceStd || edge.Origin != basetypes.OriginASTInferred {
-		t.Fatalf("unexpected materialized provenance: source=%s origin=%s", edge.Source, edge.Origin)
+	if edge.TargetModuleClass != basetypes.ModuleStandardLibrary || edge.Origin != basetypes.OriginASTInferred {
+		t.Fatalf("unexpected materialized provenance: module=%v origin=%s", edge.TargetModuleClass, edge.Origin)
 	}
 }
 
@@ -427,7 +427,7 @@ func TestSynthesizeExternalCalls_MaterializesCppSystem(t *testing.T) {
 		NodeKind: basetypes.KindFunction, Name: "system", PkgName: "cstdlib",
 		Language: basetypes.LanguageCpp,
 	}
-	edge := &basetypes.Edge{From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, Source: basetypes.SourceStd, SourceFile: "main.cpp", Line: 6}
+	edge := &basetypes.Edge{From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: "main.cpp", Line: 6}
 	g.AddEdgeContext(context.Background(), edge)
 	if got := mustSynthesizeExternalCalls(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one synthesized C++ edge, got %d", got)
@@ -437,7 +437,7 @@ func TestSynthesizeExternalCalls_MaterializesCppSystem(t *testing.T) {
 		t.Fatalf("unexpected C++ target: %#v", parsed)
 	}
 	node := graph_testutil.Node(t, context.Background(), g, edge.To)
-	if node == nil || node.Source != basetypes.SourceStd {
+	if node == nil || node.ModuleClass != basetypes.ModuleStandardLibrary {
 		t.Fatalf("unexpected C++ external node: %#v", node)
 	}
 }
@@ -456,7 +456,7 @@ func TestSynthesizeExternalCalls_ClassifiesStructuredTargetAsInferred(t *testing
 	}
 	edge := &basetypes.Edge{
 		From: "fn", To: target.ToNodeID(), Kind: basetypes.EdgeCalls,
-		Source: basetypes.SourceStd, SourceFile: "main.go",
+		TargetModuleClass: basetypes.ModuleStandardLibrary, SourceFile: "main.go",
 	}
 	g.AddEdgeContext(context.Background(), edge)
 
@@ -481,8 +481,8 @@ func TestNormalizeExternalCallProvenance(t *testing.T) {
 	if got := mustNormalizeExternalCallProvenance(t, context.Background(), g); got != 1 {
 		t.Fatalf("expected one upgrade, got %d", got)
 	}
-	if edge.Origin != basetypes.OriginASTInferred || edge.Source != basetypes.SourceStd {
-		t.Fatalf("unexpected provenance: source=%s origin=%s", edge.Source, edge.Origin)
+	if edge.Origin != basetypes.OriginASTInferred || edge.TargetModuleClass != basetypes.ModuleStandardLibrary {
+		t.Fatalf("unexpected provenance: module=%v origin=%s", edge.TargetModuleClass, edge.Origin)
 	}
 }
 
@@ -562,8 +562,8 @@ func TestSynthesizeExternalCalls_PreservesScopeAwareToNodeFields(t *testing.T) {
 	if node.Meta[basetypes.MetaSynthetic] != true {
 		t.Fatal("expected synthetic node meta")
 	}
-	if node.Meta[basetypes.MetaSource] != basetypes.SourceDep {
-		t.Fatalf("expected source dep meta, got %v", node.Meta[basetypes.MetaSource])
+	if node.ModuleClass != basetypes.ModuleDependency {
+		t.Fatalf("expected dependency module class, got %v", node.ModuleClass)
 	}
 }
 
@@ -610,8 +610,8 @@ func TestSynthesizeExternalCalls_PreservesStructuredStdlibReceiverCall(t *testin
 	if node.TypeName != "ResponseWriter" {
 		t.Fatalf("expected receiver type ResponseWriter, got %q", node.TypeName)
 	}
-	if node.Source != basetypes.SourceStd {
-		t.Fatalf("expected node source std, got %q", node.Source)
+	if node.ModuleClass != basetypes.ModuleStandardLibrary {
+		t.Fatalf("expected node standard-library class, got %v", node.ModuleClass)
 	}
 }
 

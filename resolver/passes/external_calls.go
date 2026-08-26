@@ -47,17 +47,18 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 			filtered = append(filtered, FilteredCall{Key: basetypes.EdgeKeyOf(e), Match: match})
 			continue
 		}
-		source, ok := externalTargetSource(e)
+		moduleClass, ok := externalTargetClass(e)
 		if !ok {
 			continue
 		}
 		if isStructuredStdlibReceiverCall(e) {
 			changed := normalizeExternalEdgeProvenance(e)
-			if e.Source != source {
-				e.Source = source
+			if e.TargetModuleClass != moduleClass {
+				e.TargetModuleClass = moduleClass
+				e.ResolutionState = basetypes.ResolutionExternal
 				changed = true
 			}
-			retargeted, err := ensureExternalCallNode(ctx, g, e, source)
+			retargeted, err := ensureExternalCallNode(ctx, g, e, moduleClass)
 			if err != nil {
 				return synthesized, stats, err
 			}
@@ -78,8 +79,9 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 		}
 		if canonical && externalTargetScopeMatches(e.To, fallback) {
 			changed := normalizeExternalEdgeProvenance(e)
-			if e.Source == "" || basetypes.IsTransientSource(e.Source) {
-				e.Source = source
+			if e.TargetModuleClass == basetypes.ModuleUnknown {
+				e.TargetModuleClass = moduleClass
+				e.ResolutionState = basetypes.ResolutionExternal
 				changed = true
 			}
 			if changed {
@@ -89,17 +91,18 @@ func SynthesizeExternalCallsWithFilter(ctx context.Context, g graph_store.Contex
 			}
 			continue
 		}
-		toNode, ok := buildExternalCallToNode(e, source)
+		toNode, ok := buildExternalCallToNode(e, moduleClass)
 		if !ok {
 			continue
 		}
 		inheritExternalScope(&toNode, fallback)
 		normalizeExternalPersistenceTarget(&toNode)
-		node, err := materializeExternalCallNode(ctx, g, toNode, source, fallback)
+		node, err := materializeExternalCallNode(ctx, g, toNode, moduleClass, fallback)
 		if err != nil {
 			return synthesized, stats, err
 		}
-		e.Source = source
+		e.TargetModuleClass = moduleClass
+		e.ResolutionState = basetypes.ResolutionExternal
 		normalizeExternalEdgeProvenance(e)
 		changed, err := graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, node, e)
 		if err != nil {
@@ -158,7 +161,8 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 			key := filepath.ToSlash(edge.SourceFile) + ":" + strconv.Itoa(edge.Line)
 			for _, call := range calls[key] {
 				if call != nil && call.To == edge.From && call.Origin != basetypes.OriginTextMatched {
-					edge.Source = call.Source
+					edge.TargetModuleClass = call.TargetModuleClass
+					edge.ResolutionState = call.ResolutionState
 					edge.Origin = call.Origin
 					changed = true
 					break
@@ -166,7 +170,8 @@ func NormalizeExternalCallProvenance(ctx context.Context, g graph_store.ContextG
 			}
 		}
 		if isStructuredStandardLibraryCall(edge) && edge.Origin == basetypes.OriginTextMatched {
-			edge.Source = basetypes.SourceStd
+			edge.TargetModuleClass = basetypes.ModuleStandardLibrary
+			edge.ResolutionState = basetypes.ResolutionExternal
 			edge.Origin = basetypes.OriginASTInferred
 			changed = true
 		}
@@ -199,8 +204,8 @@ func isStructuredStandardLibraryCall(edge *basetypes.Edge) bool {
 
 // isStructuredStdlibReceiverCall checks whether a stdlib receiver method call already has a structured target.
 func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
-	source, ok := externalTargetSource(e)
-	if !ok || source != basetypes.SourceStd {
+	moduleClass, ok := externalTargetClass(e)
+	if !ok || moduleClass != basetypes.ModuleStandardLibrary {
 		return false
 	}
 	toNode := basetypes.ParseToNode(e.To)
@@ -215,8 +220,8 @@ func isStructuredStdlibReceiverCall(e *basetypes.Edge) bool {
 }
 
 // buildExternalCallToNode constructs a placeholder node for an external call.
-func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode, bool) {
-	_, importPath := parseExternalTarget(e.To, source)
+func buildExternalCallToNode(e *basetypes.Edge, moduleClass basetypes.ModuleClass) (basetypes.ToNode, bool) {
+	importPath := parseExternalTarget(e.To, moduleClass)
 	if importPath == "" {
 		return basetypes.ToNode{}, false
 	}
@@ -226,7 +231,7 @@ func buildExternalCallToNode(e *basetypes.Edge, source string) (basetypes.ToNode
 	if language == "" {
 		language = basetypes.LanguageGo
 	}
-	if source == basetypes.SourceStd && !knownStdlibExternalTarget(e, oldTo, language) {
+	if moduleClass == basetypes.ModuleStandardLibrary && !knownStdlibExternalTarget(e, oldTo, language) {
 		return basetypes.ToNode{}, false
 	}
 	toNode := basetypes.ToNode{
@@ -273,7 +278,7 @@ func edgeCallArgCount(edge *basetypes.Edge, target basetypes.ToNode) *basetypes.
 
 // ensureExternalCallNode ensures the structured external-call target node is present in graph storage.
 // It returns the reindex description when the edge target is normalized.
-func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, source string) (bool, error) {
+func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, e *basetypes.Edge, moduleClass basetypes.ModuleClass) (bool, error) {
 	toNode := basetypes.ParseToNode(e.To)
 	if !isResolvedImportTarget(toNode) {
 		return false, nil
@@ -287,14 +292,14 @@ func ensureExternalCallNode(ctx context.Context, g graph_store.ContextGraphWrite
 	// ParseToNode preserves the original canonical ID. Clear it after adding
 	// inherited identity fields so ToNodeID regenerates the canonical target.
 	toNode.ID = ""
-	node, err := materializeExternalCallNode(ctx, g, toNode, source, fallback)
+	node, err := materializeExternalCallNode(ctx, g, toNode, moduleClass, fallback)
 	if err != nil {
 		return false, err
 	}
 	return graph_store.EnsureResolvedTargetAndRetargetEdge(ctx, g, node, e)
 }
 
-func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, source string, fallback *basetypes.Node) (*basetypes.Node, error) {
+func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraphWriter, toNode basetypes.ToNode, moduleClass basetypes.ModuleClass, fallback *basetypes.Node) (*basetypes.Node, error) {
 	normalizeExternalPersistenceTarget(&toNode)
 	node, err := graph_store.MaterializeResolvedNode(toNode)
 	if err != nil {
@@ -305,8 +310,10 @@ func materializeExternalCallNode(ctx context.Context, g graph_store.ContextGraph
 		return nil, fmt.Errorf("populate external node scope node=%q fallback=%q: %w", node.ScopeID, nodeScopeID(fallback), err)
 	}
 	node.InitID()
-	node.Source = basetypes.NormalizeImportSource(source)
-	node.Meta = syntheticExternalCallMeta(source, map[string]any{
+	node.ModuleClass = moduleClass
+	node.ResolutionState = basetypes.ResolutionExternal
+	node.DeclarationOrigin = basetypes.DeclarationSynthetic
+	node.Meta = syntheticExternalCallMeta(map[string]any{
 		basetypes.MetaExternalCall: true,
 		basetypes.MetaImportPath:   toNode.PkgName,
 	})
@@ -358,11 +365,9 @@ func normalizeExternalEdgeProvenance(e *basetypes.Edge) bool {
 	return e.Origin != oldOrigin
 }
 
-func syntheticExternalCallMeta(source string, extra map[string]any) map[string]any {
-	source = basetypes.NormalizeImportSource(source)
+func syntheticExternalCallMeta(extra map[string]any) map[string]any {
 	meta := map[string]any{
 		basetypes.MetaSynthetic: true,
-		basetypes.MetaSource:    source,
 	}
 	for k, v := range extra {
 		meta[k] = v
@@ -426,51 +431,41 @@ func externalCallImportType(oldTo basetypes.ToNode) string {
 	return basetypes.ImportTypePackage
 }
 
-func isExternalTarget(to, source string) bool {
-	_, ok := externalTargetSource(&basetypes.Edge{To: to, Source: source})
+func isExternalTarget(to string, moduleClass basetypes.ModuleClass) bool {
+	_, ok := externalTargetClass(&basetypes.Edge{To: to, TargetModuleClass: moduleClass})
 	return ok
 }
 
-// externalTargetSource returns the definitive source of an external call target.
-func externalTargetSource(e *basetypes.Edge) (string, bool) {
+// externalTargetClass returns the definitive module class of an external call target.
+func externalTargetClass(e *basetypes.Edge) (basetypes.ModuleClass, bool) {
 	if e == nil {
-		return "", false
+		return basetypes.ModuleUnknown, false
 	}
 	toNode := basetypes.ParseToNode(e.To)
 	language := externalCallLanguage(toNode)
 	if language == "" {
 		language = basetypes.LanguageGo
 	}
-	source := basetypes.NormalizeImportSource(e.Source)
-	if basetypes.IsExternalSource(source) {
-		if source == basetypes.SourceStd && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language) {
-			return "", false
+	moduleClass := e.TargetModuleClass
+	if basetypes.IsExternalModuleClass(moduleClass) {
+		if moduleClass == basetypes.ModuleStandardLibrary && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language) {
+			return basetypes.ModuleUnknown, false
 		}
-		return source, true
+		return moduleClass, true
 	}
 	if !isResolvedImportTarget(toNode) {
 		if toNode.IsResolved || toNode.PkgName == "" ||
-			!isImportTargetSource(source) ||
+			e.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 ||
 			!stdlib.IsStdLib(language, toNode.PkgName) ||
 			!knownStdlibExternalTarget(e, toNode, language) {
-			return "", false
+			return basetypes.ModuleUnknown, false
 		}
-		return basetypes.SourceStd, true
-	}
-	if basetypes.IsExternalSource(toNode.Ecosys) {
-		if toNode.Ecosys == basetypes.SourceStd && isCallableStdlibTarget(toNode) && !knownStdlibExternalTarget(e, toNode, language) {
-			return "", false
-		}
-		return basetypes.NormalizeImportSource(toNode.Ecosys), true
+		return basetypes.ModuleStandardLibrary, true
 	}
 	if stdlib.IsStdLib(language, toNode.PkgName) && (!isCallableStdlibTarget(toNode) || knownStdlibExternalTarget(e, toNode, language)) {
-		return basetypes.SourceStd, true
+		return basetypes.ModuleStandardLibrary, true
 	}
-	return "", false
-}
-
-func isImportTargetSource(source string) bool {
-	return basetypes.NormalizeImportSource(source) == basetypes.SourceImport
+	return basetypes.ModuleUnknown, false
 }
 
 func isCallableStdlibTarget(target basetypes.ToNode) bool {
@@ -492,16 +487,13 @@ func isResolvedImportTarget(toNode basetypes.ToNode) bool {
 	return false
 }
 
-func parseExternalTarget(target, source string) (ecosystem, importPath string) {
+func parseExternalTarget(target string, moduleClass basetypes.ModuleClass) string {
 	toNode := basetypes.ParseToNode(target)
 	if toNode.PkgName == "" {
-		return "", ""
+		return ""
 	}
-	if toNode.Ecosys != "" {
-		return toNode.Ecosys, toNode.PkgName
+	if basetypes.IsExternalModuleClass(moduleClass) {
+		return toNode.PkgName
 	}
-	if basetypes.IsExternalSource(source) {
-		return source, toNode.PkgName
-	}
-	return "", ""
+	return ""
 }

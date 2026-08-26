@@ -123,7 +123,7 @@ func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
 	assert.Equal(t, importedSymbol{
 		name:         "execute",
 		importPath:   "external-sdk",
-		source:       basetypes.SourceDep,
+		moduleClass:  basetypes.ModuleDependency,
 		targetFileID: "service-file",
 	}, got)
 	_, ok = ctx.importedSymbol("main.ts", "other")

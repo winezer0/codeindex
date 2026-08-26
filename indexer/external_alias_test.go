@@ -76,8 +76,8 @@ export function main() { runService(); }`,
 			require.NotNil(t, target)
 			require.Equal(t, "execute", target.Name)
 			require.Equal(t, "external-sdk", target.PkgName, "edge=%+v target=%+v", calls[0], target)
-			require.True(t, basetypes.IsExternalSource(calls[0].Source))
-			require.True(t, basetypes.IsExternalSource(target.Source))
+			require.True(t, basetypes.IsExternalEdge(calls[0]), "edge=%+v", calls[0])
+			require.True(t, basetypes.IsExternalNode(target), "target=%+v", target)
 		})
 	}
 }

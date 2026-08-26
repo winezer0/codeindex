@@ -127,7 +127,7 @@ func targetPackage(edge *basetypes.Edge, target basetypes.ToNode) string {
 }
 
 func isFilterableExternal(edge *basetypes.Edge, target basetypes.ToNode, packageName string) bool {
-	if basetypes.IsExternalSource(edge.Source) || basetypes.IsExternalSource(target.Ecosys) {
+	if basetypes.IsExternalEdge(edge) {
 		return true
 	}
 	if stdlib.IsStdLib(target.Language, packageName) {

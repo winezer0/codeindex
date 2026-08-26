@@ -17,10 +17,10 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "pkg_a/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_a/common/file.go"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "pkg_b/common/file.go", Kind: basetypes.KindFile, FilePath: "pkg_b/common/file.go"})
 	edge := &basetypes.Edge{
-		From:   "caller.go",
-		To:     basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "common", IsResolved: false}.ToNodeID(),
-		Kind:   basetypes.EdgeImports,
-		Source: basetypes.SourceLocal,
+		From:              "caller.go",
+		To:                basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "common", IsResolved: false}.ToNodeID(),
+		Kind:              basetypes.EdgeImports,
+		TargetModuleClass: basetypes.ModuleLocalProject,
 	}
 	store.AddEdgeContext(context.Background(), edge)
 
@@ -32,8 +32,8 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.Equal(t, 0, fileResolved)
 	assert.Equal(t, 1, moduleResolved)
 	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
-	assert.Equal(t, basetypes.SourceMiss, edge.Source)
-	assert.Equal(t, basetypes.SourceMiss, graph_testutil.Node(t, context.Background(), store, edge.To).Source)
+	assert.Equal(t, basetypes.ResolutionMissing, edge.ResolutionState)
+	assert.Equal(t, basetypes.ResolutionMissing, graph_testutil.Node(t, context.Background(), store, edge.To).ResolutionState)
 	assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])
 	assert.Equal(t, basetypes.ResolverReasonLocalMiss, edge.Meta[basetypes.MetaResolverReason])
 }
@@ -54,7 +54,7 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			store := graph_memory.New()
 			store.AddNodeContext(context.Background(), &basetypes.Node{ID: test.filePath, Kind: basetypes.KindFile, FilePath: test.filePath})
-			edge := importEdge(test.sourceFile, test.importPath, basetypes.SourceLocal)
+			edge := importEdge(test.sourceFile, test.importPath, basetypes.ModuleLocalProject)
 			store.AddEdgeContext(context.Background(), edge)
 
 			resolved, err := ResolveFileImports(context.Background(), store)
@@ -70,7 +70,7 @@ func TestResolveFileImportsHandlesLanguageLocalPaths(t *testing.T) {
 func TestResolveFileImportsUsesStructuredImportPath(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "alpha/Service.kt", Kind: basetypes.KindFile, FilePath: "alpha/Service.kt"})
-	edge := importEdge("app/Main.kt", "alpha.execute", basetypes.SourceLocal)
+	edge := importEdge("app/Main.kt", "alpha.execute", basetypes.ModuleLocalProject)
 	edge.Meta = map[string]any{
 		basetypes.MetaImportPath:   "alpha",
 		basetypes.MetaImportedName: "execute",
@@ -89,41 +89,46 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 	tests := []struct {
 		name       string
 		importPath string
-		source     string
-		wantSource string
+		module     basetypes.ModuleClass
+		wantModule basetypes.ModuleClass
+		wantState  basetypes.ResolutionState
 		wantReason any
 		wantSpec   any
 	}{
-		{name: "local miss", importPath: "./missing", source: basetypes.SourceLocal, wantSource: basetypes.SourceMiss, wantReason: basetypes.ResolverReasonLocalMiss, wantSpec: true},
-		{name: "external dependency", importPath: "external-sdk", source: basetypes.SourceImport, wantSource: basetypes.SourceDep},
+		{name: "local miss", importPath: "./missing", module: basetypes.ModuleLocalProject, wantModule: basetypes.ModuleLocalProject, wantState: basetypes.ResolutionMissing, wantReason: basetypes.ResolverReasonLocalMiss, wantSpec: true},
+		{name: "external dependency", importPath: "external-sdk", wantModule: basetypes.ModuleDependency, wantState: basetypes.ResolutionExternal},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			store := graph_memory.New()
-			edge := importEdge("src/main.ts", test.importPath, test.source)
+			edge := importEdge("src/main.ts", test.importPath, test.module)
 			store.AddEdgeContext(context.Background(), edge)
 
 			resolved, err := ResolveExternalImports(context.Background(), store)
 			assert.NoError(t, err)
 			assert.Equal(t, 1, resolved)
-			assert.Equal(t, test.wantSource, edge.Source)
+			assert.Equal(t, test.wantModule, edge.TargetModuleClass)
+			assert.Equal(t, test.wantState, edge.ResolutionState)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
 			assert.Equal(t, test.wantSpec, edge.Meta[basetypes.MetaSpeculative])
 			node := graph_testutil.Node(t, context.Background(), store, edge.To)
-			assert.Equal(t, test.wantSource, node.Source)
+			assert.Equal(t, test.wantModule, node.ModuleClass)
+			assert.Equal(t, test.wantState, node.ResolutionState)
 			assert.Equal(t, test.wantReason, node.Meta[basetypes.MetaResolverReason])
 			assert.Equal(t, test.wantSpec, node.Meta[basetypes.MetaSpeculative])
 		})
 	}
 }
 
-func importEdge(sourceFile, importPath, source string) *basetypes.Edge {
+func importEdge(sourceFile, importPath string, module basetypes.ModuleClass) *basetypes.Edge {
 	return &basetypes.Edge{
-		From:       sourceFile,
-		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: importPath, Name: importPath}.ToNodeID(),
-		Kind:       basetypes.EdgeImports,
-		Source:     source,
-		SourceFile: sourceFile,
+		From:               sourceFile,
+		To:                 basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: importPath, Name: importPath}.ToNodeID(),
+		Kind:               basetypes.EdgeImports,
+		TargetModuleClass:  module,
+		ResolutionState:    basetypes.ResolutionUnresolved,
+		ResolutionEvidence: basetypes.EvidenceExplicitImport,
+		SourceFile:         sourceFile,
 	}
 }
 
@@ -137,11 +142,12 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 		Language: "c",
 	})
 	edge := &basetypes.Edge{
-		From:       "src/main.c::main",
-		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "include/foo", Language: "c", IsResolved: false}.ToNodeID(),
-		Kind:       basetypes.EdgeImports,
-		Source:     basetypes.SourceImport,
-		SourceFile: "src/main.c",
+		From:               "src/main.c::main",
+		To:                 basetypes.ToNode{NodeKind: basetypes.KindImport, Name: "include/foo", Language: "c", IsResolved: false}.ToNodeID(),
+		Kind:               basetypes.EdgeImports,
+		ResolutionState:    basetypes.ResolutionUnresolved,
+		ResolutionEvidence: basetypes.EvidenceExplicitImport,
+		SourceFile:         "src/main.c",
 	}
 	store.AddEdgeContext(context.Background(), edge)
 
@@ -154,7 +160,7 @@ func TestResolveFileImportsPrefersLocalHeaderBeforeExternal(t *testing.T) {
 	assert.Equal(t, 0, externalResolved)
 	assert.Equal(t, "include/foo.h", edge.To)
 	assert.Equal(t, basetypes.OriginASTResolved, edge.Origin)
-	assert.NotEqual(t, basetypes.SourceDep, edge.Source)
+	assert.NotEqual(t, basetypes.ModuleDependency, edge.TargetModuleClass)
 }
 
 // TestResolveFileImportsResolvesBareHeaderRelativeToSource verifies that local headers without directory prefix are resolved relative to the source file directory.
@@ -163,11 +169,11 @@ func TestResolveFileImportsResolvesBareHeaderRelativeToSource(t *testing.T) {
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "src/handler.h", Kind: basetypes.KindFile, FilePath: "src/handler.h"})
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "other/handler.h", Kind: basetypes.KindFile, FilePath: "other/handler.h"})
 	edge := &basetypes.Edge{
-		From:       "src/handler.cpp",
-		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "handler.h", Name: "handler.h", IsResolved: false}.ToNodeID(),
-		Kind:       basetypes.EdgeImports,
-		Source:     basetypes.SourceLocal,
-		SourceFile: "src/handler.cpp",
+		From:              "src/handler.cpp",
+		To:                basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "handler.h", Name: "handler.h", IsResolved: false}.ToNodeID(),
+		Kind:              basetypes.EdgeImports,
+		TargetModuleClass: basetypes.ModuleLocalProject,
+		SourceFile:        "src/handler.cpp",
 	}
 	store.AddEdgeContext(context.Background(), edge)
 
@@ -184,11 +190,11 @@ func TestResolveFileImportsResolvesRootRelativeModule(t *testing.T) {
 	store := graph_memory.New()
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service.ts", Kind: basetypes.KindFile, FilePath: "service.ts"})
 	edge := &basetypes.Edge{
-		From:       "main.ts",
-		To:         basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "execute", IsResolved: false}.ToNodeID(),
-		Kind:       basetypes.EdgeImports,
-		Source:     basetypes.SourceLocal,
-		SourceFile: "main.ts",
+		From:              "main.ts",
+		To:                basetypes.ToNode{NodeKind: basetypes.KindImport, PkgName: "./service", Name: "execute", IsResolved: false}.ToNodeID(),
+		Kind:              basetypes.EdgeImports,
+		TargetModuleClass: basetypes.ModuleLocalProject,
+		SourceFile:        "main.ts",
 	}
 	store.AddEdgeContext(context.Background(), edge)
 

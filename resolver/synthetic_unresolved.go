@@ -28,13 +28,12 @@ func (r *Resolver) resolveSyntheticUnresolved(ctx *ResolverContext, e *basetypes
 		ArgCount:   tn.ArgCount,
 		IsResolved: false,
 	}
-	source := basetypes.SourceUnknown
 	newTo := toNode.ToNodeID()
 	queueResolverRetarget(ctx, e, newTo)
 	if e.To != newTo {
 		return false
 	}
-	e.Source = source
+	e.ResolutionState = basetypes.ResolutionUnresolved
 	e.Origin = syntheticOrigin(e.Kind)
 	markSyntheticEdge(e, syntheticResolverReason(e.Kind))
 	annotateSyntheticCandidates(ctx, e, targetName, nodeKind)

@@ -99,7 +99,7 @@ func validateScopedEdge(edge *basetypes.Edge, scope parserScopeExpectation) erro
 	if err := validateContextMeta(edge.Meta, scope); err != nil {
 		return err
 	}
-	if basetypes.IsExternalSource(edge.Source) || !repoutils.IsUnresolvedTarget(edge.To) {
+	if basetypes.IsExternalEdge(edge) || !repoutils.IsUnresolvedTarget(edge.To) {
 		return nil
 	}
 	toNode, ok := repoutils.ParseUnresolvedTarget(edge.To)

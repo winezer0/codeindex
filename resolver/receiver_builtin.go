@@ -75,7 +75,10 @@ func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge,
 	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
 		return false, err
 	}
-	node.Meta = syntheticNodeMeta(basetypes.SourceStd, map[string]any{basetypes.MetaBuiltin: true})
+	node.ModuleClass = basetypes.ModuleStandardLibrary
+	node.ResolutionState = basetypes.ResolutionExternal
+	node.DeclarationOrigin = basetypes.DeclarationSynthetic
+	node.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaBuiltin: true})
 	node.InitID()
 	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
 		return false, err

@@ -55,13 +55,13 @@ func TestResolveMethodCall_GoStdlibReceiverCatalog(t *testing.T) {
 		t.Fatalf("resolved target node missing: %s", resolved.To)
 	}
 	if node.QualName != "net/http.ResponseWriter.Write" || node.PkgName != "net/http" ||
-		node.TypeName != "ResponseWriter" || node.Name != "Write" || node.Source != basetypes.SourceStd {
+		node.TypeName != "ResponseWriter" || node.Name != "Write" || node.ModuleClass != basetypes.ModuleStandardLibrary {
 		t.Fatalf("unexpected stdlib receiver node: %#v", node)
 	}
 	if node.ArgCount == nil || node.ArgCount.String() != "1" {
 		t.Fatalf("expected argument count 1, got %#v", node.ArgCount)
 	}
-	if resolved.Source != basetypes.SourceStd || resolved.Origin != basetypes.OriginASTResolved {
+	if resolved.TargetModuleClass != basetypes.ModuleStandardLibrary || resolved.Origin != basetypes.OriginASTResolved {
 		t.Fatalf("unexpected edge provenance: %#v", resolved)
 	}
 }
@@ -162,7 +162,7 @@ func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T
 		t.Fatal(err)
 	}
 	caller := canonicalScopedNode(&basetypes.Node{ID: "fn_gin", Kind: basetypes.KindFunction, Name: "Register", FilePath: "pkg/routes.go", PkgName: "routes", Language: basetypes.LanguageGo, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
-	factory := canonicalScopedNode(&basetypes.Node{ID: "gin_default", Kind: basetypes.KindFunction, Name: "Default", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, Source: basetypes.SourceDep, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
+	factory := canonicalScopedNode(&basetypes.Node{ID: "gin_default", Kind: basetypes.KindFunction, Name: "Default", PkgName: "github.com/gin-gonic/gin", Language: basetypes.LanguageGo, ModuleClass: basetypes.ModuleDependency, WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: scopeID})
 	localID := basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: false}.ToNodeID()
 	localID = basetypes.ToNode{NodeKind: basetypes.KindLocal, Name: "engine", ScopeID: scopeID, IsResolved: true}.ToNodeID()
 	argCount := basetypes.ArityPtr(basetypes.ExactArity(2))
@@ -189,7 +189,7 @@ func TestResolveMethodCall_FromThirdPartyFactoryUsesExternalCatalog(t *testing.T
 	if node == nil || node.QualName != "github.com/gin-gonic/gin.Engine.GET" {
 		t.Fatalf("unexpected third-party receiver target: %#v", node)
 	}
-	if node.Source != basetypes.SourceDep || resolved.Source != basetypes.SourceDep || resolved.Origin != basetypes.OriginASTInferred {
+	if node.ModuleClass != basetypes.ModuleDependency || resolved.TargetModuleClass != basetypes.ModuleDependency || resolved.Origin != basetypes.OriginASTInferred {
 		t.Fatalf("unexpected third-party provenance: node=%#v edge=%#v", node, resolved)
 	}
 }

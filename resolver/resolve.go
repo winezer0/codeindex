@@ -216,7 +216,9 @@ func resolverEdgeKey(edge *basetypes.Edge) string {
 	if edge == nil {
 		return ""
 	}
-	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" + edge.Source + "\x00" + edge.Origin
+	return edge.From + "\x00" + edge.To + "\x00" + string(edge.Kind) + "\x00" + edge.SourceFile + "\x00" + strconv.Itoa(edge.Line) + "\x00" +
+		strconv.Itoa(int(edge.TargetModuleClass)) + "\x00" + strconv.Itoa(int(edge.ResolutionState)) + "\x00" + strconv.Itoa(int(edge.TargetRelation)) + "\x00" +
+		strconv.Itoa(int(edge.ResolutionEvidence)) + "\x00" + strconv.Itoa(int(edge.BoundaryKind)) + "\x00" + edge.Origin
 }
 
 // resolverEdges returns a stable graph-wide edge snapshot for resolver passes.
@@ -239,7 +241,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		return false, nil
 	}
 	tn := basetypes.ParseUnifiedNodeID(e.To)
-	if e.Kind == basetypes.EdgeCalls && e.Source == basetypes.SourceStd && !tn.IsResolved &&
+	if e.Kind == basetypes.EdgeCalls && e.TargetModuleClass == basetypes.ModuleStandardLibrary && !tn.IsResolved &&
 		stdlib.IsStdLib(tn.Language, tn.PkgName) {
 		// Keep structured standard-library calls unresolved until the external
 		// synthesis pass can materialize the canonical external node. Import/name
@@ -484,7 +486,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 				continue
 			}
 		}
-		if !basetypes.IsExternalSource(e.Source) && !basetypes.IsTransientSource(e.Source) {
+		if !basetypes.IsExternalEdge(e) && e.BoundaryKind == basetypes.BoundaryCode && e.ResolutionEvidence&basetypes.EvidenceExplicitImport == 0 {
 			continue
 		}
 		if !tn.IsResolved {

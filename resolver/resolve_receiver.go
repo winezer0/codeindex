@@ -17,7 +17,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 		}
 	}
 	if receiverType != "" && mode != receiverConstraintHard {
-		if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.source == basetypes.SourceStd {
+		if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
 			return r.resolveExternalMethod(ctx, e, spec)
 		}
 	}
@@ -35,7 +35,7 @@ func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, 
 	if spec, ok := builtinMethod(receiverType, methodName, e); ok {
 		return r.resolveBuiltinMethod(ctx, e, receiverType, methodName, spec)
 	}
-	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.source == basetypes.SourceStd {
+	if spec, ok := lookupReceiverAPI(e, receiverType, methodName); ok && spec.moduleClass == basetypes.ModuleStandardLibrary {
 		return r.resolveExternalMethod(ctx, e, spec)
 	}
 	candidates := filterCallCandidates(ctx, e, ctx.nodesByName[methodName], languageHint(e, r.callerNode(ctx, e)))

@@ -160,7 +160,8 @@ func snapshotResolvedNode(node *basetypes.Node) NodeSnapshot {
 		ID: node.ID, Kind: node.Kind, Name: node.Name, QualName: node.QualName,
 		PkgName: node.PkgName, TypeName: node.TypeName, FilePath: node.FilePath,
 		StartLine: node.StartLine, StartCol: node.StartCol, EndLine: node.EndLine,
-		EndCol: node.EndCol, Language: node.Language, Ecosys: node.Ecosys, Source: node.Source,
+		EndCol: node.EndCol, Language: node.Language, Ecosys: node.Ecosys,
+		ModuleClass: node.ModuleClass, ResolutionState: node.ResolutionState, DeclarationOrigin: node.DeclarationOrigin, BoundaryKind: node.BoundaryKind,
 		RepoPrefix: node.RepoPrefix, WorkspaceID: node.WorkspaceID, ProjectID: node.ProjectID, ScopeID: node.ScopeID,
 		ArgCount: cloneArity(node.ArgCount), Meta: cloneMeta(node.Meta), Resolved: true,
 	}
