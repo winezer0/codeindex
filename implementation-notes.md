@@ -1504,3 +1504,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 名称、导入调用、receiver、workspace 与 re-export 候选提供器直接消费运行时 Request；Request 同时携带 caller package、持久化 ImportBinding 和仅运行时存在的本地导入目标文件 ID，避免提供器再次拼装同一上下文。
 - 最终 pipeline、动态分派和 crossrepo finalize 共用 `ResolutionMetrics`，报告候选来源、总量、单边上限及序列化 metadata 字节数；真实 fixture 报告直接复用同一统计函数。
 - 调用候选过滤现在拒绝同名字段、类型等非 callable 节点。后续 provider 只能将新候选与已有候选取交集，不能用不相交集合覆盖旧证据；因此 crossrepo 可以只处理不同仓库候选而不丢失原有的全局收敛效果。
+
+## 2026-08-27：PHP 属性 receiver 精确解析
+
+- 带 `typed` 或 `explicit` receiver 证据的调用，如果 parser 已绑定目标的所属类型与 receiver 类型冲突，将重新进入 receiver 解析，不能因目标 ID 形式上已解析而跳过。
+- 显式但类型未知的成员 receiver 禁止退化为裸方法名解析，保持 unresolved，避免 `$this->property->upload()` 错连当前类的 `upload()`。
+- `vulndemo/simple/php` 回归严格验证控制器到服务、服务到上传接口、OSS 上传器到 OSS 接口及继承方法调用，并禁止控制器和服务的同名自调用假边。

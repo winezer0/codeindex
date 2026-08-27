@@ -18,6 +18,9 @@ func shouldResolveReceiverCall(ctx *ResolverContext, edge *basetypes.Edge) bool 
 		return false
 	}
 	node := ctx.nodeByID[edge.To]
+	if receiverTargetNeedsResolution(ctx, edge, node) {
+		return true
+	}
 	if node == nil {
 		target := basetypes.ParseUnifiedNodeID(edge.To)
 		return target.NodeKind == basetypes.KindMethod && target.Method != ""

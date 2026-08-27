@@ -12,7 +12,7 @@ import (
 // resolveByName resolves names by repository, reachable directory, and workspace tier.
 func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Request, target string) bool {
 	edge := request.Edge
-	if edge != nil && edge.Kind == basetypes.EdgeCalls && edgeReceiverType(edge) != "" && !receiverTypeIsInterface(ctx, edge) {
+	if edge != nil && edge.Kind == basetypes.EdgeCalls && hasReceiverHint(edge) && !receiverTypeIsInterface(ctx, edge) {
 		return false
 	}
 	candidates := append([]*basetypes.Node(nil), ctx.nodesByName[target]...)
