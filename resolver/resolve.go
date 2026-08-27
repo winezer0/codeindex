@@ -273,7 +273,8 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 				return false, err
 			}
 			applyReceiverImportPath(e, tn.PkgName)
-			resolved, err := r.resolveReceiverCall(ctx, e, receiverMethod)
+			request.Target = tn
+			resolved, err := r.resolveReceiverCall(ctx, request, receiverMethod)
 			if err != nil {
 				return false, err
 			}
@@ -293,7 +294,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 			}
 			return r.resolveSyntheticTypeRelation(ctx, e, tn, targetName), nil
 		}
-		if imported, ok := ctx.importedSymbolForEdge(e, targetName); ok {
+		if imported, ok := importedSymbolFromRequest(request); ok {
 			if r.resolveImportedSymbol(ctx, e, imported) {
 				return true, nil
 			}
@@ -323,7 +324,8 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 					tn.PkgName = imported.importPath
 				}
 			}
-			resolved, err := r.resolveImportedCall(ctx, e, tn)
+			request.Target = tn
+			resolved, err := r.resolveImportedCall(ctx, request)
 			if err != nil {
 				return false, err
 			}
@@ -334,7 +336,7 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 		if e.Kind == basetypes.EdgeCalls && !hasReceiverHint(e) && r.resolveImplicitReceiverCall(ctx, e, targetName) {
 			return true, nil
 		}
-		if r.resolveByName(ctx, e, targetName) {
+		if r.resolveByName(ctx, request, targetName) {
 			return true, nil
 		}
 		return r.resolveSyntheticUnresolved(ctx, e, tn, targetName), nil
@@ -359,18 +361,32 @@ func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution
 		request.Scope = resolution.Scope{
 			WorkspaceID: request.Caller.WorkspaceID, RepoPrefix: request.Caller.RepoPrefix,
 			ProjectID: request.Caller.ProjectID, ScopeID: request.Caller.ScopeID,
+			PackageName: callerPkgName(request.Caller),
 		}
 	}
 	request.Receiver = resolution.ReceiverConstraint{TypeName: edgeReceiverType(edge), Evidence: receiverEvidenceSource(edge)}
 	if imported, ok := ctx.importedSymbolForEdge(edge, toNodeSymbolName(request.Target)); ok {
+		request.BindingTargetID = imported.targetFileID
 		request.Binding = &graph_store.ImportBinding{
 			WorkspaceID: request.Scope.WorkspaceID, RepoPrefix: request.Scope.RepoPrefix,
 			ProjectID: request.Scope.ProjectID, ScopeID: request.Scope.ScopeID,
 			FilePath: edge.SourceFile, ImportPath: imported.importPath,
-			ImportedName: imported.name, ModuleClass: imported.moduleClass,
+			LocalName: toNodeSymbolName(request.Target), ImportedName: imported.name,
+			ModuleClass: imported.moduleClass, ResolutionState: edge.ResolutionState,
 		}
 	}
 	return request
+}
+
+// importedSymbolFromRequest restores the internal import candidate from the runtime request.
+func importedSymbolFromRequest(request resolution.Request) (importedSymbol, bool) {
+	if request.Binding == nil || request.Binding.ImportedName == "" {
+		return importedSymbol{}, false
+	}
+	return importedSymbol{
+		name: request.Binding.ImportedName, importPath: request.Binding.ImportPath,
+		moduleClass: request.Binding.ModuleClass, targetFileID: request.BindingTargetID,
+	}, true
 }
 
 func (r *Resolver) callerNode(ctx *ResolverContext, e *basetypes.Edge) *basetypes.Node {
@@ -515,7 +531,9 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		if shouldPreserveResolvedExternalCall(e, tn) {
 			continue
 		}
-		if imported, ok := ctx.importedSymbolForEdge(e, toNodeSymbolName(tn)); ok {
+		request := newResolutionRequest(ctx, e)
+		request.Target = tn
+		if imported, ok := importedSymbolFromRequest(request); ok {
 			oldKey := basetypes.EdgeKeyOf(e)
 			if r.resolveImportedSymbol(ctx, e, imported) || r.resolveUnmatchedImportedSymbol(ctx, e, tn, imported) {
 				recordMutation(e, oldKey)
@@ -530,7 +548,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			continue
 		}
 		oldKey := basetypes.EdgeKeyOf(e)
-		resolved, err := r.resolveImportedCall(ctx, e, tn)
+		resolved, err := r.resolveImportedCall(ctx, request)
 		if err != nil {
 			return count, err
 		}
@@ -552,7 +570,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 			targetName = target.Method
 		}
 		oldKey := basetypes.EdgeKeyOf(e)
-		resolved, err := r.resolveReceiverCall(ctx, e, targetName)
+		resolved, err := r.resolveReceiverCall(ctx, newResolutionRequest(ctx, e), targetName)
 		if err != nil {
 			return count, err
 		}

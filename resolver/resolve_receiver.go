@@ -3,11 +3,13 @@ package resolver
 import (
 	"strings"
 
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
-func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, e *basetypes.Edge, methodName string) (bool, error) {
-	receiverType := edgeReceiverType(e)
+func (r *Resolver) resolveReceiverCall(ctx *ResolverContext, request resolution.Request, methodName string) (bool, error) {
+	e := request.Edge
+	receiverType := request.Receiver.TypeName
 	mode := receiverConstraintModeFor(ctx, e)
 	if receiverType != "" && receiverTypeIsInterface(ctx, e) {
 		if candidate := interfaceReceiverCandidate(ctx, e, methodName); candidate != nil {

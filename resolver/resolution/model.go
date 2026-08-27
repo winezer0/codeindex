@@ -12,6 +12,7 @@ type Scope struct {
 	RepoPrefix  string
 	ProjectID   string
 	ScopeID     string
+	PackageName string
 }
 
 // ReceiverConstraint records typed receiver evidence without interpreting language-specific method sets.
@@ -29,13 +30,15 @@ type CallShape struct {
 
 // Request is the runtime-only input to candidate providers and adjudicators.
 type Request struct {
-	Edge     *basetypes.Edge
-	Caller   *basetypes.Node
-	Target   basetypes.ToNode
-	Binding  *graph_store.ImportBinding
-	Receiver ReceiverConstraint
-	Scope    Scope
-	Call     CallShape
+	Edge    *basetypes.Edge
+	Caller  *basetypes.Node
+	Target  basetypes.ToNode
+	Binding *graph_store.ImportBinding
+	// BindingTargetID is the runtime-only canonical file target for local imports.
+	BindingTargetID string
+	Receiver        ReceiverConstraint
+	Scope           Scope
+	Call            CallShape
 }
 
 // Candidate carries one canonical target and the evidence that admitted it.

@@ -1501,3 +1501,4 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 普通名称、导入别名、显式/隐式 receiver 与类型关系的确定目标也通过 `ResolvedDecision` 写入结构化状态和证据，并统一清除旧候选投影。
 - ImportBinding 持久化索引是首选查询来源，Import/ReExport 图边是唯一兼容回退；删除 resolver 内重复的图查询实现。
 - `ResolveAll` 暴露结果状态、候选规模、候选元数据字节数及 receiver/import/workspace 证据计数，pipeline 返回最后一次解析轮次的指标，供真实项目漏报、误报和内存成本评估使用。
+- 名称、导入调用、receiver、workspace 与 re-export 候选提供器直接消费运行时 Request；Request 同时携带 caller package、持久化 ImportBinding 和仅运行时存在的本地导入目标文件 ID，避免提供器再次拼装同一上下文。

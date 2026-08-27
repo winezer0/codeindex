@@ -5,22 +5,24 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
 // resolveByName resolves names by repository, reachable directory, and workspace tier.
-func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, target string) bool {
+func (r *Resolver) resolveByName(ctx *ResolverContext, request resolution.Request, target string) bool {
+	edge := request.Edge
 	if edge != nil && edge.Kind == basetypes.EdgeCalls && edgeReceiverType(edge) != "" && !receiverTypeIsInterface(ctx, edge) {
 		return false
 	}
 	candidates := append([]*basetypes.Node(nil), ctx.nodesByName[target]...)
-	caller := r.callerNode(ctx, edge)
+	caller := request.Caller
 	candidates = filterCallCandidates(ctx, edge, candidates, languageHint(edge, caller))
 	if len(candidates) == 0 {
 		return false
 	}
 	sort.SliceStable(candidates, func(i, j int) bool { return candidates[i].ID < candidates[j].ID })
-	callerRepo := callerPkgName(caller)
+	callerRepo := request.Scope.PackageName
 	if candidate := firstCallable(candidates, func(node *basetypes.Node) bool {
 		return callerRepo != "" && pkgName(node) == callerRepo
 	}); candidate != nil {
@@ -30,7 +32,7 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[callerFile]); candidate != nil {
 		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", "resolve_by_name_reachable_path", "", target)
 	}
-	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, true); scoped {
+	if candidate, scoped := r.workspaceCandidate(request, candidates, true); scoped {
 		if candidate == nil {
 			return false
 		}
@@ -44,7 +46,9 @@ func (r *Resolver) resolveByName(ctx *ResolverContext, edge *basetypes.Edge, tar
 }
 
 // resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
-func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edge, target basetypes.ToNode) (bool, error) {
+func (r *Resolver) resolveImportedCall(ctx *ResolverContext, request resolution.Request) (bool, error) {
+	edge := request.Edge
+	target := request.Target
 	if err := r.applyImportBinding(ctx, edge, &target); err != nil {
 		return false, err
 	}
@@ -57,7 +61,8 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 		return false, nil
 	}
 	if edge.Kind == basetypes.EdgeCalls && receiverConstraintModeFor(ctx, edge) != receiverConstraintInactive {
-		resolved, err := r.resolveReceiverCall(ctx, edge, methodName)
+		request.Target = target
+		resolved, err := r.resolveReceiverCall(ctx, request, methodName)
 		if err != nil {
 			return false, err
 		}
@@ -66,7 +71,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 		}
 		return r.resolveUnmatchedReceiverCall(ctx, edge, target, methodName)
 	}
-	caller := r.callerNode(ctx, edge)
+	caller := request.Caller
 	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[methodName], languageHint(edge, caller))
 	if target.Language == basetypes.LanguageGo {
 		candidates = filterCandidatesByTargetKind(candidates, target.NodeKind)
@@ -76,7 +81,7 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 			name: methodName, importPath: target.PkgName, moduleClass: edge.TargetModuleClass,
 		}), nil
 	}
-	callerRepo := callerPkgName(caller)
+	callerRepo := request.Scope.PackageName
 	if candidate := importedPathCandidate(candidates, caller, target.PkgName); candidate != nil {
 		return rewriteResolvedTarget(ctx, edge, candidate), nil
 	}
@@ -86,10 +91,10 @@ func (r *Resolver) resolveImportedCall(ctx *ResolverContext, edge *basetypes.Edg
 	if candidate := repositoryCandidate(candidates, callerRepo); candidate != nil {
 		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", "resolve_imported_call_repo_fallback", target.PkgName, methodName), nil
 	}
-	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, true); scoped && candidate != nil {
+	if candidate, scoped := r.workspaceCandidate(request, candidates, true); scoped && candidate != nil {
 		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", "resolve_imported_call_workspace", target.PkgName, methodName), nil
 	}
-	if candidate, scoped := r.workspaceCandidate(candidates, callerRepo, false); scoped {
+	if candidate, scoped := r.workspaceCandidate(request, candidates, false); scoped {
 		if candidate == nil {
 			return false, nil
 		}
@@ -191,7 +196,8 @@ func repositoryCandidate(candidates []*basetypes.Node, callerRepo string) *baset
 }
 
 // workspaceCandidate returns candidates in the same workspace and whether the workspace constraint is active.
-func (r *Resolver) workspaceCandidate(candidates []*basetypes.Node, callerRepo string, excludeCaller bool) (*basetypes.Node, bool) {
+func (r *Resolver) workspaceCandidate(request resolution.Request, candidates []*basetypes.Node, excludeCaller bool) (*basetypes.Node, bool) {
+	callerRepo := request.Scope.PackageName
 	if r.workspaceMembership == nil || callerRepo == "" {
 		return nil, false
 	}

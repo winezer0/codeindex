@@ -4,6 +4,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -11,12 +12,12 @@ type reexportCandidate struct {
 	node *basetypes.Node
 }
 
-func (r *Resolver) resolveReExportedSymbol(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol) bool {
-	candidate := findReExportedCandidate(ctx, edge, imported, make(map[string]struct{}))
+func (r *Resolver) resolveReExportedSymbol(ctx *ResolverContext, request resolution.Request, imported importedSymbol) bool {
+	candidate := findReExportedCandidate(ctx, request.Edge, imported, make(map[string]struct{}))
 	if candidate.node == nil {
 		return false
 	}
-	return resolveAliasCandidate(ctx, edge, candidate.node)
+	return resolveAliasCandidate(ctx, request.Edge, candidate.node)
 }
 
 func findReExportedCandidate(ctx *ResolverContext, edge *basetypes.Edge, imported importedSymbol, visited map[string]struct{}) reexportCandidate {

@@ -38,7 +38,7 @@ func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
 		}
 		oldKey := basetypes.EdgeKeyOf(edge)
 		oldTo := edge.To
-		resolved, err := r.resolveReceiverCall(ctx, edge, targetName)
+		resolved, err := r.resolveReceiverCall(ctx, newResolutionRequest(ctx, edge), targetName)
 		if err != nil {
 			return count, err
 		}

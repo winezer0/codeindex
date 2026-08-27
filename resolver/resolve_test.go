@@ -58,6 +58,37 @@ func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 	}
 }
 
+// TestNewResolutionRequestCarriesProviderConstraints verifies the runtime hand-off is complete.
+func TestNewResolutionRequestCarriesProviderConstraints(t *testing.T) {
+	caller := &basetypes.Node{
+		ID: "caller", Kind: basetypes.KindMethod, PkgName: "app/controller", FilePath: "src/controller.ts",
+		WorkspaceID: "workspace", RepoPrefix: "repo", ProjectID: "project", ScopeID: "scope",
+	}
+	edge := &basetypes.Edge{
+		From: caller.ID, SourceFile: caller.FilePath, Kind: basetypes.EdgeCalls,
+		To:   basetypes.ToNode{NodeKind: basetypes.KindMethod, Method: "create", IsResolved: false}.ToNodeID(),
+		Meta: map[string]any{basetypes.MetaReceiverType: "UserService", basetypes.MetaReceiverEvidence: basetypes.ReceiverEvidenceTyped},
+	}
+	key := importBindingFileKey{scopeID: caller.ScopeID, filePath: canonicalGraphPath(caller.FilePath)}
+	ctx := &ResolverContext{
+		nodeByID: map[string]*basetypes.Node{caller.ID: caller},
+		importAliasesByFile: map[importBindingFileKey]map[string]importedSymbol{
+			key: {"create": {name: "create", importPath: "./service", moduleClass: basetypes.ModuleLocalProject, targetFileID: "service-file"}},
+		},
+	}
+	request := newResolutionRequest(ctx, edge)
+	if request.Caller != caller || request.Scope.PackageName != caller.PkgName || request.Receiver.TypeName != "UserService" {
+		t.Fatalf("request constraints = %#v", request)
+	}
+	if request.Binding == nil || request.Binding.ImportPath != "./service" || request.BindingTargetID != "service-file" {
+		t.Fatalf("request binding = %#v, target = %q", request.Binding, request.BindingTargetID)
+	}
+	imported, ok := importedSymbolFromRequest(request)
+	if !ok || imported.name != "create" || imported.targetFileID != "service-file" {
+		t.Fatalf("imported symbol = %#v, ok = %v", imported, ok)
+	}
+}
+
 func TestResolveAllDoesNotFilterFileBackedBuiltinCandidate(t *testing.T) {
 	ctx := context.Background()
 	g := newTestStore()
