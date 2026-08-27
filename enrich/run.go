@@ -1,6 +1,5 @@
 // Package enrich orchestrates Phase2 deterministic graph enrichment.
 package enrich
-
 import (
 	"context"
 	"errors"
@@ -12,9 +11,8 @@ import (
 	"github.com/winezer0/codeindex/precontext/pkgindex"
 	"github.com/winezer0/codeindex/precontext/tsalias"
 	"github.com/winezer0/codeindex/precontext/workspace"
-	"go.uber.org/zap"
+	"log/slog"
 )
-
 // Input represents the context required for Phase2 enrich.
 type Input struct {
 	Context      context.Context
@@ -26,9 +24,8 @@ type Input struct {
 	TSAliasCache *tsalias.Cache
 	RepoPrefix   string
 	RootPath     string
-	Logger       *zap.Logger
+	Logger       *slog.Logger
 }
-
 // Run performs deterministic graph enrichment without resolving UNRS semantic placeholders.
 func Run(input Input) (int, error) {
 	if input.Graph == nil {
@@ -74,7 +71,6 @@ func Run(input Input) (int, error) {
 	total += count
 	return total, nil
 }
-
 // ResolveImports performs deterministic linking of import paths to graph nodes.
 func ResolveImports(ctx context.Context, g graph_store.ContextGraphWriter, idx *pkgindex.PackageIndex) (int, error) {
 	if g == nil {
@@ -109,7 +105,6 @@ func ResolveImports(ctx context.Context, g graph_store.ContextGraphWriter, idx *
 	total += count
 	return total, nil
 }
-
 func ownModulePath(idx *pkgindex.PackageIndex) string {
 	if idx == nil {
 		return ""

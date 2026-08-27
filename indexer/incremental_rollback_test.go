@@ -1,31 +1,25 @@
 package indexer
-
 import (
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
-	"go.uber.org/zap"
 )
-
 type failingSidecarStore struct {
 	*graph_sqlite.Store
 	fail bool
 }
-
 func (s *failingSidecarStore) AddShadowSidecarsContext(ctx context.Context, snapshot graph_store.SidecarSnapshot) error {
 	if s.fail {
 		return errors.New("injected sidecar publication failure")
 	}
 	return s.Store.AddShadowSidecarsContext(ctx, snapshot)
 }
-
 func TestReindexFilesContextKeepsResolverWhenPublicationFails(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/rollback\ngo 1.21\n"), 0644))
@@ -34,7 +28,7 @@ func TestReindexFilesContextKeepsResolverWhenPublicationFails(t *testing.T) {
 	require.NoError(t, err)
 	defer store.Close()
 	backend := &failingSidecarStore{Store: store}
-	idx, err := New(backend, NewRegistry(), DefaultConfig(), zap.NewNop())
+	idx, err := New(backend, NewRegistry(), DefaultConfig(), nil)
 	require.NoError(t, err)
 	defer idx.Close()
 	_, err = idx.IndexCtx(t.Context(), root)
@@ -51,7 +45,6 @@ func TestReindexFilesContextKeepsResolverWhenPublicationFails(t *testing.T) {
 	require.Contains(t, nodeNames(nodes), "Run")
 	require.NotContains(t, nodeNames(nodes), "RunV2")
 }
-
 func nodeNames(nodes []*basetypes.Node) []string {
 	result := make([]string, 0, len(nodes))
 	for _, node := range nodes {

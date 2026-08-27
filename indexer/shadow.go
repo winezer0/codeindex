@@ -3,16 +3,15 @@ package indexer
 import (
 	"context"
 	"fmt"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/logging"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
+	"log/slog"
 	"os"
 	"strconv"
 	"time"
-
-	"github.com/winezer0/codeindex/graph/graph_memory"
-	"github.com/winezer0/codeindex/graph/graph_store"
-	"github.com/winezer0/codeindex/scope"
-	"go.uber.org/zap"
-
-	"github.com/winezer0/parser/basetypes"
 )
 
 // shadowMaxFileCountDefault is the default max file count threshold that triggers the in-memory shadow graph swap.
@@ -62,6 +61,9 @@ type shadowSwapResult struct {
 // When returning shadowSwapResult.active=false, the caller needs no cleanup.
 // When returning active=true, the caller is responsible for calling restoreShadow or drainShadow before IndexCtx returns (regardless of errors).
 func (idx *Indexer) maybeShadowSwap(ctx context.Context, fileCount int) (shadowSwapResult, error) {
+	if idx.logger == nil {
+		idx.logger = logging.Nop()
+	}
 	repoPrefix := idx.prectx.Repo.RepoPrefix
 	loader, loaderOK := idx.graph.(graph_store.ShadowLoadCapable)
 	scopedLoader, scopedOK := idx.graph.(graph_store.ScopedShadowLoadCapable)
@@ -69,18 +71,18 @@ func (idx *Indexer) maybeShadowSwap(ctx context.Context, fileCount int) (shadowS
 	firstIndex := idx.indexCount.Load() == 0
 	belowMax := fileCount <= shadowMaxFileCount()
 	replaceRepo := firstIndex || idx.contextContractRebuild
-
-	idx.logger.Info("indexer: shadow-swap decision",
-		zap.String("repo", repoPrefix),
-		zap.Bool("shadow_load_capable", loaderOK),
-		zap.Bool("first_index", firstIndex),
-		zap.Bool("context_contract_rebuild", idx.contextContractRebuild),
-		zap.Int("files", fileCount),
-		zap.Int("shadow_max_files", shadowMaxFileCount()),
-		zap.Bool("below_shadow_max", belowMax),
-		zap.Bool("shadow_taken", loaderOK && replaceRepo && belowMax),
-	)
-
+	if idx.logger != nil {
+		idx.logger.Info("indexer: shadow-swap decision",
+			slog.String("repo", repoPrefix),
+			slog.Bool("shadow_load_capable", loaderOK),
+			slog.Bool("first_index", firstIndex),
+			slog.Bool("context_contract_rebuild", idx.contextContractRebuild),
+			slog.Int("files", fileCount),
+			slog.Int("shadow_max_files", shadowMaxFileCount()),
+			slog.Bool("below_shadow_max", belowMax),
+			slog.Bool("shadow_taken", loaderOK && replaceRepo && belowMax),
+		)
+	}
 	if !loaderOK || !replaceRepo || !belowMax {
 		if idx.contextContractRebuild {
 			return shadowSwapResult{}, fmt.Errorf("indexer: stale context contract requires a scoped shadow-capable store")
@@ -97,21 +99,16 @@ func (idx *Indexer) maybeShadowSwap(ctx context.Context, fileCount int) (shadowS
 	if nodeCount > 0 && !scopedOK {
 		return shadowSwapResult{}, fmt.Errorf("indexer: existing repository requires scoped shadow loading")
 	}
-
 	idx.indexCount.Add(1)
 	diskStore := idx.graph
 	shadow := graph_memory.New()
-
 	// Switch idx.graph to point to the in-memory shadow graph
 	idx.graph = shadow
-
 	// Switch the resolver to also point to the shadow graph (otherwise ResolveAll reads an empty disk graph and skips all resolution passes)
 	if idx.resolver != nil {
 		idx.resolver.SetGraph(shadow)
 	}
-
 	// Note: bulkVectorSink has been removed (vector embedding feature was trimmed)
-
 	return shadowSwapResult{
 		active:         true,
 		shadow:         shadow,
@@ -140,14 +137,15 @@ func (idx *Indexer) restoreShadow(res shadowSwapResult) {
 // On success, restores idx.graph to the disk store and cleans up bulkVectorSink.
 // If BulkLoad fails, returns an error; the caller should treat this as the IndexCtx return error.
 func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, metadataFiles ...[]walkedFile) error {
+	if idx.logger == nil {
+		idx.logger = logging.Nop()
+	}
 	if !res.active {
 		return nil
 	}
 	repoPrefix := idx.prectx.Repo.RepoPrefix
 	repository := scope.RepositoryScope{WorkspaceID: idx.prectx.Repo.WorkspaceID, RepoPrefix: repoPrefix}
-
 	chunkSize := shadowDrainChunkSize()
-
 	shadowNodes, err := graph_store.ReadNodeCountStrict(ctx, res.shadow)
 	if err != nil {
 		return fmt.Errorf("read shadow node count: %w", err)
@@ -157,9 +155,9 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 		return fmt.Errorf("read shadow edge count: %w", err)
 	}
 	idx.logger.Info("indexer: drain start (shadow → disk)",
-		zap.String("repo", repoPrefix),
-		zap.Int("shadow_nodes", shadowNodes),
-		zap.Int("shadow_edges", shadowEdges),
+		slog.String("repo", repoPrefix),
+		slog.Int("shadow_nodes", shadowNodes),
+		slog.Int("shadow_edges", shadowEdges),
 	)
 	var shadowMtimes map[string]int64
 	var shadowState graph_store.RepoIndexState
@@ -178,7 +176,6 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 			return fmt.Errorf("indexer: build shadow metadata: %w", err)
 		}
 	}
-
 	if res.scopedLoader != nil {
 		if err := res.scopedLoader.BeginShadowLoadForRepoContext(ctx, repository); err != nil {
 			return fmt.Errorf("indexer: begin scoped shadow load: %w", err)
@@ -197,7 +194,6 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 			}
 		}()
 	}
-
 	// Batch-migrate nodes
 	nodeBuf := make([]*basetypes.Node, 0, chunkSize)
 	nodeIDMap := make(map[string]string)
@@ -236,7 +232,6 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 		nodeBatches++
 		nodeRows += len(nodeBuf)
 	}
-
 	// Batch-migrate edges
 	edgeBuf := make([]*basetypes.Edge, 0, chunkSize)
 	edgeBatches := 0
@@ -275,7 +270,6 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 		edgeBatches++
 		edgeRows += len(edgeBuf)
 	}
-
 	bindingStarted := time.Now()
 	bindings := res.shadow.DrainImportBindings()
 	scopedWriter, scopedBindings := res.disk.(graph_store.ScopedShadowBatchWriter)
@@ -299,7 +293,6 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 			return fmt.Errorf("indexer: stage shadow sidecars: %w", err)
 		}
 	}
-
 	commitStarted := time.Now()
 	if ferr := res.shadowLoader.FinishShadowLoadContext(ctx); ferr != nil {
 		return fmt.Errorf("indexer: finish shadow load: %w", ferr)
@@ -309,7 +302,6 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 	if res.metadataWriter != nil && len(metadataFiles) > 0 {
 		res.metadataCommitted = true
 	}
-
 	if len(bindings) > 0 && !(res.scopedLoader != nil && scopedBindings) {
 		writer, ok := res.disk.(graph_store.ScopedImportBindingWriter)
 		if !ok {
@@ -319,20 +311,18 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 			return fmt.Errorf("indexer: drain import bindings: %w", err)
 		}
 	}
-
 	idx.logger.Info("indexer: drain complete",
-		zap.String("repo", repoPrefix),
-		zap.Int("node_batches", nodeBatches),
-		zap.Int("node_rows", nodeRows),
-		zap.Int64("node_write_ms", nodeWriteDuration.Milliseconds()),
-		zap.Int("edge_batches", edgeBatches),
-		zap.Int("edge_rows", edgeRows),
-		zap.Int64("edge_write_ms", edgeWriteDuration.Milliseconds()),
-		zap.Int64("commit_ms", commitDuration.Milliseconds()),
-		zap.Int("import_bindings", len(bindings)),
-		zap.Int64("import_bindings_ms", bindingDuration.Milliseconds()),
+		slog.String("repo", repoPrefix),
+		slog.Int("node_batches", nodeBatches),
+		slog.Int("node_rows", nodeRows),
+		slog.Int64("node_write_ms", nodeWriteDuration.Milliseconds()),
+		slog.Int("edge_batches", edgeBatches),
+		slog.Int("edge_rows", edgeRows),
+		slog.Int64("edge_write_ms", edgeWriteDuration.Milliseconds()),
+		slog.Int64("commit_ms", commitDuration.Milliseconds()),
+		slog.Int("import_bindings", len(bindings)),
+		slog.Int64("import_bindings_ms", bindingDuration.Milliseconds()),
 	)
-
 	// Restore idx.graph to the disk store
 	idx.graph = res.disk
 	// Note: bulkVectorSink has been removed

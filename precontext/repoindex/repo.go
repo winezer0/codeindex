@@ -16,12 +16,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/winezer0/codeindex/precontext/workspace"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-
-	"github.com/winezer0/codeindex/precontext/workspace"
 )
 
 // RepoInfo holds the discovery info for a single repository.
@@ -55,7 +54,6 @@ func DetectRepo(ctx context.Context, absRoot string) (string, error) {
 	if absRoot == "" {
 		return "", nil
 	}
-
 	// 1. go.mod module path
 	if prefix := detectGoModule(absRoot); prefix != "" {
 		return prefix, nil
@@ -63,7 +61,6 @@ func DetectRepo(ctx context.Context, absRoot string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-
 	// 2. package.json name
 	if prefix := detectPackageJSONName(absRoot); prefix != "" {
 		return prefix, nil
@@ -71,7 +68,6 @@ func DetectRepo(ctx context.Context, absRoot string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-
 	// 3. Cargo.toml package.name
 	if prefix := detectCargoName(absRoot); prefix != "" {
 		return prefix, nil
@@ -79,7 +75,6 @@ func DetectRepo(ctx context.Context, absRoot string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-
 	// 4. Git remote origin URL
 	prefix, err := detectGitRemote(ctx, absRoot)
 	if err != nil {
@@ -91,7 +86,6 @@ func DetectRepo(ctx context.Context, absRoot string) (string, error) {
 	if prefix != "" {
 		return prefix, nil
 	}
-
 	// 5. Fallback: directory name
 	return filepath.Base(absRoot), nil
 }
@@ -108,13 +102,11 @@ func DetectMultiRepos(ctx context.Context, absRoot string) (*DetectResult, error
 	if absRoot == "" {
 		return &DetectResult{}, nil
 	}
-
 	// Check if this is a workspace root
 	ws, err := workspace.Detect(ctx, absRoot)
 	if err != nil {
 		return nil, err
 	}
-
 	if ws == nil {
 		// Not a workspace → single repo
 		prefix, err := DetectRepo(ctx, absRoot)
@@ -133,7 +125,6 @@ func DetectMultiRepos(ctx context.Context, absRoot string) (*DetectResult, error
 		}
 		return result, nil
 	}
-
 	// Is a workspace → expand members
 	members, err := workspace.ResolveMembers(ctx, absRoot, ws)
 	if err != nil {
@@ -158,7 +149,6 @@ func DetectMultiRepos(ctx context.Context, absRoot string) (*DetectResult, error
 		}
 		return result, nil
 	}
-
 	// Expand into multiple repos
 	workspaceName := filepath.Base(absRoot)
 	repos := make([]RepoInfo, 0, len(members))
@@ -171,14 +161,12 @@ func DetectMultiRepos(ctx context.Context, absRoot string) (*DetectResult, error
 		if err != nil {
 			return nil, err
 		}
-
 		repos = append(repos, RepoInfo{
 			RootPath:    absPath,
 			RepoPrefix:  prefix,
 			WorkspaceID: workspaceName,
 		})
 	}
-
 	result := &DetectResult{
 		Repos:       repos,
 		IsWorkspace: true,
@@ -204,23 +192,37 @@ func deriveMemberPrefix(ctx context.Context, m workspace.WorkspaceMember, absPat
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-
 	// Try to get the name from the member's Cargo.toml package.name field
 	if cargoPath := filepath.Join(absPath, "Cargo.toml"); fileExists(cargoPath) {
 		if name := readCargoName(cargoPath); name != "" {
 			return name, nil
 		}
 	}
-
 	// Fallback to directory name
 	return filepath.Base(m.Dir), nil
 }
 
 // --- Detection source implementations ----------------------------------------
-
 // detectGitRemote runs "git remote get-url origin" and parses the result into a repoPrefix.
 // Returns empty string silently if git is unavailable or the directory is not a git repository.
 func detectGitRemote(ctx context.Context, absRoot string) (string, error) {
+	rootCmd := exec.CommandContext(ctx, "git", "-C", absRoot, "rev-parse", "--show-toplevel")
+	rootOut, err := rootCmd.Output()
+	if err != nil {
+		return "", nil
+	}
+	gitRoot, err := filepath.Abs(strings.TrimSpace(string(rootOut)))
+	if err != nil {
+		return "", nil
+	}
+	resolvedRoot, err := filepath.Abs(absRoot)
+	if err != nil {
+		return "", nil
+	}
+	relative, err := filepath.Rel(gitRoot, resolvedRoot)
+	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+		return "", nil
+	}
 	cmd := exec.CommandContext(ctx, "git", "-C", absRoot, "remote", "get-url", "origin")
 	out, err := cmd.Output()
 	if err != nil {
@@ -247,7 +249,6 @@ func parseGitRemote(raw string) string {
 	}
 	// Remove trailing .git
 	raw = strings.TrimSuffix(raw, ".git")
-
 	// 1. Standard URL protocol formats: ssh:// http:// https:// git:// git+ssh://
 	for _, prefix := range []string{"git+ssh://", "git+https://", "ssh://", "https://", "http://", "git://"} {
 		if strings.HasPrefix(raw, prefix) {
@@ -269,7 +270,6 @@ func parseGitRemote(raw string) string {
 			return rest
 		}
 	}
-
 	// 2. SCP-style git@github.com:org/repo
 	if colonIdx := strings.Index(raw, ":"); colonIdx >= 0 {
 		// Replace : with / and remove user@ part
@@ -283,7 +283,6 @@ func parseGitRemote(raw string) string {
 		}
 		return scp
 	}
-
 	// 3. Bare path (rare)
 	parts := strings.Split(raw, "/")
 	if len(parts) >= 2 {

@@ -1,16 +1,13 @@
 package indexer
-
 import (
 	"context"
 	"github.com/winezer0/codeindex/precontext"
-	"go.uber.org/zap"
+	"log/slog"
 )
-
 // Phase0PreScan scans the repository root directory and prepares the precontext needed by the parser context.
 func (idx *Indexer) Phase0PreScan(absRoot string) {
 	idx.Phase0PreScanContext(context.Background(), absRoot)
 }
-
 // Phase0PreScanContext scans the repository root while honoring cancellation.
 func (idx *Indexer) Phase0PreScanContext(ctx context.Context, absRoot string) {
 	if absRoot == "" {
@@ -25,7 +22,7 @@ func (idx *Indexer) Phase0PreScanContext(ctx context.Context, absRoot string) {
 	})
 	if idx.logger != nil {
 		for _, err := range layout.Errors {
-			idx.logger.Warn("precontext scan failed", zap.Error(err))
+			idx.logger.Warn("precontext scan failed", slog.Any("error", err))
 		}
 	}
 	if len(layout.Errors) > 0 {

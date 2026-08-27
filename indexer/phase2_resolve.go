@@ -1,13 +1,10 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
 	"sort"
 	"time"
-
-	"go.uber.org/zap"
-
+	"log/slog"
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
@@ -16,7 +13,6 @@ import (
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
 )
-
 // Phase3Report summarizes resolver and contract work completed for one graph.
 type Phase3Report struct {
 	ResolverPassCount          int
@@ -27,11 +23,9 @@ type Phase3Report struct {
 	UnresolvedDataflowFacts    int
 	UnresolvedDataflowEvidence []PendingDataflowEvidence
 }
-
 func (idx *Indexer) shouldRunSemanticEnrichment() bool {
 	return idx.semanticMgr != nil && !idx.config.DisableSemanticEnrichment
 }
-
 // Phase2EnrichGraph performs deterministic graph enhancement without resolving UNRS semantic placeholders.
 func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	if idx == nil || idx.graph == nil {
@@ -69,13 +63,11 @@ func (idx *Indexer) Phase2EnrichGraph(ctx context.Context) error {
 	}
 	return nil
 }
-
 // Phase3ResolveGraph performs cross-file graph-level resolution and resolver semantic enhancement.
 func (idx *Indexer) Phase3ResolveGraph(ctx context.Context) error {
 	_, err := idx.Phase3ResolveGraphReport(ctx)
 	return err
 }
-
 // Phase3ResolveGraphReport performs resolver and contract passes and returns their summary.
 func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report, error) {
 	if idx == nil || idx.graph == nil {
@@ -93,7 +85,6 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	if idx.config.EnableLSP && idx.semanticMgr != nil {
 		lspHelper = idx.semanticMgr.BuildLSPHelper(repo.RootPath, repo.RepoPrefix)
 	}
-
 	res, err := resolverpipeline.Run(resolverpipeline.Input{
 		Context:             ctx,
 		Graph:               graph,
@@ -101,19 +92,18 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		PendingDataflow:     idx.pendingDataflowStore,
 		WorkspaceMembership: idx.workspaceFn,
 		LSPHelper:           lspHelper,
+		Logger:              idx.logger,
 	})
 	if err != nil {
 		return Phase3Report{}, err
 	}
 	idx.resolver = res.Resolver
 	for _, pass := range res.Passes {
-		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", pass.Name), zap.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), zap.Int("resolved", pass.Resolved))
+		idx.logger.Info("indexer phase3 pass completed", slog.String("pass", pass.Name), slog.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), slog.Int("resolved", pass.Resolved))
 	}
-
 	if err := idx.runSemanticEnrichment(ctx, repo); err != nil {
 		return Phase3Report{}, fmt.Errorf("semantic enrichment: %w", err)
 	}
-
 	contractsStarted := time.Now()
 	contractResult, err := resolverpipeline.ResolveContracts(resolverpipeline.ContractInput{
 		Context:    ctx,
@@ -124,7 +114,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	if err != nil {
 		return Phase3Report{}, err
 	}
-	idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "resolve_contracts"), zap.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
+	idx.logger.Info("indexer phase3 pass completed", slog.String("pass", "resolve_contracts"), slog.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
 	unresolvedFacts, unresolvedEvidence, err := idx.finalizePendingDataflow(ctx)
 	if err != nil {
 		return Phase3Report{}, fmt.Errorf("finalize pending dataflow: %w", err)
@@ -142,9 +132,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 		UnresolvedDataflowEvidence: unresolvedEvidence,
 	}, nil
 }
-
 const maxUnresolvedDataflowEvidence = 64
-
 // finalizePendingDataflow consumes facts whose source still has no canonical node.
 // Such facts cannot become valid graph edges because UNRS::From is forbidden at the
 // persistence boundary; a bounded sample is retained in the operation result instead.
@@ -154,7 +142,6 @@ func (idx *Indexer) finalizePendingDataflow(ctx context.Context) (int, []Pending
 	}
 	return finalizePendingDataflowStore(ctx, idx.pendingDataflowStore)
 }
-
 func finalizePendingDataflowStore(ctx context.Context, store resolverpipeline.PendingDataflowStore) (int, []PendingDataflowEvidence, error) {
 	if store == nil || !store.HasPending() {
 		return 0, nil, nil
@@ -182,7 +169,6 @@ func finalizePendingDataflowStore(ctx context.Context, store resolverpipeline.Pe
 	})
 	return count, evidence, err
 }
-
 // runSemanticEnrichment applies optional compiler-grade enrichment for one repository.
 func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.RepoContext) error {
 	if !idx.shouldRunSemanticEnrichment() {
@@ -197,17 +183,16 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 	if results, err := idx.semanticMgr.EnrichAll(ctx, semanticGraph, roots); err != nil {
 		return fmt.Errorf("run semantic providers: %w", err)
 	} else if len(results) > 0 {
-		idx.logger.Info("semantic enrichment completed", zap.Int("providers", len(results)), zap.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
+		idx.logger.Info("semantic enrichment completed", slog.Int("providers", len(results)), slog.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
 	}
 	importBindingStarted := time.Now()
 	if err := idx.persistGoPackageImportBindings(ctx); err != nil {
 		return fmt.Errorf("persist Go import bindings: %w", err)
 	} else {
-		idx.logger.Info("indexer phase3 pass completed", zap.String("pass", "persist_go_import_bindings"), zap.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
+		idx.logger.Info("indexer phase3 pass completed", slog.String("pass", "persist_go_import_bindings"), slog.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
 	}
 	return nil
 }
-
 // countCrossRepoContracts counts matches crossing repository boundaries.
 func countCrossRepoContracts(result matching.MatchResult) int {
 	count := 0
@@ -218,7 +203,6 @@ func countCrossRepoContracts(result matching.MatchResult) int {
 	}
 	return count
 }
-
 func (idx *Indexer) persistGoPackageImportBindings(ctx context.Context) error {
 	writer, ok := idx.graph.(graph_store.ScopedImportBindingWriter)
 	if !ok || idx.semanticMgr == nil || idx.prectx == nil {

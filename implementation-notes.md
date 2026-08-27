@@ -1524,5 +1524,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 ## 2026-08-27：PHP 属性 receiver 精确解析
 
 - 带 `typed` 或 `explicit` receiver 证据的调用，如果 parser 已绑定目标的所属类型与 receiver 类型冲突，将重新进入 receiver 解析，不能因目标 ID 形式上已解析而跳过。
+
+## 2026-08-27：统一运行时日志
+
+- Indexer、Enrich、Resolver、CLI progress/output 及 pipeline 的日志边界统一为 `*slog.Logger`；CLI 使用 `slogs.NewLogger` 管理 Handler 和关闭生命周期。
 - 显式但类型未知的成员 receiver 禁止退化为裸方法名解析，保持 unresolved，避免 `$this->property->upload()` 错连当前类的 `upload()`。
 - `vulndemo/simple/php` 回归严格验证控制器到服务、服务到上传接口、OSS 上传器到 OSS 接口及继承方法调用，并禁止控制器和服务的同名自调用假边。

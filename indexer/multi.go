@@ -3,44 +3,40 @@
 // MultiIndexer orchestrates concurrent indexing of multiple repositories into a shared graph, each with an independent repoPrefix identifier;
 // repositories within the same workspace can resolve symbol references across repositories.
 package indexer
-
 import (
 	"context"
 	"fmt"
 	"sync"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
+	"log/slog"
 )
-
 // RepoConfig configures indexing for a single repository in multi-repo mode.
 type RepoConfig struct {
 	Precontext *precontext.Context
 	Config     IndexConfig
 }
-
 // MultiIndexer orchestrates indexing multiple repositories into a shared graph.
 type MultiIndexer struct {
 	graph                graph_store.ContextGraphWriter
 	registry             *tsmgr.Registry
-	logger               *zap.Logger
+	logger               *slog.Logger
 	pendingDataflowStore resolverpipeline.PendingDataflowStore
 	workspaceIndex       map[string]map[string]struct{}
 	crossWorkspaceDeps   map[string]map[string]struct{}
 	mu                   sync.RWMutex
 }
-
 // NewMultiIndexer creates a multi-repo indexer backed by a shared graph.
-func NewMultiIndexer(g graph_store.ContextGraphWriter, reg *tsmgr.Registry, logger *zap.Logger) *MultiIndexer {
+func NewMultiIndexer(g graph_store.ContextGraphWriter, reg *tsmgr.Registry, logger *slog.Logger) *MultiIndexer {
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
 	return &MultiIndexer{
 		graph:                g,
@@ -51,7 +47,6 @@ func NewMultiIndexer(g graph_store.ContextGraphWriter, reg *tsmgr.Registry, logg
 		crossWorkspaceDeps:   make(map[string]map[string]struct{}),
 	}
 }
-
 // RegisterWorkspace registers a workspace and its member repos.
 func (mi *MultiIndexer) RegisterWorkspace(workspaceID string, repoPrefixes []string) {
 	mi.mu.Lock()
@@ -62,7 +57,6 @@ func (mi *MultiIndexer) RegisterWorkspace(workspaceID string, repoPrefixes []str
 	}
 	mi.workspaceIndex[workspaceID] = set
 }
-
 // SetCrossWorkspaceDeps declares cross-workspace dependencies.
 func (mi *MultiIndexer) SetCrossWorkspaceDeps(sourceWorkspace string, targetWorkspaces ...string) {
 	mi.mu.Lock()
@@ -73,7 +67,6 @@ func (mi *MultiIndexer) SetCrossWorkspaceDeps(sourceWorkspace string, targetWork
 	}
 	mi.crossWorkspaceDeps[sourceWorkspace] = set
 }
-
 // WorkspaceRepos returns the repo prefixes belonging to a workspace.
 func (mi *MultiIndexer) WorkspaceRepos(workspaceID string) []string {
 	mi.mu.RLock()
@@ -88,7 +81,6 @@ func (mi *MultiIndexer) WorkspaceRepos(workspaceID string) []string {
 	}
 	return repos
 }
-
 // SameWorkspace reports whether two repo prefixes belong to the same workspace.
 func (mi *MultiIndexer) SameWorkspace(repoA, repoB string) bool {
 	mi.mu.RLock()
@@ -102,7 +94,6 @@ func (mi *MultiIndexer) SameWorkspace(repoA, repoB string) bool {
 	}
 	return false
 }
-
 // CanCrossWorkspace reports whether srcWorkspace can resolve to dstWorkspace.
 func (mi *MultiIndexer) CanCrossWorkspace(srcWorkspace, dstWorkspace string) bool {
 	if srcWorkspace == dstWorkspace {
@@ -114,7 +105,6 @@ func (mi *MultiIndexer) CanCrossWorkspace(srcWorkspace, dstWorkspace string) boo
 	_, ok := deps[dstWorkspace]
 	return ok
 }
-
 // IndexAll indexes all configured repositories into the shared graph.
 func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*MultiIndexResult, error) {
 	start := time.Now()
@@ -126,17 +116,14 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	if err := requireRepoPrecontexts(repos); err != nil {
 		return res, err
 	}
-
 	mi.phase0MultiRepo(repos)
 	byWorkspace := mi.groupByWorkspace(repos)
-
 	var wg sync.WaitGroup
 	// A workspace worker can report one error for each repository, so the
 	// channel must hold repository-level errors rather than workspace-level
 	// errors. Otherwise wg.Wait below can deadlock before the channel is read.
 	errCh := make(chan error, len(repos))
 	resultCh := make(chan *multiRepoResult, len(repos))
-
 	for workspaceID, workspaceRepos := range byWorkspace {
 		wg.Add(1)
 		go func(wsID string, wsRepos []RepoConfig) {
@@ -151,11 +138,9 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 			}
 		}(workspaceID, workspaceRepos)
 	}
-
 	wg.Wait()
 	close(errCh)
 	close(resultCh)
-
 	for err := range errCh {
 		res.Errors = append(res.Errors, err)
 	}
@@ -168,7 +153,6 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		res.TotalFiles += r.result.FileCount
 		res.TotalEntryPoints += r.result.EntryPointCount
 	}
-
 	for _, repo := range indexed {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -227,7 +211,6 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	res.DurationMs = time.Since(start).Milliseconds()
 	return res, nil
 }
-
 // resolveGlobalContracts matches cross-repo contracts within the same workspace on the shared graph.
 func (mi *MultiIndexer) resolveGlobalContracts(ctx context.Context) (int, error) {
 	coordinator, ok := mi.graph.(graph_store.ContextResolutionCoordinator)
@@ -251,12 +234,10 @@ func (mi *MultiIndexer) resolveGlobalContracts(ctx context.Context) (int, error)
 	}
 	return count, nil
 }
-
 // IndexSingle indexes a single repository.
 func (mi *MultiIndexer) IndexSingle(ctx context.Context, repo RepoConfig) (*IndexResult, error) {
 	return mi.indexSingleRepo(ctx, repo)
 }
-
 func (mi *MultiIndexer) indexSingleRepo(ctx context.Context, repo RepoConfig) (*IndexResult, error) {
 	pc := repo.Precontext
 	if pc == nil {
@@ -266,26 +247,22 @@ func (mi *MultiIndexer) indexSingleRepo(ctx context.Context, repo RepoConfig) (*
 	cfg := repo.Config
 	cfg.RepoPrefix = repoPrefix
 	cfg.WorkspaceID = pc.Repo.WorkspaceID
-
 	idx, err := New(mi.graph, mi.registry, cfg, mi.logger)
 	if err != nil {
 		return nil, fmt.Errorf("create indexer for %s: %w", repoPrefix, err)
 	}
 	defer idx.Close()
-
 	// Wire workspace membership for cross-repo resolution.
 	idx.workspaceFn = func(repoPrefix string) string {
 		return mi.workspaceForRepo(repoPrefix)
 	}
 	return idx.IndexPrecontext(ctx, pc)
 }
-
 // multiRepoResult keeps the live indexer until shared graph resolution finishes.
 type multiRepoResult struct {
 	indexer *Indexer
 	result  *IndexResult
 }
-
 // indexSingleRepoLocal builds one repository graph without repeating global resolver passes.
 func (mi *MultiIndexer) indexSingleRepoLocal(ctx context.Context, repo RepoConfig) (*multiRepoResult, error) {
 	pc := repo.Precontext
@@ -309,7 +286,6 @@ func (mi *MultiIndexer) indexSingleRepoLocal(ctx context.Context, repo RepoConfi
 	}
 	return &multiRepoResult{indexer: idx, result: result}, nil
 }
-
 func (mi *MultiIndexer) phase0MultiRepo(repos []RepoConfig) {
 	for _, rc := range repos {
 		pc := rc.Precontext
@@ -328,7 +304,6 @@ func (mi *MultiIndexer) phase0MultiRepo(repos []RepoConfig) {
 		}
 	}
 }
-
 func (mi *MultiIndexer) groupByWorkspace(repos []RepoConfig) map[string][]RepoConfig {
 	mi.mu.RLock()
 	defer mi.mu.RUnlock()
@@ -348,7 +323,6 @@ func (mi *MultiIndexer) groupByWorkspace(repos []RepoConfig) map[string][]RepoCo
 	}
 	return grouped
 }
-
 // requireRepoPrecontexts validates that all multi-repo indexing configs carry a Phase0 context.
 func requireRepoPrecontexts(repos []RepoConfig) error {
 	for i, repo := range repos {
@@ -358,7 +332,6 @@ func requireRepoPrecontexts(repos []RepoConfig) error {
 	}
 	return nil
 }
-
 // repoPrefixOf reads the repository prefix from the Phase0 context.
 func repoPrefixOf(repo RepoConfig) string {
 	if repo.Precontext == nil {
@@ -366,7 +339,6 @@ func repoPrefixOf(repo RepoConfig) string {
 	}
 	return repo.Precontext.Repo.RepoPrefix
 }
-
 func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) (resolverpipeline.Result, error) {
 	return resolverpipeline.Run(resolverpipeline.Input{
 		Context:         ctx,
@@ -375,9 +347,9 @@ func (mi *MultiIndexer) runGlobalResolve(ctx context.Context) (resolverpipeline.
 		WorkspaceMembership: func(repoPrefix string) string {
 			return mi.workspaceForRepo(repoPrefix)
 		},
+		Logger: mi.logger,
 	})
 }
-
 // countCrossRepoEdges counts concrete edges whose endpoints belong to different repositories.
 func (mi *MultiIndexer) countCrossRepoEdges(ctx context.Context) (int, error) {
 	count := 0
@@ -403,7 +375,6 @@ func (mi *MultiIndexer) countCrossRepoEdges(ctx context.Context) (int, error) {
 	}
 	return count, nil
 }
-
 func (mi *MultiIndexer) workspaceForRepo(repoPrefix string) string {
 	mi.mu.RLock()
 	defer mi.mu.RUnlock()
@@ -414,10 +385,8 @@ func (mi *MultiIndexer) workspaceForRepo(repoPrefix string) string {
 	}
 	return ""
 }
-
 // Graph returns the shared graph store.
 func (mi *MultiIndexer) Graph() graph_store.ContextGraphWriter { return mi.graph }
-
 // MultiIndexResult holds the result of a multi-repo indexing operation.
 type MultiIndexResult struct {
 	RepoResults                 []*IndexResult
@@ -437,7 +406,6 @@ type MultiIndexResult struct {
 	UnresolvedDataflowFacts     int
 	UnresolvedDataflowEvidence  []PendingDataflowEvidence
 }
-
 func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *IndexResult {
 	combined := &IndexResult{RepoPrefix: repoPrefix}
 	if result == nil {

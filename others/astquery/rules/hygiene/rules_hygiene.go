@@ -1,8 +1,6 @@
 package hygiene
-
 // Category is CategoryHygiene so an agent can run `analyze sast` and
 // keep them out of the security bundle when they don't want noise.
-
 func registerHygieneJSConsoleLog(registry *Registry) {
 	pat := `((call_expression
               function: (member_expression object: (identifier) @obj property: (property_identifier) @fn)) @match
@@ -16,7 +14,6 @@ func registerHygieneJSConsoleLog(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 func registerHygieneJSDebugger(registry *Registry) {
 	pat := `(debugger_statement) @match`
 	registerSAST(registry, ruleSpec{
@@ -28,7 +25,6 @@ func registerHygieneJSDebugger(registry *Registry) {
 		Pat:         map[string]string{"javascript": pat, "typescript": pat},
 	})
 }
-
 func registerHygienePyPrint(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "hygiene-py-print",
@@ -41,7 +37,6 @@ func registerHygienePyPrint(registry *Registry) {
 		},
 	})
 }
-
 func registerHygienePyPdbSetTrace(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "hygiene-py-pdb-set-trace",
@@ -55,7 +50,6 @@ func registerHygienePyPdbSetTrace(registry *Registry) {
 		},
 	})
 }
-
 func registerHygienePyBreakpoint(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "hygiene-py-breakpoint",
@@ -68,7 +62,6 @@ func registerHygienePyBreakpoint(registry *Registry) {
 		},
 	})
 }
-
 func registerHygieneRubyByebug(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "hygiene-ruby-byebug",
@@ -83,7 +76,6 @@ func registerHygieneRubyByebug(registry *Registry) {
 		},
 	})
 }
-
 func registerHygieneFmtPrintln(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "hygiene-go-fmt-println",
@@ -97,7 +89,6 @@ func registerHygieneFmtPrintln(registry *Registry) {
 		},
 	})
 }
-
 func registerHygienePhpVarDump(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "hygiene-php-var-dump",
@@ -110,7 +101,6 @@ func registerHygienePhpVarDump(registry *Registry) {
 		},
 	})
 }
-
 func registerHygieneJavaStackTrace(registry *Registry) {
 	registerSAST(registry, ruleSpec{
 		Name:        "hygiene-java-printstacktrace",

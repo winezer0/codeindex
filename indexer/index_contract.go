@@ -1,23 +1,18 @@
 package indexer
-
 import (
 	"context"
 	"fmt"
-
 	"github.com/winezer0/codeindex/analysiscontract"
 	"github.com/winezer0/codeindex/graph/graph_store"
-	"go.uber.org/zap"
+	"log/slog"
 )
-
 // ContextContractStale reports whether persisted metadata requires a full rebuild.
 func ContextContractStale(stored string) bool {
 	return analysiscontract.ContractStale(stored)
 }
-
 func contextContractSnapshot() string {
 	return analysiscontract.ContractSnapshot()
 }
-
 // prepareContextContract records that stale repository data needs a full
 // replacement. The actual removal is deferred to the scoped shadow-load
 // transaction so a parse failure does not destroy the previous graph.
@@ -47,6 +42,6 @@ func (idx *Indexer) prepareContextContract(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	idx.contextContractRebuild = true
-	idx.logger.Warn("indexer: context contract requires full rebuild", zap.String("repo", idx.repoPrefix), zap.Bool("state_found", found))
+	idx.logger.Warn("indexer: context contract requires full rebuild", slog.String("repo", idx.repoPrefix), slog.Bool("state_found", found))
 	return true, nil
 }

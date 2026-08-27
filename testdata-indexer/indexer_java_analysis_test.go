@@ -1,53 +1,42 @@
 package testdata_indexer_test
-
 import (
 	"context"
+	"log/slog"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
-
 // indexerJavaAnalyze executes the full IndexCtx pipeline, collects edges, and returns classified statistics and details of all edges.
 func indexerJavaAnalyze(t *testing.T, absRoot string) (allEdges []*basetypes.Edge, nodes []*basetypes.Node) {
 	t.Helper()
-
 	g := graph_memory.New()
-	logger := zap.NewNop()
+	var logger *slog.Logger
 	cfg := indexer.DefaultConfig()
 	cfg.CrashIsolation = false
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
 	cfg.MaxWorkers = 1
 	cfg.RepoPrefix = ""
-
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-
 	idx, err := indexer.New(g, reg, cfg, logger)
 	require.NoError(t, err)
 	defer func() { _ = idx.Close() }()
-
 	res, err := idx.IndexCtx(t.Context(), absRoot)
 	require.NoError(t, err)
 	require.NotNil(t, res)
-
 	t.Logf("IndexCtx result: files=%d nodes=%d edges=%d failed=%d skipped=%d",
 		res.FileCount, res.NodeCount, res.EdgeCount, len(res.FailedFiles), res.SkippedFiles)
-
 	return graph_testutil.AllEdges(t, context.Background(), idx.Graph()), graph_testutil.AllNodes(t, context.Background(), idx.Graph())
 }
-
 func indexerClassifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge {
 	out := make(map[string][]*basetypes.Edge)
 	for _, e := range edges {
@@ -56,18 +45,15 @@ func indexerClassifyEdges(edges []*basetypes.Edge) map[string][]*basetypes.Edge 
 	}
 	return out
 }
-
 func indexerEdgeTargetResolved(e *basetypes.Edge) bool {
 	if e == nil {
 		return false
 	}
 	return !basetypes.IsUnresolvedTarget(e.To)
 }
-
 func indexerCallLineKey(filePath string, line int) string {
 	return filepath.ToSlash(filePath) + ":" + strconv.Itoa(line)
 }
-
 func indexerFilterCallEdgesByTarget(edges []*basetypes.Edge, method string) []*basetypes.Edge {
 	out := make([]*basetypes.Edge, 0, len(edges))
 	for _, edge := range edges {
@@ -82,7 +68,6 @@ func indexerFilterCallEdgesByTarget(edges []*basetypes.Edge, method string) []*b
 	}
 	return out
 }
-
 func indexerDumpEdges(t *testing.T, edges []*basetypes.Edge) {
 	t.Helper()
 	byKind := indexerClassifyEdges(edges)
@@ -109,20 +94,15 @@ func indexerDumpEdges(t *testing.T, edges []*basetypes.Edge) {
 		}
 	}
 }
-
 // TestIndexer_Java_CallGraph runs the full IndexCtx pipeline to analyze Java testdata,
 // outputs classified statistics and resolution results of all edges, with no hard assertions (records analysis findings only).
 func TestIndexer_Java_CallGraph(t *testing.T) {
 	absRoot := easyFixturePath("java")
-
 	edges, _ := indexerJavaAnalyze(t, absRoot)
-
 	t.Log("=== 所有边分类统计 ===")
 	indexerDumpEdges(t, edges)
-
 	byKind := indexerClassifyEdges(edges)
 	calls := byKind["calls"]
-
 	// ---- Analyze each call edge one by one ----
 	t.Log("")
 	t.Log("=== 关键调用边分析 ===")
@@ -133,13 +113,11 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 		targetMethod string
 		expected     string // expected target inferred from source code
 	}
-
 	callsByLine := make(map[string][]*basetypes.Edge)
 	for _, e := range calls {
 		key := indexerCallLineKey(e.SourceFile, e.Line)
 		callsByLine[key] = append(callsByLine[key], e)
 	}
-
 	analyses := []callAnalysis{
 		// Main.java:5 — Main.main calls FuncCall.runByInterface (static)
 		{label: "Main.main -> FuncCall.runByInterface", sourceFile: "Main.java", line: 5, expected: "runByInterface"},
@@ -163,7 +141,6 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 		// Application.java:9 — Application.main calls SpringApplication.run()
 		{label: "Application.main -> SpringApplication.run", sourceFile: "Application.java", line: 9, expected: "SpringApplication"},
 	}
-
 	for i := range analyses {
 		a := analyses[i]
 		key := indexerCallLineKey(a.sourceFile, a.line)
@@ -186,7 +163,6 @@ func TestIndexer_Java_CallGraph(t *testing.T) {
 			t.Logf("  %s: %s (%s:%d) → %s", status, a.label, a.sourceFile, a.line, e.To)
 		}
 	}
-
 	// ---- Summary ----
 	totalCalls := len(calls)
 	resolvedCalls := 0

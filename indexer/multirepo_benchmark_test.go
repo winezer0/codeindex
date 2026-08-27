@@ -1,17 +1,13 @@
 package indexer_test
-
 import (
 	"os"
 	"path/filepath"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
-
 // BenchmarkMultiIndexer measures the shared-graph parse and global resolver path for two Go repositories.
 func BenchmarkMultiIndexer(b *testing.B) {
 	root := b.TempDir()
@@ -36,19 +32,17 @@ func BenchmarkMultiIndexer(b *testing.B) {
 		{Precontext: backend, Config: config},
 		{Precontext: frontend, Config: config},
 	}
-
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		graph := graph_memory.New()
-		multi := indexer.NewMultiIndexer(graph, registry, zap.NewNop())
+		multi := indexer.NewMultiIndexer(graph, registry, nil)
 		multi.RegisterWorkspace("bench", []string{"backend", "frontend"})
 		if _, err := multi.IndexAll(b.Context(), repos); err != nil {
 			b.Fatal(err)
 		}
 	}
 }
-
 func writeBenchmarkRepo(b *testing.B, root, name string, files map[string]string) string {
 	b.Helper()
 	repoRoot := filepath.Join(root, name)

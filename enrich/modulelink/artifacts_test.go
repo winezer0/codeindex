@@ -1,23 +1,18 @@
 package modulelink
-
 import (
 	"sort"
 	"testing"
-
 	"github.com/winezer0/codeindex/precontext/manifest"
 	"github.com/winezer0/codeindex/precontext/workspace"
 	"github.com/winezer0/parser/basetypes"
 )
-
 func TestBuildGraphArtifacts(t *testing.T) {
 	specs := []manifest.Spec{
 		{Ecosystem: "go", Path: "github.com/foo/bar", Version: "v1.0.0", Line: 5},
 		{Ecosystem: "go", Path: "github.com/foo/bar", Version: "v1.0.0", Line: 6},
 		{Ecosystem: "go", Path: "go.uber.org/zap", Version: "v1.27.1", Indirect: true, Line: 7},
 	}
-
 	nodes, edges := BuildGraphArtifacts("go.mod", specs)
-
 	if len(nodes) != 3 {
 		t.Fatalf("expected manifest plus 2 unique nodes, got %d", len(nodes))
 	}
@@ -33,7 +28,6 @@ func TestBuildGraphArtifacts(t *testing.T) {
 		t.Fatal("expected zap module with indirect metadata")
 	}
 }
-
 func TestBuildWorkspaceArtifacts(t *testing.T) {
 	manifestData := &workspace.WorkspaceManifest{
 		Ecosystem:    workspace.WorkspaceNPM,
@@ -43,9 +37,7 @@ func TestBuildWorkspaceArtifacts(t *testing.T) {
 		{ManifestPath: "packages/b/package.json", Dir: "packages/b"},
 		{ManifestPath: "packages/a/package.json", Dir: "packages/a"},
 	}
-
 	root, edges := BuildWorkspaceArtifacts(manifestData, members)
-
 	if root == nil || root.ID != "pkgws::npm:." || root.Kind != basetypes.KindPackage {
 		t.Fatalf("unexpected workspace root: %+v", root)
 	}
@@ -58,7 +50,6 @@ func TestBuildWorkspaceArtifacts(t *testing.T) {
 		t.Fatalf("unexpected targets: %v", got)
 	}
 }
-
 func hasIndirectModule(nodes []*basetypes.Node, path string) bool {
 	for _, node := range nodes {
 		if node.Meta[basetypes.MetaPath] != path {

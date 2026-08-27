@@ -1,14 +1,12 @@
 package main
-
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -17,11 +15,8 @@ import (
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
-
 // ── Helpers ─────────────────────────────────────────────────────────────────
-
 func makeGoFixture(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -36,7 +31,6 @@ func main() { g := HelloGreeter{}; result := SayHello(g, "World"); fmt.Println(r
 `)
 	return dir
 }
-
 func makeMultiFileFixture(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -46,7 +40,6 @@ func makeMultiFileFixture(t *testing.T) string {
 	writeFile(t, dir, "utils/helper.go", `package utils; func Double(x int) int { return x * 2 }`)
 	return dir
 }
-
 func makeWorkspaceFixture(t *testing.T) (root, frontendDir, backendDir string) {
 	t.Helper()
 	root = t.TempDir()
@@ -59,14 +52,12 @@ func makeWorkspaceFixture(t *testing.T) (root, frontendDir, backendDir string) {
 	writeFile(t, backendDir, "main.go", `package main; func StartBackend() string { return "backend running" }`)
 	return
 }
-
 func writeFile(t *testing.T, dir, relPath, content string) {
 	t.Helper()
 	path := filepath.Join(dir, relPath)
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
 	require.NoError(t, os.WriteFile(path, []byte(content), 0644))
 }
-
 func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer.Indexer {
 	t.Helper()
 	reg := tsmgr.NewRegistry()
@@ -81,15 +72,12 @@ func testIndexer(t *testing.T, g *graph_memory.Graph, prefix string) *indexer.In
 	require.NoError(t, err)
 	return idx
 }
-
 // ── Core Indexing Tests ────────────────────────────────────────────────────
-
 func TestIndexGoRepo(t *testing.T) {
 	dir := makeGoFixture(t)
 	g := graph_memory.New()
 	idx := testIndexer(t, g, "example.com/test")
 	defer idx.Close()
-
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
 	assert.Greater(t, result.NodeCount, 0)
@@ -97,19 +85,16 @@ func TestIndexGoRepo(t *testing.T) {
 	assert.Greater(t, result.FileCount, 0)
 	assert.Greater(t, result.DurationMs, int64(0))
 }
-
 func TestIndexMultiFileRepo(t *testing.T) {
 	dir := makeMultiFileFixture(t)
 	g := graph_memory.New()
 	idx := testIndexer(t, g, "example.com/multifile")
 	defer idx.Close()
-
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
 	assert.Greater(t, result.NodeCount, 5)
 	assert.Greater(t, result.EdgeCount, 0)
 	assert.GreaterOrEqual(t, result.FileCount, 3)
-
 	hasFunc, hasFile := false, false
 	for _, n := range graph_testutil.AllNodes(t, context.Background(), g) {
 		if n == nil {
@@ -125,27 +110,22 @@ func TestIndexMultiFileRepo(t *testing.T) {
 	assert.True(t, hasFunc)
 	assert.True(t, hasFile)
 }
-
 // ── Auto-Discovery Tests ───────────────────────────────────────────────────
-
 func TestAutoDiscoverPrefix(t *testing.T) {
 	dir := makeGoFixture(t)
 	ctx := precontext.Scan(precontext.ScanInput{RootPath: dir})
 	assert.Equal(t, "example.com/test|.", ctx.Repo.RepoPrefix)
 }
-
 func TestAutoDiscoverFallbackDirname(t *testing.T) {
 	dir := t.TempDir()
 	ctx := precontext.Scan(precontext.ScanInput{RootPath: dir})
 	assert.Equal(t, filepath.Base(dir)+"|.", ctx.Repo.RepoPrefix)
 }
-
 func TestWorkspaceDetection(t *testing.T) {
 	dir, frontendDir, backendDir := makeWorkspaceFixture(t)
 	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir})
 	assert.True(t, layout.IsWorkspace)
 	require.Len(t, layout.Repos, 2)
-
 	prefixes := map[string]string{}
 	for _, r := range layout.Repos {
 		prefixes[r.Repo.RootPath] = r.Repo.RepoPrefix
@@ -156,32 +136,25 @@ func TestWorkspaceDetection(t *testing.T) {
 		assert.Equal(t, filepath.Base(dir), r.Repo.WorkspaceID)
 	}
 }
-
 func TestExplicitPrefixOverridesAutoDetect(t *testing.T) {
 	dir := makeGoFixture(t)
-
 	// Auto-discovery → module path from go.mod
 	autoCtx := precontext.Scan(precontext.ScanInput{RootPath: dir})
 	assert.Equal(t, "example.com/test|.", autoCtx.Repo.RepoPrefix)
-
 	// Simulate user explicitly passing repo-prefix
 	explicit := "my-custom-prefix"
 	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir, RepoPrefix: explicit})
 	require.Len(t, layout.Repos, 1)
 	assert.Equal(t, explicit+"|.", layout.Repos[0].Repo.RepoPrefix)
 }
-
 // ── JSON Output Tests ──────────────────────────────────────────────────────
-
 func TestOutputJSON_Marshal(t *testing.T) {
 	dir := makeGoFixture(t)
 	g := graph_memory.New()
 	idx := testIndexer(t, g, "example.com/test")
 	defer idx.Close()
-
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
-
 	out := indexOutput{
 		Summary: indexSummary{
 			NodeCount:  result.NodeCount,
@@ -203,19 +176,16 @@ func TestOutputJSON_Marshal(t *testing.T) {
 		}
 		out.Edges = append(out.Edges, edgeOutput{From: e.From, To: e.To, Kind: string(e.Kind)})
 	}
-
 	data, err := json.MarshalIndent(&out, "", "  ")
 	require.NoError(t, err)
 	assert.Contains(t, string(data), "\"summary\"")
 	assert.Contains(t, string(data), "\"nodes\"")
-
 	var decoded indexOutput
 	require.NoError(t, json.Unmarshal(data, &decoded))
 	assert.Equal(t, out.Summary.NodeCount, decoded.Summary.NodeCount)
 	assert.Equal(t, out.Summary.Resolution.TotalRelations, decoded.Summary.Resolution.TotalRelations)
 	assert.Equal(t, len(out.Nodes), len(decoded.Nodes))
 }
-
 func TestEdgeOutputIncludesOriginEvidence(t *testing.T) {
 	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{
 		basetypes.MetaSemanticSource: "java-lsp",
@@ -227,24 +197,19 @@ func TestEdgeOutputIncludesOriginEvidence(t *testing.T) {
 	assert.Equal(t, "speculative_dispatch", got.ResolverReason)
 	assert.True(t, got.Speculative)
 }
-
 func TestOutputJSON_File(t *testing.T) {
 	dir := makeGoFixture(t)
 	g := graph_memory.New()
 	idx := testIndexer(t, g, "example.com/test")
 	defer idx.Close()
-
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
-
 	outDir := t.TempDir()
 	outPath := filepath.Join(outDir, "result.json")
 	require.NoError(t, outputJSON(g, result, cliArgs{outFile: outPath}))
-
 	info, err := os.Stat(outPath)
 	require.NoError(t, err)
 	assert.Greater(t, info.Size(), int64(0))
-
 	data, err := os.ReadFile(outPath)
 	require.NoError(t, err)
 	var decoded indexOutput
@@ -253,18 +218,15 @@ func TestOutputJSON_File(t *testing.T) {
 	assert.Equal(t, decoded.Summary.NodeCount, decoded.Summary.GraphInvariants.NodeCount)
 	assert.Equal(t, decoded.Summary.EdgeCount, decoded.Summary.GraphInvariants.EdgeCount)
 }
-
 func TestOutputJSON_DefaultPath(t *testing.T) {
 	assert.Equal(t, "codeindex.json", jsonOutputPath(""))
 	assert.Equal(t, "custom.json", jsonOutputPath("custom.json"))
 }
-
 func TestOutputJSON_FileWithoutConsoleOutput(t *testing.T) {
 	dir := makeGoFixture(t)
 	g := graph_memory.New()
 	idx := testIndexer(t, g, "example.com/test")
 	defer idx.Close()
-
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
 	outPath := filepath.Join(t.TempDir(), "codeindex.json")
@@ -273,17 +235,13 @@ func TestOutputJSON_FileWithoutConsoleOutput(t *testing.T) {
 	require.NoError(t, statErr)
 	assert.Greater(t, info.Size(), int64(0))
 }
-
 // ── SQLite Output Tests ────────────────────────────────────────────────────
-
 func TestOutputSQLite(t *testing.T) {
 	dir := makeGoFixture(t)
 	outDir := t.TempDir()
 	dbPath := filepath.Join(outDir, "test.sqlite")
-
 	store, err := graph_sqlite.Open(dbPath)
 	require.NoError(t, err)
-
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 	cfg := indexer.DefaultConfig()
@@ -294,24 +252,18 @@ func TestOutputSQLite(t *testing.T) {
 	cfg.RepoPrefix = "example.com/test"
 	idx, err := indexer.New(store, reg, cfg, nil)
 	require.NoError(t, err)
-
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
-
 	require.NoError(t, outputSQLite(store, result))
 	assert.Greater(t, graph_testutil.NodeCount(t, context.Background(), store), 0)
 	assert.Greater(t, graph_testutil.EdgeCount(t, context.Background(), store), 0)
-
 	require.NoError(t, store.Close())
 	idx.Close()
-
 	info, err := os.Stat(dbPath)
 	require.NoError(t, err)
 	assert.Greater(t, info.Size(), int64(0))
 }
-
 // ── buildConfig Tests ──────────────────────────────────────────────────────
-
 func TestBuildConfig(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "my-org/repo", WorkspaceID: "ws"}}
 	args := cliArgs{workers: 8}
@@ -327,13 +279,11 @@ func TestBuildConfig(t *testing.T) {
 	assert.True(t, cfg.DisableSemanticEnrichment, "semantic enrichment disabled by default")
 	assert.NotNil(t, cfg.Progress)
 }
-
 func TestBuildConfig_IncludeTestFiles(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r"}}
 	cfg := buildConfig(cliArgs{includeTestFiles: true}, repo)
 	assert.False(t, cfg.ExcludeTests, "include-test-files disables test exclusion")
 }
-
 func TestParseFlagsProgressMode(t *testing.T) {
 	repo := t.TempDir()
 	cases := []struct {
@@ -358,7 +308,6 @@ func TestParseFlagsProgressMode(t *testing.T) {
 		})
 	}
 }
-
 func TestBuildConfig_DisableFlags(t *testing.T) {
 	repo := &precontext.Context{Repo: precontext.RepoContext{RootPath: "/r", RepoPrefix: "auto-prefix"}}
 	args := cliArgs{workers: 4, enableLSP: true, enableSCIP: true, enableTSTypes: true, enableCrash: true}
@@ -372,7 +321,6 @@ func TestBuildConfig_DisableFlags(t *testing.T) {
 	assert.False(t, cfg.DisableSemanticEnrichment)
 	assert.NotNil(t, cfg.Progress)
 }
-
 func TestParseFlagsSemanticProviders(t *testing.T) {
 	repo := t.TempDir()
 	cases := []struct {
@@ -402,23 +350,19 @@ func TestParseFlagsSemanticProviders(t *testing.T) {
 		})
 	}
 }
-
 func TestResetSQLiteOutput(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "codeindex.sqlite")
 	for _, target := range []string{path, path + "-wal", path + "-shm"} {
 		require.NoError(t, os.WriteFile(target, []byte("stale"), 0644))
 	}
-
 	require.NoError(t, resetSQLiteOutput(path))
 	for _, target := range []string{path, path + "-wal", path + "-shm"} {
 		_, err := os.Stat(target)
 		assert.True(t, os.IsNotExist(err), "expected removed output %s", target)
 	}
 }
-
 // ── runSingleRepo Integration Tests ────────────────────────────────────────
-
 func TestRunSingleRepo(t *testing.T) {
 	dir := makeGoFixture(t)
 	repo := precontext.Scan(precontext.ScanInput{RootPath: dir})
@@ -426,60 +370,47 @@ func TestRunSingleRepo(t *testing.T) {
 	args := cliArgs{format: formatJSON, workers: 4}
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-	logger := zap.NewNop()
-
+	var logger *slog.Logger
 	require.NoError(t, runSingleRepo(context.Background(), repo, args, logger, reg))
 }
-
 // ── runMultiRepo Integration Tests ─────────────────────────────────────────
-
 func TestRunMultiRepo(t *testing.T) {
 	dir, _, _ := makeWorkspaceFixture(t)
 	layout := precontext.ScanLayout(precontext.ScanInput{RootPath: dir})
 	require.True(t, layout.IsWorkspace)
 	require.Len(t, layout.Repos, 2)
-
 	outDir := t.TempDir()
 	outPath := filepath.Join(outDir, "multi.sqlite")
 	args := cliArgs{format: formatSQLite, outFile: outPath, workers: 4}
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
-	logger := zap.NewNop()
-
+	var logger *slog.Logger
 	require.NoError(t, runMultiRepo(context.Background(), layout.Repos, args, logger, reg))
-
 	info, err := os.Stat(outPath)
 	require.NoError(t, err)
 	assert.Greater(t, info.Size(), int64(0))
 }
-
 // ── Edge Cases ─────────────────────────────────────────────────────────────
-
 func TestEmptyRepoPath(t *testing.T) {
 	layout := precontext.ScanLayout(precontext.ScanInput{})
 	assert.Empty(t, layout.Repos)
 	assert.Empty(t, layout.Errors)
 }
-
 func TestJSONOutputNilStore(t *testing.T) {
 	result := &indexer.IndexResult{NodeCount: 0, EdgeCount: 0, FileCount: 0}
 	err := outputJSON(graph_memory.New(), result, cliArgs{outFile: ""})
 	assert.NoError(t, err)
 }
-
 func TestOutputJSON_WithRepoPrefix(t *testing.T) {
 	dir := makeGoFixture(t)
 	g := graph_memory.New()
 	idx := testIndexer(t, g, "example.com/test")
 	defer idx.Close()
-
 	result, err := idx.IndexCtx(context.Background(), dir)
 	require.NoError(t, err)
-
 	outDir := t.TempDir()
 	outPath := filepath.Join(outDir, "result.json")
 	require.NoError(t, outputJSON(g, result, cliArgs{outFile: outPath}))
-
 	data, err := os.ReadFile(outPath)
 	require.NoError(t, err)
 	assert.Contains(t, string(data), "example.com/test")

@@ -1,23 +1,18 @@
 package indexer
-
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
-
 func TestContextContractStale(t *testing.T) {
 	if !ContextContractStale("") {
 		t.Fatal("empty metadata must require a rebuild")
@@ -29,13 +24,11 @@ func TestContextContractStale(t *testing.T) {
 		t.Fatal("context contract without extractor versions must require a rebuild")
 	}
 }
-
 func TestContextContractSnapshot(t *testing.T) {
 	if ContextContractStale(contextContractSnapshot()) {
 		t.Fatal("generated context contract must be current")
 	}
 }
-
 func TestContextContractSnapshotIncludesExtractorVersions(t *testing.T) {
 	if got := contextContractSnapshot(); !strings.Contains(got, `"extractors"`) {
 		t.Fatalf("snapshot missing extractor versions: %s", got)
@@ -46,12 +39,10 @@ func TestContextContractSnapshotIncludesExtractorVersions(t *testing.T) {
 		}
 	}
 }
-
 func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/app\n"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("package main\nfunc Main() {}\n"), 0o644))
-
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "index.sqlite"))
 	require.NoError(t, err)
 	defer store.Close()
@@ -66,10 +57,9 @@ func TestIndexCtxRebuildsStaleContextContract(t *testing.T) {
 		ExtractorVersions: `{"__codeindex_context_contract":1}`,
 	}))
 	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "old", FilePath: "old.go", RepoPrefix: repoPrefix, WorkspaceID: "workspace", ProjectID: ".", ScopeID: scopeID})
-
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAll()
-	idx, err := New(store, registry, IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", DisableSemanticEnrichment: true}, zap.NewNop())
+	idx, err := New(store, registry, IndexConfig{RepoPrefix: "repo", WorkspaceID: "workspace", DisableSemanticEnrichment: true}, nil)
 	require.NoError(t, err)
 	defer idx.Close()
 	result, err := idx.IndexCtx(t.Context(), root)

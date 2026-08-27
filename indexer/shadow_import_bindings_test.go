@@ -1,10 +1,8 @@
 package indexer
-
 import (
 	"context"
 	"path/filepath"
 	"testing"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
@@ -12,14 +10,11 @@ import (
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/scope"
 	"github.com/winezer0/parser/basetypes"
-	"go.uber.org/zap"
 )
-
 func TestDrainShadowPersistsImportBindings(t *testing.T) {
 	disk, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	require.NoError(t, err)
 	defer disk.Close()
-
 	shadow := graph_memory.New()
 	scopeID, err := scope.BuildScopeID("workspace", "repo", "project")
 	require.NoError(t, err)
@@ -50,14 +45,12 @@ func TestDrainShadowPersistsImportBindings(t *testing.T) {
 		WorkspaceID: codeScope.WorkspaceID, ProjectID: codeScope.ProjectID, ScopeID: codeScope.ScopeID,
 	})
 	require.NoError(t, disk.RegisterScopeContext(context.Background(), codeScope))
-
 	idx := &Indexer{
 		prectx: &precontext.Context{Repo: precontext.RepoContext{RepoPrefix: "repo", WorkspaceID: codeScope.WorkspaceID}},
-		logger: zap.NewNop(),
+		logger: nil,
 	}
 	result := shadowSwapResult{active: true, shadow: shadow, disk: disk, shadowLoader: disk, scopedLoader: disk}
 	require.NoError(t, idx.drainShadow(context.Background(), &result))
-
 	got, err := disk.ListImportBindingsInScopeContext(context.Background(), codeScope, "main.go")
 	require.NoError(t, err)
 	require.Equal(t, []graph_store.ImportBinding{binding}, got)

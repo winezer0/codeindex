@@ -1,30 +1,27 @@
 package main
-
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/graphquery"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/qualitybaseline"
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
-	"github.com/winezer0/zaplogs"
 )
-
 // indexOutput represents the top-level structure of JSON output.
 type indexOutput struct {
 	Summary indexSummary `json:"summary"`
 	Nodes   []nodeOutput `json:"nodes"`
 	Edges   []edgeOutput `json:"edges"`
 }
-
 // indexSummary represents the indexing result summary.
 type indexSummary struct {
 	RepoPrefix       string                               `json:"repo_prefix,omitempty"`
@@ -41,7 +38,6 @@ type indexSummary struct {
 	Resolution       resolver.ResolutionReport            `json:"resolution"`
 	GraphInvariants  qualitybaseline.GraphInvariantReport `json:"graph_invariants"`
 }
-
 // nodeOutput represents the node JSON output structure.
 type nodeOutput struct {
 	ID          string         `json:"id"`
@@ -62,7 +58,6 @@ type nodeOutput struct {
 	ScopeID     string         `json:"scope_id,omitempty"`
 	Meta        map[string]any `json:"meta,omitempty"`
 }
-
 // edgeOutput represents the edge JSON output structure.
 type edgeOutput struct {
 	From              string                        `json:"from"`
@@ -85,9 +80,8 @@ type edgeOutput struct {
 	Alias             string                        `json:"alias,omitempty"`
 	Meta              map[string]any                `json:"meta,omitempty"`
 }
-
 // outputJSON serializes the indexing results as JSON.
-func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliArgs) error {
+func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliArgs, loggers ...*slog.Logger) error {
 	out := indexOutput{
 		Summary: indexSummary{
 			RepoPrefix:       result.RepoPrefix,
@@ -104,7 +98,6 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Resolution:       result.Resolution,
 		},
 	}
-
 	nodes, err := graph_store.ReadAllNodesStrict(context.Background(), store)
 	if err != nil {
 		return fmt.Errorf("read graph nodes: %w", err)
@@ -143,7 +136,6 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 			Meta:        n.Meta,
 		})
 	}
-
 	edges, err := graphquery.AllEdgesContext(context.Background(), store, edgeFilterOptions(args))
 	if err != nil {
 		return fmt.Errorf("read graph edges: %w", err)
@@ -155,7 +147,6 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 		}
 		out.Edges = append(out.Edges, edgeOutputFromEdge(e))
 	}
-
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return fmt.Errorf("marshal JSON: %w", err)
@@ -169,10 +160,9 @@ func outputJSON(store graph_store.Store, result *indexer.IndexResult, args cliAr
 	if err := os.WriteFile(outputPath, data, 0644); err != nil {
 		return fmt.Errorf("write output file: %w", err)
 	}
-	zaplogs.Infof("json output written path=%s", outputPath)
+	logging.Normalize(firstLogger(loggers)).Info("json output written", slog.String("path", outputPath))
 	return nil
 }
-
 func edgeOutputFromEdge(edge *basetypes.Edge) edgeOutput {
 	if edge == nil {
 		return edgeOutput{}
@@ -190,7 +180,6 @@ func edgeOutputFromEdge(edge *basetypes.Edge) edgeOutput {
 		Vias: append([]string(nil), edge.Vias...), ReturnUsage: edge.MetaReturnUsage(), Alias: edge.Alias, Meta: edge.Meta,
 	}
 }
-
 func edgeMetaString(edge *basetypes.Edge, key string) string {
 	if edge == nil || edge.Meta == nil {
 		return ""
@@ -201,7 +190,6 @@ func edgeMetaString(edge *basetypes.Edge, key string) string {
 	}
 	return value
 }
-
 func edgeMetaBool(edge *basetypes.Edge, key string) bool {
 	if edge == nil || edge.Meta == nil {
 		return false
@@ -209,16 +197,14 @@ func edgeMetaBool(edge *basetypes.Edge, key string) bool {
 	value, ok := edge.Meta[key].(bool)
 	return ok && value
 }
-
 func jsonOutputPath(path string) string {
 	if path == "" {
 		return "codeindex.json"
 	}
 	return path
 }
-
 // outputSQLite outputs the SQLite indexing results.
-func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error {
+func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult, loggers ...*slog.Logger) error {
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
 	}
@@ -230,8 +216,14 @@ func outputSQLite(store *graph_sqlite.Store, result *indexer.IndexResult) error 
 	if err != nil {
 		return fmt.Errorf("read sqlite edge count: %w", err)
 	}
-	zaplogs.Infof("sqlite database written generated_nodes=%d generated_edges=%d stored_nodes=%d stored_edges=%d files=%d",
-		result.NodeCount, result.EdgeCount,
-		nodeCount, edgeCount, result.FileCount)
+	logging.Normalize(firstLogger(loggers)).Info("sqlite database written",
+		slog.Int("generated_nodes", result.NodeCount), slog.Int("generated_edges", result.EdgeCount),
+		slog.Int("stored_nodes", nodeCount), slog.Int("stored_edges", edgeCount), slog.Int("files", result.FileCount))
 	return nil
+}
+func firstLogger(loggers []*slog.Logger) *slog.Logger {
+	if len(loggers) == 0 {
+		return nil
+	}
+	return loggers[0]
 }

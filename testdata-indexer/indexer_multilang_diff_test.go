@@ -1,5 +1,4 @@
 package testdata_indexer_test
-
 import (
 	"context"
 	"encoding/json"
@@ -7,24 +6,19 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
-
 type parserResolverDiffCase struct {
 	name     string
 	dir      string
 	language string
 }
-
 // TestIndexer_MultiLanguage_DeltaEdges compares edge differences between parser and resolver stages across multiple languages.
 func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 	if testing.Short() {
@@ -32,7 +26,6 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 	}
 	repoRoot := indexerGoRepoRootDir(t)
 	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
-
 	cases := []parserResolverDiffCase{
 		{name: "c", dir: "c", language: basetypes.LanguageC},
 		{name: "cpp", dir: "cpp", language: basetypes.LanguageCpp},
@@ -45,17 +38,14 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 		{name: "rust", dir: "rust", language: basetypes.LanguageRust},
 		{name: "typescript", dir: "ts", language: basetypes.LanguageTypeScript},
 	}
-
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			parserGraph := graph_memory.New()
 			parseTestdataLanguage(t, parserGraph, easyFixturePath(tc.dir), tc.language)
 			parserEdges := indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), parserGraph))
-
 			resolvedEdges := indexLanguageWithResolver(t, easyFixturePath(tc.dir))
 			diff := indexerGoDiffEdges(parserEdges, resolvedEdges)
 			summary := indexerGoSummarizeEdges(diff)
-
 			writeLanguageDiffArtifacts(t, outDir, tc.name, parserEdges, resolvedEdges, diff, summary)
 			require.NotEmpty(t, parserEdges)
 			require.NotEmpty(t, resolvedEdges)
@@ -66,14 +56,12 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 		})
 	}
 }
-
 func parseTestdataLanguage(t *testing.T, g graph_store.Store, root string, language string) {
 	t.Helper()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 	ext, ok := reg.GetByLanguage(language)
 	require.True(t, ok)
-
 	paths := collectExtractorFiles(t, root, ext.Extensions())
 	for _, rel := range paths {
 		abs := filepath.Join(root, filepath.FromSlash(rel))
@@ -84,7 +72,6 @@ func parseTestdataLanguage(t *testing.T, g graph_store.Store, root string, langu
 		g.AddBatchContext(context.Background(), res.Nodes, res.Edges)
 	}
 }
-
 func collectExtractorFiles(t *testing.T, root string, exts []string) []string {
 	t.Helper()
 	extSet := map[string]bool{}
@@ -110,24 +97,20 @@ func collectExtractorFiles(t *testing.T, root string, exts []string) []string {
 	sort.Strings(relPaths)
 	return relPaths
 }
-
 func indexLanguageWithResolver(t *testing.T, root string) []*basetypes.Edge {
 	t.Helper()
 	g := graph_memory.New()
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
 	cfg := newTestdataIndexerConfig()
-
-	idx, err := indexer.New(g, reg, cfg, zap.NewNop())
+	idx, err := indexer.New(g, reg, cfg, nil)
 	require.NoError(t, err)
 	defer func() { _ = idx.Close() }()
-
 	res, err := idx.IndexCtx(t.Context(), root)
 	require.NoError(t, err)
 	require.NotNil(t, res)
 	return indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), idx.Graph()))
 }
-
 func writeLanguageDiffArtifacts(
 	t *testing.T, outDir string, lang string,
 	parserEdges, resolvedEdges []*basetypes.Edge,
@@ -141,7 +124,6 @@ func writeLanguageDiffArtifacts(
 	writeJSONArtifact(t, filepath.Join(outDir, "testdata-"+lang+"-indexer-resolved.diff_summary.json"), summary)
 	writeJSONArtifact(t, filepath.Join(outDir, "testdata-"+lang+"-indexer-quality.json"), buildEdgeQualitySummary(lang, resolvedEdges))
 }
-
 func writeJSONArtifact(t *testing.T, path string, value any) {
 	t.Helper()
 	if edges, ok := value.([]*basetypes.Edge); ok {
@@ -151,7 +133,6 @@ func writeJSONArtifact(t *testing.T, path string, value any) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(path, raw, 0o644))
 }
-
 // requireNoGeneratedCSharpEdges verifies that the C# resolved index result does not include build output directories.
 func requireNoGeneratedCSharpEdges(t *testing.T, edges []*basetypes.Edge) {
 	t.Helper()

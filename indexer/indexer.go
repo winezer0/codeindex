@@ -1,5 +1,4 @@
 package indexer
-
 import (
 	"context"
 	"errors"
@@ -8,8 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/codeindex/precontext/importconfig"
 	"github.com/winezer0/codeindex/precontext/pkgindex"
@@ -20,9 +19,8 @@ import (
 	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
 	"github.com/winezer0/semantic/semmgr"
-	"go.uber.org/zap"
+	"log/slog"
 )
-
 // Indexer is the main entry point for building and maintaining the code graph
 type Indexer struct {
 	graph                 graph_store.ContextGraphWriter
@@ -30,77 +28,63 @@ type Indexer struct {
 	resultMu              sync.Mutex
 	pendingDataflowStore  resolverpipeline.PendingDataflowStore
 	managePendingDataflow bool
-
 	registry    *tsmgr.Registry
 	resolver    *resolver.Resolver
 	config      IndexConfig
 	transforms  *transformPipeline
 	repoPrefix  string
 	workspaceID string
-	logger      *zap.Logger
-
+	logger      *slog.Logger
 	// Crash isolation
 	parsePool   *crashpool.Pool
 	parseQuar   *crashpool.Quarantine
 	parsePoolMu sync.RWMutex
-
 	// Phase0 parser precontext
 	prectx *precontext.Context
-
 	// Workspace membership for cross-repo resolution
 	workspaceFn func(repoPrefix string) string
-
 	// Semantic enrichment
 	semanticMgr *semmgr.Manager
-
 	// Search index upgrade
 	upgradeOnce sync.Once
-
 	closeMu   sync.RWMutex
 	closeOnce sync.Once
 	closed    atomic.Bool
 	closeErr  error
-
 	rootPath    string
 	importNames importconfig.Overrides
 	phase1Stats phase1Profile
-
 	// contextContractRebuild marks a stale persisted graph. A stale graph must
 	// be replaced through the scoped shadow transaction before it is removed.
 	contextContractRebuild bool
 }
-
 // NewRegistry creates the standard parser registry owned by codeindex.
 func NewRegistry() *tsmgr.Registry {
 	return NewRegistryWithOptions(pipeline.DefaultExtractOptions())
 }
-
 // NewRegistryWithOptions creates the standard parser registry with stage options applied.
 func NewRegistryWithOptions(options pipeline.ExtractOptions) *tsmgr.Registry {
 	registry := tsmgr.NewRegistry()
 	registry.RegisterAllWithOptions(options)
 	return registry
 }
-
 func (idx *Indexer) logPhase(name string, started time.Time) {
 	if idx.logger == nil {
 		return
 	}
-	idx.logger.Debug("indexer phase completed", zap.String("phase", name), zap.Int64("elapsed_ms", time.Since(started).Milliseconds()))
+	idx.logger.Debug("indexer phase completed", slog.String("phase", name), slog.Int64("elapsed_ms", time.Since(started).Milliseconds()))
 }
-
 // New creates a new Indexer with the given graph store, parser registry, and configuration
 func New(
 	g graph_store.ContextGraphWriter,
 	reg *tsmgr.Registry,
 	cfg IndexConfig,
-	logger *zap.Logger,
+	logger *slog.Logger,
 ) (*Indexer, error) {
 	cfg = ApplyFullValueFlowCandidates(cfg, cfg.FullValueFlowCandidates)
 	if logger == nil {
-		logger = zap.NewNop()
+		logger = logging.Nop()
 	}
-
 	idx := &Indexer{
 		graph:                 g,
 		registry:              reg,
@@ -111,12 +95,10 @@ func New(
 		pendingDataflowStore:  newPendingDataflowStore(),
 		managePendingDataflow: true,
 	}
-
 	phaseStart := time.Now()
 	// Build transform pipeline
 	idx.transforms = newTransformPipeline(cfg.TransformRules, logger)
 	idx.logPhase("new.transform_pipeline", phaseStart)
-
 	phaseStart = time.Now()
 	// Crash isolation pool
 	if cfg.CrashIsolation {
@@ -133,7 +115,6 @@ func New(
 		idx.parsePoolMu.Unlock()
 	}
 	idx.logPhase("new.crash_pool", phaseStart)
-
 	phaseStart = time.Now()
 	// Semantic manager — two-phase initialization
 	if !cfg.DisableSemanticEnrichment {
@@ -141,10 +122,8 @@ func New(
 		idx.semanticMgr.RegisterBuiltinProviders()
 	}
 	idx.logPhase("new.semantic_manager", phaseStart)
-
 	return idx, nil
 }
-
 // IndexCtx performs a full index of the absRoot repository, orchestrated as a Phase 0→1→2→3 pipeline.
 func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult, error) {
 	if ctx == nil {
@@ -157,7 +136,6 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-
 	phaseStart := time.Now()
 	exclusionSpec := idx.config.ExclusionSpec()
 	layout := precontext.ScanLayoutContext(ctx, precontext.ScanInput{
@@ -168,7 +146,7 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	})
 	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	for _, err := range layout.Errors {
-		idx.logger.Warn("precontext scan failed", zap.Error(err))
+		idx.logger.Warn("precontext scan failed", slog.Any("error", err))
 	}
 	if len(layout.Errors) > 0 {
 		return nil, fmt.Errorf("scan precontext: %w", errors.Join(layout.Errors...))
@@ -184,7 +162,6 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	}
 	return idx.IndexLayout(ctx, layout)
 }
-
 // IndexLayout executes single-project multi-repo indexing using a completed project layout context.
 func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) (*IndexResult, error) {
 	if ctx == nil {
@@ -223,12 +200,10 @@ func (idx *Indexer) IndexLayout(ctx context.Context, layout *precontext.Layout) 
 	}
 	return combineMultiIndexResult(result, idx.repoPrefix), nil
 }
-
 // IndexPrecontext executes the parser-to-resolver pipeline using a completed Phase0 precontext.
 func (idx *Indexer) IndexPrecontext(ctx context.Context, pc *precontext.Context) (*IndexResult, error) {
 	return idx.indexPrecontext(ctx, pc, true)
 }
-
 // indexPrecontext builds one repository graph and optionally runs repository-local resolution.
 func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context, resolve bool) (*IndexResult, error) {
 	if err := idx.beginIndex(); err != nil {
@@ -238,7 +213,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	if ctx == nil {
 		return nil, graph_store.ErrNilContext
 	}
-
 	start := time.Now()
 	phaseStart := start
 	if pc == nil {
@@ -247,7 +221,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	if err := validateParserPrecontext(pc); err != nil {
 		return nil, err
 	}
-
 	idx.prectx = pc
 	if idx.managePendingDataflow {
 		if err := idx.resetPendingDataflowFacts(); err != nil {
@@ -268,11 +241,9 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		return nil, fmt.Errorf("load .codeindex.imports.yaml: %w", err)
 	}
 	idx.importNames = importNames
-
 	res := &IndexResult{RepoPrefix: idx.repoPrefix, ContextContractRebuilt: contextRebuilt}
 	idx.logPhase("index.phase0_prepare", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "phase0_prepare", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
-
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Total: 1})
 	// Phase 1: file walk + parallel parsing → node/edge graph writes
@@ -283,7 +254,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	files := wr.files
 	idx.logPhase("index.phase1_walk", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "phase1_walk", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
-
 	swapRes, err := idx.maybeShadowSwap(ctx, len(files))
 	if err != nil {
 		return nil, err
@@ -292,7 +262,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	if err := idx.registerPrecontextScopes(ctx); err != nil {
 		return nil, err
 	}
-
 	relPaths := make([]string, 0, len(files))
 	for _, wf := range files {
 		rel := wf.path
@@ -307,7 +276,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	if err := idx.detachPreexistingDataflowEdges(ctx); err != nil {
 		return nil, fmt.Errorf("prepare preexisting dataflow: %w", err)
 	}
-
 	if resolve {
 		phaseStart = time.Now()
 		// Phase 2: enrich — deterministic import/module/alias graph enhancement
@@ -317,7 +285,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		}
 		idx.logPhase("index.phase2_enrich", phaseStart)
 		idx.reportProgress(IndexProgress{Phase: "phase2_enrich", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
-
 		phaseStart = time.Now()
 		// Phase 3: resolver — UNRS resolution, cross-file derivation, contract matching
 		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Total: 1})
@@ -335,7 +302,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 		idx.logPhase("index.phase3_resolver", phaseStart)
 		idx.reportProgress(IndexProgress{Phase: "phase3_resolver", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	}
-
 	phaseStart = time.Now()
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Total: 1})
 	if err := idx.drainShadow(ctx, &swapRes, files); err != nil {
@@ -347,7 +313,6 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	idx.logPhase("index.drain_shadow", phaseStart)
 	idx.reportProgress(IndexProgress{Phase: "drain_shadow", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	idx.logPhase("index.total", start)
-
 	res.Resolution, err = resolver.BuildResolutionReport(ctx, idx.graph)
 	if err != nil {
 		return nil, fmt.Errorf("build resolution report: %w", err)
@@ -360,23 +325,19 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 	}
 	return res, nil
 }
-
 // Close releases resources held by the indexer, including the parse pool and semantic enrichment manager
 func (idx *Indexer) Close() error {
 	idx.closeOnce.Do(func() {
 		idx.closeMu.Lock()
 		defer idx.closeMu.Unlock()
-
 		idx.closed.Store(true)
 		var errs []error
-
 		idx.parsePoolMu.Lock()
 		if idx.parsePool != nil {
 			idx.parsePool.Close()
 			idx.parsePool = nil
 		}
 		idx.parsePoolMu.Unlock()
-
 		if idx.semanticMgr != nil {
 			if err := idx.semanticMgr.Close(); err != nil {
 				errs = append(errs, fmt.Errorf("semantic manager: %w", err))
@@ -388,14 +349,12 @@ func (idx *Indexer) Close() error {
 				errs = append(errs, fmt.Errorf("pending dataflow store: %w", err))
 			}
 		}
-
 		if len(errs) > 0 {
 			idx.closeErr = fmt.Errorf("indexer close errors: %v", errs)
 		}
 	})
 	return idx.closeErr
 }
-
 // beginIndex marks the start of an indexing operation and blocks resource release during shutdown.
 func (idx *Indexer) beginIndex() error {
 	idx.closeMu.RLock()
@@ -405,12 +364,10 @@ func (idx *Indexer) beginIndex() error {
 	}
 	return nil
 }
-
 // endIndex releases the shutdown protection held by the indexing operation.
 func (idx *Indexer) endIndex() {
 	idx.closeMu.RUnlock()
 }
-
 // submitToParsePool submits one file while allowing concurrent indexing workers to share the pool.
 func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *basetypes.ParserContext) (crashpool.Result, bool) {
 	idx.parsePoolMu.RLock()
@@ -420,17 +377,14 @@ func (idx *Indexer) submitToParsePool(relPath, language string, src []byte, pc *
 	}
 	return idx.parsePool.Submit(relPath, language, src, pc), true
 }
-
 // Graph returns the underlying graph store for inspection in tests.
 func (idx *Indexer) Graph() graph_store.ContextGraphWriter { return idx.graph }
-
 func (idx *Indexer) resetPendingDataflowFacts() error {
 	if idx == nil || idx.pendingDataflowStore == nil {
 		return nil
 	}
 	return idx.pendingDataflowStore.Reset()
 }
-
 func (idx *Indexer) addPendingDataflowFacts(ctx context.Context, facts []basetypes.DataflowFact) error {
 	if len(facts) == 0 {
 		return nil
@@ -440,10 +394,8 @@ func (idx *Indexer) addPendingDataflowFacts(ctx context.Context, facts []basetyp
 	}
 	return idx.pendingDataflowStore.Append(ctx, facts)
 }
-
 // SemanticMgr returns the semantic enrichment manager for inspection in tests.
 func (idx *Indexer) SemanticMgr() *semmgr.Manager { return idx.semanticMgr }
-
 // PackageIndex returns the package name index for inspection in tests.
 func (idx *Indexer) PackageIndex() *pkgindex.PackageIndex {
 	return idx.prectx.PackageIndex

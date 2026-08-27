@@ -23,20 +23,20 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
-	"time"
-
 	flags "github.com/jessevdk/go-flags"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
+	"github.com/winezer0/codeindex/internal/logging"
 	"github.com/winezer0/codeindex/precontext"
 	"github.com/winezer0/parser/pipeline"
 	"github.com/winezer0/parser/tsmgr"
-	"github.com/winezer0/zaplogs"
-	"go.uber.org/zap"
+	"github.com/winezer0/slogs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"time"
 )
 
 // outputFormat defines the supported output format types.
@@ -68,7 +68,6 @@ type cliArgs struct {
 	logFormat        string
 	progress         progressMode
 }
-
 type cliOptions struct {
 	RepoPath         string `short:"r" long:"repo" required:"true" description:"Repository root path"`
 	Format           string `short:"o" long:"output" default:"json" choice:"json" choice:"sqlite" description:"Output format"`
@@ -99,7 +98,6 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
-
 	if err := runIndex(context.Background(), args); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
@@ -118,14 +116,12 @@ func parseFlags(values []string) (cliArgs, error) {
 	default:
 		return cliArgs{}, fmt.Errorf("unsupported output format %q", args.format)
 	}
-
 	// Validate that the repository path exists.
 	if info, err := os.Stat(args.repoPath); err != nil {
 		return cliArgs{}, fmt.Errorf("cannot access repo path %q: %w", args.repoPath, err)
 	} else if !info.IsDir() {
 		return cliArgs{}, fmt.Errorf("repo path %q is not a directory", args.repoPath)
 	}
-
 	return args, nil
 }
 
@@ -135,14 +131,13 @@ func runIndex(ctx context.Context, args cliArgs) error {
 	if err != nil {
 		return fmt.Errorf("resolve repo path: %w", err)
 	}
-
-	if err := zaplogs.NewDefaultLogger(args.logLevel, args.logFile, args.logFormat); err != nil {
+	managedLogger, err := slogs.NewLogger(slogs.NewConfig(args.logLevel, args.logFile, args.logFormat))
+	if err != nil {
 		return fmt.Errorf("create progress logger: %w", err)
 	}
-	defer zaplogs.Sync()
-
-	logger := zaplogs.DefaultZapLogger()
-	progressReport := newProgressLogger(args.progress).Report
+	defer managedLogger.Close()
+	logger := managedLogger.Slog()
+	progressReport := newProgressLogger(args.progress, logger).Report
 	phaseStarted := time.Now()
 	layout := precontext.ScanLayout(precontext.ScanInput{
 		RootPath:    absRepo,
@@ -156,60 +151,50 @@ func runIndex(ctx context.Context, args cliArgs) error {
 		}
 		return fmt.Errorf("scan precontext: no repositories discovered")
 	}
-
 	// Create language extractor registry.
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAllWithOptions(parserExtractOptions(args))
 	defer reg.Close()
-
 	repos := layout.Repos
-
 	if len(repos) == 1 {
 		// Single-repo mode.
 		return runSingleRepo(ctx, repos[0], args, logger, reg)
 	}
-
 	// Multi-repo mode (workspace monorepo).
 	return runMultiRepo(ctx, repos, args, logger, reg)
 }
 
 // runSingleRepo executes single-repo indexing.
-func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
-	cfg := buildConfig(args, repoCtx)
-
+func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArgs, logger *slog.Logger, reg *tsmgr.Registry) error {
+	logger = logging.Normalize(logger)
+	cfg := buildConfig(args, repoCtx, logger)
 	// Select storage backend based on output format.
 	store, sqliteStore, err := createStore(args)
 	if err != nil {
 		return err
 	}
-
 	// Create indexer.
 	idx, err := indexer.New(store, reg, cfg, logger)
 	if err != nil {
 		return fmt.Errorf("create indexer: %w", err)
 	}
 	defer idx.Close()
-
 	// Execute indexing.
-	zaplogs.Infof("index started repository=%s repo_prefix=%s workspace=%s", repoCtx.Repo.RootPath, repoCtx.Repo.RepoPrefix, repoCtx.Repo.WorkspaceID)
+	logger.Info("index started", slog.String("repository", repoCtx.Repo.RootPath), slog.String("repo_prefix", repoCtx.Repo.RepoPrefix), slog.String("workspace", repoCtx.Repo.WorkspaceID))
 	if repoCtx.Repo.WorkspaceID != "" {
-		logger.Debug("index workspace selected", zap.String("workspace", repoCtx.Repo.WorkspaceID))
+		logger.Debug("index workspace selected", slog.String("workspace", repoCtx.Repo.WorkspaceID))
 	}
-
 	result, err := idx.IndexPrecontext(ctx, repoCtx)
 	if err != nil {
 		return fmt.Errorf("index failed: %w", err)
 	}
-
-	zaplogs.Infof("index complete nodes=%d edges=%d files=%d duration_ms=%d",
-		result.NodeCount, result.EdgeCount, result.FileCount, result.DurationMs)
-
+	logger.Info("index complete", slog.Int("nodes", result.NodeCount), slog.Int("edges", result.EdgeCount), slog.Int("files", result.FileCount), slog.Int64("duration_ms", result.DurationMs))
 	// Output results based on format.
 	switch args.format {
 	case formatJSON:
-		return outputJSON(store, result, args)
+		return outputJSON(store, result, args, logger)
 	case formatSQLite:
-		if err := outputSQLite(sqliteStore, result); err != nil {
+		if err := outputSQLite(sqliteStore, result, logger); err != nil {
 			return err
 		}
 		return sqliteStore.Close()
@@ -218,7 +203,8 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 }
 
 // runMultiRepo executes multi-repo indexing.
-func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs, logger *zap.Logger, reg *tsmgr.Registry) error {
+func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs, logger *slog.Logger, reg *tsmgr.Registry) error {
+	logger = logging.Normalize(logger)
 	// Multi-repo mode must use SQLite persistent storage (shared graph).
 	sqlitePath := args.outFile
 	if sqlitePath == "" {
@@ -236,10 +222,8 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	if err != nil {
 		return fmt.Errorf("open sqlite store: %w", err)
 	}
-
 	// Create MultiIndexer.
 	mi := indexer.NewMultiIndexer(store, reg, logger)
-
 	// Register workspace.
 	workspaceID := repos[0].Repo.WorkspaceID
 	if workspaceID == "" {
@@ -249,25 +233,22 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	repoConfigs := make([]indexer.RepoConfig, len(repos))
 	for i, r := range repos {
 		repoPrefixes[i] = r.Repo.RepoPrefix
-		cfg := buildConfig(args, r)
+		cfg := buildConfig(args, r, logger)
 		repoConfigs[i] = indexer.RepoConfig{
 			Precontext: r,
 			Config:     cfg,
 		}
 	}
 	mi.RegisterWorkspace(workspaceID, repoPrefixes)
-
 	// Execute indexing for all repos.
-	zaplogs.Infof("workspace index started workspace=%s repos=%d", workspaceID, len(repos))
+	logger.Info("workspace index started", slog.String("workspace", workspaceID), slog.Int("repos", len(repos)))
 	for _, r := range repos {
-		logger.Debug("workspace repository selected", zap.String("repository", r.Repo.RootPath), zap.String("repo_prefix", r.Repo.RepoPrefix))
+		logger.Debug("workspace repository selected", slog.String("repository", r.Repo.RootPath), slog.String("repo_prefix", r.Repo.RepoPrefix))
 	}
-
 	result, err := mi.IndexAll(ctx, repoConfigs)
 	if err != nil {
 		return fmt.Errorf("multi-repo index failed: %w", err)
 	}
-
 	// Merge results.
 	combined := &indexer.IndexResult{}
 	for _, r := range result.RepoResults {
@@ -278,11 +259,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 		combined.DurationMs += r.DurationMs
 	}
 	combined.DurationMs = result.DurationMs
-
-	zaplogs.Infof("workspace index complete repos=%d nodes=%d edges=%d files=%d cross_repo=%d duration_ms=%d",
-		len(repos), combined.NodeCount, combined.EdgeCount, combined.FileCount,
-		result.CrossRepoResolved, result.DurationMs)
-
+	logger.Info("workspace index complete", slog.Int("repos", len(repos)), slog.Int("nodes", combined.NodeCount), slog.Int("edges", combined.EdgeCount), slog.Int("files", combined.FileCount), slog.Int("cross_repo", result.CrossRepoResolved), slog.Int64("duration_ms", result.DurationMs))
 	// Output results.
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
@@ -290,7 +267,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	if err := store.Close(); err != nil {
 		return fmt.Errorf("close sqlite store: %w", err)
 	}
-	zaplogs.Infof("sqlite database written path=%s", sqlitePath)
+	logger.Info("sqlite database written", slog.String("path", sqlitePath))
 	return nil
 }
 
@@ -332,7 +309,7 @@ func resetSQLiteOutput(path string) error {
 }
 
 // buildConfig builds the indexing configuration from CLI args and repo info.
-func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig {
+func buildConfig(args cliArgs, repoCtx *precontext.Context, loggers ...*slog.Logger) indexer.IndexConfig {
 	cfg := indexer.DefaultConfig()
 	cfg.MaxWorkers = args.workers
 	cfg.RepoPrefix = repoCtx.Repo.RepoPrefix
@@ -345,10 +322,9 @@ func buildConfig(args cliArgs, repoCtx *precontext.Context) indexer.IndexConfig 
 	cfg.DisableValueFlow = args.disableValueFlow
 	cfg.ExcludeTests = !args.includeTestFiles
 	cfg.ParserOptions = parserExtractOptions(args)
-	cfg.Progress = newProgressLogger(args.progress).Report
+	cfg.Progress = newProgressLogger(args.progress, loggers...).Report
 	return cfg
 }
-
 func parserExtractOptions(args cliArgs) pipeline.ExtractOptions {
 	if !args.disableValueFlow {
 		return pipeline.ExtractOptions{}

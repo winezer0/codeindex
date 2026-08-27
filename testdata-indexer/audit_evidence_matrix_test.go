@@ -1,5 +1,4 @@
 package testdata_indexer_test
-
 import (
 	"context"
 	"os"
@@ -7,24 +6,19 @@ import (
 	"sort"
 	"strings"
 	"testing"
-
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
-
 	"github.com/stretchr/testify/require"
 	"github.com/winezer0/codeindex/graph/graph_memory"
 	"github.com/winezer0/codeindex/indexer"
 	"github.com/winezer0/codeindex/separser/entrypoints"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
-
 type auditLanguageFixture struct {
 	language string
 	fileName string
 	source   string
 }
-
 type auditEvidence struct {
 	Symbols            bool
 	Calls              bool
@@ -38,7 +32,6 @@ type auditEvidence struct {
 	CrossCallBinding   bool
 	WrongReturnTarget  bool
 }
-
 // TestSupportedLanguageAuditEvidenceMatrix 固化生产索引器对已支持语言输出的审计证据能力。
 func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
 	if testing.Short() {
@@ -53,7 +46,6 @@ func TestSupportedLanguageAuditEvidenceMatrix(t *testing.T) {
 		})
 	}
 }
-
 func expectedAuditEvidence() map[string]auditEvidence {
 	return map[string]auditEvidence{
 		"c":      completeAuditEvidence(true),
@@ -69,14 +61,12 @@ func expectedAuditEvidence() map[string]auditEvidence {
 		"ts":     completeAuditEvidence(false),
 	}
 }
-
 func completeAuditEvidence(entrypoint bool) auditEvidence {
 	return auditEvidence{
 		Symbols: true, Calls: true, LocalAssignment: true, ArgumentBinding: true,
 		ReturnBinding: true, SinkBinding: true, Entrypoint: entrypoint,
 	}
 }
-
 func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes.Node, []*basetypes.Edge) {
 	t.Helper()
 	root := t.TempDir()
@@ -91,7 +81,7 @@ func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes
 	config.EnableSCIP = false
 	config.MaxWorkers = 1
 	config.RepoPrefix = fixture.language
-	idx, err := indexer.New(graph, registry, config, zap.NewNop())
+	idx, err := indexer.New(graph, registry, config, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = idx.Close() })
 	result, err := idx.IndexCtx(t.Context(), root)
@@ -99,7 +89,6 @@ func indexAuditFixture(t *testing.T, fixture auditLanguageFixture) ([]*basetypes
 	require.Empty(t, result.FailedFiles)
 	return graph_testutil.AllNodes(t, context.Background(), graph), graph_testutil.AllEdges(t, context.Background(), graph)
 }
-
 func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) auditEvidence {
 	result := auditEvidence{}
 	names := make(map[string]string, len(nodes))
@@ -142,20 +131,16 @@ func collectAuditEvidence(nodes []*basetypes.Node, edges []*basetypes.Edge) audi
 	}
 	return result
 }
-
 func invalidReturnTarget(edge *basetypes.Edge, names map[string]string) bool {
 	return names[edge.From] == "identity" && names[edge.To] != "result" && names[edge.To] != "identityinput"
 }
-
 func auditEndpoints(edge *basetypes.Edge, names map[string]string, from, to string) bool {
 	return names[edge.From] == from && names[edge.To] == to
 }
-
 func canonicalAuditName(name string) string {
 	name = strings.TrimPrefix(name, "$")
 	return strings.ReplaceAll(strings.ToLower(name), "_", "")
 }
-
 func auditLanguageFixtures() []auditLanguageFixture {
 	fixtures := []auditLanguageFixture{
 		{language: "c", fileName: "main.c", source: "char *identity(char *identityInput) { return identityInput; }\nvoid sink(char *sinkInput) {}\nvoid forward(char *source) { char *copied = source; char *result = identity(copied); sink(result); }\nint main() { forward(\"x\"); return 0; }\n"},

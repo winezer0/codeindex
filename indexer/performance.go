@@ -1,16 +1,12 @@
 package indexer
-
 import (
 	"sort"
 	"sync"
 	"time"
-
 	"github.com/winezer0/parser/basetypes"
-	"go.uber.org/zap"
+	"log/slog"
 )
-
 const slowFileLimit = 20
-
 type fileTiming struct {
 	path        string
 	total       time.Duration
@@ -22,7 +18,6 @@ type fileTiming struct {
 	poolWait    time.Duration
 	parser      basetypes.ExtractionTiming
 }
-
 type phase1Profile struct {
 	mu          sync.Mutex
 	read        time.Duration
@@ -35,7 +30,6 @@ type phase1Profile struct {
 	stages      map[basetypes.StageID]time.Duration
 	files       []fileTiming
 }
-
 func (p *phase1Profile) reset() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -49,7 +43,6 @@ func (p *phase1Profile) reset() {
 	p.stages = nil
 	p.files = nil
 }
-
 func (p *phase1Profile) add(timing fileTiming) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -68,8 +61,7 @@ func (p *phase1Profile) add(timing fileTiming) {
 	}
 	p.files = append(p.files, timing)
 }
-
-func (p *phase1Profile) log(logger *zap.Logger) {
+func (p *phase1Profile) log(logger *slog.Logger) {
 	if logger == nil {
 		return
 	}
@@ -85,23 +77,22 @@ func (p *phase1Profile) log(logger *zap.Logger) {
 	if ipc < 0 {
 		ipc = 0
 	}
-
 	sort.Slice(files, func(i, j int) bool { return files[i].total > files[j].total })
 	if len(files) > slowFileLimit {
 		files = files[:slowFileLimit]
 	}
 	logger.Info("indexer phase1 breakdown",
-		zap.Int("files", fileCount),
-		zap.Int64("read_ms", read.Milliseconds()),
-		zap.Int64("language_ms", language.Milliseconds()),
-		zap.Int64("extract_ms", extract.Milliseconds()),
-		zap.Int64("post_process_ms", postProcess.Milliseconds()),
-		zap.Int64("graph_write_ms", graphWrite.Milliseconds()),
-		zap.Int64("pool_wait_ms", poolWait.Milliseconds()),
-		zap.Int64("ipc_ms", ipc.Milliseconds()),
-		zap.Int64("parser_cpu_ms", parserTotal.Milliseconds()),
-		zap.Int64("parser_total_ms", parserTotal.Milliseconds()),
-		zap.Any("parser_stage_ms", stageTotalsMilliseconds(stages)),
+		slog.Int("files", fileCount),
+		slog.Int64("read_ms", read.Milliseconds()),
+		slog.Int64("language_ms", language.Milliseconds()),
+		slog.Int64("extract_ms", extract.Milliseconds()),
+		slog.Int64("post_process_ms", postProcess.Milliseconds()),
+		slog.Int64("graph_write_ms", graphWrite.Milliseconds()),
+		slog.Int64("pool_wait_ms", poolWait.Milliseconds()),
+		slog.Int64("ipc_ms", ipc.Milliseconds()),
+		slog.Int64("parser_cpu_ms", parserTotal.Milliseconds()),
+		slog.Int64("parser_total_ms", parserTotal.Milliseconds()),
+		slog.Any("parser_stage_ms", stageTotalsMilliseconds(stages)),
 	)
 	for _, file := range files {
 		ipc := file.extract - file.poolWait - file.parser.Total
@@ -109,22 +100,21 @@ func (p *phase1Profile) log(logger *zap.Logger) {
 			ipc = 0
 		}
 		logger.Info("indexer phase1 slow file",
-			zap.String("file", file.path),
-			zap.Int64("total_ms", file.total.Milliseconds()),
-			zap.Int64("read_ms", file.read.Milliseconds()),
-			zap.Int64("language_ms", file.language.Milliseconds()),
-			zap.Int64("extract_ms", file.extract.Milliseconds()),
-			zap.Int64("post_process_ms", file.postProcess.Milliseconds()),
-			zap.Int64("graph_write_ms", file.graphWrite.Milliseconds()),
-			zap.Int64("pool_wait_ms", file.poolWait.Milliseconds()),
-			zap.Int64("ipc_ms", ipc.Milliseconds()),
-			zap.Int64("parser_cpu_ms", file.parser.Total.Milliseconds()),
-			zap.Int64("parser_total_ms", file.parser.Total.Milliseconds()),
-			zap.Any("parser_stage_ms", stageTimingsMilliseconds(file.parser.Stages)),
+			slog.String("file", file.path),
+			slog.Int64("total_ms", file.total.Milliseconds()),
+			slog.Int64("read_ms", file.read.Milliseconds()),
+			slog.Int64("language_ms", file.language.Milliseconds()),
+			slog.Int64("extract_ms", file.extract.Milliseconds()),
+			slog.Int64("post_process_ms", file.postProcess.Milliseconds()),
+			slog.Int64("graph_write_ms", file.graphWrite.Milliseconds()),
+			slog.Int64("pool_wait_ms", file.poolWait.Milliseconds()),
+			slog.Int64("ipc_ms", ipc.Milliseconds()),
+			slog.Int64("parser_cpu_ms", file.parser.Total.Milliseconds()),
+			slog.Int64("parser_total_ms", file.parser.Total.Milliseconds()),
+			slog.Any("parser_stage_ms", stageTimingsMilliseconds(file.parser.Stages)),
 		)
 	}
 }
-
 func cloneStageTimings(source map[basetypes.StageID]time.Duration) map[basetypes.StageID]time.Duration {
 	cloned := make(map[basetypes.StageID]time.Duration, len(source))
 	for id, elapsed := range source {
@@ -132,7 +122,6 @@ func cloneStageTimings(source map[basetypes.StageID]time.Duration) map[basetypes
 	}
 	return cloned
 }
-
 func stageTotalsMilliseconds(stages map[basetypes.StageID]time.Duration) map[string]int64 {
 	result := make(map[string]int64)
 	for id, elapsed := range stages {
@@ -140,7 +129,6 @@ func stageTotalsMilliseconds(stages map[basetypes.StageID]time.Duration) map[str
 	}
 	return result
 }
-
 func stageTimingsMilliseconds(stages []basetypes.StageTiming) map[string]int64 {
 	result := make(map[string]int64, len(stages))
 	for _, stage := range stages {

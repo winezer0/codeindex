@@ -1,12 +1,10 @@
 package query_test
-
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-
 	"github.com/winezer0/codeindex/graph/graph_sqlite"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/indexer"
@@ -16,66 +14,51 @@ import (
 	"github.com/winezer0/codeindex/tools/query"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/tsmgr"
-	"go.uber.org/zap"
 )
-
 type sqliteCapabilitySpy struct {
 	graph_store.ContextReader
 	store          *graph_sqlite.Store
 	fileSubgraphs  int
 	nodeFanQueries int
 }
-
 func (s *sqliteCapabilitySpy) GetNodeContext(ctx context.Context, id string) (*basetypes.Node, error) {
 	return s.store.GetNodeContext(ctx, id)
 }
-
 func (s *sqliteCapabilitySpy) GetNodesByIDsContext(ctx context.Context, ids []string) (map[string]*basetypes.Node, error) {
 	return s.store.GetNodesByIDsContext(ctx, ids)
 }
-
 func (s *sqliteCapabilitySpy) GetOutEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
 	return s.store.GetOutEdgesContext(ctx, id)
 }
-
 func (s *sqliteCapabilitySpy) GetInEdgesContext(ctx context.Context, id string) ([]*basetypes.Edge, error) {
 	return s.store.GetInEdgesContext(ctx, id)
 }
-
 func (s *sqliteCapabilitySpy) GetOutEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	return s.store.GetOutEdgesByNodeIDsContext(ctx, ids)
 }
-
 func (s *sqliteCapabilitySpy) GetInEdgesByNodeIDsContext(ctx context.Context, ids []string) (map[string][]*basetypes.Edge, error) {
 	return s.store.GetInEdgesByNodeIDsContext(ctx, ids)
 }
-
 func (s *sqliteCapabilitySpy) AllNodesContext(ctx context.Context) ([]*basetypes.Node, error) {
 	return s.store.AllNodesContext(ctx)
 }
-
 func (s *sqliteCapabilitySpy) AllEdgesContext(ctx context.Context) ([]*basetypes.Edge, error) {
 	return s.store.AllEdgesContext(ctx)
 }
-
 func (s *sqliteCapabilitySpy) StatsContext(ctx context.Context) (graph_store.GraphStats, error) {
 	return s.store.StatsContext(ctx)
 }
-
 func (s *sqliteCapabilitySpy) RepoStatsContext(ctx context.Context) (map[string]graph_store.GraphStats, error) {
 	return s.store.RepoStatsContext(ctx)
 }
-
 func (s *sqliteCapabilitySpy) GetFileSubGraphContext(ctx context.Context, path string) ([]*basetypes.Node, []*basetypes.Edge, error) {
 	s.fileSubgraphs++
 	return s.store.GetFileSubGraphContext(ctx, path)
 }
-
 func (s *sqliteCapabilitySpy) NodeFanCountsContext(ctx context.Context, ids []string, inKinds, outKinds []basetypes.EdgeKind) ([]graph_store.NodeFanRow, error) {
 	s.nodeFanQueries++
 	return s.store.NodeFanCountsContext(ctx, ids, inKinds, outKinds)
 }
-
 func TestSQLiteIndexToMCPQueryCapabilities(t *testing.T) {
 	root := t.TempDir()
 	writeIntegrationFile(t, root, "go.mod", "module example.com/integration\ngo 1.21\n")
@@ -86,7 +69,6 @@ func Beta() {}
 func Forward(input string) { copied := input; Sink(copied) }
 func Sink(value string) {}
 `)
-
 	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "graph.sqlite"))
 	if err != nil {
 		t.Fatalf("Open SQLite: %v", err)
@@ -102,7 +84,7 @@ func Sink(value string) {}
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
 	cfg.DisableSemanticEnrichment = true
-	idx, err := indexer.New(store, registry, cfg, zap.NewNop())
+	idx, err := indexer.New(store, registry, cfg, nil)
 	if err != nil {
 		t.Fatalf("New indexer: %v", err)
 	}
@@ -110,20 +92,16 @@ func Sink(value string) {}
 	if err != nil {
 		t.Fatalf("IndexCtx: %v", err)
 	}
-
 	assertIndexMetadata(t, store, result.RepoPrefix)
 	assertMCPStatus(t, store, result.RepoPrefix)
 	assertOptimizedQueries(t, store)
 	assertIndexedDataflowPath(t, store)
 }
-
 func TestSQLiteDynamicCandidatesRemainOptIn(t *testing.T) {
 	root := t.TempDir()
 	writeIntegrationFile(t, root, "go.mod", "module example.com/dynamic\ngo 1.21\n")
 	writeIntegrationFile(t, root, "main.go", `package main
-
 import "reflect"
-
 type Runner struct{}
 func (Runner) Run() {}
 func dispatch(value reflect.Value) { value.MethodByName("Run").Call() }
@@ -144,7 +122,7 @@ func main() { dispatch(reflect.ValueOf(Runner{})) }
 	cfg.EnableLSP = false
 	cfg.EnableSCIP = false
 	cfg.DisableSemanticEnrichment = true
-	idx, err := indexer.New(store, registry, cfg, zap.NewNop())
+	idx, err := indexer.New(store, registry, cfg, nil)
 	if err != nil {
 		t.Fatalf("New indexer: %v", err)
 	}
@@ -170,7 +148,6 @@ func main() { dispatch(reflect.ValueOf(Runner{})) }
 		t.Fatalf("explicit dynamic result = %+v, want one projected candidate", with)
 	}
 }
-
 func hasDynamicBoundary(boundaries []contract.PotentialSinkInfo) bool {
 	for _, boundary := range boundaries {
 		if boundary.Edge.DynamicMechanism == string(basetypes.DynamicMechanismReflection) {
@@ -179,7 +156,6 @@ func hasDynamicBoundary(boundaries []contract.PotentialSinkInfo) bool {
 	}
 	return false
 }
-
 func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 	t.Helper()
 	source := singleNodeByName(t, store, "input")
@@ -207,21 +183,18 @@ func assertIndexedDataflowPath(t *testing.T, store *graph_sqlite.Store) {
 	assertDataflowStep(t, path.Edges[0], source.ID, local.ID, basetypes.EdgeValueFlow)
 	assertDataflowStep(t, path.Edges[1], local.ID, target.ID, basetypes.EdgeArgOf)
 }
-
 func assertDataflowStep(t *testing.T, step dataflow.EdgeStep, from, to string, kind basetypes.EdgeKind) {
 	t.Helper()
 	if step.From != from || step.To != to || step.Kind != string(kind) || step.Origin == "" {
 		t.Fatalf("step = %+v, want %s --%s--> %s with origin", step, from, kind, to)
 	}
 }
-
 func assertStrings(t *testing.T, got, want []string) {
 	t.Helper()
 	if !slices.Equal(got, want) {
 		t.Fatalf("values = %v, want %v", got, want)
 	}
 }
-
 func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 	t.Helper()
 	scopes, err := store.ListScopesContext(context.Background(), scope.ScopeFilter{RepoPrefix: repo, ProjectID: "."})
@@ -247,7 +220,6 @@ func assertIndexMetadata(t *testing.T, store *graph_sqlite.Store, repo string) {
 		t.Fatalf("index state context contract = %q, want current", state.ExtractorVersions)
 	}
 }
-
 func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
 	t.Helper()
 	service, err := query.NewService(store)
@@ -270,7 +242,6 @@ func assertMCPStatus(t *testing.T, store *graph_sqlite.Store, repo string) {
 		t.Fatalf("capabilities = %v, SQLite must expose FTS symbol search without bundles", status.Capabilities)
 	}
 }
-
 func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 	t.Helper()
 	alpha := singleNodeByName(t, store, "Alpha")
@@ -293,7 +264,6 @@ func assertOptimizedQueries(t *testing.T, store *graph_sqlite.Store) {
 		t.Fatalf("hotspots=%+v fan queries=%d err=%v, want aggregator path", hotspots, spy.nodeFanQueries, err)
 	}
 }
-
 func singleNodeByName(t *testing.T, store graph_store.ContextReader, name string) *basetypes.Node {
 	t.Helper()
 	nodes, _ := store.FindNodesByNameContext(context.Background(), name)
@@ -302,7 +272,6 @@ func singleNodeByName(t *testing.T, store graph_store.ContextReader, name string
 	}
 	return nodes[0]
 }
-
 func writeIntegrationFile(t *testing.T, root, name, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o600); err != nil {
