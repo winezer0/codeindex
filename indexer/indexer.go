@@ -177,7 +177,10 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 		return nil, fmt.Errorf("scan precontext: no repositories discovered")
 	}
 	if len(layout.Repos) == 1 {
-		return idx.IndexPrecontext(ctx, layout.Repos[0])
+		// IndexCtx already holds the lifecycle read lock. Calling the public
+		// IndexPrecontext method here would acquire it a second time and can
+		// deadlock if Close is waiting for the outer read lock.
+		return idx.indexPrecontext(ctx, layout.Repos[0], true)
 	}
 	return idx.IndexLayout(ctx, layout)
 }

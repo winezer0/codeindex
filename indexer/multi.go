@@ -131,7 +131,10 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 	byWorkspace := mi.groupByWorkspace(repos)
 
 	var wg sync.WaitGroup
-	errCh := make(chan error, len(byWorkspace))
+	// A workspace worker can report one error for each repository, so the
+	// channel must hold repository-level errors rather than workspace-level
+	// errors. Otherwise wg.Wait below can deadlock before the channel is read.
+	errCh := make(chan error, len(repos))
 	resultCh := make(chan *multiRepoResult, len(repos))
 
 	for workspaceID, workspaceRepos := range byWorkspace {

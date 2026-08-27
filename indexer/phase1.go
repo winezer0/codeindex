@@ -17,6 +17,9 @@ import (
 
 // parseFileBatch runs the concurrent parsing pipeline over a list of files.
 func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths []string, res *IndexResult) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	idx.phase1Stats.reset()
 	workers := workerCount(idx.config.MaxWorkers)
 	if workers > len(relPaths) {
@@ -57,13 +60,28 @@ func (idx *Indexer) parseFileBatch(ctx context.Context, absRoot string, relPaths
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for relPath := range jobs {
-				parseFile(relPath)
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case relPath, ok := <-jobs:
+					if !ok {
+						return
+					}
+					parseFile(relPath)
+				}
 			}
 		}()
 	}
 	for _, relPath := range relPaths {
-		jobs <- relPath
+		select {
+		case jobs <- relPath:
+		case <-ctx.Done():
+			close(jobs)
+			wg.Wait()
+			idx.phase1Stats.log(idx.logger)
+			return
+		}
 	}
 	close(jobs)
 	wg.Wait()

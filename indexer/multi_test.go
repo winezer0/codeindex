@@ -1,7 +1,9 @@
 package indexer_test
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -11,6 +13,24 @@ import (
 	"github.com/winezer0/parser/tsmgr"
 	"go.uber.org/zap"
 )
+
+// TestMultiIndexer_IndexAllDoesNotDeadlockOnMultipleRepoErrors verifies that
+// every repository error can be collected when repositories share a workspace.
+func TestMultiIndexer_IndexAllDoesNotDeadlockOnMultipleRepoErrors(t *testing.T) {
+	mi := newMultiIndexer(t)
+	repos := []indexer.RepoConfig{
+		{Precontext: &precontext.Context{Repo: precontext.RepoContext{WorkspaceID: "shared"}}},
+		{Precontext: &precontext.Context{Repo: precontext.RepoContext{WorkspaceID: "shared"}}},
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	result, err := mi.IndexAll(ctx, repos)
+
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.Len(t, result.Errors, 2)
+}
 
 func newMultiIndexer(t *testing.T) *indexer.MultiIndexer {
 	t.Helper()
