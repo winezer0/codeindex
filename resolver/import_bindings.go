@@ -24,16 +24,6 @@ func (r *Resolver) applyImportBinding(ctx *ResolverContext, edge *basetypes.Edge
 			applyReceiverImportBinding(edge, alias, imported.importPath)
 			return nil
 		}
-		imported, ok, err := r.importedSymbolFromGraph(ctx, edge, alias)
-		if err != nil {
-			return err
-		}
-		if ok {
-			target.PkgName = imported.importPath
-			markResolvedImportPath(edge, imported.importPath)
-			applyReceiverImportBinding(edge, alias, imported.importPath)
-			return nil
-		}
 	}
 	scopedReader, ok := r.graph.(graph_store.ScopedImportBindingReader)
 	if !ok {
@@ -73,45 +63,6 @@ func markResolvedImportPath(edge *basetypes.Edge, importPath string) {
 		edge.Meta = make(map[string]any)
 	}
 	edge.Meta[basetypes.MetaImportPath] = importPath
-}
-
-// importedSymbolFromGraph reads exact import-edge metadata when the resolver context lacks a binding row.
-func (r *Resolver) importedSymbolFromGraph(ctx *ResolverContext, edge *basetypes.Edge, alias string) (importedSymbol, bool, error) {
-	if r == nil || r.graph == nil || ctx == nil || edge == nil || alias == "" {
-		return importedSymbol{}, false, nil
-	}
-	edges, err := graph_store.ReadEdgesByKindStrict(ctx.context, r.graph, basetypes.EdgeImports)
-	if err != nil {
-		return importedSymbol{}, false, err
-	}
-	caller := ctx.nodeByID[edge.From]
-	for candidate := range edges {
-		if candidate == nil || canonicalGraphPath(candidate.SourceFile) != canonicalGraphPath(edge.SourceFile) {
-			continue
-		}
-		if caller != nil {
-			importer := ctx.nodeByID[candidate.From]
-			if importer != nil && importer.ScopeID != caller.ScopeID {
-				continue
-			}
-		}
-		importPath := ""
-		if candidate.Meta != nil {
-			importPath, _ = candidate.Meta[basetypes.MetaImportPath].(string)
-		}
-		if importPath == "" {
-			importPath = basetypes.ParseUnifiedNodeID(candidate.To).PkgName
-		}
-		candidateAlias := candidate.Alias
-		if candidateAlias == "" {
-			candidateAlias = lastPathComp(canonicalGraphPath(importPath))
-		}
-		if candidateAlias != alias || importPath == "" {
-			continue
-		}
-		return importedSymbol{importPath: importPath, moduleClass: candidate.TargetModuleClass, targetFileID: candidate.To}, true, nil
-	}
-	return importedSymbol{}, false, nil
 }
 
 // importBindingAliases returns only parser-proven local aliases for a target or qualified receiver.

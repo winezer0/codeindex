@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -172,53 +173,20 @@ func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Nod
 	if edge.Meta == nil {
 		edge.Meta = make(map[string]any)
 	}
-	runtimeCandidates := dynamicResolutionCandidates(edge, candidates, mechanism)
-	ids := make([]string, 0, len(runtimeCandidates))
-	seen := make(map[string]struct{}, len(runtimeCandidates))
-	evidence := make([]basetypes.CandidateEvidence, 0, len(runtimeCandidates))
-	for _, candidate := range runtimeCandidates {
-		if candidate.Target == "" {
-			continue
-		}
-		if _, exists := seen[candidate.Target]; exists {
-			continue
-		}
-		seen[candidate.Target] = struct{}{}
-		ids = append(ids, candidate.Target)
-		evidence = append(evidence, basetypes.CandidateEvidence{
-			CandidateID: candidate.Target, MatchType: "dynamic_dispatch", Reason: candidate.Reason,
-		})
-	}
-	sort.Strings(ids)
-	sort.SliceStable(evidence, func(i, j int) bool { return evidence[i].CandidateID < evidence[j].CandidateID })
-	edge.Meta[basetypes.MetaCandidateCount] = len(ids)
-	edge.Meta[basetypes.MetaCandidateIDs] = ids
-	edge.Meta[basetypes.MetaCandidateSource] = mechanism
-	edge.Meta[basetypes.MetaCandidateEvidence] = evidence
-	edge.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonSpeculativeDispatch
-	edge.Meta[basetypes.MetaSpeculative] = true
-	edge.Origin = basetypes.OriginSpeculative
-	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
-}
-
-func dynamicResolutionCandidates(edge *basetypes.Edge, candidates []*basetypes.Node, mechanism string) []basetypes.ResolutionCandidate {
-	result := make([]basetypes.ResolutionCandidate, 0, len(candidates))
+	inputs := make([]resolution.Candidate, 0, len(candidates))
 	receiver := dynamicReceiverType(edge)
-	for rank, candidate := range candidates {
-		if candidate == nil || candidate.ID == "" {
-			continue
-		}
+	for _, candidate := range candidates {
 		reason := mechanism
 		if receiver != "" && typeName(candidate) == receiver {
 			reason = "receiver_type"
 		}
-		result = append(result, basetypes.ResolutionCandidate{
-			Target:   candidate.ID,
-			Evidence: []basetypes.TypeEvidence{{Name: typeName(candidate), Level: basetypes.TypeEvidenceInferred, Source: reason, ScopeID: candidate.ScopeID, Language: candidate.Language}},
-			Origin:   basetypes.OriginSpeculative, Rank: rank, Reason: reason,
-		})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: "dynamic_dispatch", Reason: reason})
 	}
-	return result
+	resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, mechanism).Apply(edge)
+	edge.Meta[basetypes.MetaCandidateSource] = mechanism
+	edge.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonSpeculativeDispatch
+	edge.Meta[basetypes.MetaSpeculative] = true
+	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
 
 func markDynamicBoundary(edge *basetypes.Edge, mechanism string) bool {

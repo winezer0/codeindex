@@ -9,6 +9,7 @@ import (
 
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/resolver/passes"
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 	"github.com/winezer0/parser/langmeta/stdlib"
 )
@@ -240,12 +241,13 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	if basetypes.IsDynamicCallEdge(e) {
 		return false, nil
 	}
-	tn := basetypes.ParseUnifiedNodeID(e.To)
+	request := newResolutionRequest(ctx, e)
+	tn := request.Target
 	if e.Kind == basetypes.EdgeCalls && e.TargetModuleClass == basetypes.ModuleStandardLibrary && !tn.IsResolved &&
 		stdlib.IsStdLib(tn.Language, tn.PkgName) {
 		// Keep structured standard-library calls unresolved until the external
 		// synthesis pass can materialize the canonical external node. Import/name
-		// fallback would otherwise erase SourceStd and external provenance.
+		// Fallback must preserve standard-library module and external-boundary provenance.
 		return false, nil
 	}
 	targetName := toNodeSymbolName(tn)
@@ -338,6 +340,36 @@ func (r *Resolver) resolveEdge(ctx *ResolverContext, e *basetypes.Edge) (bool, e
 	}
 
 	return false, nil
+}
+
+// newResolutionRequest adapts one persisted main edge to the runtime resolver contract.
+func newResolutionRequest(ctx *ResolverContext, edge *basetypes.Edge) resolution.Request {
+	request := resolution.Request{Edge: edge}
+	if edge == nil {
+		return request
+	}
+	request.Target = basetypes.ParseUnifiedNodeID(edge.To)
+	request.Call = resolution.CallShape{Kind: request.Target.NodeKind, ArgCount: edge.ArgCount}
+	if ctx == nil {
+		return request
+	}
+	request.Caller = ctx.nodeByID[edge.From]
+	if request.Caller != nil {
+		request.Scope = resolution.Scope{
+			WorkspaceID: request.Caller.WorkspaceID, RepoPrefix: request.Caller.RepoPrefix,
+			ProjectID: request.Caller.ProjectID, ScopeID: request.Caller.ScopeID,
+		}
+	}
+	request.Receiver = resolution.ReceiverConstraint{TypeName: edgeReceiverType(edge), Evidence: receiverEvidenceSource(edge)}
+	if imported, ok := ctx.importedSymbolForEdge(edge, toNodeSymbolName(request.Target)); ok {
+		request.Binding = &graph_store.ImportBinding{
+			WorkspaceID: request.Scope.WorkspaceID, RepoPrefix: request.Scope.RepoPrefix,
+			ProjectID: request.Scope.ProjectID, ScopeID: request.Scope.ScopeID,
+			FilePath: edge.SourceFile, ImportPath: imported.importPath,
+			ImportedName: imported.name, ModuleClass: imported.moduleClass,
+		}
+	}
+	return request
 }
 
 func (r *Resolver) callerNode(ctx *ResolverContext, e *basetypes.Edge) *basetypes.Node {

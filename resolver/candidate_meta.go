@@ -3,6 +3,7 @@ package resolver
 import (
 	"sort"
 
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -16,33 +17,15 @@ func annotateCandidateEvidence(e *basetypes.Edge, candidates []*basetypes.Node, 
 	if e == nil {
 		return false
 	}
-	ids := candidateIDs(candidates)
-	if e.Meta == nil {
-		e.Meta = make(map[string]any)
-	}
-	evidence := make([]basetypes.CandidateEvidence, 0, len(candidates))
+	inputs := make([]resolution.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
-		if candidate == nil || candidate.ID == "" {
-			continue
-		}
-		evidence = append(evidence, basetypes.CandidateEvidence{
-			CandidateID:  candidate.ID,
-			MatchType:    matchType,
-			Reason:       reason,
-			ImportPath:   importPath,
-			ImportedName: importedName,
-		})
+		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: matchType, Reason: reason, ImportPath: importPath, ImportedName: importedName})
 	}
-	sort.SliceStable(evidence, func(i, j int) bool { return evidence[i].CandidateID < evidence[j].CandidateID })
-	e.Meta[basetypes.MetaCandidateCount] = len(ids)
-	e.Meta[basetypes.MetaCandidateIDs] = ids
-	e.Meta[basetypes.MetaCandidateSource] = reason
-	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonAmbiguousFallback
-	e.Meta[basetypes.MetaCandidateEvidence] = evidence
-	if e.Origin == "" {
-		e.Origin = basetypes.OriginTextMatched
+	origin := e.Origin
+	if origin == "" {
+		origin = basetypes.OriginTextMatched
 	}
-	return true
+	return resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, origin, reason).Apply(e)
 }
 
 // clearResolvedParserMeta clears stale parser resolver markers after exact resolution.

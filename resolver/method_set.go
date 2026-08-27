@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -117,15 +118,16 @@ func annotateCompositionTargetFailure(edge *basetypes.Edge, reason string, candi
 	if len(candidates) == 0 {
 		return
 	}
-	ids := make([]string, 0, len(candidates))
+	inputs := make([]resolution.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		if candidate != nil && candidate.ID != "" {
-			ids = append(ids, candidate.ID)
+			inputs = append(inputs, resolution.Candidate{
+				Node: candidate, MatchType: "method_set", Reason: reason,
+			})
 		}
 	}
-	sort.Strings(ids)
-	edge.Meta[basetypes.MetaCandidateCount] = len(ids)
-	edge.Meta[basetypes.MetaCandidateIDs] = ids
+	resolution.CandidateDecision(inputs, basetypes.EvidenceReceiverType|basetypes.EvidenceTypeInference, basetypes.OriginASTInferred, reason).Apply(edge)
+	edge.Meta[basetypes.MetaResolverReason] = reason
 }
 
 func methodSetTypeNode(ctx *ResolverContext, edge *basetypes.Edge, rawName string, namespace *basetypes.Node) *basetypes.Node {
