@@ -53,6 +53,7 @@ func Run(input Input) (Result, error) {
 	if ctx == nil {
 		return Result{}, graph_store.ErrNilContext
 	}
+	pipelineStarted := time.Now()
 	r := input.Resolver
 	if r == nil {
 		r = resolver.New(input.Graph)
@@ -91,9 +92,7 @@ func Run(input Input) (Result, error) {
 		started := time.Now()
 		resolved, err := pass()
 		result.CallFilter.Merge(r.TakeCallFilterStats())
-		if metrics := r.TakeResolutionMetrics(); metrics.Edges > 0 {
-			result.Resolution = metrics
-		}
+		r.TakeResolutionMetrics()
 		if err != nil {
 			return err
 		}
@@ -165,6 +164,10 @@ func Run(input Input) (Result, error) {
 		return result, err
 	}
 	if err := normalizeFinalEdgeConfidence(ctx, input.Graph); err != nil {
+		return result, err
+	}
+	result.Resolution, err = resolver.MeasureResolutionMetrics(ctx, input.Graph, time.Since(pipelineStarted))
+	if err != nil {
 		return result, err
 	}
 	if result.CallFilter.FilteredCallsTotal > 0 {
@@ -240,6 +243,7 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 	if ctx == nil {
 		return Result{Resolver: input.Resolver}, graph_store.ErrNilContext
 	}
+	pipelineStarted := time.Now()
 	if err := ctx.Err(); err != nil {
 		return Result{Resolver: input.Resolver}, err
 	}
@@ -270,5 +274,9 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 		return Result{Resolver: input.Resolver, Resolved: total}, err
 	}
 	total += guarded
-	return Result{Resolver: input.Resolver, Resolved: total}, nil
+	metrics, err := resolver.MeasureResolutionMetrics(ctx, input.Graph, time.Since(pipelineStarted))
+	if err != nil {
+		return Result{Resolver: input.Resolver, Resolved: total}, err
+	}
+	return Result{Resolver: input.Resolver, Resolved: total, Resolution: metrics}, nil
 }

@@ -436,7 +436,7 @@ func (r *Resolver) resolveAll(runCtx context.Context) (int, error) {
 		return 0, err
 	}
 	defer func() {
-		r.resolutionMetrics = summarizeResolutionMetrics(ctx.edges, time.Since(started))
+		r.resolutionMetrics = SummarizeResolutionMetrics(ctx.edges, time.Since(started))
 	}()
 	edges := ctx.edges
 	activeEdges, duplicateInputKeys := deduplicateUnresolvedCallsites(edges)

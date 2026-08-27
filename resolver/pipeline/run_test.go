@@ -114,6 +114,9 @@ func TestRunCrossRepoFinalizeResolvesCrossRepoCall(t *testing.T) {
 	if result.Resolver != nil {
 		t.Fatal("global finalize must not create local resolver")
 	}
+	if result.Resolution.Edges != 1 || result.Resolution.CrossRepoCandidateEdges != 1 {
+		t.Fatalf("cross-repository resolution metrics = %#v", result.Resolution)
+	}
 	if !basetypes.IsUnresolvedTarget(edge.To) {
 		t.Fatalf("cross-repo edge target = %q, want unresolved boundary", edge.To)
 	}

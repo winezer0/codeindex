@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -45,6 +46,7 @@ type dynamicEvaluationResult struct {
 	CandidateBackedEdges int                              `json:"candidate_backed_edges"`
 	CandidateTotal       int                              `json:"candidate_total"`
 	BoundaryEdges        int                              `json:"boundary_edges"`
+	Resolution           resolver.ResolutionMetrics       `json:"resolution"`
 	DynamicEdges         []dynamicEvaluationEdge          `json:"dynamic_edges,omitempty"`
 }
 
@@ -97,6 +99,7 @@ func collectDynamicEvaluationResult(t *testing.T, tc dynamicEvaluationCase, absR
 		FailedFiles:  failedFiles,
 		SkippedFiles: skippedFiles,
 		Dynamic:      metrics,
+		Resolution:   resolver.SummarizeResolutionMetrics(edges, 0),
 	}
 	for _, edge := range edges {
 		fact := basetypes.DynamicCallFactFromEdge(edge)

@@ -46,15 +46,37 @@ func TestResolutionMetricsSummarizeCandidateCost(t *testing.T) {
 		{Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous, ResolutionEvidence: basetypes.EvidenceReceiverType | basetypes.EvidenceWorkspaceIndex, Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"a", "long"}}},
 		{Kind: basetypes.EdgeDefines, ResolutionState: basetypes.ResolutionResolved},
 	}
-	metrics := summarizeResolutionMetrics(edges, time.Second)
+	metrics := SummarizeResolutionMetrics(edges, time.Second)
 	if metrics.Edges != 2 || metrics.Resolved != 1 || metrics.Ambiguous != 1 {
 		t.Fatalf("unexpected outcome metrics: %#v", metrics)
 	}
-	if metrics.CandidateEdges != 1 || metrics.CandidateCount != 2 || metrics.MaxCandidates != 2 || metrics.CandidateMetadataBytes != 5 {
+	if metrics.CandidateEdges != 1 || metrics.CandidateCount != 2 || metrics.MaxCandidates != 2 || metrics.CandidateMetadataBytes != candidateMetadataSize(edges[1]) {
 		t.Fatalf("unexpected candidate metrics: %#v", metrics)
 	}
 	if metrics.ImportEvidenceEdges != 1 || metrics.ReceiverEvidenceEdges != 1 || metrics.WorkspaceEvidenceEdges != 1 || metrics.Duration != time.Second {
 		t.Fatalf("unexpected evidence metrics: %#v", metrics)
+	}
+}
+
+// TestResolutionMetricsClassifyLatePassCandidates verifies dynamic and cross-repository reporting.
+func TestResolutionMetricsClassifyLatePassCandidates(t *testing.T) {
+	dynamic := &basetypes.Edge{
+		Kind: basetypes.EdgeCalls, ResolutionState: basetypes.ResolutionAmbiguous,
+		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"first", "second"}, basetypes.MetaCandidateCount: 2},
+	}
+	basetypes.StampDynamicCallFact(dynamic, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
+	truncated := &basetypes.Edge{Kind: basetypes.EdgeCalls, Meta: map[string]any{basetypes.MetaCandidateCount: 41}}
+	basetypes.StampDynamicCallFact(truncated, basetypes.DynamicCallFact{Mechanism: basetypes.DynamicMechanismReflection, Key: "run", KeyKind: basetypes.DynamicKeyLiteral})
+	crossRepo := &basetypes.Edge{
+		Kind: basetypes.EdgeCalls,
+		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"repo/service.Run"}, basetypes.MetaCandidateCount: 1, basetypes.MetaCandidateSource: "crossrepo_call_workspace"},
+	}
+	metrics := SummarizeResolutionMetrics([]*basetypes.Edge{dynamic, truncated, crossRepo}, 0)
+	if metrics.DynamicEdges != 2 || metrics.DynamicCandidateEdges != 1 || metrics.DynamicTruncatedEdges != 1 {
+		t.Fatalf("dynamic metrics = %#v", metrics)
+	}
+	if metrics.CrossRepoCandidateEdges != 1 || metrics.CandidateEdges != 2 || metrics.CandidateCount != 3 {
+		t.Fatalf("cross-repository metrics = %#v", metrics)
 	}
 }
 

@@ -4,6 +4,8 @@ package resolver
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/winezer0/codeindex/graph/graph_store"
@@ -27,20 +29,26 @@ type Resolver struct {
 
 // ResolutionMetrics summarizes the bounded cost and outcomes of the latest ResolveAll run.
 type ResolutionMetrics struct {
-	Edges                  int
-	Resolved               int
-	Ambiguous              int
-	Unresolved             int
-	Missing                int
-	External               int
-	CandidateEdges         int
-	CandidateCount         int
-	MaxCandidates          int
-	CandidateMetadataBytes int
-	ReceiverEvidenceEdges  int
-	ImportEvidenceEdges    int
-	WorkspaceEvidenceEdges int
-	Duration               time.Duration
+	Edges                     int            `json:"edges"`
+	Resolved                  int            `json:"resolved"`
+	Ambiguous                 int            `json:"ambiguous"`
+	Unresolved                int            `json:"unresolved"`
+	Missing                   int            `json:"missing"`
+	External                  int            `json:"external"`
+	CandidateEdges            int            `json:"candidate_edges"`
+	CandidateCount            int            `json:"candidate_count"`
+	MaxCandidates             int            `json:"max_candidates"`
+	CandidateMetadataBytes    int            `json:"candidate_metadata_bytes"`
+	MaxCandidateMetadataBytes int            `json:"max_candidate_metadata_bytes"`
+	CandidateSources          map[string]int `json:"candidate_sources,omitempty"`
+	ReceiverEvidenceEdges     int            `json:"receiver_evidence_edges"`
+	ImportEvidenceEdges       int            `json:"import_evidence_edges"`
+	WorkspaceEvidenceEdges    int            `json:"workspace_evidence_edges"`
+	DynamicEdges              int            `json:"dynamic_edges"`
+	DynamicCandidateEdges     int            `json:"dynamic_candidate_edges"`
+	DynamicTruncatedEdges     int            `json:"dynamic_truncated_edges"`
+	CrossRepoCandidateEdges   int            `json:"cross_repo_candidate_edges"`
+	Duration                  time.Duration  `json:"duration"`
 }
 
 func New(g graph_store.ContextGraphWriter) *Resolver {
@@ -98,8 +106,9 @@ func (r *Resolver) TakeResolutionMetrics() ResolutionMetrics {
 	return metrics
 }
 
-func summarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
-	metrics := ResolutionMetrics{Duration: duration}
+// SummarizeResolutionMetrics summarizes call-edge outcomes without reading a graph backend.
+func SummarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration) ResolutionMetrics {
+	metrics := ResolutionMetrics{Duration: duration, CandidateSources: make(map[string]int)}
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeCalls {
 			continue
@@ -126,8 +135,14 @@ func summarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration)
 		if edge.ResolutionEvidence&basetypes.EvidenceWorkspaceIndex != 0 {
 			metrics.WorkspaceEvidenceEdges++
 		}
+		if basetypes.IsDynamicCallEdge(edge) {
+			metrics.DynamicEdges++
+		}
 		ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
 		if len(ids) == 0 {
+			if basetypes.IsDynamicCallEdge(edge) && candidateCount(edge) > 0 {
+				metrics.DynamicTruncatedEdges++
+			}
 			continue
 		}
 		metrics.CandidateEdges++
@@ -135,11 +150,64 @@ func summarizeResolutionMetrics(edges []*basetypes.Edge, duration time.Duration)
 		if len(ids) > metrics.MaxCandidates {
 			metrics.MaxCandidates = len(ids)
 		}
-		for _, id := range ids {
-			metrics.CandidateMetadataBytes += len(id)
+		metadataBytes := candidateMetadataSize(edge)
+		metrics.CandidateMetadataBytes += metadataBytes
+		if metadataBytes > metrics.MaxCandidateMetadataBytes {
+			metrics.MaxCandidateMetadataBytes = metadataBytes
+		}
+		source, _ := edge.Meta[basetypes.MetaCandidateSource].(string)
+		if source == "" {
+			source = "unspecified"
+		}
+		metrics.CandidateSources[source]++
+		if basetypes.IsDynamicCallEdge(edge) {
+			metrics.DynamicCandidateEdges++
+		}
+		if strings.HasPrefix(source, "crossrepo_") {
+			metrics.CrossRepoCandidateEdges++
 		}
 	}
 	return metrics
+}
+
+func candidateCount(edge *basetypes.Edge) int {
+	if edge == nil || edge.Meta == nil {
+		return 0
+	}
+	switch value := edge.Meta[basetypes.MetaCandidateCount].(type) {
+	case int:
+		return value
+	case float64:
+		return int(value)
+	default:
+		return 0
+	}
+}
+
+// MeasureResolutionMetrics summarizes the final persisted call-edge state.
+func MeasureResolutionMetrics(ctx context.Context, graph graph_store.ContextReader, duration time.Duration) (ResolutionMetrics, error) {
+	edges, err := graph_store.ReadAllEdgesStrict(ctx, graph)
+	if err != nil {
+		return ResolutionMetrics{}, err
+	}
+	return SummarizeResolutionMetrics(edges, duration), nil
+}
+
+func candidateMetadataSize(edge *basetypes.Edge) int {
+	if edge == nil || edge.Meta == nil {
+		return 0
+	}
+	value := map[string]any{
+		basetypes.MetaCandidateCount:    edge.Meta[basetypes.MetaCandidateCount],
+		basetypes.MetaCandidateIDs:      edge.Meta[basetypes.MetaCandidateIDs],
+		basetypes.MetaCandidateSource:   edge.Meta[basetypes.MetaCandidateSource],
+		basetypes.MetaCandidateEvidence: edge.Meta[basetypes.MetaCandidateEvidence],
+	}
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return 0
+	}
+	return len(encoded)
 }
 
 // ResolveAll resolves UNRS semantic edges in the graph.

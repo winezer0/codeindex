@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 	"gopkg.in/yaml.v3"
 )
@@ -55,16 +56,17 @@ type businessEdgeResult struct {
 }
 
 type businessCaseResult struct {
-	Name          string               `json:"name"`
-	Language      string               `json:"language"`
-	Fixture       string               `json:"fixture"`
-	Confirmed     int                  `json:"confirmed"`
-	Candidate     int                  `json:"candidate"`
-	Unresolved    int                  `json:"unresolved"`
-	Wrong         int                  `json:"wrong_binding"`
-	Missing       int                  `json:"missing"`
-	ForbiddenHits int                  `json:"forbidden_hits"`
-	Edges         []businessEdgeResult `json:"edges"`
+	Name          string                     `json:"name"`
+	Language      string                     `json:"language"`
+	Fixture       string                     `json:"fixture"`
+	Confirmed     int                        `json:"confirmed"`
+	Candidate     int                        `json:"candidate"`
+	Unresolved    int                        `json:"unresolved"`
+	Wrong         int                        `json:"wrong_binding"`
+	Missing       int                        `json:"missing"`
+	ForbiddenHits int                        `json:"forbidden_hits"`
+	Resolution    resolver.ResolutionMetrics `json:"resolution"`
+	Edges         []businessEdgeResult       `json:"edges"`
 }
 
 func TestIndexer_BusinessChainEvaluation(t *testing.T) {
@@ -80,6 +82,7 @@ func TestIndexer_BusinessChainEvaluation(t *testing.T) {
 			edges, nodes, _, _, _, failed, _, _ := indexerRun(t, filepath.Join(testdataRoot, filepath.FromSlash(testCase.Fixture)))
 			require.Zero(t, failed)
 			result := evaluateBusinessCase(t, testCase, nodes, edges)
+			result.Resolution = resolver.SummarizeResolutionMetrics(edges, 0)
 			t.Logf("confirmed=%d candidate=%d unresolved=%d wrong=%d missing=%d forbidden_hits=%d", result.Confirmed, result.Candidate, result.Unresolved, result.Wrong, result.Missing, result.ForbiddenHits)
 			for _, edge := range result.Edges {
 				t.Logf("%s:%s -> %s:%s status=%s actual=%v", edge.From.File, edge.From.Name, edge.To.File, edge.To.Name, edge.Status, edge.ActualTargets)
