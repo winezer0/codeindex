@@ -99,7 +99,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	}
 	idx.resolver = res.Resolver
 	for _, pass := range res.Passes {
-		idx.logger.Info("indexer phase3 pass completed", slog.String("pass", pass.Name), slog.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), slog.Int("resolved", pass.Resolved))
+		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", pass.Name), slog.Int64("elapsed_ms", pass.Elapsed.Milliseconds()), slog.Int("resolved", pass.Resolved))
 	}
 	if err := idx.runSemanticEnrichment(ctx, repo); err != nil {
 		return Phase3Report{}, fmt.Errorf("semantic enrichment: %w", err)
@@ -114,7 +114,7 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	if err != nil {
 		return Phase3Report{}, err
 	}
-	idx.logger.Info("indexer phase3 pass completed", slog.String("pass", "resolve_contracts"), slog.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
+	idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "resolve_contracts"), slog.Int64("elapsed_ms", time.Since(contractsStarted).Milliseconds()))
 	unresolvedFacts, unresolvedEvidence, err := idx.finalizePendingDataflow(ctx)
 	if err != nil {
 		return Phase3Report{}, fmt.Errorf("finalize pending dataflow: %w", err)
@@ -183,13 +183,13 @@ func (idx *Indexer) runSemanticEnrichment(ctx context.Context, repo precontext.R
 	if results, err := idx.semanticMgr.EnrichAll(ctx, semanticGraph, roots); err != nil {
 		return fmt.Errorf("run semantic providers: %w", err)
 	} else if len(results) > 0 {
-		idx.logger.Info("semantic enrichment completed", slog.Int("providers", len(results)), slog.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
+		idx.logger.InfoContext(ctx, "semantic enrichment completed", slog.Int("providers", len(results)), slog.Int64("elapsed_ms", time.Since(semanticStarted).Milliseconds()))
 	}
 	importBindingStarted := time.Now()
 	if err := idx.persistGoPackageImportBindings(ctx); err != nil {
 		return fmt.Errorf("persist Go import bindings: %w", err)
 	} else {
-		idx.logger.Info("indexer phase3 pass completed", slog.String("pass", "persist_go_import_bindings"), slog.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
+		idx.logger.InfoContext(ctx, "indexer phase3 pass completed", slog.String("pass", "persist_go_import_bindings"), slog.Int64("elapsed_ms", time.Since(importBindingStarted).Milliseconds()))
 	}
 	return nil
 }

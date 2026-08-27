@@ -72,7 +72,7 @@ func (idx *Indexer) maybeShadowSwap(ctx context.Context, fileCount int) (shadowS
 	belowMax := fileCount <= shadowMaxFileCount()
 	replaceRepo := firstIndex || idx.contextContractRebuild
 	if idx.logger != nil {
-		idx.logger.Info("indexer: shadow-swap decision",
+		idx.logger.InfoContext(ctx, "indexer: shadow-swap decision",
 			slog.String("repo", repoPrefix),
 			slog.Bool("shadow_load_capable", loaderOK),
 			slog.Bool("first_index", firstIndex),
@@ -154,7 +154,7 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 	if err != nil {
 		return fmt.Errorf("read shadow edge count: %w", err)
 	}
-	idx.logger.Info("indexer: drain start (shadow → disk)",
+	idx.logger.InfoContext(ctx, "indexer: drain start (shadow → disk)",
 		slog.String("repo", repoPrefix),
 		slog.Int("shadow_nodes", shadowNodes),
 		slog.Int("shadow_edges", shadowEdges),
@@ -311,7 +311,7 @@ func (idx *Indexer) drainShadow(ctx context.Context, res *shadowSwapResult, meta
 			return fmt.Errorf("indexer: drain import bindings: %w", err)
 		}
 	}
-	idx.logger.Info("indexer: drain complete",
+	idx.logger.InfoContext(ctx, "indexer: drain complete",
 		slog.String("repo", repoPrefix),
 		slog.Int("node_batches", nodeBatches),
 		slog.Int("node_rows", nodeRows),

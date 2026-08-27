@@ -146,7 +146,7 @@ func (idx *Indexer) IndexCtx(ctx context.Context, absRoot string) (*IndexResult,
 	})
 	idx.reportProgress(IndexProgress{Phase: "phase0_pre_scan", Completed: 1, Total: 1, Elapsed: time.Since(phaseStart)})
 	for _, err := range layout.Errors {
-		idx.logger.Warn("precontext scan failed", slog.Any("error", err))
+		idx.logger.WarnContext(ctx, "precontext scan failed", slog.Any("error", err))
 	}
 	if len(layout.Errors) > 0 {
 		return nil, fmt.Errorf("scan precontext: %w", errors.Join(layout.Errors...))

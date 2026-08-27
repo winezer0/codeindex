@@ -172,7 +172,7 @@ func Run(input Input) (Result, error) {
 	result.PipelineDuration = time.Since(pipelineStarted)
 	if result.CallFilter.FilteredCallsTotal > 0 {
 		if input.Logger != nil {
-			input.Logger.Debug("Filtered low-value calls",
+			input.Logger.DebugContext(input.Context, "Filtered low-value calls",
 				slog.Int("calls", result.CallFilter.FilteredCallsTotal),
 				slog.Int("related_edges", result.CallFilter.FilteredRelatedEdgesTotal),
 				slog.Int("cleanup_skipped", result.CallFilter.CleanupSkipped),

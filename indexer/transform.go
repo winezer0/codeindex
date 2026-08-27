@@ -83,7 +83,7 @@ func (p *transformPipeline) run(ctx context.Context, path string, src []byte) []
 		}
 		res := t.rewrite(path, out)
 		if len(res) != len(out) {
-			p.logger.Warn("indexer: pre-parse transform changed length; dropped to preserve offsets",
+			p.logger.WarnContext(ctx, "indexer: pre-parse transform changed length; dropped to preserve offsets",
 				slog.String("transform", t.name()), slog.String("file", path),
 				slog.Int("want_len", len(out)), slog.Int("got_len", len(res)))
 			continue
@@ -96,7 +96,7 @@ func (p *transformPipeline) run(ctx context.Context, path string, src []byte) []
 		}
 		res, err := t.apply(ctx, path, out)
 		if err != nil {
-			p.logger.Warn("indexer: content transform failed; keeping untransformed bytes",
+			p.logger.WarnContext(ctx, "indexer: content transform failed; keeping untransformed bytes",
 				slog.String("transform", t.name()), slog.String("file", path), slog.Any("error", err))
 			continue
 		}

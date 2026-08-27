@@ -22,7 +22,7 @@ func (idx *Indexer) Phase0PreScanContext(ctx context.Context, absRoot string) {
 	})
 	if idx.logger != nil {
 		for _, err := range layout.Errors {
-			idx.logger.Warn("precontext scan failed", slog.Any("error", err))
+			idx.logger.WarnContext(ctx, "precontext scan failed", slog.Any("error", err))
 		}
 	}
 	if len(layout.Errors) > 0 {

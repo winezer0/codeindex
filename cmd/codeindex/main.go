@@ -22,6 +22,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	flags "github.com/jessevdk/go-flags"
 	"github.com/winezer0/codeindex/graph/graph_memory"
@@ -126,7 +127,7 @@ func parseFlags(values []string) (cliArgs, error) {
 }
 
 // runIndex executes the indexing pipeline and outputs the results.
-func runIndex(ctx context.Context, args cliArgs) error {
+func runIndex(ctx context.Context, args cliArgs) (runErr error) {
 	absRepo, err := filepath.Abs(args.repoPath)
 	if err != nil {
 		return fmt.Errorf("resolve repo path: %w", err)
@@ -135,7 +136,7 @@ func runIndex(ctx context.Context, args cliArgs) error {
 	if err != nil {
 		return fmt.Errorf("create progress logger: %w", err)
 	}
-	defer managedLogger.Close()
+	defer func() { runErr = errors.Join(runErr, managedLogger.Close()) }()
 	logger := managedLogger.Slog()
 	progressReport := newProgressLogger(args.progress, logger).Report
 	phaseStarted := time.Now()
@@ -180,15 +181,15 @@ func runSingleRepo(ctx context.Context, repoCtx *precontext.Context, args cliArg
 	}
 	defer idx.Close()
 	// Execute indexing.
-	logger.Info("index started", slog.String("repository", repoCtx.Repo.RootPath), slog.String("repo_prefix", repoCtx.Repo.RepoPrefix), slog.String("workspace", repoCtx.Repo.WorkspaceID))
+		logger.InfoContext(ctx, "index started", slog.String("repository", repoCtx.Repo.RootPath), slog.String("repo_prefix", repoCtx.Repo.RepoPrefix), slog.String("workspace", repoCtx.Repo.WorkspaceID))
 	if repoCtx.Repo.WorkspaceID != "" {
-		logger.Debug("index workspace selected", slog.String("workspace", repoCtx.Repo.WorkspaceID))
+		logger.DebugContext(ctx, "index workspace selected", slog.String("workspace", repoCtx.Repo.WorkspaceID))
 	}
 	result, err := idx.IndexPrecontext(ctx, repoCtx)
 	if err != nil {
 		return fmt.Errorf("index failed: %w", err)
 	}
-	logger.Info("index complete", slog.Int("nodes", result.NodeCount), slog.Int("edges", result.EdgeCount), slog.Int("files", result.FileCount), slog.Int64("duration_ms", result.DurationMs))
+	logger.InfoContext(ctx, "index complete", slog.Int("nodes", result.NodeCount), slog.Int("edges", result.EdgeCount), slog.Int("files", result.FileCount), slog.Int64("duration_ms", result.DurationMs))
 	// Output results based on format.
 	switch args.format {
 	case formatJSON:
@@ -241,9 +242,9 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	}
 	mi.RegisterWorkspace(workspaceID, repoPrefixes)
 	// Execute indexing for all repos.
-	logger.Info("workspace index started", slog.String("workspace", workspaceID), slog.Int("repos", len(repos)))
+	logger.InfoContext(ctx, "workspace index started", slog.String("workspace", workspaceID), slog.Int("repos", len(repos)))
 	for _, r := range repos {
-		logger.Debug("workspace repository selected", slog.String("repository", r.Repo.RootPath), slog.String("repo_prefix", r.Repo.RepoPrefix))
+		logger.DebugContext(ctx, "workspace repository selected", slog.String("repository", r.Repo.RootPath), slog.String("repo_prefix", r.Repo.RepoPrefix))
 	}
 	result, err := mi.IndexAll(ctx, repoConfigs)
 	if err != nil {
@@ -259,7 +260,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 		combined.DurationMs += r.DurationMs
 	}
 	combined.DurationMs = result.DurationMs
-	logger.Info("workspace index complete", slog.Int("repos", len(repos)), slog.Int("nodes", combined.NodeCount), slog.Int("edges", combined.EdgeCount), slog.Int("files", combined.FileCount), slog.Int("cross_repo", result.CrossRepoResolved), slog.Int64("duration_ms", result.DurationMs))
+	logger.InfoContext(ctx, "workspace index complete", slog.Int("repos", len(repos)), slog.Int("nodes", combined.NodeCount), slog.Int("edges", combined.EdgeCount), slog.Int("files", combined.FileCount), slog.Int("cross_repo", result.CrossRepoResolved), slog.Int64("duration_ms", result.DurationMs))
 	// Output results.
 	if err := store.CheckpointWAL(); err != nil {
 		return fmt.Errorf("sqlite checkpoint: %w", err)
@@ -267,7 +268,7 @@ func runMultiRepo(ctx context.Context, repos []*precontext.Context, args cliArgs
 	if err := store.Close(); err != nil {
 		return fmt.Errorf("close sqlite store: %w", err)
 	}
-	logger.Info("sqlite database written", slog.String("path", sqlitePath))
+	logger.InfoContext(ctx, "sqlite database written", slog.String("path", sqlitePath))
 	return nil
 }
 

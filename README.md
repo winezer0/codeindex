@@ -211,7 +211,7 @@ import (
     "github.com/winezer0/codeindex/graph/graph_memory"
     "github.com/winezer0/codeindex/indexer"
     "github.com/winezer0/parser/tsmgr"
-    "go.uber.org/zap"
+    "log/slog"
 )
 
 func main() {
@@ -226,7 +226,7 @@ func main() {
     cfg := indexer.DefaultConfig()
     cfg.EnableLSP = false       // 需要系统安装 LSP 二进制
 
-    logger, _ := zap.NewDevelopment()
+    logger := slog.Default()
 
     // 4. 创建索引器
     idx, err := indexer.New(g, reg, cfg, logger)
@@ -253,7 +253,7 @@ func main() {
     g := graph_memory.New()
     reg := tsmgr.NewRegistry()
     reg.RegisterAll()
-    logger, _ := zap.NewDevelopment()
+    logger := slog.Default()
 
     // 创建多仓库索引器
     mi := indexer.NewMultiIndexer(g, reg, logger)

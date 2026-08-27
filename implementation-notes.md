@@ -774,7 +774,7 @@
 - Import-edge materialization groups edges from one import statement. Structured mappings win; otherwise named/member edges win over the module edge, preventing synthetic module-local bindings for `from` and named imports.
 - `EvictFile` has no repository scope and therefore no longer removes import bindings. Incremental callers must use `ImportBindingCleaner.DeleteImportBindings(repoPrefix, filePath)` before evicting a file.
 - TypeScript and JavaScript import bindings are materialized by the language-neutral Phase 1 path. End-to-end coverage includes named, renamed, default, and namespace imports to keep parser facts and persisted bindings aligned.
-- 2026-07-31: CLI observability uses zaplogs for rate-limited progress. zaplogs does not expose its wrapped *zap.Logger, so the indexer retains a development zap logger for structured phase diagnostics. Phase 1 reports every completed file internally, while the CLI emits only phase start, completion, and one update every two seconds.
+- 2026-07-31: CLI observability uses the injected standard-library `*slog.Logger` for rate-limited progress and phase diagnostics. Phase 1 reports every completed file internally, while the CLI emits only phase start, completion, and one update every two seconds.
 
 - 2026-07-31: SQLite output uses the selected destructive policy: remove the previous database, WAL, and SHM before opening the output store. A failed or interrupted index therefore leaves no queryable prior index; removal errors fail the command before parsing begins.
 
@@ -782,9 +782,9 @@
 
 - 2026-07-31: Index profiling records Phase 1 cumulative read, language detection, extractor, post-processing, and graph-write durations, plus the slowest 20 files. The profiler locks once per file after all work finishes so the measurement does not add synchronization to individual parsing stages. Phase 3 now reports each resolver pass separately; semantic enrichment, Go import-binding persistence, and contract resolution are also timed when enabled.
 
-- 2026-07-31: The codeindex CLI configures zaplogs through `--log-file`, `--log-level`, and `--log-format`. A zaplogs bridge supplies the configured underlying `*zap.Logger` to the existing structured semantic/indexer APIs, avoiding a breaking change to their public constructors. Parser and semantic diagnostic CLIs remain unchanged because they are test tools.
+- 2026-07-31: The codeindex CLI configures `slogs` through `--log-file`, `--log-level`, and `--log-format`, then passes its underlying `*slog.Logger` to semantic and indexer APIs. Parser and semantic diagnostic CLIs remain unchanged because they are test tools.
 
-- 2026-07-31: JSON output no longer writes its document to stdout. Without `--out-file`, codeindex writes `codeindex.json` in the working directory; success notifications use zaplogs so console output remains log-only.
+- 2026-07-31: JSON output no longer writes its document to stdout. Without `--out-file`, codeindex writes `codeindex.json` in the working directory; success notifications use the injected `slog` logger so console output remains log-only.
 
 - 2026-07-31: Phase 1 reuses immutable built-in contract extractor instances internally while retaining the public API's independent returned slice. Graph batch writes now aggregate edge mutation counters per shard before atomically publishing them, reducing shared atomic contention without delaying cache invalidation beyond the shard write lock.
 
