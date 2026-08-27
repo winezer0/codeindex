@@ -19,3 +19,28 @@ func TestBuildCallsiteIndex(t *testing.T) {
 	require.Len(t, index, 1)
 	require.Len(t, index[callsiteKey{file: "pkg/main.go", line: 12}], 2)
 }
+
+// TestIsResolvedCallEdgeRejectsConflictingReceiver verifies stale parser targets are re-resolved.
+func TestIsResolvedCallEdgeRejectsConflictingReceiver(t *testing.T) {
+	tests := []struct {
+		name         string
+		targetType   string
+		receiverType string
+		want         bool
+	}{
+		{name: "matching receiver", targetType: "UploadService", receiverType: "UploadService", want: true},
+		{name: "conflicting receiver", targetType: "UploadController", receiverType: "UploadService", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			target := &basetypes.Node{Kind: basetypes.KindMethod, Name: "upload", TypeName: tt.targetType}
+			target.InitID()
+			edge := &basetypes.Edge{
+				From: "caller", To: target.ID, Kind: basetypes.EdgeCalls,
+				Meta: receiverTypeMeta(tt.receiverType),
+			}
+			ctx := &ResolverContext{nodeByID: map[string]*basetypes.Node{}}
+			require.Equal(t, tt.want, isResolvedCallEdge(ctx, edge))
+		})
+	}
+}

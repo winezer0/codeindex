@@ -35,6 +35,33 @@ func receiverConstraintModeOf(e *basetypes.Edge) receiverConstraintMode {
 	}
 }
 
+// receiverTargetConflicts reports whether a persisted method target violates hard receiver evidence.
+func receiverTargetConflicts(edge *basetypes.Edge, targetNode *basetypes.Node) bool {
+	if receiverConstraintModeOf(edge) != receiverConstraintHard {
+		return false
+	}
+	targetType := ""
+	if targetNode != nil {
+		targetType = simpleTypeName(targetNode.TypeName)
+	}
+	if targetType == "" && edge != nil {
+		targetType = simpleTypeName(basetypes.ParseUnifiedNodeID(edge.To).TypeName)
+	}
+	return targetType != "" && targetType != edgeReceiverType(edge)
+}
+
+// receiverTargetNeedsResolution excludes valid inherited or promoted method targets from conflict repair.
+func receiverTargetNeedsResolution(ctx *ResolverContext, edge *basetypes.Edge, targetNode *basetypes.Node) bool {
+	if !receiverTargetConflicts(edge, targetNode) {
+		return false
+	}
+	if ctx == nil || targetNode == nil {
+		return true
+	}
+	_, _, compatible := receiverCandidateRank(ctx, targetNode, edgeReceiverType(edge), edge)
+	return !compatible
+}
+
 // receiverConstraintModeFor applies the persisted evidence rule and also guards
 // against interface types that are declared in another indexed file.
 func receiverConstraintModeFor(ctx *ResolverContext, e *basetypes.Edge) receiverConstraintMode {

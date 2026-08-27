@@ -23,6 +23,7 @@ func otherFixturePath(names ...string) string {
 	return filepath.Join(parts...)
 }
 
+// simpleFixturePath returns a path under the shared simple fixture tree.
 func simpleFixturePath(names ...string) string {
 	parts := append([]string{vulnDemoRoot, "simple"}, names...)
 	for i := 2; i < len(parts); i++ {

@@ -1510,3 +1510,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - RouteQuery DTO 新增参数锚点、中间件、冲突和诊断投影；查询契约版本进入上层确定性快照身份。
 - 路由结果截断时返回稳定诊断，不再只依赖布尔字段解释降级原因。
 - 路由查询现已从路由元数据投影路径参数锚点、中间件、歧义候选和诊断，并按稳定身份排序；`tools/contract` 与 `tools/query` 覆盖率分别达到 100.0% 和 80.5%。
+
+## 2026-08-27：PHP 属性 receiver 精确解析
+
+- 带 `typed` 或 `explicit` receiver 证据的调用，如果 parser 已绑定目标的所属类型与 receiver 类型冲突，将重新进入 receiver 解析，不能因目标 ID 形式上已解析而跳过。
+- 显式但类型未知的成员 receiver 禁止退化为裸方法名解析，保持 unresolved，避免 `$this->property->upload()` 错连当前类的 `upload()`。
+- `vulndemo/simple/php` 回归严格验证控制器到服务、服务到上传接口、OSS 上传器到 OSS 接口及继承方法调用，并禁止控制器和服务的同名自调用假边。
