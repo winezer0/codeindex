@@ -115,10 +115,7 @@ func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *baset
 	// Reverse traversal cannot safely materialize predecessors from a forward
 	// unresolved target. It keeps the boundary as evidence and only forward
 	// audit traversal follows structured candidate IDs.
-	if reverse || edge == nil || !containsResolutionState(policy.Confidence.States, StatePotential) {
-		return nil, false, nil
-	}
-	if isDynamicCallEdge(edge) && !policy.IncludeDynamicCandidates {
+	if reverse || edge == nil || !callCandidateExpansionEnabled(policy) {
 		return nil, false, nil
 	}
 	ids := CandidateNodeIDsFromEdge(edge)
@@ -145,6 +142,13 @@ func (t *CallPathTracer) candidateCallPathEdges(ctx context.Context, edge *baset
 		result = append(result, &clone)
 	}
 	return result, truncated, nil
+}
+
+func callCandidateExpansionEnabled(policy CallPathPolicy) bool {
+	if !policy.IncludeDynamicCandidates {
+		return false
+	}
+	return len(policy.Confidence.States) == 0 || containsResolutionState(policy.Confidence.States, StateCandidate)
 }
 
 func isDynamicCallEdge(edge *basetypes.Edge) bool {

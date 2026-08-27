@@ -13,10 +13,9 @@ const (
 
 func filterOptions(policy Policy) FilterOptions {
 	return FilterOptions{
-		AllowedKinds:       policy.AllowedKinds,
-		AllowedFamilies:    policy.AllowedFamilies,
-		IncludeSpeculative: policy.IncludeSpeculative,
-		Confidence:         policy.Confidence,
+		AllowedKinds:    policy.AllowedKinds,
+		AllowedFamilies: policy.AllowedFamilies,
+		Confidence:      policy.Confidence,
 	}
 }
 
@@ -50,7 +49,7 @@ func relationContext(edge *basetypes.Edge) RelationContext {
 		SourceFile:        edge.SourceFile,
 		Line:              edge.Line,
 		IsUnresolved:      repoutils.IsUnresolvedTarget(edge.To),
-		IsSpeculative:     Evaluate(edge, FilterOptions{}).Reason == ReasonSpeculative,
+		IsSpeculative:     edge.Origin == basetypes.OriginSpeculative,
 	}
 	if value, ok := edge.Meta[basetypes.MetaDerivedFrom].(basetypes.EdgeKind); ok {
 		context.ProjectionSource = value

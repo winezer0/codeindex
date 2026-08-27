@@ -77,10 +77,6 @@ func clearResolvedParserMeta(e *basetypes.Edge) bool {
 	if e.Meta == nil || basetypes.OriginScore(e.Origin) <= 0.4 {
 		return changed
 	}
-	if e.Meta[basetypes.MetaSpeculative] == true {
-		delete(e.Meta, basetypes.MetaSpeculative)
-		changed = true
-	}
 	if (e.Origin == basetypes.OriginASTResolved || e.Origin == basetypes.OriginLSPResolved) &&
 		e.Meta[basetypes.MetaResolverReason] == basetypes.ResolverReasonCrossFileOrDynamic {
 		delete(e.Meta, basetypes.MetaResolverReason)
@@ -226,9 +222,6 @@ func queueResolverRetarget(ctx *ResolverContext, edge *basetypes.Edge, newTo str
 	if basetypes.IsResolvedTarget(newTo) {
 		if edge.Origin == basetypes.OriginASTInferredFallback {
 			edge.Origin = basetypes.OriginASTInferred
-		}
-		if basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginTextMatched) && edge.Meta != nil {
-			delete(edge.Meta, basetypes.MetaSpeculative)
 		}
 	}
 	ctx.pendingReindexes = append(ctx.pendingReindexes, reindex)

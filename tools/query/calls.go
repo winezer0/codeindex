@@ -97,7 +97,7 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 				break
 			}
 			if !s.edgeAllowed(edge) {
-				if !s.includeDynamicCandidates && !reverse && isDynamicCallBoundary(edge) {
+				if !reverse && isUnresolvedCallBoundary(edge) {
 					s.boundaries = append(s.boundaries, potentialSinkInfo(edge))
 				}
 				continue
@@ -143,9 +143,8 @@ func (s *callSearch) walk(rootID string, reverse bool) ([]toolscontract.NodeInfo
 	return nodes, edges
 }
 
-func isDynamicCallBoundary(edge *basetypes.Edge) bool {
-	return edge != nil && repoutils.IsUnresolvedTarget(edge.To) &&
-		basetypes.DynamicCallFactFromEdge(edge).IsDynamic()
+func isUnresolvedCallBoundary(edge *basetypes.Edge) bool {
+	return edge != nil && edge.Kind == basetypes.EdgeCalls && repoutils.IsUnresolvedTarget(edge.To)
 }
 
 func (s *callSearch) scanDepthBoundary(id string, reverse bool) {
@@ -363,10 +362,10 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 }
 
 func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
-	result := graphquery.ConfidenceFilter{MinConfidence: filter.MinConfidence, AllowedOrigins: append([]string(nil), filter.AllowedOrigins...)}
+	result := graphquery.ConfidenceFilter{Origins: append([]string(nil), filter.Origins...)}
 	for _, state := range filter.States {
 		switch graphquery.ResolutionState(state) {
-		case graphquery.StateConfirmed, graphquery.StatePotential, graphquery.StateUnresolved:
+		case graphquery.StateResolved, graphquery.StateCandidate, graphquery.StateUnresolved:
 			result.States = append(result.States, graphquery.ResolutionState(state))
 		}
 	}

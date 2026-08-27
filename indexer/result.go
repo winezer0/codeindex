@@ -31,6 +31,128 @@ type PendingDataflowEvidence struct {
 	Reason     string             `json:"reason"`
 }
 
+const maxQualityDiagnosticSamples = 50
+
+// QualityDiagnosticSample preserves a bounded file-level diagnostic example.
+type QualityDiagnosticSample struct {
+	FilePath string                    `json:"file_path"`
+	Language string                    `json:"language,omitempty"`
+	Status   basetypes.StageStatus     `json:"status"`
+	Detail   basetypes.StageDiagnostic `json:"detail"`
+}
+
+// QualitySummary aggregates parser completeness without retaining every file report.
+type QualitySummary struct {
+	FileStatuses          map[basetypes.StageStatus]int                       `json:"file_statuses,omitempty"`
+	StageStatuses         map[basetypes.StageID]map[basetypes.StageStatus]int `json:"stage_statuses,omitempty"`
+	LanguageStatuses      map[string]map[basetypes.StageStatus]int            `json:"language_statuses,omitempty"`
+	DiagnosticCounts      map[string]int                                      `json:"diagnostic_counts,omitempty"`
+	UnsupportedConstructs map[string]int                                      `json:"unsupported_constructs,omitempty"`
+	TruncatedFiles        int                                                 `json:"truncated_files,omitempty"`
+	DiagnosticSamples     []QualityDiagnosticSample                           `json:"diagnostic_samples,omitempty"`
+}
+
+// AddFile merges one file quality report into the bounded aggregate.
+func (s *QualitySummary) AddFile(summary basetypes.FileQualitySummary) {
+	if s == nil {
+		return
+	}
+	summary.Finalize()
+	ensureQualityMaps(s)
+	s.FileStatuses[summary.OverallStatus]++
+	languageStatuses := s.LanguageStatuses[summary.Language]
+	if languageStatuses == nil {
+		languageStatuses = make(map[basetypes.StageStatus]int)
+		s.LanguageStatuses[summary.Language] = languageStatuses
+	}
+	languageStatuses[summary.OverallStatus]++
+	if summary.Truncated {
+		s.TruncatedFiles++
+	}
+	for _, report := range summary.StageReports {
+		statuses := s.StageStatuses[report.Stage]
+		if statuses == nil {
+			statuses = make(map[basetypes.StageStatus]int)
+			s.StageStatuses[report.Stage] = statuses
+		}
+		statuses[report.Status]++
+	}
+	for _, construct := range summary.UnsupportedConstructs {
+		s.UnsupportedConstructs[construct]++
+	}
+	for _, diagnostic := range summary.Diagnostics {
+		count := diagnostic.Count
+		if count <= 0 {
+			count = 1
+		}
+		s.DiagnosticCounts[diagnostic.Code] += count
+		if len(s.DiagnosticSamples) >= maxQualityDiagnosticSamples {
+			continue
+		}
+		if diagnostic.FilePath == "" {
+			diagnostic.FilePath = summary.FilePath
+		}
+		s.DiagnosticSamples = append(s.DiagnosticSamples, QualityDiagnosticSample{
+			FilePath: summary.FilePath, Language: summary.Language, Status: summary.OverallStatus, Detail: diagnostic,
+		})
+	}
+}
+
+// Merge combines another aggregate while preserving the diagnostic sample bound.
+func (s *QualitySummary) Merge(other QualitySummary) {
+	if s == nil {
+		return
+	}
+	ensureQualityMaps(s)
+	mergeQualityCounts(s.FileStatuses, other.FileStatuses)
+	mergeQualityCounts(s.DiagnosticCounts, other.DiagnosticCounts)
+	mergeQualityCounts(s.UnsupportedConstructs, other.UnsupportedConstructs)
+	s.TruncatedFiles += other.TruncatedFiles
+	for language, counts := range other.LanguageStatuses {
+		if s.LanguageStatuses[language] == nil {
+			s.LanguageStatuses[language] = make(map[basetypes.StageStatus]int)
+		}
+		mergeQualityCounts(s.LanguageStatuses[language], counts)
+	}
+	for stage, counts := range other.StageStatuses {
+		if s.StageStatuses[stage] == nil {
+			s.StageStatuses[stage] = make(map[basetypes.StageStatus]int)
+		}
+		mergeQualityCounts(s.StageStatuses[stage], counts)
+	}
+	remaining := maxQualityDiagnosticSamples - len(s.DiagnosticSamples)
+	if remaining > len(other.DiagnosticSamples) {
+		remaining = len(other.DiagnosticSamples)
+	}
+	if remaining > 0 {
+		s.DiagnosticSamples = append(s.DiagnosticSamples, other.DiagnosticSamples[:remaining]...)
+	}
+}
+
+func ensureQualityMaps(summary *QualitySummary) {
+	if summary.FileStatuses == nil {
+		summary.FileStatuses = make(map[basetypes.StageStatus]int)
+	}
+	if summary.StageStatuses == nil {
+		summary.StageStatuses = make(map[basetypes.StageID]map[basetypes.StageStatus]int)
+	}
+	if summary.LanguageStatuses == nil {
+		summary.LanguageStatuses = make(map[string]map[basetypes.StageStatus]int)
+	}
+	if summary.DiagnosticCounts == nil {
+		summary.DiagnosticCounts = make(map[string]int)
+	}
+	if summary.UnsupportedConstructs == nil {
+		summary.UnsupportedConstructs = make(map[string]int)
+	}
+}
+
+func mergeQualityCounts[K comparable](target map[K]int, source map[K]int) {
+	for key, count := range source {
+		target[key] += count
+	}
+}
+
 func (s ScopeRepairStats) Total() int { return s.Nodes + s.Edges + s.Targets + s.Paths }
 
 func (s *ScopeRepairStats) Add(other ScopeRepairStats) {
@@ -63,6 +185,8 @@ type IndexResult struct {
 	QuarantinedFiles int `json:"quarantined_files,omitempty"`
 	// SkippedFiles is the number of files skipped due to exceeding MaxFileSize or MaxExtractMillis.
 	SkippedFiles int `json:"skipped_files,omitempty"`
+	// Quality summarizes file and parser stage completeness for this index run.
+	Quality QualitySummary `json:"quality"`
 	// DeletedFileCount is the number of files evicted (deleted on disk) in an incremental index; 0 for full indexes.
 	DeletedFileCount int `json:"deleted_file_count,omitempty"`
 	// ContextContractRebuilt indicates that stale identity metadata triggered a full repository rebuild.

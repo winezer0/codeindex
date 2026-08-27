@@ -38,7 +38,7 @@ VulnerabilityChain -> Text / Markdown / JSON
 `GraphView` 是只读查询视图。每次取出节点的出边或入边时，它会依次执行：
 
 1. 从 `graph_store.ContextQueryReader` 读取持久化边；
-2. 根据 `AllowedKinds`、`MinConfidence`、`IncludeSpeculative` 过滤边；
+2. 根据目标状态和 Origin 白名单过滤边；
 3. 根据策略启用查询时投影；
 4. 按 `From + To + Kind` 去重。
 

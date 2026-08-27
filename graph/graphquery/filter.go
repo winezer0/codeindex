@@ -47,10 +47,9 @@ func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, n
 
 // FilterOptions defines query-side edge filtering conditions.
 type FilterOptions struct {
-	AllowedKinds       []basetypes.EdgeKind
-	AllowedFamilies    []basetypes.RelationFamily
-	Confidence         ConfidenceFilter
-	IncludeSpeculative bool
+	AllowedKinds    []basetypes.EdgeKind
+	AllowedFamilies []basetypes.RelationFamily
+	Confidence      ConfidenceFilter
 }
 
 // Decision is the result of evaluating one edge against query filters.
@@ -69,7 +68,6 @@ type Diagnostic struct {
 
 const (
 	ReasonEmptyEdge         = "empty_edge"
-	ReasonSpeculative       = "speculative"
 	ReasonConfidence        = "confidence"
 	ReasonRelationKind      = "relation_kind"
 	DiagnosticUnknownFamily = "unknown_relation_family"
@@ -99,9 +97,6 @@ func FilterEdgesWithDiagnostics(edges []*basetypes.Edge, opts FilterOptions) ([]
 func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 	if edge == nil {
 		return Decision{Reason: ReasonEmptyEdge}
-	}
-	if !opts.IncludeSpeculative && isSpeculative(edge) {
-		return Decision{Reason: ReasonSpeculative}
 	}
 	if !ConfidenceAllows(edge, opts.Confidence) {
 		return Decision{Reason: ReasonConfidence}
@@ -157,46 +152,20 @@ func ValidateOptions(opts FilterOptions) []Diagnostic {
 	return result
 }
 
-func isSpeculative(edge *basetypes.Edge) bool {
-	if edge.Origin == basetypes.OriginSpeculative {
-		return true
-	}
-	if edge.Meta == nil {
-		return false
-	}
-	value, ok := edge.Meta[basetypes.MetaSpeculative].(bool)
-	return ok && value
-}
-
-func edgeConfidence(edge *basetypes.Edge) float64 {
-	return basetypes.OriginScore(edge.Origin)
-}
-
-// ResolutionStateOf derives the query state without storing state on an edge.
+// ResolutionStateOf derives target shape without storing state on an edge.
 func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 	if edge == nil {
 		return StateUnresolved
 	}
 	if edge.Meta != nil {
 		if candidate, ok := edge.Meta[QueryCandidateBranchMeta].(bool); ok && candidate {
-			return StatePotential
+			return StateCandidate
 		}
 	}
 	if basetypes.IsUnresolvedTarget(edge.To) {
-		// CandidateNodeIDsFromEdge intentionally falls back to the unresolved
-		// endpoint for path-boundary reporting. That fallback is not candidate
-		// evidence and must not upgrade a plain unresolved edge to potential.
-		if len(candidateEvidence(edge)) > 0 || len(candidateIDsFromMeta(edge)) > 0 {
-			return StatePotential
-		}
 		return StateUnresolved
 	}
-	if edge.Origin != basetypes.OriginLSPResolved &&
-		edge.Origin != basetypes.OriginLSPDispatch &&
-		edge.Origin != basetypes.OriginASTResolved {
-		return StatePotential
-	}
-	return StateConfirmed
+	return StateResolved
 }
 
 // ConfidenceAllows applies the unified origin, score, and state policy.
@@ -204,10 +173,7 @@ func ConfidenceAllows(edge *basetypes.Edge, filter ConfidenceFilter) bool {
 	if edge == nil {
 		return false
 	}
-	if len(filter.AllowedOrigins) > 0 && !containsFilterString(filter.AllowedOrigins, edge.Origin) {
-		return false
-	}
-	if filter.MinConfidence > 0 && edgeConfidence(edge) < filter.MinConfidence {
+	if len(filter.Origins) > 0 && !containsFilterString(filter.Origins, edge.Origin) {
 		return false
 	}
 	if len(filter.States) > 0 {

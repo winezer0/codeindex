@@ -246,7 +246,7 @@ func isResolvedCallEdge(ctx *ResolverContext, edge *basetypes.Edge) bool {
 	if edge == nil || edge.Kind != basetypes.EdgeCalls {
 		return false
 	}
-	if ctx == nil || edge.Meta[basetypes.MetaSpeculative] == true {
+	if ctx == nil || edge.Origin == basetypes.OriginSpeculative {
 		return false
 	}
 	if receiverTargetNeedsResolution(ctx, edge, ctx.nodeByID[edge.To]) {

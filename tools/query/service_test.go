@@ -43,7 +43,6 @@ func TestEdgeInfoExposesOriginEvidenceMetadata(t *testing.T) {
 		Meta: map[string]any{
 			basetypes.MetaSemanticSource:    "java-lsp",
 			basetypes.MetaResolverReason:    "speculative_dispatch",
-			basetypes.MetaSpeculative:       true,
 			basetypes.MetaDynamicMechanism:  "reflection",
 			basetypes.MetaDynamicExpression: `value.MethodByName("Run")`,
 			basetypes.MetaDynKey:            "Run",
@@ -75,8 +74,8 @@ func TestEdgeInfoExposesModuleUnresolvedCandidates(t *testing.T) {
 		},
 	}
 	got := edgeInfo(edge)
-	if got.ResolutionState != "potential" {
-		t.Fatalf("resolution state = %q, want potential", got.ResolutionState)
+	if got.ResolutionState != "unresolved" {
+		t.Fatalf("resolution state = %q, want unresolved", got.ResolutionState)
 	}
 	if len(got.CandidateNodeIDs) != 2 || got.CandidateNodeIDs[0] != "module-a" || got.CandidateNodeIDs[1] != "module-b" {
 		t.Fatalf("candidate IDs = %v, want explicit evidence and projection IDs", got.CandidateNodeIDs)
@@ -167,7 +166,7 @@ func TestGraphQueryReturnsStructuredConfidenceEvidence(t *testing.T) {
 	svc := newTestService(t)
 	result, err := svc.GraphQuery(context.Background(), toolscontract.GraphQueryRequest{
 		QueryType: "find_callees", Symbol: "main.go::Handle", Depth: 2,
-		Confidence: toolscontract.ConfidenceFilter{MinConfidence: 0.95},
+		Confidence: toolscontract.ConfidenceFilter{Origins: []string{basetypes.OriginLSPResolved}},
 	})
 	if err != nil {
 		t.Fatalf("GraphQuery: %v", err)
@@ -190,7 +189,7 @@ func TestCallQueryUsesOriginConfidenceFilter(t *testing.T) {
 	svc := newTestService(t)
 	result, err := svc.FindCallees(context.Background(), toolscontract.CallQueryRequest{
 		Symbol: "main.go::Handle", Depth: 2, Limit: 5,
-		Confidence: toolscontract.ConfidenceFilter{MinConfidence: 0.95},
+		Confidence: toolscontract.ConfidenceFilter{Origins: []string{basetypes.OriginLSPResolved}},
 	})
 	if err != nil {
 		t.Fatalf("FindCallees: %v", err)
@@ -263,7 +262,7 @@ func TestFindReachableSinksPropagatesCandidateToSink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Paths) != 1 || result.Paths[0].State != "potential" || len(result.Paths[0].NodeIDs) != 3 {
+	if len(result.Paths) != 1 || result.Paths[0].State != "candidate" || len(result.Paths[0].NodeIDs) != 3 {
 		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
 	}
 }

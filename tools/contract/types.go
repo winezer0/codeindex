@@ -300,12 +300,10 @@ type CallPathRequest struct {
 	MaxCandidateBranches     int                  `json:"max_candidate_branches,omitempty"`
 }
 
-// ConfidenceFilter is the public query policy. Scores are derived from edge
-// Origin values by the graph query backend.
+// ConfidenceFilter selects target shapes and evidence origins.
 type ConfidenceFilter struct {
-	MinConfidence  float64  `json:"min_confidence,omitempty"`
-	AllowedOrigins []string `json:"allowed_origins,omitempty"`
-	States         []string `json:"states,omitempty"`
+	Origins []string `json:"origins,omitempty"`
+	States  []string `json:"states,omitempty"`
 }
 
 // CallPathResult contains ordered node paths and call edges.

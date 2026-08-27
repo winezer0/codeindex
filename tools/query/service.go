@@ -134,7 +134,7 @@ func edgeInfo(e *basetypes.Edge) toolscontract.EdgeInfo {
 		ConfidenceSource:  toolscontract.ConfidenceSourceOriginPolicy,
 		SemanticSource:    edgeMetaString(e, basetypes.MetaSemanticSource),
 		ResolverReason:    edgeMetaString(e, basetypes.MetaResolverReason),
-		Speculative:       edgeMetaBool(e, basetypes.MetaSpeculative),
+		Speculative:       e.Origin == basetypes.OriginSpeculative,
 		ResolutionState:   string(graphquery.ResolutionStateOf(e)),
 		CandidateNodeIDs:  graphquery.ExplicitCandidateNodeIDsFromEdge(e),
 		CandidateEvidence: graphquery.CandidateEvidenceFromEdge(e),

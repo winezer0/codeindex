@@ -59,8 +59,8 @@ func (t *CallPathTracer) TraceToTargets(ctx context.Context, sourceID string, ta
 		seenGaps[key] = struct{}{}
 		result.Gaps = append(result.Gaps, gap)
 	}
-	seenStates := map[string]struct{}{multiTargetStateKey(sourceID, StateConfirmed): {}}
-	queue := []multiTargetCallPathState{{node: sourceID, path: CallPath{Nodes: []string{sourceID}, Confidence: 1, State: StateConfirmed}}}
+	seenStates := map[string]struct{}{multiTargetStateKey(sourceID, StateResolved): {}}
+	queue := []multiTargetCallPathState{{node: sourceID, path: CallPath{Nodes: []string{sourceID}, Confidence: 1, State: StateResolved}}}
 	result.Stats.VisitedStates = 1
 	potentialSeen := make(map[string]struct{})
 	stop := false
@@ -225,8 +225,5 @@ func multiTargetBoundaryKey(node string, edge *basetypes.Edge) string {
 }
 
 func multiTargetBoundaryStatus(edge *basetypes.Edge) string {
-	if len(candidateEvidence(edge)) > 0 {
-		return "potential"
-	}
-	return "unresolved"
+	return string(StateUnresolved)
 }

@@ -201,13 +201,7 @@ func normalizeFinalEdgeConfidence(ctx context.Context, graph graph_store.Context
 			edge.Origin = basetypes.OriginASTInferred
 			changed = true
 		}
-		if basetypes.OriginScore(edge.Origin) > basetypes.OriginScore(basetypes.OriginTextMatched) {
-			if edge.Meta != nil {
-				if _, ok := edge.Meta[basetypes.MetaSpeculative]; ok {
-					delete(edge.Meta, basetypes.MetaSpeculative)
-					changed = true
-				}
-			}
+		if edge.Origin != basetypes.OriginASTInferredFallback && edge.Origin != basetypes.OriginSpeculative {
 			if changed {
 				if err := graph.PersistEdgeAttributesContext(ctx, edge); err != nil {
 					return err
@@ -215,15 +209,8 @@ func normalizeFinalEdgeConfidence(ctx context.Context, graph graph_store.Context
 			}
 			continue
 		}
-		if edge.Origin != basetypes.OriginASTInferredFallback && edge.Origin != basetypes.OriginSpeculative {
-			continue
-		}
 		if edge.Meta == nil {
 			edge.Meta = make(map[string]any)
-		}
-		if edge.Meta[basetypes.MetaSpeculative] != true {
-			edge.Meta[basetypes.MetaSpeculative] = true
-			changed = true
 		}
 		if _, ok := edge.Meta[basetypes.MetaResolverReason]; !ok {
 			reason := basetypes.ResolverReasonUnresolvedTarget

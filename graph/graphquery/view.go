@@ -38,28 +38,27 @@ func (v *GraphView) OutgoingContext(ctx context.Context, nodeID string, policy P
 	if err != nil {
 		return nil, err
 	}
-	edges = filterEdges(edges, policy)
 	if projectionsEnabled(policy) {
 		for _, projector := range v.projectors {
 			projected, projectErr := projectorOutgoing(ctx, projector, nodeID, policy)
 			if projectErr != nil {
 				return nil, projectErr
 			}
-			edges = append(edges, filterEdges(projected, policy)...)
+			edges = append(edges, projected...)
 		}
 	}
 	edges, err = expandPotentialEdges(ctx, v.contextReader, edges, policy)
 	if err != nil {
 		return nil, err
 	}
-	return uniqueEdges(edges), nil
+	return uniqueEdges(filterEdges(edges, policy)), nil
 }
 
 // expandPotentialEdges materializes candidate targets only in the query view.
 // The persisted unresolved edge remains untouched; each clone is explicitly
 // marked so path results remain potential rather than confirmed.
 func expandPotentialEdges(ctx context.Context, reader graph_store.ContextQueryReader, edges []*basetypes.Edge, policy Policy) ([]*basetypes.Edge, error) {
-	if reader == nil || !containsResolutionState(policy.Confidence.States, StatePotential) {
+	if reader == nil || !candidateExpansionEnabled(policy) {
 		return edges, nil
 	}
 	maxCandidates := policy.MaxCandidateBranches
@@ -149,7 +148,7 @@ type incomingCandidateProjection struct {
 }
 
 func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.ContextQueryReader, nodeID string, edges []*basetypes.Edge, policy Policy) ([]*basetypes.Edge, error) {
-	if reader == nil || nodeID == "" || !containsResolutionState(policy.Confidence.States, StatePotential) {
+	if reader == nil || nodeID == "" || !candidateExpansionEnabled(policy) {
 		return edges, nil
 	}
 	all, err := reader.AllEdgesContext(ctx)
@@ -203,14 +202,14 @@ func expandIncomingPotentialEdges(ctx context.Context, reader graph_store.Contex
 }
 
 func normalizeDynamicPolicy(policy Policy) Policy {
-	if !policy.IncludeDynamicCandidates {
-		return policy
-	}
-	policy.IncludeSpeculative = true
-	if len(policy.Confidence.States) == 0 {
-		policy.Confidence.States = []ResolutionState{StateConfirmed, StatePotential, StateUnresolved}
-	}
 	return policy
+}
+
+func candidateExpansionEnabled(policy Policy) bool {
+	if !policy.IncludeDynamicCandidates {
+		return false
+	}
+	return len(policy.Confidence.States) == 0 || containsResolutionState(policy.Confidence.States, StateCandidate)
 }
 
 // OutgoingEvidenceContext returns persisted and enabled projected edges before

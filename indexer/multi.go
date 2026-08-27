@@ -447,6 +447,11 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 		combined.EdgeCount += repoResult.EdgeCount
 		combined.FileCount += repoResult.FileCount
 		combined.EntryPointCount += repoResult.EntryPointCount
+		combined.FailedFiles = append(combined.FailedFiles, repoResult.FailedFiles...)
+		combined.QuarantinedFiles += repoResult.QuarantinedFiles
+		combined.SkippedFiles += repoResult.SkippedFiles
+		combined.Errors = append(combined.Errors, repoResult.Errors...)
+		combined.Quality.Merge(repoResult.Quality)
 		combined.ResolverPassCount += repoResult.ResolverPassCount
 		combined.ContractMatchCount += repoResult.ContractMatchCount
 		combined.ContractCrossRepoMatchCount += repoResult.ContractCrossRepoMatchCount

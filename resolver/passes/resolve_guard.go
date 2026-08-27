@@ -48,7 +48,6 @@ func GuardCrossPackageCalls(ctx context.Context, g graph_store.ContextGraphWrite
 		if e.Meta == nil {
 			e.Meta = make(map[string]any)
 		}
-		e.Meta[basetypes.MetaSpeculative] = true
 		e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonCrossFileOrDynamic
 		if err := g.PersistEdgeAttributesContext(ctx, e); err != nil {
 			return rolledBack, err

@@ -73,3 +73,11 @@
 - 2026-07-20: Added a speculative metadata quality gate. Any `origin=speculative` edge in testdata-indexer output must include `speculative=true` and a non-empty `resolver_reason`, so dynamic fallback edges remain explainable.
 - 2026-07-20: Added an A2/F1 regression gate for external fallback ordering. A C/C++ include that can resolve to a local header file is resolved by `ResolveFileImports` and must not be overwritten by `ResolveExternalImports`.
 - 2026-07-20: External marking is intentionally based on structured `Node.Source` / `Edge.Source` values such as `SourceDep`, `SourceStd`, `SourceRpc`, and `SourceMiss`, checked through `basetypes.IsExternalSource`. `MetaSource` is retained as metadata on synthetic nodes, but quality gates should not rely on a single `source` meta key.
+
+## 2026-08-27: Quality aggregation and query evidence contract
+
+- Added bounded index quality aggregation by file, stage, language, diagnostic code, truncation, and unsupported construct.
+- Query states now describe target shape only: `resolved` for real persisted targets, `candidate` for transient candidate projections, and `unresolved` for persisted UNRS targets.
+- Empty state and Origin selectors do not filter results. Candidate expansion is capability-controlled and does not rewrite the requested state set.
+- Removed MinConfidence and IncludeSpeculative filtering; callers select evidence sources through the Origin allowlist. OriginScore remains output and ordering metadata.
+- `only_precise` maps to resolved targets plus the authoritative Origin allowlist instead of maintaining separate confidence logic.

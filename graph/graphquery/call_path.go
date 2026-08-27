@@ -198,11 +198,11 @@ func (t *CallPathTracer) Trace(ctx context.Context, sourceID, targetID string, p
 }
 
 func callPathState(edges []*basetypes.Edge) ResolutionState {
-	state := StateConfirmed
+	state := StateResolved
 	for _, edge := range edges {
 		edgeState := ResolutionStateOf(edge)
-		if edgeState == StatePotential {
-			return StatePotential
+		if edgeState == StateCandidate {
+			return StateCandidate
 		}
 		if edgeState == StateUnresolved {
 			state = StateUnresolved
@@ -229,9 +229,6 @@ func normalizeCallPathPolicy(policy CallPathPolicy) CallPathPolicy {
 	if policy.Profile == basetypes.FlowCall {
 		policy.IncludeRoutes = true
 		policy.IncludeDispatch = true
-	}
-	if policy.IncludeDynamicCandidates && len(policy.Confidence.States) == 0 {
-		policy.Confidence.States = []ResolutionState{StateConfirmed, StatePotential, StateUnresolved}
 	}
 	if policy.MaxDepth <= 0 {
 		policy.MaxDepth = 8
@@ -327,7 +324,7 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	if edge == nil {
 		return false
 	}
-	if !ConfidenceAllows(edge, policy.Confidence) {
+	if !ConfidenceAllows(edge, policy.Confidence) && !candidateCarrierAllowed(edge, policy) {
 		return false
 	}
 	if len(policy.AllowedKinds) > 0 {
@@ -343,6 +340,13 @@ func traversalAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
 	}
 	return (policy.IncludeRoutes && edge.Kind == basetypes.EdgeRouteDispatches) ||
 		(policy.IncludeDispatch && edge.Kind == basetypes.EdgeDispatchesTo)
+}
+
+func candidateCarrierAllowed(edge *basetypes.Edge, policy CallPathPolicy) bool {
+	if !callCandidateExpansionEnabled(policy) || !basetypes.IsUnresolvedTarget(edge.To) || len(CandidateNodeIDsFromEdge(edge)) == 0 {
+		return false
+	}
+	return ConfidenceAllows(edge, ConfidenceFilter{Origins: policy.Confidence.Origins})
 }
 
 func filteredGap(edge *basetypes.Edge, breakpoint, target string, reverse bool, policy CallPathPolicy) CallPathGap {
@@ -538,13 +542,9 @@ func potentialPathsFromGaps(sourceID string, gaps []CallPathGap, parents map[str
 		if !ok {
 			continue
 		}
-		status := "unresolved"
-		if len(gap.CandidateEvidence) > 0 {
-			status = "potential"
-		}
 		paths = append(paths, PotentialPath{
 			PrefixNodes: nodes, PrefixEdges: edges, BoundaryEdge: gap.BoundaryEdge,
-			BoundaryRef: edgeRefOf(gap.BoundaryEdge), Status: status,
+			BoundaryRef: edgeRefOf(gap.BoundaryEdge), Status: string(StateUnresolved),
 			Confidence:     potentialPathConfidence(edges, gap.BoundaryEdge),
 			ResolverReason: resolverReason(gap.BoundaryEdge), CandidateEvidence: append([]basetypes.CandidateEvidence(nil), gap.CandidateEvidence...),
 		})

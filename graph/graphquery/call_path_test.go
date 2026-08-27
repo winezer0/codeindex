@@ -85,7 +85,7 @@ func TestCallPathTracerPreservesUnresolvedCandidateAsPotentialPath(t *testing.T)
 		t.Fatalf("potential paths = %+v, want one unresolved boundary", result.PotentialPaths)
 	}
 	potential := result.PotentialPaths[0]
-	if potential.Status != "potential" || len(potential.PrefixNodes) != 1 || potential.PrefixNodes[0] != "source" || potential.BoundaryEdge.To != unknownID {
+	if potential.Status != "unresolved" || len(potential.PrefixNodes) != 1 || potential.PrefixNodes[0] != "source" || potential.BoundaryEdge.To != unknownID {
 		t.Fatalf("potential path = %+v, want source prefix and unresolved boundary", potential)
 	}
 }
@@ -125,8 +125,8 @@ func TestRelationContextExposesUnresolvedCandidates(t *testing.T) {
 		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{"module-a", "module-b"}},
 	}
 	context := relationContext(edge)
-	if context.ResolutionState != StatePotential || !context.IsUnresolved {
-		t.Fatalf("relation context = %+v, want potential unresolved relation", context)
+	if context.ResolutionState != StateUnresolved || !context.IsUnresolved {
+		t.Fatalf("relation context = %+v, want unresolved relation with candidates", context)
 	}
 	if len(context.CandidateNodeIDs) != 2 {
 		t.Fatalf("candidate IDs = %v, want two explicit candidates", context.CandidateNodeIDs)
@@ -172,7 +172,7 @@ func TestCallPathTracerReportsTierAndCandidateEvidence(t *testing.T) {
 		{From: "source", To: "target", Kind: basetypes.EdgeReferences, Origin: basetypes.OriginTextMatched},
 	})
 	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "target", CallPathPolicy{
-		Confidence: ConfidenceFilter{AllowedOrigins: []string{basetypes.OriginLSPResolved}}, IncludeEvidenceEdges: true, MaxDepth: 2, MaxPaths: 2, ScanBudget: 10,
+		Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginLSPResolved}}, IncludeEvidenceEdges: true, MaxDepth: 2, MaxPaths: 2, ScanBudget: 10,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
@@ -199,7 +199,8 @@ func TestQueryContextPropagatesCandidateBranchWithoutPersistedRetarget(t *testin
 	result, err := engine.QueryContext(ctx, QueryRequest{
 		Starts: []string{"source"}, Targets: []string{"sink"}, Direction: DirectionForward,
 		Policy: Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, ReturnMode: ReturnTopPaths,
-			Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, MaxStates: 20},
+			IncludeDynamicCandidates: true,
+			Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}, MaxDepth: 4, MaxPaths: 4, MaxStates: 20},
 	})
 	if err != nil {
 		t.Fatalf("QueryContext: %v", err)
@@ -208,10 +209,10 @@ func TestQueryContextPropagatesCandidateBranchWithoutPersistedRetarget(t *testin
 		t.Fatalf("paths = %+v, want one candidate path", result.Paths)
 	}
 	path := result.Paths[0]
-	if path.State != StatePotential || len(path.Edges) != 2 || path.Edges[0].To != "candidate" {
+	if path.State != StateCandidate || len(path.Edges) != 2 || path.Edges[0].To != "candidate" {
 		t.Fatalf("path = %+v, want potential candidate path", path)
 	}
-	if path.Edges[0].Meta[QueryCandidateBranchMeta] != true || ResolutionStateOf(path.Edges[0]) != StatePotential {
+	if path.Edges[0].Meta[QueryCandidateBranchMeta] != true || ResolutionStateOf(path.Edges[0]) != StateCandidate {
 		t.Fatalf("candidate edge = %+v, want non-confirmed query branch", path.Edges[0])
 	}
 	stored, _ := graph.GetOutEdgesContext(ctx, "source")
@@ -233,12 +234,13 @@ func TestCallPathTracerPropagatesCandidateBranch(t *testing.T) {
 			{From: "middle", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		})
 	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{
-		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
+		IncludeDynamicCandidates: true,
+		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
-	if len(result.Paths) != 1 || result.Paths[0].State != StatePotential || !reflect.DeepEqual(result.Paths[0].Nodes, []string{"source", "candidate", "middle", "sink"}) {
+	if len(result.Paths) != 1 || result.Paths[0].State != StateCandidate || !reflect.DeepEqual(result.Paths[0].Nodes, []string{"source", "candidate", "middle", "sink"}) {
 		t.Fatalf("paths = %+v, want one potential candidate path", result.Paths)
 	}
 	if got, want := result.Paths[0].Confidence, basetypes.OriginScore(basetypes.OriginASTInferred); got != want {
@@ -263,8 +265,9 @@ func TestCallPathTracerTraceToTargetsSharesTraversalAndKeepsBoundaries(t *testin
 		})
 	tracer := newCallPathTracer(newContextGraphView(graph))
 	result, err := tracer.TraceToTargets(ctx, "source", []string{"sink-a", "sink-b", "sink-c"}, CallPathPolicy{
-		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential, StateUnresolved}},
-		MaxDepth:   4, MaxPaths: 1, ScanBudget: 20, MaxCandidateBranches: 1,
+		IncludeDynamicCandidates: true,
+		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate, StateUnresolved}},
+		MaxDepth:                 4, MaxPaths: 1, ScanBudget: 20, MaxCandidateBranches: 1,
 	})
 	if err != nil {
 		t.Fatalf("TraceToTargets: %v", err)
@@ -272,7 +275,7 @@ func TestCallPathTracerTraceToTargetsSharesTraversalAndKeepsBoundaries(t *testin
 	if len(result.Paths["sink-a"]) != 1 || len(result.Paths["sink-b"]) != 1 || len(result.Paths["sink-c"]) != 1 {
 		t.Fatalf("paths = %+v, want all three targets", result.Paths)
 	}
-	if result.Paths["sink-c"][0].State != StatePotential {
+	if result.Paths["sink-c"][0].State != StateCandidate {
 		t.Fatalf("candidate path = %+v, want potential state", result.Paths["sink-c"][0])
 	}
 	if len(result.PotentialPaths) != 1 || result.PotentialPaths[0].BoundaryEdge == nil {
@@ -298,7 +301,8 @@ func TestCallPathTracerCandidateBranchLimitPreservesBoundary(t *testing.T) {
 			{From: "candidate-b", To: "sink", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTResolved},
 		})
 	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(ctx, "source", "sink", CallPathPolicy{
-		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
+		IncludeDynamicCandidates: true,
+		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}}, MaxDepth: 4, MaxPaths: 4, ScanBudget: 20, MaxCandidateBranches: 1,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)

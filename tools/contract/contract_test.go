@@ -57,7 +57,7 @@ func TestEdgeInfoJSONPreservesOriginEvidence(t *testing.T) {
 func TestEdgeInfoJSONPreservesResolutionCandidates(t *testing.T) {
 	input := EdgeInfo{
 		From: "import", To: "unresolved-module", Kind: basetypes.EdgeDependsOnModule,
-		ResolutionState: "potential", CandidateNodeIDs: []string{"module-a", "module-b"},
+		ResolutionState: "unresolved", CandidateNodeIDs: []string{"module-a", "module-b"},
 		CandidateEvidence: []basetypes.CandidateEvidence{{
 			CandidateID: "module-a", MatchType: "module_identity", Reason: "same_scope_identity_ambiguous",
 		}},
@@ -66,7 +66,7 @@ func TestEdgeInfoJSONPreservesResolutionCandidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal EdgeInfo: %v", err)
 	}
-	for _, field := range []string{"\"resolution_state\":\"potential\"", "\"candidate_node_ids\"", "\"candidate_evidence\""} {
+	for _, field := range []string{"\"resolution_state\":\"unresolved\"", "\"candidate_node_ids\"", "\"candidate_evidence\""} {
 		if !strings.Contains(string(raw), field) {
 			t.Fatalf("JSON %s missing field %s", raw, field)
 		}

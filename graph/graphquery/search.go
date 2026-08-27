@@ -81,11 +81,11 @@ func (e *QueryEngine) executeQuery(ctx context.Context, request QueryRequest) Qu
 }
 
 func derivePathState(path Path) ResolutionState {
-	state := StateConfirmed
+	state := StateResolved
 	for _, edge := range path.Edges {
 		edgeState := ResolutionStateOf(edge)
-		if edgeState == StatePotential {
-			return StatePotential
+		if edgeState == StateCandidate {
+			return StateCandidate
 		}
 		if edgeState == StateUnresolved {
 			state = StateUnresolved

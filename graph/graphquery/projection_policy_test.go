@@ -167,14 +167,14 @@ func TestQueryPolicyProjectsInterfaceDispatchAndFiltersSpeculative(t *testing.T)
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "impl-method", To: "iface-method", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
 	result, err = engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: DirectionBidirectional,
-		Policy: Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
+		Policy: Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginASTResolved}}},
 	})
 	if err != nil || len(result.Paths) != 0 {
 		t.Fatalf("speculative-disabled result = %+v, error = %v", result, err)
 	}
 	result, err = engine.QueryContext(context.Background(), QueryRequest{
 		Starts: []string{"impl-method"}, Targets: []string{"iface-method"}, Direction: DirectionBidirectional,
-		Policy: Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeSpeculative: true},
+		Policy: Policy{MaxDepth: 1, AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}},
 	})
 	if err != nil || len(result.Paths) != 1 {
 		t.Fatalf("speculative-enabled result = %+v, error = %v", result, err)

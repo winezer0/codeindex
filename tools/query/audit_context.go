@@ -140,7 +140,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 			targetIDs = append(targetIDs, sink.ID)
 		}
 		traced, err = tracer.TraceToTargets(ctx, root.ID, targetIDs, graphquery.CallPathPolicy{
-			IncludeDispatch: true, Confidence: auditGraphConfidence(req.Confidence),
+			IncludeDispatch: true, IncludeDynamicCandidates: true, Confidence: auditGraphConfidence(req.Confidence),
 			MaxDepth: budget.maxDepth, MaxPaths: 1, ScanBudget: tracker.remaining,
 		})
 		if err != nil {
@@ -176,11 +176,7 @@ func (s *Service) FindReachableSinks(ctx context.Context, req toolscontract.Reac
 }
 
 func auditGraphConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
-	result := toGraphQueryConfidence(filter)
-	if len(result.States) == 0 {
-		result.States = []graphquery.ResolutionState{graphquery.StateConfirmed, graphquery.StatePotential, graphquery.StateUnresolved}
-	}
-	return result
+	return toGraphQueryConfidence(filter)
 }
 
 func potentialFindingsFromPaths(

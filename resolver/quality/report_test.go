@@ -22,7 +22,7 @@ func TestBuildResolutionReport(t *testing.T) {
 	graph := graph_memory.New()
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "exact", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginLSPResolved})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "fallback", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "text_match"}})
-	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaSpeculative: true, basetypes.MetaResolverReason: "speculative_dispatch"}})
+	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "missing", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{basetypes.MetaResolverReason: "speculative_dispatch"}})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "external", Kind: basetypes.EdgeCalls, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginTextMatched, Meta: map[string]any{basetypes.MetaResolverReason: "external_text_match"}})
 	graph.AddEdgeContext(context.Background(), &basetypes.Edge{From: "a", To: "module", Kind: basetypes.EdgeImports, TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal})
 
@@ -98,5 +98,5 @@ func TestResolutionReportFlagsUnexplainedLowConfidenceEdge(t *testing.T) {
 	report := ResolutionReport{ByOrigin: make(map[string]int), ByConfidenceBand: make(map[string]int), ByResolverReason: make(map[string]int)}
 	report.addEdge(&basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative})
 	require.Equal(t, 1, report.MetadataViolations)
-	require.Zero(t, report.SpeculativeRelations)
+	require.Equal(t, 1, report.SpeculativeRelations)
 }
