@@ -67,7 +67,7 @@ func ObservedRelationFromEdge(edge *basetypes.Edge) ObservedRelation {
 		SourceFile: edge.SourceFile, SourceLine: edge.Line, EdgeKind: string(edge.Kind),
 		Target: edge.To, Origin: edge.Origin,
 		ResolverReason: edgeStringMeta(edge, basetypes.MetaResolverReason),
-		Boundary:       edgeBoolMeta(edge, basetypes.MetaSpeculative) || edgeStringMeta(edge, basetypes.MetaResolverReason) == "unresolved_target",
+		Boundary:       edge.Origin == basetypes.OriginSpeculative || edgeStringMeta(edge, basetypes.MetaResolverReason) == "unresolved_target",
 	}
 }
 

@@ -42,7 +42,7 @@ Engine
 └── ResolveCandidates()      // 模式 → 节点候选集解析
 
 Query / QueryResult (paths.go)
-├── Query: SourceIDs, TargetIDs, MaxDepth, Limit, ScanBudget, MinConfidence, AllowedOrigins, States
+├── Query: SourceIDs, TargetIDs, MaxDepth, Limit, ScanBudget, Origins, States
 └── QueryResult: Paths, ScannedNodes, ScannedEdges, Truncated, TruncationReason
 
 pathSearch (paths.go)
@@ -95,7 +95,7 @@ FindPaths(Query)
 │       ├── scanEdge(): ScanBudget 耗尽 → 停止
 │       ├── IsDataflowKind() 过滤非数据流边
 │       ├── visited 防环（回溯时 delete）
-│       ├── MinConfidence/AllowedOrigins/States 可信度与状态过滤
+│       ├── Origins/States 来源与状态过滤
 │       ├── 构造 EdgeStep（含 Origin/Tier/Via）
 │       ├── 到达 target → addPath() + 置信度计算
 │       └── 未到达 → 递归 walk(depth+1)
@@ -272,7 +272,7 @@ Package batch query: TaintPaths(source_pattern, sink_pattern)
 | 到达定值分析精细化 | ✅ CFG + GEN/KILL 不动点 |
 | 路径排序 (pruned 状态 > 长度 > 置信度) | ✅ |
 | Sink 参数展开 | ✅ 函数 sink 自动包含参数 |
-| 可信度与来源过滤 (MinConfidence/AllowedOrigins) | ✅ |
+| 来源过滤 (Origins) | ✅ |
 | 路径去重 (seenPaths) | ✅ 基于完整路径键 |
 | 三重预算截断 (MaxDepth/Limit/ScanBudget) | ✅ |
 | CFG 缓存 (FIFO) | ✅ 容量 80 |

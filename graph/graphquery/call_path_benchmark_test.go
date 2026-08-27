@@ -87,7 +87,7 @@ func BenchmarkCandidateCallPath(b *testing.B) {
 	graph, unresolved := benchmarkCandidateCallPathGraph()
 	tracer := newCallPathTracer(newContextGraphView(graph))
 	policy := CallPathPolicy{
-		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}},
+		Confidence: ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}},
 		MaxDepth:   4, MaxPaths: 4, ScanBudget: 100, MaxStates: 100, MaxCandidateBranches: 8,
 	}
 	var result CallPathResult
@@ -137,15 +137,16 @@ func TestCallPathScanBaselines(t *testing.T) {
 func TestCandidateCallPathBaseline(t *testing.T) {
 	graph, _ := benchmarkCandidateCallPathGraph()
 	result, err := newCallPathTracer(newContextGraphView(graph)).Trace(context.Background(), "source", "sink", CallPathPolicy{
-		Confidence: ConfidenceFilter{States: []ResolutionState{StateConfirmed, StatePotential}},
-		MaxDepth:   4, MaxPaths: 4, ScanBudget: 100, MaxStates: 100, MaxCandidateBranches: 8,
+		IncludeDynamicCandidates: true,
+		Confidence:               ConfidenceFilter{States: []ResolutionState{StateResolved, StateCandidate}},
+		MaxDepth:                 4, MaxPaths: 4, ScanBudget: 100, MaxStates: 100, MaxCandidateBranches: 8,
 	})
 	if err != nil {
 		t.Fatalf("Trace: %v", err)
 	}
 	confirmed := 0
 	for _, path := range result.Paths {
-		if path.State == StateConfirmed {
+		if path.State == StateResolved {
 			confirmed++
 		}
 	}

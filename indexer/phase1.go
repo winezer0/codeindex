@@ -95,7 +95,12 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	src, err := os.ReadFile(fullPath)
 	timing.read = time.Since(readStarted)
 	if err != nil {
-		idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
+		quality := failedFileQuality(relPath, "", basetypes.FileQualitySummary{}, basetypes.DiagnosticReadFailed, err)
+		idx.updateIndexResult(func() {
+			res.FailedFiles = append(res.FailedFiles, relPath)
+			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+			res.Quality.AddFile(quality)
+		})
 		return
 	}
 
@@ -107,25 +112,34 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	lang, _ := idx.effectiveLanguage(relPath, src)
 	timing.language = time.Since(languageStarted)
 	if lang == "" {
-		idx.updateIndexResult(func() { res.SkippedFiles++ })
+		quality := basetypes.NewFileQualitySummary(relPath, lang)
+		quality.SetOverallStatus(basetypes.StageStatusUnsupported)
+		quality.AddDiagnostic(basetypes.StageDiagnostic{
+			Code: basetypes.DiagnosticLanguageUnsupported, Message: "no registered extractor supports this file", FilePath: relPath,
+		})
+		idx.updateIndexResult(func() {
+			res.SkippedFiles++
+			res.Quality.AddFile(quality)
+		})
 		return
 	}
 
 	extractStarted := time.Now()
 	var result *basetypes.ExtractionResult
-	var parseErrs int
 	if err := validateParserPrecontext(idx.prectx); err != nil {
-		idx.recordParseFailure(res, relPath, err)
+		idx.recordParseFailure(res, relPath, lang, nil, err)
 		return
 	}
 	pc, err := idx.buildParserContext(relPath, lang)
 	if err != nil {
-		idx.recordParseFailure(res, relPath, err)
+		idx.recordParseFailure(res, relPath, lang, nil, err)
 		return
 	}
 
 	if isContractOnlyLanguage(lang) {
-		result = &basetypes.ExtractionResult{}
+		quality := basetypes.NewFileQualitySummary(relPath, lang)
+		quality.Finalize()
+		result = &basetypes.ExtractionResult{Quality: quality}
 	} else if cr, pooled := idx.submitToParsePool(relPath, lang, src, pc); pooled {
 		timing.poolWait = cr.PoolWait
 
@@ -135,22 +149,35 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 				idx.parseQuar.Add(relPath, cr.Err, 0)
 				idx.parsePoolMu.RUnlock()
 			}
-			idx.updateIndexResult(func() { res.QuarantinedFiles++ })
+			quality := failedFileQuality(relPath, lang, cr.Quality, basetypes.DiagnosticParserCrashed, fmt.Errorf("%s", cr.Err))
+			idx.updateIndexResult(func() {
+				res.QuarantinedFiles++
+				res.Quality.AddFile(quality)
+			})
 			return
 		}
 		if cr.Panicked || cr.Err != "" {
-			idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
+			code := basetypes.DiagnosticExtractionFailed
+			if cr.Panicked {
+				code = basetypes.DiagnosticParserPanicked
+			}
+			quality := failedFileQuality(relPath, lang, cr.Quality, code, fmt.Errorf("%s", cr.Err))
+			idx.updateIndexResult(func() {
+				res.FailedFiles = append(res.FailedFiles, relPath)
+				res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: cr.Err})
+				res.Quality.AddFile(quality)
+			})
 			return
 		}
-		result = &basetypes.ExtractionResult{Nodes: cr.Nodes, Edges: cr.Edges, PendingDataflowFacts: cr.PendingDataflowFacts, Timing: cr.Timing}
-		if cr.HasParseErr {
-			parseErrs++
+		result = &basetypes.ExtractionResult{
+			Nodes: cr.Nodes, Edges: cr.Edges, PendingDataflowFacts: cr.PendingDataflowFacts,
+			Timing: cr.Timing, FullValueFlow: cr.FullValueFlow, Quality: cr.Quality,
 		}
 	} else {
-		var err error
-		result, err = idx.extractFile(relPath, lang, src, pc)
-		if err != nil {
-			idx.updateIndexResult(func() { res.FailedFiles = append(res.FailedFiles, relPath) })
+		var extractErr error
+		result, extractErr = idx.extractFile(relPath, lang, src, pc)
+		if extractErr != nil {
+			idx.recordParseFailure(res, relPath, lang, result, extractErr)
 			return
 		}
 	}
@@ -181,7 +208,7 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 
 	repairs, err := idx.applyIdentityScope(absRoot, relPath, result)
 	if err != nil {
-		idx.recordParseFailure(res, relPath, err)
+		idx.recordParseFailure(res, relPath, lang, result, err)
 		return
 	}
 	if repairs.Total() > 0 {
@@ -199,13 +226,15 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 	basetypes.CanonicalizeKnownNodeEndpoints(result)
 	result.DetachPendingDataflowFacts()
 	if err := idx.addPendingDataflowFacts(ctx, result.PendingDataflowFacts); err != nil {
-		idx.recordParseFailure(res, relPath, err)
+		idx.recordParseFailure(res, relPath, lang, result, err)
 		return
 	}
 	if err := beforeAddBatchScopeCheck(result, pc); err != nil {
+		quality := failedFileQuality(relPath, lang, result.Quality, basetypes.DiagnosticExtractionFailed, err)
 		idx.updateIndexResult(func() {
 			res.FailedFiles = append(res.FailedFiles, relPath)
 			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+			res.Quality.AddFile(quality)
 		})
 		return
 	}
@@ -213,16 +242,21 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 
 	graphWriteStarted := time.Now()
 	if err := idx.graph.AddBatchContext(ctx, result.Nodes, result.Edges); err != nil {
+		quality := failedFileQuality(relPath, lang, result.Quality, basetypes.DiagnosticGraphWriteFailed, err)
 		idx.updateIndexResult(func() {
+			res.FailedFiles = append(res.FailedFiles, relPath)
 			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+			res.Quality.AddFile(quality)
 		})
 		return
 	}
 	timing.graphWrite = time.Since(graphWriteStarted)
 	if err := idx.persistParserImportBindings(ctx, relPath, lang, pc, result); err != nil {
+		quality := failedFileQuality(relPath, lang, result.Quality, basetypes.DiagnosticBindingWriteFailed, err)
 		idx.updateIndexResult(func() {
 			res.FailedFiles = append(res.FailedFiles, relPath)
 			res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: fmt.Sprintf("import binding persistence: %v", err)})
+			res.Quality.AddFile(quality)
 		})
 		return
 	}
@@ -232,7 +266,11 @@ func (idx *Indexer) parseSingleFile(ctx context.Context, absRoot, relPath string
 		res.NodeCount += len(result.Nodes)
 		res.EdgeCount += len(result.Edges)
 		res.EntryPointCount += entryPointCount
-		if parseErrs > 0 {
+		result.Quality.FilePath = relPath
+		result.Quality.Language = lang
+		result.Quality.Finalize()
+		res.Quality.AddFile(result.Quality)
+		if parseErrs := result.Quality.DiagnosticCount(basetypes.DiagnosticParseError); parseErrs > 0 {
 			res.Errors = append(res.Errors, IndexError{
 				FilePath: relPath,
 				Error:    fmt.Sprintf("%d parse error(s)", parseErrs),
@@ -250,14 +288,36 @@ func releaseResultTree(result *basetypes.ExtractionResult) {
 }
 
 // recordParseFailure records a production parsing precondition failure.
-func (idx *Indexer) recordParseFailure(res *IndexResult, relPath string, err error) {
+func (idx *Indexer) recordParseFailure(res *IndexResult, relPath, language string, result *basetypes.ExtractionResult, err error) {
 	if res == nil || err == nil {
 		return
 	}
+	quality := basetypes.FileQualitySummary{}
+	if result != nil {
+		quality = result.Quality
+	}
+	quality = failedFileQuality(relPath, language, quality, basetypes.DiagnosticExtractionFailed, err)
 	idx.updateIndexResult(func() {
 		res.FailedFiles = append(res.FailedFiles, relPath)
 		res.Errors = append(res.Errors, IndexError{FilePath: relPath, Error: err.Error()})
+		res.Quality.AddFile(quality)
 	})
+}
+
+func failedFileQuality(relPath, language string, quality basetypes.FileQualitySummary, code string, err error) basetypes.FileQualitySummary {
+	if quality.FilePath == "" {
+		quality.FilePath = relPath
+	}
+	if quality.Language == "" {
+		quality.Language = language
+	}
+	quality.SetOverallStatus(basetypes.StageStatusFailed)
+	message := "file processing failed"
+	if err != nil && err.Error() != "" {
+		message = err.Error()
+	}
+	quality.AddDiagnostic(basetypes.StageDiagnostic{Code: code, Message: message, FilePath: relPath})
+	return quality
 }
 
 // updateIndexResult serially merges indexing statistics from parallel file tasks.

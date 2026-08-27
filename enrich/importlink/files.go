@@ -152,7 +152,9 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 				existing[node.ID] = &basetypes.Node{ID: node.ID}
 			}
 			edge.To = node.ID
-			edge.Origin = basetypes.OriginASTInferred
+			if edge.Origin != basetypes.OriginSpeculative {
+				edge.Origin = basetypes.OriginASTInferred
+			}
 		}
 		return nil
 	})
@@ -171,7 +173,7 @@ func ResolveExternalImports(ctx context.Context, g graph_store.ContextGraphWrite
 	resolved := 0
 	var batch []graph_store.EdgeReindex
 	for _, edge := range snapshot.edges {
-		if edge == nil || edge.Origin != basetypes.OriginASTInferred {
+		if edge == nil || (edge.Origin != basetypes.OriginASTInferred && edge.Origin != basetypes.OriginSpeculative) {
 			continue
 		}
 		if node := pendingNodes[edge.To]; node != nil {
@@ -340,7 +342,6 @@ func markLocalMiss(e *basetypes.Edge) {
 	if e.Meta == nil {
 		e.Meta = make(map[string]any)
 	}
-	e.Meta[basetypes.MetaSpeculative] = true
 	e.Meta[basetypes.MetaResolverReason] = basetypes.ResolverReasonLocalMiss
 }
 

@@ -185,7 +185,6 @@ func annotateDynamicCandidates(edge *basetypes.Edge, candidates []*basetypes.Nod
 	decision := resolution.CandidateDecision(inputs, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, basetypes.ResolverReasonSpeculativeDispatch)
 	decision.Source = mechanism
 	decision.Apply(edge)
-	edge.Meta[basetypes.MetaSpeculative] = true
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
 
@@ -197,7 +196,6 @@ func markDynamicBoundary(edge *basetypes.Edge, mechanism string) bool {
 	decision := resolution.CandidateDecision(nil, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative, basetypes.ResolverReasonSpeculativeDispatch)
 	decision.Source = mechanism
 	decision.Apply(edge)
-	edge.Meta[basetypes.MetaSpeculative] = true
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
 
@@ -210,7 +208,6 @@ func markDynamicTruncated(edge *basetypes.Edge, mechanism string, count int) boo
 		count, basetypes.EvidenceHeuristic, basetypes.OriginSpeculative,
 		basetypes.ResolverReasonSpeculativeDispatch, mechanism,
 	).Apply(edge)
-	edge.Meta[basetypes.MetaSpeculative] = true
 	return !reflect.DeepEqual(before, dynamicEvidenceStateOf(edge))
 }
 
@@ -237,7 +234,7 @@ func dynamicEvidenceStateOf(edge *basetypes.Edge) dynamicEvidenceState {
 	state.Source, _ = edge.Meta[basetypes.MetaCandidateSource].(string)
 	state.Reason, _ = edge.Meta[basetypes.MetaResolverReason].(string)
 	state.Status, _ = edge.Meta[basetypes.MetaCandidateStatus].(string)
-	state.Speculative, _ = edge.Meta[basetypes.MetaSpeculative].(bool)
+	state.Speculative = edge.Origin == basetypes.OriginSpeculative
 	if count, ok := edge.Meta[basetypes.MetaCandidateCount].(int); ok {
 		state.Count = count
 	} else if count, ok := edge.Meta[basetypes.MetaCandidateCount].(float64); ok {

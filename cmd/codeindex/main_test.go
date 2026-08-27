@@ -220,7 +220,6 @@ func TestEdgeOutputIncludesOriginEvidence(t *testing.T) {
 	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative, Meta: map[string]any{
 		basetypes.MetaSemanticSource: "java-lsp",
 		basetypes.MetaResolverReason: "speculative_dispatch",
-		basetypes.MetaSpeculative:    true,
 	}}
 	got := edgeOutputFromEdge(edge)
 	assert.Equal(t, 0.2, got.OriginScore)

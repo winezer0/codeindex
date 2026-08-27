@@ -23,8 +23,8 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 		wantReason string
 	}{
 		{name: "field read", edgeKind: basetypes.EdgeReads, nodeKind: basetypes.KindField, wantOrigin: basetypes.OriginSpeculative, wantReason: basetypes.ResolverReasonCrossFileOrDynamic},
-		{name: "argument target", edgeKind: basetypes.EdgeArgOf, nodeKind: basetypes.KindFunction, wantOrigin: basetypes.OriginASTInferredFallback, wantReason: basetypes.ResolverReasonUnresolvedTarget},
-		{name: "annotation", edgeKind: basetypes.EdgeAnnotated, nodeKind: basetypes.KindType, wantOrigin: basetypes.OriginASTInferredFallback, wantReason: basetypes.ResolverReasonUnresolvedTarget},
+		{name: "argument target", edgeKind: basetypes.EdgeArgOf, nodeKind: basetypes.KindFunction, wantOrigin: basetypes.OriginSpeculative, wantReason: basetypes.ResolverReasonUnresolvedTarget},
+		{name: "annotation", edgeKind: basetypes.EdgeAnnotated, nodeKind: basetypes.KindType, wantOrigin: basetypes.OriginSpeculative, wantReason: basetypes.ResolverReasonUnresolvedTarget},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -41,7 +41,7 @@ func TestResolveSyntheticUnresolvedMarksLowConfidence(t *testing.T) {
 			require.True(t, resolved)
 			assert.Equal(t, test.wantOrigin, edge.Origin)
 			assert.Equal(t, true, edge.Meta[basetypes.MetaSynthetic])
-			assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])
+			assert.NotContains(t, edge.Meta, basetypes.MetaSpeculative)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
 			target := basetypes.ParseUnifiedNodeID(edge.To)
 			assert.False(t, target.IsResolved)
@@ -181,9 +181,9 @@ func TestResolveSyntheticTypeRelationInheritsPkgName(t *testing.T) {
 			assert.Equal(t, "pkg", target.PkgName)
 			assert.Equal(t, test.wantKind, target.NodeKind)
 			assert.False(t, target.IsResolved)
-			assert.Equal(t, basetypes.OriginASTInferredFallback, resolved.Origin)
+			assert.Equal(t, basetypes.OriginSpeculative, resolved.Origin)
 			assert.Equal(t, true, resolved.Meta[basetypes.MetaSynthetic])
-			assert.Equal(t, true, resolved.Meta[basetypes.MetaSpeculative])
+			assert.NotContains(t, resolved.Meta, basetypes.MetaSpeculative)
 			assert.Equal(t, basetypes.ResolverReasonUnresolvedTarget, resolved.Meta[basetypes.MetaResolverReason])
 			assert.Nil(t, graph_testutil.Node(t, context.Background(), store, resolved.To))
 		})

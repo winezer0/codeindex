@@ -71,7 +71,7 @@ func ChainHopFromEdge(edge *basetypes.Edge) ChainHop {
 	return ChainHop{
 		From: edge.From, To: edge.To, Kind: edge.Kind, Origin: edge.Origin,
 		ResolverReason: edgeStringMeta(edge, basetypes.MetaResolverReason),
-		Speculative:    edgeBoolMeta(edge, basetypes.MetaSpeculative),
+		Speculative:    edge.Origin == basetypes.OriginSpeculative,
 	}
 }
 

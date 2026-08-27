@@ -253,11 +253,11 @@ func TestGraphViewExpandsPotentialCandidatesInBothDirections(t *testing.T) {
 		basetypes.MetaCandidateIDs: []string{candidateA, candidateB},
 	})
 	view := newContextGraphView(graph)
-	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeSpeculative: true, Confidence: ConfidenceFilter{States: []ResolutionState{StatePotential}}}
+	policy := Policy{AllowedKinds: []basetypes.EdgeKind{basetypes.EdgeCalls}, IncludeDynamicCandidates: true, Confidence: ConfidenceFilter{States: []ResolutionState{StateCandidate}}}
 
 	outgoing, err := view.OutgoingContext(context.Background(), "caller", policy)
 	require.NoError(t, err)
-	require.Len(t, outgoing, 3)
+	require.Len(t, outgoing, 2)
 	incoming, err := view.IncomingContext(context.Background(), candidateA, policy)
 	require.NoError(t, err)
 	require.Len(t, incoming, 1)

@@ -51,7 +51,7 @@ Python 不使用 Go 风格的 `package` 声明。`__init__.py` 和普通 `.py` �
 | A4 | 建立质量门，禁止把 `contains` 误用为指向 external module 的关系。 | `testdata-indexer` 质量门 |
 | A5 | module link 使用按路径段回退的匹配器，避免每个 import 扫描全部候选模块。 | `enrich/modulelink` 实现与测试 |
 | F3 | ambiguous fallback 记录 `candidate_count`、`candidate_ids`、`candidate_source` 和 `resolver_reason`。 | resolver、crossrepo、importlink 测试 |
-| F4 | 查询侧支持 `min_confidence`、`include_speculative`、`only_precise` 以及 origin/tier 过滤。 | `graph/edgequery`、`cmd/codeindex` 测试 |
+| F4 | 查询侧使用 `states` 选择目标形态、使用 `origins` 选择证据来源；`OriginScore` 只用于展示和排序，未知选择器返回诊断。 | `graph/graphquery`、`tools/query` 测试 |
 
 ## 复核边界
 

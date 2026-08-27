@@ -180,11 +180,7 @@ func metadataString(edge *basetypes.Edge, key string) string {
 }
 
 func isSpeculativeEdge(edge *basetypes.Edge) bool {
-	if edge == nil || edge.Meta == nil {
-		return false
-	}
-	value, ok := edge.Meta[basetypes.MetaSpeculative].(bool)
-	return ok && value
+	return edge != nil && edge.Origin == basetypes.OriginSpeculative
 }
 
 func isLowConfidenceMetadataViolation(edge *basetypes.Edge) bool {
@@ -195,7 +191,7 @@ func isLowConfidenceMetadataViolation(edge *basetypes.Edge) bool {
 	if score <= 0 || score > basetypes.OriginScore(basetypes.OriginTextMatched) {
 		return false
 	}
-	return !isSpeculativeEdge(edge) && metadataString(edge, basetypes.MetaResolverReason) == ""
+	return metadataString(edge, basetypes.MetaResolverReason) == ""
 }
 
 // isUnresolvedRelation checks whether the relation target is still a resolver placeholder.

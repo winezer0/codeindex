@@ -1509,6 +1509,12 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 最终 pipeline、动态分派和 crossrepo finalize 共用 `ResolutionMetrics`，报告候选来源、总量、单边上限及序列化 metadata 字节数；真实 fixture 报告直接复用同一统计函数。
 - 调用候选过滤现在拒绝同名字段、类型等非 callable 节点。后续 provider 只能将新候选与已有候选取交集，不能用不相交集合覆盖旧证据；因此 crossrepo 可以只处理不同仓库候选而不丢失原有的全局收敛效果。
 
+## 2026-08-27: Query state constants
+
+- `ResolutionStates` and `IsResolutionState` expose the complete resolved/candidate/unresolved query contract without requiring callers to repeat wire strings.
+- The state list is returned as a fresh slice and covered by an exact contract test.
+- Unknown State and Origin selectors now survive adapter conversion and produce stable graph-query diagnostics instead of being silently ignored.
+
 ## 2026-08-27：路由查询契约补全
 
 - RouteQuery DTO 新增参数锚点、中间件、冲突和诊断投影；查询契约版本进入上层确定性快照身份。

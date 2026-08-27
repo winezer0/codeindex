@@ -47,10 +47,9 @@ func InEdgesContext(ctx context.Context, reader graph_store.ContextEdgeReader, n
 
 // FilterOptions defines query-side edge filtering conditions.
 type FilterOptions struct {
-	AllowedKinds       []basetypes.EdgeKind
-	AllowedFamilies    []basetypes.RelationFamily
-	Confidence         ConfidenceFilter
-	IncludeSpeculative bool
+	AllowedKinds    []basetypes.EdgeKind
+	AllowedFamilies []basetypes.RelationFamily
+	Confidence      ConfidenceFilter
 }
 
 // Decision is the result of evaluating one edge against query filters.
@@ -69,11 +68,12 @@ type Diagnostic struct {
 
 const (
 	ReasonEmptyEdge         = "empty_edge"
-	ReasonSpeculative       = "speculative"
 	ReasonConfidence        = "confidence"
 	ReasonRelationKind      = "relation_kind"
 	DiagnosticUnknownFamily = "unknown_relation_family"
 	DiagnosticEmptyFamily   = "empty_relation_family"
+	DiagnosticUnknownOrigin = "unknown_origin"
+	DiagnosticUnknownState  = "unknown_resolution_state"
 )
 
 // FilterEdges filters the given edge collection while preserving original order.
@@ -99,9 +99,6 @@ func FilterEdgesWithDiagnostics(edges []*basetypes.Edge, opts FilterOptions) ([]
 func Evaluate(edge *basetypes.Edge, opts FilterOptions) Decision {
 	if edge == nil {
 		return Decision{Reason: ReasonEmptyEdge}
-	}
-	if !opts.IncludeSpeculative && isSpeculative(edge) {
-		return Decision{Reason: ReasonSpeculative}
 	}
 	if !ConfidenceAllows(edge, opts.Confidence) {
 		return Decision{Reason: ReasonConfidence}
@@ -130,16 +127,16 @@ func ExpandedKinds(opts FilterOptions) []basetypes.EdgeKind {
 	return result
 }
 
-// ValidateOptions reports unknown and empty relation-family selectors.
+// ValidateOptions reports unsupported relation and confidence selectors.
 func ValidateOptions(opts FilterOptions) []Diagnostic {
+	result := validateConfidenceFilter(opts.Confidence)
 	if len(opts.AllowedFamilies) == 0 {
-		return nil
+		return result
 	}
 	known := make(map[basetypes.RelationFamily]struct{}, len(basetypes.KnownRelationFamilies()))
 	for _, family := range basetypes.KnownRelationFamilies() {
 		known[family] = struct{}{}
 	}
-	var result []Diagnostic
 	for _, family := range uniqueFamilies(opts.AllowedFamilies) {
 		if _, ok := known[family]; !ok {
 			result = append(result, Diagnostic{
@@ -157,46 +154,40 @@ func ValidateOptions(opts FilterOptions) []Diagnostic {
 	return result
 }
 
-func isSpeculative(edge *basetypes.Edge) bool {
-	if edge.Origin == basetypes.OriginSpeculative {
-		return true
+func validateConfidenceFilter(filter ConfidenceFilter) []Diagnostic {
+	var result []Diagnostic
+	for _, origin := range uniqueFilterStrings(filter.Origins) {
+		if !basetypes.IsKnownOrigin(origin) {
+			result = append(result, Diagnostic{Code: DiagnosticUnknownOrigin, Message: fmt.Sprintf("edge origin %q is not supported", origin), Count: 1})
+		}
 	}
-	if edge.Meta == nil {
-		return false
+	seenStates := make(map[ResolutionState]struct{}, len(filter.States))
+	for _, state := range filter.States {
+		if _, exists := seenStates[state]; exists {
+			continue
+		}
+		seenStates[state] = struct{}{}
+		if !IsResolutionState(state) {
+			result = append(result, Diagnostic{Code: DiagnosticUnknownState, Message: fmt.Sprintf("resolution state %q is not supported", state), Count: 1})
+		}
 	}
-	value, ok := edge.Meta[basetypes.MetaSpeculative].(bool)
-	return ok && value
+	return result
 }
 
-func edgeConfidence(edge *basetypes.Edge) float64 {
-	return basetypes.OriginScore(edge.Origin)
-}
-
-// ResolutionStateOf derives the query state without storing state on an edge.
+// ResolutionStateOf derives target shape without storing state on an edge.
 func ResolutionStateOf(edge *basetypes.Edge) ResolutionState {
 	if edge == nil {
 		return StateUnresolved
 	}
 	if edge.Meta != nil {
 		if candidate, ok := edge.Meta[QueryCandidateBranchMeta].(bool); ok && candidate {
-			return StatePotential
+			return StateCandidate
 		}
 	}
 	if basetypes.IsUnresolvedTarget(edge.To) {
-		// CandidateNodeIDsFromEdge intentionally falls back to the unresolved
-		// endpoint for path-boundary reporting. That fallback is not candidate
-		// evidence and must not upgrade a plain unresolved edge to potential.
-		if len(candidateEvidence(edge)) > 0 || len(candidateIDsFromMeta(edge)) > 0 {
-			return StatePotential
-		}
 		return StateUnresolved
 	}
-	if edge.Origin != basetypes.OriginLSPResolved &&
-		edge.Origin != basetypes.OriginLSPDispatch &&
-		edge.Origin != basetypes.OriginASTResolved {
-		return StatePotential
-	}
-	return StateConfirmed
+	return StateResolved
 }
 
 // ConfidenceAllows applies the unified origin, score, and state policy.
@@ -204,10 +195,7 @@ func ConfidenceAllows(edge *basetypes.Edge, filter ConfidenceFilter) bool {
 	if edge == nil {
 		return false
 	}
-	if len(filter.AllowedOrigins) > 0 && !containsFilterString(filter.AllowedOrigins, edge.Origin) {
-		return false
-	}
-	if filter.MinConfidence > 0 && edgeConfidence(edge) < filter.MinConfidence {
+	if len(filter.Origins) > 0 && !containsFilterString(filter.Origins, edge.Origin) {
 		return false
 	}
 	if len(filter.States) > 0 {
@@ -245,6 +233,19 @@ func uniqueFamilies(values []basetypes.RelationFamily) []basetypes.RelationFamil
 	result := make([]basetypes.RelationFamily, 0, len(values))
 	for _, value := range values {
 		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	return result
+}
+
+func uniqueFilterStrings(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		if _, exists := seen[value]; exists {
 			continue
 		}
 		seen[value] = struct{}{}

@@ -31,21 +31,37 @@ const (
 	ReturnTopPaths ReturnMode = "top_paths"
 )
 
-// ResolutionState describes the query-time certainty of a relation.
+// ResolutionState describes the query-time target shape of a relation.
 type ResolutionState string
 
 const (
-	StateConfirmed  ResolutionState = "confirmed"
-	StatePotential  ResolutionState = "potential"
+	// StateResolved identifies an edge with one resolved target.
+	StateResolved ResolutionState = "resolved"
+	// StateCandidate identifies a query-time candidate branch.
+	StateCandidate ResolutionState = "candidate"
+	// StateUnresolved identifies an edge whose target remains unresolved.
 	StateUnresolved ResolutionState = "unresolved"
 )
 
-// ConfidenceFilter is the single query-time confidence policy. Confidence is
-// always derived from OriginScore; it is never persisted on graph edges.
+// ResolutionStates returns every supported query target state.
+func ResolutionStates() []ResolutionState {
+	return []ResolutionState{StateResolved, StateCandidate, StateUnresolved}
+}
+
+// IsResolutionState reports whether state belongs to the public query contract.
+func IsResolutionState(state ResolutionState) bool {
+	for _, known := range ResolutionStates() {
+		if state == known {
+			return true
+		}
+	}
+	return false
+}
+
+// ConfidenceFilter selects target shapes and evidence origins.
 type ConfidenceFilter struct {
-	MinConfidence  float64
-	AllowedOrigins []string
-	States         []ResolutionState
+	Origins []string
+	States  []ResolutionState
 }
 
 // Policy controls edge filtering, projections, and traversal budgets.
@@ -56,7 +72,6 @@ type Policy struct {
 	IncludeRoutes            bool
 	IncludeDispatch          bool
 	IncludeDynamicCandidates bool
-	IncludeSpeculative       bool
 	Confidence               ConfidenceFilter
 	MaxDepth                 int
 	MaxPaths                 int
@@ -83,8 +98,7 @@ type QueryRequest struct {
 type Path struct {
 	Nodes []string
 	Edges []*basetypes.Edge
-	// State is derived from the path edges and marks candidate propagation as
-	// potential without changing persisted edge identity.
+	// State is derived from target shape without changing persisted edge identity.
 	State ResolutionState
 	// RelationContexts preserves query-time provenance for every path edge.
 	RelationContexts []RelationContext

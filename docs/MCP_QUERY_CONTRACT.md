@@ -25,8 +25,9 @@ Every returned path is ordered. Each edge records `from`, `to`, `kind`, and opti
 location and resolver evidence. Consumers must preserve distinct paths when node IDs are
 equal but edge evidence differs.
 
-- `origin` describes how the edge was resolved.
-- `tier` is derived confidence classification, not vulnerability severity.
+- `origin` describes the evidence source used to resolve the edge.
+- `confidence` is `OriginScore(origin)` and is available only for display and ordering.
+- `state` describes target shape: `resolved`, `candidate`, or `unresolved`.
 - `via` describes an intermediate binding or resolution mechanism when available.
 - Edge and node kinds use parser `basetypes` values; consumers must not invent aliases.
 
@@ -45,12 +46,14 @@ Non-positive budget parameters use server defaults. Bounded traversal results re
 `TraceCallPath` returns `gaps` whenever traversal evidence is incomplete or an
 adjacent relation is intentionally filtered. A gap is not proof of
 unreachability or safety. Each gap may include the boundary nodes, edge kind,
-provenance (`origin`, `tier`, `via`), dispatch reason, candidate node IDs,
+provenance (`origin`, `confidence`, `state`, `via`), dispatch reason, candidate node IDs,
 related evidence edges, and a `truncated` marker.
 
 Call-path requests may restrict `edge_kinds`, enable `include_routes`, explicitly
-enable or disable `include_dispatch`, apply `min_tier`, and request
-`include_evidence_edges`. When `include_dispatch` is omitted, dispatch projection
+enable or disable `include_dispatch`, select `confidence.states` and
+`confidence.origins`, and request `include_evidence_edges`. Unknown state or Origin
+selectors produce diagnostics instead of being silently ignored. When
+`include_dispatch` is omitted, dispatch projection
 is enabled by default; send `false` to disable it.
 Only allowed call or projected dispatch edges become path hops; references and
 matches remain explanatory evidence.
@@ -73,7 +76,7 @@ evidence. When several bounds are encountered, `scan_budget` takes precedence ov
 ## Data-flow Query
 
 `find_dataflow_paths` accepts explicit `source_ids` and `target_ids`, plus optional
-`max_depth`, `limit`, `scan_budget`, and `min_tier`. It returns paths only; it does not
+`max_depth`, `limit`, `scan_budget`, and `confidence`. It returns paths only; it does not
 classify sources, sinks, sanitizers, findings, or vulnerabilities.
 
 ```json
@@ -83,7 +86,10 @@ classify sources, sinks, sanitizers, findings, or vulnerabilities.
   "max_depth": 8,
   "limit": 20,
   "scan_budget": 5000,
-  "min_tier": "heuristic"
+  "confidence": {
+    "states": ["resolved"],
+    "origins": ["lsp_resolved", "ast_resolved"]
+  }
 }
 ```
 

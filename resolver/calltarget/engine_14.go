@@ -252,7 +252,7 @@ func markSyntheticEdge(edge *basetypes.Edge, reason string) {
 		edge.Meta = make(map[string]any)
 	}
 	edge.Meta[basetypes.MetaSynthetic] = true
-	edge.Meta[basetypes.MetaSpeculative] = true
+	edge.Origin = basetypes.OriginSpeculative
 	edge.Meta[basetypes.MetaResolverReason] = reason
 }
 

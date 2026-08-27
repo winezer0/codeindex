@@ -4,15 +4,21 @@ import (
 	"strings"
 
 	"github.com/winezer0/codeindex/graph/graphquery"
+	"github.com/winezer0/parser/basetypes"
 )
 
 // edgeFilterOptions builds edge filter parameters for JSON output.
 func edgeFilterOptions(args cliArgs) graphquery.FilterOptions {
-	confidence := graphquery.ConfidenceFilter{MinConfidence: args.minConfidence, AllowedOrigins: splitCSV(args.origins)}
+	confidence := graphquery.ConfidenceFilter{Origins: splitCSV(args.origins)}
 	if args.onlyPrecise {
-		confidence.States = []graphquery.ResolutionState{graphquery.StateConfirmed}
+		confidence.States = []graphquery.ResolutionState{graphquery.StateResolved}
+		confidence.Origins = []string{
+			basetypes.OriginLSPResolved,
+			basetypes.OriginLSPDispatch,
+			basetypes.OriginASTResolved,
+		}
 	}
-	return graphquery.FilterOptions{Confidence: confidence, IncludeSpeculative: args.includeSpeculative}
+	return graphquery.FilterOptions{Confidence: confidence}
 }
 
 // splitCSV splits comma-separated command-line arguments.

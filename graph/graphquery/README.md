@@ -38,7 +38,7 @@ VulnerabilityChain -> Text / Markdown / JSON
 `GraphView` 是只读查询视图。每次取出节点的出边或入边时，它会依次执行：
 
 1. 从 `graph_store.ContextQueryReader` 读取持久化边；
-2. 根据 `AllowedKinds`、`MinConfidence`、`IncludeSpeculative` 过滤边；
+2. 根据目标状态和 Origin 白名单过滤边；
 3. 根据策略启用查询时投影；
 4. 按 `From + To + Kind` 去重。
 
@@ -459,3 +459,10 @@ RenderText / RenderMarkdown / RenderJSON
 - 模糊 Seed 可能产生多个候选或误匹配，应结合 import、调用上下文、包名、类型名和最低分数约束。
 - 源码展示依赖节点的文件路径和行号；没有位置信息时只能返回节点元信息。
 - 路由分发和接口分派是查询时关系，不代表数据库中存在对应的持久化 `EdgeRouteDispatches` 边。
+
+## 八、状态与证据来源过滤
+
+- `ConfidenceFilter.States` 只选择目标形态：`resolved`、`candidate`、`unresolved`。
+- `ConfidenceFilter.Origins` 只选择 parser 定义的证据来源；空列表表示不过滤。
+- `OriginScore` 由 Origin 派生，只用于路径排序和结果展示，不能作为查询过滤参数。
+- 未知 State 或 Origin 会产生 `unknown_resolution_state` 或 `unknown_origin` 诊断，不会被静默忽略。

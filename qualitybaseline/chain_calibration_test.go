@@ -88,7 +88,6 @@ func TestChainHopFromEdgePreservesProvenance(t *testing.T) {
 		From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginSpeculative,
 		Meta: map[string]any{
 			basetypes.MetaResolverReason: "cross_file_or_dynamic",
-			basetypes.MetaSpeculative:    true,
 		},
 	}
 	hop := ChainHopFromEdge(edge)

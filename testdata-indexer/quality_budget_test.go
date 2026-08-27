@@ -85,17 +85,16 @@ func requireNoContainsExternalModule(t *testing.T, lang string, edge *basetypes.
 	require.Failf(t, "contains edge must not target external module", "%s: %s", lang, weakOriginSample(edge))
 }
 
-// requireSpeculativeMetadata verifies that every low-confidence edge carries explainable metadata.
+// requireSpeculativeMetadata verifies that every weak-origin edge carries explainable metadata.
 func requireSpeculativeMetadata(t *testing.T, lang string, edge *basetypes.Edge) {
 	t.Helper()
-	speculative, _ := edge.Meta[basetypes.MetaSpeculative].(bool)
-	if basetypes.OriginScore(edge.Origin) > 0.4 && !speculative {
+	if basetypes.OriginScore(edge.Origin) > 0.4 {
 		return
 	}
-	require.NotNil(t, edge.Meta, "speculative edge must carry meta for %s: %s", lang, weakOriginSample(edge))
+	require.NotNil(t, edge.Meta, "weak-origin edge must carry meta for %s: %s", lang, weakOriginSample(edge))
 	require.LessOrEqual(t, basetypes.OriginScore(edge.Origin), 0.4, "low-confidence edge must not exceed score threshold for %s: %s", lang, weakOriginSample(edge))
-	require.Equal(t, true, speculative, "low-confidence edge must set MetaSpeculative for %s: %s", lang, weakOriginSample(edge))
-	require.NotEmpty(t, edge.Meta[basetypes.MetaResolverReason], "speculative edge must explain resolver_reason for %s: %s", lang, weakOriginSample(edge))
+	require.NotContains(t, edge.Meta, basetypes.MetaSpeculative, "legacy speculative metadata must be normalized into origin for %s: %s", lang, weakOriginSample(edge))
+	require.NotEmpty(t, edge.Meta[basetypes.MetaResolverReason], "weak-origin edge must explain resolver_reason for %s: %s", lang, weakOriginSample(edge))
 }
 
 // isWeakOrigin determines whether an edge origin belongs to the quality risk budget.

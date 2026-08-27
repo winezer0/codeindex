@@ -34,7 +34,8 @@ func TestResolveFileImportsKeepsMultiFileNamespaceAsModule(t *testing.T) {
 	assert.Equal(t, basetypes.KindModule, basetypes.ParseToNode(edge.To).NodeKind)
 	assert.Equal(t, basetypes.ResolutionMissing, edge.ResolutionState)
 	assert.Equal(t, basetypes.ResolutionMissing, graph_testutil.Node(t, context.Background(), store, edge.To).ResolutionState)
-	assert.Equal(t, true, edge.Meta[basetypes.MetaSpeculative])
+	assert.Equal(t, basetypes.OriginSpeculative, edge.Origin)
+	assert.NotContains(t, edge.Meta, basetypes.MetaSpeculative)
 	assert.Equal(t, basetypes.ResolverReasonLocalMiss, edge.Meta[basetypes.MetaResolverReason])
 }
 
@@ -110,7 +111,10 @@ func TestResolveExternalImportsClassifiesFallback(t *testing.T) {
 			assert.Equal(t, test.wantModule, edge.TargetModuleClass)
 			assert.Equal(t, test.wantState, edge.ResolutionState)
 			assert.Equal(t, test.wantReason, edge.Meta[basetypes.MetaResolverReason])
-			assert.Equal(t, test.wantSpec, edge.Meta[basetypes.MetaSpeculative])
+			assert.NotContains(t, edge.Meta, basetypes.MetaSpeculative)
+			if test.wantSpec == true {
+				assert.Equal(t, basetypes.OriginSpeculative, edge.Origin)
+			}
 			node := graph_testutil.Node(t, context.Background(), store, edge.To)
 			assert.Equal(t, test.wantModule, node.ModuleClass)
 			assert.Equal(t, test.wantState, node.ResolutionState)
