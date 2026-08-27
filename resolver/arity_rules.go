@@ -5,12 +5,15 @@ import "github.com/winezer0/parser/basetypes"
 // filterCallCandidates filters callable candidates by intersecting call and declaration arity ranges.
 func filterCallCandidates(ctx *ResolverContext, e *basetypes.Edge, candidates []*basetypes.Node, lang string) []*basetypes.Node {
 	callArity, ok := callArity(e)
-	if !ok || e.Kind != basetypes.EdgeCalls || len(candidates) == 0 {
+	if e == nil || e.Kind != basetypes.EdgeCalls || len(candidates) == 0 {
 		return candidates
 	}
 	out := make([]*basetypes.Node, 0, len(candidates))
 	for _, candidate := range candidates {
-		if candidate == nil || !isCallableCandidate(candidate) {
+		if !isCallableCandidate(candidate) {
+			continue
+		}
+		if !ok {
 			out = append(out, candidate)
 			continue
 		}

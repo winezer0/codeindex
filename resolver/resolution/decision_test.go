@@ -38,3 +38,23 @@ func TestResolvedDecisionClearsCandidates(t *testing.T) {
 		t.Fatal("stale candidate ids remain")
 	}
 }
+
+// TestRefineCandidatesIsMonotonic verifies later providers cannot widen or replace prior candidates.
+func TestRefineCandidatesIsMonotonic(t *testing.T) {
+	first := &basetypes.Node{ID: "first"}
+	second := &basetypes.Node{ID: "second"}
+	third := &basetypes.Node{ID: "third"}
+	refined, active := RefineCandidates([]*basetypes.Node{second, third}, []string{first.ID, second.ID})
+	if !active || len(refined) != 1 || refined[0] != second {
+		t.Fatalf("refined candidates = %#v, active = %v", refined, active)
+	}
+	refined, active = RefineCandidates([]*basetypes.Node{third}, []string{first.ID})
+	if !active || len(refined) != 0 {
+		t.Fatalf("disjoint refinement = %#v, active = %v", refined, active)
+	}
+	edge := &basetypes.Edge{Meta: map[string]any{basetypes.MetaCandidateIDs: []string{first.ID, second.ID}}}
+	ids := ExistingCandidateIDs(edge)
+	if len(ids) != 2 || ids[0] != first.ID || ids[1] != second.ID {
+		t.Fatalf("existing candidate ids = %#v", ids)
+	}
+}

@@ -21,6 +21,50 @@ func ResolvedDecision(target *basetypes.Node, evidence basetypes.ResolutionEvide
 	return Decision{State: basetypes.ResolutionResolved, Target: target, Evidence: evidence, Origin: origin, Reason: reason}
 }
 
+// RefineCandidates intersects a provider result with an existing candidate projection.
+// An active empty intersection tells later providers to preserve the earlier evidence.
+func RefineCandidates(candidates []*basetypes.Node, existingIDs []string) ([]*basetypes.Node, bool) {
+	if len(existingIDs) == 0 {
+		return candidates, false
+	}
+	wanted := make(map[string]struct{}, len(existingIDs))
+	for _, id := range existingIDs {
+		if id != "" {
+			wanted[id] = struct{}{}
+		}
+	}
+	result := make([]*basetypes.Node, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
+		if _, ok := wanted[candidate.ID]; ok {
+			result = append(result, candidate)
+		}
+	}
+	return result, true
+}
+
+// ExistingCandidateIDs reads the stable candidate projection used for monotonic refinement.
+func ExistingCandidateIDs(edge *basetypes.Edge) []string {
+	if edge == nil || edge.Meta == nil {
+		return nil
+	}
+	if ids, ok := edge.Meta[basetypes.MetaCandidateIDs].([]string); ok {
+		return append([]string(nil), ids...)
+	}
+	if evidence, ok := edge.Meta[basetypes.MetaCandidateEvidence].([]basetypes.CandidateEvidence); ok {
+		ids := make([]string, 0, len(evidence))
+		for _, item := range evidence {
+			if item.CandidateID != "" {
+				ids = append(ids, item.CandidateID)
+			}
+		}
+		return ids
+	}
+	return nil
+}
+
 // Apply writes one decision to the persisted main edge without materializing candidate branches.
 func (decision Decision) Apply(edge *basetypes.Edge) bool {
 	if edge == nil {

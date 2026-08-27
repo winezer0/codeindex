@@ -7,6 +7,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver"
+	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -154,18 +155,19 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	if len(cands) == 0 {
 		return false, nil
 	}
-	callerRepo, err := callerPkgName(ctx, cr.g, e.From)
+	callerRepo, err := callerRepoIdentity(ctx, cr.g, e.From)
 	if err != nil {
 		return false, err
 	}
-	for _, c := range cands {
-		if c.PkgName == callerRepo || c.RepoPrefix == callerRepo {
-			annotateCandidateMeta(e, cands, "crossrepo_call_repo_fallback")
-			if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
-				return false, err
-			}
-			return true, nil
+	cands = crossRepositoryCandidates(cands, callerRepo)
+	if len(cands) == 0 {
+		return false, nil
+	}
+	if refined, active := resolution.RefineCandidates(cands, resolution.ExistingCandidateIDs(e)); active {
+		if len(refined) == 0 {
+			return false, nil
 		}
+		cands = refined
 	}
 	if wsID != "" {
 		for _, c := range cands {
@@ -221,6 +223,39 @@ func callerPkgName(ctx context.Context, g graph_store.ContextReader, nodeID stri
 		return n.PkgName, nil
 	}
 	return n.RepoPrefix, nil
+}
+
+// callerRepoIdentity returns the repository boundary used by cross-repository matching.
+func callerRepoIdentity(ctx context.Context, g graph_store.ContextReader, nodeID string) (string, error) {
+	n, err := graph_store.ReadNodeStrict(ctx, g, nodeID)
+	if err != nil || n == nil {
+		return "", err
+	}
+	if n.RepoPrefix != "" {
+		return n.RepoPrefix, nil
+	}
+	return n.PkgName, nil
+}
+
+// crossRepositoryCandidates removes candidates owned by the caller repository.
+func crossRepositoryCandidates(candidates []*basetypes.Node, callerRepo string) []*basetypes.Node {
+	if callerRepo == "" {
+		return candidates
+	}
+	result := make([]*basetypes.Node, 0, len(candidates))
+	for _, candidate := range candidates {
+		if candidate == nil {
+			continue
+		}
+		candidateRepo := candidate.RepoPrefix
+		if candidateRepo == "" {
+			candidateRepo = candidate.PkgName
+		}
+		if candidateRepo != "" && candidateRepo != callerRepo {
+			result = append(result, candidate)
+		}
+	}
+	return result
 }
 
 func extractCrossRepoName(nodeID string) string {

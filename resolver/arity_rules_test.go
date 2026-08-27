@@ -28,6 +28,21 @@ func TestFilterCallCandidatesUsesArityRanges(t *testing.T) {
 	}
 }
 
+// TestFilterCallCandidatesRejectsNonCallableNameMatches verifies call providers never admit fields or types.
+func TestFilterCallCandidatesRejectsNonCallableNameMatches(t *testing.T) {
+	edge := &basetypes.Edge{Kind: basetypes.EdgeCalls}
+	callable := &basetypes.Node{ID: "function", Kind: basetypes.KindFunction, Name: "Run"}
+	candidates := []*basetypes.Node{
+		callable,
+		{ID: "field", Kind: basetypes.KindField, Name: "Run"},
+		{ID: "type", Kind: basetypes.KindType, Name: "Run"},
+	}
+	got := filterCallCandidates(&ResolverContext{}, edge, candidates, basetypes.LanguageGo)
+	if len(got) != 1 || got[0] != callable {
+		t.Fatalf("call candidates = %#v, want only callable", got)
+	}
+}
+
 func mustResolverArity(t *testing.T, raw string) basetypes.ArityRange {
 	t.Helper()
 	value, err := basetypes.ParseArityRange(raw)

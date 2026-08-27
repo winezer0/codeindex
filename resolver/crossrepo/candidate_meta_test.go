@@ -62,3 +62,44 @@ func TestCrossRepoCallFiltersCandidatesByArity(t *testing.T) {
 		t.Fatalf("candidate metadata = %#v, want one arity-compatible candidate", edge.Meta)
 	}
 }
+
+// TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories verifies the package boundary.
+func TestCrossRepositoryCandidatesKeepsOnlyDifferentRepositories(t *testing.T) {
+	candidates := []*basetypes.Node{
+		{ID: "same", RepoPrefix: "repo-a"},
+		{ID: "other", RepoPrefix: "repo-b"},
+		{ID: "same-fallback", PkgName: "repo-a"},
+	}
+	got := crossRepositoryCandidates(candidates, "repo-a")
+	if len(got) != 1 || got[0].ID != "other" {
+		t.Fatalf("cross-repository candidates = %#v, want other", got)
+	}
+}
+
+// TestCrossRepoCallPreservesDisjointLocalCandidates verifies later providers cannot replace earlier evidence.
+func TestCrossRepoCallPreservesDisjointLocalCandidates(t *testing.T) {
+	ctx := context.Background()
+	g := graph_memory.New()
+	caller := &basetypes.Node{ID: "repo-b/pkg.Caller", Kind: basetypes.KindFunction, Name: "Caller", RepoPrefix: "repo-b"}
+	local := &basetypes.Node{ID: "repo-b/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", RepoPrefix: "repo-b"}
+	remote := &basetypes.Node{ID: "repo-a/pkg.Process", Kind: basetypes.KindFunction, Name: "Process", RepoPrefix: "repo-a"}
+	for _, node := range []*basetypes.Node{caller, local, remote} {
+		if err := g.AddNodeContext(ctx, node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	edge := &basetypes.Edge{
+		From: caller.ID, To: basetypes.ToNode{NodeKind: basetypes.KindFunction, Name: "Process", IsResolved: false}.ToNodeID(), Kind: basetypes.EdgeCalls,
+		Meta: map[string]any{basetypes.MetaCandidateIDs: []string{local.ID}, basetypes.MetaCandidateCount: 1, basetypes.MetaCandidateSource: "local"},
+	}
+	if err := g.AddEdgeContext(ctx, edge); err != nil {
+		t.Fatal(err)
+	}
+	if count := mustResolveAll(t, mustNewCrossRepoResolver(t, g)); count != 0 {
+		t.Fatalf("resolved count = %d, want 0", count)
+	}
+	ids, _ := edge.Meta[basetypes.MetaCandidateIDs].([]string)
+	if len(ids) != 1 || ids[0] != local.ID || edge.Meta[basetypes.MetaCandidateSource] != "local" {
+		t.Fatalf("candidate metadata = %#v, want preserved local evidence", edge.Meta)
+	}
+}
