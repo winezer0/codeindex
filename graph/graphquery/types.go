@@ -35,10 +35,28 @@ const (
 type ResolutionState string
 
 const (
-	StateResolved   ResolutionState = "resolved"
-	StateCandidate  ResolutionState = "candidate"
+	// StateResolved identifies an edge with one resolved target.
+	StateResolved ResolutionState = "resolved"
+	// StateCandidate identifies a query-time candidate branch.
+	StateCandidate ResolutionState = "candidate"
+	// StateUnresolved identifies an edge whose target remains unresolved.
 	StateUnresolved ResolutionState = "unresolved"
 )
+
+// ResolutionStates returns every supported query target state.
+func ResolutionStates() []ResolutionState {
+	return []ResolutionState{StateResolved, StateCandidate, StateUnresolved}
+}
+
+// IsResolutionState reports whether state belongs to the public query contract.
+func IsResolutionState(state ResolutionState) bool {
+	for _, known := range ResolutionStates() {
+		if state == known {
+			return true
+		}
+	}
+	return false
+}
 
 // ConfidenceFilter selects target shapes and evidence origins.
 type ConfidenceFilter struct {
