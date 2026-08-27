@@ -13,6 +13,7 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/tsmgr"
@@ -182,6 +183,8 @@ func (mi *MultiIndexer) IndexAll(ctx context.Context, repos []RepoConfig) (*Mult
 		return res, err
 	}
 	res.ResolverPassCount = len(global.Passes)
+	res.ResolverRun = global.Resolution
+	res.ResolverPipelineDuration = global.PipelineDuration
 	afterCrossRepo, err := mi.countCrossRepoEdges(ctx)
 	if err != nil {
 		return res, err
@@ -424,6 +427,8 @@ type MultiIndexResult struct {
 	DurationMs                  int64
 	Errors                      []error
 	ResolverPassCount           int
+	ResolverRun                 resolver.ResolutionMetrics
+	ResolverPipelineDuration    time.Duration
 	ContractMatchCount          int
 	ContractCrossRepoMatchCount int
 	UnresolvedDataflowFacts     int
@@ -435,6 +440,8 @@ func combineMultiIndexResult(result *MultiIndexResult, repoPrefix string) *Index
 	if result == nil {
 		return combined
 	}
+	combined.ResolverRun = result.ResolverRun
+	combined.ResolverPipelineDuration = result.ResolverPipelineDuration
 	for _, repoResult := range result.RepoResults {
 		combined.NodeCount += repoResult.NodeCount
 		combined.EdgeCount += repoResult.EdgeCount

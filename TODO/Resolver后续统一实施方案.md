@@ -1,5 +1,31 @@
 # Resolver 后续统一实施方案
 
+## 实施结果（2026-08-27）
+
+本方案已按阶段实施：
+
+1. `resolution` 使用纯运行时 `ImportConstraint`，不再依赖 `graph_store`；
+2. 调用候选统一进入单调决策，支持收窄、显式扩大、冲突、截断和幂等状态；
+3. `Decision.Apply` 返回结构化应用结果，确定边会清理旧候选元数据；
+4. Resolver 改为每次返回 `RunResult`，解析耗时与 Pipeline 总耗时分离，同一实例并发执行有明确串行边界；
+5. 包结构和规模治理完成，相关生产包均不超过 15 个文件，单文件不超过 400 行。
+
+包迁移映射：
+
+| 原职责 | 实施后位置 | 说明 |
+| --- | --- | --- |
+| 公共构造、DTO 与稳定入口 | `resolver` | 仅保留门面和类型别名 |
+| 调用目标上下文、索引与编排 | `resolver/calltarget` | 保持内部状态内聚，避免公开宽 `ResolverContext` 接口 |
+| 纯候选/确定决策 | `resolver/resolution` | 不依赖图存储 |
+| 图质量统计 | `resolver/quality` | 仅依赖图只读接口 |
+| 并发行为分类 | `resolver/concurrency` | 独立只读能力 |
+| 图转换阶段 | `resolver/passes` | 保持既有边界，并拆分超长 external-call 文件 |
+| 跨仓解析 | `resolver/crossrepo` | 保持既有独立包 |
+
+`receiver`、`symbol`、`synthetic` 规则暂不继续拆成独立包：当前规则共享紧密的索引上下文，强行拆分会暴露宽接口，违反本方案 8.3 的停止条件。它们作为 `calltarget` 内部实现保留，不对外形成反向依赖。
+
+验证结果：parser 全量 2505 项、codeindex 全量 2417 项通过；Resolver 关键包与 parser/basetypes 竞态测试通过；parser、semantic、codeindex 的 `go vet ./...` 通过；前端构建通过。工作区脚本中的 parser、semantic、codeindex 均通过。mgsast 当前提交 `b2076091` 仍因 `skills.go` 缺少 `encoding/hex` 导入而无法完成全量 Go 测试和 vet；该问题在主工作区已有未提交修正，不属于本方案分支，未将其混入本次改动。
+
 ## 一、目标与实施结论
 
 当前 Resolver 已具备可用的运行时请求、候选决策、单调候选收敛和最终质量统计。后续目标不是重建 Resolver 或增加独立 UNRS 表，而是完成架构收口：

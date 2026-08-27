@@ -11,6 +11,7 @@ import (
 	"github.com/winezer0/codeindex/enrich"
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/precontext"
+	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/codeindex/resolver/contracts/matching"
 	resolverpipeline "github.com/winezer0/codeindex/resolver/pipeline"
 	"github.com/winezer0/parser/basetypes"
@@ -19,6 +20,8 @@ import (
 // Phase3Report summarizes resolver and contract work completed for one graph.
 type Phase3Report struct {
 	ResolverPassCount          int
+	ResolverRun                resolver.ResolutionMetrics
+	ResolverPipelineDuration   time.Duration
 	ContractMatchCount         int
 	ContractCrossRepoMatches   int
 	UnresolvedDataflowFacts    int
@@ -131,6 +134,8 @@ func (idx *Indexer) Phase3ResolveGraphReport(ctx context.Context) (Phase3Report,
 	}
 	return Phase3Report{
 		ResolverPassCount:          len(res.Passes),
+		ResolverRun:                res.Resolution,
+		ResolverPipelineDuration:   res.PipelineDuration,
 		ContractMatchCount:         len(contractResult.Matched),
 		ContractCrossRepoMatches:   countCrossRepoContracts(contractResult),
 		UnresolvedDataflowFacts:    unresolvedFacts,

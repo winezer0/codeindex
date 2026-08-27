@@ -5,6 +5,8 @@
 package indexer
 
 import (
+	"time"
+
 	"github.com/winezer0/codeindex/resolver"
 	"github.com/winezer0/parser/basetypes"
 )
@@ -79,6 +81,10 @@ type IndexResult struct {
 	Resolution resolver.ResolutionReport `json:"resolution"`
 	// ResolverPassCount is the number of resolver passes completed by this index run.
 	ResolverPassCount int `json:"resolver_pass_count,omitempty"`
+	// ResolverRun contains invocation metrics distinct from the final graph quality report.
+	ResolverRun resolver.ResolutionMetrics `json:"resolver_run"`
+	// ResolverPipelineDuration is the total Phase 3 pipeline wall-clock duration.
+	ResolverPipelineDuration time.Duration `json:"resolver_pipeline_duration"`
 	// ContractMatchCount is the number of contract provider-consumer matches committed by this index run.
 	ContractMatchCount int `json:"contract_match_count,omitempty"`
 	// ContractCrossRepoMatchCount is the number of cross-repository contract matches committed by this index run.

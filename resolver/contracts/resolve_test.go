@@ -18,11 +18,11 @@ import (
 
 func mustResolveAll(t *testing.T, r *resolver.Resolver) int {
 	t.Helper()
-	got, err := r.ResolveAll(context.Background())
+	run, err := r.ResolveAllResult(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return got
+	return run.Resolved
 }
 
 // TestRouteProvidesRemainIdempotentAcrossPipelineStages verifies repeated parser, synthesis, and resolver passes.

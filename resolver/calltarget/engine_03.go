@@ -1,0 +1,378 @@
+// Migrated declarations: builtin_symbols.go, id_helpers.go, pending_dataflow.go, rebind_receiver_calls.go, receiver_builtin.go, resolve_factory_receiver.go, resolve_name.go.
+package calltarget
+
+import (
+	"context"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/graph/repoutils"
+	"github.com/winezer0/codeindex/resolver/resolution"
+	"github.com/winezer0/parser/basetypes"
+	"github.com/winezer0/parser/langmeta/builtin"
+	"strings"
+)
+
+func (r *Resolver) resolveBuiltinSymbol(ctx *ResolverContext, e *basetypes.Edge, tn basetypes.ToNode, targetName string) (bool, error) {
+	if !builtinEligibleEdge(e.Kind) || targetName == "" {
+		return false, nil
+	}
+	language := tn.Language
+	if language == "" {
+		language = edgeLanguage(e)
+	}
+	if language == "" {
+		var err error
+		language, err = resolverCallerLanguage(ctx.context, r.graph, e.From)
+		if err != nil {
+			return false, err
+		}
+	}
+	builtinKind, ok := builtin.Lookup(language, targetName)
+	if language == "" || !ok {
+		return false, nil
+	}
+	toNode := basetypes.ToNode{
+		NodeKind:   builtinTargetNodeKind(e.Kind, builtinKind, tn),
+		Name:       targetName,
+		QualName:   tn.QualName,
+		PkgName:    tn.PkgName,
+		TypeName:   tn.TypeName,
+		Method:     tn.Method,
+		Language:   language,
+		ScopeID:    tn.ScopeID,
+		ArgCount:   tn.ArgCount,
+		IsResolved: true,
+	}
+	if e.Kind == basetypes.EdgeCalls && r.matchBuiltinCall(ctx, e, language, tn.PkgName, targetName, tn.TypeName) {
+		return true, nil
+	}
+	fallback := ctx.nodeByID[e.From]
+	if fallback == nil {
+		var err error
+		fallback, err = graph_store.ReadNodeStrict(ctx.context, r.graph, e.From)
+		if err != nil {
+			return false, err
+		}
+	}
+	if toNode.ScopeID == "" && fallback != nil {
+		toNode.ScopeID = fallback.ScopeID
+	}
+	if toNode.ScopeID == "" && e.Meta != nil {
+		if scopeID, ok := e.Meta[basetypes.MetaScopeID].(string); ok {
+			toNode.ScopeID = scopeID
+		}
+	}
+	// Method is an edge-target extension. Persisted Nodes use Name as the
+	// canonical symbol field and therefore must not encode Method.
+	toNode.Method = ""
+	node, err := materializeBuiltinSymbolNode(ctx.context, r.graph, toNode, fallback)
+	if err != nil {
+		return false, err
+	}
+	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
+		return false, err
+	}
+	e.Origin = basetypes.OriginASTResolved
+	changed := queueResolverRetarget(ctx, e, node.ID)
+	if !changed {
+		if err := r.graph.PersistEdgeAttributesContext(ctx.context, e); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// inferFactoryReceiverType infers a receiver type from a local bound to a factory result.
+func (r *Resolver) inferFactoryReceiverType(ctx *ResolverContext, call *basetypes.Edge, methodName string) string {
+	if r == nil || r.graph == nil || ctx == nil || call == nil || methodName == "" {
+
+		return ""
+	}
+	caller := ctx.nodeByID[call.From]
+	if caller == nil {
+		return ""
+	}
+	candidates := make(map[string]factoryReceiverCandidate)
+	bindings := make(map[*basetypes.Edge]struct{})
+	for _, ownerEdge := range ctx.inEdgesByNode[caller.ID] {
+		if ownerEdge == nil || ownerEdge.Kind != basetypes.EdgeMemberOf {
+			continue
+		}
+		local := ctx.nodeByID[ownerEdge.From]
+		if !receiverLocalInCall(local, call) || !receiverNameMatches(local, edgeReceiverName(call)) {
+			continue
+		}
+		for _, binding := range ctx.inEdgesByNode[local.ID] {
+			if !isPriorReturnsTo(binding, call) {
+				continue
+			}
+			bindings[binding] = struct{}{}
+		}
+	}
+	if len(bindings) == 0 {
+		for _, binding := range ctx.edges {
+			if !isFactoryBindingForReceiver(ctx, binding, call, edgeReceiverName(call)) {
+				continue
+			}
+			bindings[binding] = struct{}{}
+		}
+	}
+	bindings = uniqueFactoryBindings(ctx, call, bindings)
+	if len(bindings) != 1 {
+		return ""
+	}
+	for binding := range bindings {
+		callee := r.returnsToCallee(ctx, binding)
+		if callee == nil || callee.Language == "" || callee.PkgName == "" || callee.Name == "" {
+			continue
+		}
+		factory, ok := lookupFactoryAPI(callee.Language, callee.PkgName, callee.Name)
+		if !ok || !apiArityCompatible(factory.argCount, callee.ArgCount) {
+			continue
+		}
+		method, ok := lookupReceiverAPIByPath(factory.language, factory.packagePath, factory.returnType, methodName)
+		if !ok || !apiArityCompatible(method.argCount, receiverCallArgCount(call)) {
+			continue
+		}
+		key := factory.packagePath + "\x00" + factory.returnType + "\x00" + method.name
+		candidates[key] = factoryReceiverCandidate{factory: factory, method: method}
+	}
+	if len(candidates) != 1 {
+		return ""
+	}
+	for _, candidate := range candidates {
+		markResolvedImportPath(call, candidate.factory.packagePath)
+		return candidate.factory.returnType
+	}
+	return ""
+}
+
+func (r *Resolver) resolveBuiltinMethod(ctx *ResolverContext, e *basetypes.Edge, receiverType string, methodName string, spec builtinMethodSpec) (bool, error) {
+	language := edgeLanguage(e)
+	qualName := spec.pkgName + "." + receiverType + "." + methodName
+	if strings.HasSuffix(spec.pkgName, "."+receiverType) {
+		qualName = spec.pkgName + "." + methodName
+	}
+	toNode := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: methodName, QualName: qualName,
+		PkgName: spec.pkgName, TypeName: receiverType, Language: language, IsResolved: true,
+	}
+	fallback := ctx.nodeByID[e.From]
+	if fallback == nil {
+		var err error
+		fallback, err = graph_store.ReadNodeStrict(ctx.context, r.graph, e.From)
+		if err != nil {
+			return false, err
+		}
+	}
+	// Preserve the standard-library package identity while inheriting only scope.
+	if toNode.ScopeID == "" && fallback != nil {
+		toNode.ScopeID = fallback.ScopeID
+	}
+	if toNode.ScopeID == "" && e.Meta != nil {
+		if scopeID, ok := e.Meta[basetypes.MetaScopeID].(string); ok {
+			toNode.ScopeID = scopeID
+		}
+	}
+	if language == "" && fallback != nil {
+		language = fallback.Language
+		toNode.Language = language
+	}
+	if r.matchBuiltinCall(ctx, e, language, spec.pkgName, methodName, receiverType) {
+		return true, nil
+	}
+	e.Origin = basetypes.OriginASTResolved
+	node, err := graph_store.MaterializeResolvedNode(toNode)
+	if err != nil {
+		return false, err
+	}
+	registry, _ := r.graph.(graph_store.ScopeRegistry)
+	if err := graph_store.PopulateNodeScopeContext(ctx.context, registry, node, fallback); err != nil {
+		return false, err
+	}
+	node.ModuleClass = basetypes.ModuleStandardLibrary
+	node.ResolutionState = basetypes.ResolutionExternal
+	node.DeclarationOrigin = basetypes.DeclarationSynthetic
+	node.Meta = syntheticNodeMeta(map[string]any{basetypes.MetaBuiltin: true})
+	node.InitID()
+	if err := ensureResolverNode(ctx, r.graph, node); err != nil {
+		return false, err
+	}
+	changed := queueResolverRetarget(ctx, e, node.ID)
+	if !changed {
+		if err := r.graph.PersistEdgeAttributesContext(ctx.context, e); err != nil {
+			return false, err
+		}
+		return false, nil
+	}
+	return true, nil
+}
+
+// resolveImportedCall resolves calls by structured import, reachable directory, and repository tier.
+func (r *Resolver) resolveImportedCall(ctx *ResolverContext, request resolution.Request) (bool, error) {
+	edge := request.Edge
+	target := request.Target
+	if err := r.applyImportBinding(ctx, edge, &target); err != nil {
+		return false, err
+	}
+	applyReceiverImportPath(edge, target.PkgName)
+	methodName := target.Method
+	if methodName == "" {
+		methodName = target.Name
+	}
+	if methodName == "" {
+		return false, nil
+	}
+	if edge.Kind == basetypes.EdgeCalls && receiverConstraintModeFor(ctx, edge) != receiverConstraintInactive {
+		request.Target = target
+		resolved, err := r.resolveReceiverCall(ctx, request, methodName)
+		if err != nil {
+			return false, err
+		}
+		if resolved {
+			return true, nil
+		}
+		return r.resolveUnmatchedReceiverCall(ctx, edge, target, methodName)
+	}
+	caller := request.Caller
+	candidates := filterCallCandidates(ctx, edge, ctx.nodesByName[methodName], languageHint(edge, caller))
+	if target.Language == basetypes.LanguageGo {
+		candidates = filterCandidatesByTargetKind(candidates, target.NodeKind)
+	}
+	if len(candidates) == 0 {
+		return r.resolveUnmatchedImportedSymbol(ctx, edge, target, importedSymbol{
+			name: methodName, importPath: target.PkgName, moduleClass: edge.TargetModuleClass,
+		}), nil
+	}
+	callerRepo := request.Scope.PackageName
+	if candidate := importedPathCandidate(candidates, caller, target.PkgName); candidate != nil {
+		return rewriteResolvedTarget(ctx, edge, candidate), nil
+	}
+	if candidate := reachableCandidate(candidates, ctx.reachableDirsByFile[canonicalGraphPath(callerFilePath(caller, edge))]); candidate != nil {
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "reachable_path", "resolve_imported_call_reachable_path", target.PkgName, methodName), nil
+	}
+	if candidate := repositoryCandidate(candidates, callerRepo); candidate != nil {
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "repository", "resolve_imported_call_repo_fallback", target.PkgName, methodName), nil
+	}
+	if candidate, scoped := r.workspaceCandidate(request, candidates, true); scoped && candidate != nil {
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", "resolve_imported_call_workspace", target.PkgName, methodName), nil
+	}
+	if candidate, scoped := r.workspaceCandidate(request, candidates, false); scoped {
+		if candidate == nil {
+			return false, nil
+		}
+		return annotateCandidateEvidence(edge, []*basetypes.Node{candidate}, "workspace", "resolve_imported_call_workspace_fallback", target.PkgName, methodName), nil
+	}
+	return annotateCandidateEvidence(edge, candidates, "name_or_path", "resolve_imported_call_fallback", target.PkgName, methodName), nil
+}
+
+// RebindReceiverCalls reruns receiver-based call binding after graph enrichment passes complete.
+func (r *Resolver) RebindReceiverCalls(runCtx context.Context) (int, error) {
+	if r == nil || r.graph == nil {
+		return 0, nil
+	}
+	if runCtx == nil {
+		return 0, graph_store.ErrNilContext
+	}
+	ctx, err := r.buildResolverContextInSession(runCtx)
+	if err != nil {
+		return 0, err
+	}
+	count := 0
+	var batch []graph_store.EdgeReindex
+	edges := ctx.edges
+	for _, edge := range edges {
+		if err := runCtx.Err(); err != nil {
+			return count, err
+		}
+		if edge.Kind != basetypes.EdgeCalls || !shouldResolveReceiverCall(ctx, edge) {
+			continue
+		}
+		targetName := resolvedEdgeTargetName(ctx, edge)
+		if targetName == "" {
+			targetName = basetypes.ParseUnifiedNodeID(edge.To).Method
+		}
+		if targetName == "" {
+			continue
+		}
+		oldKey := basetypes.EdgeKeyOf(edge)
+		oldTo := edge.To
+		resolved, err := r.resolveReceiverCall(ctx, newResolutionRequest(ctx, edge), targetName)
+		if err != nil {
+			return count, err
+		}
+		if !resolved {
+			continue
+		}
+		if edge.To == oldTo {
+			if err := r.graph.PersistEdgeAttributesContext(runCtx, edge); err != nil {
+				return count, err
+			}
+			continue
+		}
+		batch = append(batch, graph_store.NewEdgeReindex(edge, oldKey))
+		count++
+	}
+	if len(batch) > 0 {
+		if err := r.graph.ReindexEdgesContext(runCtx, batch); err != nil {
+			return count, err
+		}
+	}
+	return count, nil
+}
+
+// ResolvePendingDataflowFacts consumes compact parser facts without ever
+// inserting an Edge whose source is unresolved.
+func (r *Resolver) ResolvePendingDataflowFacts(ctx context.Context, facts []basetypes.DataflowFact) ([]basetypes.DataflowFact, int, error) {
+	if r == nil || r.graph == nil || len(facts) == 0 {
+		return facts, 0, nil
+	}
+	if ctx == nil {
+		return facts, 0, graph_store.ErrNilContext
+	}
+	resolverCtx, err := buildResolverContext(ctx, r.graph)
+	if err != nil {
+		return facts, 0, err
+	}
+	remaining := make([]basetypes.DataflowFact, 0, len(facts))
+	resolved := 0
+	for _, fact := range facts {
+		if err := ctx.Err(); err != nil {
+			return append(remaining, fact), resolved, err
+		}
+		pending := fact.ToEdge(fact.SourceKey)
+		if pending == nil || !basetypes.IsCanonicalUnresolvedTarget(pending.From) {
+			remaining = append(remaining, fact)
+			continue
+		}
+		name := unresolvedFromName(pending.From)
+		if name == "" {
+			remaining = append(remaining, fact)
+			continue
+		}
+		from, err := r.resolveUnresolvedFromCandidate(resolverCtx, pending, name)
+		if err != nil {
+			return append(remaining, fact), resolved, err
+		}
+		if from == "" || basetypes.IsCanonicalUnresolvedTarget(from) || resolverCtx.nodeByID[from] == nil {
+			remaining = append(remaining, fact)
+			continue
+		}
+		if basetypes.IsResolvedTarget(pending.To) && resolverCtx.nodeByID[pending.To] == nil {
+			remaining = append(remaining, fact)
+			continue
+		}
+		finalEdge := fact.ToEdge(from)
+		if finalEdge.Origin == "" {
+			finalEdge.Origin = basetypes.OriginASTResolved
+		}
+		if err := r.graph.AddEdgeContext(ctx, finalEdge); err != nil {
+			return append(remaining, fact), resolved, err
+		}
+		resolved++
+	}
+	return remaining, resolved, nil
+}
+
+func isCanonicalUnresolvedTarget(target string) bool {
+	return repoutils.IsUnresolvedTarget(target)
+}

@@ -70,6 +70,8 @@ func (idx *Indexer) ReindexFilesContext(ctx context.Context, absRoot string, fil
 		return nil, fmt.Errorf("incremental resolver: %w", err)
 	}
 	result.ResolverPassCount = report.ResolverPassCount
+	result.ResolverRun = report.ResolverRun
+	result.ResolverPipelineDuration = report.ResolverPipelineDuration
 	result.ContractMatchCount = report.ContractMatchCount
 	result.ContractCrossRepoMatchCount = report.ContractCrossRepoMatches
 

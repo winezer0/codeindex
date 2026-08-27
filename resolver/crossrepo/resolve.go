@@ -7,7 +7,6 @@ import (
 	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/codeindex/graph/repoutils"
 	"github.com/winezer0/codeindex/resolver"
-	"github.com/winezer0/codeindex/resolver/resolution"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -163,12 +162,6 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 	if len(cands) == 0 {
 		return false, nil
 	}
-	if refined, active := resolution.RefineCandidates(cands, resolution.ExistingCandidateIDs(e)); active {
-		if len(refined) == 0 {
-			return false, nil
-		}
-		cands = refined
-	}
 	if wsID != "" {
 		for _, c := range cands {
 			same, err := sameWorkspace(ctx, cr.g, c.ID, wsID)
@@ -176,9 +169,14 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 				return false, err
 			}
 			if same {
-				annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
-				if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
-					return false, err
+				result := annotateCandidateMeta(e, cands, "crossrepo_call_workspace")
+				if result.Changed {
+					if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
+						return false, err
+					}
+				}
+				if result.CandidateConflict {
+					return false, nil
 				}
 				return true, nil
 			}
@@ -186,9 +184,14 @@ func (cr *crossRepoRun) resolveCall(ctx context.Context, e *basetypes.Edge) (boo
 		return false, nil
 	}
 	if crs := cands[0]; crs != nil {
-		annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
-		if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
-			return false, err
+		result := annotateCandidateMeta(e, cands, "crossrepo_call_fallback")
+		if result.Changed {
+			if err := cr.g.PersistEdgeAttributesContext(ctx, e); err != nil {
+				return false, err
+			}
+		}
+		if result.CandidateConflict {
+			return false, nil
 		}
 		return true, nil
 	}

@@ -30,11 +30,12 @@ type Input struct {
 
 // Result represents the Phase3 resolver execution result.
 type Result struct {
-	Resolver   *resolver.Resolver
-	Resolved   int
-	Passes     []PassTiming
-	CallFilter callfilter.Stats
-	Resolution resolver.ResolutionMetrics
+	Resolver         *resolver.Resolver
+	Resolved         int
+	Passes           []PassTiming
+	CallFilter       callfilter.Stats
+	Resolution       resolver.ResolutionMetrics
+	PipelineDuration time.Duration
 }
 
 // PassTiming describes one Phase 3 resolver pass duration.
@@ -85,6 +86,7 @@ func Run(input Input) (Result, error) {
 	defer release()
 
 	result := Result{Resolver: r}
+	resolutionDuration := time.Duration(0)
 	runPass := func(name string, pass func() (int, error)) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -92,13 +94,18 @@ func Run(input Input) (Result, error) {
 		started := time.Now()
 		resolved, err := pass()
 		result.CallFilter.Merge(r.TakeCallFilterStats())
-		r.TakeResolutionMetrics()
 		if err != nil {
 			return err
 		}
 		result.Resolved += resolved
 		result.Passes = append(result.Passes, PassTiming{Name: name, Elapsed: time.Since(started), Resolved: resolved})
 		return nil
+	}
+	runResolver := func() (int, error) {
+		run, err := r.ResolveAllResult(ctx)
+		resolutionDuration += run.Metrics.ResolutionDuration
+		result.Resolution = run.Metrics
+		return run.Resolved, err
 	}
 	runPendingDataflow := func(name string) error {
 		if input.PendingDataflow == nil || !input.PendingDataflow.HasPending() {
@@ -114,16 +121,16 @@ func Run(input Input) (Result, error) {
 		name string
 		pass func() (int, error)
 	}{
-		{"resolve_unresolved", func() (int, error) { return r.ResolveAll(ctx) }},
+		{"resolve_unresolved", runResolver},
 		{"materialize_params", func() (int, error) { return 0, dataflow.MaterializeParams(ctx, input.Graph) }},
 		{"infer_implements", func() (int, error) { return r.InferImplements(ctx) }},
 		{"bind_bare_names", func() (int, error) { return r.BindBareNames(ctx) }},
 		{"rebind_receivers", func() (int, error) { return r.RebindReceivers(ctx) }},
 		{"synthesize_external_calls", func() (int, error) { return r.SynthesizeExternalCalls(ctx) }},
-		{"resolve_post_external_calls", func() (int, error) { return r.ResolveAll(ctx) }},
+		{"resolve_post_external_calls", runResolver},
 		{"rebind_receiver_calls", func() (int, error) { return r.RebindReceiverCalls(ctx) }},
 		{"normalize_external_call_provenance", func() (int, error) { return r.NormalizeExternalCallProvenance(ctx) }},
-		{"resolve_post_rebind", func() (int, error) { return r.ResolveAll(ctx) }},
+		{"resolve_post_rebind", runResolver},
 		{"resolve_language_builtins", func() (int, error) {
 			resolved, stats, err := passes.ResolveLanguageBuiltinsWithFilter(ctx, r.Graph(), filter)
 			result.CallFilter.Merge(stats)
@@ -166,10 +173,11 @@ func Run(input Input) (Result, error) {
 	if err := normalizeFinalEdgeConfidence(ctx, input.Graph); err != nil {
 		return result, err
 	}
-	result.Resolution, err = resolver.MeasureResolutionMetrics(ctx, input.Graph, time.Since(pipelineStarted))
+	result.Resolution, err = resolver.MeasureResolutionMetrics(ctx, input.Graph, resolutionDuration)
 	if err != nil {
 		return result, err
 	}
+	result.PipelineDuration = time.Since(pipelineStarted)
 	if result.CallFilter.FilteredCallsTotal > 0 {
 		zaplogs.Debugf("Filtered low-value calls: calls=%d related_edges=%d cleanup_skipped=%d", result.CallFilter.FilteredCallsTotal, result.CallFilter.FilteredRelatedEdgesTotal, result.CallFilter.CleanupSkipped)
 	}
@@ -278,5 +286,8 @@ func RunCrossRepoFinalize(input Input) (Result, error) {
 	if err != nil {
 		return Result{Resolver: input.Resolver, Resolved: total}, err
 	}
-	return Result{Resolver: input.Resolver, Resolved: total, Resolution: metrics}, nil
+	return Result{
+		Resolver: input.Resolver, Resolved: total, Resolution: metrics,
+		PipelineDuration: time.Since(pipelineStarted),
+	}, nil
 }

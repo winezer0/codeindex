@@ -323,6 +323,8 @@ func (idx *Indexer) indexPrecontext(ctx context.Context, pc *precontext.Context,
 			return nil, fmt.Errorf("phase3 resolve: %w", err)
 		}
 		res.ResolverPassCount = phase3Report.ResolverPassCount
+		res.ResolverRun = phase3Report.ResolverRun
+		res.ResolverPipelineDuration = phase3Report.ResolverPipelineDuration
 		res.ContractMatchCount = phase3Report.ContractMatchCount
 		res.ContractCrossRepoMatchCount = phase3Report.ContractCrossRepoMatches
 		res.UnresolvedDataflowFacts = phase3Report.UnresolvedDataflowFacts

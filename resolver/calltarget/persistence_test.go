@@ -1,0 +1,114 @@
+package calltarget
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+
+	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
+
+	"github.com/winezer0/codeindex/graph/graph_sqlite"
+	"github.com/winezer0/parser/basetypes"
+)
+
+func TestResolveAllPersistsParserMetaCleanup(t *testing.T) {
+	ctx := context.Background()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "resolver.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	edge := &basetypes.Edge{
+		From: "caller", To: "target", Kind: basetypes.EdgeCalls,
+		Origin: basetypes.OriginASTResolved,
+		Meta: map[string]any{
+			basetypes.MetaResolverReason: basetypes.ResolverReasonCrossFileOrDynamic,
+		},
+	}
+	if err := store.AddBatchContext(ctx, []*basetypes.Node{
+		makeNode("caller", basetypes.KindFunction, "Caller", "main.go", "pkg"),
+		makeNode("target", basetypes.KindFunction, "Target", "target.go", "pkg"),
+	}, []*basetypes.Edge{edge}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(store).ResolveAllResult(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := graph_testutil.OutEdges(t, ctx, store, "caller")[0]
+	if _, ok := got.Meta[basetypes.MetaResolverReason]; ok {
+		t.Fatalf("persisted edge retained resolver reason: %v", got.Meta)
+	}
+}
+
+func TestBuiltinNodePersistsConcreteKindAndMarker(t *testing.T) {
+	ctx := context.Background()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "builtin.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	nodeID := basetypes.ToNode{
+		NodeKind: basetypes.KindMethod, Name: "Query", Method: "Query",
+		TypeName: "Request", Language: basetypes.LanguageGo, IsResolved: true,
+	}.ToNodeID()
+	node := &basetypes.Node{
+		ID: nodeID, Kind: basetypes.KindMethod, Name: "Query",
+		TypeName: "Request", Language: basetypes.LanguageGo,
+		ModuleClass: basetypes.ModuleStandardLibrary, ResolutionState: basetypes.ResolutionExternal, Meta: map[string]any{basetypes.MetaBuiltin: true},
+	}
+	if err := store.AddNodeContext(ctx, node); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.GetNodeContext(ctx, nodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.Kind != basetypes.KindMethod || got.Meta[basetypes.MetaBuiltin] != true {
+		t.Fatalf("persisted builtin node = %#v", got)
+	}
+}
+
+func TestResolveAllPersistsSameTargetDataflowPromotion(t *testing.T) {
+	ctx := context.Background()
+	store, err := graph_sqlite.Open(filepath.Join(t.TempDir(), "dataflow.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	targetID := basetypes.ToNode{NodeKind: basetypes.KindMethod, Name: "exec", Method: "exec", PkgName: "common", TypeName: "Parent", IsResolved: true}.ToNodeID()
+	argCall := &basetypes.Edge{
+		From: "caller", To: targetID, Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 10,
+		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginASTResolved,
+	}
+	arg := &basetypes.Edge{
+		From: "argument", To: targetID, Kind: basetypes.EdgeArgOf, SourceFile: "main.go", Line: 10,
+		Origin: basetypes.OriginTextMatched,
+	}
+	returnCall := &basetypes.Edge{
+		From: "caller", To: "return-target", Kind: basetypes.EdgeCalls, SourceFile: "main.go", Line: 20,
+		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal, Origin: basetypes.OriginASTResolved,
+	}
+	result := &basetypes.Edge{
+		From: "return-target", To: "result", Kind: basetypes.EdgeReturnsTo, SourceFile: "main.go", Line: 20,
+		Origin: basetypes.OriginTextMatched,
+	}
+	if err := store.AddBatchContext(ctx, []*basetypes.Node{
+		makeNode("caller", basetypes.KindFunction, "Caller", "main.go", "pkg"),
+		makeNode(targetID, basetypes.KindMethod, "exec", "target.go", "pkg"),
+		makeNode("return-target", basetypes.KindMethod, "ReturnTarget", "target.go", "pkg"),
+		makeNode("argument", basetypes.KindLocal, "argument", "main.go", "pkg"),
+		makeNode("result", basetypes.KindLocal, "result", "main.go", "pkg"),
+	}, []*basetypes.Edge{argCall, arg, returnCall, result}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := New(store).ResolveAllResult(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range []string{"argument", "return-target"} {
+		got := graph_testutil.OutEdges(t, ctx, store, from)[0]
+		if got.TargetModuleClass != basetypes.ModuleDependency || got.ResolutionState != basetypes.ResolutionExternal || got.Origin != basetypes.OriginASTResolved {
+			t.Fatalf("persisted dataflow promotion for %s = %#v", from, got)
+		}
+	}
+}

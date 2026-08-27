@@ -494,9 +494,9 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 		}
 	}
 	r := resolver.New(resolverGraph)
-	resolverStats, err := r.ResolveAll(context.Background())
+	resolverStats, err := r.ResolveAllResult(context.Background())
 	require.NoError(t, err)
-	require.NotNil(t, resolverStats)
+	require.GreaterOrEqual(t, resolverStats.Resolved, 0)
 	finalEdges := indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), resolverGraph))
 
 	diff := indexerGoDiffEdges(resolvedEdges, finalEdges)
@@ -507,7 +507,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 	indexerGoWriteArtifacts(t, outDir, resolvedEdges, finalEdges, diff, summary)
 
 	t.Logf("resolver delta added edges: %d, removed edges: %d, upgraded edges: %d", len(diff.Added), len(diff.Removed), len(diff.Updated))
-	t.Logf("resolver stats: resolved=%d", resolverStats)
+	t.Logf("resolver stats: resolved=%d", resolverStats.Resolved)
 	for _, s := range summary {
 		t.Logf("SUMMARY: kind=%s added=%d removed=%d upgraded=%d", s.Kind, s.Added, s.Removed, s.Updated)
 	}

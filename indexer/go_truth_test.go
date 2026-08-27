@@ -194,7 +194,7 @@ func requireTruthRelation(t *testing.T, graph graph_store.Store, expected truthR
 		callsite = append(callsite, edge)
 	}
 	require.Len(t, callsite, 1, "%s must have one complete callsite target; outgoing=%v", expected.name, truthEdgeSummaries(graph_testutil.OutEdges(t, context.Background(), graph, from.ID)))
-	require.Equal(t, to.ID, callsite[0].To, "imports=%v", truthImportSummaries(graph_testutil.AllEdges(t, context.Background(), graph), from.FilePath))
+	require.Equal(t, to.ID, callsite[0].To, "call=%#v imports=%v", callsite[0], truthImportSummaries(graph_testutil.AllEdges(t, context.Background(), graph), from.FilePath))
 	require.Equal(t, expected.origin, callsite[0].Origin)
 	require.False(t, basetypes.IsExternalEdge(callsite[0]))
 	for _, forbidden := range expected.forbidden {

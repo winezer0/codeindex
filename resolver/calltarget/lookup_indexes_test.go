@@ -1,0 +1,213 @@
+package calltarget
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/winezer0/codeindex/graph/graph_memory"
+	"github.com/winezer0/codeindex/graph/graph_store"
+	"github.com/winezer0/codeindex/scope"
+	"github.com/winezer0/parser/basetypes"
+)
+
+// TestBuildReachabilityIndexExpandsLocalModule verifies that local namespace modules make their directories visible to importers.
+func TestBuildReachabilityIndexExpandsLocalModule(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "member", Kind: basetypes.KindFile, FilePath: "common/member.cs"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "common-module", Kind: basetypes.KindModule, PkgName: "common", ModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{
+		From: "caller", To: "common-module", Kind: basetypes.EdgeImports,
+		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, SourceFile: "src/main.cs",
+	})
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+
+	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
+	assert.True(t, reachable)
+}
+
+// TestBuildReachabilityIndexExpandsLocalMissModule 验证本地未命中模块仍提供目录可达性，入参为测试上下文，返回值为空�?
+func TestBuildReachabilityIndexExpandsLocalMissModule(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "src/main.cs"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "member", Kind: basetypes.KindFile, FilePath: "common/member.cs"})
+	module := basetypes.ToNode{
+		NodeKind: basetypes.KindModule, Name: "common", PkgName: "common", ImportType: basetypes.ImportTypePackage, IsResolved: true,
+	}
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: module.ToNodeID(), Kind: basetypes.KindModule, PkgName: "common", ResolutionState: basetypes.ResolutionMissing})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{
+		From: "caller", To: module.ToNodeID(), Kind: basetypes.EdgeImports,
+		ResolutionState: basetypes.ResolutionMissing, SourceFile: "src/main.cs",
+	})
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+
+	_, reachable := ctx.reachableDirsByFile["src/main.cs"]["common"]
+	assert.True(t, reachable)
+}
+
+// TestBuildReachabilityIndexNormalizesImportedDirectory verifies that imported directory keys use forward slashes uniformly across platforms.
+func TestBuildReachabilityIndexNormalizesImportedDirectory(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFile, FilePath: "cmd/main.go"})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service", Kind: basetypes.KindFile, FilePath: "internal/service/service.go"})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{
+		From: "caller", To: "service", Kind: basetypes.EdgeImports,
+		ResolutionState: basetypes.ResolutionUnresolved, ResolutionEvidence: basetypes.EvidenceExplicitImport, SourceFile: "cmd/main.go",
+	})
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+
+	_, reachable := ctx.reachableDirsByFile["cmd/main.go"]["internal/service"]
+	assert.True(t, reachable)
+}
+
+// TestBuildResolverContextOrdersCandidates verifies resolver selection does not depend on insertion order.
+func TestBuildResolverContextOrdersCandidates(t *testing.T) {
+	store := graph_memory.New()
+	store.AddBatchContext(context.Background(),
+		[]*basetypes.Node{
+			{ID: "candidate-c", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/c.go"},
+			{ID: "candidate-a", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/a.go"},
+			{ID: "candidate-b", Kind: basetypes.KindFunction, Name: "Run", FilePath: "pkg/b.go"},
+			{ID: "file-z", Kind: basetypes.KindFile, FilePath: "pkg/shared.go"},
+			{ID: "file-a", Kind: basetypes.KindFile, FilePath: "pkg/shared.go"},
+		},
+		nil,
+	)
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+	got := make([]string, 0, len(ctx.nodesByName["Run"]))
+	for _, node := range ctx.nodesByName["Run"] {
+		got = append(got, node.ID)
+	}
+	if want := []string{"candidate-a", "candidate-b", "candidate-c"}; !slicesEqual(got, want) {
+		t.Fatalf("candidate order = %v, want %v", got, want)
+	}
+	if got := ctx.fileByPath["pkg/shared.go"].ID; got != "file-a" {
+		t.Fatalf("duplicate file selection = %q, want file-a", got)
+	}
+}
+
+func slicesEqual(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for i := range left {
+		if left[i] != right[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// TestBuildReachabilityIndexRecordsImportedSymbolAlias verifies that imported symbol aliases can restore original names.
+func TestBuildReachabilityIndexRecordsImportedSymbolAlias(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: "service.ts"})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{
+		Kind: basetypes.EdgeImports, SourceFile: "main.ts", Alias: "runService", To: "service-file",
+		TargetModuleClass: basetypes.ModuleDependency, ResolutionState: basetypes.ResolutionExternal,
+		Meta: map[string]any{
+			basetypes.MetaImportedName: "execute",
+			basetypes.MetaImportPath:   "external-sdk",
+		},
+	})
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+
+	got, ok := ctx.importedSymbol("main.ts", "runService")
+	assert.True(t, ok)
+	assert.Equal(t, importedSymbol{
+		localName: "runService", name: "execute", importPath: "external-sdk",
+		declaredPackageName: basetypes.ParseUnifiedNodeID("service-file").PkgName,
+		targetFileID:        "service-file", origin: basetypes.OriginASTResolved,
+		moduleClass:     basetypes.ModuleDependency,
+		resolutionState: basetypes.ResolutionExternal,
+	}, got)
+	_, ok = ctx.importedSymbol("main.ts", "other")
+	assert.False(t, ok)
+}
+
+// TestImportBindingLookupUsesScopeAndFile verifies that identical file paths in different scopes do not share aliases.
+func TestImportBindingLookupUsesScopeAndFile(t *testing.T) {
+	store := graph_memory.New()
+	first := testResolverImportScope(t, "workspace-a", "repo-a", "project")
+	second := testResolverImportScope(t, "workspace-b", "repo-b", "project")
+	fileA := canonicalScopedNode(&basetypes.Node{ID: "file-a", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: first.WorkspaceID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, ScopeID: first.ScopeID})
+	fileB := canonicalScopedNode(&basetypes.Node{ID: "file-b", Kind: basetypes.KindFile, FilePath: "main.ts", WorkspaceID: second.WorkspaceID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, ScopeID: second.ScopeID})
+	store.AddBatchContext(context.Background(), []*basetypes.Node{
+		fileA,
+		fileB,
+	}, nil)
+	bindings := []graph_store.ImportBinding{
+		{WorkspaceID: first.WorkspaceID, ScopeID: first.ScopeID, RepoPrefix: first.RepoPrefix, ProjectID: first.ProjectID, FilePath: "main.ts", ImportPath: "pkg/a", LocalName: "shared", ImportedName: "shared"},
+		{WorkspaceID: second.WorkspaceID, ScopeID: second.ScopeID, RepoPrefix: second.RepoPrefix, ProjectID: second.ProjectID, FilePath: "main.ts", ImportPath: "pkg/b", LocalName: "shared", ImportedName: "shared"},
+	}
+	if err := store.ReplaceImportBindingsInScopeContext(context.Background(), first, "main.ts", bindings[:1]); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ReplaceImportBindingsInScopeContext(context.Background(), second, "main.ts", bindings[1:]); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+	firstEdge := &basetypes.Edge{From: fileA.ID, SourceFile: "main.ts"}
+	secondEdge := &basetypes.Edge{From: fileB.ID, SourceFile: "main.ts"}
+	got, ok := ctx.importedSymbolForEdge(firstEdge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/a", got.importPath)
+	got, ok = ctx.importedSymbolForEdge(secondEdge, "shared")
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/b", got.importPath)
+}
+
+// TestPersistedImportBindingsPreferUserConfiguration verifies first-write selection follows storage priority.
+func TestPersistedImportBindingsPreferUserConfiguration(t *testing.T) {
+	ctx := &ResolverContext{importAliasesByFile: make(map[importBindingFileKey]map[string]importedSymbol)}
+	user := graph_store.ImportBinding{ScopeID: "scope", FilePath: "main.ts", ImportPath: "pkg/configured", LocalName: "shared", ImportedName: "shared", ResolutionSource: basetypes.ImportBindingSourceUserConfig}
+	parser := user
+	parser.ImportPath = "pkg/parser"
+	parser.ResolutionSource = basetypes.ImportBindingSourceParserHeuristic
+	ctx.addPersistedImportBindings([]graph_store.ImportBinding{user, parser})
+
+	got, ok := ctx.importAliasesByFile[importBindingFileKey{scopeID: "scope", filePath: "main.ts"}]["shared"]
+	assert.True(t, ok)
+	assert.Equal(t, "pkg/configured", got.importPath)
+}
+
+func testResolverImportScope(t *testing.T, workspaceID, repoPrefix, projectID string) scope.CodeScope {
+	t.Helper()
+	scopeID, err := scope.BuildScopeID(workspaceID, repoPrefix, projectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scope.CodeScope{WorkspaceID: workspaceID, RepoPrefix: repoPrefix, ProjectID: projectID, ScopeID: scopeID}
+}
+
+// TestResolverCanonicalizesMixedSeparators verifies that import and type indexes use one logical path key.
+func TestResolverCanonicalizesMixedSeparators(t *testing.T) {
+	store := graph_memory.New()
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "service-file", Kind: basetypes.KindFile, FilePath: `pkg\service.ts`})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "widget", Kind: basetypes.KindType, Name: "Widget", FilePath: `pkg\service.ts`})
+	store.AddNodeContext(context.Background(), &basetypes.Node{ID: "caller", Kind: basetypes.KindFunction, Name: "main", FilePath: `src\main.ts`})
+	store.AddEdgeContext(context.Background(), &basetypes.Edge{
+		From: "caller", To: "service-file", Kind: basetypes.EdgeImports, SourceFile: "src/main.ts",
+		TargetModuleClass: basetypes.ModuleLocalProject, ResolutionState: basetypes.ResolutionResolved, Alias: "Widget",
+		Meta: map[string]any{basetypes.MetaImportedName: "Widget", basetypes.MetaImportPath: "pkg"},
+	})
+	call := basetypes.MakeEdge("caller", basetypes.ToNode{
+		NodeKind: basetypes.KindType, Name: "Widget", Language: basetypes.LanguageTypeScript,
+	}, basetypes.EdgeInstantiates, `src\main.ts`, 3)
+	store.AddEdgeContext(context.Background(), call)
+
+	ctx := mustBuildResolverContext(t, context.Background(), store)
+	if !mustResolveEdge(t, New(store), ctx, call) {
+		t.Fatal("expected mixed-separator constructor import to resolve")
+	}
+	if call.To != "widget" {
+		t.Fatalf("constructor target = %q, want widget", call.To)
+	}
+}

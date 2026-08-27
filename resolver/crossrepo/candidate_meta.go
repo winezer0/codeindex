@@ -6,20 +6,22 @@ import (
 )
 
 // annotateCandidateMeta records candidate set metadata for low-confidence cross-repo candidate resolution.
-func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) {
+func annotateCandidateMeta(e *basetypes.Edge, candidates []*basetypes.Node, source string) resolution.ApplyResult {
 	if e == nil {
-		return
+		return resolution.ApplyResult{}
 	}
 	inputs := make([]resolution.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		inputs = append(inputs, resolution.Candidate{Node: candidate, MatchType: "cross_repo_candidate", Reason: source})
 	}
 	if len(inputs) == 0 {
-		return
+		return resolution.ApplyResult{}
 	}
 	origin := e.Origin
 	if origin == "" {
 		origin = basetypes.OriginTextMatched
 	}
-	resolution.CandidateDecision(inputs, basetypes.EvidenceWorkspaceIndex|basetypes.EvidenceHeuristic, origin, source).Apply(e)
+	decision := resolution.CandidateDecision(inputs, basetypes.EvidenceWorkspaceIndex|basetypes.EvidenceHeuristic, origin, basetypes.ResolverReasonAmbiguousFallback)
+	decision.Source = source
+	return decision.Apply(e)
 }

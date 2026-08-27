@@ -2,7 +2,6 @@
 package resolution
 
 import (
-	"github.com/winezer0/codeindex/graph/graph_store"
 	"github.com/winezer0/parser/basetypes"
 )
 
@@ -28,17 +27,29 @@ type CallShape struct {
 	ArgCount *basetypes.ArityRange
 }
 
+// ImportConstraint records the import facts needed by call-target resolution.
+type ImportConstraint struct {
+	LocalName           string
+	ImportedName        string
+	ImportPath          string
+	DeclaredPackageName string
+	TargetFileID        string
+	BindingKind         string
+	ResolutionSource    string
+	Origin              string
+	ModuleClass         basetypes.ModuleClass
+	ResolutionState     basetypes.ResolutionState
+}
+
 // Request is the runtime-only input to candidate providers and adjudicators.
 type Request struct {
-	Edge    *basetypes.Edge
-	Caller  *basetypes.Node
-	Target  basetypes.ToNode
-	Binding *graph_store.ImportBinding
-	// BindingTargetID is the runtime-only canonical file target for local imports.
-	BindingTargetID string
-	Receiver        ReceiverConstraint
-	Scope           Scope
-	Call            CallShape
+	Edge     *basetypes.Edge
+	Caller   *basetypes.Node
+	Target   basetypes.ToNode
+	Import   *ImportConstraint
+	Receiver ReceiverConstraint
+	Scope    Scope
+	Call     CallShape
 }
 
 // Candidate carries one canonical target and the evidence that admitted it.
@@ -52,10 +63,24 @@ type Candidate struct {
 
 // Decision is the single runtime output contract for resolved and unresolved candidate sets.
 type Decision struct {
-	State      basetypes.ResolutionState
-	Target     *basetypes.Node
-	Candidates []Candidate
-	Evidence   basetypes.ResolutionEvidence
-	Origin     string
-	Reason     string
+	State          basetypes.ResolutionState
+	Target         *basetypes.Node
+	Candidates     []Candidate
+	Evidence       basetypes.ResolutionEvidence
+	Origin         string
+	Reason         string
+	Source         string
+	CandidateTotal int
+	Truncated      bool
+	AllowExpansion bool
+}
+
+// ApplyResult describes the persisted edge effects of one decision.
+type ApplyResult struct {
+	Changed           bool
+	StateChanged      bool
+	TargetChanged     bool
+	MetadataChanged   bool
+	NeedsReindex      bool
+	CandidateConflict bool
 }
