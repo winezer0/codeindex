@@ -1513,6 +1513,7 @@ incomplete evidence rather than an unreachable or safe conclusion.
 
 - `ResolutionStates` and `IsResolutionState` expose the complete resolved/candidate/unresolved query contract without requiring callers to repeat wire strings.
 - The state list is returned as a fresh slice and covered by an exact contract test.
+- Unknown State and Origin selectors now survive adapter conversion and produce stable graph-query diagnostics instead of being silently ignored.
 
 ## 2026-08-27：路由查询契约补全
 

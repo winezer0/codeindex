@@ -72,6 +72,8 @@ const (
 	ReasonRelationKind      = "relation_kind"
 	DiagnosticUnknownFamily = "unknown_relation_family"
 	DiagnosticEmptyFamily   = "empty_relation_family"
+	DiagnosticUnknownOrigin = "unknown_origin"
+	DiagnosticUnknownState  = "unknown_resolution_state"
 )
 
 // FilterEdges filters the given edge collection while preserving original order.
@@ -125,16 +127,16 @@ func ExpandedKinds(opts FilterOptions) []basetypes.EdgeKind {
 	return result
 }
 
-// ValidateOptions reports unknown and empty relation-family selectors.
+// ValidateOptions reports unsupported relation and confidence selectors.
 func ValidateOptions(opts FilterOptions) []Diagnostic {
+	result := validateConfidenceFilter(opts.Confidence)
 	if len(opts.AllowedFamilies) == 0 {
-		return nil
+		return result
 	}
 	known := make(map[basetypes.RelationFamily]struct{}, len(basetypes.KnownRelationFamilies()))
 	for _, family := range basetypes.KnownRelationFamilies() {
 		known[family] = struct{}{}
 	}
-	var result []Diagnostic
 	for _, family := range uniqueFamilies(opts.AllowedFamilies) {
 		if _, ok := known[family]; !ok {
 			result = append(result, Diagnostic{
@@ -148,6 +150,26 @@ func ValidateOptions(opts FilterOptions) []Diagnostic {
 			Code:    DiagnosticEmptyFamily,
 			Message: "relation family selection expanded to no edge kinds", Count: 1,
 		})
+	}
+	return result
+}
+
+func validateConfidenceFilter(filter ConfidenceFilter) []Diagnostic {
+	var result []Diagnostic
+	for _, origin := range uniqueFilterStrings(filter.Origins) {
+		if !basetypes.IsKnownOrigin(origin) {
+			result = append(result, Diagnostic{Code: DiagnosticUnknownOrigin, Message: fmt.Sprintf("edge origin %q is not supported", origin), Count: 1})
+		}
+	}
+	seenStates := make(map[ResolutionState]struct{}, len(filter.States))
+	for _, state := range filter.States {
+		if _, exists := seenStates[state]; exists {
+			continue
+		}
+		seenStates[state] = struct{}{}
+		if !IsResolutionState(state) {
+			result = append(result, Diagnostic{Code: DiagnosticUnknownState, Message: fmt.Sprintf("resolution state %q is not supported", state), Count: 1})
+		}
 	}
 	return result
 }
@@ -211,6 +233,19 @@ func uniqueFamilies(values []basetypes.RelationFamily) []basetypes.RelationFamil
 	result := make([]basetypes.RelationFamily, 0, len(values))
 	for _, value := range values {
 		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	return result
+}
+
+func uniqueFilterStrings(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		if _, exists := seen[value]; exists {
 			continue
 		}
 		seen[value] = struct{}{}

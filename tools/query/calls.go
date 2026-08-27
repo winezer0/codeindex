@@ -364,10 +364,7 @@ func (s *Service) TraceCallPath(ctx context.Context, req toolscontract.CallPathR
 func toGraphQueryConfidence(filter toolscontract.ConfidenceFilter) graphquery.ConfidenceFilter {
 	result := graphquery.ConfidenceFilter{Origins: append([]string(nil), filter.Origins...)}
 	for _, state := range filter.States {
-		switch graphquery.ResolutionState(state) {
-		case graphquery.StateResolved, graphquery.StateCandidate, graphquery.StateUnresolved:
-			result.States = append(result.States, graphquery.ResolutionState(state))
-		}
+		result.States = append(result.States, graphquery.ResolutionState(state))
 	}
 	return result
 }

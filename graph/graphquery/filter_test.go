@@ -67,6 +67,17 @@ func TestValidateOptionsReportsUnknownFamilyWithoutBroadeningFilter(t *testing.T
 	assert.Empty(t, FilterEdges([]*basetypes.Edge{{From: "a", To: "b", Kind: basetypes.EdgeCalls}}, opts))
 }
 
+func TestValidateOptionsReportsUnknownConfidenceSelectors(t *testing.T) {
+	diagnostics := ValidateOptions(FilterOptions{Confidence: ConfidenceFilter{
+		Origins: []string{basetypes.OriginASTResolved, "unsupported", "unsupported"},
+		States:  []ResolutionState{StateResolved, ResolutionState("invalid"), ResolutionState("invalid")},
+	}})
+	assert.Equal(t, []Diagnostic{
+		{Code: DiagnosticUnknownOrigin, Message: `edge origin "unsupported" is not supported`, Count: 1},
+		{Code: DiagnosticUnknownState, Message: `resolution state "invalid" is not supported`, Count: 1},
+	}, diagnostics)
+}
+
 func TestEvaluateUsesOriginAllowlist(t *testing.T) {
 	edge := &basetypes.Edge{From: "a", To: "b", Kind: basetypes.EdgeCalls, Origin: basetypes.OriginASTInferred}
 	assert.True(t, Evaluate(edge, FilterOptions{Confidence: ConfidenceFilter{Origins: []string{basetypes.OriginASTInferred}}}).Allowed)
