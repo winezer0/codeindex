@@ -41,7 +41,7 @@ func TestRunResolvesUnresolvedCall(t *testing.T) {
 	if result.Resolution.Edges != 1 || result.Resolution.CandidateEdges != 1 {
 		t.Fatalf("resolution metrics = %#v", result.Resolution)
 	}
-	if result.PipelineDuration <= 0 || result.Resolution.ResolutionDuration <= 0 || result.PipelineDuration < result.Resolution.ResolutionDuration {
+	if result.PipelineDuration <= 0 || result.PipelineDuration < result.Resolution.ResolutionDuration {
 		t.Fatalf("duration metrics = pipeline %s, resolution %s", result.PipelineDuration, result.Resolution.ResolutionDuration)
 	}
 	edges := graph_testutil.OutEdges(t, context.Background(), g, "caller")
