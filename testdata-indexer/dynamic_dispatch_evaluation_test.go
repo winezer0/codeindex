@@ -155,7 +155,7 @@ func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 		})
 	}
 
-	outDir := filepath.Join(codeindexRoot, "testdata-indexer", "reports")
+	outDir := filepath.Join(codeindexRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 	raw, err := json.MarshalIndent(results, "", "  ")
 	require.NoError(t, err)

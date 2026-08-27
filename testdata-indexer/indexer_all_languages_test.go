@@ -332,7 +332,7 @@ func TestIndexer_AllLanguages(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join(".."))
 	require.NoError(t, err)
 
-	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
+	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 
 	for _, tc := range allLangTestCases() {

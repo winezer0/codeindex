@@ -241,7 +241,7 @@ func writeBusinessChainReport(t *testing.T, codeindexRoot string, results []busi
 	t.Helper()
 	raw, err := json.MarshalIndent(results, "", "  ")
 	require.NoError(t, err)
-	outDir := filepath.Join(codeindexRoot, "testdata-indexer", "reports")
+	outDir := filepath.Join(codeindexRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(outDir, "business-chain-evaluation.json"), raw, 0o644))
 }

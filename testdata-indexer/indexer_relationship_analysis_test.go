@@ -99,7 +99,7 @@ func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
 	require.Greater(t, report.Coverage.Edges, 0)
 	require.NotEmpty(t, report.Queries)
 
-	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
+	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
 	require.NoError(t, os.MkdirAll(outDir, 0o755))
 	raw, err := json.MarshalIndent(report, "", "  ")
 	require.NoError(t, err)

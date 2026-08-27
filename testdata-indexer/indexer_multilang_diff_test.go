@@ -31,7 +31,7 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 		t.Skip("skipping multi-language indexer fixture in short mode")
 	}
 	repoRoot := indexerGoRepoRootDir(t)
-	outDir := filepath.Join(repoRoot, "testdata-indexer", "reports")
+	outDir := filepath.Join(repoRoot, "testdata-indexer-results")
 
 	cases := []parserResolverDiffCase{
 		{name: "c", dir: "c", language: basetypes.LanguageC},
