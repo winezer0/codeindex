@@ -2,8 +2,6 @@ package indexer_test
 
 import (
 	"context"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -92,9 +90,7 @@ func hasCallBoundary(graph graph_store.Store, fromID, importPath, symbol string)
 
 func crossFileFixturePath(t *testing.T) string {
 	t.Helper()
-	_, file, _, ok := runtime.Caller(0)
-	require.True(t, ok)
-	return filepath.Join(filepath.Dir(file), "..", "testdata/crossfile")
+	return otherFixturePath("crossfile")
 }
 
 func findNodes(graph graph_store.Store, name string) []*basetypes.Node {

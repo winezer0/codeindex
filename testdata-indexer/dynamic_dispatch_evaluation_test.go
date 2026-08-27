@@ -139,11 +139,10 @@ func TestIndexer_DynamicDispatchEvaluation(t *testing.T) {
 		t.Skip("skipping real dynamic dispatch evaluation in short mode")
 	}
 	codeindexRoot := indexerGoRepoRootDir(t)
-	testdataRoot := filepath.Join(filepath.Dir(codeindexRoot), "mgsast", "testdata")
 	results := make([]dynamicEvaluationResult, 0, len(dynamicEvaluationCases()))
 	for _, tc := range dynamicEvaluationCases() {
 		t.Run(tc.Name, func(t *testing.T) {
-			absRoot := filepath.Join(testdataRoot, tc.Dir)
+			absRoot := fixturePath(tc.Dir)
 			result := collectDynamicEvaluationResult(t, tc, absRoot)
 			require.Zero(t, result.FailedFiles, "real testdata must not have failed files")
 			require.Equal(t, tc.ExpectedDynamicEdges, result.Dynamic.DynamicEdgeCount, "dynamic edge count")

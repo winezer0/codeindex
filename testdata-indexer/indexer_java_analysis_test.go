@@ -113,9 +113,7 @@ func indexerDumpEdges(t *testing.T, edges []*basetypes.Edge) {
 // TestIndexer_Java_CallGraph runs the full IndexCtx pipeline to analyze Java testdata,
 // outputs classified statistics and resolution results of all edges, with no hard assertions (records analysis findings only).
 func TestIndexer_Java_CallGraph(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-	absRoot := filepath.Join(repoRoot, "testdata", "java")
+	absRoot := easyFixturePath("java")
 
 	edges, _ := indexerJavaAnalyze(t, absRoot)
 

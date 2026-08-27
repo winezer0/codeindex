@@ -9,7 +9,7 @@ import (
 )
 
 func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
-	root := filepath.Join(filepath.Dir(indexerGoRepoRootDir(t)), "mgsast", "testdata", "ts-backend")
+	root := otherFixturePath("ts-backend")
 	edges, nodes, _, _, _, failed, _, _ := indexerRun(t, root)
 	require.Zero(t, failed)
 
@@ -42,7 +42,7 @@ func TestIndexer_DynamicDispatchTypeScriptMultiCandidate(t *testing.T) {
 }
 
 func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
-	root := filepath.Join(filepath.Dir(indexerGoRepoRootDir(t)), "mgsast", "testdata", "ts-import-dispatch")
+	root := otherFixturePath("ts-import-dispatch")
 	edges, nodes, _, _, _, failed, _, _ := indexerRun(t, root)
 	require.Zero(t, failed)
 
@@ -72,7 +72,7 @@ func TestIndexer_DynamicDispatchTypeScriptImportedCandidate(t *testing.T) {
 }
 
 func TestIndexer_DynamicDispatchTypeScriptShadowedImportHasNoCandidate(t *testing.T) {
-	root := filepath.Join(filepath.Dir(indexerGoRepoRootDir(t)), "mgsast", "testdata", "ts-import-shadow")
+	root := otherFixturePath("ts-import-shadow")
 	edges, _, _, _, _, failed, _, _ := indexerRun(t, root)
 	require.Zero(t, failed)
 

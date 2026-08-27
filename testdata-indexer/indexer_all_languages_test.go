@@ -338,7 +338,7 @@ func TestIndexer_AllLanguages(t *testing.T) {
 	for _, tc := range allLangTestCases() {
 		t.Run(tc.Name, func(t *testing.T) {
 			langStart := time.Now()
-			absRoot := filepath.Join(repoRoot, "testdata", tc.Dir)
+			absRoot := easyFixturePath(tc.Dir)
 			edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, timings := indexerRun(t, absRoot)
 
 			assertLanguageSupportStatus(t, tc, absRoot, fileCount, nodeCount, edgeCount)

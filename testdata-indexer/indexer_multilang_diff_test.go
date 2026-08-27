@@ -49,10 +49,10 @@ func TestIndexer_MultiLanguage_DeltaEdges(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			parserGraph := graph_memory.New()
-			parseTestdataLanguage(t, parserGraph, filepath.Join(repoRoot, "testdata", tc.dir), tc.language)
+			parseTestdataLanguage(t, parserGraph, easyFixturePath(tc.dir), tc.language)
 			parserEdges := indexerGoCloneEdges(graph_testutil.AllEdges(t, context.Background(), parserGraph))
 
-			resolvedEdges := indexLanguageWithResolver(t, filepath.Join(repoRoot, "testdata", tc.dir))
+			resolvedEdges := indexLanguageWithResolver(t, easyFixturePath(tc.dir))
 			diff := indexerGoDiffEdges(parserEdges, resolvedEdges)
 			summary := indexerGoSummarizeEdges(diff)
 

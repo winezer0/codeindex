@@ -2,7 +2,6 @@ package testdata_indexer_test
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,10 +10,7 @@ import (
 )
 
 func TestIndexer_PHPNewReceiverDoesNotResolveToSiblingOverride(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
-	absRoot := filepath.Join(repoRoot, "testdata", "php")
+	absRoot := easyFixturePath("php")
 	edges, _, _, _, _, _, _, _ := indexerRun(t, absRoot)
 
 	require.False(t, hasPHPRunTarget(edges, "InterfaceImpl"),

@@ -84,7 +84,7 @@ func TestIndexer_GoRelationshipAnalysis_NoSemantic(t *testing.T) {
 	require.NoError(t, err)
 
 	tc := langTestCase{Name: "go", Dir: "go", Supported: true}
-	absRoot := filepath.Join(repoRoot, "testdata", tc.Dir)
+	absRoot := easyFixturePath(tc.Dir)
 	edges, nodes, fileCount, nodeCount, edgeCount, failedFiles, skippedFiles, _ := indexerRun(t, absRoot)
 
 	require.Zero(t, failedFiles, "Go testdata indexing should not fail files")

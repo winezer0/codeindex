@@ -1,7 +1,6 @@
 package testdata_indexer_test
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -21,9 +20,6 @@ type forbiddenEdgeCase struct {
 
 // TestIndexer_KnownWrongEdgesDoNotRegress verifies that historically incorrect edges do not regress.
 func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
 	cases := []forbiddenEdgeCase{
 		{name: "go interface dispatch avoids sibling child", dir: "go", sourceFile: "func_call.go", line: 16, kind: basetypes.EdgeCalls, targetName: "Run", targetType: "VulnChild"},
 		{name: "java runtime avoids local parent", dir: "java", sourceFile: "common/VulnParent.java", line: 6, kind: basetypes.EdgeCalls, targetName: "exec", targetType: "VulnParent"},
@@ -33,7 +29,7 @@ func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			edges, _, _, _, _, _, _, _ := indexerRun(t, filepath.Join(repoRoot, "testdata", tc.dir))
+			edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath(tc.dir))
 			require.False(t, hasForbiddenTarget(edges, tc), "forbidden edge found: %s", dumpEdgesAt(edges, tc.sourceFile, tc.line, tc.kind))
 		})
 	}
@@ -41,9 +37,6 @@ func TestIndexer_KnownWrongEdgesDoNotRegress(t *testing.T) {
 
 // TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates ??????????????????
 func TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
 	cases := []struct {
 		name       string
 		dir        string
@@ -61,7 +54,7 @@ func TestIndexer_InheritanceEdgesHaveNoUnresolvedDuplicates(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			edges, _, _, _, _, _, _, _ := indexerRun(t, filepath.Join(repoRoot, "testdata", tc.dir))
+			edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath(tc.dir))
 			resolved, unresolved := countRelationTargets(edges, tc.sourceFile, tc.line, tc.kind, tc.targetName)
 			require.Equal(t, 1, resolved, "expected one resolved relation; edges: %s", dumpEdgesAt(edges, tc.sourceFile, tc.line, tc.kind))
 			require.Zero(t, unresolved, "unresolved duplicate relation should be removed; edges: %s", dumpEdgesAt(edges, tc.sourceFile, tc.line, tc.kind))

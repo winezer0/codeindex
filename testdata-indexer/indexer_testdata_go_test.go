@@ -57,8 +57,7 @@ func indexerGoRepoRootDir(t *testing.T) string {
 func indexerGoParseTestdata(t *testing.T, g graph_store.Store) {
 	t.Helper()
 
-	repoRoot := indexerGoRepoRootDir(t)
-	root := filepath.Join(repoRoot, "testdata", "go")
+	root := easyFixturePath("go")
 
 	reg := tsmgr.NewRegistry()
 	reg.RegisterAll()
@@ -453,7 +452,7 @@ func TestIndexer_TestdataGo_DeltaEdges(t *testing.T) {
 		t.Skip("skipping testdata indexer fixture in short mode")
 	}
 	repoRoot := indexerGoRepoRootDir(t)
-	absRoot := filepath.Join(repoRoot, "testdata", "go")
+	absRoot := easyFixturePath("go")
 
 	// Phase 1 equivalent: directly use extractor to parse all Go files
 	g := graph_memory.New()

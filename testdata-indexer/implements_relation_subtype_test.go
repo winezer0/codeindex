@@ -1,7 +1,6 @@
 package testdata_indexer_test
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -19,9 +18,6 @@ type implementsSubtypeCase struct {
 
 // TestIndexer_ImplementsEdgesCarryRelationSubtype verifies that implements edges carry a relation subtype.
 func TestIndexer_ImplementsEdgesCarryRelationSubtype(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
 	cases := []implementsSubtypeCase{
 		{name: "java explicit implements", dir: "java", fromName: "InterfaceImpl", targetName: "VulnRunner", subtype: basetypes.RelationSubtypeInterfaceImpl},
 		{name: "typescript explicit implements", dir: "ts", fromName: "InterfaceImpl", targetName: "VulnRunner", subtype: basetypes.RelationSubtypeInterfaceImpl},
@@ -31,7 +27,7 @@ func TestIndexer_ImplementsEdgesCarryRelationSubtype(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			edges, _, _, _, _, _, _, _ := indexerRun(t, filepath.Join(repoRoot, "testdata", tc.dir))
+			edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath(tc.dir))
 			edge := findImplementsEdge(edges, tc.fromName, tc.targetName)
 			require.NotNil(t, edge, "expected implements edge %s -> %s", tc.fromName, tc.targetName)
 			require.Equal(t, tc.subtype, edge.Meta[basetypes.MetaRelationSubtype])
@@ -41,10 +37,7 @@ func TestIndexer_ImplementsEdgesCarryRelationSubtype(t *testing.T) {
 
 // TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements verifies that empty interfaces/annotations do not trigger full implements inference.
 func TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
-	edges, _, _, _, _, _, _, _ := indexerRun(t, filepath.Join(repoRoot, "testdata", "java"))
+	edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath("java"))
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeImplements {
 			continue
@@ -58,10 +51,7 @@ func TestIndexer_JavaEmptyAnnotationInterfacesDoNotInferImplements(t *testing.T)
 
 // TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred verifies that explicit implements is not duplicated by method-set inference.
 func TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
-	edges, _, _, _, _, _, _, _ := indexerRun(t, filepath.Join(repoRoot, "testdata", "java"))
+	edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath("java"))
 	count := 0
 	for _, edge := range edges {
 		if edge == nil || edge.Kind != basetypes.EdgeImplements {
@@ -78,10 +68,7 @@ func TestIndexer_JavaExplicitImplementsDoesNotDuplicateInferred(t *testing.T) {
 
 // TestIndexer_GoImplicitImplementsStillInferred verifies that Go implicit interface implementation can still be inferred by method-set.
 func TestIndexer_GoImplicitImplementsStillInferred(t *testing.T) {
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
-	edges, _, _, _, _, _, _, _ := indexerRun(t, filepath.Join(repoRoot, "testdata", "go"))
+	edges, _, _, _, _, _, _, _ := indexerRun(t, easyFixturePath("go"))
 	edge := findImplementsEdge(edges, "InterfaceImpl", "VulnRunner")
 	require.NotNil(t, edge, "Go implicit implementation should be inferred")
 	require.Equal(t, basetypes.RelationSubtypeInferredMethodSet, edge.Meta[basetypes.MetaRelationSubtype])

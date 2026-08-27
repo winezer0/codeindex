@@ -5,7 +5,6 @@ package indexer_test
 import (
 	"context"
 	"path/filepath"
-	"runtime"
 	"testing"
 
 	graph_testutil "github.com/winezer0/codeindex/graph/graph_store/testutil"
@@ -74,10 +73,7 @@ func TestDefaultGoAnalysisResolvesTestdataGoInterface(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping testdata semantic integration fixture in short mode")
 	}
-	_, testFile, _, ok := runtime.Caller(0)
-	require.True(t, ok)
-	codeindexRoot := filepath.Clean(filepath.Join(filepath.Dir(testFile), ".."))
-	fixture := filepath.Join(codeindexRoot, "testdata", "go")
+	fixture := filepath.Join(vulnDemoRoot, "easy", "go")
 
 	cfg := indexer.DefaultConfig()
 	cfg.CrashIsolation = false
@@ -101,7 +97,7 @@ func TestDefaultGoAnalysisResolvesTestdataGoInterface(t *testing.T) {
 	require.NotNil(t, implementation)
 
 	edge := findGoEdge(graph_testutil.OutEdges(t, context.Background(), graph, implementation.ID), runner.ID, basetypes.EdgeImplements)
-	require.NotNil(t, edge, "default goanalysis should resolve InterfaceImpl -> VulnRunner from testdata/go")
+	require.NotNil(t, edge, "default goanalysis should resolve InterfaceImpl -> VulnRunner from vulndemo/easy/go")
 	require.Equal(t, basetypes.RelationSubtypeInferredMethodSet, edge.Meta[basetypes.MetaRelationSubtype])
 
 	status := findProviderStatus(idx.SemanticMgr().Stats(), "go-typecheck")

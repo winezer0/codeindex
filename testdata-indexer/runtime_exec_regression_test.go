@@ -22,12 +22,9 @@ func TestIndexer_RuntimeExecDoesNotSelfResolve(t *testing.T) {
 		{name: "kotlin runtime exec", dir: "kotlin", sourceFile: "common/VulnParent.kt", line: 5, language: basetypes.LanguageKotlin},
 	}
 
-	repoRoot, err := filepath.Abs(filepath.Join(".."))
-	require.NoError(t, err)
-
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			absRoot := filepath.Join(repoRoot, "testdata", tc.dir)
+			absRoot := easyFixturePath(tc.dir)
 			edges, _, _, _, _, _, _, _ := indexerRun(t, absRoot)
 
 			require.False(t, hasRuntimeExecSelfEdge(edges, tc.sourceFile, tc.line),

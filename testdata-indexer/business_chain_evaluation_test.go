@@ -74,8 +74,8 @@ func TestIndexer_BusinessChainEvaluation(t *testing.T) {
 		t.Skip("skipping real business-chain evaluation in short mode")
 	}
 	codeindexRoot := indexerGoRepoRootDir(t)
-	suite := loadBusinessChainSuite(t, filepath.Join(codeindexRoot, "testdata-indexer", "testdata", "business_chains.yaml"))
-	testdataRoot := filepath.Join(filepath.Dir(codeindexRoot), "mgsast", "testdata")
+	suite := loadBusinessChainSuite(t, otherFixturePath("codeindex-testdata-indexer", "business_chains.yaml"))
+	testdataRoot := otherFixturePath("")
 	results := make([]businessCaseResult, 0, len(suite.Cases))
 	for _, testCase := range suite.Cases {
 		t.Run(testCase.Name, func(t *testing.T) {
