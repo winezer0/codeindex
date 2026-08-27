@@ -1504,3 +1504,9 @@ incomplete evidence rather than an unreachable or safe conclusion.
 - 名称、导入调用、receiver、workspace 与 re-export 候选提供器直接消费运行时 Request；Request 同时携带 caller package、持久化 ImportBinding 和仅运行时存在的本地导入目标文件 ID，避免提供器再次拼装同一上下文。
 - 最终 pipeline、动态分派和 crossrepo finalize 共用 `ResolutionMetrics`，报告候选来源、总量、单边上限及序列化 metadata 字节数；真实 fixture 报告直接复用同一统计函数。
 - 调用候选过滤现在拒绝同名字段、类型等非 callable 节点。后续 provider 只能将新候选与已有候选取交集，不能用不相交集合覆盖旧证据；因此 crossrepo 可以只处理不同仓库候选而不丢失原有的全局收敛效果。
+
+## 2026-08-27：路由查询契约补全
+
+- RouteQuery DTO 新增参数锚点、中间件、冲突和诊断投影；查询契约版本进入上层确定性快照身份。
+- 路由结果截断时返回稳定诊断，不再只依赖布尔字段解释降级原因。
+- 路由查询现已从路由元数据投影路径参数锚点、中间件、歧义候选和诊断，并按稳定身份排序；`tools/contract` 与 `tools/query` 覆盖率分别达到 100.0% 和 80.5%。

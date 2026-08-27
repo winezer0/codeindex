@@ -90,6 +90,11 @@ func TestErrorCodeStableTransportValues(t *testing.T) {
 		{name: "deadline", err: context.DeadlineExceeded, want: "deadline_exceeded"},
 		{name: "capability", err: ErrCapabilityUnavailable, want: "capability_unavailable"},
 		{name: "backend", err: WrapBackendError("query", errors.New("closed")), want: "backend_unavailable"},
+		{name: "nil store", err: ErrNilStore, want: "nil_store"},
+		{name: "empty query", err: ErrEmptyQuery, want: "empty_query"},
+		{name: "node missing", err: ErrNodeNotFound, want: "node_not_found"},
+		{name: "search root", err: ErrSearchRootRequired, want: "search_root_required"},
+		{name: "hotspot kind", err: ErrInvalidHotspotNodeKind, want: "invalid_hotspot_node_kind"},
 		{name: "internal", err: errors.New("unexpected"), want: "internal_error"},
 	}
 	for _, test := range tests {
@@ -101,6 +106,9 @@ func TestErrorCodeStableTransportValues(t *testing.T) {
 	}
 	if got := ErrorCode(nil); got != "" {
 		t.Fatalf("ErrorCode(nil) = %q, want empty", got)
+	}
+	if WrapBackendError("query", nil) != nil {
+		t.Fatal("WrapBackendError(nil) must remain nil")
 	}
 }
 

@@ -53,9 +53,10 @@ func (s *Service) QueryRoutes(ctx context.Context, req toolscontract.RouteQueryR
 		return toolscontract.RouteQueryResult{}, fmt.Errorf("query routes: graph revision changed during snapshot")
 	}
 	result := routeQueryResult(revision)
-	result.Routes, result.Gaps, result.Truncated = collectRoutes(nodes, edges, req.ScopeFilter, paths, limit)
+	result.Routes, result.Gaps, result.Conflicts, result.Diagnostics, result.Truncated = collectRoutes(nodes, edges, req.ScopeFilter, paths, limit)
 	if result.Truncated {
 		result.TruncationReason = "route_limit_reached"
+		result.Diagnostics = append(result.Diagnostics, toolscontract.RouteDiagnosticInfo{Code: "route_limit_reached", Message: "route result truncated at the requested limit"})
 	}
 	result.Capabilities = routeCapabilities(req.Languages, result.Routes)
 	return result, nil
@@ -99,7 +100,7 @@ func collectRoutes(
 	filter toolscontract.ScopeFilter,
 	paths map[string]struct{},
 	limit int,
-) ([]toolscontract.RouteInfo, []toolscontract.RouteGapInfo, bool) {
+) ([]toolscontract.RouteInfo, []toolscontract.RouteGapInfo, []toolscontract.RouteConflictInfo, []toolscontract.RouteDiagnosticInfo, bool) {
 	nodeByID := make(map[string]*basetypes.Node, len(nodes))
 	bindings := make(map[string][]*basetypes.Edge)
 	for _, node := range nodes {
@@ -125,10 +126,14 @@ func collectRoutes(
 	}
 	result := make([]toolscontract.RouteInfo, 0, len(routeNodes))
 	gaps := make([]toolscontract.RouteGapInfo, 0)
+	conflicts := make([]toolscontract.RouteConflictInfo, 0)
+	diagnostics := make([]toolscontract.RouteDiagnosticInfo, 0)
 	for _, route := range routeNodes {
 		info := toolscontract.RouteInfo{
 			Route: nodeInfo(route), Methods: routeMethods(route), Path: routePath(route), Parameters: routeParameters(route),
 		}
+		info.ParameterBindings = routeParameterBindings(route)
+		info.Middleware = routeMiddlewareNodes(route, nodes, paths)
 		for _, edge := range bindings[route.ID] {
 			handler := nodeByID[edge.From]
 			if handler == nil || !nodeMatchesScopeFilter(handler, filter) {
@@ -145,9 +150,63 @@ func collectRoutes(
 		if len(info.Handlers) == 0 {
 			gaps = append(gaps, toolscontract.RouteGapInfo{RouteID: route.ID, FilePath: route.FilePath, Line: route.StartLine, Reason: routeGapNoHandler})
 		}
+		routeConflicts, routeDiagnostics := routeIssues(route, nodeByID)
+		conflicts = append(conflicts, routeConflicts...)
+		diagnostics = append(diagnostics, routeDiagnostics...)
 		result = append(result, info)
 	}
-	return result, gaps, truncated
+	return result, gaps, conflicts, diagnostics, truncated
+}
+
+func routeParameterBindings(route *basetypes.Node) []toolscontract.RouteParameterInfo {
+	parameters := routeParameters(route)
+	result := make([]toolscontract.RouteParameterInfo, 0, len(parameters))
+	for _, parameter := range parameters {
+		result = append(result, toolscontract.RouteParameterInfo{Name: parameter, Location: "path", Anchor: nodeInfo(route)})
+	}
+	return result
+}
+
+func routeMiddlewareNodes(route *basetypes.Node, nodes []*basetypes.Node, paths map[string]struct{}) []toolscontract.NodeInfo {
+	values := routeMetaStrings(route, basetypes.MetaRouteMiddlewares)
+	result := make([]toolscontract.NodeInfo, 0, len(values))
+	seen := make(map[string]struct{})
+	for _, value := range values {
+		for _, node := range nodes {
+			if node == nil || node.ID != value && node.Name != value && node.QualName != value {
+				continue
+			}
+			if _, allowed := paths[filepath.ToSlash(node.FilePath)]; allowed {
+				if _, exists := seen[node.ID]; exists {
+					continue
+				}
+				seen[node.ID] = struct{}{}
+				result = append(result, nodeInfo(node))
+			}
+		}
+	}
+	sort.SliceStable(result, func(i, j int) bool { return result[i].ID < result[j].ID })
+	return result
+}
+
+func routeIssues(route *basetypes.Node, nodes map[string]*basetypes.Node) ([]toolscontract.RouteConflictInfo, []toolscontract.RouteDiagnosticInfo) {
+	codes := routeMetaStrings(route, basetypes.MetaRouterDiagnostics)
+	candidateIDs := routeMetaStrings(route, basetypes.MetaRouterCandidateIDs)
+	candidates := make([]toolscontract.NodeInfo, 0, len(candidateIDs))
+	for _, id := range candidateIDs {
+		if node := nodes[id]; node != nil {
+			candidates = append(candidates, nodeInfo(node))
+		}
+	}
+	diagnostics := make([]toolscontract.RouteDiagnosticInfo, 0, len(codes))
+	conflicts := make([]toolscontract.RouteConflictInfo, 0, len(codes))
+	for _, code := range codes {
+		diagnostics = append(diagnostics, toolscontract.RouteDiagnosticInfo{RouteID: route.ID, Code: code})
+		if len(candidates) > 1 {
+			conflicts = append(conflicts, toolscontract.RouteConflictInfo{RouteID: route.ID, Reason: code, Candidates: candidates})
+		}
+	}
+	return conflicts, diagnostics
 }
 
 func routeMethods(route *basetypes.Node) []string {
@@ -200,6 +259,24 @@ func routeMetaString(route *basetypes.Node, key string) string {
 	}
 	value, _ := route.Meta[key].(string)
 	return value
+}
+
+func routeMetaStrings(route *basetypes.Node, key string) []string {
+	if route == nil || route.Meta == nil {
+		return nil
+	}
+	var result []string
+	switch typed := route.Meta[key].(type) {
+	case []string:
+		result = append(result, typed...)
+	case []any:
+		for _, item := range typed {
+			if text, ok := item.(string); ok {
+				result = append(result, text)
+			}
+		}
+	}
+	return normalizedRouteStrings(result)
 }
 
 func normalizedRouteStrings(values []string) []string {
